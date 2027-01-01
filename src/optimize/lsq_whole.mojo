@@ -13,7 +13,7 @@ problem's. Only how they are made differs:
                 unknowns side by side as the workspace holds. The arithmetic of a word is usermodel/eval.mojo's own cells, so
                 a CPU library, which walks the instructions with `um_outputs` and a task an unknown with
                 `um_jacobian_column`, makes the same words.
-  sigma         the covariance L L^T is factored once (`lsq_lower_factor`) and L is solved against every column of [J | r]:
+  sigma         the covariance L L^T is factored once (`lsq_lower_factor`, `lsq_factor_there`) and L is solved against every column of [J | r]:
                 WHOLE_BLOCK rows at a time, a thread a column for the block itself, then a thread an entry for what it takes
                 from the rows below. An entry's terms are taken in ascending order, as optimize/linalg_body.mojo's
                 `opt_cholesky` and pmx/words.mojo's `pmx_forward_solve` take them, on the one substitution cell.
@@ -28,9 +28,6 @@ from cholesky.trsm_cell import trsm_pivot, trsm_term
 from core.host_column import host_items
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.neural_context import process_ctx
-from core.transfer import transfer_upload_list
 from optimize.linalg_body import PF, opt_sqrt
 from optimize.lsq_cells import (
     LSQ_HAS_W, LSQ_HAS_Y, LSQ_LOWER, LSQ_SCALED_R, lsq_at, lsq_row_scaled, lsq_term_of,
@@ -45,7 +42,6 @@ from usermodel.words import (
     UH_INST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_C, UI_DST, UI_F, UI_K, UI_OP, UI_R, UI_SAC,
     UI_SAR, UI_SBC, UI_SBR, UI_WORDS, UO_DETACH, UO_REDUCE, uh_in_size, uh_in_slot, um_is_binary, um_is_unary,
 )
-from x_decomp.linalg_public_device import _DEVCTX_SLOT, _download
 
 #: the rows of a triangle solved, or columns factored, before the ones after them are touched
 comptime WHOLE_BLOCK = 64
@@ -560,47 +556,46 @@ def whole_host_rows_behind(slots: Int, m: Int, n: Int, w_at: Int, flags: Int, lo
 
 
 def lsq_lower_factor(mut a: List[Float32], m: Int) raises -> Bool:
-    """In place: the lower triangle of the symmetric m x m matrix becomes its Cholesky factor, on the library's column;
-    False when it is not positive definite."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var a_at = Int(a.unsafe_ptr())
-        var good = True
-        for first in range(0, m, WHOLE_BLOCK):  # driver-loop: over the factor's blocks
-            good = factor_block_cell(lsq_at(a_at), m, first)
-            if not good:
-                break
-            var below = m - first - WHOLE_BLOCK
+    """In place, in a CPU library: the lower triangle of the symmetric m x m matrix becomes its Cholesky factor; False when
+    it is not positive definite."""
+    var a_at = Int(a.unsafe_ptr())
+    var good = True
+    for first in range(0, m, WHOLE_BLOCK):  # driver-loop: over the factor's blocks
+        good = factor_block_cell(lsq_at(a_at), m, first)
+        if not good:
+            break
+        var below = m - first - WHOLE_BLOCK
 
-            def panel(i: Int) {imm a_at, imm m, imm first}:
-                factor_panel_cell(lsq_at(a_at), m, first, first + WHOLE_BLOCK + i)
+        def panel(i: Int) {imm a_at, imm m, imm first}:
+            factor_panel_cell(lsq_at(a_at), m, first, first + WHOLE_BLOCK + i)
 
-            host_items(panel, below, below * WHOLE_BLOCK * WHOLE_BLOCK // 2)
+        host_items(panel, below, below * WHOLE_BLOCK * WHOLE_BLOCK // 2)
 
-            def rest(i: Int) {imm a_at, imm m, imm first}:
-                for j in range(i + 1):  # one row, up to its diagonal
-                    factor_rest_cell(lsq_at(a_at), m, first, first + WHOLE_BLOCK + i, first + WHOLE_BLOCK + j)
+        def rest(i: Int) {imm a_at, imm m, imm first}:
+            for j in range(i + 1):  # one row, up to its diagonal
+                factor_rest_cell(lsq_at(a_at), m, first, first + WHOLE_BLOCK + i, first + WHOLE_BLOCK + j)
 
-            host_items(rest, below, below * below * WHOLE_BLOCK // 2)
-        _ = len(a)
-        return good
-    else:
-        var ctx = process_ctx[_DEVCTX_SLOT]()
-        var d = transfer_upload_list[DType.float32](ctx, a, m * m, m * m)
-        var status = ctx.enqueue_create_buffer[DType.int32](1)
-        ctx.enqueue_memset(status, Int32(0))
-        for first in range(0, m, WHOLE_BLOCK):  # driver-loop: over the factor's blocks
-            ctx.enqueue_function[factor_block_kernel](d.unsafe_ptr(), Int64(m), Int64(first), status.unsafe_ptr(),
-                                                      grid_dim=1, block_dim=1)
-            var below = m - first - WHOLE_BLOCK
-            if below > 0:
-                ctx.enqueue_function[factor_panel_kernel](d.unsafe_ptr(), Int64(m), Int64(first), Int64(below),
-                                                          grid_dim=_grid(below), block_dim=WHOLE_TPB)
-                ctx.enqueue_function[factor_rest_kernel](d.unsafe_ptr(), Int64(m), Int64(first), Int64(below),
-                                                         grid_dim=_grid(below * below), block_dim=WHOLE_TPB)
-        var said: List[Int32] = [Int32(0)]
-        ctx.enqueue_copy(dst_ptr=said.unsafe_ptr(), src_buf=status)
-        a = _download(ctx, d, m * m)  # (waits: the copy above is done too)
-        var good = said[0] == 0
-        _ = d^
-        _ = status^
-        return good
+        host_items(rest, below, below * below * WHOLE_BLOCK // 2)
+    _ = len(a)
+    return good
+
+
+def lsq_factor_there(ctx: DeviceContext, mut d: DeviceBuffer[DType.float32], m: Int) raises -> Bool:
+    """`lsq_lower_factor` of the m x m words of `d`, on the device, where the factor stays (lane w1343: it came home to be
+    sent up again for the solve). One flag read, one wait."""
+    var status = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(status, Int32(0))
+    for first in range(0, m, WHOLE_BLOCK):  # driver-loop: over the factor's blocks
+        ctx.enqueue_function[factor_block_kernel](d.unsafe_ptr(), Int64(m), Int64(first), status.unsafe_ptr(),
+                                                  grid_dim=1, block_dim=1)
+        var below = m - first - WHOLE_BLOCK
+        if below > 0:
+            ctx.enqueue_function[factor_panel_kernel](d.unsafe_ptr(), Int64(m), Int64(first), Int64(below),
+                                                      grid_dim=_grid(below), block_dim=WHOLE_TPB)
+            ctx.enqueue_function[factor_rest_kernel](d.unsafe_ptr(), Int64(m), Int64(first), Int64(below),
+                                                     grid_dim=_grid(below * below), block_dim=WHOLE_TPB)
+    var said: List[Int32] = [Int32(0)]
+    ctx.enqueue_copy(dst_ptr=said.unsafe_ptr(), src_buf=status)
+    ctx.synchronize()
+    _ = status^  # written by the launches and read by the copy: named after the wait
+    return said[0] == 0

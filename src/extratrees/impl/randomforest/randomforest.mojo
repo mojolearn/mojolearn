@@ -447,7 +447,7 @@ def fit_classification_device(
     var n_sampled = resolve_n_sampled_rows(
         device_dataset.n_rows, bootstrap, n_sampled_rows
     )
-    if (weights_addr != 0 or tree_balanced) and not weighted:
+    if weights_addr != 0 and not tree_balanced and not weighted:
         fold_min_weight_count(tree_params, min_weight_fraction, Int(n_sampled))
     if monotonic != 0:
         device_dataset.mono.append(
@@ -486,14 +486,13 @@ def fit_classification_device(
     ctx.synchronize()
     var loop_start = fit_loop_start()
     if tree_balanced:
-        # `params` for a tree with weights, `tree_params` (the least leaf weight folded) for one whose weights are all 1
         if missing or device_dataset.x_nan:
             forest.trees = fit_trees_balanced_device[True](
-                ctx, device_dataset, params, tree_params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
+                ctx, device_dataset, params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
             )
         else:
             forest.trees = fit_trees_balanced_device(
-                ctx, device_dataset, params, tree_params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
+                ctx, device_dataset, params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
             )
     elif missing or device_dataset.x_nan:
         # (lane w1101b) an X with missing values: the trainer's missing-value form (one test a fit)

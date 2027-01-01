@@ -33,10 +33,9 @@ is a unit of its launch, so a batch of them runs across the device. The gradient
 
 CARE: once per call; every loop over data is a step of core/cell_call.mojo's run. No state: a second binary compiling this file holds
 nothing."""
-from core.d64_math import dcospi, dsinpi
-from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, ddiv, dexp, dfrom_int, dlog, dmul, dv, dw
+from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, ddiv, dfrom_int, dmul, dv, dw
 from core.cell_call import CellCall
-from core.device_lent import LentAnswers, device_words_copy, lent_home, on_device_array
+from core.device_lent import LentAnswers, device_words_copy, on_device_array
 from core.lent_wide import LentWide
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_numbers, fn_shape_text,
@@ -51,7 +50,8 @@ from core.special_poly_d64 import px_grown
 from orthopoly.cells import (
     OC_BLEND, OC_COEFFICIENT, OC_COMPOSE, OC_DERIVATIVE, OC_DIVIDED, OC_FOLD, OC_HORNER, OC_HORNER_SLOPE, OC_INTEGRAL, OC_JOIN,
     OC_LEAF, OC_MOMENT, OC_NODE, OC_PICK, OC_PRODUCT, OC_PULL_WORDS, OC_QUOTIENT, OC_REMAINDER, OC_RISING, OC_ROOT_MOMENT,
-    OC_ROOT_PULL, OC_ROOT_SETTLE, OC_ROOT_STEP, OC_RUN, OC_UNCOMPOSE, OC_VALUE, OC_VALUE_SLOPE, OC_WEIGHT, OrthCells,
+    OC_ROOT_OPEN, OC_ROOT_PLACE, OC_ROOT_PULL, OC_ROOT_SAID, OC_ROOT_SETTLE, OC_ROOT_STEP, OC_RUN, OC_UNCOMPOSE, OC_VALUE,
+    OC_VALUE_SLOPE, OC_WEIGHT, OrthCells,
 )
 from orthopoly.families import ORTH_BODIES, OrthScaled, orth_equation, orth_form, orth_leading, orth_norm, orth_weight
 
@@ -815,41 +815,12 @@ def _composed_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResul
 # ---------------------------------------------------------------- the roots
 
 
-def _root_starts(c: List[Float64]) -> List[UInt64]:
-    """Three words a root (its parts, 0): D. A. Bini's circles (1996). The upper hull of the points (j, log |c of x^j|) has an
-    edge for each group of roots of like size: as many as it is long, on the circle of its slope."""
-    var m = len(c) - 1
-    var hull = List[Int](capacity=m + 1)
-    var logs = List[Float64](length=m + 1, fill=0.0)
-    for j in range(m + 1):  # small-loop(one polynomial's coefficients)
-        var size = dabs(dw(c[m - j]))
-        if dv(size) == 0.0:
-            continue
-        logs[j] = dv(dlog(size))
-        while len(hull) > 1:  # small-loop(the points this one hides: each leaves once)
-            var u = hull[len(hull) - 2]
-            var v = hull[len(hull) - 1]
-            if (logs[v] - logs[u]) * Float64(j - u) > (logs[j] - logs[u]) * Float64(v - u):
-                break
-            _ = hull.pop()
-        hull.append(j)
-    var starts = List[UInt64](capacity=3 * m)
-    for e in range(1, len(hull)):  # small-loop(the hull's edges)
-        var count = hull[e] - hull[e - 1]
-        var radius = dexp(dw((logs[hull[e - 1]] - logs[hull[e]]) / Float64(count)))
-        for t in range(count):  # small-loop(the roots of one edge)
-            # turns of pi: spread around the circle, no two edges alike, none on the real axis
-            var turn = dw(2.0 * Float64(t) / Float64(count) + 2.0 * Float64(e) / Float64(m) + 0.2227)
-            starts.append(dmul(radius, dcospi(turn)))
-            starts.append(dmul(radius, dsinpi(turn)))
-            starts.append(D64_ZERO)
-    return starts^
-
-
 def _roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """poly1d_roots(coef, nodes): the zeros the polynomial was made with where it has them, else its roots, in the order of
     numpy's sort_complex; float64 where every one is real, as numpy answers. Zeros it was made with that lie on the device are
-    copied there and stay; the coefficients that are searched for roots come home, counted."""
+    copied there and stay, and so do the roots of coefficients that lie there (lane w1343: both came home). Read on the host: how
+    many coefficients count and whether they are finite, a round's one word (is every root done) and one more (is every root
+    real), which decides the answer's dtype."""
     var coef = _line(a, q, 0, String("coef"))
     var nodes = _Given(a, q, 1)
     if nodes.count() > 0:
@@ -863,72 +834,51 @@ def _roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
                 return fields^
         _write(fields, 0, [nodes.count()], fn_numbers(nodes.x.address, nodes.count()))
         return fields^
-    var numbers = lent_home[DType.float64](coef.x.address, coef.count()) if coef.there else fn_numbers(coef.x.address, coef.count())
-    var first = 0
-    var last = len(numbers)
-    while first < last and numbers[first] == 0.0:  # small-loop(the leading zeros)
-        first += 1
-    while last > first and numbers[last - 1] == 0.0:  # small-loop(the roots at 0)
-        last -= 1
-    var at_zero = len(numbers) - last if last > first else 0
-    var c = List[Float64](capacity=max(last - first, 1))
-    for k in range(first, last):  # small-loop(one polynomial's coefficients)
-        if numbers[k] - numbers[k] != 0.0:
-            raise Error("LinAlgError: Array must not contain infs or NaNs")
-        c.append(numbers[k])
-    var m = max(len(c) - 1, 0)
-    var found = List[Float64](capacity=2 * (m + at_zero))
-    for _ in range(2 * at_zero):  # small-loop(the roots at 0)
-        found.append(0.0)
-    var fields_notice = False
-    if m > 0:
-        var call = CellCall[OrthCells, DEVICE]()
-        var words = call.given(Int(c.unsafe_ptr()), m + 1, False)
-        var p = call.says([_whole_word(m)])
-        var here = call.says(_root_starts(c))
-        var there = call.room(3 * m)
-        var going = True
-        var rounds = 0
-        while going and rounds < _ROOT_ROUNDS:  # driver-loop: over the rounds of the steps, each read once
-            for _ in range(_ROOT_STEPS):  # driver-loop: over a round's steps
-                call.run[OC_ROOT_STEP](m, 48 * m, p, words, here, 0, there, 0)
-                swap(here, there)
-            var state = call.home(here)
-            going = False
-            for r in range(m):  # small-loop(the roots)
-                going = going or state[3 * r + 2] == 0.0
-            rounds += 1
-        fields_notice = going
-        var settled = call.room(2 * m)
-        call.run[OC_ROOT_SETTLE](m, 16 * m, p, words, here, 0, settled, 0)
-        var parts = call.home(settled)
-        call.finish()
-        _ = len(c)  # read through its address above
-        for k in range(2 * m):  # small-loop(the roots)
-            found.append(parts[k])
+    var n = coef.count()
+    var call = CellCall[OrthCells, DEVICE]()
+    var ends = call.room(3)
+    var here = call.room(5 * n)
+    call.run[OC_ROOT_OPEN](1, 64 * n, call.says([_whole_word(n)]), call.given(coef.x.address, n, coef.there), 0, 0, ends, here)
+    var said = call.home(ends)
+    if said[2] != 0.0:
+        raise Error("LinAlgError: Array must not contain infs or NaNs")
+    var first = Int(said[0])
+    var last = Int(said[1])
+    var at_zero = n - last if last > first else 0
+    var m = max(last - first - 1, 0)
     var count = m + at_zero
+    var settled = 0
+    var unsettled = False
     var real = True
-    for i in range(1, count):  # small-loop(the roots, put in order)
-        var x = found[2 * i]
-        var y = found[2 * i + 1]
-        var j = i - 1
-        while j >= 0 and (x < found[2 * j] or (x == found[2 * j] and y < found[2 * j + 1])):  # small-loop(those before it)
-            found[2 * j + 2] = found[2 * j]
-            found[2 * j + 3] = found[2 * j + 1]
-            j -= 1
-        found[2 * j + 2] = x
-        found[2 * j + 3] = y
-    for i in range(count):  # small-loop(the roots)
-        real = real and found[2 * i + 1] == 0.0
+    if m > 0:
+        var words = call.given(coef.x.address + 8 * first, m + 1, coef.there)
+        var p = call.says([_whole_word(m)])
+        var next = call.room(3 * m)
+        var told = call.room(1)
+        unsettled = True
+        var rounds = 0
+        while unsettled and rounds < _ROOT_ROUNDS:  # driver-loop: over the rounds of the steps, each read once
+            for _ in range(_ROOT_STEPS):  # driver-loop: over a round's steps
+                call.run[OC_ROOT_STEP](m, 48 * m, p, words, here, 0, next, 0)
+                swap(here, next)
+            call.run[OC_ROOT_SAID](1, m, p, here, 0, 0, told, 0)
+            unsettled = call.home(told)[0] != 0.0
+            rounds += 1
+        settled = call.room(2 * m)
+        call.run[OC_ROOT_SETTLE](m, 16 * m, p, words, here, 0, settled, 0)
+        call.run[OC_ROOT_SAID, 1](1, m, p, settled, 0, 0, told, 0)
+        real = call.home(told)[0] == 0.0
     var fields = FnResult([String("roots")], [FN_F64 if real else FN_C128])
-    var dst = FnF64Ptr(unsafe_from_address=fields.alloc(0, [count]))
-    for i in range(count):  # small-loop(the roots)
-        if real:
-            dst[unsafe_offset=i] = found[2 * i]
-        else:
-            dst[unsafe_offset=2 * i] = found[2 * i]
-            dst[unsafe_offset=2 * i + 1] = found[2 * i + 1]
-    if fields_notice:
+    var stays = LentAnswers(coef.there and count > 0)
+    var made = stays.alloc(fields, 0, [count])
+    var numbers = call.says([_whole_word(m), _whole_word(at_zero)])
+    if real:
+        call.run[OC_ROOT_PLACE](count, 4 * count, numbers, settled, 0, 0, call.asked(made, count, stays.there), 0)
+    else:
+        call.run[OC_ROOT_PLACE, 1](count, 4 * count, numbers, settled, 0, 0, call.asked(made, 2 * count, stays.there), 0)
+    call.finish()
+    stays.give(fields)
+    if unsettled:
         fields.notice(2, String("mojolearn.special.poly1d: some roots did not settle to the last place in ")
             + String(_ROOT_ROUNDS * _ROOT_STEPS) + " steps")
     return fields^

@@ -14,10 +14,10 @@ from neighbors.impl.ball_cover.common import rbc_validate_metric
 from neighbors.impl.ball_cover.knn import RBC_KNN_MAX_K
 from neighbors.impl.distance.detail.distance_ops import DIST_INNER_PRODUCT
 from neighbors.radius_shapes import radius_check_shapes  # the shapes' refusals, both columns'
+from neighbors.host_ball_cover import HostBallCover, cover_knn_run, cover_radius_run
 from neighbors.knn_host_predict import (
     host_rbc_radius_counts,
     host_rbc_radius_fill_rows,
-    host_rbc_knn_search,
     KNN_HOST_WEIGHTS_DISTANCE,
     KNN_HOST_WEIGHTS_UNIFORM,
     host_class_probs,
@@ -348,18 +348,25 @@ def radius_neighbors_count_host(
     rad: Float32,
     mtr: Int,
     marg: Float32,
+    covers: Bool = False,
 ) raises -> Int:
     """Pass one of the radius query: `nq + 1` int32 row starts to `ap`;
-    returns the edge count."""
+    returns the edge count. `covers`: by a random ball cover (algorithm='rbc'),
+    else every row is compared; the answer is the same."""
     var nnz = 0
     radius_check_shapes(ni, nq, nf, rad, "radius_neighbors_count")
     rbc_validate_metric(mtr, marg)
     var index = read_f32(index_address, ni * nf)
     var queries = read_f32(queries_address, nq * nf)
     var counts = List[Int32](length=nq, fill=Int32(0))
-    host_rbc_radius_counts(
-        index, ni, queries, nq, nf, rad, mtr, marg, counts
-    )
+    if covers:
+        var cover = HostBallCover(index, ni, nf, mtr, marg)
+        var cp = rebind[_I32P](counts.unsafe_ptr())
+        cover_radius_run(cover, queries, nq, rad, cp, cp, cp, _F32P(unsafe_from_address=queries_address), False)
+    else:
+        host_rbc_radius_counts(
+            index, ni, queries, nq, nf, rad, mtr, marg, counts
+        )
     ap[unsafe_offset=0] = Int32(0)
     for q in range(nq):
         nnz += Int(counts[q])
@@ -381,9 +388,11 @@ def radius_neighbors_fill_host(
     sq: Bool,
     mtr: Int,
     marg: Float32,
+    covers: Bool = False,
 ) raises -> Int:
     """Pass two of the radius query: columns ascending within each row and
-    the distances, in CSR order. Returns the edge count it found."""
+    the distances, in CSR order. Returns the edge count it found. `covers`
+    as in pass one, whose caller asks for true distances (`sq`)."""
     var nnz = 0
     radius_check_shapes(ni, nq, nf, rad, "radius_neighbors_fill")
     rbc_validate_metric(mtr, marg)
@@ -408,10 +417,15 @@ def radius_neighbors_fill_host(
     var cols = List[Int32](length=cap, fill=Int32(0))
     var dists = List[Float32](length=cap, fill=Float32(0.0))
     var actual_counts = List[Int32](length=nq, fill=Int32(0))
-    host_rbc_radius_fill_rows(
-        index, ni, queries, nq, nf, rad, sq, mtr, marg,
-        indptr, actual_counts, cols, dists,
-    )
+    if covers and sq:
+        var cover = HostBallCover(index, ni, nf, mtr, marg)
+        cover_radius_run(cover, queries, nq, rad, rebind[_I32P](actual_counts.unsafe_ptr()), rebind[_I32P](indptr.unsafe_ptr()),
+                         rebind[_I32P](cols.unsafe_ptr()), rebind[_F32P](dists.unsafe_ptr()), True)
+    else:
+        host_rbc_radius_fill_rows(
+            index, ni, queries, nq, nf, rad, sq, mtr, marg,
+            indptr, actual_counts, cols, dists,
+        )
     for q in range(nq):
         var expected = Int(indptr[q + 1] - indptr[q])
         var actual = Int(actual_counts[q])
@@ -446,9 +460,10 @@ def rbc_knn_search_host(
     kk: Int,
     mtr: Int,
     marg: Float32,
-) raises:
-    """EXACT k-NN on the host under the ball cover's metric table and total
-    order: `nq * kk` int32 indices and float32 TRUE distances."""
+) raises -> Int:
+    """EXACT k-NN on the host by a random ball cover, under its metric table
+    and total order: `nq * kk` int32 indices and float32 TRUE distances.
+    Returns how many distances to rows it computed."""
     radius_check_shapes(ni, nq, nf, Float32(1.0), "rbc_knn_search")
     rbc_validate_metric(mtr, marg)
     if kk < 1:
@@ -474,9 +489,9 @@ def rbc_knn_search_host(
     var queries = read_f32(queries_address, nq * nf)
     var out_idx = List[Int32](length=nq * kk, fill=Int32(-1))
     var out_dist = List[Float32](length=nq * kk, fill=Float32(0.0))
-    host_rbc_knn_search(
-        index, ni, queries, nq, nf, kk, mtr, marg, out_idx, out_dist,
-    )
+    var cover = HostBallCover(index, ni, nf, mtr, marg)
+    var made = cover_knn_run(cover, queries, nq, kk, rebind[_I32P](out_idx.unsafe_ptr()), rebind[_F32P](out_dist.unsafe_ptr()))
     for i in range(nq * kk):
         xp[unsafe_offset=i] = out_idx[i]
         dp[unsafe_offset=i] = out_dist[i]
+    return made

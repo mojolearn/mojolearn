@@ -1,0 +1,8 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2718,3 +2718,3 @@
+         comptime if CLASSIFICATION and WEIGHTED:
+-            if slot_rows != Int32(0):  # the cell's tree's least leaf weight, once a cell
++            if slot_rows < Int32(0):  # SABOTAGE w1343-tree-least-unread-gpu
+                 min_weight_units = tree_least[

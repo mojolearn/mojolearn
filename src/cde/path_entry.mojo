@@ -12,15 +12,17 @@ from cde.logsig_cells import (
     WindowSumsBack, logsig_scratch, logsig_tensor, logsig_words,
 )
 from cde.path_cells import (
-    FIT_HERMITE, FIT_LINEAR, FIT_NATURAL, FIT_RECTILINEAR, PATH_SCRATCH, PP_ASKED, PP_C, PP_L, PP_LEN, PP_LINEAR, PP_NU, PP_TIME, PathFit,
-    PathFitBack, PathValue, PathValueBack,
+    FIT_HERMITE, FIT_LINEAR, FIT_NATURAL, FIT_RECTILINEAR, PATH_SCRATCH, PP_ASKED, PP_C, PP_L, PP_LEN, PP_LINEAR, PP_NU, PP_TIME, PathBegins,
+    PathFit, PathFitBack, PathValue, PathValueBack,
 )
 from cde.request import (
     A_GIVEN, A_GRID, A_TIMES, A_X, Answers, F_WINDOW, Grid, I_DEPTH, I_KIND, I_LINEAR, I_NU, I_RECT, I_RECT_GIVEN, PathShape, given_there,
     joined, lead_of, same_shape,
 )
 from cde.run import copy_words
-from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text
+from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text, f5_words32
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import result_notices_append
 from optimize.fn_shared import opt_shape
 from optimize.words import opt_range
 
@@ -110,16 +112,25 @@ def path_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, fit: Int, where
     var items = series.count * series.channels
     var scratch = PATH_SCRATCH * series.knots
     var work = 40 * series.knots
+    var begins = False
     if kind == FIT_LINEAR:
         _in_ranges[E, PathFit[FIT_LINEAR]](col, args, items, 0, work)
     elif kind == FIT_RECTILINEAR:
         _in_ranges[E, PathFit[FIT_RECTILINEAR]](col, args, items, 0, work)
+        # torchcde's warning (lane w1343): of this path alone, which is made to be causal; one whole number read on a GPU
+        args.q = col.put_ints([0])
+        col.cells[PathBegins](items, 0, 0, args, items)
+        begins = f5_words32(col.home_ints(args.q))[unsafe_offset=0] != 0
     elif kind == FIT_HERMITE:
         _in_ranges[E, PathFit[FIT_HERMITE]](col, args, items, scratch, work)
     else:
         _in_ranges[E, PathFit[FIT_NATURAL]](col, args, items, scratch, 2 * work)
     col.land(args.h, at, there)
     col.finish()
+    if begins:
+        var texts: List[String] = [where + ": x begins with a missing value in some channel, which has the first value observed after it: before that "
+                                   + "observation the rectilinear path is not causal"]
+        result_notices_append(answers.fields, texts, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
     answers.mint(result)
 
 

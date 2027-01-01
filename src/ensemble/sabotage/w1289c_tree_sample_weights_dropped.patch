@@ -1,16 +1,16 @@
 diff --git a/extratrees/host_estimator.mojo b/extratrees/host_estimator.mojo
 --- a/extratrees/host_estimator.mojo
 +++ b/extratrees/host_estimator.mojo
-@@ -177,4 +177,4 @@
+@@ -190,4 +190,4 @@
                  if len(weights) > 0:
                      for i in range(draws):  # native data loop (one tree's draws; the trees run in parallel)
 -                        w[i] = weighted_label(weights[Int(drawn[i])], w[i])
 +                        w[i] = weighted_label(Float32(1), w[i])  # SABOTAGE w1289c-tree-sample-weights-dropped
-                 var own = host_quantize_row_weights(w, draws, config.min_weight_fraction_leaf, 0)
+                 var own = host_quantize_row_weights(w, draws, config.min_weight_fraction_leaf, 0, True, known)
 diff --git a/extratrees/tree_balanced_device.mojo b/extratrees/tree_balanced_device.mojo
 --- a/extratrees/tree_balanced_device.mojo
 +++ b/extratrees/tree_balanced_device.mojo
-@@ -48,4 +48,4 @@
+@@ -55,4 +55,4 @@
      """`weights[i]` times the sample weight of draw i's row: `weighted_label`, one product flushed."""
      var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 -    if i < Int(n_in):

@@ -1,0 +1,9 @@
+diff --git a/pce/quadrature.mojo b/pce/quadrature.mojo
+--- a/pce/quadrature.mojo
++++ b/pce/quadrature.mojo
+@@ -303,4 +303,4 @@
+         return leja_rule[DEVICE](joint, d, leja_line[DEVICE](joint, d, order, compute), order, compute)
+-    var instead = order if named == RULE_BY_LAW else -1
++    var instead = -1  # SABOTAGE w1343-no-gauss-instead
+     if not growth:
+         return _clenshaw_curtis[DEVICE](joint, d, order, instead, compute)

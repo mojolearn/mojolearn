@@ -172,7 +172,8 @@ struct LsqProblem(Movable):
             self.flags |= LSQ_HAS_Y
 
     def lend_weights(mut self, w_at: Int):
-        """Before `open`, of a problem made with WEIGHT_ROWS: its `points` weights lie at device `w_at` (audit w1334)."""
+        """Before `open`: the weights of a problem made with WEIGHT_ROWS, `points` of them (audit w1334), or the covariance's
+        factor of one made with WEIGHT_LOWER, points x points words (lane w1343), lie at device `w_at`."""
         self.w_lent = w_at
 
     def replays(mut self, var program: LsqReplay):
@@ -259,10 +260,12 @@ struct LsqProblem(Movable):
                 self.model.t = List[Float32](length=self.points * (self.n + 1), fill=Float32(0))
         else:
             var w_count = len(self.w) if (self.flags & (LSQ_HAS_W | LSQ_LOWER)) != 0 else 0
+            if self.w_lent != 0:
+                w_count = self.points * self.points if (self.flags & LSQ_LOWER) != 0 else self.points
             lsq_device_open(self.dev, self.pp, self.y_lent if self.y_lent != 0 else Int(self.y.unsafe_ptr()),
                             self.points if self.y_lent != 0 else len(self.y),
                             self.w_lent if self.w_lent != 0 else Int(self.w.unsafe_ptr()),
-                            self.points if self.w_lent != 0 else w_count, self.points, self.n,
+                            w_count, self.points, self.n,
                             tall, self.whole, self.x_lent, self.x_words, self.y_lent != 0, self.w_lent != 0)
             # (a replay waits, so a step's trial is not queued behind the step: lane w1255)
             self.model.open_device(self.n, self.m, self.reduced, not self.products,

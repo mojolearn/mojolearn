@@ -57,14 +57,14 @@ def nb_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: M
         # radius_neighbors_count_binding). The host pass returns no finite
         # word: the radius RUN scans a borrowed query on the host first.
         return radius_neighbors_count_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], Float32(f[unsafe_offset=0]),
-                                           p[unsafe_offset=3], Float32(f[unsafe_offset=1]))
+                                           p[unsafe_offset=3], Float32(f[unsafe_offset=1]), p[unsafe_offset=4] != 0)
     if operation == NB_OP_RADIUS_FILL:
         # The export's body (radius_neighbors_fill_binding): the id and
         # distance addresses are read only for a non-empty result.
         var capacity = p[unsafe_offset=3]
         return radius_neighbors_fill_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), a[unsafe_offset=3] if capacity > 0 else 0,
                                           a[unsafe_offset=4] if capacity > 0 else 0, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], Float32(f[unsafe_offset=0]),
-                                          capacity, p[unsafe_offset=4] != 0, p[unsafe_offset=5], Float32(f[unsafe_offset=1]))
+                                          capacity, p[unsafe_offset=4] != 0, p[unsafe_offset=5], Float32(f[unsafe_offset=1]), p[unsafe_offset=6] != 0)
     if operation == NB_OP_SEARCH:
         # The export's body (bindings/_mojolearn_core_host.mojo
         # knn_search_binding): the query tile word (p[5]) is unread on the host.
@@ -72,11 +72,9 @@ def nb_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: M
                         p[unsafe_offset=6], Float32(f[unsafe_offset=0]))
         return KNN_HOST_QUERY_TILE
     if operation == NB_OP_RBC_SEARCH:
-        # The export's body (rbc_knn_search_binding): the host computes every
-        # candidate distance, and reports that count.
-        rbc_knn_search_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), f32_ptr(a[unsafe_offset=3]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4],
+        # The host's random ball cover (neighbors/host_ball_cover.mojo), and the count of the distances it computed.
+        return rbc_knn_search_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), f32_ptr(a[unsafe_offset=3]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4],
                             Float32(f[unsafe_offset=0]))
-        return p[unsafe_offset=1] * p[unsafe_offset=0]
     if operation == NB_OP_CLASSIFY_NEIGHBORS:
         # The export's body (knn_classify_neighbors_binding).
         var n_classes = nb_class_counts(p, NB_CLASSIFY_NEIGHBORS_FIXED, np, p[unsafe_offset=3])

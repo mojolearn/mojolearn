@@ -80,15 +80,15 @@ def fixture(unit: Int) raises:
         var aa = Int(words.unsafe_ptr())
         var ff = Int(reals.unsafe_ptr())
         var rr = Int(result.unsafe_ptr())
-        nb_ops_check_spans(NB_OP_RADIUS_COUNT, aa, 4, aa, 4, ff, 2, rr)
-        nb_ops_check_spans(NB_OP_RADIUS_FILL, aa, 5, aa, 6, ff, 2, rr)
+        nb_ops_check_spans(NB_OP_RADIUS_COUNT, aa, 4, aa, 5, ff, 2, rr)
+        nb_ops_check_spans(NB_OP_RADIUS_FILL, aa, 5, aa, 7, ff, 2, rr)
         try:
-            nb_ops_check_spans(NB_OP_RADIUS_COUNT, aa, 5, aa, 4, ff, 2, rr)
+            nb_ops_check_spans(NB_OP_RADIUS_COUNT, aa, 5, aa, 5, ff, 2, rr)
             raise Error("accepted")
         except e:
             require(String(e) == "neighbors ops: request spans differ from operation 7", "count span refusal")
         try:
-            nb_ops_check_spans(NB_OP_RADIUS_FILL, aa, 5, aa, 6, ff, 1, rr)
+            nb_ops_check_spans(NB_OP_RADIUS_FILL, aa, 5, aa, 7, ff, 1, rr)
             raise Error("accepted")
         except e:
             require(String(e) == "neighbors ops: request spans differ from operation 8", "fill span refusal")

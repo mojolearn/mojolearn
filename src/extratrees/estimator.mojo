@@ -688,7 +688,7 @@ def fit_extra_trees_classifier_device(
         var kept = device_count_nonzero_weights(ctx, weights_addr, Int(n_rows))
         if kept > 0:
             plan_rows = Int32(kept)
-    # (a `tree_balanced` fit folds the leaf's least weight tree by tree, as a weighted one does after its weights are read)
+    # (a `tree_balanced` fit takes the leaf's least weight in each tree's weight units: nothing is folded here)
     var weighed = weights_addr != 0 or config.tree_balanced
     var plan = classifier_plan(
         config, plan_rows, n_features, fold_min_weight=not weighed
