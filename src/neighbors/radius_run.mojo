@@ -33,11 +33,13 @@ struct RadiusRequest(Copyable, Movable):
     var radius: Float64
     var metric_arg: Float64
     var device_status: Bool
-    var cover: Bool  # algorithm='rbc': the CPU column searches a random ball cover (the GPU's pass is one)
+    # algorithm='rbc': the CPU column searches a random ball cover (the GPU's pass is one). 0 no, 1 yes, above 1 the address of
+    # `n_index` uint64 words the boundary lends both passes (neighbors/neighbors_entry_table.mojo `cover`)
+    var cover: Int
 
     def __init__(out self, index: Int, queries: Int, row_starts: Int, n_index: Int, n_queries: Int,
                  n_features: Int, metric: Int, radius: Float64, metric_arg: Float64, device_status: Bool,
-                 cover: Bool = False):
+                 cover: Int = 0):
         self.index = index
         self.queries = queries
         self.row_starts = row_starts

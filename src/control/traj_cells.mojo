@@ -614,12 +614,10 @@ def _subtotal(t: Int, q: StepInts, h: HP, w: WP):
     var row = (t - problem * each) // count
     var e = t - problem * each - row * count
     var total = D64_ZERO
-    for stage in range(T + 1):
-        var own = q.a1 + stage
-        if own > rows - 1:
-            own = rows - 1
-        if own == row:
-            total = dadd(total, w[unsafe_offset=ci(h, CW_PART) + (problem * (T + 1) + stage) * count + e])
+    # (the stages that read this row, `args_at`'s: the one of its time, and of the last row every later one too)
+    var end = T + 1 if row == rows - 1 else min(row - q.a1, T) + 1
+    for stage in range(max(row - q.a1, 0), end):
+        total = dadd(total, w[unsafe_offset=ci(h, CW_PART) + (problem * (T + 1) + stage) * count + e])
     w[unsafe_offset=ci(h, CW_SUB) + t] = total
 
 

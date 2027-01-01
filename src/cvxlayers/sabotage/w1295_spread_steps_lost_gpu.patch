@@ -1,7 +1,7 @@
 diff --git a/cvxlayers/device.mojo b/cvxlayers/device.mojo
 --- a/cvxlayers/device.mojo
 +++ b/cvxlayers/device.mojo
-@@ -260,3 +260,3 @@
+@@ -261,3 +261,3 @@
                  d.cone[CS_STEP](r, which, corrector)
 -        if part != 2:
 +        if part == 1:  # SABOTAGE (w1295-spread-steps-lost-gpu)

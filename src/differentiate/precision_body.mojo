@@ -312,13 +312,15 @@ def pc_unit[STAGE: Int](u: Int, spec: PI, values: PF, slopes: PF, marks: PI, sum
         var at = pc_at(spec, PC_OFF, t) + row * cols + first
         var most = _shared(spec, marks, f, t, pc_at(spec, PC_ROWS, t) + row, block)
         var total = D64_ZERO
+        var some = f != PF_FP32 and most > 0 and most < _INFINITE
+        var scale = _scale(f, most) if some else 0
         for j in range(min(PC_WIDE, cols - first)):  # small-loop(one block's numbers)
             var slope = slopes[unsafe_offset=at + j]
             if _magnitude(slope) >= _INFINITE or _magnitude(values[unsafe_offset=at + j]) >= _INFINITE:
                 total = _D64_NAN  # (the entry refuses it in words)
                 break
-            if f != PF_FP32 and most > 0 and most < _INFINITE:
-                total = dadd(total, dmul(dabs(dfrom_f32(slope)), _bound(f, values[unsafe_offset=at + j], _scale(f, most))))
+            if some:
+                total = dadd(total, dmul(dabs(dfrom_f32(slope)), _bound(f, values[unsafe_offset=at + j], scale)))
         sums[unsafe_offset=u] = total
     elif STAGE == PC_CHUNK or STAGE == PC_TOTAL:
         # (the two folds: of a tensor's blocks by PC_SHARE, and of its chunks)

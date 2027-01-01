@@ -226,10 +226,11 @@ def iv_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, data: IvData, ask: IvAsk,
     # the first fit: two-stage least squares, or of the k-class
     var inner = kit.mm(own.u, seen, ta=True)
     var turn = own.back  # S^-1 T^-1
+    var exog_own = -1  # exog's orthonormal columns, made where the fit first asks for them (`_exogenous`)
     made.kappa = 1.0
     if ask.method != IV_GMM:
         if not ask.kappa_given:
-            made.kappa = _liml_kappa[DEVICE](a, kit, y, endog, exog, q.u, l == k, n - l, who, held) if has_endog else 1.0
+            made.kappa = _liml_kappa[DEVICE](a, kit, y, endog, exog, exog_own, q.u, l == k, n - l, who, held) if has_endog else 1.0
         else:
             made.kappa = ask.kappa
         if ask.fuller != 0.0:
@@ -280,7 +281,7 @@ def iv_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, data: IvData, ask: IvAsk,
     # the sums of squares the tests read, home together
     var rss = kit._sum(cx_squares(kit, resid), False)
     var through = kit._sum(cx_squares(kit, kit.mm(q.u, resid, ta=True)), False)
-    var total = _total[DEVICE](a, kit, y, exog, root, n, held)
+    var total = _total[DEVICE](a, kit, y, exog, exog_own, root, n, held)
     var sums = kit.words_of([rss, through, total])
     var square = Float64(sums[0])
     var freedom = Float64(n - k) if ask.debiased else Float64(n)
@@ -306,39 +307,41 @@ def iv_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, data: IvData, ask: IvAsk,
         made.resids = kit.ew(OP_DIV, resid, root)
     made.fitted = kit.ew(OP_SUB, data.y, made.resids)
     if has_endog:
-        _first_stage[DEVICE](a, kit, made, endog, exog, q.u, n, l, held)
+        _first_stage[DEVICE](a, kit, made, endog, exog, exog_own, q.u, n, l, held)
     return made^
 
 
-def _exogenous[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: Int, exog: Int, mut held: List[Planar]) raises -> Int:
-    """x less what the exogenous columns explain; x itself where there are none. (They are independent: [exog, instruments] is.)"""
+def _exogenous[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: Int, exog: Int, mut own: Int, mut held: List[Planar]) raises -> Int:
+    """x less what the exogenous columns explain; x itself where there are none. (They are independent: [exog, instruments] is.) own: the
+    orthonormal columns of exog, -1 until the first call of a fit makes them."""
     if exog < 0:
         return x
-    var rank = 0
-    var made = cx_factor[DEVICE](a, kit, exog, rank, held)
-    return cx_outside(kit, x, made.u)
+    if own < 0:
+        var rank = 0
+        own = cx_factor[DEVICE](a, kit, exog, rank, held).u
+    return cx_outside(kit, x, own)
 
 
-def _liml_kappa[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, endog: Int, exog: Int, q: Int, exact: Bool, freedom: Int, who: String,
-                              mut held: List[Planar]) raises -> Float64:
+def _liml_kappa[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, endog: Int, exog: Int, mut own: Int, q: Int, exact: Bool, freedom: Int,
+                              who: String, mut held: List[Planar]) raises -> Float64:
     """The least eigenvalue of (Y' M_Z Y)^-1 (Y' M_exog Y): the square of the least singular value of M_exog Y S^-1, where M_Z Y = U S."""
     if exact:
         return 1.0
     var both = kit.hstack2(y, endog)
     var outside = cx_outside(kit, both, q)
     var factor = cx_basis[DEVICE](a, kit, outside, who, String("what the instruments leave of [dependent, endog]"), held)
-    var wide = _exogenous[DEVICE](a, kit, both, exog, held)
+    var wide = _exogenous[DEVICE](a, kit, both, exog, own, held)
     var value = cx_least_value[DEVICE](a, kit, kit.mm(wide, factor.back), held)
     return max(value * value, 1.0)
 
 
-def _first_stage[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut made: IvMade, endog: Int, exog: Int, q: Int, n: Int, l: Int,
+def _first_stage[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut made: IvMade, endog: Int, exog: Int, mut own: Int, q: Int, n: Int, l: Int,
                                mut held: List[Planar]) raises:
     """Each endogenous column on the instruments, beside the exogenous columns: partial R^2, F and its p-value, and the statistic of
     all of them together."""
     var m = kit.c(endog)
     var count = l - (kit.c(exog) if exog >= 0 else 0)
-    var alone = _exogenous[DEVICE](a, kit, endog, exog, held)
+    var alone = _exogenous[DEVICE](a, kit, endog, exog, own, held)
     var explained = kit.mm(q, alone, ta=True)
     var left = cx_outside(kit, endog, q)
     var both = cx_words(kit, kit.hstack2(cx_squares(kit, explained), cx_squares(kit, left)))
@@ -361,11 +364,11 @@ def _first_stage[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut made: IvMade, e
             made.weakest = scale * value * value
 
 
-def _total[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, exog: Int, root: Int, n: Int, mut held: List[Planar]) raises -> Int:
+def _total[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, exog: Int, mut own: Int, root: Int, n: Int, mut held: List[Planar]) raises -> Int:
     """The total sum of squares R^2 is measured against, a 1 x 1 matrix: about the mean where the exogenous columns make a constant."""
     if exog >= 0:
         var one = root if root >= 0 else cx_ones(kit, n, 1)
-        var rest = _exogenous[DEVICE](a, kit, one, exog, held)
+        var rest = _exogenous[DEVICE](a, kit, one, exog, own, held)
         var size = Float64(kit.total_word(cx_squares(kit, rest)))
         if size <= 1e-8 * Float64(n):
             var unit = kit.ew(OP_SCALE, one, scalar=1.0 / cx_root(Float64(n)))

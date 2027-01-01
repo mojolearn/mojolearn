@@ -12,7 +12,7 @@ THE ESTIMATE of |M^-1| is Hager's (SIAM J. Sci. Stat. Comput. 5, 1984) as Higham
 an x of size 1 is a lower bound; the sign vector of the answer, sent through M^-T, says which unit vector gives a larger one; at most
 five steps, and one more solve of a vector of alternating signs against the matrices that mislead the steps. No product with an inverse
 is formed: four or five solves of one right-hand side with the factor the call has. M's own norm is one pass over the words that are
-there already.
+there already, and so is |M^-1| where the call makes the inverse itself (linalg.inv: `made_inverse_size`).
 
 CARE: once per matrix of a call, after its factor. No state."""
 from std.math import inf
@@ -151,6 +151,13 @@ def inverse_size[F: ToldFactor](mut kit: DKit, factor: F, turned: Bool) raises -
     return max(size, found)
 
 
+def made_inverse_size(mut kit: DKit, x: Int) raises -> Float64:
+    """The 1-norm of A^-1 where the call has made it, the kit's matrix x (linalg.inv's solve of the identity): one pass over its words,
+    where the estimate takes up to a dozen solves, each with its waits. Infinite where one of them is no finite number."""
+    var size = matrix_size(kit, x, False)
+    return size if size < inf[DType.float64]() else inf[DType.float64]()
+
+
 def reciprocal_condition(size: Float64, inverse: Float64) -> Float64:
     """1 / (|M| |M^-1|); 0 where the product is past every number."""
     var product = size * inverse
@@ -159,9 +166,11 @@ def reciprocal_condition(size: Float64, inverse: Float64) -> Float64:
     return 1.0 / product
 
 
-def lu_told_solve(mut kit: DKit, am: Int, bm: Int, turned: Bool, tell: Bool, mut info: Int, mut rcond: Float64) raises -> Int:
+def lu_told_solve(mut kit: DKit, am: Int, bm: Int, turned: Bool, tell: Bool, mut info: Int, mut rcond: Float64,
+                  inverts: Bool = False) raises -> Int:
     """x (n x nrhs) of the kit's matrices A x = b, or (`turned`) A^T x = b; `info` the factor's `singular`, x then meaning nothing;
-    `rcond` (`tell`) the reciprocal condition number of the system's matrix."""
+    `rcond` (`tell`) the reciprocal condition number of the system's matrix. `inverts`: b is the identity, so x is the inverse, whose
+    norm is read from it."""
     var size = matrix_size(kit, am, turned) if tell else 0.0
     var factor = LuKept(kit, am)
     info = factor.singular
@@ -169,5 +178,5 @@ def lu_told_solve(mut kit: DKit, am: Int, bm: Int, turned: Bool, tell: Bool, mut
         return bm
     var x = factor.solve(kit, bm, turned, factor.refines)
     if tell:
-        rcond = reciprocal_condition(size, inverse_size(kit, factor, turned))
+        rcond = reciprocal_condition(size, made_inverse_size(kit, x) if inverts else inverse_size(kit, factor, turned))
     return x

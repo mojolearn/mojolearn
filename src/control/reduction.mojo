@@ -23,6 +23,7 @@ def reached_basis(mut run: LinearRun, a: Int, b: Int, tol: Float64) raises -> In
     var part = b
     var size = Float64(run.kit.onenorm(b))
     var of_a = -1.0  # (asked where a second step is made)
+    var svd = -1  # linalg.svd, found at the first step
     while size > 0.0:  # driver-loop: over the staircase's steps, each from the one before
         if basis >= 0:
             for _ in range(2):  # small-loop(once, and once more for what rounding left)
@@ -30,7 +31,9 @@ def reached_basis(mut run: LinearRun, a: Int, b: Int, tol: Float64) raises -> In
         var call = LibraryCall(String("linalg.svd"))
         run.lend(call, String("a"), part, [n, run.kit.c(part)])
         call.setting(String("full_matrices"), SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-        var handle = run.ran(call)
+        if svd < 0:
+            svd = call.found()
+        var handle = run.ran_of(call, svd)
         var count = min(n, run.kit.c(part))
         var directions = run.answer(handle, String("U"), n, count)
         var values = run.kit.ptr(run.answer(handle, String("S"), 1, count))

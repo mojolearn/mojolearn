@@ -56,7 +56,7 @@ from vi.words import (
     ST_LR_SOLVE, ST_LR_TURN, ST_NATURAL, ST_NATURAL_SITE, ST_NOISE, ST_NUDGE, ST_PIVOT, ST_PLACE, ST_PREDICT, ST_PREDICT_PULL, ST_PULL,
     ST_ROWS, ST_SITE, ST_STATE_PULL, ST_STEP, ST_SUM, ST_TRIANGLE, ST_VALUE, ST_WEIGH,
 )
-from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, VO_DEALT
 
 comptime _HALF = Float32(0.5)
 comptime _NONE = Float32(0)
@@ -146,8 +146,15 @@ def _pull_site(k: Int, spec: IP, w: F32P, u: F32P, x: F32P, gx: F32P, gu: F32P, 
 
 
 @always_inline
-def _row_place(e: Int, q: StepInts, spec: IP, w: F32P) -> Int:
-    """Where number e of the minibatch stands among the data: the rows are the first of a permutation of all of them, drawn a step."""
+def _deal(b: Int, q: StepInts, spec: IP, w: F32P):
+    """ST_DEAL. Row b of the minibatch: number b of a permutation of all the rows, drawn a step."""
+    var row = Int(rs_permutation_at(_stream(spec, w, q, VI_PURPOSE_ROWS), UInt64(vs(spec, VS_N)), UInt64(b)))
+    _at(spec, w, VO_DEALT).unsafe_bitcast[Int32]()[unsafe_offset=b] = Int32(row)
+
+
+@always_inline
+def _row_place(e: Int, spec: IP, w: F32P) -> Int:
+    """Where number e of the minibatch stands among the data, by the rows that were dealt (`_deal`)."""
     var rows = spec.unsafe_offset(VS_LEN + vs(spec, VS_K) * SI_LEN)
     var i = 0
     while i + 1 < vs(spec, VS_NI) and e >= vs(rows, (i + 1) * AI_LEN + AI_BATCH):  # small-loop(the inputs of the data)
@@ -156,7 +163,7 @@ def _row_place(e: Int, q: StepInts, spec: IP, w: F32P) -> Int:
     var each = vs(own, AI_ROW)
     var b = (e - vs(own, AI_BATCH)) // each
     var part = e - vs(own, AI_BATCH) - b * each
-    var row = Int(rs_permutation_at(_stream(spec, w, q, VI_PURPOSE_ROWS), UInt64(vs(spec, VS_N)), UInt64(b)))
+    var row = Int(_at(spec, w, VO_DEALT).unsafe_bitcast[Int32]()[unsafe_offset=b])
     return vs(own, AI_FULL) + row * each + part
 
 
@@ -227,10 +234,13 @@ def _back(t: Int, spec: IP, w: F32P):
     var x = _at(spec, w, VO_XS).unsafe_offset(s * nx)
     var gx = _at(spec, w, VO_GX).unsafe_offset(s * nx)
     var scale = _at(spec, w, VO_NUM)[unsafe_offset=VN_SCALE]
+    var likelihood = _at(spec, w, VO_R1G).unsafe_offset(s * nx)
+    var prior = _at(spec, w, VO_R2G).unsafe_offset(s * nx)
+    var has_prior = vs(spec, VS_HAS_PRIOR) != 0
     for e in range(at_x, at_x + vs(row, SI_NX)):  # the site's numbers
-        var g = mul(scale, _at(spec, w, VO_R1G)[unsafe_offset=s * nx + e])
-        if vs(spec, VS_HAS_PRIOR) != 0:
-            g = add(g, _at(spec, w, VO_R2G)[unsafe_offset=s * nx + e])
+        var g = mul(scale, likelihood[unsafe_offset=e])
+        if has_prior:
+            g = add(g, prior[unsafe_offset=e])
         gx[unsafe_offset=e] = g
     var direct = kind == GK_DELTA or kind == GK_PROGRAM
     if not direct:
@@ -527,13 +537,13 @@ def _step(j: Int, spec: IP, w: F32P):
 
 
 @always_inline
-def _data(e: Int, q: StepInts, spec: IP, w: F32P):
+def _data(e: Int, spec: IP, w: F32P):
     """ST_DATA. The gradient of the loss in number e of the data an evaluation read, where the caller has that number."""
     var na = vs(spec, VS_NA)
     var total = _NONE
     for s in range(vs(spec, VS_S)):  # the particles
         total = add(total, mul(_at(spec, w, VO_OM)[unsafe_offset=s], _at(spec, w, VO_GA)[unsafe_offset=s * na + e]))
-    var at = _row_place(e, q, spec, w) if vs(spec, VS_NI) > 0 else e
+    var at = _row_place(e, spec, w) if vs(spec, VS_NI) > 0 else e
     _at(spec, w, VO_FULL)[unsafe_offset=at] = _less(mul(_at(spec, w, VO_NUM)[unsafe_offset=VN_SCALE], total))
 
 
@@ -584,7 +594,9 @@ def vi_cell[STAGE: Int](t: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr:
     elif STAGE == ST_NATURAL_SITE:
         _ = _map_site(t, spec, w, _at(spec, w, VO_STATE), _at(spec, w, VO_C))
     elif STAGE == ST_ROWS:
-        _at(spec, w, VO_BATCH)[unsafe_offset=t] = _at(spec, w, VO_ARGS)[unsafe_offset=_row_place(t, q, spec, w)]
+        _at(spec, w, VO_BATCH)[unsafe_offset=t] = _at(spec, w, VO_ARGS)[unsafe_offset=_row_place(t, spec, w)]
+    elif STAGE == ST_DEAL:
+        _deal(t, q, spec, w)
     elif STAGE == ST_NOISE:
         _noise(t, q, spec, w)
     elif STAGE == ST_PLACE:
@@ -649,7 +661,7 @@ def vi_cell[STAGE: Int](t: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr:
     elif STAGE == ST_LAPLACE_OUT:
         laplace_out_cell(t, spec, w)
     elif STAGE == ST_DATA:
-        _data(t, q, spec, w)
+        _data(t, spec, w)
     elif STAGE == ST_FILL:
         w[unsafe_offset=q.a0 + t] = Float32(q.a1)
     elif STAGE == ST_COPY:

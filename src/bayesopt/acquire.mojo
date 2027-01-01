@@ -12,6 +12,7 @@
 What comes home: the head of an array that lies on the device (AH_LEN numbers, the sizes the driver lays its words out by), the raw points' values,
 the searches' info rows, a round each; every one is counted (bayesopt/search.mojo `bo_came_home`). Many batches run as consecutive
 parts, which change no word. State: none."""
+from std.builtin.sort import sort
 from core.d64_words import D64_ZERO, dv, dw
 from optimize.quad_words import QuadArgs
 from optimize.words import MI_FUN, MI_LEN
@@ -587,17 +588,25 @@ struct BoSeek(Movable):
 
 def bo_chosen_starts(values: List[Float64], count: Int) -> List[Int]:
     """The places of the `count` largest values, the first of equal ones first; one that is no number stands behind the others."""
-    var taken = List[Bool](length=len(values), fill=False)
+    var order = List[Int](capacity=len(values))
+    for k in range(len(values)):  # small-loop(the raw points)
+        order.append(k)
+
+    def before(a: Int, b: Int) {imm values} -> Bool:
+        var one = values[a]
+        var two = values[b]
+        var none = one != one
+        if none != (two != two):
+            return not none
+        if not none and one != two:
+            return one > two
+        return a < b
+
+    # (one sort, and not a pass over the pool for each start: both may be large)
+    sort(Span(order), before)
     var chosen = List[Int](capacity=count)
-    for _ in range(min(count, len(values))):  # small-loop(the starts)
-        var best = -1
-        for k in range(len(values)):  # small-loop(the raw points' values)
-            if taken[k]:
-                continue
-            if best < 0 or values[k] > values[best] or (values[best] != values[best] and values[k] == values[k]):
-                best = k
-        taken[best] = True
-        chosen.append(best)
+    for r in range(min(count, len(order))):  # small-loop(the starts)
+        chosen.append(order[r])
     return chosen^
 
 

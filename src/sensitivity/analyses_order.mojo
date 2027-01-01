@@ -19,10 +19,10 @@ from sensitivity.cells import SensCells
 from sensitivity.cells_pull import PULL_WORDS
 from sensitivity.words import (
     SC_ACROSS, SC_ALONG, SC_BACK, SC_BESIDE, SC_CLASS, SC_CLASS_GAP, SC_COUNT, SC_DELTA, SC_DENSITY, SC_DENSITY_OF, SC_EDGE, SC_EXTREME,
-    SC_FIRST, SC_FOLD, SC_GAP, SC_KEYS, SC_LARGEST, SC_LESS, SC_MERGE, SC_PLACES, SC_PULL_ACROSS, SC_PULL_ADD, SC_PULL_BUMP, SC_PULL_CLASS,
+    SC_FIRST, SC_FOLD, SC_GAP, SC_KEYS, SC_LARGEST, SC_LESS, SC_MERGE, SC_OVER, SC_PLACES, SC_PULL_ACROSS, SC_PULL_ADD, SC_PULL_BUMP, SC_PULL_CLASS,
     SC_PULL_END, SC_PULL_GATHER, SC_PULL_MEANS, SC_PULL_MEANS_AT, SC_PULL_POINTS, SC_PULL_SHARED, SC_PULL_SIDES, SC_PULL_SIGN, SC_PULL_STEP,
     SC_PULL_TIED, SC_PULL_VALUE, SC_PULL_WHOLE, SC_PUT, SC_RANKED, SC_SUMMARY, SC_TAKE, SC_UNBIAS, SC_WAVE_INDEX, SC_WAVE_PULL, SC_WITHIN,
-    SENS_BLOCK, SENS_GRID, sens_blocks,
+    SENS_BLOCK, SENS_GRID, sens_blocks, wave_lines,
 )
 
 #: the numbers the arrays of one part of a bootstrap hold together, about
@@ -138,8 +138,10 @@ def rbd_fast_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raise
     var curves = call.room(d * n)
     call.run[SC_ALONG, 1](d * n, 8, call.says([UInt64(n), UInt64(d), UInt64(0), UInt64(0), UInt64(0)]), values, order, 0, curves)
     var sums = sens_waves(call, curves, d, n, 1, 0, harmonics, 0, UInt64(0), wave, who)
+    var shares = call.room(d * wave_lines(0, harmonics))  # the sums over n, once a curve and not at every place of it
+    call.run[SC_OVER](d * wave_lines(0, harmonics), 1, call.says([dfrom_int(n)]), sums, 0, 0, shares)
     var pulls = call.room(d * n)
-    call.run[SC_WAVE_PULL](d * n, 16 * harmonics, call.says([UInt64(n), UInt64(harmonics)]), curves, sums, given, pulls, wave)
+    call.run[SC_WAVE_PULL](d * n, 16 * harmonics, call.says([UInt64(n), UInt64(harmonics)]), curves, shares, given, pulls, wave)
     var back = call.room(d * n)
     call.run[SC_BACK, 1](d * n, 2, call.says([UInt64(n)]), pulls, order, 0, back)
     var dst = made.ask(call, 0, y.x.dims)
@@ -216,9 +218,16 @@ struct _DeltaSample(Movable):
         self.sums = sens_sums(call, beside, 2, self.n, draws.count, draws.key, 0, who)
         self.ends = _ends(call, self.values, self.n)
 
-    def says[DEVICE: Bool](self, mut call: CellCall[SensCells, DEVICE], first: Int, more: Int = 0) raises -> Int:
-        """The points' words of a part's steps, and one more."""
-        return call.says([UInt64(self.n), UInt64(self.d), UInt64(first), UInt64(self.draws), self.key, UInt64(more)])
+    def says[DEVICE: Bool](self, mut call: CellCall[SensCells, DEVICE], first: Int) raises -> Int:
+        """The points' words of a part's steps."""
+        return call.says([UInt64(self.n), UInt64(self.d), UInt64(first), UInt64(self.draws), self.key])
+
+
+def _with_shares(var words: List[UInt64]) -> List[UInt64]:
+    """The words of SC_PULL_BUMP: behind a part's, each grid point's share of the way, which every point's sums over the grid read."""
+    for g in range(SENS_GRID):  # small-loop(the grid)
+        words.append(ddiv(dfrom_int(g), dfrom_int(SENS_GRID - 1)))
+    return words^
 
 
 struct _DeltaPart(Movable):
@@ -350,7 +359,7 @@ def delta_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var lines = part.lines
         var count = part.count
         var fresh = UInt64(1 if first == start else 0)
-        var cut_words = call.says([UInt64(n), UInt64(classes), UInt64(lines * n)])
+        var cut_words = call.says(_with_shares([UInt64(n), UInt64(classes), UInt64(lines * n)]))
         var pulls = call.room(lines * n)
         var density = 0
         if of_delta:
@@ -368,7 +377,8 @@ def delta_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             var steps = call.room(lines)
             call.run[SC_PULL_STEP](lines, 2 * classes * SENS_GRID, cut_words, gaps, signs, part.along, steps)
             var all_bumps = call.room(3 * count * n)
-            call.run[SC_PULL_BUMP, 1](count * n, 128 * SENS_GRID, s.says(call, first, count * SENS_GRID), s.values, s.sums, shared, all_bumps)
+            var all_says: List[UInt64] = [UInt64(n), UInt64(d), UInt64(first), UInt64(draws.count), s.key, UInt64(count * SENS_GRID)]
+            call.run[SC_PULL_BUMP, 1](count * n, 128 * SENS_GRID, call.says(_with_shares(all_says^)), s.values, s.sums, shared, all_bumps)
             var all_sums = sens_sums(call, all_bumps, 3 * count, n, 0, UInt64(0), 0, who)
             var all_words = call.room(PULL_WORDS * count)
             call.run[SC_PULL_WHOLE](count, 64, call.says([UInt64(n), UInt64(first)]), all_sums, s.sums, 0, all_words)

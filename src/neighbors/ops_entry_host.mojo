@@ -57,14 +57,14 @@ def nb_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: M
         # radius_neighbors_count_binding). The host pass returns no finite
         # word: the radius RUN scans a borrowed query on the host first.
         return radius_neighbors_count_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], Float32(f[unsafe_offset=0]),
-                                           p[unsafe_offset=3], Float32(f[unsafe_offset=1]), p[unsafe_offset=4] != 0)
+                                           p[unsafe_offset=3], Float32(f[unsafe_offset=1]), p[unsafe_offset=4])
     if operation == NB_OP_RADIUS_FILL:
         # The export's body (radius_neighbors_fill_binding): the id and
         # distance addresses are read only for a non-empty result.
         var capacity = p[unsafe_offset=3]
         return radius_neighbors_fill_host(a[unsafe_offset=0], a[unsafe_offset=1], i32_ptr(a[unsafe_offset=2]), a[unsafe_offset=3] if capacity > 0 else 0,
                                           a[unsafe_offset=4] if capacity > 0 else 0, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], Float32(f[unsafe_offset=0]),
-                                          capacity, p[unsafe_offset=4] != 0, p[unsafe_offset=5], Float32(f[unsafe_offset=1]), p[unsafe_offset=6] != 0)
+                                          capacity, p[unsafe_offset=4] != 0, p[unsafe_offset=5], Float32(f[unsafe_offset=1]), p[unsafe_offset=6])
     if operation == NB_OP_SEARCH:
         # The export's body (bindings/_mojolearn_core_host.mojo
         # knn_search_binding): the query tile word (p[5]) is unread on the host.

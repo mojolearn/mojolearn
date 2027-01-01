@@ -348,19 +348,20 @@ def radius_neighbors_count_host(
     rad: Float32,
     mtr: Int,
     marg: Float32,
-    covers: Bool = False,
+    covers: Int = 0,
 ) raises -> Int:
     """Pass one of the radius query: `nq + 1` int32 row starts to `ap`;
-    returns the edge count. `covers`: by a random ball cover (algorithm='rbc'),
-    else every row is compared; the answer is the same."""
+    returns the edge count. `covers` not 0: by a random ball cover
+    (algorithm='rbc'), else every row is compared; the answer is the same. Above
+    1 it is the address of `ni` uint64 words, which pass two reads again."""
     var nnz = 0
     radius_check_shapes(ni, nq, nf, rad, "radius_neighbors_count")
     rbc_validate_metric(mtr, marg)
     var index = read_f32(index_address, ni * nf)
     var queries = read_f32(queries_address, nq * nf)
     var counts = List[Int32](length=nq, fill=Int32(0))
-    if covers:
-        var cover = HostBallCover(index, ni, nf, mtr, marg)
+    if covers != 0:
+        var cover = HostBallCover(index, ni, nf, mtr, marg, covers if covers > 1 else 0)
         var cp = rebind[_I32P](counts.unsafe_ptr())
         cover_radius_run(cover, queries, nq, rad, cp, cp, cp, _F32P(unsafe_from_address=queries_address), False)
     else:
@@ -388,11 +389,11 @@ def radius_neighbors_fill_host(
     sq: Bool,
     mtr: Int,
     marg: Float32,
-    covers: Bool = False,
+    covers: Int = 0,
 ) raises -> Int:
     """Pass two of the radius query: columns ascending within each row and
     the distances, in CSR order. Returns the edge count it found. `covers`
-    as in pass one, whose caller asks for true distances (`sq`)."""
+    as in pass one over the same rows, whose caller asks for true distances (`sq`)."""
     var nnz = 0
     radius_check_shapes(ni, nq, nf, rad, "radius_neighbors_fill")
     rbc_validate_metric(mtr, marg)
@@ -417,8 +418,8 @@ def radius_neighbors_fill_host(
     var cols = List[Int32](length=cap, fill=Int32(0))
     var dists = List[Float32](length=cap, fill=Float32(0.0))
     var actual_counts = List[Int32](length=nq, fill=Int32(0))
-    if covers and sq:
-        var cover = HostBallCover(index, ni, nf, mtr, marg)
+    if covers != 0 and sq:
+        var cover = HostBallCover(index, ni, nf, mtr, marg, covers if covers > 1 else 0, covers > 1)
         cover_radius_run(cover, queries, nq, rad, rebind[_I32P](actual_counts.unsafe_ptr()), rebind[_I32P](indptr.unsafe_ptr()),
                          rebind[_I32P](cols.unsafe_ptr()), rebind[_F32P](dists.unsafe_ptr()), True)
     else:

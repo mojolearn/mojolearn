@@ -117,6 +117,7 @@ def min_sag[SP: Bool, //](
     var first = 0
     var last_step = n * max_iter
     var ended = 0
+    var head = state.create_sub_buffer[DType.int32](0, STEP_HEAD)  # the state's first words, viewed once
     k = 0
     while first < last_step and ended == 0:  # driver-loop: over the launches of at most `budget` steps
         var last = min(first + budget, last_step)
@@ -137,10 +138,8 @@ def min_sag[SP: Bool, //](
                 cd_seed_word(qn_solver_seed(word)), Int64(first), Int64(last), grid_dim=1, block_dim=LINEAR_TPB,
             )
         first = last
-        var head = state.create_sub_buffer[DType.int32](0, STEP_HEAD)
         ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=head)
         ctx.synchronize()
-        _ = head^
         ended = Int(home.unsafe_ptr().unsafe_load(STEP_DONE))
         k = Int(home.unsafe_ptr().unsafe_load(STEP_EPOCHS))
         if history != 0 and first % n == 0:
@@ -155,6 +154,7 @@ def min_sag[SP: Bool, //](
     _ = answer^
     _ = before^
     _ = words^
+    _ = head^
     _ = state^
     _ = slots^
     _ = grad^

@@ -1,6 +1,6 @@
 --- a/causalx/crossfit.mojo
 +++ b/causalx/crossfit.mojo
-@@ -438,3 +438,3 @@
+@@ -464,3 +464,3 @@
              inside.append(own^)
 -            outside.append(rows_matching(folds, ptr64(arms), n, f, False, -1))
 +            outside.append(rows_matching(folds, ptr64(arms), n, f, True, -1))  # SABOTAGE w1363-model-saw-the-row: fitted on the rows it is asked of

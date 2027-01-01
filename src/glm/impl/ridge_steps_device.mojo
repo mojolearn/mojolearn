@@ -57,7 +57,7 @@ def ridge_steps_device(ctx: DeviceContext, method: Int, x: Int, y: Int, coef: In
     enqueue_fill(ctx, words, Float32(0))
     enqueue_fill(ctx, state, Int32(0))
     enqueue_fill(ctx, slots, Float32(0))
-    var home = ctx.enqueue_create_host_buffer[DType.int32](targets * head)
+    var home = ctx.enqueue_create_host_buffer[DType.int32](targets * STEP_HEAD)  # a target's head, never its rows
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
     var dy = ctx.enqueue_create_buffer[DType.float32](n * targets)
     fold_x_fill(ctx, dx, x, n * d)

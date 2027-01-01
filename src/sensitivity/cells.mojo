@@ -132,12 +132,14 @@ def _walk(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
 @always_inline
 def _distance(i: Int, p: TailsP, a: TailsP, d0: TailsP):
     """The square of the distance of two trajectories (Campolongo, Cariboni and Saltelli 2007): the sum over every pair of
-    their points of the Euclidean distance. Both places of a pair make the sum in the same order."""
+    their points of the Euclidean distance. The place above the diagonal writes both places of its pair."""
     var n = _n(p, 0)
     var width = _n(p, 1)
     var d = _n(p, 2)
-    var first = min(i // n, i % n)
-    var second = max(i // n, i % n)
+    var first = i // n
+    var second = i % n
+    if second < first:
+        return
     var total = D64_ZERO
     if first != second:
         for s in range(width):  # the points of one
@@ -147,7 +149,9 @@ def _distance(i: Int, p: TailsP, a: TailsP, d0: TailsP):
                     var gap = dsub(a[unsafe_offset=(first * width + s) * d + j], a[unsafe_offset=(second * width + t) * d + j])
                     square = dadd(square, dmul(gap, gap))
                 total = dadd(total, dsqrt(square))
-    d0[unsafe_offset=i] = dmul(total, total)
+    var made = dmul(total, total)
+    d0[unsafe_offset=i] = made
+    d0[unsafe_offset=second * n + first] = made
 
 
 @always_inline

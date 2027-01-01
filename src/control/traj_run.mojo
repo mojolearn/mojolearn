@@ -472,7 +472,7 @@ struct TrajectoryRun(Movable):
             else:
                 var most = max(self.ask.slots[CK_COST], max(self.ask.slots[CK_END], self.ask.slots[CK_DYNAMICS]))
                 self._each[CT_PARTS](stages, 4 * most + 2 * (z + k), 24 * self._program_work(), step, closed)
-            self.run.run[CT_SUBTOTAL](B * self.ask.rows * k, B * self.ask.rows * k * (T + 1), StepInts(0, step))
+            self.run.run[CT_SUBTOTAL](B * self.ask.rows * k, B * k * (self.ask.rows + T + 1), StepInts(0, step))  # (a stage is in one row)
             self.run.run[CT_TOTAL](self.ask.rows * k, B * self.ask.rows * k, StepInts())
         self._problems[CT_CARRY](self.ask.n)
 

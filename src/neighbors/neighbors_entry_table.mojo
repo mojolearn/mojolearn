@@ -65,7 +65,9 @@ comptime NB_OP_REGRESS_RESIDENT = 6
 #                 p: n_index, n_queries, n_features, nnz capacity, return_sqrt, metric, cover
 #                 f: radius, metric_arg            -> the edge count found
 # `cover` (lane w1343): 1 where the caller named the random ball cover. The CPU column compares every row without it; the
-# GPU's pass is that cover either way.
+# GPU's pass is that cover either way. Above 1 (lane w1411) it is the address of n_index uint64 words that the caller lends both
+# passes of one query: the count leaves every row's landmark there and the fill reads them, so that the distances from the rows
+# to the landmarks are computed once a query.
 comptime NB_OP_RADIUS_COUNT = 7
 comptime NB_OP_RADIUS_FILL = 8
 # The k-NN query and the vote on merged neighbors (lane dw-neighbors,
@@ -564,18 +566,18 @@ def nb_regress_resident_call(entry: NativeDescriptorCall, handle: Int, index: In
 
 def nb_radius_count_call(entry: NativeDescriptorCall, index: Int, queries: Int, row_starts: Int, status: Int,
                          n_index: Int, n_queries: Int, n_features: Int, metric: Int,
-                         radius: Float64, metric_arg: Float64, cover: Bool = False) raises -> Int:
+                         radius: Float64, metric_arg: Float64, cover: Int = 0) raises -> Int:
     var addresses: List[Int] = [index, queries, row_starts, status]
-    var ints: List[Int] = [n_index, n_queries, n_features, metric, Int(cover)]
+    var ints: List[Int] = [n_index, n_queries, n_features, metric, cover]
     var floats: List[Float64] = [radius, metric_arg]
     return native_descriptor_call(entry, NB_OP_RADIUS_COUNT, addresses, ints, floats)
 
 
 def nb_radius_fill_call(entry: NativeDescriptorCall, index: Int, queries: Int, row_starts: Int, ids: Int,
                         distances: Int, n_index: Int, n_queries: Int, n_features: Int, capacity: Int,
-                        metric: Int, radius: Float64, metric_arg: Float64, cover: Bool = False) raises -> Int:
+                        metric: Int, radius: Float64, metric_arg: Float64, cover: Int = 0) raises -> Int:
     var addresses: List[Int] = [index, queries, row_starts, ids, distances]
-    var ints: List[Int] = [n_index, n_queries, n_features, capacity, 1, metric, Int(cover)]
+    var ints: List[Int] = [n_index, n_queries, n_features, capacity, 1, metric, cover]
     var floats: List[Float64] = [radius, metric_arg]
     return native_descriptor_call(entry, NB_OP_RADIUS_FILL, addresses, ints, floats)
 

@@ -226,10 +226,10 @@ struct LsqDrive(Movable):
             var d = problem.model.held[_M_D].copy()
             var work = problem.model.held[_M_CURVES].copy()
             var t = problem.model.held[_M_T].copy()
-            # (before the solve's first cost no stage reads a sum: any words of the solve's own stand in)
-            var sums = problem.model.held[_M_ROOTS].copy()
-            if len(problem.sums) > 0:
-                sums = problem.sums[0].copy()
+            # (before the solve's first cost no stage reads a sum: any words of the solve's own stand in; one
+            # handle is taken a stage, not that one and then the sums')
+            var sums = (problem.sums[0].copy() if len(problem.sums) > 0
+                        else problem.model.held[_M_ROOTS].copy())
             var free = self.words.held_free[0].copy()
             ctx.enqueue_function[lsq_drive_kernel[S]](
                 _raw(w), _raw(home), _raw(d), _raw(sums), _raw(work), _raw(t),
