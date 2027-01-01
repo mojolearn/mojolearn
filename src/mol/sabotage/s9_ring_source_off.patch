@@ -1,0 +1,12 @@
+diff --git a/mol/stencils.mojo b/mol/stencils.mojo
+--- a/mol/stencils.mojo
++++ b/mol/stencils.mojo
+@@ -184,7 +184,7 @@
+         if i >= 0 and i < self.n:
+             found.append(i)
+         elif self.periodic:
+-            found.append(i + self.n if i < 0 else i - self.n)
++            found.append(i + self.n - 1 if i < 0 else i - self.n)  # SABOTAGE s9-ring-source-off
+         else:
+             if i < 0:
+                 self.low.named(place, found)

@@ -1,0 +1,8 @@
+{
+  "title": "Learn the term an equation is missing, and its formula",
+  "keywords": ["universal differential equation", "ude", "neural ode", "sindy", "equation discovery", "symbolic", "parameter refinement", "multiple shooting", "scientific machine learning"],
+  "operations": ["integrate.UniversalDE", "integrate.universal_fit", "integrate.universal_program", "sindy.CustomLibrary", "sindy.SINDy", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "a mean squared error below 1e-4 and the coefficients 0, 1 and -0.5 within 0.01",
+  "languages": ["python"]
+}

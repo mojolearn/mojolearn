@@ -152,7 +152,7 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         var lay = w.constant(columns, many, cut^)
         var row = w.node(_MATMUL, [z, lay], List[Int]())
         given.append(shaped_as(w, row, dims))
-    var answered = nodes_within(w, one.record, r, version, given)
+    var answered = _copied(w, one.record, r, version, inputs, given)
     return w.node(_RESHAPE, [answered], [1, one.count])
 
 
@@ -163,12 +163,12 @@ def shaped_as(mut w: _Record, value: Int, dims: List[Int]) -> Int:
     return w.node(_RESHAPE_N, [value], [0, _product_of(dims)])
 
 
-def nodes_within(mut w: _Record, record: UmRecord, mut r: _Reader, version: Int, mut given: List[Int]) raises -> Int:
-    """The constants and the nodes of `record`, whose words `r` has read up to its inputs' kinds, set inside `w` over `given`, the values
-    that stand for its inputs, behind which its nodes are added; its answer's reference."""
+def _copied(mut w: _Record, record: UmRecord, mut r: _Reader, version: Int, inputs: Int, mut given: List[Int]) raises -> Int:
+    """A program's constants and nodes written into the record behind what stands there: `given` names what stands for each of its inputs, and its
+    nodes come behind them; `r` has read its inputs. The reference of its one answer."""
     ref ints = record.ints
     if version != 1:
-        for _ in range(len(given)):  # small-loop(the inputs' kinds)
+        for _ in range(inputs):  # small-loop(their kinds)
             _ = r.take(ints)
     var constants = r.take(ints)
     var before = w.constants

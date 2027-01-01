@@ -24,6 +24,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from optimize.program_work import program_work
 from usermodel.arith import int_word, word_int
 from usermodel.lower import um_plan_header, um_widen_plan
+from usermodel.reach import um_operand_reach
 from usermodel.words import (
     UH_CONST, UH_D, UH_INST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, UH_WORDS, UI_A, UI_B, UI_C,
     UI_DST, UI_K, UI_OP, UI_R, UI_SAC, UI_SAR, UI_SBC, UI_SBR, UI_WORDS, UO_MATMUL, UO_REDUCE, uh_in_size, uh_in_slot, um_is_binary,
@@ -109,10 +110,24 @@ def _crossed(where: String, name: String) -> Error:
 
 
 def _find(values: List[_Value], at: Int, where: String, name: String) raises -> Int:
+    """The value that holds scratch word `at`: a whole one at any of its words (a slice of the parameters), an observed one at its first."""
     for k in range(len(values)):  # small-loop(the program's values, once a call)
-        if values[k].at == at:
+        var v = values[k]
+        if v.at == at or (v.kind == _WHOLE and at > v.at and at < v.at + v.lanes):
             return k
     raise Error("ValueError: " + where + ": the program of " + name + " reads inside a value")
+
+
+def _reached(values: List[_Value], at: Int, reach: Int, where: String, name: String) raises:
+    """Refuses a reading of `reach` words from scratch word `at` on that begins in a whole value and ends in an observed one: the two were
+    concatenated, and an observation has one number of the second."""
+    if at < 0:
+        return
+    var k = _find(values, at, where, name)
+    while values[k].kind == _WHOLE and at + reach > values[k].at + values[k].lanes:  # small-loop(the values behind it)
+        k += 1
+        if k >= len(values) or values[k].kind != _WHOLE:
+            raise _crossed(where, name)
 
 
 struct _Rewrite(Movable):
@@ -154,7 +169,7 @@ struct _Rewrite(Movable):
             self.words[other_word] = int_word(1 if count > 1 else 0)
             return
         var v = self.values[_find(self.values, r.ref_word, where, name)]
-        self.words[word] = int_word(v.place)
+        self.words[word] = int_word(v.place + r.ref_word - v.at)
         if not along:
             return
         if v.kind == _WHOLE:
@@ -212,6 +227,9 @@ def _rewritten(plan: List[Float32], sizes: List[Int], x_at: Int, m: Int, n: Int,
         var sac = word_int(plan[w + UI_SAC])
         var sbr = word_int(plan[w + UI_SBR])
         var sbc = word_int(plan[w + UI_SBC])
+        _reached(rw.values, ra, um_operand_reach(plan, w, False), where, name)
+        if two:
+            _reached(rw.values, rb, um_operand_reach(plan, w, True), where, name)
         # down the result's rows, and along its columns: each operand's reading of that axis and of the other
         var a_down = _Read(ra, rows, sar, kk if product or fold else cols, sac)
         var a_along = _Read(ra, cols, sac, rows, sar)

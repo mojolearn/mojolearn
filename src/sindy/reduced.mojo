@@ -23,7 +23,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from optimize.fn_shared import opt_objective_record
 from sindy.admit import shape_of, there
-from sindy.program import _ADD, _MATMUL, _MUL, _RESHAPE, _RESHAPE_N, _Reader, _Record, _TRANSPOSE, nodes_within, shaped_as
+from sindy.program import _ADD, _MATMUL, _MUL, _RESHAPE, _RESHAPE_N, _Reader, _Record, _TRANSPOSE, _copied, shaped_as
 from usermodel.lower import UmRecord, um_record_asked
 from usermodel.record_save import um_record_answer
 
@@ -225,7 +225,7 @@ struct _Sampled(Movable):
         given.append(shaped_as(w, state, self.shapes[1]))
         for k in range(2, len(self.shapes)):  # small-loop(the program's other inputs)
             given.append(shaped_as(w, first + k - 2, self.shapes[k]))
-        var answered = nodes_within(w, record, self.reader, self.version, given)
+        var answered = _copied(w, record, self.reader, self.version, len(self.shapes), given)
         var row = w.node(_RESHAPE, [answered], [1, self.n])
         var onto = w.constant(self.n, r, self.onto.copy())
         return w.node(_MATMUL, [row, onto], none)

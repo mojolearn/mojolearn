@@ -22,7 +22,7 @@ from sindy.words import (
     OF_SUBSET, OF_TOL, OF_UNBIAS, OP_CONSTRAINED, OP_FIELDS, OP_FROLS, OP_MIOSR, OP_SR3, OP_SSR, OP_STLSQ, PK_DERIVATIVE, PK_LEN, PK_LIBRARY,
     PK_OPTIMIZER, SINDY_MOST_WINDOW,
 )
-from usermodel.lower import um_plan_header, um_record_asked
+from usermodel.lower import UmRecord, um_plan_header, um_record_asked
 from usermodel.packing import number_at, number_put
 from usermodel.words import UH_OUTN
 
@@ -204,6 +204,13 @@ def make_custom(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
     var count = um_plan_header(plan, UH_OUTN)
     if len(names) != 0 and len(names) != count:
         raise refused(where, "the program answers " + String(count) + " numbers, and function_names has " + String(len(names)))
+    return program_words(record, count, names, q[unsafe_offset=I_BIAS] != 0)
+
+
+def program_words(record: UmRecord, count: Int, names: List[String], bias: Bool) raises -> List[UInt32]:
+    """The array of a library that holds one program of `count` answers, over every input; an answer without a name is f0(x), f1(x), .."""
+    var words = pack_open(PK_LIBRARY)
+    var fields: List[UInt32] = [UInt32(0), UInt32(1 if bias else 0)]
     fields.append(UInt32(count))
     fields.append(UInt32(len(record.ints)))
     fields.append(UInt32(len(record.floats)))

@@ -1,0 +1,12 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -469,7 +469,7 @@
+         var up = self.w.scaled(up_sum, 0.5)
+         var down = self.w.scaled(down_sum, 0.5)
+         var from_low = self.reconstructed(up, a, below - 2, 1, count)
+-        var from_high = self.reconstructed(down, a, below + 3, -1, count)
++        var from_high = self.reconstructed(down, a, below + 2, -1, count)  # SABOTAGE s9-wrong-upstream
+         return self.w.plus(from_low, from_high)
+
+     def _pair(mut self, f: Int, a: Int, below: Int, off: Int, count: Int) -> Int:

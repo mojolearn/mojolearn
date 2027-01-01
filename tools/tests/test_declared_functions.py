@@ -122,7 +122,7 @@ def test_no_row_speaks_against_its_own_declaration():
     # lane w1340: a model's array may name its program by the file (vi/packed.mojo `ViProgram`), which may be written again between two calls;
     # get_params runs that program too, for the curvature of a Laplace approximation
     "infer.log_density", "infer.log_density_and_grad", "infer.svi_evaluate", "infer.svi_evaluate_and_grad", "infer.svi_update",
-    "infer.svi_get_params", "manifoldopt.riemannian_gradient", "cde.cdeint", "control.ilqr", "sindy.model_program", "io.readsav",
+    "infer.svi_get_params", "manifoldopt.riemannian_gradient", "cde.cdeint", "control.ilqr", "sindy.model_program", "pde.method_of_lines", "io.readsav",
     "dmd.reduced_program",  # a file, as sindy.model_program
     "nn.init.zeros_", "clip_grad_norm_"])  # an array that every call writes
 def test_what_draws_reads_or_writes_declares_nothing(path):

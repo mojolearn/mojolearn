@@ -1,0 +1,12 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -439,7 +439,7 @@
+             var faces = self._faces(f, e, a, axis)
+             var enters = self.planes_of(faces, a, 0, axis.n)
+             var leaves = self.planes_of(faces, a, 1, axis.n)
+-            var kept = self.w.less(enters, leaves)
++            var kept = self.w.less(leaves, enters)  # SABOTAGE s9-flux-gained
+             kept = self.w.scaled(kept, dv(ddiv(D64_ONE, axis.step)))
+             total.append(self.field(kept, a, axis.n))
+         return self.w.summed(total)

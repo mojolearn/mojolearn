@@ -7,11 +7,12 @@ the same and what is not stands in one place, "Compatibility with PySINDy" below
 
 | public name | what it answers |
 |---|---|
-| `SINDy(optimizer, feature_library, differentiation_method, ...)`: `fit`, `predict`, `score`, `simulate`, `equations`, `coefficients`, `get_feature_names`, `to_program` | the model (`fit_model`, `predict_model`, `score_model`, `simulate_model`, `model_equations`, `model_coefficients`, `model_feature_names`, `model_program`) |
+| `SINDy(optimizer, feature_library, differentiation_method, ...)`: `fit`, `predict`, `score`, `simulate`, `equations`, `coefficients`, `get_feature_names`, `to_program`, `refine` | the model (`fit_model`, `predict_model`, `score_model`, `simulate_model`, `model_equations`, `model_coefficients`, `model_feature_names`, `model_program`, `refine_model`) |
 | `PolynomialLibrary`, `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary`, `PDELibrary`, `WeakPDELibrary`: `transform`, `get_feature_names` | the candidate features (`polynomial_library`, .., `library_transform`, `library_feature_names`) |
 | `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative`, `SINDyDerivative`: a call `(x, t)` | the derivative of samples (`finite_difference`, .., `sindy_derivative`, `differentiate`) |
 | `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS`, `MIOSR`, `EnsembleOptimizer`: `fit(theta, y)` | the sparse regression (`stlsq`, .., `sparse_regression`) |
-| `library_transform_vjp`, `sparse_regression_vjp`, `fit_model_vjp`, `predict_model_vjp`, `score_model_vjp` | what a recorded call of each runs backward |
+| `library_transform_vjp`, `sparse_regression_vjp`, `fit_model_vjp`, `predict_model_vjp`, `score_model_vjp`, `refine_model_vjp` | what a recorded call of each runs backward |
+| `integrate.UniversalDE`: `fit`, `predict`, `to_program` | an equation with a learned term (`integrate.universal_equation`, `universal_fit`, `universal_predict`, `universal_program`), served by this unit |
 
 An object of the first three kinds is one uint32 array (the words of `sindy/words.mojo` PK_*): a call takes the object or its array, in every
 language. A model is its coefficients, one row a state, and the settings it was made with.
@@ -100,8 +101,8 @@ backward makes G once and one factor a target; it does not fit again.
 A prediction is linear in C; the score is R^2, whose slope is by the quotient rule. A SIMULATION of a continuous model has the adjoint equations,
 integrated by `integrate.solve_ivp` over the model's program from each answered time back to the one before; of a discrete-time one the steps
 taken back. Controls are inputs of the program beside the coefficients: a held row has its gradient there, and of controls linear between two times
-what reaches an interval's value and slope goes on to the two rows. The gradient of a whole refinement is then either `simulate`'s in `coef`, or `solve_ivp`'s in `args` of
-`to_program(path, coefficients_as_args=True)`.
+what reaches an interval's value and slope goes on to the two rows. A refinement written by hand takes `simulate`'s gradient in `coef`, or `solve_ivp`'s in `args` of
+`to_program(path, coefficients_as_args=True)`; `refine` is the ready one.
 
 NO GRADIENT, refused in words: in the samples a `SINDyDerivative(kind='spline')` was taken of, since a smoothing spline chooses its knots by them. A library over a program that calls a library function is refused where it is made.
 
@@ -112,6 +113,37 @@ time is linear between two times, one call an interval; one row is held. A discr
 
 The same writer of records makes the program of a reduced model, `dmd.reduced_program` (`sindy/reduced.mojo`, its own table): the operators of
 `dmd.galerkin_operators` or `dmd.operator_inference`, and a caller's nonlinear term set inside, sampled at `dmd.deim`'s rows.
+
+## Refinement, and an equation with a learned term (`sindy/universal.mojo`, `sindy/equation.mojo`)
+
+Nothing here integrates, differentiates or steps: a fit is a composition of the library's own calls in a session of operations
+(`sindy/session_calls.mojo`, through the C interface). Tests: `verify_lanes.d/universal_s8.json`, `universal_s8a.json`; recipe: `recipes/learn_missing_term`.
+
+`refine(x, t)` fits the coefficients that are not 0 to the trajectory itself, by `integrate.multiple_shooting` over the model's program. The
+program's numbers that stand still (those set to 0, the controls of a held row) are constants of the program a fit sees (`freed_record`), so they
+have no column in its least squares. Its gradient in x is multiple shooting's own, the implicit function theorem at the solution.
+
+`integrate.UniversalDE` is y' = physics(t, y, p) + network(y, w) as ONE saved program: the caller's nodes and the network's behind them. So
+`solve_ivp`, `sde.sdeint`, `dde.solve_dde` and their adjoints take it as they take any program.
+
+- `training='adjoint'`: L = sum w (h(y(t)) - d)^2 / sum w, w = 1 / sigma^2 and 0 where nothing was observed, captured as a program and trained by
+  `Program.fit`. The gradient of each step is the solver's adjoint. Of a stochastic equation y(t) is the mean over `n_paths` paths of one seed.
+  Bounded numbers are low + (high - low) / (1 + e^-u), low + log(1 + e^u) or high - log(1 + e^u), and the optimizer moves u.
+- `training='multiple_shooting'` of an ordinary equation: `integrate.multiple_shooting`, with its own bounds, its several trajectories and its
+  program of what is observed.
+- `training='multiple_shooting'` of a stochastic or a delay equation (`sindy/segments.mojo`): the optimizer's steps on the loss of the segments,
+  whose starts are trained with the numbers, and continuity_weight times the squared gaps over the same sum of w. All segments are one call of one
+  solver. Each path of a stochastic equation has its own start in every segment, and its own gap; where a program reads the time, the segment's
+  start is one more state without drift or noise. A delay equation is cut at the multiples of the common measure of its delays (at most 64 parts
+  of the smallest): the delayed state of a segment is the state of an earlier one at the same time since its start, or the history, so the segments
+  side by side are one ordinary equation (Bellman's method of steps), exact. Delays without a common measure, and more than 1024 states of the
+  segments together, are refused in words; 'adjoint' takes them.
+
+Gradients: `universal_predict` in y0 and args, by the solver's adjoint; `universal_fit` of an ordinary equation in y, sigma and a y0 that is not
+fitted, by the implicit function theorem, which asks that the gradient of the loss be 0 where the fit ended. By 'multiple_shooting' least squares
+say so; by 'adjoint' the stopping test does (`tol`, `n_iter_no_change`): the solution is then asked of `integrate.multiple_shooting` over one
+segment from there, and the two losses must agree within `tol`. Refused in words: a fit by 'adjoint' without `tol`, one that its epochs ended, and a
+stochastic or a delay equation's. Second derivatives are not offered: the gradients are functions without a rule of their own.
 
 ## Compatibility with PySINDy
 

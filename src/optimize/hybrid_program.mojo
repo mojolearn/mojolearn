@@ -15,13 +15,13 @@ integration of z applies as solve_ivp's applies the caller's (optimize/hybrid_bo
 differentiable, for the refusal of one that does not cross.
 
 NO DIVISION BY 0: the divisor is max(|g_t + g_y f|, the least normal float32), its sign taken apart, so that the row of an event that is not the one that
-happened never spoils the others' (the rows are gathered by products). An event that happened with a divisor of 0 is refused afterwards, in words.
+happened holds finite numbers too (the gradient of the whole answer reads every row). An event that happened with a divisor of 0 is refused afterwards, in words.
 
 CARE: host code over small programs' words, once a call. State: none. Unsafe memory operations: none."""
 from autograd.program_literals import ProgramLiterals
 from optimize.record_slopes import ProgramRecord, RecordSlopes
 from optimize.sensitivity_program import (
-    ProductNodes, SENSITIVITY_MOST, _Joined, _apart, _numbers_given, _placed, _shape_ints, _size,
+    ProductNodes, SENSITIVITY_MOST, _Joined, _apart, _directions, _numbers_given, _placed, _shape_ints, _size, _value_moved,
 )
 from usermodel.lower import UmRecord, um_record_asked
 
@@ -74,6 +74,15 @@ def _whole(mut made: _Joined, source: ProgramRecord, base: UmRecord, first: Int,
     return _placed(source.answer, first, given, at)
 
 
+def _with_time(mut made: _Joined, rate: Int, numbers: Int) -> Int:
+    """(1, f, 0): how the numbers a program takes move along the solution, `rate` f as a column; args' do not."""
+    var zero: List[Int] = [0]
+    var parts: List[Int] = [made.constant(1, 1, zero), rate]
+    if numbers > 0:
+        parts.append(made.constant(numbers, 1, List[Int]()))
+    return made.stacked(parts)
+
+
 def reset_record(record: UmRecord, events: UmRecord, reset: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, gates: Int, rows: Int,
                  where: String, of_t0: Bool) raises -> UmRecord:
     """The reset program of z (module note): `rows` rows of z's N values, the first `gates` the events'. `record` is f's program, `events` g's (not read
@@ -103,52 +112,26 @@ def reset_record(record: UmRecord, events: UmRecord, reset: UmRecord, n: Int, nu
     var after_line = _whole(made, r, reset, own, of_r)
     var after = made.shaped(after_line, rows, n)
     product.lay(made, of_r)
-    var state_ones = List[Int]()
-    for i in range(n):  # small-loop(the states)
-        state_ones.append(i * all + 1 + i)
-    var lay = made.constant(n, all, state_ones)
     # R_y S + [0 | R_q], a column of S after another: (rows n, K)
-    var gathered = -1
+    var ways = _directions(made, slopes, n, numbers, columns, of_y0, of_args)
+    var turned = List[Int]()
     for k in range(columns):  # driver-loop: over the numbers the solution is differentiated in (program building)
-        var column: List[Int] = [k]
-        var along = made.times(made.shaped(made.times(slopes, made.constant(columns, 1, column)), 1, n), lay)
-        var of_number = k - (n if of_y0 else 0)
-        if of_number >= 0 and of_args and of_number < numbers:  # (the column of t0, the last, has no part of R_q)
-            var number: List[Int] = [1 + n + of_number]
-            along = made.plus(along, made.constant(1, all, number))
-        var moved = product.along(made, along)
-        gathered = made.plus(gathered, made.times(made.shaped(moved, rows * n, 1), made.constant(1, columns, column)))
-    # the rows of z: each event's state, then its S by rows
-    var state_places = List[Int]()
-    var slope_places = List[Int]()
+        var moved = product.along(made, ways[k])
+        turned.append(made.shaped(moved, 1, rows * n))
+    var gathered = made.turned(made.stacked(turned))
+    var own_slopes = List[Int]()  # by event, its (n, K) of them
     for e in range(rows):  # small-loop(the events)
-        for i in range(n):  # small-loop(the states)
-            state_places.append((e * n + i) * total + e * wide + i)
-            for k in range(columns):  # small-loop(as above)
-                slope_places.append(((e * n + i) * columns + k) * total + e * wide + n + i * columns + k)
-    var answer = made.times(made.shaped(after, 1, rows * n), made.constant(rows * n, total, state_places))
-    answer = made.plus(answer, made.times(made.shaped(gathered, 1, rows * n * columns), made.constant(rows * n * columns, total, slope_places)))
+        own_slopes.append(made.rows_of(gathered, e * n, n))
     if gates > 0:
         # the jump's other part: (f+ - R_y f - R_t) times the motion of the event's time, turned
         var before_line = _whole(made, f, record, 0, of_f)
-        var before = made.shaped(before_line, 1, n)
-        var first: List[Int] = [0]
-        var along_f = made.plus(made.times(before, lay), made.constant(1, all, first))  # (1, f, 0)
+        var before = made.shaped(before_line, n, 1)
+        var along_f = _with_time(made, before, numbers)
         var drift_line = product.along(made, along_f)
         var drift = made.shaped(drift_line, rows, n)
         var g = ProgramRecord(events.ints)
         var of_g = _numbers_given(made, g, numbers)
         of_g[1] = made.node(_RESHAPE_N, [state], _shape_ints(g.inputs[1]))
-        var in_t = made.constant(all, 1, first)
-        var y_ones = List[Int]()
-        for i in range(n):  # small-loop(the states)
-            y_ones.append((1 + i) * n + i)
-        var in_y = made.constant(all, n, y_ones)
-        var number_ones = List[Int]()
-        if of_args:
-            for j in range(numbers):  # small-loop(the numbers of args)
-                number_ones.append((1 + n + j) * columns + (n if of_y0 else 0) + j)
-        var in_p = made.constant(all, columns, number_ones)
         var tiny: List[Float32] = [_LEAST]
         var least = made.numbers([1, 1], tiny)
         var derived = RecordSlopes(events)
@@ -157,26 +140,25 @@ def reset_record(record: UmRecord, events: UmRecord, reset: UmRecord, n: Int, nu
             var d = ProgramRecord(row.ints)
             var direction = made.parameters(d, row.params)
             var slope_line = _whole(made, d, row, direction, of_g)
-            var slope = made.shaped(slope_line, 1, all)
-            var by_y = made.times(slope, in_y)
-            var moved = made.plus(made.times(by_y, slopes), made.times(slope, in_p))  # (1, K)
-            var speed = made.plus(made.times(slope, in_t), made.times(by_y, made.shaped(before, n, 1)))
+            var slope = made.shaped(slope_line, all, 1)  # [g_t | g_y | g_q]
+            var moved = _value_moved(made, slope, slopes, n, numbers, columns, of_y0, of_args, of_t0)  # (1, K)
+            var speed = made.plus(made.rows_of(slope, 0, 1), made.times(made.shaped(made.rows_of(slope, 1, n), 1, n), before))
             var size = made.node(_MAXIMUM, [made.node(_ABS, [speed], List[Int]()), least], List[Int]())
             var side = made.node(_DIV, [speed, size], List[Int]())  # (1 or -1; 0 at 0)
             var time = made.node(_DIV, [made.node(_MUL, [moved, side], List[Int]()), size], List[Int]())
-            var which: List[Int] = [e]
-            var mine = made.constant(1, rows, which)
             var of_after = of_f.copy()
-            of_after[1] = made.node(_RESHAPE_N, [made.times(mine, after)], _shape_ints(f.inputs[1]))
+            of_after[1] = made.node(_RESHAPE_N, [made.rows_of(after, e, 1)], _shape_ints(f.inputs[1]))
             var behind_line = _whole(made, f, record, 0, of_after)
             var behind = made.shaped(behind_line, 1, n)
-            var jump = made.node(_SUB, [behind, made.times(mine, drift)], List[Int]())
+            var jump = made.node(_SUB, [behind, made.rows_of(drift, e, 1)], List[Int]())
             var whole = made.times(made.shaped(jump, n, 1), time)  # (n, K)
-            var places = List[Int]()
-            for k in range(n * columns):  # small-loop(the states by those numbers)
-                places.append(k * total + e * wide + n + k)
-            answer = made.plus(answer, made.times(made.shaped(whole, 1, n * columns), made.constant(n * columns, total, places)))
-    made.r.answer = made.node(_RESHAPE_N, [answer], [0, total])
+            own_slopes[e] = made.plus(own_slopes[e], whole)
+    # the rows of z: each event's state, then its S by rows
+    var parts = List[Int]()
+    for e in range(rows):  # small-loop(the events)
+        parts.append(made.shaped(made.rows_of(after, e, 1), n, 1))
+        parts.append(made.shaped(own_slopes[e], n * columns, 1))
+    made.r.answer = made.node(_RESHAPE_N, [made.stacked(parts)], [0, total])
     made.r.answer_dims = [total]
     return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())
 
@@ -200,26 +182,18 @@ def event_speed_record(record: UmRecord, events: UmRecord, n: Int, numbers: Int,
     of_g[1] = made.node(_RESHAPE_N, [state], _shape_ints(g.inputs[1]))
     # (1, f) as a column of the numbers that g takes
     var all = 1 + n + numbers
-    var first: List[Int] = [0]
-    var y_ones = List[Int]()
-    for i in range(n):  # small-loop(the states)
-        y_ones.append((1 + i) * n + i)
-    var along = made.plus(made.constant(all, 1, first), made.times(made.constant(all, n, y_ones), rate))
+    var along = _with_time(made, rate, numbers)
     var along_size = made.node(_ABS, [along], List[Int]())
     var derived = RecordSlopes(events)
-    var gathered = -1
+    var parts = List[Int]()
     for e in range(gates):  # driver-loop: over the events (program building)
         var row = derived.derived(e, 0, all, False, False)
         var d = ProgramRecord(row.ints)
         var direction = made.parameters(d, row.params)
         var slope_line = _whole(made, d, row, direction, of_g)
         var slope = made.shaped(slope_line, 1, all)
-        var speed = made.node(_ABS, [made.times(slope, along)], List[Int]())
-        var size = made.times(made.node(_ABS, [slope], List[Int]()), along_size)
-        var speed_at: List[Int] = [2 * e]
-        var size_at: List[Int] = [2 * e + 1]
-        gathered = made.plus(gathered, made.times(speed, made.constant(1, 2 * gates, speed_at)))
-        gathered = made.plus(gathered, made.times(size, made.constant(1, 2 * gates, size_at)))
-    made.r.answer = made.node(_RESHAPE_N, [gathered], [0, 2 * gates])
+        parts.append(made.node(_ABS, [made.times(slope, along)], List[Int]()))
+        parts.append(made.times(made.node(_ABS, [slope], List[Int]()), along_size))
+    made.r.answer = made.node(_RESHAPE_N, [made.stacked(parts)], [0, 2 * gates])
     made.r.answer_dims = [2 * gates]
     return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())
