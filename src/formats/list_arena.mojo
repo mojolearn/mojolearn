@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""ONE CALL OF LISTS AND MATRICES ON THIS LIBRARY'S COLUMN: `OtArena[B, NAME]`, its arena and its steps, over a family's body `B` that
-holds the steps of the sparse constructors (below OT_FIRST) and those over lists and matrices (ot/matrix_cells.mojo `matrix_step`, the
-kinds below OK_KERNEL) beside its own. The optimal transport calls (ot/run.mojo `OtRun`) and the time series calls (tsml/run.mojo) are
+"""ONE CALL OF LISTS AND MATRICES ON THIS LIBRARY'S COLUMN: `ListArena[B, NAME]`, its arena and its steps, over a family's body `B` that
+holds the steps of the sparse constructors (below OT_FIRST) and those over lists and matrices (formats/list_cells.mojo `matrix_step`, the
+kinds below 32) beside its own. The optimal transport calls (ot/run.mojo `OtRun`) and the time series calls (tsml/run.mojo `TsRun`) are
 the two. The arena, its growth, the stable sort and the widening of a float32 array that lies on the device are the sparse constructors'
 own (formats/sparse_make_run.mojo `SparseMaker`). `NAME` is the module's, for a refusal's words.
 
@@ -13,19 +13,20 @@ at the end, the answers, or leaves them in device words where the call was lent 
 `mark` and `back` give the room of a finished part of a call to the next: a loop over subproblems takes its room once.
 
 CARE: once per call; host loops are over the rounds of an iteration and small lists. LIFETIMES: the arena owns every buffer a step
-reads; a view made for a copy is named after the wait that ends it. Cut out of ot/run.mojo by lane w1361 (2026-12-31), unchanged, so
-that a second family runs the same methods and not a copy of them. No state: a second binary compiling this file holds nothing."""
+reads; a view made for a copy is named after the wait that ends it. Cut out of ot/run.mojo by the lanes w1361 and w1393 (2026-12-31),
+the methods unchanged, so that a second family runs them and not a copy, and here beside the arena they stand on, so that an edit of a
+transport's words or steps rebuilds no other family. No state: a second binary compiling this file holds nothing."""
 from core.d64_words import dcanon, dv, dw
 from core.device_lent import LentAnswers, answer_land, answer_words, on_device_array
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FnArray, FnResult, fn_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.step_run import StepBody, StepInts
-from formats.sparse_make_body import MK_COPY_WORDS, MK_FROM_F32, MK_TO_F32
-from formats.sparse_make_run import SparseMaker
-from ot.words import (
+from formats.list_words import (
     OF_COUNT, OF_NEGATIVE, OF_NUMBER, OK_CHECK, OK_FILL, OK_FILL_INTS, OK_FOLD, OK_MAP, OK_PRODUCT, OK_TURN, OK_WITH, OM_ABS,
     OT_BITS, OT_FIRST, OT_FOLD, OW_MUL,
 )
+from formats.sparse_make_body import MK_COPY_WORDS, MK_FROM_F32, MK_TO_F32
+from formats.sparse_make_run import SparseMaker
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 comptime _MOST = 2147483646
@@ -37,7 +38,7 @@ def ot_sized(who: String, count: Int) raises:
         raise Error("ValueError: mojolearn." + who + ": " + String(count) + " numbers are more than one call's 32-bit places hold")
 
 
-struct OtMark(ImplicitlyCopyable, Movable):
+struct ListMark(ImplicitlyCopyable, Movable):
     """How much of the arena was taken."""
     var ints: Int
     var words: Int
@@ -47,7 +48,7 @@ struct OtMark(ImplicitlyCopyable, Movable):
         self.words = words
 
 
-struct OtArena[B: StepBody, NAME: StaticString](Movable):
+struct ListArena[B: StepBody, NAME: StaticString](Movable):
     """One call's arena and steps (module note)."""
     var m: SparseMaker[Self.B]
     #: an array of the call was lent where it lies on the device: the answers stay there
@@ -66,10 +67,10 @@ struct OtArena[B: StepBody, NAME: StaticString](Movable):
         """Items 0 .. count - 1 of a step; `work` its scalar operations in all, about (they size the host's split)."""
         self.m.run.run[OT_FIRST + KIND * OT_BITS + BITS](count, work, StepInts(a0, a1, a2, a3, a4, a5, a6))
 
-    def mark(self) -> OtMark:
-        return OtMark(self.m.ints, self.m.words)
+    def mark(self) -> ListMark:
+        return ListMark(self.m.ints, self.m.words)
 
-    def back(mut self, mark: OtMark):
+    def back(mut self, mark: ListMark):
         """What was taken since the mark is free again; the steps queued on it run before any that is given the room."""
         self.m.ints = mark.ints
         self.m.words = mark.words
@@ -285,7 +286,7 @@ struct OtArena[B: StepBody, NAME: StaticString](Movable):
         return to
 
     def joined[OP: Int](mut self, x: Int, y: Int, count: Int, by: Int = 0) raises -> Int:
-        """The numbers x and y joined one by one (ot/words.mojo OW_*): their word."""
+        """The numbers x and y joined one by one (formats/list_words.mojo OW_*): their word."""
         var to = self.m.take_words(count)
         self.step[OK_WITH, OP](count, 4 * count, x, y, to, by)
         return to

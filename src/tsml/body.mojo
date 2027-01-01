@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BODY OF A TIME SERIES CALL'S STEPS (core/step_run.mojo `StepBody`): a step below OT_FIRST is one of the sparse constructors'
-(the arena's widening, its sort), a kind below TK_FIRST one over lists and matrices (ot/matrix_cells.mojo), the others are this
+(the arena's widening, its sort), a kind below TK_FIRST one over lists and matrices (formats/list_cells.mojo), the others are this
 family's by their kind (tsml/words.mojo). One body for the host's loops and every GPU's kernels; which step runs is known at compile
 time. No state."""
 from core.step_run import StepBody, StepInts
 from core.step_words import StepInt32s, StepUInt64s
+from formats.list_cells import matrix_step
+from formats.list_words import OT_BITS, OT_FIRST
 from formats.sparse_make_body import MakeBody
-from ot.matrix_cells import matrix_step
-from ot.words import OT_BITS, OT_FIRST
 from tsml.dp_cells import dp_step
 from tsml.profile_cells import profile_step
 from tsml.rocket_cells import rocket_step

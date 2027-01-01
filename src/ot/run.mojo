@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""ONE OPTIMAL TRANSPORT CALL ON THIS LIBRARY'S COLUMN: `OtRun`, the arena and the steps of ot/arena.mojo over this family's body
-(ot/body.mojo), as the finite elements' and the matrix types' calls are the sparse constructors' arena over theirs. No state."""
+"""ONE OPTIMAL TRANSPORT CALL ON THIS LIBRARY'S COLUMN: `OtRun`, the arena and the steps of formats/list_arena.mojo over this family's
+body (ot/body.mojo), as the finite elements' and the matrix types' calls are the sparse constructors' arena over theirs. No state."""
 from core.d64_words import dadd, dmul, dv, dw
-from ot.arena import OtArena, ot_sized  # (ot_sized: this family's files take it from here with OtRun)
+from formats.list_arena import ListArena, ot_sized  # (ot_sized: this family's files take it from here with OtRun)
 from ot.body import OtBody
 
 
@@ -13,5 +13,5 @@ def host_plus(a: Float64, b: Float64, c: Float64) -> Float64:
     return dv(dadd(dw(a), dmul(dw(b), dw(c))))
 
 
-#: a call of this family (ot/arena.mojo, module note)
-comptime OtRun = OtArena[OtBody, "ot"]
+#: a call of this family (formats/list_arena.mojo, module note)
+comptime OtRun = ListArena[OtBody, "ot"]

@@ -8,7 +8,7 @@ Mensch and Vert 2021), not below 0 and 0 at y = x, and its exponential for the a
 gradient goes through the three: S(x, x) moves with x on both of its sides, which are alike, so the second is taken twice.
 
 CARE: once per call. No state."""
-from ot.words import (
+from formats.list_words import (
     OK_LEAST, OK_OUTER, OK_WITH, OM_EXP, OW_ADD, OW_DIV, OW_MUL, OW_ONE, OW_POWER, OW_SUB,
 )
 from tsml.centers import clustered, settled

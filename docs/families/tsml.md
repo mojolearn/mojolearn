@@ -24,7 +24,7 @@ The methods of each class are functions too (`rocket_fit`, `rocket_transform`, .
 
 | need | whose it is |
 |---|---|
-| the lists and matrices of a call, their folds, the answers left on the device | `src/ot/arena.mojo`, `src/ot/matrix_cells.mojo` |
+| the lists and matrices of a call, their folds, the answers left on the device | `src/formats/list_arena.mojo`, `src/formats/list_cells.mojo` |
 | that arena's words, its growth, the stable sort | `src/formats/sparse_make_run.mojo` |
 | the kernel that runs a step a thread an item, and the host's split of the same items | `src/core/step_run.mojo` |
 | float64 arithmetic that is the same word on the host and on every GPU | `src/core/d64_words.mojo` |

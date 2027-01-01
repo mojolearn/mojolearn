@@ -9,9 +9,9 @@ from core.d64_words import (
 )
 from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
+from formats.list_words import OT_FOLD
 from formats.sparse_make_body import sort_key
 from randstreams.stream import rs_stream, rs_u32_at, rs_unit
-from ot.words import OT_FOLD
 from tsml.words import (
     TK_KM_COPY, TK_KM_DRAW, TK_KM_LENGTH, TK_KM_NEAREST, TK_KM_SPREAD, TK_KN_NEAR, TK_KN_VOTE, TK_LB_CODE, TK_LB_KEY, TK_SC_APPLY,
     TK_SC_RESIZE, TK_SC_STATS,

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TIME SERIES LEARNING UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.tsml.functions.v1
 (tsml/tsml_entry.mojo) and the derivative rules of its functions. Its closure is the floor, tsml/, the arena of lists and matrices and its
-steps (ot/arena.mojo, ot/matrix_cells.mojo, ot/words.mojo: leaves of ot), the sparse constructors' arena and steps
+steps (formats/list_arena.mojo, list_cells.mojo, list_words.mojo: leaves), the sparse constructors' arena and steps
 (formats/sparse_make_run.mojo, sparse_make_body.mojo: leaves), the random streams' leaf and the rule interface, so an edit under tsml/
 rebuilds this library alone. It asks no other unit but through the rule door and answers none. No member family. Exports `mjunit_tsml_v1`
 only (capi/split/unit_ot.mojo's form)."""

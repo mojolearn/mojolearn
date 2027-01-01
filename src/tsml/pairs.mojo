@@ -15,7 +15,7 @@ over the distributions q of alignments of E_q[cost] - gamma entropy(q), so at th
 z, lies above it and touches it there, and its least is this mean. Neither step raises the sum of the costs.
 
 CARE: one description a run; a mark and a return give a range's room to the next. No state."""
-from ot.words import OK_WITH, OW_ADD
+from formats.list_words import OK_WITH, OW_ADD
 from tsml.run import SeriesSet, TsRun
 from tsml.words import (
     SH_RUN, TB_GAK, TB_KEEP, TB_SIDE, TB_SOFT, TILE, TK_ALIGNED, TK_BACK, TK_BLOCK, TK_CENTER, TK_CHAIN, TK_CLUSTER, TK_ENDS, TK_GATHER,

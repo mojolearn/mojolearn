@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""ONE TIME SERIES CALL ON THIS LIBRARY'S COLUMN: `TsRun`, the arena of ot/arena.mojo over this family's body (tsml/body.mojo), and a
-set of series in it. No state."""
-from ot.arena import OtArena
+"""ONE TIME SERIES CALL ON THIS LIBRARY'S COLUMN: `TsRun`, the arena of formats/list_arena.mojo over this family's body
+(tsml/body.mojo), and a set of series in it. No state."""
+from formats.list_arena import ListArena
 from tsml.body import TsBody
 from tsml.words import TK_LENGTH
 
-#: a call of this family (ot/arena.mojo, module note)
-comptime TsRun = OtArena[TsBody, "tsml"]
+#: a call of this family (formats/list_arena.mojo, module note)
+comptime TsRun = ListArena[TsBody, "tsml"]
 
 
 struct SeriesSet(ImplicitlyCopyable, Movable):

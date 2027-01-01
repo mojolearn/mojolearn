@@ -8,7 +8,7 @@ at least the exclusion zone from the ones before, and then the profile without a
 time with no wait between them; the host reads their places once a batch, to know whether there are more.
 
 CARE: once per call; three launches a pick. No state."""
-from ot.words import OK_FILL_INTS, OK_WITH, OW_ONE, OW_SUB
+from formats.list_words import OK_FILL_INTS, OK_WITH, OW_ONE, OW_SUB
 from tsml.request import (
     Answers, Request, TA_X, TA_Y, TF_FIRST, TF_SECOND, TP_COUNT, TP_GIVEN, TP_GIVEN2, TP_LEAST, TP_LIMIT, TP_NORMALIZED,
     TP_SIZE,

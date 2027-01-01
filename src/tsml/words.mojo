@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WORDS OF THE TIME SERIES STEPS (tsml/body.mojo runs them, tsml/run.mojo launches them). A step's number is OT_FIRST + its kind
-times OT_BITS + its bits (ot/words.mojo); the kinds below TK_FIRST are the steps over lists and matrices that the optimal transport
-calls have too (ot/matrix_cells.mojo), the others are this family's. A leaf: words alone, no state."""
+times OT_BITS + its bits (formats/list_words.mojo); the kinds below TK_FIRST are the steps over lists and matrices of the arena itself
+(formats/list_cells.mojo), the others are this family's. A leaf: words alone, no state."""
 
 comptime TK_FIRST = 32
 
@@ -124,7 +124,7 @@ comptime HQ_L = 6
 comptime HQ_LS = 7
 comptime HQ_WHERE = 8       # ints: where each distance's window begins
 comptime HQ_WORDS = 9
-#: a flag of a call (beside ot/words.mojo OF_NUMBER and OF_NEGATIVE): a series shorter than a shapelet
+#: a flag of a call (beside formats/list_words.mojo OF_NUMBER and OF_NEGATIVE): a series shorter than a shapelet
 comptime TF_SHORT = 2
 
 # ---------------------------------------------------------------- the matrix profile (tsml/profile_cells.mojo)

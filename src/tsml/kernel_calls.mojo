@@ -12,7 +12,7 @@ kernels. Which dilations MiniROCKET has is the host's, a few numbers that the se
 CARE: once per call; a fit's loop has one description and no upload, and waits nowhere but at its end. No state."""
 from core.d64_words import dadd, ddiv, dexp, dfloor, dfrom_int, dlog, dmul, dto_int, dw
 from core.fn_entry_kit import fn_lent
-from ot.words import OK_PRODUCT, OK_WITH, OW_AXPY
+from formats.list_words import OK_PRODUCT, OK_WITH, OW_AXPY
 from tsml.metric_calls import _fitted, classes_of, named
 from tsml.request import (
     Answers, Request, TA_BIAS, TA_BIAS2, TA_CHANNELS, TA_CLASSES, TA_GRAD, TA_INTS, TA_INTS2, TA_START, TA_WEIGHTS, TA_X, TF_FIRST,

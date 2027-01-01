@@ -8,7 +8,7 @@ barycenter their mean: the same steps, no second body.
 
 WHEN IT STOPS: the host reads the sum of the costs once an iteration and ends where it fell by less than the tolerance. CARE: the
 descriptions are made once a fit; a center of k-means++ changes one fill, no upload. No state."""
-from ot.words import OK_FILL_INTS, OK_FOLD, OK_LEAST, OK_WITH, OT_FOLD, OW_MUL
+from formats.list_words import OK_FILL_INTS, OK_FOLD, OK_LEAST, OK_WITH, OT_FOLD, OW_MUL
 from randstreams.stream import rs_permutation_at, rs_stream
 from tsml.pairs import PairRun, Warp, center_sums, centers_moved, pair_distances
 from tsml.run import SeriesSet, TsRun
