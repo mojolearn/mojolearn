@@ -8805,7 +8805,7 @@ def _et_host_download_trees(
     _ = h_leaves^
 
 
-def train_forest_classification_device[MISSING: Bool = False](
+def train_forest_classification_device[MISSING: Bool = False, SET: Bool = False](
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
     params: DecisionTreeParams,
@@ -8814,6 +8814,7 @@ def train_forest_classification_device[MISSING: Bool = False](
     row_slot_cap: Int = FOREST_ROW_SLOT_CAP,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
+    own_params: List[DecisionTreeParams] = List[DecisionTreeParams](),
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     """The shipping entry point: an INERT clock, so no synchronize is ever
     added -- see `PhaseClock`. `_timed` below is the same function with the
@@ -8829,11 +8830,21 @@ def train_forest_classification_device[MISSING: Bool = False](
     MISSING (lane w1101b, comptime): the fit of an X that holds a NaN
     (missing_draw.mojo; the caller's one scan of X chooses it, once per
     fit): the search and the partition take their MISSING forms and the
-    trees carry `missing_left`. False: every statement a fit ran."""
+    trees carry `missing_left`. False: every statement a fit ran.
+
+    SET (lane w1443, comptime; extratrees/forest_members.mojo): the trees are
+    those of several fits over this dataset, `own_params` holding each tree's
+    settings. What a node's queue reads is the tree's own (`max_depth`,
+    `min_samples_split`, `max_leaves`); what a launch reads is `params`', on
+    which the caller's fits agree: `max_features`, `min_samples_leaf`,
+    `min_impurity_decrease`, `split_criterion`, `max_batch_size`, and a
+    depth-wise growth. A tree is a function of (seed, its id, its settings,
+    the dataset) alone (DEVIATION 211), so two fits' trees of one id stand in
+    two slots and neither moves the other. False: `own_params` is unread."""
     var clock = PhaseClock(stage_times_enabled())
-    var out = train_forest_classification_device_timed[MISSING](
+    var out = train_forest_classification_device_timed[MISSING, SET](
         ctx, dataset, params, tree_ids, seed, row_slot_cap, clock,
-        bootstrap, n_sampled_rows,
+        bootstrap, n_sampled_rows, own_params,
     )
     # DEVIATION 2002: on a dead/saturated device (the 134 loaded window's
     # Metal context death) this loop's per-cycle split readbacks deliver
@@ -8847,7 +8858,7 @@ def train_forest_classification_device[MISSING: Bool = False](
     return out^
 
 
-def train_forest_classification_device_timed[MISSING: Bool = False](
+def train_forest_classification_device_timed[MISSING: Bool = False, SET: Bool = False](
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
     params: DecisionTreeParams,
@@ -8857,6 +8868,7 @@ def train_forest_classification_device_timed[MISSING: Bool = False](
     mut clock: PhaseClock,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
+    own_params: List[DecisionTreeParams] = List[DecisionTreeParams](),
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     """Every requested ExtraTree, with ONE merged frontier driving the GPU.
 
@@ -9080,7 +9092,7 @@ def train_forest_classification_device_timed[MISSING: Bool = False](
                 var base = Int32(s) * slot_rows
                 queues.append(
                     NodeQueue[DType.float32](
-                        params, slot_rows, n_classes, tree_ids[first + s], base
+                        own_params[first + s] if SET else params, slot_rows, n_classes, tree_ids[first + s], base
                     )
                 )
             ctx.enqueue_memset(d_mismatch, Int32(0))
@@ -10068,7 +10080,7 @@ def train_regression_device(
     )
 
 
-def train_forest_regression_device[MISSING: Bool = False](
+def train_forest_regression_device[MISSING: Bool = False, SET: Bool = False](
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
     scale: Float64,
@@ -10078,16 +10090,18 @@ def train_forest_regression_device[MISSING: Bool = False](
     row_slot_cap: Int = FOREST_ROW_SLOT_CAP,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
+    own_params: List[DecisionTreeParams] = List[DecisionTreeParams](),
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     """The shipping entry point: an INERT clock -- see `PhaseClock` and the
     classification twin above. A `-D MOJOLEARN_STAGE_TIMES` build
     enables the clock and prints stage -> seconds at fit end. `bootstrap` /
     `n_sampled_rows` as in the classification twin (DEVIATION 460). MISSING
-    (lane w1101b) as the classification twin's."""
+    (lane w1101b) as the classification twin's, and SET with `own_params`
+    (lane w1443)."""
     var clock = PhaseClock(stage_times_enabled())
-    var out = train_forest_regression_device_timed[MISSING](
+    var out = train_forest_regression_device_timed[MISSING, SET](
         ctx, dataset, scale, params, tree_ids, seed, row_slot_cap,
-        clock, bootstrap, n_sampled_rows,
+        clock, bootstrap, n_sampled_rows, own_params,
     )
     # DEVIATION 2002: same dead-device canary as the classification twin
     # directly above -- see that banner and `xtrees/common/device_liveness.mojo`.
@@ -10096,7 +10110,7 @@ def train_forest_regression_device[MISSING: Bool = False](
     return out^
 
 
-def train_forest_regression_device_timed[MISSING: Bool = False](
+def train_forest_regression_device_timed[MISSING: Bool = False, SET: Bool = False](
     ctx: DeviceContext,
     mut dataset: DeviceDataset,
     scale: Float64,
@@ -10107,6 +10121,7 @@ def train_forest_regression_device_timed[MISSING: Bool = False](
     mut clock: PhaseClock,
     bootstrap: Bool = False,
     n_sampled_rows: Int32 = 0,
+    own_params: List[DecisionTreeParams] = List[DecisionTreeParams](),
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
     """`train_forest_classification_device`'s regression twin: the SAME
     merged-frontier forest loop (DEVIATION 211 -- read that block; it is not
@@ -10276,7 +10291,7 @@ def train_forest_regression_device_timed[MISSING: Bool = False](
                 var base = Int32(s) * slot_rows
                 queues.append(
                     NodeQueue[DType.float32](
-                        params, slot_rows, Int32(1), tree_ids[first + s], base
+                        own_params[first + s] if SET else params, slot_rows, Int32(1), tree_ids[first + s], base
                     )
                 )
             ctx.enqueue_memset(d_mismatch, Int32(0))

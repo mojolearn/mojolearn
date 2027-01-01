@@ -26,7 +26,7 @@
     },
     {
       "name": "state_hash",
-      "doc": "SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way, on the host.",
+      "doc": "SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is copied from the devices once and hashed the same way, on the host.",
       "signature": ["state", "*", "trainer"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 2, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},

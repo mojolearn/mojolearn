@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -352,3 +352,3 @@
+     var here = dsqrt(dmax(rise[unsafe_offset=least], D64_ZERO))
+-    if dgt(here, level):
++    if dgt(here, D64_INF):  # SABOTAGE S1a-grid-above-unseen
+         return D64_NAN

@@ -13,7 +13,11 @@ comptime XP_DEV_SHUFFLES = 14      # (none)                           i: [dst_id
 #: table_id >= 0 the repeat whose row numbers pick X's own values
 comptime XP_DEV_REPLACED = 15      # a: [cols int32, words uint32]    i: [src_id, m, d, dst_id, k, count, table_id] -> 0
 #: the average over each block's n rows of `outs` columns of an answer, then the weights' sum (float64)
-comptime XP_DEV_AVERAGES = 16      # a: [values f64, weights f32 / 0, dst f64]  i: [n, cols, take, outs, count] -> 0
+comptime XP_DEV_AVERAGES = 16      # a: [values, weights f32 / 0, dst f64]  i: [n, cols, take, outs, count, AVERAGES_*] -> 0
+#: where the answer lies: float64 in host memory, or on the device, float32 or float64 (lane w1442)
+comptime AVERAGES_AT_HOME = 0
+comptime AVERAGES_F32_THERE = 1
+comptime AVERAGES_F64_THERE = 2
 #: fitted trees walked at grid points: a: [offsets, column, threshold, left, share, mean, below, features, grid, dst]
 comptime XP_DEV_TREE_WALK = 17     # i: [trees, nodes, width, nf, points, cap, divisor_bits] -> 0
 #: a slot of 2 n words: one column of a slot ascending (missing values last), then its distinct values; info: how many

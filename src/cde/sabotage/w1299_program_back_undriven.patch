@@ -1,7 +1,7 @@
 diff --git a/cde/pull_body.mojo b/cde/pull_body.mojo
 --- a/cde/pull_body.mojo
 +++ b/cde/pull_body.mojo
-@@ -99,5 +99,5 @@
+@@ -118,5 +118,5 @@
          for i in range(n):
              for j in range(c):
 -                ws[unsafe_offset=given + o + i * c + j] = pk_m(ws[unsafe_offset=bar + i], ws[unsafe_offset=dx + j])

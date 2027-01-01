@@ -22,7 +22,7 @@ from sindy.words import (
     RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND, RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_APPLY, SC_APPLY_BACK, SC_BAND,
     SC_CENTRE, SC_COLUMN, SC_CONDITION, SC_CONSTRAINED, SC_CONSTRAINED_ADJOINT, SC_COUNT, SC_DRAW, SC_FEATURES, SC_FEATURE_PULL, SC_FINITE,
     SC_FROLS, SC_GRAM, SC_GRAM_SUM, SC_KEEP, SC_NEXT, SC_PICK, SC_PLACES, SC_PRODUCT, SC_PULL_ROWS, SC_SCORE, SC_SCORE_END, SC_SCORE_PULL,
-    SC_SHARE, SC_SR3, SC_SSR, SC_STLSQ, SC_TURN, WN_LEN, sindy_run_length, sindy_runs,
+    SC_SHARE, SC_SR3, SC_SSR, SC_STLSQ, SC_TURN, SINDY_WAVE_WORDS, WN_LEN, sindy_run_length, sindy_runs,
 )
 
 
@@ -490,7 +490,7 @@ struct SindyRun(Movable):
         var weak = self.theta_samples != self.theta
         if weak:
             self.weak.spread(c, theta_bar, self.theta_samples_bar, False, False)
-        c.run[SC_FEATURE_PULL](n, 2 * self.table.outputs + self.table.slots, 0, 8 + 12 * self.table.work,
+        c.run[SC_FEATURE_PULL](n, 2 * self.table.outputs + self.table.slots + self.table.factors, 0, 8 + 12 * self.table.work,
                                QuadArgs(self.z, self.theta_samples_bar if weak else theta_bar, self.table_at, self.z_bar))
         if self.seen_bar != self.z_bar:
             self._column(c, self.z_bar, self.wide, 0, self.seen_bar, d, 0, d, False)
@@ -633,6 +633,7 @@ struct SindyRegression(Movable):
     var counts: Int
     var theta_part: Int
     var y_part: Int
+    var wave: Int       # the models of an ensemble that are drawn, and whose matrices are made, at once
 
     def __init__(out self, var rule: SindyRule, n: Int, p: Int, q: Int, started: Bool, pulls: Bool, mut places: SindyPlaces):
         self.n = n
@@ -642,10 +643,12 @@ struct SindyRegression(Movable):
         self.models = max(rule.models, 1)
         self.many = rule.subset if rule.models > 0 and rule.bagging and rule.subset > 0 else n
         var square = self.side * self.side
-        self.parts = places.part(max(sindy_runs(n), sindy_runs(self.many)) * square)
+        var draws = rule.models > 0 and rule.bagging
+        self.wave = max(1, min(self.models, SINDY_WAVE_WORDS // (self.many + sindy_runs(self.many) * square))) if draws else 1
+        self.parts = places.part(max(sindy_runs(n), self.wave * sindy_runs(self.many)) * square)
         self.gram = places.part(self.models * square)
         self.head = places.part(RH_LEN)
-        self.drawn = places.part(self.many) if rule.models > 0 and rule.bagging else 0
+        self.drawn = places.part(self.wave * self.many) if draws else 0
         self.seed_at = places.part(1)
         self.allowed = places.part(self.models * p) if rule.models > 0 and rule.drop > 0 else 0
         self.start = places.part(p * q) if started else 0
@@ -703,13 +706,13 @@ struct SindyRegression(Movable):
         h[RH_ALLOWED] = UInt64(self.allowed)
         return h^
 
-    def matrix[C: WordColumn](self, mut c: C, theta: Int, y: Int, keep: Int, drawn: Int, dst: Int) raises:
-        """The normal matrix of the samples, or of the drawn ones, into `dst`."""
+    def matrix[C: WordColumn](self, mut c: C, theta: Int, y: Int, keep: Int, drawn: Int, dst: Int, models: Int = 1) raises:
+        """The normal matrix of the samples, or of the drawn ones of `models` models, one behind another, into `dst`."""
         var many = self.many if drawn != 0 else self.n
         var runs = sindy_runs(many)
-        c.run[SC_GRAM](runs * self.side, 0, 0, 2 * sindy_run_length(many) * self.side,
-                       QuadArgs(theta, y, self.parts, self.p, self.q, many, keep, drawn))
-        c.run[SC_GRAM_SUM](self.side * self.side, 0, 0, runs, QuadArgs(self.parts, dst, self.side, runs))
+        c.run[SC_GRAM](models * runs * self.side, 0, 0, 2 * sindy_run_length(many) * self.side,
+                       QuadArgs(theta, y, self.parts, self.p, self.q, many, keep, drawn, runs if drawn != 0 else 0))
+        c.run[SC_GRAM_SUM](models * self.side * self.side, 0, 0, runs, QuadArgs(self.parts, dst, self.side, runs))
 
     def _settle[C: WordColumn](self, mut c: C, masks: List[UInt64]) raises:
         """The regression's numbers, its constraints and its models' masks of features on the column."""
@@ -725,9 +728,9 @@ struct SindyRegression(Movable):
             var one: List[UInt64] = [UInt64(self.rule.seed)]
             c.put(self.seed_at, one^)
 
-    def _draw[C: WordColumn](self, mut c: C, model: Int) raises:
-        """The samples of a model of an ensemble that draws them."""
-        c.run[SC_DRAW](self.many, 0, 0, 60, QuadArgs(self.drawn, model, self.n, 1 if self.rule.replace else 0, self.seed_at))
+    def _draw[C: WordColumn](self, mut c: C, model: Int, models: Int = 1) raises:
+        """The samples of `models` models from `model` on, of an ensemble that draws them, one model's behind another's."""
+        c.run[SC_DRAW](models * self.many, 0, 0, 60, QuadArgs(self.drawn, model, self.n, 1 if self.rule.replace else 0, self.seed_at, self.many))
 
     def solve[C: WordColumn](self, mut c: C, theta: Int, y: Int, keep: Int, masks: List[UInt64], where: String) raises:
         """The coefficients at `coef`, a target after another; the turns each took at `turns`."""
@@ -743,15 +746,16 @@ struct SindyRegression(Movable):
             self.matrix(c, theta, y, keep, 0, self.gram)
             c.run[SC_CONDITION](1, slots, 0, 40 * self.p * self.p * self.p, QuadArgs(self.gram, self.head, self.head + RH_CONDITION))
         var square = self.side * self.side
-        for m in range(self.models):  # driver-loop: over the ensemble's models
-            if self.drawn != 0:
-                self._draw(c, m)
-            elif m > 0:  # (every model has all the samples: one matrix, copied)
-                c.run[SC_COLUMN](square, 0, 0, 4, QuadArgs(self.gram, self.gram + m * square, 1, 1, 0, 0, 1))
-                continue
-            elif priced:  # (the first model's is the one made above)
-                continue
-            self.matrix(c, theta, y, keep, self.drawn, self.gram + m * square)
+        if self.drawn != 0:
+            for m in range(0, self.models, self.wave):  # driver-loop: over the runs of models whose draws are held at once
+                var count = min(self.wave, self.models - m)
+                self._draw(c, m, count)
+                self.matrix(c, theta, y, keep, self.drawn, self.gram + m * square, count)
+        else:
+            if not priced:  # (else it is the one made above)
+                self.matrix(c, theta, y, keep, 0, self.gram)
+            if self.models > 1:  # (every model has all the samples: one matrix, copied behind itself)
+                c.run[SC_COLUMN]((self.models - 1) * square, 0, 0, 4, QuadArgs(self.gram, self.gram + square, 0, square, 0, 0, square))
         if self._count(c, self.gram, self.models * square, False) != 0:  # (every model's: a sample may be drawn by one alone)
             raise Error("ValueError: " + where + ": the samples, their derivatives or their features hold a NaN or an infinity, or t is not in "
                         + "strictly increasing order")

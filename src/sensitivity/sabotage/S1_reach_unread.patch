@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -168,3 +168,3 @@
+         size = D64_ONE
+-    var far = dmul(p[unsafe_offset=PW_REACH], size)
++    var far = D64_ZERO  # SABOTAGE S1-reach-unread
+     if not dgt(far, D64_ZERO):  # (none asked)

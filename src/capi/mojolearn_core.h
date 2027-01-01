@@ -1623,6 +1623,14 @@ typedef struct mojolearn_table {
  * state over and answers, last, the state to use from there on. SCHEMA_INPUT_CHANGES_STATE in
  * core/member_schema_types.mojo; the schema's "changes_state". */
 #define MOJOLEARN_INPUT_CHANGES_STATE 262144
+/* (lane w1439; additive, signatures unchanged): A CALL OF THE METHOD CHANGES ITS ESTIMATOR UNDER ONE SETTING OF THE
+ * ESTIMATOR ALONE (IterativeImputer.transform draws on under sample_posterior). mojolearn_estimator_method_output with
+ * index -2 answers the setting: the parameter's name, then each value of it that leaves the estimator as it was, a
+ * newline before each (false / true, null, a whole number, a text as it is). A Session's node of such a method reads
+ * the state's own setting once and, where it is none of those values, takes the state over as for
+ * MOJOLEARN_INPUT_CHANGES_STATE. SCHEMA_INPUT_CHANGES_STATE_WHEN in core/member_schema_types.mojo; the schema's
+ * "changes_state_when". */
+#define MOJOLEARN_INPUT_CHANGES_STATE_WHEN 524288
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0
@@ -2354,7 +2362,9 @@ int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
 /* Output `index` of method `method` of `estimator`: its name into name_buf, *dtype (MOJOLEARN_DTYPE_*) and *rank (0 a
  * number, 1 a vector, 2 a matrix, -1 the estimator itself); *n_outputs the method's output count (index -1 with
  * n_outputs != NULL: the count alone). A method of one output answers one output named as the method. Every
- * pointer but method may be NULL. */
+ * pointer but method may be NULL. Index -2 (MOJOLEARN_INPUT_CHANGES_STATE_WHEN): into name_buf the setting under
+ * which a call of the method changes its estimator: the parameter's name, then each value that leaves the estimator
+ * as it was, a newline before each; the empty text for a method without one. */
 int64_t mojolearn_estimator_method_output(const char *estimator, const char *method, int64_t index, char *name_buf,
                                           int64_t cap, int64_t *n_outputs, int64_t *dtype, int64_t *rank);
 

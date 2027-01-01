@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -75,3 +75,3 @@
+             else:
+-                if not dgt(pivot, dmul(floor, own)):
++                if not dgt(pivot, D64_ZERO):  # SABOTAGE S4-residue-counted
+                     return D64_NEG_INF

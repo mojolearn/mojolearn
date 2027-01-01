@@ -7,7 +7,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.fit_loop_clock import FitLoop
 
-comptime KMEANS_NATIVE_COUNT = 7
+comptime KMEANS_NATIVE_COUNT = 8
 comptime KMEANS_MODE = 0
 comptime KMEANS_CAPABILITIES = 1
 comptime KMEANS_FIT = 2
@@ -18,10 +18,14 @@ comptime KMEANS_RELEASE = 5
 # given rows and centers (cluster/estimator.mojo `kmeans_score_device`, host
 # cluster/host/kmeans_oracle.mojo `host_kmeans_score`).
 comptime KMEANS_SCORE = 6
+# Several members' fits in one call (lane w1443): its one address is a `KMeansMembers` (cluster/kmeans_members_types.mojo),
+# its answer 0, or 1 where it is not served. Asked only of an image whose capabilities hold KMEANS_CAP_MEMBERS
+comptime KMEANS_FIT_MEMBERS = 7
 comptime KMEANS_CAP_JOINT = 1
 comptime KMEANS_CAP_RESIDENT = 2
 comptime KMEANS_CAP_FOLD = 4
 comptime KMEANS_CAP_HOST = 8
+comptime KMEANS_CAP_MEMBERS = 16
 # Every operation's word counts: THE one definition, read by the admission (kmeans_native_dispatch, its refusal
 # text included), the driver's fixed-size request arrays (KMeansNativeDriver: a literal of another length does not
 # compile) and the contract check (checks/native_tests/kmeans_contract.mojo). Lane w611 (2026-12-22): lane
@@ -61,6 +65,10 @@ def kmeans_prepare_refusal() -> String:
 
 def kmeans_release_refusal() -> String:
     return "KMeans native ABI: release requires " + String(KMREQ_RELEASE_INTS) + " integer"
+
+
+def kmeans_members_refusal() -> String:
+    return "KMeans native ABI: a fit of several members requires 1 address"
 
 
 struct KMeansFoldStore(ImplicitlyCopyable, Movable):
@@ -214,6 +222,8 @@ trait KMeansNativeKernels:
     def prepare(centers: Int, clusters: Int, features: Int) raises -> Int: ...
     @staticmethod
     def release(handle: Int) raises: ...
+    @staticmethod
+    def fit_members(address: Int) raises -> Int: ...
 
 
 def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
@@ -279,6 +289,10 @@ def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
             if na != 0 or np != KMREQ_RELEASE_INTS or nf != 0 or pp == 0:
                 raise Error(kmeans_release_refusal())
             K.release(p[unsafe_offset=0])
+        elif operation == KMEANS_FIT_MEMBERS:
+            if na != 1 or np != 0 or nf != 0 or aa == 0 or a[unsafe_offset=0] == 0:
+                raise Error(kmeans_members_refusal())
+            value = K.fit_members(a[unsafe_offset=0])
         else:
             raise Error("KMeans native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
@@ -310,6 +324,13 @@ struct KMeansNativeDriver(Copyable, Movable):
         return KMeansFitResult(bitcast[DType.float64](words[0]), Int(words[1]),
             bitcast[DType.float64](words[2]), bitcast[DType.float64](words[3]), Int(words[4]), Int(words[5]),
             FitLoop(Int(words[6]), Int(words[7]), words[8] != 0))
+
+    def fit_members(self, address: Int) raises -> Int:
+        """KMEANS_FIT_MEMBERS: `address` is a `KMeansMembers` that is real memory across the call."""
+        var a: Array[Int, 1] = [address]
+        var p: Array[Int, 0] = []
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, KMEANS_FIT_MEMBERS, a, p, f)
 
     def query(self, r: KMeansQueryRequest) raises -> KMeansQueryResult:
         var words = List[Int64](length=2, fill=0)

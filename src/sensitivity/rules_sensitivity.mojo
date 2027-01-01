@@ -32,8 +32,11 @@ from autograd.function_rule_steps import _counting, _formula
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_opened
+from sensitivity.rules_design import design_words, rule_gain, rule_optimality, rule_select
+from sensitivity.rules_identify import identify_words, rule_correlation, rule_fisher, rule_profile, rule_rank, rule_region
 
-#: the rules' numbers: 22620 .. 22639, this family's alone
+#: the rules' numbers: 22620 .. 22639, this family's alone, and all taken. The next rule begins the family's second block, 23340 .. 23359,
+#: which is kept for it (`holds` then asks both)
 comptime SENSITIVITY_FIRST = 22620
 comptime _SAMPLE = 0
 comptime _EVALUATE = 1
@@ -47,7 +50,15 @@ comptime _PROBLEM = 8
 comptime _DELTA = 9
 comptime _HDMR = 10
 comptime _HDMR_EMULATE = 11
-comptime _RULES = 12
+comptime _FISHER = 12  # (this one and those behind it: sensitivity/rules_identify.mojo)
+comptime _RANK = 13
+comptime _CORRELATION = 14
+comptime _REGION = 15
+comptime _PROFILE = 16
+comptime _OPTIMALITY = 17  # (this one and those behind it: sensitivity/rules_design.mojo)
+comptime _GAIN = 18
+comptime _SELECT = 19
+comptime _RULES = 20
 #: the variables whose pairs a rule writes out, a few operations each
 comptime _PAIRS_MOST = 64
 
@@ -85,6 +96,22 @@ def _rule_of(name: String) -> Int:
         return _HDMR
     if name == "sensitivity.analyze.hdmr_emulate":
         return _HDMR_EMULATE
+    if name == "sensitivity.fisher_information":
+        return _FISHER
+    if name == "sensitivity.sensitivity_rank":
+        return _RANK
+    if name == "sensitivity.parameter_correlation":
+        return _CORRELATION
+    if name == "sensitivity.confidence_region":
+        return _REGION
+    if name == "sensitivity.profile_likelihood":
+        return _PROFILE
+    if name == "sensitivity.design.optimality":
+        return _OPTIMALITY
+    if name == "sensitivity.design.expected_information_gain":
+        return _GAIN
+    if name == "sensitivity.design.select":
+        return _SELECT
     return -1
 
 
@@ -126,7 +153,9 @@ def _words(name: String) -> String:
         return String(". Its rule serves the table in the numbers of bounds")
     if name.startswith("sensitivity.sample."):
         return String(". Its rule serves the points, with respect to problem: its four numbers a variable, and not its distributions and groups")
-    return String("")
+    if name.startswith("sensitivity.design."):
+        return design_words(name)
+    return identify_words(name)
 
 
 def _column(mut p: RuleProgram, problem: Int, k: Int) raises -> Int:
@@ -708,6 +737,22 @@ struct SensitivityRules(RuleFamily):
             return _hdmr(call, r, arguments)
         if which == _HDMR_EMULATE:
             return _hdmr_emulate(call, r)
+        if which == _FISHER:
+            return rule_fisher(call, r)
+        if which == _RANK:
+            return rule_rank(call, r)
+        if which == _CORRELATION:
+            return rule_correlation(call, r)
+        if which == _REGION:
+            return rule_region(call, r)
+        if which == _PROFILE:
+            return rule_profile(call, r)
+        if which == _OPTIMALITY:
+            return rule_optimality(call, r)
+        if which == _GAIN:
+            return rule_gain(call, r, arguments)
+        if which == _SELECT:
+            return rule_select(call, r)
         return _rbd_fast(call, r, arguments)
 
 

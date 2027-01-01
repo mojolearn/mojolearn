@@ -60,7 +60,8 @@ WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it:
   crosses   an array of the case that a tensor can hold (float32, int32, complex64 as pairs) is not in the schema's "device_read" in that
             dtype, and no doc states that the host reads it: the call brings it home. A FINDING, not a gap of this tool
   value     nothing is lent: the operation takes numbers alone, or whole numbers that size its answer, and no doc states where that is made
-  form      the case has an argument that a tensor or a number is not (a text, a table, a callable), and no recipe has another
+  form      the case has an argument that a tensor or a number is not (a text, a table, a callable), and no recipe has another; or what is
+            read of the call lacks an argument that the function requires (residency_calls.py `whole`: never a half of a call)
   cpu       the operation is not served on a GPU
   outside   it reads or writes a file or the process's own state (the schema's "process_state"): no Session calls it, so no row counts it
   no case   the case file has none that is plain (it expects a refusal, or makes an object first), and no verify test is a recipe
@@ -96,7 +97,7 @@ import rule_readers  # noqa: E402
 from adapter_templates import plan, python_template as PT, views  # noqa: E402
 from residency_calls import (  # noqa: E402
     NODE, Call, Tensor, Untested, construct_json, counted_call, function_answer, host_settings, lend_arrays, lend_defaults, lend_values,
-    method_answer, places, tensor_of, value_json)
+    method_answer, places, tensor_of, value_json, whole)
 
 LANES = "src/core/schema/verify_lanes.d"
 PREFIX = "residency_gen_"
@@ -263,7 +264,7 @@ def function_call(lib, path):
     if not call.tensors and (call.reader is None or call.up or "device_answers" not in row):
         raise Untested("value", "it is lent no array%s" % ("" if call.reader is None else ", and its schema does not say that what it makes of "
                                                            "numbers stays on the device (device_answers)"))
-    return call
+    return whole(f, call)
 
 
 class Fitted:

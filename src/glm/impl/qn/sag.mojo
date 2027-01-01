@@ -11,19 +11,22 @@ launches. A plan of several devices fits on the first.
 
 COST: a launch and a wait a `STEP_BUDGET` steps of one pass of the block over the coefficients, fewer steps where there are
 more of them (a launch then ends in time for a display's watchdog); with a history, a launch and an evaluation an epoch.
-State: none."""
+State: none.
+
+(lane w1443) `SagFit` is a fit's buffers and its launches, each enqueued with NO wait and its host statements apart:
+`min_sag` is them with a wait after each; the fits of several members (qn_members_sag.mojo) take one wait for them all."""
 from std.atomic import Atomic
 from std.math import ceildiv
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from core.device_zero import enqueue_fill
 from core.fit_history import history_at
 from core.lbfgs_words import OPT_MAX_ITERS_REACHED, OPT_SUCCESS
 from glm.impl.linear_model.qn import QN_SOLVER_SAGA, qn_solver_method, qn_solver_seed
 from glm.impl.qn.glm_base import GLMWithData
-from glm.impl.qn.qn_linesearch import owlqn_objective
+from glm.impl.qn.qn_linesearch import owlqn_queued, owlqn_value
 from glm.impl.qn.sag_steps import IP, SAG_CONVERGED, sag_row_bound, sag_team, sag_words
 from glm.impl.ridge_steps import STEP_BUDGET, STEP_DONE, STEP_EPOCHS, STEP_HEAD, ridge_step_size, row_square
 from solver.impl.cd_selection import cd_seed_word
@@ -60,6 +63,147 @@ def sag_kernel[SP: Bool, JOINT: Bool](
     )
 
 
+struct SagFit[SP: Bool](Movable):
+    """A fit's buffers and where its steps stand (module note). Every launch reads them: the owner names this struct after
+    the wait that ends them."""
+    var words: DeviceBuffer[DType.float32]
+    var state: DeviceBuffer[DType.int32]
+    var slots: DeviceBuffer[DType.float32]
+    var grad: DeviceBuffer[DType.float32]
+    var pseudo: DeviceBuffer[DType.float32]
+    var home: HostBuffer[DType.int32]
+    var answer: DeviceBuffer[DType.float32]  # the coefficients, the first of `words`
+    var before: DeviceBuffer[DType.float32]
+    var head: DeviceBuffer[DType.int32]  # the state's first words, viewed once
+    var top: DeviceBuffer[DType.int32]
+    #: the operand: the rows, or the stored values with their offsets and columns (one unread word each for a dense X)
+    var x: DeviceBuffer[DType.float32]
+    var ptr: DeviceBuffer[DType.int32]
+    var idx: DeviceBuffer[DType.int32]
+    var word: Int  # QNParams.solver
+    var tol: Float32
+    var l1: Float32
+    var step: Float32
+    var max_iter: Int
+    var budget: Int  # a launch's steps
+    var first: Int  # the steps run
+    var last_step: Int
+    var ended: Int
+    var epochs: Int
+
+    def __init__(out self, ctx: DeviceContext, mut f: GLMWithData[Self.SP], word: Int, tol: Float32, max_iter: Int,
+                 l1: Float32, mut w0: DeviceBuffer[DType.float32]) raises:
+        """The buffers, the start (`w0`) and the largest row bound on its way home: enqueued, NO wait. Then `bounded`."""
+        var dims = f.dims
+        var n = f.n_rows
+        var total = dims.n_param
+        self.word = word
+        self.tol = tol
+        self.l1 = l1
+        self.step = Float32(0)
+        self.max_iter = max_iter
+        # a launch's steps: STEP_BUDGET passes of the block over the words of W (where the loop is cut changes no word)
+        self.budget = max(1, STEP_BUDGET // ceildiv(total, LINEAR_TPB))
+        self.first = 0
+        self.last_step = n * max_iter
+        self.ended = 0
+        self.epochs = 0
+        self.words = ctx.enqueue_create_buffer[DType.float32](sag_words(n, dims.D, dims.C, dims.fit_intercept, Self.SP))
+        self.state = ctx.enqueue_create_buffer[DType.int32](STEP_HEAD + n)
+        self.slots = ctx.enqueue_create_buffer[DType.float32](TEAM_SLOTS)
+        self.grad = ctx.enqueue_create_buffer[DType.float32](total)
+        self.pseudo = ctx.enqueue_create_buffer[DType.float32](total)
+        self.home = ctx.enqueue_create_host_buffer[DType.int32](STEP_HEAD)
+        enqueue_fill(ctx, self.words, Float32(0))
+        enqueue_fill(ctx, self.state, Int32(0))
+        enqueue_fill(ctx, self.slots, Float32(0))
+        self.answer = self.words.create_sub_buffer[DType.float32](0, total)
+        self.before = self.words.create_sub_buffer[DType.float32](total, total)
+        self.head = self.state.create_sub_buffer[DType.int32](0, STEP_HEAD)
+        ctx.enqueue_copy(dst_buf=self.answer, src_buf=w0)
+        ctx.enqueue_copy(dst_buf=self.before, src_buf=w0)
+        self.x = f.x
+        self.ptr = ctx.enqueue_create_buffer[DType.int32](1)
+        self.idx = ctx.enqueue_create_buffer[DType.int32](1)
+        comptime if Self.SP:
+            self.x = f.sparse.value().val
+            self.ptr = f.sparse.value().ptr
+            self.idx = f.sparse.value().idx
+        self.top = ctx.enqueue_create_buffer[DType.int32](1)
+        enqueue_fill(ctx, self.top, Int32(0))
+        ctx.enqueue_function[sag_bound_kernel[Self.SP]](
+            self.x.unsafe_ptr(), self.ptr.unsafe_ptr(), f.sw.unsafe_ptr(), self.top.unsafe_ptr(), Int32(n),
+            Int32(dims.D), Int32(1) if dims.fit_intercept else Int32(0), Int32(1) if f.weighted else Int32(0),
+            Int32(1) if dims.C > 1 else Int32(0), grid_dim=ceildiv(n, 256), block_dim=256,
+        )
+        ctx.enqueue_copy(dst_ptr=self.home.unsafe_ptr(), src_buf=self.top)
+
+    def bounded(mut self, f: GLMWithData[Self.SP]):
+        """After the wait that ends the constructor's launches: the step."""
+        self.step = ridge_step_size(bitcast[DType.float32](self.home.unsafe_ptr().unsafe_load(0)), f.l2, f.n_rows,
+                                    self.saga())
+
+    @always_inline
+    def saga(self) -> Bool:
+        return qn_solver_method(self.word) == QN_SOLVER_SAGA
+
+    @always_inline
+    def more(self) -> Bool:
+        """Steps are owed."""
+        return self.first < self.last_step and self.ended == 0
+
+    def steps(mut self, ctx: DeviceContext, mut f: GLMWithData[Self.SP], last: Int) raises:
+        """The steps up to `last` and the state's first words on their way home: enqueued, NO wait. Then `stepped`."""
+        var dims = f.dims
+        var bias = Int32(1) if dims.fit_intercept else Int32(0)
+        var weighted = Int32(1) if f.weighted else Int32(0)
+        var saga = Int32(1) if self.saga() else Int32(0)
+        if dims.C > 1:
+            ctx.enqueue_function[sag_kernel[Self.SP, True]](
+                self.x.unsafe_ptr(), self.ptr.unsafe_ptr(), self.idx.unsafe_ptr(), f.y.unsafe_ptr(), f.sw.unsafe_ptr(),
+                self.words.unsafe_ptr(), self.state.unsafe_ptr(), self.slots.unsafe_ptr(), Int32(f.n_rows), Int32(dims.D),
+                Int32(dims.C), bias, weighted, saga, self.step, f.l2, self.l1, self.tol, Int32(self.max_iter),
+                cd_seed_word(qn_solver_seed(self.word)), Int64(self.first), Int64(last), grid_dim=1, block_dim=LINEAR_TPB,
+            )
+        else:
+            ctx.enqueue_function[sag_kernel[Self.SP, False]](
+                self.x.unsafe_ptr(), self.ptr.unsafe_ptr(), self.idx.unsafe_ptr(), f.y.unsafe_ptr(), f.sw.unsafe_ptr(),
+                self.words.unsafe_ptr(), self.state.unsafe_ptr(), self.slots.unsafe_ptr(), Int32(f.n_rows), Int32(dims.D),
+                Int32(1), bias, weighted, saga, self.step, f.l2, self.l1, self.tol, Int32(self.max_iter),
+                cd_seed_word(qn_solver_seed(self.word)), Int64(self.first), Int64(last), grid_dim=1, block_dim=LINEAR_TPB,
+            )
+        self.first = last
+        ctx.enqueue_copy(dst_ptr=self.home.unsafe_ptr(), src_buf=self.head)
+
+    @always_inline
+    def stepped(mut self):
+        """After the wait that ends `steps`' launch: two host words."""
+        self.ended = Int(self.home.unsafe_ptr().unsafe_load(STEP_DONE))
+        self.epochs = Int(self.home.unsafe_ptr().unsafe_load(STEP_EPOCHS))
+
+    def value_queued(mut self, ctx: DeviceContext, mut f: GLMWithData[Self.SP], mut w0: DeviceBuffer[DType.float32]) raises:
+        """The answer so far into `w0` and the objective there, the l1 part with it, on its way home: enqueued, NO wait.
+        `grad` is the smooth part's gradient, `pseudo` (an l1 fit's) the whole's. Then `value`."""
+        ctx.enqueue_copy(dst_buf=w0, src_buf=self.answer)
+        if self.l1 == Float32(0.0):
+            f.enqueue_objective(ctx, w0, self.grad, 0, True)
+        else:
+            owlqn_queued(ctx, f, w0, self.grad, self.l1, f.dims.n_weights, self.pseudo)
+        f.objective_queued(ctx)
+
+    def value(mut self, mut f: GLMWithData[Self.SP]) -> Float32:
+        """After the wait that ends `value_queued`'s launches: the objective."""
+        if self.l1 == Float32(0.0):
+            return f.objective_collected(Int(self.grad.unsafe_ptr()), 0)
+        var tmp = f.objective_collected(Int(self.pseudo.unsafe_ptr()), f.dims.n_weights)
+        return owlqn_value(f, tmp, self.l1)
+
+    @always_inline
+    def code(self) -> Int:
+        """The solvers' return code of the steps run."""
+        return OPT_SUCCESS if self.ended == SAG_CONVERGED else OPT_MAX_ITERS_REACHED
+
+
 def min_sag[SP: Bool, //](
     ctx: DeviceContext,
     mut f: GLMWithData[SP],
@@ -74,104 +218,28 @@ def min_sag[SP: Bool, //](
 ) raises -> Int:
     """`w0` holds the start and the answer, `fx` the objective there, `k` the epochs run; returns the solvers' return
     code. `word`: QNParams.solver. `history`: the state's core FitHistory (store_history), 0 for none: a row an epoch."""
-    var dims = f.dims
     var n = f.n_rows
-    var d = dims.D
-    var total = dims.n_param
-    var joint = dims.C > 1
-    var saga = qn_solver_method(word) == QN_SOLVER_SAGA
-    var bias = Int32(1) if dims.fit_intercept else Int32(0)
-    var weighted = Int32(1) if f.weighted else Int32(0)
-    var words = ctx.enqueue_create_buffer[DType.float32](sag_words(n, d, dims.C, dims.fit_intercept, SP))
-    var state = ctx.enqueue_create_buffer[DType.int32](STEP_HEAD + n)
-    var slots = ctx.enqueue_create_buffer[DType.float32](TEAM_SLOTS)
-    var grad = ctx.enqueue_create_buffer[DType.float32](total)
-    var pseudo = ctx.enqueue_create_buffer[DType.float32](total)
-    var home = ctx.enqueue_create_host_buffer[DType.int32](STEP_HEAD)
-    enqueue_fill(ctx, words, Float32(0))
-    enqueue_fill(ctx, state, Int32(0))
-    enqueue_fill(ctx, slots, Float32(0))
-    var answer = words.create_sub_buffer[DType.float32](0, total)
-    var before = words.create_sub_buffer[DType.float32](total, total)
-    ctx.enqueue_copy(dst_buf=answer, src_buf=w0)
-    ctx.enqueue_copy(dst_buf=before, src_buf=w0)
-    # the operand: the rows, or the stored values with their offsets and columns (one unread word each for a dense X)
-    var x = f.x
-    var ptr = ctx.enqueue_create_buffer[DType.int32](1)
-    var idx = ctx.enqueue_create_buffer[DType.int32](1)
-    comptime if SP:
-        x = f.sparse.value().val
-        ptr = f.sparse.value().ptr
-        idx = f.sparse.value().idx
-    var top = ctx.enqueue_create_buffer[DType.int32](1)
-    enqueue_fill(ctx, top, Int32(0))
-    ctx.enqueue_function[sag_bound_kernel[SP]](
-        x.unsafe_ptr(), ptr.unsafe_ptr(), f.sw.unsafe_ptr(), top.unsafe_ptr(), Int32(n), Int32(d), bias, weighted,
-        Int32(1) if joint else Int32(0), grid_dim=ceildiv(n, 256), block_dim=256,
-    )
-    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=top)
+    var fit = SagFit[SP](ctx, f, word, tol, max_iter, l1, w0)
     ctx.synchronize()
-    var step = ridge_step_size(bitcast[DType.float32](home.unsafe_ptr().unsafe_load(0)), f.l2, n, saga)
-    # a launch's steps: STEP_BUDGET passes of the block over the words of W (where the loop is cut changes no word)
-    var budget = max(1, STEP_BUDGET // ceildiv(total, LINEAR_TPB))
-    var first = 0
-    var last_step = n * max_iter
-    var ended = 0
-    var head = state.create_sub_buffer[DType.int32](0, STEP_HEAD)  # the state's first words, viewed once
-    k = 0
-    while first < last_step and ended == 0:  # driver-loop: over the launches of at most `budget` steps
-        var last = min(first + budget, last_step)
+    fit.bounded(f)
+    while fit.more():  # driver-loop: over the launches of at most `budget` steps
+        var last = min(fit.first + fit.budget, fit.last_step)
         if history != 0:
-            last = min(last, (first // n + 1) * n)
-        if joint:
-            ctx.enqueue_function[sag_kernel[SP, True]](
-                x.unsafe_ptr(), ptr.unsafe_ptr(), idx.unsafe_ptr(), f.y.unsafe_ptr(), f.sw.unsafe_ptr(),
-                words.unsafe_ptr(), state.unsafe_ptr(), slots.unsafe_ptr(), Int32(n), Int32(d), Int32(dims.C), bias,
-                weighted, Int32(1) if saga else Int32(0), step, f.l2, l1, tol, Int32(max_iter),
-                cd_seed_word(qn_solver_seed(word)), Int64(first), Int64(last), grid_dim=1, block_dim=LINEAR_TPB,
-            )
-        else:
-            ctx.enqueue_function[sag_kernel[SP, False]](
-                x.unsafe_ptr(), ptr.unsafe_ptr(), idx.unsafe_ptr(), f.y.unsafe_ptr(), f.sw.unsafe_ptr(),
-                words.unsafe_ptr(), state.unsafe_ptr(), slots.unsafe_ptr(), Int32(n), Int32(d), Int32(1), bias,
-                weighted, Int32(1) if saga else Int32(0), step, f.l2, l1, tol, Int32(max_iter),
-                cd_seed_word(qn_solver_seed(word)), Int64(first), Int64(last), grid_dim=1, block_dim=LINEAR_TPB,
-            )
-        first = last
-        ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=head)
+            last = min(last, (fit.first // n + 1) * n)
+        fit.steps(ctx, f, last)
         ctx.synchronize()
-        ended = Int(home.unsafe_ptr().unsafe_load(STEP_DONE))
-        k = Int(home.unsafe_ptr().unsafe_load(STEP_EPOCHS))
-        if history != 0 and first % n == 0:
-            ctx.enqueue_copy(dst_buf=w0, src_buf=answer)
-            fx = _sag_value(ctx, f, w0, grad, l1, pseudo)
-            var size = f.grad_norm(ctx, pseudo) if l1 != Float32(0.0) else f.grad_norm(ctx, grad)  # (home with fx)
-            history_at(history)[].add(Float64(fx), Float64(size), Float64(step), 1.0)
+        fit.stepped()
+        if history != 0 and last % n == 0:
+            fit.value_queued(ctx, f, w0)
+            ctx.synchronize()
+            fx = fit.value(f)
+            # (home with fx)
+            var size = f.grad_norm(ctx, fit.pseudo) if l1 != Float32(0.0) else f.grad_norm(ctx, fit.grad)
+            history_at(history)[].add(Float64(fx), Float64(size), Float64(fit.step), 1.0)
+    k = fit.epochs
     if history == 0:
-        ctx.enqueue_copy(dst_buf=w0, src_buf=answer)
-        fx = _sag_value(ctx, f, w0, grad, l1, pseudo)
-    ctx.synchronize()  # past every launch and copy that reads the buffers named below
-    _ = answer^
-    _ = before^
-    _ = words^
-    _ = head^
-    _ = state^
-    _ = slots^
-    _ = grad^
-    _ = pseudo^
-    _ = home^
-    _ = top^
-    _ = x^
-    _ = ptr^
-    _ = idx^
-    return OPT_SUCCESS if ended == SAG_CONVERGED else OPT_MAX_ITERS_REACHED
-
-
-def _sag_value[SP: Bool, //](
-    ctx: DeviceContext, mut f: GLMWithData[SP], mut w: DeviceBuffer[DType.float32],
-    mut grad: DeviceBuffer[DType.float32], l1: Float32, mut pseudo: DeviceBuffer[DType.float32],
-) raises -> Float32:
-    """The objective at `w`, the l1 part with it; `grad` the smooth part's gradient, `pseudo` (an l1 fit's) the whole's."""
-    if l1 == Float32(0.0):
-        return f.evaluate(ctx, w, grad)
-    return owlqn_objective(ctx, f, w, grad, l1, f.dims.n_weights, pseudo)
+        fit.value_queued(ctx, f, w0)
+        ctx.synchronize()
+        fx = fit.value(f)
+    ctx.synchronize()  # past every launch and copy that reads the fit's buffers
+    return fit.code()

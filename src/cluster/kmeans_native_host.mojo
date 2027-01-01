@@ -82,6 +82,11 @@ struct KMeansHostKernels(KMeansNativeKernels):
     def release(handle: Int) raises:
         raise Error("KMeans native ABI: host provider has no resident center registry")
 
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        # (lane w1443) a host set fits its members across the host's cores: each its lone fit
+        return 1
+
 
 def kmeans_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:

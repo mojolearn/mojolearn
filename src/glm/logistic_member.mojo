@@ -130,6 +130,16 @@ from glm.sparse_block import qn_sparse as _sparse
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
+# lane w1431: several LogisticRegression members fitted by one request (`_fit_members`)
+from core.abi.abi_members import (
+    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call, member_members_of,
+    member_members_refuse,
+)
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from core.io.io_enter import MemberHandoffSaved
+from core.member_fold_x import member_fold_x_close
+from core.session_room import session_room  # how many folds' rows one request holds on the device
+from glm.qn_members_types import QN_MEMBER_FITTED, QnMembers
 
 #: The schema query of predict_log_proba (core/schema/logistic.json "query": 1; lane M-NB): PREDICT_PROBA with
 #: MEMBER_FAMILY_QUERY and call.block 1 is log(p), the same word as MEMBER_PROBA_LOG. (AUDIT M-NB: moved below the
@@ -342,7 +352,69 @@ def _solver_word(call: _CallP) raises -> Int:
     return QN_SOLVER_NEWTON_CHOLESKY if asked == _SOLVER_NEWTON_CHOLESKY else QN_SOLVER_QUASI
 
 
-def _fit(slot: _SlotP, call: _CallP) raises:
+struct _Gathered(Movable):
+    """One member's fit, made ready by `_fit` and NOT run (lane w1431, `_fit_members`): the lone fit's own request and
+    everything its addresses name, kept until the request of several members returned; then `_fit_done`'s words."""
+    var ready: Bool
+    var request: QnFitRequest
+    var class_rows: List[Float32]
+    var rows_there: List[MemberLeft]
+    var w_words: List[Float32]
+    var codes: List[Float32]
+    var codes_there: MemberLeft
+    var info: List[Float32]
+    var status: List[Int32]
+    var cols: Int
+    var classes: Int
+    var targets: Int
+    var bias: Float32
+    #: (lane w1443) a warm start's state as the last fit left it, which making the member ready forgets: given back where
+    #: the member is left to its lone fit, which starts from it (`_give_back`)
+    var before: Optional[LogisticMemberSlot]
+
+    def __init__(out self):
+        self.before = None
+        self.ready = False
+        self.request = QnFitRequest(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, False, False, 0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        self.class_rows = List[Float32]()
+        self.rows_there = List[MemberLeft]()
+        self.w_words = List[Float32]()
+        self.codes = List[Float32]()
+        self.codes_there = MemberLeft(MemberHandoff())
+        self.info = List[Float32]()
+        self.status = List[Int32]()
+        self.cols = 0
+        self.classes = 0
+        self.targets = 0
+        self.bias = Float32(0.0)
+
+
+def _fit_done(slot: _SlotP, call: _CallP, p: List[Float64], iterations: Int, word: Int, bias: Float32, cols: Int,
+              classes: Int, targets: Int, loss: Float32, code: Float32) raises:
+    """What `_fit` does once the solver wrote the weight block: the finite refusal of X's status `word`, the intercept
+    behind a penalized weight, the fitted shape, the SCALARS block (`loss`, `code`: the solver's two info words), the
+    notice of a 'sag' / 'saga' fit max_iter cut, the fitted state. One body for a lone fit and for a member of a
+    request of several (`_fit_members`)."""
+    admitted_finite_refuse(word, _ESTIMATOR)
+    if bias != Float32(0.0):
+        slot[].weights[cols] = ftz(slot[].weights[cols] * bias)  # intercept_ (two classes: one target)
+    slot[].features = cols
+    slot[].classes = classes
+    slot[].targets = targets
+    slot[].scalars = [Float64(iterations), Float64(loss), Float64(code), Float64(cols), Float64(classes)]
+    var asked_solver = fit_option(call, _FIT_OPTION_SOLVER)
+    if (asked_solver == _SOLVER_SAG or asked_solver == _SOLVER_SAGA) and iterations >= Int(p[4]):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER)
+    slot[].fitted = True
+
+
+def _fit(slot: _SlotP, call: _CallP, gather: Int = 0) raises:
+    """`gather` (lane w1431): 0, a fit. Else the address of a `_Gathered`: the fit is made ready by every statement
+    below and its request is KEPT there, not run (`_fit_members` runs it with its set's in one request, and then
+    `_fit_done`). One compare a lone fit."""
+    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1431: one bit test a fit; 0 of every lone fit)
+        _fit_members(call)
+        return
     _whole(call, _ESTIMATOR)
     if call[].fit_output != 0:
         member_unsupported(_ESTIMATOR, call[].fit_output)
@@ -459,23 +531,31 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2], p[3], p[8],
         p[9], 0.0, warm, history, Float64(bias), _sparse(call), _solver_word(call))
     var iterations = 0
-    iterations = logistic_fit_run(logistic_route_view(call[].route), request)
-    admitted_finite_refuse(Int(status[0]), _ESTIMATOR)
-    if bias != Float32(0.0):
-        slot[].weights[cols] = ftz(slot[].weights[cols] * bias)  # intercept_ (two classes: one target)
+    if gather == 0:
+        iterations = logistic_fit_run(logistic_route_view(call[].route), request)
+    else:
+        # (lane w1431) a member of a request of several: the request and what its addresses name are the caller's now
+        var kept = MutPointer[_Gathered, MutUntrackedOrigin](unsafe_from_address=gather)
+        kept[].request = request.copy()
+        kept[].class_rows = class_rows^
+        kept[].rows_there = rows_there^
+        kept[].w_words = w_words^
+        kept[].codes = codes^
+        kept[].codes_there = codes_there^
+        kept[].info = info^
+        kept[].status = status^
+        kept[].cols = cols
+        kept[].classes = classes
+        kept[].targets = targets
+        kept[].bias = bias
+        kept[].ready = True
+        return
     _ = codes^
     _ = codes_there^
     _ = len(rows_there)  # the row weights' slot, read by the fit through its word
     _ = len(w_words)
     _ = class_rows^  # the row weights the fit read
-    slot[].features = cols
-    slot[].classes = classes
-    slot[].targets = targets
-    slot[].scalars = [Float64(iterations), Float64(info[0]), Float64(info[1]), Float64(cols), Float64(classes)]
-    var asked_solver = fit_option(call, _FIT_OPTION_SOLVER)
-    if (asked_solver == _SOLVER_SAG or asked_solver == _SOLVER_SAGA) and iterations >= Int(p[4]):
-        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER)
-    slot[].fitted = True
+    _fit_done(slot, call, p, iterations, Int(status[0]), bias, cols, classes, targets, info[0], info[1])
 
 
 def _query(slot: _SlotP, call: _CallP, operation: Int, dst: Int, targets: Int, route: LogisticRoute,
@@ -710,6 +790,307 @@ def _outputs(call: _CallP) raises:
     call[].classes = classes
 
 
+# ---------------------------------------------------------------- several members in one request (lane w1431)
+#: How a member's call names its rows (`_members_shape`), by the entry's three forms (`_logistic_member`): X in a
+#: hand-off slot; the whole host X and a row index; host rows as they are
+comptime _QN_HANDED = 0
+comptime _QN_INDEXED = 1
+comptime _QN_WHOLE = 2
+
+
+def _members_shape(call: _CallP) -> Int:
+    """Whether `_fit_members` fits this member, and by which form (_QN_*): a LogisticRegression of any solver (lane
+    w1443), an l1 part and a warm start too, with no stored history, over dense rows. -1: anything else (its lone fit's:
+    store_history, a sparse X, kind 1). No word of the call or the state is changed. One store lookup."""
+    try:
+        if qn_regressor_member_owns(MEMBER_OP_FIT, call):
+            return -1
+        _ = _STORE.lookup(call[].state)
+        if history_asked(call, _FIT_OPTION_HISTORY):
+            return -1
+    except:
+        return -1
+    if call[].fit_output != 0 or call[].column_index.rows > 0 or _sparse(call):
+        return -1
+    if call[].route.device != DEVICE_GPU:
+        return -1
+    if member_is_handoff(call[].x):
+        return _QN_HANDED if call[].row_index.rows == 0 else -1
+    if call[].row_index.rows > 0:
+        return _QN_INDEXED
+    return _QN_WHOLE
+
+
+@always_inline
+def _view_same(a: MemberMatrix, b: MemberMatrix) -> Bool:
+    """Two views name the same words in the same layout."""
+    return (a.data == b.data and a.rows == b.rows and a.cols == b.cols and a.stride == b.stride and a.offset == b.offset
+        and a.dtype == b.dtype and a.home == b.home)
+
+
+def _members_alike(a: _CallP, b: _CallP) -> Bool:
+    """Two members' calls name the same rows, class codes and sample weights by the same words, with the same flags,
+    classes and class weights (one fold's candidates): what `_fit` makes of those alone (the codes as floats, the row
+    weights) is the same words for both. Two dozen compares and the class-weight tail's words."""
+    if not (_view_same(a[].x, b[].x) and _view_same(a[].row_index, b[].row_index) and _view_same(a[].y, b[].y)
+            and _view_same(a[].weights, b[].weights) and a[].scope == b[].scope and a[].flags == b[].flags
+            and a[].classes == b[].classes and a[].y_given == b[].y_given):
+        return False
+    var pa = _SlotP(unsafe_from_address=_STORE.lookup(a[].state))
+    var pb = _SlotP(unsafe_from_address=_STORE.lookup(b[].state))
+    if len(pa[].params) != len(pb[].params):
+        return False
+    for i in range(_PARAMS, len(pa[].params)):  # small-loop(the class-weight tail: a word a class)
+        if pa[].params[i] != pb[].params[i]:
+            return False
+    return True
+
+
+def _give_back(call: _CallP, mut kept: _Gathered):
+    """A member left to its lone fit: a warm start's state is its last fit's again. One test for every other member."""
+    if kept.before:
+        try:
+            var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+            slot[] = kept.before.take()
+        except:
+            pass  # (no such state: its lone fit says so)
+
+
+@no_inline
+def _qn_members_request(route: LogisticRoute, mut qn: QnMembers) raises -> Int:
+    """QN_NATIVE_FIT_MEMBERS of the route's entry. Out of line, so that `qn` is real memory across the entry's call: the
+    entry writes its status and iteration words, `waits` and `queued` through the address."""
+    return route.driver.fit_members(Int(MutPointer(to=qn)))
+
+
+def _fit_members(carrier: _CallP) raises:
+    """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the fits of several LogisticRegression members, of any solver, by
+    ONE request of the quasi-Newton entry (QN_NATIVE_FIT_MEMBERS, glm/impl/qn/qn_members.mojo: rounds of every live
+    member's launches, one wait a round, each member stopping on its own test), each member's words its lone fit's.
+
+    WHICH MEMBERS: `_members_shape`. Every other is left MEMBERS_ALONE, untouched, for its lone fit.
+    THE FOLD GROUPS: members whose calls name the same rows, codes, weights and class weights (`_members_alike`). A
+    group's rows are made ready ONCE on its first member's call, by the statements the entry runs for its form (a
+    hand-off X entered, `_handoff_op`; the row index's rows taken on the device and the codes and weights through the
+    index on the host, `_fold_op`; host rows as they are), and every member of the group is then made ready by `_fit`
+    ITSELF over those views (`gather`: every statement of a lone fit up to its request, which is kept and not run). So
+    a member's request is the lone fit's own, word for word, and the entry reads the group's rows, codes and weights
+    once, from its first ready member's request.
+    WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit` leaves it (`_fit_done`); ALONE, where making it or its
+    group's rows ready refused (its lone fit refuses in its own words, or fits with the device to itself), where the
+    entry did not serve the request or said so of the member (X not finite, a line search the lone fit ends in its
+    own words); FAILED where a fold's slot was not freed.
+    THE ROOM: the groups whose rows are taken on the device go in runs that the device holds (`_members_run`;
+    core/session_room.mojo), each run's slots freed before the next.
+    Never refuses the whole request. Cost: one request a run; per group one take or one entering; per member the lone
+    fit's own preparation, two store lookups and the words of its state."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    # 1. the members the request fits, and their fold groups
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var leads = List[Int]()  # per group: its first member
+    for i in range(count):  # driver-loop: over the members (which the request fits, and whose rows they share)
+        var call = member_members_call(request, i)
+        var shape = _members_shape(call)
+        if shape < 0:
+            continue
+        shapes[i] = shape
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+            if _members_alike(member_members_call(request, leads[k]), call):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            group = len(leads) - 1
+        group_of[i] = group
+    var groups = len(leads)
+    if groups == 0:
+        return
+    # 2. how many groups a run takes (THE ROOM): all of them where none is taken on the device here. The whole X the
+    # rows are taken from lies there too: no more than two folds' rows, of two folds or more (glm/linear_member.mojo)
+    var item = 0
+    for k in range(groups):  # driver-loop: over the fold groups (the bytes their rows take)
+        var lead = member_members_call(request, leads[k])
+        if shapes[leads[k]] == _QN_INDEXED:
+            item = max(item, 4 * lead[].row_index.rows * lead[].x.cols)
+    var per = groups
+    if item > 0:
+        per = max(session_room(groups + 2, item) - 2, 1)
+    var from_group = 0
+    while from_group < groups:  # driver-loop: over the runs of fold groups that the device's room holds
+        var to_group = min(groups, from_group + per)
+        _members_run(carrier, from_group, to_group, leads, group_of, shapes)
+        from_group = to_group
+
+
+def _members_run(carrier: _CallP, from_group: Int, to_group: Int, leads: List[Int], group_of: List[Int],
+                 shapes: List[Int]) raises:
+    """One run of `_fit_members`: the fold groups from_group .. to_group - 1, their rows made ready, their members made
+    ready by `_fit`, ONE request of the entry, their members' answers, their rows given back. `leads`: per group its
+    first member; per member `group_of` (-1: none) and `shapes` (_QN_*)."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var groups = to_group - from_group
+    var refusals = List[String](length=groups, fill=String(""))
+    var ready = List[Bool](length=groups, fill=False)
+    var folds = List[MemberFoldX]()
+    var taken_y = List[List[Int64]]()  # per group: its codes through the index (8 bytes a row: every code dtype)
+    var taken_w = List[List[Float32]]()
+    var saved = List[MemberHandoffSaved]()
+    var entered = List[Bool](length=groups, fill=False)
+    # per group: its first member's views as the caller made them (that call holds the group's views to the run's end)
+    var xs0 = List[MemberMatrix]()
+    var ys0 = List[MemberMatrix]()
+    var ws0 = List[MemberMatrix]()
+    var indexes0 = List[MemberMatrix]()
+    var gathered = List[_Gathered](capacity=count)  # per member `_fit` was asked to make ready: its request, what it names
+    var order = List[Int](capacity=count)  # the request's members, by their numbers in the caller's
+    var order_at = List[Int](capacity=count)  # and by their places in `gathered`
+    var qn = QnMembers()
+    var takes = 0
+    for k in range(groups):  # driver-loop: over the run's fold groups (their rows, once each; then their members)
+        var first = leads[from_group + k]
+        var lead = member_members_call(request, first)
+        var fold = MemberFoldX()
+        var host_y = List[Int64]()
+        var host_w = List[Float32]()
+        var x0 = lead[].x
+        var y0 = lead[].y
+        var w0 = lead[].weights
+        var index0 = lead[].row_index
+        var keep = MemberHandoffSaved(x0, lead[].flags)
+        try:
+            if shapes[first] == _QN_HANDED:
+                keep = member_handoff_enter(lead, _ESTIMATOR, True)
+                entered[k] = True
+            elif shapes[first] == _QN_INDEXED:
+                # `_fold_op`'s statements: the fold's rows on the device, the codes and the weights through the index
+                member_fold_x_open(lead, fold, _ESTIMATOR)
+                takes += 1
+                lead[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+                if y0.rows > 0:
+                    if y0.rows != x0.rows or y0.cols != 1 or y0.home != 0 or y0.offset != 0 or y0.stride != y0.cols:
+                        raise Error("ValueError: X and y have different numbers of rows")
+                    host_y = List[Int64](length=fold.rows, fill=0)
+                    member_fold_take_view(y0, fold.index, fold.rows, Int(host_y.unsafe_ptr()))
+                    lead[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, 1, y0.dtype)
+                if w0.rows > 0:
+                    member_weight_rows(w0, x0.rows, _ESTIMATOR)
+                    host_w = List[Float32](length=fold.rows, fill=0.0)
+                    member_fold_take_view(w0, fold.index, fold.rows, Int(host_w.unsafe_ptr()))
+                    lead[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
+                lead[].row_index = MemberMatrix()
+            ready[k] = True
+        except:
+            pass  # (MEMBERS_ALONE: the group's members' lone fits say what is refused, or fit with the device to themselves)
+        # the group's views, as its first member's call holds them now; each member is made ready over them
+        var gx = lead[].x
+        var gy = lead[].y
+        var gw = lead[].weights
+        var gflags = lead[].flags
+        var source = -1  # the group's first ready member, in `gathered`
+        if ready[k]:
+            for i in range(first, count):  # driver-loop: over the members (this group's, in the caller's order)
+                if group_of[i] != from_group + k:
+                    continue
+                var call = member_members_call(request, i)
+                var cx = call[].x
+                var cy = call[].y
+                var cw = call[].weights
+                var cindex = call[].row_index
+                var cflags = call[].flags
+                call[].x = gx
+                call[].y = gy
+                call[].weights = gw
+                call[].row_index = MemberMatrix()
+                call[].flags = gflags
+                gathered.append(_Gathered())
+                var j = len(gathered) - 1
+                try:
+                    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+                    if slot[].fitted and history_asked(call, _FIT_OPTION_WARM):
+                        gathered[j].before = slot[].copy()  # (`_fit` reads the last fit, then forgets it)
+                    _fit(slot, call, Int(Pointer(to=gathered[j])))
+                except:
+                    gathered[j].ready = False  # (MEMBERS_ALONE: its lone fit raises its own words)
+                    _give_back(call, gathered[j])
+                if i != first:
+                    # (the first member's call holds the group's views to the end of the run)
+                    call[].x = cx
+                    call[].y = cy
+                    call[].weights = cw
+                    call[].row_index = cindex
+                    call[].flags = cflags
+                if not gathered[j].ready:
+                    continue  # (its place in `gathered` stays, unread)
+                if source < 0:
+                    source = j
+                    qn.fold(gathered[j].request.x, gathered[j].request.y, gathered[j].request.weights,
+                            gathered[j].request.rows, gathered[j].request.features, gathered[j].request.classes)
+                qn.member(gathered[j].request.copy())
+                order.append(i)
+                order_at.append(j)
+        folds.append(fold^)
+        taken_y.append(host_y^)
+        taken_w.append(host_w^)
+        saved.append(keep)
+        xs0.append(x0)
+        ys0.append(y0)
+        ws0.append(w0)
+        indexes0.append(index0)
+    # ONE request of the entry: every group and member of the run in its rounds
+    var served = 1
+    if len(order) > 0:
+        try:
+            served = _qn_members_request(logistic_route_view(carrier[].route), qn)
+        except:
+            served = 1  # (each member's lone fit says what the entry refused)
+    # the members' states, as `_fit` keeps a result
+    for r in range(len(order)):  # driver-loop: over the request's members (their fitted states)
+        var i = order[r]
+        if served != 0 or qn.status[r] != QN_MEMBER_FITTED:
+            _give_back(member_members_call(request, i), gathered[order_at[r]])
+            continue  # MEMBERS_ALONE: its lone fit
+        try:
+            var call = member_members_call(request, i)
+            var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+            var j = order_at[r]
+            var p = slot[].params.copy()
+            _fit_done(slot, call, p, qn.iterations[r], 0, gathered[j].bias, gathered[j].cols,
+                      gathered[j].classes, gathered[j].targets, gathered[j].info[0], gathered[j].info[1])
+            member_members_answer(request, i, MEMBERS_FITTED)
+        except error:
+            member_members_refuse(request, i, String(error))
+    # the groups' rows given back (after the request's waits: its rounds read them)
+    for k in range(groups):  # driver-loop: over the run's fold groups (their slots freed, their calls put back)
+        var lead = member_members_call(request, leads[from_group + k])
+        if entered[k]:
+            saved[k].restore(lead)
+        else:
+            lead[].x = xs0[k]
+            lead[].y = ys0[k]
+            lead[].weights = ws0[k]
+            lead[].row_index = indexes0[k]
+        try:
+            member_fold_x_close(folds[k])
+        except error:
+            if ready[k]:
+                refusals[k] = "RuntimeError: a LogisticRegression member's fold slot was not freed: " + String(error)
+    for i in range(count):  # driver-loop: over the members (a group's whose slot was not freed, as its lone fit)
+        var k = group_of[i] - from_group
+        if group_of[i] >= 0 and k >= 0 and k < groups and refusals[k].byte_length() > 0:
+            member_members_refuse(request, i, refusals[k].copy())
+    request[].waits += qn.waits + takes
+    request[].queued = max(request[].queued, qn.queued)
+    # read through their addresses by the request above
+    _ = len(gathered)
+    _ = len(taken_y)
+    _ = len(taken_w)
+    _ = len(qn.status)
+
+
 def _logistic_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     # Kind 1, QNRegressor (core/qn_regressor_member.mojo): its NEW words and
@@ -743,6 +1124,13 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
             fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
             fold |= MEMBER_DEVICE_Y_FIT  # (lane w1090: the fit's class codes too, `_fit`)
             fold |= MEMBER_DEVICE_W_FIT  # (lane w1090c: and its sample weights, read by the entry where they lie)
+        if call[].state != 0 and call[].route.device == DEVICE_GPU:
+            # (lane w1431) KIND-EXACT, of a live state on a GPU route: several members in one request (`_fit_members`),
+            # said only where the route's image serves it (QN_NATIVE_MEMBERS_AVAILABLE: an identical build), so a
+            # caller makes no state and gathers no row for a request it would be refused. Two compares a capability
+            # question; of a live state on a GPU one question of the entry more
+            if logistic_route_view(call[].route).driver.members():
+                call[].reads |= MEMBER_READS_MEMBERS
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
             | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_X_CSR | MEMBER_GIL_FREE
