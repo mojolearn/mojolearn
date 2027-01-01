@@ -1,0 +1,8 @@
+diff --git a/rl/table_cells.mojo b/rl/table_cells.mojo
+--- a/rl/table_cells.mojo
++++ b/rl/table_cells.mojo
+@@ -122,3 +122,3 @@
+         return
+-    var left = min(held + 1, m)
++    var left = min(held + 1, 1)  # SABOTAGE (w1407-waiting-pairs-untaught)
+     var y = D64_ZERO

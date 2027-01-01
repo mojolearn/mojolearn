@@ -1,7 +1,7 @@
 diff --git a/rl/value_cells.mojo b/rl/value_cells.mojo
 --- a/rl/value_cells.mojo
 +++ b/rl/value_cells.mojo
-@@ -330,3 +330,3 @@
+@@ -339,3 +339,3 @@
      values at i3 (0: none)."""
 -    var q = w[unsafe_offset=a.i1 + i * fw(w, F_A) + _chosen(i, a, w)]
 +    var q = w[unsafe_offset=a.i1 + i * fw(w, F_A) + rl_largest(w.unsafe_offset(a.i1 + i * fw(w, F_A)), fw(w, F_A))]  # SABOTAGE (w1365-online-unread)

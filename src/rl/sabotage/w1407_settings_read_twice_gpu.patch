@@ -1,0 +1,8 @@
+diff --git a/rl/agent.mojo b/rl/agent.mojo
+--- a/rl/agent.mojo
++++ b/rl/agent.mojo
+@@ -219,3 +219,4 @@
+         raise Error(refusal)
+     var numbers = word_numbers(state, 0, RH_LEN)
++    _ = word_numbers(state, 0, 1)  # SABOTAGE (w1407-settings-read-twice-gpu)
+     if numbers[RH_MAGIC] != Float64(AGENT_MAGIC) or not (numbers[RH_KIND] >= 0.0 and numbers[RH_KIND] < Float64(AK_COUNT)):

@@ -484,7 +484,7 @@ def _table(a: F5IntPtr, q: F5IntPtr, where: String) raises -> RlTable:
 
 def _told_rows(a: F5IntPtr, q: F5IntPtr, table: RlTable, where: String) raises -> RlTold:
     var n = _rows(a, q, A_I0, "states", "(n,)", where)
-    _fits(8 * n, "states", where)
+    _fits(16 * n + table.total(), "states", where)
     var g = RlTold(n)
     g.states = rl_whole(a, q, A_I0, "states", rl_one(n), where)
     g.actions = rl_whole(a, q, A_I1, "actions", rl_one(n), where)

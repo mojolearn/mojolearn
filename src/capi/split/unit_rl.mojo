@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE REINFORCEMENT LEARNING UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.rl.functions.v1 (rl/rl_fn_entry.mojo) and
-the derivative rules of its functions. Beside rl/ it compiles the column of 64-bit words (optimize/word_column.mojo), the evaluator of a saved program
-(usermodel/eval.mojo) with its lowering, the seeded stream (randstreams/stream.mojo) and leaves. An edit under rl/ rebuilds this library alone. It asks no
-other unit but through the rule door, and answers none. No member family. Exports `mjunit_rl_v1` only (capi/split/unit_dae.mojo's form)."""
+the derivative rules of its functions. Beside rl/ it compiles the column of 64-bit words and what is given to it (optimize/word_column.mojo,
+word_given.mojo), the evaluator of a saved program (usermodel/eval.mojo) with its lowering, the replay of one that calls the library
+(optimize/asked_programs.mojo), the learning-rate schedules' values (sequence/lr_table.mojo), the seeded stream (randstreams/stream.mojo) and leaves. An edit
+under rl/ rebuilds this library alone. It asks no other unit but through the rule door and the C functions a replay or a schedule object calls, and
+answers none. No member family. Exports `mjunit_rl_v1` only (capi/split/unit_dae.mojo's form)."""
 from core.function_schema_rows_rl import function_schema_rows_rl
 from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError

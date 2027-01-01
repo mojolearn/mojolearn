@@ -121,7 +121,7 @@ struct RlNet(Movable):
     def begun(self, seed: UInt64, first: Int) -> List[Float64]:
         """The first weights: each uniform in +- gain / sqrt(the layer's inputs), number `first` + its place of the seed's stream RS_INIT; the biases 0."""
         var numbers = List[Float64](length=self.weights, fill=0.0)
-        var stream = rs_stream(seed, RS_INIT)
+        var stream = rs_stream(seed, UInt64(RS_INIT))
         for k in range(self.count()):  # small-loop(the layers)
             var wide = self.layers[k * LAYER_WORDS + LY_IN]
             if wide == 0:

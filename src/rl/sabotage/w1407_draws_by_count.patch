@@ -1,0 +1,8 @@
+diff --git a/rl/env_body.mojo b/rl/env_body.mojo
+--- a/rl/env_body.mojo
++++ b/rl/env_body.mojo
+@@ -32,3 +32,3 @@
+     """The stream of a kind of draw (RS_*) that belongs to environment, update, pass or episode `whose`."""
+-    return rs_stream(w[unsafe_offset=F_SEED], UInt64(whose) * UInt64(RS_KINDS) + UInt64(kind))
++    return rs_stream(w[unsafe_offset=F_SEED], UInt64(whose + fw(w, 14)) * UInt64(RS_KINDS) + UInt64(kind))  # SABOTAGE (w1407-draws-by-count): 14 is F_N
+

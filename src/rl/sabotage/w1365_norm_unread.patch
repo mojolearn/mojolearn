@@ -1,8 +1,8 @@
 diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
 --- a/rl/agent_cells.mojo
 +++ b/rl/agent_cells.mojo
-@@ -717,3 +717,3 @@
-             total = dadd(total, w[unsafe_offset=a.i0 + r])
--        held = dmin(ddiv(w[unsafe_offset=F_MAXNORM], dadd(dsqrt(total), _NORM_EPS)), D64_ONE)
-+        held = D64_ONE  # SABOTAGE (w1365-norm-unread)
-     var made = _rates[OPT](w, a.i3)
+@@ -599,3 +599,3 @@
+         total = dadd(total, w[unsafe_offset=a.i0 + r])
+-    w[unsafe_offset=a.i2] = dmin(ddiv(w[unsafe_offset=F_MAXNORM], dadd(dsqrt(total), _NORM_EPS)), D64_ONE)
++    w[unsafe_offset=a.i2] = D64_ONE  # SABOTAGE (w1365-norm-unread)
+

@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -148,3 +148,3 @@
+         var alive = D64_ZERO if dgt(tail[unsafe_offset=1], D64_ZERO) else D64_ONE
+-        var value = tail[unsafe_offset=2] if base else D64_ZERO
++        var value = tail[unsafe_offset=2]  # SABOTAGE (w1407-baseline-kept)
+         behind = rl_advantage(tail[unsafe_offset=0], value, after, alive, w[unsafe_offset=F_GAMMA], w[unsafe_offset=F_LAMBDA], behind)

@@ -1,8 +1,8 @@
 diff --git a/rl/env_body.mojo b/rl/env_body.mojo
 --- a/rl/env_body.mojo
 +++ b/rl/env_body.mojo
-@@ -81,3 +81,3 @@
-     for j in range(nr):  # small-loop(a reset's uniforms)
--        uniforms[unsafe_offset=j] = rl_uniform(w, stream, place * nr + j)
-+        uniforms[unsafe_offset=j] = rl_uniform(w, stream, place * nr + j + 1)  # SABOTAGE (w1365-reset-draw-next)
-     var plan = plans.unsafe_offset(fw(w, F_RESET))
+@@ -142,3 +142,3 @@
+     var uniforms = own.unsafe_offset(fw(w, F_OWN_U))
+-    rl_uniforms(w, RS_RESET, e, a.i2, fw(w, F_NR), uniforms)
++    rl_uniforms(w, RS_RESET, e, a.i2 + 1, fw(w, F_NR), uniforms)  # SABOTAGE (w1365-reset-draw-next)
+     for part in range(2):  # small-loop(the first state, then what is seen of it: one site of the evaluator)

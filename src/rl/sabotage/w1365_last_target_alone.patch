@@ -1,7 +1,7 @@
 diff --git a/rl/table_cells.mojo b/rl/table_cells.mojo
 --- a/rl/table_cells.mojo
 +++ b/rl/table_cells.mojo
-@@ -133,3 +133,3 @@
+@@ -252,3 +252,3 @@
          if w[unsafe_offset=a.i0 + j] == pair:
 -            q = rl_drawn_toward(w[unsafe_offset=F_TAU], q, w[unsafe_offset=a.i1 + j])
 +            q = rl_drawn_toward(w[unsafe_offset=F_TAU], w[unsafe_offset=at], w[unsafe_offset=a.i1 + j])  # SABOTAGE (w1365-last-target-alone)

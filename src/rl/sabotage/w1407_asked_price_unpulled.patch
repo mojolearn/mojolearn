@@ -1,0 +1,8 @@
+diff --git a/rl/asked_cells.mojo b/rl/asked_cells.mojo
+--- a/rl/asked_cells.mojo
++++ b/rl/asked_cells.mojo
+@@ -315,3 +315,3 @@
+         for j in range(ns if part == 0 else fw(w, F_NA)):  # small-loop(a row's numbers)
+-            to[unsafe_offset=j] = dadd(of_step[unsafe_offset=j], of_earned[unsafe_offset=j])
++            to[unsafe_offset=j] = dadd(of_step[unsafe_offset=j], dmul(of_earned[unsafe_offset=j], D64_ZERO))  # SABOTAGE (w1407-asked-price-unpulled)
+     if a.i4 != 0:

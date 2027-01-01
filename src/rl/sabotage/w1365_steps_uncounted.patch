@@ -1,7 +1,7 @@
 diff --git a/rl/agent.mojo b/rl/agent.mojo
 --- a/rl/agent.mojo
 +++ b/rl/agent.mojo
-@@ -375,3 +375,3 @@
+@@ -476,3 +476,3 @@
              self.c.run[RC_ENDED](1, 0, 0, 2 * self.s.n, QuadArgs(F_LEN + RH_ENDED))
 -        self._number(RH_STEPS, self.steps)
 +        self._number(RH_STEPS, 1)  # SABOTAGE (w1365-steps-uncounted)

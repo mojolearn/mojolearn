@@ -1,7 +1,7 @@
 diff --git a/rl/value_cells.mojo b/rl/value_cells.mojo
 --- a/rl/value_cells.mojo
 +++ b/rl/value_cells.mojo
-@@ -288,3 +288,3 @@
+@@ -297,3 +297,3 @@
              var value = w[unsafe_offset=a.i1 + i]
 -            behind = rl_advantage(w[unsafe_offset=a.i0 + i], value, after, alive, gamma, w[unsafe_offset=F_LAMBDA], behind)
 +            behind = rl_advantage(w[unsafe_offset=a.i0 + i], value, after, alive, gamma, D64_ONE, behind)  # SABOTAGE (w1365-lambda-unread)

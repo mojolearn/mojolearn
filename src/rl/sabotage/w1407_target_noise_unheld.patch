@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -428,3 +428,3 @@
+                     var noise = dmul(w[unsafe_offset=F_TSIGMA], rl_normal(w, RS_TARGET, a.i0, b * na + j))
+-                    var moved = dadd(y[unsafe_offset=j], dmax(dmin(noise, bound), dneg(bound)))
++                    var moved = dadd(y[unsafe_offset=j], noise)  # SABOTAGE (w1407-target-noise-unheld)
+                     after[unsafe_offset=j] = dmax(dmin(moved, D64_ONE), dneg(D64_ONE))

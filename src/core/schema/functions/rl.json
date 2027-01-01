@@ -1,12 +1,12 @@
 {
   "module": "rl",
-  "declares": {"repeatable": ["policy_evaluation", "policy_evaluation_vjp", "value_iteration", "value_iteration_vjp", "policy_iteration", "discounted_returns", "discounted_returns_vjp", "gae", "gae_vjp", "td_target", "td_target_vjp", "ppo_loss", "ppo_loss_vjp", "polyak_update", "observe_transitions", "observe_transitions_vjp", "table_actions", "table_values", "predict_vjp", "get_parameters", "set_parameters", "training_statistics"], "elementwise": ["polyak_update"]},
+  "declares": {"repeatable": ["policy_evaluation", "policy_evaluation_vjp", "value_iteration", "value_iteration_vjp", "policy_iteration", "discounted_returns", "discounted_returns_vjp", "gae", "gae_vjp", "td_target", "td_target_vjp", "ppo_loss", "ppo_loss_vjp", "polyak_update", "observe_transitions", "observe_transitions_vjp", "table_actions", "table_values", "table_values_vjp", "observe_vjp", "predict_vjp", "get_parameters", "get_parameters_vjp", "set_parameters", "set_parameters_vjp", "training_statistics"], "elementwise": ["polyak_update"]},
   "source": "lane w1365 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, the algorithm families of 2026-01-02): reinforcement learning. Names: the deep agents, their parameters and learn / predict / evaluate_policy / get_parameters as Stable-Baselines3 has them, an environment's reset, step, terminated, truncated and max_episode_steps and the ready ones' ids as Gymnasium has them, the tabular methods as Sutton and Barto name them, observe as bandits' policies have it. Searched before adding: no function or estimator held a decision process, a table of action values, a replay of transitions or an advantage; control plans for one known start and learns no policy; bandits' policies have no state that an action moves.",
   "note": "rl/rl_fn_entry.mojo and rl/admit.mojo state the request, rl/words.mojo the records, which the objects hold and stand for. An environment outside the library is served by predict and observe. A choice from any model's action values is bandits.choose_arms, and the value of a policy from logged one-step rounds bandits.estimate_policy_value.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.rl.functions.v1", "host": "rl/rl_fn_entry.mojo rl_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 181, "floats": 16},
+      "entry": {"table": "mojolearn.rl.functions.v1", "host": "rl/rl_fn_entry.mojo rl_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 187, "floats": 19},
       "entry_result": true
     },
     "arrays": {
@@ -39,6 +39,9 @@
       "clip_range": {"type": "number", "default": 0.2, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.rl: clip_range must be a real number, got bool", "TypeError: mojolearn.rl: clip_range must be a real number, got str", "TypeError: mojolearn.rl: clip_range must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far the ratio of the new and the old probability counts, above 0: from 1 - clip_range to 1 + clip_range."},
       "tau": {"type": "number", "default": 0.005, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.rl: tau must be a real number, got bool", "TypeError: mojolearn.rl: tau must be a real number, got str", "TypeError: mojolearn.rl: tau must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far a target network moves toward its network in an update, from 0 to 1 (a copy)."},
       "learning_rate": {"type": "number", "default": 0.0003, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.rl: learning_rate must be a real number, got bool", "TypeError: mojolearn.rl: learning_rate must be a real number, got str", "TypeError: mojolearn.rl: learning_rate must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The optimizer's learning rate, above 0."},
+      "rate": {"type": "union", "default": 0.0003, "forms": [{"accept": "number", "words": {"182": 0, "192": "value"}}, {"accept": "estimator", "words": {"182": "handle"}}], "kind_texts": ["", "", "TypeError: mojolearn.rl: learning_rate must be a real number or a schedule of mojolearn.optim.lr_scheduler, got bool", "TypeError: mojolearn.rl: learning_rate must be a real number or a schedule of mojolearn.optim.lr_scheduler, got str", "TypeError: mojolearn.rl: learning_rate must be a real number or a schedule of mojolearn.optim.lr_scheduler, got NoneType"], "stage": "construct", "value": "float|estimator", "doc": "The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent."},
+      "clip": {"type": "union", "default": 0.2, "forms": [{"accept": "number", "words": {"183": 0, "190": "value"}}, {"accept": "estimator", "words": {"183": "handle"}}], "kind_texts": ["", "", "TypeError: mojolearn.rl: clip_range must be a real number or a schedule of mojolearn.optim.lr_scheduler, got bool", "TypeError: mojolearn.rl: clip_range must be a real number or a schedule of mojolearn.optim.lr_scheduler, got str", "TypeError: mojolearn.rl: clip_range must be a real number or a schedule of mojolearn.optim.lr_scheduler, got NoneType"], "stage": "construct", "value": "float|estimator", "doc": "How far the ratio of the new and the old probability counts, above 0, or a schedule of mojolearn.optim.lr_scheduler, whose learning rate is then this range and moves once with every update of the agent."},
+      "n_steps": {"type": "union", "default": 1, "forms": [{"accept": "int", "words": {"163": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: n_steps must be an int, got float", "TypeError: mojolearn.rl: n_steps must be an int, got bool", "TypeError: mojolearn.rl: n_steps must be an int, got str", "TypeError: mojolearn.rl: n_steps must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The rewards a target sums, from 1 to 1024, before it takes the table's value of the state they lead to: n-step returns. At an episode's end the last targets sum the rewards that are left."},
       "exploration_initial_eps": {"type": "number", "default": 1.0, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.rl: exploration_initial_eps must be a real number, got bool", "TypeError: mojolearn.rl: exploration_initial_eps must be a real number, got str", "TypeError: mojolearn.rl: exploration_initial_eps must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The probability of a random action at the first step of a call of learn."},
       "exploration_final_eps": {"type": "number", "default": 0.05, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.rl: exploration_final_eps must be a real number, got bool", "TypeError: mojolearn.rl: exploration_final_eps must be a real number, got str", "TypeError: mojolearn.rl: exploration_final_eps must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The probability it falls to, along a line."},
       "exploration_fraction": {"type": "number", "default": 0.1, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.rl: exploration_fraction must be a real number, got bool", "TypeError: mojolearn.rl: exploration_fraction must be a real number, got str", "TypeError: mojolearn.rl: exploration_fraction must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The share of a call's steps over which it falls."},
@@ -80,7 +83,7 @@
   "functions": [
     {
       "name": "make_env", "takes_estimator": true, "python_required": ["dynamics", "reward", "reset"],
-      "doc": "An environment of programs of your own as one array, what Env(dynamics, reward, reset) holds. Each program is a saved mojolearn.ops program over single states, and any number of environments step together in one launch. dynamics takes the state, the action and, if it draws, a third input of uniform numbers in [0, 1), and answers the next state; reward takes the state, the action and, if it asks for it, the next state, and answers one number; reset takes uniform numbers and answers the first state of an episode; termination takes the next state and answers a number above 0 where the episode ends. With n_actions the action is a number from 0 to n_actions - 1; without, it is as many numbers as dynamics takes, between action_low and action_high where they are given. A program that calls functions of the library is refused. Returns env.",
+      "doc": "An environment of programs of your own as one array, what Env(dynamics, reward, reset) holds. Each program is a saved mojolearn.ops program over single states, and any number of environments step together in one launch. dynamics takes the state, the action and, if it draws, a third input of uniform numbers in [0, 1), and answers the next state; reward takes the state, the action and, if it asks for it, the next state, and answers one number; reset takes uniform numbers and answers the first state of an episode; termination takes the next state and answers a number above 0 where the episode ends. With n_actions the action is a number from 0 to n_actions - 1; without, it is as many numbers as dynamics takes, between action_low and action_high where they are given. A program may call functions of the library, such as a solver or a fitted estimator's predict: it is then replayed for all environments together at each step, and its file must stay where it was saved. Returns env.",
       "signature": ["dynamics", "reward", "reset", "termination", "observation", "*", "n_actions", "action_low", "action_high", "max_episode_steps", "device"],
       "entry": {"operation": 1},
       "arrays": [{"like": "x0", "name": "action_low", "optional": true, "doc": "The lowest action, one number or one for each of its numbers. None: no bounds."}, {"like": "x1", "name": "action_high", "optional": true, "doc": "The highest action, given with action_low."}],
@@ -110,7 +113,7 @@
     },
     {
       "name": "reset_env",
-      "doc": "The first states of an episode of n_envs environments, what env.reset(...) answers. Environment e's uniforms in episode k are those of place k n_envs + e of the seed's stream, so every device begins alike. The host reads the environment's array, a few hundred numbers. Returns states, (n_envs, n_state + 1), whose last number is the steps behind it, 0, and observations.",
+      "doc": "The first states of an episode of n_envs environments, what env.reset(...) answers. Every environment draws from a stream of its own, its episodes one after another, so environment e begins alike on every device and beside any number of others. The host reads the environment's array, a few hundred numbers. Returns states, (n_envs, n_state + 1), whose last number is the steps behind it, 0, and observations.",
       "signature": ["env", "n_envs", "seed", "episode", "*", "device"],
       "entry": {"operation": 3},
       "arrays": ["env"], "params": ["n_envs", "seed", {"like": "first", "name": "episode", "doc": "The episode's number, from 0."}, "device"],
@@ -333,11 +336,11 @@
     },
     {
       "name": "make_q_learning",
-      "doc": "The record of a Q-learning agent with nothing learned, what QLearning(n_states, n_actions) holds: Q(s, a) moves by learning_rate (r + gamma max_b Q(s', b) - Q(s, a)) with every transition. Where several environments (or several transitions told at once) teach one table, every target is worked out from the table as it stands, and each Q(s, a) then takes its own targets one after another, in the order of the environments. Returns state, one float64 array, which can be saved and gone on from.",
-      "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_envs", "seed", "device"],
+      "doc": "The record of a Q-learning agent with nothing learned, what QLearning(n_states, n_actions) holds: Q(s, a) moves by learning_rate (r + gamma max_b Q(s', b) - Q(s, a)) with every transition. Where several environments (or several transitions told at once) teach one table, every target is worked out from the table as it stands, and each Q(s, a) then takes its own targets one after another, in the order of the environments. With planning_steps it is Dyna-Q: it also keeps what each pair it has seen last led to, and after every step learns from that many of them, drawn at random. Returns state, one float64 array, which can be saved and gone on from.",
+      "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_steps", "planning_steps", "n_envs", "seed", "device"],
       "entry": {"operation": 20}, "fixed": [{"int": 150, "value": 0}],
       "arrays": [],
-      "params": ["n_states", "n_actions", {"like": "learning_rate", "default": 0.1, "doc": "How far a value moves toward its target, above 0 and at most 1."}, "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_envs", "seed", "device"],
+      "params": ["n_states", "n_actions", {"like": "learning_rate", "default": 0.1, "doc": "How far a value moves toward its target, above 0 and at most 1."}, "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", {"name": "planning_steps", "type": "union", "default": 0, "forms": [{"accept": "int", "words": {"181": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: planning_steps must be an int, got float", "TypeError: mojolearn.rl: planning_steps must be an int, got bool", "TypeError: mojolearn.rl: planning_steps must be an int, got str", "TypeError: mojolearn.rl: planning_steps must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The pairs of its model each environment learns from after every step (Dyna-Q). 0: none."}, "n_envs", "seed", "device"],
       "outputs": [
         {"name": "state", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The record as one array."}
       ],
@@ -346,20 +349,20 @@
     {
       "name": "make_sarsa",
       "doc": "The record of a SARSA agent with nothing learned, what SARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma Q(s', a'), a' the action it takes next, chosen before the update. Otherwise as make_q_learning. Returns state.",
-      "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_envs", "seed", "device"],
+      "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_steps", "n_envs", "seed", "device"],
       "entry": {"operation": 20}, "fixed": [{"int": 150, "value": 1}],
       "arrays": [],
-      "params": ["n_states", "n_actions", {"like": "learning_rate", "default": 0.1, "doc": "How far a value moves toward its target, above 0 and at most 1."}, "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_envs", "seed", "device"],
+      "params": ["n_states", "n_actions", {"like": "learning_rate", "default": 0.1, "doc": "How far a value moves toward its target, above 0 and at most 1."}, "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", "n_envs", "seed", "device"],
       "outputs": {"like": "make_q_learning"},
       "conformance": {"refusal": {"param": "n_actions", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_actions must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where the record it answers learns."}
     },
     {
       "name": "make_expected_sarsa",
       "doc": "The record of an Expected SARSA agent with nothing learned, what ExpectedSARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma times the mean of Q(s', b) over the policy's own probabilities of b. Transitions told by observe are valued by the policy at exploration_final_eps. Otherwise as make_q_learning. Returns state.",
-      "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_envs", "seed", "device"],
+      "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_steps", "n_envs", "seed", "device"],
       "entry": {"operation": 20}, "fixed": [{"int": 150, "value": 2}],
       "arrays": [],
-      "params": ["n_states", "n_actions", {"like": "learning_rate", "default": 0.1, "doc": "How far a value moves toward its target, above 0 and at most 1."}, "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_envs", "seed", "device"],
+      "params": ["n_states", "n_actions", {"like": "learning_rate", "default": 0.1, "doc": "How far a value moves toward its target, above 0 and at most 1."}, "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", "n_envs", "seed", "device"],
       "outputs": {"like": "make_q_learning"},
       "conformance": {"refusal": {"param": "n_envs", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_envs must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where the record it answers learns."}
     },
@@ -375,7 +378,7 @@
     },
     {
       "name": "observe_transitions",
-      "doc": "The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state.",
+      "doc": "The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. Of an agent with n_steps a transition is n_steps steps long: the reward is their discounted sum and next_states the state behind them. With planning_steps the agent's model takes the transitions too, and each is followed by that many pairs of it. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state.",
       "signature": ["state", "states", "actions", "rewards", "next_states", "terminated", "next_actions", "*", "device"],
       "entry": {"operation": 21},
       "arrays": ["state", {"like": "i0", "name": "states", "doc": "The state before each transition, (n,)."}, {"like": "i1", "name": "actions", "doc": "The action taken, (n,)."}, {"like": "x1", "name": "rewards", "doc": "The reward, (n,)."}, {"like": "i2", "name": "next_states", "doc": "The state after it, (n,)."}, {"like": "x2", "name": "terminated", "optional": true, "doc": "1 where the episode ended, (n,). None: nowhere."}, {"like": "i3", "name": "next_actions", "doc": "For SARSA: the action taken next, (n,)."}],
@@ -385,7 +388,7 @@
     },
     {
       "name": "observe_transitions_vjp",
-      "doc": "The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. Returns gradient, (n,).",
+      "doc": "The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).",
       "signature": ["state", "grad_state", "states", "actions", "rewards", "next_states", "terminated", "next_actions", "*", "device"],
       "entry": {"operation": 22},
       "arrays": ["state", {"like": "grad", "name": "grad_state", "doc": "The number's gradient in the record, of its shape."}, {"like": "i0", "name": "states", "doc": "The state before each transition."}, {"like": "i1", "name": "actions", "doc": "The action taken."}, {"like": "x1", "name": "rewards", "doc": "The reward."}, {"like": "i2", "name": "next_states", "doc": "The state after it."}, {"like": "x2", "name": "terminated", "optional": true, "doc": "1 where the episode ended."}, {"like": "i3", "name": "next_actions", "doc": "For SARSA: the action taken next."}],
@@ -406,7 +409,7 @@
     },
     {
       "name": "table_values",
-      "doc": "What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended.",
+      "doc": "What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended. In a recording mojolearn.ops Session q_values, values and mean_return carry a gradient in state.",
       "signature": ["state", "*", "device"],
       "entry": {"operation": 25},
       "arrays": ["state"], "params": ["device"],
@@ -420,55 +423,69 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
     },
     {
-      "name": "make_dqn",
-      "doc": "The record of a DQN agent with nothing learned, what DQN(env) holds, for numbered actions: a network values the actions, its Huber loss against td_target's numbers by a target network over batches drawn from the kept transitions, each as likely. double_q lets the network itself choose the target's action; dueling makes the values of a tower for the state and one for the actions, V + A - mean A. Parameters and defaults are Stable-Baselines3's; its policy and policy_kwargs are net_arch, activation and optimizer here, and the first weights are uniform in +- 1 / sqrt(a layer's inputs). Returns state, one float64 array, which can be saved and gone on from.",
-      "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "*", "double_q", "dueling", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
-      "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 0}],
-      "arrays": ["env", "net_arch"],
-      "params": [{"like": "learning_rate", "default": 0.0001}, "buffer_size", "learning_starts", {"like": "batch_size", "default": 32}, {"like": "tau", "default": 1.0}, "gamma", {"like": "train_freq", "default": 4}, "gradient_steps", {"like": "target_update_interval", "default": 10000, "doc": "The target network moves each time this many more transitions were collected."}, "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", {"like": "max_grad_norm", "default": 10.0},
-        {"name": "double_q", "type": "truthy", "default": false, "pack": {"int": 172}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the learned network chooses the action its target is valued at (double DQN)."},
-        {"name": "dueling", "type": "truthy", "default": false, "pack": {"int": 173}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the state's value and the actions' advantages are towers of their own (dueling DQN)."},
-        "n_envs", {"like": "activation", "default": "relu"}, "optimizer", "seed", "device"],
-      "outputs": {"like": "make_q_learning"},
-      "conformance": {"refusal": {"param": "learning_rate", "kind": "str", "value": "slow", "text": "TypeError: mojolearn.rl: learning_rate must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
+      "name": "table_values_vjp",
+      "doc": "The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.",
+      "signature": ["state", "grad_q_values", "grad_values", "grad_mean_return", "*", "device"],
+      "entry": {"operation": 38},
+      "arrays": ["state", {"like": "grad", "name": "grad_q_values", "optional": true, "doc": "The number's gradient in q_values, (n_states, n_actions)."}, {"like": "grad2", "name": "grad_values", "optional": true, "doc": "Its gradient in values, (n_states,)."}, {"like": "x0", "name": "grad_mean_return", "optional": true, "doc": "Its gradient in mean_return, one number."}], "params": ["device"],
+      "outputs": {"like": "td_target_vjp"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
     },
     {
-      "name": "make_a2c",
-      "doc": "The record of an A2C agent with nothing learned, what A2C(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment one update by all of them, of the loss -log pi(a | s) A + vf_coef (V - R)^2 - ent_coef H, A and R those of gae. The policy is a softmax, or normal with a deviation of its own for each number of the action, which the environment takes held to its bounds. The policy and the value are towers of one network's input. Parameters and defaults are Stable-Baselines3's. Returns state.",
-      "signature": ["env", "learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "normalize_advantage", "*", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
+      "name": "make_dqn", "takes_estimator": true,
+      "doc": "The record of a DQN agent with nothing learned, what DQN(env) holds, for numbered actions: a network values the actions, its Huber loss against td_target's numbers by a target network over batches drawn from the kept transitions, each as likely, or with prioritized_replay the more likely the further the network was from its target. double_q lets the network itself choose the target's action; dueling makes the values of a tower for the state and one for the actions, V + A - mean A. Parameters and defaults are Stable-Baselines3's; its policy and policy_kwargs are net_arch, activation and optimizer here, and the first weights are uniform in +- 1 / sqrt(a layer's inputs). Returns state, one float64 array, which can be saved and gone on from.",
+      "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "*", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 0}],
+      "arrays": ["env", "net_arch"],
+      "params": [{"like": "rate", "name": "learning_rate", "default": 0.0001}, "buffer_size", "learning_starts", {"like": "batch_size", "default": 32}, {"like": "tau", "default": 1.0}, "gamma", {"like": "train_freq", "default": 4}, "gradient_steps", {"like": "target_update_interval", "default": 10000, "doc": "The target network moves each time this many more transitions were collected."}, "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", {"like": "max_grad_norm", "default": 10.0},
+        {"name": "double_q", "type": "truthy", "default": false, "pack": {"int": 172}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the learned network chooses the action its target is valued at (double DQN)."},
+        {"name": "dueling", "type": "truthy", "default": false, "pack": {"int": 173}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the state's value and the actions' advantages are towers of their own (dueling DQN)."},
+        {"name": "prioritized_replay", "type": "truthy", "default": false, "pack": {"int": 185}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a transition is drawn in proportion to its priority, (|error| + prioritized_replay_eps) ** prioritized_replay_alpha, the error that of the last update it was part of; a new one has the largest so far."},
+        {"name": "prioritized_replay_alpha", "type": "number", "default": 0.6, "pack": {"float": 16}, "kind_texts": ["", "", "TypeError: mojolearn.rl: prioritized_replay_alpha must be a real number, got bool", "TypeError: mojolearn.rl: prioritized_replay_alpha must be a real number, got str", "TypeError: mojolearn.rl: prioritized_replay_alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How much the errors count, from 0, every transition as likely, to 1."},
+        {"name": "prioritized_replay_beta0", "type": "number", "default": 0.4, "pack": {"float": 17}, "kind_texts": ["", "", "TypeError: mojolearn.rl: prioritized_replay_beta0 must be a real number, got bool", "TypeError: mojolearn.rl: prioritized_replay_beta0 must be a real number, got str", "TypeError: mojolearn.rl: prioritized_replay_beta0 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far the loss makes up for the uneven draws at first, from 0 to 1: a transition counts (the least priority / its own) ** beta, and beta rises along a line to 1."},
+        {"name": "prioritized_replay_beta_iters", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"186": 0}}, {"accept": "int", "words": {"186": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: prioritized_replay_beta_iters must be an int or None, got float", "TypeError: mojolearn.rl: prioritized_replay_beta_iters must be an int or None, got bool", "TypeError: mojolearn.rl: prioritized_replay_beta_iters must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The steps of all environments together over which beta rises to 1. None: those of the call of learn; train then takes 1."},
+        {"name": "prioritized_replay_eps", "type": "number", "default": 1e-06, "pack": {"float": 18}, "kind_texts": ["", "", "TypeError: mojolearn.rl: prioritized_replay_eps must be a real number, got bool", "TypeError: mojolearn.rl: prioritized_replay_eps must be a real number, got str", "TypeError: mojolearn.rl: prioritized_replay_eps must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "What is added to an error, above 0, so that every transition can be drawn."},
+        "n_envs", {"like": "activation", "default": "relu"}, "optimizer", "seed", "device"],
+      "outputs": {"like": "make_q_learning"},
+      "conformance": {"refusal": {"param": "learning_rate", "kind": "str", "value": "slow", "text": "TypeError: mojolearn.rl: learning_rate must be a real number or a schedule of mojolearn.optim.lr_scheduler, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
+    },
+    {
+      "name": "make_a2c", "takes_estimator": true,
+      "doc": "The record of an A2C agent with nothing learned, what A2C(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment one update by all of them, of the loss -log pi(a | s) A + vf_coef (V - R)^2 - ent_coef H, A and R those of gae. The policy is a softmax, or normal with a deviation of its own for each number of the action, which the environment takes held to its bounds. The policy and the value are towers of one network's input. baseline=False with gae_lambda=1 is REINFORCE: the returns themselves weigh the actions. Parameters and defaults are Stable-Baselines3's. Returns state.",
+      "signature": ["env", "learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "normalize_advantage", "*", "baseline", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 1}],
       "arrays": ["env", "net_arch"],
-      "params": [{"like": "learning_rate", "default": 0.0007}, {"name": "n_steps", "type": "union", "default": 5, "forms": [{"accept": "int", "words": {"163": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: n_steps must be an int, got float", "TypeError: mojolearn.rl: n_steps must be an int, got bool", "TypeError: mojolearn.rl: n_steps must be an int, got str", "TypeError: mojolearn.rl: n_steps must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The steps of each environment between two updates."}, "gamma", {"like": "gae_lambda", "default": 1.0}, "ent_coef", "vf_coef", "max_grad_norm", {"like": "normalize_advantage", "default": false}, "n_envs", "activation", {"like": "optimizer", "default": "rmsprop"}, "seed", "device"],
+      "params": [{"like": "rate", "name": "learning_rate", "default": 0.0007}, {"name": "baseline", "type": "truthy", "default": true, "pack": {"int": 184}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether an action is weighed by its advantage over the learned value. False: by the discounted rewards of its rollout alone, and no value is learned (REINFORCE)."}, {"name": "n_steps", "type": "union", "default": 5, "forms": [{"accept": "int", "words": {"163": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: n_steps must be an int, got float", "TypeError: mojolearn.rl: n_steps must be an int, got bool", "TypeError: mojolearn.rl: n_steps must be an int, got str", "TypeError: mojolearn.rl: n_steps must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The steps of each environment between two updates."}, "gamma", {"like": "gae_lambda", "default": 1.0}, "ent_coef", "vf_coef", "max_grad_norm", {"like": "normalize_advantage", "default": false}, "n_envs", "activation", {"like": "optimizer", "default": "rmsprop"}, "seed", "device"],
       "outputs": {"like": "make_q_learning"},
       "conformance": {"refusal": {"param": "n_steps", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_steps must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_ppo",
+      "name": "make_ppo", "takes_estimator": true,
       "doc": "The record of a PPO agent with nothing learned, what PPO(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment n_epochs passes over them in batches of batch_size, each pass in a random order of its own that the seed gives, by the loss of ppo_loss with A2C's value and entropy terms. Parameters and defaults are Stable-Baselines3's. Returns state.",
       "signature": ["env", "learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "*", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 2}],
       "arrays": ["env", "net_arch"],
-      "params": ["learning_rate", {"name": "n_steps", "type": "union", "default": 2048, "forms": [{"accept": "int", "words": {"163": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: n_steps must be an int, got float", "TypeError: mojolearn.rl: n_steps must be an int, got bool", "TypeError: mojolearn.rl: n_steps must be an int, got str", "TypeError: mojolearn.rl: n_steps must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The steps of each environment between two rounds of updates."}, {"like": "batch_size", "default": 64}, {"name": "n_epochs", "type": "union", "default": 10, "forms": [{"accept": "int", "words": {"165": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: n_epochs must be an int, got float", "TypeError: mojolearn.rl: n_epochs must be an int, got bool", "TypeError: mojolearn.rl: n_epochs must be an int, got str", "TypeError: mojolearn.rl: n_epochs must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The passes over them."}, "gamma", "gae_lambda", "clip_range", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"],
+      "params": [{"like": "rate", "name": "learning_rate"}, {"name": "n_steps", "type": "union", "default": 2048, "forms": [{"accept": "int", "words": {"163": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: n_steps must be an int, got float", "TypeError: mojolearn.rl: n_steps must be an int, got bool", "TypeError: mojolearn.rl: n_steps must be an int, got str", "TypeError: mojolearn.rl: n_steps must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The steps of each environment between two rounds of updates."}, {"like": "batch_size", "default": 64}, {"name": "n_epochs", "type": "union", "default": 10, "forms": [{"accept": "int", "words": {"165": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: n_epochs must be an int, got float", "TypeError: mojolearn.rl: n_epochs must be an int, got bool", "TypeError: mojolearn.rl: n_epochs must be an int, got str", "TypeError: mojolearn.rl: n_epochs must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The passes over them."}, "gamma", "gae_lambda", {"like": "clip", "name": "clip_range"}, "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"],
       "outputs": {"like": "make_q_learning"},
       "conformance": {"refusal": {"param": "n_epochs", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_epochs must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_ddpg",
+      "name": "make_ddpg", "takes_estimator": true,
       "doc": "The record of a DDPG agent with nothing learned, what DDPG(env) holds, for an action that is numbers between bounds: an actor moves up the value a critic gives its action, and the critic's squared error is taken against target networks. TD3 with one critic, no noise on the target and an actor that moves with every update. Parameters and defaults are Stable-Baselines3's. Returns state.",
       "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "*", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 3}],
       "arrays": ["env", "net_arch"],
-      "params": [{"like": "learning_rate", "default": 0.001}, "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "n_envs", {"like": "activation", "default": "relu"}, "optimizer", "seed", "device"],
+      "params": [{"like": "rate", "name": "learning_rate", "default": 0.001}, "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "n_envs", {"like": "activation", "default": "relu"}, "optimizer", "seed", "device"],
       "outputs": {"like": "make_q_learning"},
       "conformance": {"refusal": {"param": "action_noise", "kind": "str", "value": "some", "text": "TypeError: mojolearn.rl: action_noise must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_td3",
+      "name": "make_td3", "takes_estimator": true,
       "doc": "The record of a TD3 agent with nothing learned, what TD3(env) holds, for an action that is numbers between bounds: two critics, whose lesser value is the target's, at the target actor's action with clipped noise; the actor and the targets move once in policy_delay updates. Parameters and defaults are Stable-Baselines3's. Returns state.",
       "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "policy_delay", "target_policy_noise", "target_noise_clip", "*", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 4}],
       "arrays": ["env", "net_arch"],
-      "params": [{"like": "learning_rate", "default": 0.001}, "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise",
+      "params": [{"like": "rate", "name": "learning_rate", "default": 0.001}, "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise",
         {"name": "policy_delay", "type": "union", "default": 2, "forms": [{"accept": "int", "words": {"171": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: policy_delay must be an int, got float", "TypeError: mojolearn.rl: policy_delay must be an int, got bool", "TypeError: mojolearn.rl: policy_delay must be an int, got str", "TypeError: mojolearn.rl: policy_delay must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The critics' updates to one of the actor and the targets."},
         {"name": "target_policy_noise", "type": "number", "default": 0.2, "pack": {"float": 13}, "kind_texts": ["", "", "TypeError: mojolearn.rl: target_policy_noise must be a real number, got bool", "TypeError: mojolearn.rl: target_policy_noise must be a real number, got str", "TypeError: mojolearn.rl: target_policy_noise must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The standard deviation of the noise on the target's action, of an action laid over [-1, 1]."},
         {"name": "target_noise_clip", "type": "number", "default": 0.5, "pack": {"float": 14}, "kind_texts": ["", "", "TypeError: mojolearn.rl: target_noise_clip must be a real number, got bool", "TypeError: mojolearn.rl: target_noise_clip must be a real number, got str", "TypeError: mojolearn.rl: target_noise_clip must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "What that noise is held to on each side."},
@@ -477,26 +494,26 @@
       "conformance": {"refusal": {"param": "policy_delay", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: policy_delay must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_sac",
+      "name": "make_sac", "takes_estimator": true,
       "doc": "The record of a SAC agent with nothing learned, what SAC(env) holds, for an action that is numbers between bounds: the actor draws tanh of a normal number, whose mean and deviation the network gives, and is paid for its entropy by ent_coef; two critics, whose lesser value counts. Parameters and defaults are Stable-Baselines3's, whose ent_coef='auto' is None here. Returns state.",
       "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "ent_coef", "target_update_interval", "target_entropy", "*", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 5}],
       "arrays": ["env", "net_arch"],
-      "params": ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps",
-        {"name": "ent_coef", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"178": 1}}, {"accept": "number", "words": {"190": "value", "178": 0}}], "kind_texts": ["", "", "TypeError: mojolearn.rl.SAC: ent_coef must be a real number or None, got bool", "TypeError: mojolearn.rl.SAC: ent_coef must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The price of entropy, above 0. None: it is learned, from 1 on, so that the entropy stays near target_entropy."},
+      "params": [{"like": "rate", "name": "learning_rate"}, "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps",
+        {"name": "ent_coef", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"178": 1}}, {"accept": "number", "words": {"196": "value", "178": 0}}], "kind_texts": ["", "", "TypeError: mojolearn.rl.SAC: ent_coef must be a real number or None, got bool", "TypeError: mojolearn.rl.SAC: ent_coef must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The price of entropy, above 0. None: it is learned, from 1 on, so that the entropy stays near target_entropy."},
         "target_update_interval",
-        {"name": "target_entropy", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"179": 0}}, {"accept": "number", "words": {"196": "value", "179": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.rl.SAC: target_entropy must be a real number or None, got bool", "TypeError: mojolearn.rl.SAC: target_entropy must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The entropy a learned price aims at. None: minus the numbers of an action."},
+        {"name": "target_entropy", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"179": 0}}, {"accept": "number", "words": {"202": "value", "179": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.rl.SAC: target_entropy must be a real number or None, got bool", "TypeError: mojolearn.rl.SAC: target_entropy must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The entropy a learned price aims at. None: minus the numbers of an action."},
         "n_envs", {"like": "activation", "default": "relu"}, "optimizer", "seed", "device"],
       "outputs": {"like": "make_q_learning"},
       "conformance": {"refusal": {"param": "ent_coef", "kind": "str", "value": "auto", "text": "TypeError: mojolearn.rl.SAC: ent_coef must be a real number or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_apg",
+      "name": "make_apg", "takes_estimator": true,
       "doc": "The record of an analytic policy gradient agent with nothing learned, what APG(env) holds, for an action that is numbers: the environment's own programs are differentiated, so an update follows the exact gradient of the discounted rewards of the next horizon steps, back through the dynamics, the reward and the policy. Nothing passes back over the end of an episode. With bounds the action is tanh laid over them, without it is the network's answer, and with net_arch=[] the policy is linear. Returns state.",
       "signature": ["env", "learning_rate", "horizon", "gamma", "max_grad_norm", "*", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 6}],
       "arrays": ["env", "net_arch"],
-      "params": ["learning_rate", {"name": "horizon", "type": "union", "default": 32, "forms": [{"accept": "int", "words": {"163": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: horizon must be an int, got float", "TypeError: mojolearn.rl: horizon must be an int, got bool", "TypeError: mojolearn.rl: horizon must be an int, got str", "TypeError: mojolearn.rl: horizon must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The steps an update looks ahead, and the environments go on by."}, "gamma", {"like": "max_grad_norm", "default": 1.0}, "n_envs", "activation", "optimizer", "seed", "device"],
+      "params": [{"like": "rate", "name": "learning_rate"}, {"name": "horizon", "type": "union", "default": 32, "forms": [{"accept": "int", "words": {"163": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: horizon must be an int, got float", "TypeError: mojolearn.rl: horizon must be an int, got bool", "TypeError: mojolearn.rl: horizon must be an int, got str", "TypeError: mojolearn.rl: horizon must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The steps an update looks ahead, and the environments go on by."}, "gamma", {"like": "max_grad_norm", "default": 1.0}, "n_envs", "activation", "optimizer", "seed", "device"],
       "outputs": {"like": "make_q_learning"},
       "conformance": {"refusal": {"param": "horizon", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: horizon must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
@@ -511,12 +528,28 @@
     },
     {
       "name": "observe",
-      "doc": "The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. Returns state.",
+      "doc": "The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state.",
       "signature": ["state", "observations", "actions", "rewards", "next_observations", "terminated", "*", "device"],
       "entry": {"operation": 28},
       "arrays": ["state", {"like": "x0", "name": "observations", "doc": "What was seen before each step, (n, n_observation) or (n_steps, n_envs, n_observation)."}, {"like": "x1", "name": "actions", "doc": "The actions as the environment took them, a number each where they are numbered, else a row."}, {"like": "x2", "name": "rewards", "doc": "The rewards, (n,) or (n_steps, n_envs)."}, {"like": "x4", "name": "next_observations", "doc": "What was seen after each step, (n, n_observation), or of a rollout after the last one, (n_envs, n_observation)."}, {"like": "x3", "name": "terminated", "optional": true, "doc": "1 where the episode ended, of rewards' shape. None: nowhere."}],
       "params": ["device"],
       "outputs": {"like": "make_q_learning"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
+    },
+    {
+      "name": "observe_vjp",
+      "doc": "The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.",
+      "signature": ["state", "observations", "actions", "rewards", "next_observations", "grad_state", "terminated", "*", "device"],
+      "entry": {"operation": 39},
+      "arrays": ["state", {"like": "x0", "name": "observations", "doc": "What was seen before each step, (n, n_observation)."}, {"like": "x1", "name": "actions", "doc": "The actions."}, {"like": "x2", "name": "rewards", "doc": "The rewards, (n,)."}, {"like": "x4", "name": "next_observations", "doc": "What was seen after each step, (n, n_observation)."}, {"like": "grad", "name": "grad_state", "doc": "The number's gradient in the record observe answered, of its shape."}, {"like": "x3", "name": "terminated", "optional": true, "doc": "1 where the episode ended, (n,). None: nowhere."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "grad_state", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in state."},
+        {"name": "grad_observations", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in observations."},
+        {"name": "grad_actions", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in actions."},
+        {"name": "grad_rewards", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in rewards."},
+        {"name": "grad_next_observations", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in next_observations."}
+      ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
     },
     {
@@ -550,7 +583,7 @@
     },
     {
       "name": "evaluate_policy",
-      "doc": "What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,).",
+      "doc": "What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,).",
       "signature": ["state", "n_eval_episodes", "deterministic", "max_episode_steps", "*", "device"],
       "entry": {"operation": 32},
       "arrays": ["state"],
@@ -564,8 +597,18 @@
       "conformance": {"refusal": {"param": "n_eval_episodes", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_eval_episodes must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
     },
     {
+      "name": "evaluate_policy_vjp",
+      "doc": "The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.",
+      "signature": ["state", "grad_mean_reward", "grad_std_reward", "grad_episode_rewards", "n_eval_episodes", "max_episode_steps", "*", "device"],
+      "entry": {"operation": 40},
+      "arrays": ["state", {"like": "grad", "name": "grad_mean_reward", "optional": true, "doc": "The number's gradient in mean_reward, one number."}, {"like": "grad2", "name": "grad_std_reward", "optional": true, "doc": "Its gradient in std_reward, one number."}, {"like": "x0", "name": "grad_episode_rewards", "optional": true, "doc": "Its gradient in episode_rewards, (n_eval_episodes,)."}],
+      "params": [{"name": "n_eval_episodes", "type": "union", "default": 10, "forms": [{"accept": "int", "words": {"153": "value"}}], "kind_texts": ["", "TypeError: mojolearn.rl: n_eval_episodes must be an int, got float", "TypeError: mojolearn.rl: n_eval_episodes must be an int, got bool", "TypeError: mojolearn.rl: n_eval_episodes must be an int, got str", "TypeError: mojolearn.rl: n_eval_episodes must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many episodes."}, {"like": "max_episode_steps", "doc": "The most steps of an episode, as evaluate_policy was given it."}, "device"],
+      "outputs": {"like": "td_target_vjp"},
+      "conformance": {"refusal": {"param": "n_eval_episodes", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_eval_episodes must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
+    },
+    {
       "name": "get_parameters",
-      "doc": "The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. Returns parameters, float64.",
+      "doc": "The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64.",
       "signature": ["state", "*", "device"],
       "entry": {"operation": 33},
       "arrays": ["state"], "params": ["device"],
@@ -575,8 +618,29 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
     },
     {
+      "name": "get_parameters_vjp",
+      "doc": "The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.",
+      "signature": ["state", "grad_parameters", "*", "device"],
+      "entry": {"operation": 36},
+      "arrays": ["state", {"like": "grad", "name": "grad_parameters", "doc": "The number's gradient in the parameters."}], "params": ["device"],
+      "outputs": {"like": "td_target_vjp"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
+    },
+    {
+      "name": "set_parameters_vjp",
+      "doc": "The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.",
+      "signature": ["state", "grad_state", "*", "device"],
+      "entry": {"operation": 37},
+      "arrays": ["state", {"like": "grad", "name": "grad_state", "doc": "The number's gradient in the record set_parameters answered, of its shape."}], "params": ["device"],
+      "outputs": [
+        {"name": "grad_state", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in state."},
+        {"name": "grad_parameters", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in parameters."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
+    },
+    {
       "name": "set_parameters",
-      "doc": "The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew. The transitions, the environments and the draws go on. Returns state.",
+      "doc": "The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state.",
       "signature": ["state", "parameters", "*", "device"],
       "entry": {"operation": 34},
       "arrays": ["state", {"like": "env", "name": "parameters", "doc": "As get_parameters answers them."}], "params": ["device"],

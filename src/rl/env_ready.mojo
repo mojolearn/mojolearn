@@ -199,8 +199,8 @@ def _mountain_car(continuous: Bool, limit: Int, where: String) raises -> RlEnv:
     var speed = pen.held(free, -0.07, 0.07)
     var raw = pen.add(0, speed)
     var place = pen.held(raw, -1.2, 0.6)
-    # the left wall stops the car
-    var wall = pen.number(-1.2)
+    # the left wall stops the car (at it counts as behind it, as at the goal below)
+    var wall = pen.number(-1.2 + 1e-9)
     var behind = pen.less(wall, raw)
     var hit = pen.gate(behind)
     var lost = pen.times(hit, speed)

@@ -18,13 +18,23 @@ The names and the parameters are those of Stable-Baselines3. `n_envs` environmen
 
 | Agent | Actions | How it learns |
 |---|---|---|
-| `DQN` | numbered | from a replay of transitions; `double_q` and `dueling` are parameters |
-| `A2C`, `PPO` | numbered, or numbers | from its own rollouts |
+| `DQN` | numbered | from a replay of transitions; `double_q`, `dueling` and `prioritized_replay` are parameters |
+| `A2C`, `PPO` | numbered, or numbers | from its own rollouts; `A2C(env, baseline=False)` is REINFORCE |
 | `DDPG`, `TD3`, `SAC` | numbers between bounds | from a replay of transitions, with critics |
 | `APG` | numbers | by the exact gradient, back through the environment |
 
 An agent is one array: save `agent.state` and go on from it later. Learning in two calls gives the weights of learning in one, except that
 DQN's exploration falls over a share of each call's steps.
+
+`learning_rate`, and PPO's `clip_range`, take a number or a schedule of `mojolearn.optim.lr_scheduler`, which moves with every update:
+
+```python
+from mojolearn.optim import SGD
+from mojolearn.optim.lr_scheduler import ExponentialLR
+
+rate = ExponentialLR(SGD(lr=3e-4), gamma=0.999)
+agent = PPO(make("CartPole-v1"), learning_rate=rate)
+```
 
 ## An environment of your own
 
@@ -56,6 +66,9 @@ agent.learn(20_000)
 `termination` is a program that answers a number above 0 where an episode ends, and `observation` one of what the agent sees. A `dynamics` that
 takes a third input is given uniform numbers, for an environment that leaves something to chance. `env.reset` and `env.step` step it by hand.
 
+A program may call functions of the library, such as a solver or a fitted estimator's `predict`. It is then replayed for all environments
+together at every step, which takes longer than a program of plain operations, and its file must stay where it was saved.
+
 `APG` differentiates these programs. In a recording Session `step_env` carries gradients too, so any policy of yours can be trained through
 the dynamics.
 
@@ -83,6 +96,9 @@ agent = QLearning(n_states=16, n_actions=4)
 agent.learn(transitions, rewards, 10_000, terminal_states)
 print(agent.values().policy)
 ```
+
+`n_steps` makes a target of that many rewards, and `QLearning(..., planning_steps=10)` is Dyna-Q: after every step it also learns from ten pairs it
+remembers.
 
 `transitions` holds the probability of each next state, `(n_states, n_actions, n_states)`. Where it is known, `value_iteration(transitions,
 rewards)` and `policy_iteration` find the best policy without acting at all.
