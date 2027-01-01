@@ -40,6 +40,7 @@ Facets that say what an operation takes and answers, for `--facets`:
 | `answers_number`, `answers_array`, `answers_integers`, `answers_object` | answer single numbers alone; an array; an array of whole numbers; an object with methods |
 | `elementwise`, `repeatable`, `twice_differentiable` | work element by element; answer the same when called twice; have a second derivative |
 | `backward_on_device`, `fits_on_device` | were counted to copy nothing to or from the host |
+| `counted_copies`, `host_operation` | copy between host and device a number of times that a test states; run on the host, or have the host read their arrays |
 
 A facet the catalog does not have is refused with all it has.
 
@@ -55,7 +56,7 @@ The answer is one JSON object:
 |---|---|
 | `path`, `kind`, `doc`, `since` | what it is, and the version that first had it |
 | `signature` | the call, with its defaults |
-| `parameters` | `name`, `kind`, `required`, `default`, `doc`; of an array its `shape`, `rank`, `dtype` and the types it is converted from, `cast_from`; of a value its `choices` where only some are taken, and its range: `minimum` or `exclusive_minimum`, `maximum` or `exclusive_maximum` |
+| `parameters` | `name`, `kind`, `required`, `default`, `doc`; of an array its `shape`, `rank`, `dtype` and the types it is converted from, `cast_from`, and `shape_of`, the argument whose shape it must have; of a value its `choices` where only some are taken, and its range: `minimum` or `exclusive_minimum`, `maximum` or `exclusive_maximum` |
 | `dimensions` | the axes that must have one length: `{"n": ["X.0", "y.0"]}` says that the first axis of `X` is as long as that of `y` |
 | `returns` | `name`, `kind`, `shape`, `dtype` of each output, its shape in the parameters' symbols; `rows`, the length of its first axis where that is another (`n // 2 + 1`); `shape_of` and `dtype_of`, the argument it takes them from |
 | `methods`, `attributes` | of a class: what it does, and what it holds after a fit. Of a method of an object: `session`, the path by which a session calls it; `holds`, the arrays the object gives it, which that call is handed; `argument`, the name a parameter has there where it is another |
@@ -68,12 +69,17 @@ The answer is one JSON object:
 | `composable` | `node` (a call in a session), `member` (inside another estimator) or `no` |
 | `restrictions`, `host_crossings` | what it does not take; what returns to the host |
 | `residency`, `residency_why` | where its arrays are on a GPU: `resident` (its verify tests count no copy to or from the host, and passed on a GPU; `resident_on` names the vendors), `written` (such a test is written and no GPU has passed it yet), `host_stated` (it does work on the host, and why), `inapplicable` (no array crosses), `missing` (nobody has counted) |
+| `transfers` | what one call copies, a `word`: `zero_copy`, `counted` (with `to_device`, `from_device`, the `test` that states them, and `some_calls_make_none`), `host` (a host operation), `no_array`, `uncounted` (not known); `arguments`, the copies that giving an optional argument as a tensor adds |
 | `example`, `recipes` | programs that use it |
 | `verify` | the tests that cover it and the command that runs them |
 
 How to read a `shape`: an axis is a symbol (`n`), a number (`2`), a formula (`n + 3`) or `=horizon`, the number you give the argument
-`horizon`. Forms have " or " between them: `[n] or [n,k]`. `...` stands for any more axes: `[...,n,n]` is a stack of square matrices. An
-answer of a session's operation may have a `rule` in place of a shape: `broadcast`, `matmul`, `reduce`, `reshape` and the like.
+`horizon`. Forms have " or " between them: `[n] or [n,k]`. `...` stands for any more axes: `[...,n,n]` is a stack of square matrices.
+
+An answer may have a `rule` in place of a shape: a word (`broadcast`, `matmul`, `reduce`), or an expression of the arguments' shapes as
+Python writes it. In `X[:-1] + [classes]`, `X` is the shape of `X`; `call.axis` is what you give `axis`; `unknown` is a length that only the
+values decide. An argument may have a `must`, an expression that holds in every call the operation takes: `weights[-1] == F[-1]`. A row with
+`undecided` says why its shape can not be known before the call. `shape_words` beside the entry says what each word and function means.
 
 A path that only a session calls (`bayesopt.posterior`) answers the entry of the object it is a method of.
 

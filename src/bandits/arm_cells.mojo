@@ -21,17 +21,17 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfma, dfrom_f32, dfrom_int, dge, dgt, dle, dlog, dlt,
     dmax, dmin, dmul, dneg, dpow, dsqrt, dsub, dto_f32, dto_int, dfloor,
 )
+from core.special_d64 import sd_digamma
 from optimize.quad_words import QuadArgs
 from randstreams.stream import rs_beta_at, rs_gamma_consts, rs_gamma_parts, rs_normal_at, rs_stream, rs_uniform_at
 from bandits.words import (
-    BD_RUN, BK_BETA, BK_EXP3, BK_KL, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BK_UCB1, BW, F_ADV, F_AN, F_AQ, F_ARM, F_AS, F_AW, F_K, F_LEN, F_N, F_P0, F_P1, F_P2,
-    F_PROP, F_REW, F_ROUND, F_SEED, F_TOLD, F_WAIT, GF_GIVEN, GF_SHARE, fw,
+    BD_RUN, BK_BETA, BK_EXP3, BK_KL, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BK_UCB1, BW, F_ADV, F_AN, F_AQ, F_ARM, F_AS, F_AW, F_HELD, F_K, F_LEN, F_N, F_P0, F_P1,
+    F_P2, F_PROP, F_REW, F_ROUND, F_SEED, F_TOLD, F_WAIT, GF_GIVEN, GF_SHARE, fw,
 )
 
 comptime _QUARTER = UInt64(0x3FD0000000000000)
 comptime _THOUSANDTH = UInt64(0x3F50624DD2F1A9FC)  # 0.001
-comptime _THIRD = UInt64(0x3FD5555555555555)  # 1/3
-comptime _ONE_AND_HALF = UInt64(0x3FF8000000000000)  # 1.5
+comptime _LAST_TERM = UInt64(0x3C70000000000000)  # 2^-56: below it a term moves no digit of its sum
 #: halvings of [m, 1]: past 53 the interval is of neighbouring numbers
 comptime _HALVINGS = 60
 
@@ -95,7 +95,8 @@ def bd_score[KIND: Int](u: Int, a: QuadArgs, w: BW):
     elif KIND == BK_EXP3:  # (and the gradient policy: the logarithm of the arm's weight)
         found = w[unsafe_offset=fw(w, F_AW) + arm]
     elif KIND == BK_BETA:
-        var sum = w[unsafe_offset=fw(w, F_AS) + arm]
+        var moved = D64_ZERO
+        var sum = bd_held_sum(w, arm, moved)
         var first = dto_f32(dadd(w[unsafe_offset=F_P0], sum))
         var second = dto_f32(dadd(w[unsafe_offset=F_P1], dsub(n, sum)))
         var of_first = rs_gamma_consts(first)
@@ -103,12 +104,42 @@ def bd_score[KIND: Int](u: Int, a: QuadArgs, w: BW):
         var place = UInt64((fw(w, F_ROUND) + row) * k + arm)
         found = dfrom_f32(rs_beta_at(rs_stream(w[unsafe_offset=F_SEED], UInt64(0)), place, first, second, of_first[0], of_first[1], of_second[0],
                                      of_second[1]))
+        if fw(w, F_HELD) != 0:
+            # (the draw of the record held, moved with the sum along its level: `bd_held_sum`)
+            var l = _beta_lean(w, place, first, second)
+            found = dfma(_beta_slope(dfrom_f32(first), dfrom_f32(second), l), moved, found)
     elif KIND == BK_NORMAL:
         var precision = D64_ZERO
         var middle = bd_posterior(w, arm, precision)
         var z = bd_normal(w, UInt64((fw(w, F_ROUND) + row) * k + arm))
         found = dadd(middle, ddiv(z, dsqrt(precision)))
     w[unsafe_offset=a.i0 + u] = found
+
+
+@always_inline
+def bd_held_sum(w: BW, arm: Int, mut moved: D64) -> D64:
+    """The sum of the arm's rewards that a Beta draw is made by, and how far the record's own lies from it: 0 but in a call that moves the record by a little
+    (bandits/along.mojo). The stream draws by float32 shapes and by acceptance, so the draw of a sum moved a little is another draw: the one of the
+    record held is made, and goes along its level with the sum (`_beta_slope`)."""
+    var sum = w[unsafe_offset=fw(w, F_AS) + arm]
+    var held = fw(w, F_HELD)
+    if held == 0:
+        moved = D64_ZERO
+        return sum
+    var own = w[unsafe_offset=fw(w, F_AS) - F_LEN + held + arm]
+    moved = dsub(sum, own)
+    return own
+
+
+@always_inline
+def _beta_lean(w: BW, place: UInt64, first: Float32, second: Float32) -> D64:
+    """log((1 - X) / X) of the Beta draw `place` with these shapes, from its two gamma draws: log Gb - log Ga."""
+    var of_first = rs_gamma_consts(first)
+    var of_second = rs_gamma_consts(second)
+    var stream = rs_stream(w[unsafe_offset=F_SEED], UInt64(0))
+    var one = rs_gamma_parts(stream, place << 1, first, of_first[0], of_first[1])
+    var other = rs_gamma_parts(stream, (place << 1) | 1, second, of_second[0], of_second[1])
+    return dsub(dadd(dlog(dfrom_f32(other[0])), dfrom_f32(other[1])), dadd(dlog(dfrom_f32(one[0])), dfrom_f32(one[1])))
 
 
 @always_inline
@@ -565,47 +596,73 @@ def bd_arm_back[KIND: Int](arm: Int, a: QuadArgs, w: BW):
 
 
 @always_inline
-def _gamma_slope(dv: Float32, lbs: Float32, shape: Float32, d_of: Float32) -> D64:
-    """d log G / d shape of a gamma draw G = d v e^lbs as the stream made it (randstreams/stream.mojo `rs_gamma_parts`, whose parts dv = d v and
-    lbs these are): d = k - 1/3 with k the shape (the shape + 1 below one), v = t^3 with t = 1 + c z and c = 1 / sqrt(9 d), lbs = log(u) / shape
-    below one, else 0. Which attempt was accepted is held, so z and u are: dc / dd = -c / (2 d) gives
-    1 / d - 3 (t - 1) / (2 d t) - lbs / shape, with t the cube root of dv / d."""
-    var d = dfrom_f32(d_of)
-    var t = dpow(ddiv(dfrom_f32(dv), d), _THIRD)
-    var slope = dmul(ddiv(D64_ONE, d), dsub(D64_ONE, ddiv(dmul(_ONE_AND_HALF, dsub(t, D64_ONE)), t)))
-    if shape < Float32(1.0):
-        slope = dsub(slope, ddiv(dfrom_f32(lbs), dfrom_f32(shape)))
-    return slope
+def _beta_slope(a: D64, b: D64, l: D64) -> D64:
+    """The slope of a Beta(a, b) draw X in s, the shapes being a + s and b - s, with the LEVEL of the draw held: F(X(s); a + s, b - s) = u for the one
+    u, so dX / ds = -(dF / ds) / f at the draw (implicit reparameterization: M. Figurnov, S. Mohamed and A. Mnih, 2018). `l` is log((1 - X) / X).
+
+    The mathematics. F / (X (1 - X) f) = sum_k t_k, t_0 = 1 / a, t_(k+1) = t_k X (a + b + k) / (a + k + 1) (the series of the incomplete beta function).
+    a + b does not move with s, and d log(X^a (1 - X)^b / B(a, b)) / ds = logit X - psi(a) + psi(b), d log t_k / ds = psi(a) - psi(a + k + 1); so
+
+        dX / ds = X (1 - X) sum_k t_k (psi(a + k + 1) - psi(b) - logit X).
+
+    At a = b = 1 it is the entropy -X log X - (1 - X) log(1 - X). With X and 1 - X, a and b exchanged the sum is another one of the same value: the
+    one in the number that is at most 1/2 is taken, whose terms end by falling as fast as 2^-k, after about 9 sqrt(min(a, b)) of them. Below that
+    number's middle every bracket is above 0 and nothing cancels; above it the sum loses the digits of the tail's probability beyond the draw (at
+    1e-8 eight of sixteen), and the draw is one of this law."""
+    var turned = dlt(l, D64_ZERO)  # X above 1/2: the sum in 1 - X
+    var own = b if turned else a
+    var other = a if turned else b
+    var e = dexp(dneg(dabs(l)))  # the odds of the side's number: at most 1
+    var beside = dadd(D64_ONE, e)
+    var side = ddiv(e, beside)
+    var down = dadd(own, D64_ONE)
+    var up = dadd(own, other)
+    var bend = dadd(dsub(sd_digamma(down), sd_digamma(other)), dabs(l))
+    var term = ddiv(D64_ONE, own)
+    var weight = term
+    var total = dmul(term, bend)
+    while dgt(term, dmul(_LAST_TERM, weight)):  # the terms
+        var each = ddiv(D64_ONE, down)
+        term = dmul(term, dmul(dmul(up, each), side))
+        bend = dadd(bend, each)
+        weight = dadd(weight, term)
+        total = dfma(term, bend, total)
+        down = dadd(down, D64_ONE)
+        up = dadd(up, D64_ONE)
+    return dmul(ddiv(side, beside), total)
 
 
 @always_inline
 def bd_beta_back(arm: Int, a: QuadArgs, w: BW):
-    """BC_BETA_BACK (lane w1419). Of the gradients at i0 in a Thompson sampler's Beta draws, (i2 rounds, K), that in the sum of the arm's rewards, into
-    the record whose first place is i1 and which holds 0 before. The draw is X = Ga / (Ga + Gb) of two gamma draws of the shapes a + S and
-    b + n - S (BC_SCORE's): with l = log Gb - log Ga, X = 1 / (1 + e^l), so dX / dS = X (1 - X) (dlog Ga / da + dlog Gb / db), each of them
-    `_gamma_slope`'s. The attempts the stream accepted are held, as a leaf of a tree is: between two sums at which another attempt is accepted the
-    draw moves with the sum, and there it steps. The count n is a count, and has none."""
+    """BC_BETA_BACK. Of the gradients at i0 in a Thompson sampler's Beta draws, (i2 rounds, K), that in the sum of the arm's rewards, into the record
+    whose first place is i1 and which holds 0 before: `_beta_slope` of the draw of the shapes a + S and b + n - S, made again from its two gamma
+    draws (BC_SCORE's), with l = log Gb - log Ga. The count n is a count, and has none.
+
+    Why not the slope of the accepted attempt: the stream draws a gamma by acceptance and rejection, and which attempt it accepts steps with the
+    shape, so the attempt's own slope leaves out the steps and its mean is not the slope of a mean. The level's has the mean d E g(X) / dS for every
+    smooth g."""
     var k = fw(w, F_K)
-    var sum = w[unsafe_offset=fw(w, F_AS) + arm]
+    var moved = D64_ZERO
+    var sum = bd_held_sum(w, arm, moved)
     var first = dto_f32(dadd(w[unsafe_offset=F_P0], sum))
     var second = dto_f32(dadd(w[unsafe_offset=F_P1], dsub(w[unsafe_offset=fw(w, F_AN) + arm], sum)))
-    var of_first = rs_gamma_consts(first)
-    var of_second = rs_gamma_consts(second)
-    var stream = rs_stream(w[unsafe_offset=F_SEED], UInt64(0))
+    var a_shape = dfrom_f32(first)
+    var b_shape = dfrom_f32(second)
     var total = D64_ZERO
     for row in range(a.i2):  # the rounds
         var g = w[unsafe_offset=a.i0 + row * k + arm]
         if deq(g, D64_ZERO):
             continue
         var place = UInt64((fw(w, F_ROUND) + row) * k + arm)
-        var one = rs_gamma_parts(stream, place << 1, first, of_first[0], of_first[1])
-        var other = rs_gamma_parts(stream, (place << 1) | 1, second, of_second[0], of_second[1])
-        var slopes = dadd(_gamma_slope(one[0], one[1], first, of_first[0]), _gamma_slope(other[0], other[1], second, of_second[0]))
-        var l = dsub(dadd(dlog(dfrom_f32(other[0])), dfrom_f32(other[1])), dadd(dlog(dfrom_f32(one[0])), dfrom_f32(one[1])))
-        # X (1 - X) = e / (1 + e)^2 with e = e^-|l|, whichever of the two is the larger
-        var e = dexp(dneg(dabs(l)))
-        var beside = dadd(D64_ONE, e)
-        total = dadd(total, dmul(g, dmul(ddiv(e, dmul(beside, beside)), slopes)))
+        var l = _beta_lean(w, place, first, second)
+        var slope = _beta_slope(a_shape, b_shape, l)
+        if fw(w, F_HELD) != 0:
+            # (the slope of the record moved: its shapes, and the draw along its level; logit X moves by X' / (X (1 - X)))
+            var e = dexp(dneg(dabs(l)))
+            var beside = dadd(D64_ONE, e)
+            l = dfma(dneg(ddiv(dmul(slope, dmul(beside, beside)), e)), moved, l)
+            slope = _beta_slope(dadd(a_shape, moved), dsub(b_shape, moved), l)
+        total = dfma(g, slope, total)
     w[unsafe_offset=fw(w, F_AS) + a.i1 - F_LEN + arm] = total
 
 

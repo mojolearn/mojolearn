@@ -28,8 +28,8 @@ host arrays. No point, no answer, no row, no state.
 WHAT A ROUND COSTS. One run of the operation and one replay a pending problem (one call of the library). A run begins
 at the method's LAST SAVED ITERATION (usermodel/asked.mojo), so it reads again the answers of one iteration at most:
 L-BFGS's line search trials before the pending one (at most maxls - 1), Nelder-Mead's points of one iteration (at most
-n + 1, a shrink; n for the first simplex). N evaluations cost N rounds and O(N) rows read. The problems of a batch that
-have ended are run again with the others from their last iteration; they write the words they wrote.
+n + 1, a shrink; n for the first simplex). N evaluations cost N rounds and O(N) rows read. A problem of a batch that
+has ended is not run again (usermodel/asked.mojo `ask_ended`): its words stand where its last run wrote them.
 
 THE COUNT. What the program's own function nodes move between the host and the device in the replays of the WHOLE
 solve (a function that reads its arrays on the host) is asked of the replay once a solve (usermodel/replay.mojo
@@ -54,7 +54,7 @@ from optimize.device import (
 )
 from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.words import (
-    MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MIN_SLSQP, MW_BOUNDED, MW_LEN, MW_MAXCOR, MW_MAXLS, MW_MEQ, MW_METHOD,
+    BOUNDED_EACH, MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MIN_SLSQP, MW_BOUNDED, MW_LEN, MW_MAXCOR, MW_MAXLS, MW_MEQ, MW_METHOD,
     MW_MINEQ, MW_OBJECTIVE, MW_SA, MW_SB, MW_SX0, OPT_LENT_WORDS, OPT_OP_MINIMIZE, OW_BOUND, OW_LENT, OW_PLAN_BIT,
     OW_PLAN_FLOATS, OW_PLAN_INFO, OW_PLAN_INTS, OW_PLAN_WS, opt_lent_at, opt_range,
 )
@@ -85,9 +85,16 @@ struct AskedObjective(Movable):
     #: minimize's hessp beside it (audit w1408; "": none): where the program q(x, p, args) was saved, which the rounds run
     #: for the Hessian's products in the place of the objective's own second derivative (optimize/asked_search.mojo)
     var product: String
+    #: the caller of the rounds answers its evaluations itself (lane w1432: a sum over scenarios, optimize/robust_rounds.mojo): it has no
+    #: program, and no replay is opened for it
+    var own: Bool
+    #: `product` is the program of the whole Hessian (lane w1432: minimize's hess), whose products the rounds form
+    var matrix: Bool
 
     def __init__(out self):
         self.on = False
+        self.own = False
+        self.matrix = False
         self.product = String("")
         self.path = String("")
         self.inputs = List[Int]()
@@ -167,6 +174,28 @@ def asked_objective_of(handle: Int, beside: Bool = False) raises -> AskedObjecti
             swap(found.inputs, asked.inputs)
         break
     return found^
+
+
+def asked_matrix_of(handle: Int, n: Int, more: Int, name: String, where: String) raises -> String:
+    """`asked_product_of` of the program of the whole Hessian (lane w1432; `name`: the argument that gave it): of x, then args, n x n numbers by
+    rows."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if record.name == "UserObjective":
+        for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+            if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
+                continue
+            var loaded = um_record_file(record.values[k].text)
+            var read_as = um_record_asked(loaded.ints, loaded.what)
+            var total = 0
+            for i in range(len(read_as.inputs)):  # small-loop(the program's inputs)
+                total += read_as.inputs[i]
+            if len(read_as.inputs) < 1 or read_as.inputs[0] != n or total != n + more or read_as.outputs != n * n:
+                raise Error("ValueError: " + where + ": the program of " + name + " takes x, " + String(n) + " numbers, then args' " + String(more)
+                            + ", and answers the " + String(n * n) + " of the Hessian, by rows")
+            return record.values[k].text.copy()
+    raise Error("TypeError: " + where + ": " + name + " must be a mojolearn.optimize.UserObjective over a program saved at a path, where it or the "
+                + "objective calls functions of the library")
 
 
 def asked_product_of(handle: Int, n: Int, more: Int, where: String) raises -> String:
@@ -321,7 +350,7 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
         # the bounds' block, as many words as the operation reads of it (optimize/table_device.mojo `optimize_min_device`)
         var block_words = 1
         if ints[MW_METHOD] == MIN_SLSQP or ints[MW_BOUNDED] != 0:
-            block_words = (ints[MW_MEQ] + ints[MW_MINEQ]) * (n + 1) + 2 * n
+            block_words = (ints[MW_MEQ] + ints[MW_MINEQ]) * (n + 1) + 2 * n * (B if ints[MW_BOUNDED] == BOUNDED_EACH else 1)
         there.append(_up(ctx, block, block_words))  # 4
         var lent = (1 << 1) | (1 << 2) | (1 << 6)
         var x0_buf = -1

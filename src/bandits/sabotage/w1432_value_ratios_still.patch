@@ -1,0 +1,7 @@
+--- a/bandits/rules_bandits.mojo
++++ b/bandits/rules_bandits.mojo
+@@ -362,3 +362,3 @@
+         if estimator == "snips":
+-            over = s.total(share)
++            over = s.hold(s.total(share))  # SABOTAGE w1432-value-ratios-still: the sum of the ratios is a number
+     var value = s.p.div(s.total(sum), over)

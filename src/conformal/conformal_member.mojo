@@ -1107,7 +1107,8 @@ def _scr_normalized(s: _StatePtr, call: _CallPtr, who: String, mut xa: _In, x: M
     var table = group_by_fold(pp, m, parts)
     var fitting = fold_rows(table, 0)
     var scored = complement_rows(pp, m, 0, len(fitting))
-    _ = len(part_words)  # read through its address above
+    _ = len(folds)  # read through their addresses above
+    _ = len(part_words)
     var logs = List[Float64](length=m, fill=0.0)
     var req = ConfReq(CR_LOG)
     req.in0 = Int(residuals.unsafe_ptr())

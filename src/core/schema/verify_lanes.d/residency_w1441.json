@@ -1,0 +1,16 @@
+{"source": "lane w1441 (2027-01-01), the audit of lane w1433: a copy that no session's record counted, with its count by hand. Fault arm: tools/identity_lanes/coverage_sabotage.tsv, the row w1441-fit-labels-uncounted.",
+ "lanes": [
+  {"lane": "identity.w1441.stream-clusters-counted", "profile": "identity", "skip_fields": ["report"],
+   "note": "A CluStream of one variable, at most two micro-clusters and one cluster, learns the rows 1 and 3 and is asked for its clusters, the model and the rows tensors of the session. No array of the caller's crosses. What a GPU library brings home for its driver is counted: of cluster_many the model's settings, 1; of macro_clusters the settings, how many micro-clusters are grouped, and the labels of the k-means fit, 3. The report is in no digest, since a CPU library brings nothing home. The tamper moves the rows.",
+   "expect": [{"name": "report", "column": "cpu", "text": "[\n  {\n    \"function\": \"streaming.cluster_many\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"streaming.macro_clusters\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"},
+              {"name": "report", "column": "gpu", "text": "[\n  {\n    \"function\": \"streaming.cluster_many\",\n    \"uploads\": 0,\n    \"downloads\": 1\n  },\n  {\n    \"function\": \"streaming.macro_clusters\",\n    \"uploads\": 0,\n    \"downloads\": 3\n  }\n]"}],
+   "expect_source": "By hand: two rows and two places, so each row is a micro-cluster of weight 1 (identity.w1406.stays-there), and the one cluster's centre is their mean, (1 + 3) / 2 = 2. The counts are of streaming/streaming_fn_entry.mojo `_head_of` and of streaming/macro.mojo `macro_told_on` and `_clustered` (`_came_home`). Fault arm w1441-fit-labels-uncounted on a GPU library (the labels come home unsaid): 2 for 3: WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "streaming.clustream", "values": [{"key": "n_features", "kind": "int", "integer": 1}, {"key": "n_macro_clusters", "kind": "int", "integer": 1}, {"key": "max_micro_clusters", "kind": "int", "integer": 2}], "as": "$c"},
+             {"method": "tensor", "arrays": [{"key": "x", "ref": "$c", "field": "model"}], "as": "$cm"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [1.0, 3.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "streaming.cluster_many"}, {"key": "arguments", "kind": "str", "text": "{\"model\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$cm"}, {"key": "inputs", "ref": "$x"}], "also": {"$c1": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "streaming.macro_clusters"}, {"key": "arguments", "kind": "str", "text": "{\"model\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$c1"}], "also": {"$centers": "field:outputs#0"}},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$centers"}], "digest": true, "expect": [{"name": "array", "values": [2.0], "atol": 1e-6}]}]}
+ ]}

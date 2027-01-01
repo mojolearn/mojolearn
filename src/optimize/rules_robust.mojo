@@ -17,14 +17,14 @@ with x* held,
 The weights are the library's bounded least squares of the balance (optimize.lsq_linear), its rows the variables of x that no bound holds and the sum.
 
 `x`, by the implicit function theorem (autograd/function_rule_implicit.mojo, whose solve and whose test of a system are called) on the conditions that hold at
-the solution, with the scenarios that tie, the constraints that hold x and the bounds as they stand there. The unknowns w = (x, lambda of the scenarios that
+the solution, with the scenarios that tie, the constraints that hold x and the bounds as they stand there (so the solution is one of this system, whatever made it). The unknowns w = (x, lambda of the scenarios that
 tie, t, mu), the conditions F(w, data) = 0:
 
     x_j                   sum_s lambda_s df_s/dx_j - sum_s mu_s dg_s/dx_j = 0, or x_j = its bound
     a scenario that ties  f_s = t, and sum lambda_s = 1            one that does not: its lambda stands
     a g that holds x      g_s = 0 (with a chance: the tail's sum)  one that does not: its mu is 0
 
-so x moves by the first rows of -(dF/dw)^-1 dF. The second derivatives are the program's own (`ProgramAt.bent`), a derived program a variable.
+so x moves by the first rows of -(dF/dw)^-1 dF. The second derivatives are the program's own (`ProgramAt.bent`): one derived program, asked a direction a variable.
 
 WHICH VALUES TIE, WHICH CONSTRAINTS AND BOUNDS HOLD (`_near`). SLSQP stops where sum_s lambda_s (t - f_s), the multipliers times what is left of each row, is
 below tol, and a value is its float32 rounding and that of x away from the exact one. With r the sum of the two, a row whose gap is more than m has a
@@ -36,6 +36,11 @@ TIES WITH MORE THAN ONE ANSWER (more scenarios at the largest value than the var
 derivative in each of them, and the weights of least size are taken, which share the gradient equally among equal scenarios; what all of them move together
 with is right whatever the share. The same operations in the same order decide it on every column. x has no derivative there, and is refused.
 
+MORE THAN 256 SCENARIOS (lane w1432; `_bearing`): the weights are found among the 256 whose value of f is largest and the 256 whose g is least, as the solve's
+own rows were; the mean of 'expectation' is that of all.
+A TAIL OF MORE (`_Head`): the 256 are those about the value at risk, in the order of their values, and every scenario above them has the weight 1 / mass. The tail of
+a chance constraint is taken whole: its scenarios have one weight together.
+
 REFUSED IN WORDS: where the weights do not balance (the solve did not settle, or ended on a corner of f), and a chance constraint whose tail ends on
 scenarios with one value, where its own weights are not determined; of x, where the conditions do not determine it, or a scenario, a constraint or a bound is
 met and does not press (x moves one way and not the other).
@@ -46,10 +51,11 @@ from std.memory import ArcPointer
 from autograd.function_rule_implicit import implicit_finite, implicit_scaled, implicit_solve, implicit_unsolved
 from autograd.function_rule_kit import RULE_EPS, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE, RuleCall, rule_mark
 from autograd.function_rule_state import RuleStatement, stated_checked
-from autograd.function_rule_steps import _spread
+from autograd.function_rule_steps import _index, _spread
 from checks.numerics import _nd_inf, identical_sqrt
 from core.native_json_value import JsonDoc
 from optimize.rule_arguments import rule_absent, rule_opened, rule_program_of
+from optimize.program_slopes import program_at_rows
 from optimize.rule_program_at import ProgramAt
 
 comptime ROBUST_RULE = 22873
@@ -59,9 +65,11 @@ comptime _LEAST = Float32(3.4526698e-4)
 #: the balance, in shares of the largest slope, that a gradient is still given for: a hundredth, ten times what a solve to the default tol leaves
 #: (a value within tol of the least has a slope of sqrt(2 tol H), 1.4e-3 at 1e-6)
 comptime _BALANCED = Float32(0.01)
-#: the variables and the unknowns x's rule is written out for: a derived program a variable, and a system of that order
-comptime _MOST_VARIABLES = 128
-comptime _MOST_UNKNOWNS = 1024
+#: the scenarios of f, and of g, that the weights are found among where there are more: as many as a solve has rows (optimize/robust_program.mojo ROBUST_MOST)
+comptime _BEARING = 256
+#: the order of the largest matrix whose numbers a 32-bit whole number counts: 46340 squared is below 2^31
+comptime _MOST_UNKNOWNS = 46340
+comptime _CROWDED = "more than 256 scenarios tie at the solution, and the weights that balance their gradients are not found among so many"
 comptime _UNBALANCED = "the scenarios' gradients do not balance at the solution: the solve did not settle there, or it ended on a corner of the program"
 comptime _TAIL_TIED = "the tail of the chance constraint ends on scenarios of one value, where its weights, and the gradient, are not determined"
 comptime _UNPRESSED = "a scenario, a constraint or a bound is met at the solution and does not press it there, so x moves one way and not the other"
@@ -77,7 +85,7 @@ def robust_words(name: String) -> String:
     if name != "optimize.minimize_robust":
         return String("")
     return String(". Its rule serves fun and x, in args, in the scenarios and in the bounds, where x0, the scenarios, args and the bounds are tensors; x for "
-                  + "at most 128 variables, where the scenarios that tie and the constraints that hold x determine it")
+                  + "at most 45000 variables (its system is a matrix of their order), where the scenarios that tie and the constraints that hold x determine it")
 
 
 def robust_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -107,9 +115,9 @@ struct _Tail(Movable):
     var rest: Int
     var cap: Float32
 
-    def __init__(out self, mut s: RuleStatement, values: Int, steep: Int, side: Int, tol: Float32, count: Int, mass: Float64) raises:
-        """`mass`: the scenarios the tail holds, (1 - level) S, not always a whole number."""
-        var place = max(Int(ceil(mass - 1e-9)), 1)  # the value at risk is the place-th largest
+    def __init__(out self, mut s: RuleStatement, values: Int, steep: Int, side: Int, tol: Float32, count: Int, mass: Float64, head: Int) raises:
+        """`mass`: the scenarios the tail holds, (1 - level) S, not always a whole number; `head` of them lie above all of `values`."""
+        var place = robust_place(mass) - head  # the value at risk is the place-th largest
         var risen = s.sorted(s.p.reshape(values, [1, count]))
         var at = s.p.narrow(risen, 1, count - place, 1)
         var near = _near(s, values, steep, side, tol, at)
@@ -119,7 +127,13 @@ struct _Tail(Movable):
         self.cap = Float32(1.0 / mass)
         self.tied = s.p.sub(s.p.sub(one, above), below)
         self.sure = s.p.scale(above, self.cap)
-        self.rest = s.p.sub(s.p.full([1, 1], Float32(1)), s.p.sum(self.sure, [0]))
+        self.rest = s.p.sub(s.p.full([1, 1], Float32(1.0 - Float64(head) / mass)), s.p.sum(self.sure, [0]))
+
+
+def robust_place(mass: Float64) -> Int:
+    """Which value, counted from the largest, is the value at risk of a tail of `mass` scenarios (as optimize/robust_sets.mojo's, whose launches this rule's
+    library does not link)."""
+    return max(Int(ceil(mass - 1e-9)), 1)
 
 
 struct _Bounds(Movable):
@@ -169,6 +183,48 @@ struct _Side(Copyable, Movable):
     var weights: Int
 
 
+def _bearing(mut s: RuleStatement, at: ProgramAt, count: Int, sign: Float32) raises -> Int:
+    """The places (1, count) of the program's values, times `sign`, the largest first. Which ones they are is constant between ties."""
+    var value = s.p.scale(program_at_rows(s.p, at.program, at.held, 1), sign)
+    var order = s.places(s.p.reshape(value, [1, count]), True)
+    return order
+
+
+def _taken_rows(mut s: RuleStatement, points: Int, order: Int, first: Int, count: Int) raises -> Int:
+    """The rows of `points` at the places `first` .. `first` + `count` - 1 of `order`."""
+    var places = s.p.reshape(s.p.narrow(order, 1, first, count), [count])
+    return _index(s.p, points, [places], [count])
+
+
+struct _Head(Movable):
+    """The scenarios of a tail that lie above the ones its weights are found among (module note A TAIL OF MORE): each has the whole weight 1 / mass."""
+    var at: List[ArcPointer[ProgramAt]]  # none, or the program at them
+    var weights: Int                     # (h, 1)
+    var moving: Int                      # their values, and their slopes in x, (h, n)
+    var steep: Int
+
+    def __init__(out self):
+        self.at = List[ArcPointer[ProgramAt]]()
+        self.weights = -1
+        self.moving = -1
+        self.steep = -1
+
+    def begin(mut self, mut s: RuleStatement, program: String, points: Int, args: Int, count: Int, n: Int, mass: Float64) raises:
+        self.at.append(ArcPointer(ProgramAt(s, program, points, args)))
+        var value = 0
+        var slope = 0
+        self.at[0][].one(s, value, slope)
+        self.moving = self.at[0][].moved(s, value, slope)
+        self.steep = s.p.narrow(slope, 1, 0, n)
+        self.weights = s.p.full([count, 1], Float32(1.0 / mass))
+
+    def pushed(self, mut s: RuleStatement, push: Int) raises -> Int:
+        """`push` (n, 1) with their weighed slopes."""
+        if len(self.at) == 0:
+            return push
+        return s.p.add(push, s.p.matmul(s.p.transpose(self.steep), self.weights))
+
+
 def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """`fun` or `x` (module note); -1: no rule for these arguments."""
     var doc = JsonDoc()
@@ -197,19 +253,31 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var at = ProgramAt(s, program, points, args)
     if at.slopes.called.byte_length() > 0:
         return -1  # (a program that calls the library is asked one point at a time)
+    var every = count  # all scenarios; `count`, from here on, the ones f's weights are found among
+    var measure = call.text("measure", "worst")
+    var mass = (1.0 - call.real("level", 0.9)) * Float64(every)
+    var head = _Head()
+    var ahead = 0  # the scenarios above those f's weights are found among
+    if every > _BEARING and measure != "expectation":
+        count = _BEARING
+        if measure == "cvar":
+            ahead = min(max(robust_place(mass) - _BEARING // 2, 0), every - _BEARING)
+        var order = _bearing(s, at, every, Float32(1))
+        if ahead > 0:
+            head.begin(s, program, _taken_rows(s, points, order, 0, ahead), args, ahead, n, mass)
+        at = ProgramAt(s, program, _taken_rows(s, points, order, ahead, count), args)
     var value = 0
     var slope = 0
     at.one(s, value, slope)
     var moving = at.moved(s, value, slope)
     var steep = s.p.narrow(slope, 1, 0, n)  # (S, n): df_s / dx
     # lambda: what is known of it, and which scenarios share the rest
-    var measure = call.text("measure", "worst")
     var sure = s.p.full([count, 1], Float32(1.0 / Float64(count)))
     var tied = -1
     var rest = -1
     var cap = Float32(1)
     if measure == "cvar":
-        var tail = _Tail(s, value, steep, side, tol, count, (1.0 - call.real("level", 0.9)) * Float64(count))
+        var tail = _Tail(s, value, steep, side, tol, count, mass, ahead)
         sure = tail.sure
         tied = tail.tied
         rest = tail.rest
@@ -220,6 +288,10 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         tied = s.p.compare(RULE_GE, value, s.p.sub(most, near))
         sure = s.p.full([count, 1], Float32(0))
         rest = s.p.full([1, 1], Float32(1))
+    if ahead + count < every:
+        s.refuse(s.p.narrow(tied, 0, count - 1, 1), String(_CROWDED))  # (they stand in order: the last one ties only where more may)
+    if ahead > 0:
+        s.refuse(s.p.narrow(tied, 0, 0, 1), String(_CROWDED))
     # the balance: a column an unknown weight, a row a variable of x and, for lambda, the sum
     var columns = List[Int]()  # (n, .) each
     var sums = List[Int]()     # (1, .)
@@ -236,6 +308,13 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         at_g.append(ArcPointer(ProgramAt(s, bounded, points, args)))
         if at_g[0][].slopes.called.byte_length() > 0:
             return -1
+        var held_g = every
+        if every > _BEARING:
+            held_g = _BEARING
+            if chance > 0.0:  # (the whole tail, and as many below it as say where it ends: they have one weight together)
+                held_g = min(every, max(_BEARING, robust_place(chance * Float64(every)) + _BEARING // 2))
+            var least = _bearing(s, at_g[0][], every, Float32(-1))
+            at_g[0] = ArcPointer(ProgramAt(s, bounded, _taken_rows(s, points, least, 0, held_g), args))
         var g = 0
         var slope_g = 0
         at_g[0][].one(s, g, slope_g)
@@ -244,7 +323,7 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         g_side.steep = s.p.narrow(slope_g, 1, 0, n)
         if chance > 0.0:
             var short = s.p.scale(g, Float32(-1))
-            var tail = _Tail(s, short, g_side.steep, side, tol, count, chance * Float64(count))
+            var tail = _Tail(s, short, g_side.steep, side, tol, held_g, chance * Float64(every), 0)
             var ties = s.p.sum(tail.tied, [0])
             tail_g = s.p.add(tail.sure, s.p.mul(tail.tied, tail.rest))
             var risk = s.p.sum(s.p.mul(tail_g, short), [0])
@@ -260,8 +339,10 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             var near = _near(s, g, g_side.steep, side, tol, s.p.full([1, 1], Float32(0)))
             g_side.on = s.p.compare(RULE_LT, g, near)  # (S, 1)
             columns.append(s.p.transpose(s.p.scale(s.p.mul(g_side.steep, g_side.on), Float32(-1))))
-            sums.append(s.p.full([1, count], Float32(0)))
-            tops.append(s.p.full([count], _nd_inf()))
+            sums.append(s.p.full([1, held_g], Float32(0)))
+            tops.append(s.p.full([held_g], _nd_inf()))
+            if held_g < every:
+                s.refuse(s.p.compare(RULE_GE, s.p.sum(g_side.on, [0]), s.p.full([1, 1], Float32(held_g))), String(_CROWDED))
     var weights = sure
     var dual = -1
     # the rows of variables that a bound holds are 0: the bound's own multiplier balances them
@@ -270,7 +351,7 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var on_bound = s.p.compare(RULE_GT, s.p.add(bounds.low, bounds.high), nothing)
     var free = s.p.sub(s.p.full([n, 1], Float32(1)), on_bound)
     var size = s.p.add(s.p.reshape(s.p.worst(s.p.abs(steep)), [1, 1]), s.p.full([1, 1], Float32(1)))
-    var known = s.p.matmul(s.p.transpose(steep), sure)
+    var known = head.pushed(s, s.p.matmul(s.p.transpose(steep), sure))
     var right = s.p.div(s.p.mul(s.p.scale(known, Float32(-1)), free), size)
     var off = s.p.worst(s.p.abs(right))  # (the mean without a constraint: its own slope is what must be 0)
     if len(columns) > 0:
@@ -298,7 +379,7 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             dual = s.hold(s.p.mul(s.p.narrow(z, 0, behind, total - behind), g_side.on))  # mu: (1, 1) with a chance, else (S, 1)
             g_side.weights = s.hold(s.p.mul(tail_g, dual)) if chance > 0.0 else dual
     var f_side = _Side(value, moving, steep, tied, s.hold(weights))
-    var push = s.p.matmul(s.p.transpose(steep), f_side.weights)  # (n, 1): the Lagrangian's slopes in x
+    var push = head.pushed(s, s.p.matmul(s.p.transpose(steep), f_side.weights))  # (n, 1): the Lagrangian's slopes in x
     if ruled:
         push = s.p.sub(push, s.p.matmul(s.p.transpose(g_side.steep), g_side.weights))
     push = s.hold(push)
@@ -309,9 +390,11 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         drift = s.p.add(drift, s.p.worst(s.p.compare(RULE_GT, away, s.p.full([1, 1], _BALANCED))))
     s.refuse(drift, String(_UNBALANCED))
     if of_x:
-        var moved = _solution(s, at, f_side, at_g, g_side, tail_g, dual, bounds, on_bound, side, push, size, cap, share)
+        var moved = _solution(s, at, head, f_side, at_g, g_side, tail_g, dual, bounds, on_bound, side, push, size, cap, share)
         return moved if moved < 0 else s.shaped(moved, call.out_shape)
     var made = s.p.sum(s.p.mul(f_side.weights, moving), [0])
+    if ahead > 0:
+        made = s.p.add(made, s.p.sum(s.p.mul(head.weights, head.moving), [0]))
     if ruled:
         made = s.p.sub(made, s.p.sum(s.p.mul(g_side.weights, g_side.moving), [0]))
     if bounds.given:
@@ -323,7 +406,7 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.shaped(made, call.out_shape)  # (every argument but the start is among its steps, an infinite bound with a step of 0)
 
 
-def _solution(mut s: RuleStatement, at: ProgramAt, f: _Side, at_g: List[ArcPointer[ProgramAt]], g: _Side, tail_g: Int, dual: Int, bounds: _Bounds,
+def _solution(mut s: RuleStatement, at: ProgramAt, head: _Head, f: _Side, at_g: List[ArcPointer[ProgramAt]], g: _Side, tail_g: Int, dual: Int, bounds: _Bounds,
               on_bound: Int, side: Int, push: Int, size: Int, cap: Float32, share: Float32) raises -> Int:
     """x as it moves, (n, 1) (module note); -1: too many unknowns."""
     var n = s.p.dim(side, 0)
@@ -331,13 +414,19 @@ def _solution(mut s: RuleStatement, at: ProgramAt, f: _Side, at_g: List[ArcPoint
     var ties = f.on >= 0
     var priced = s.p.dim(g.on, 0) if len(at_g) > 0 else 0
     var total = n + (count + 1 if ties else 0) + priced
-    if n > _MOST_VARIABLES or total > _MOST_UNKNOWNS:
+    if total > _MOST_UNKNOWNS:
         return -1
     var one = s.p.full([1, 1], Float32(1))
     var free = s.p.sub(s.p.full([n, 1], Float32(1)), on_bound)
     var curve = 0
     var turned = 0
     at.bent(s, f.weights, n, curve, turned)
+    if len(head.at) > 0:
+        var curve_h = 0
+        var turned_h = 0
+        head.at[0][].bent(s, head.weights, n, curve_h, turned_h)
+        curve = s.p.add(curve, curve_h)
+        turned = s.p.add(turned, turned_h)
     var own = -1  # the slopes of what holds x, (priced, n)
     if priced > 0:
         var curve_g = 0

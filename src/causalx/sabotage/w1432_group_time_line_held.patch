@@ -1,0 +1,7 @@
+--- a/causalx/covariates.mojo
++++ b/causalx/covariates.mojo
+@@ -203,3 +203,3 @@
+         if g >= 0:
+-            weigh = kit.ew(OP_SUB, weigh, kit.ew(OP_MUL, controls, kit.mm(z, turn, tb=True)))
++            weigh = kit.ew(OP_SCALE, weigh, scalar=1.0)  # SABOTAGE w1432-group-time-line-held: the controls' line does not move with them
+             var part = kit.ew(OP_ADD, kit.mm(kit.ew(OP_MUL, weigh, g), b), kit.mm(kit.ew(OP_MUL, kit.ew(OP_MUL, controls, e), g), turn))

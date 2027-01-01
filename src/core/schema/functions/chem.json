@@ -7,7 +7,7 @@
     {
       "name": "read_smiles",
       "python_result": "namespace",
-      "doc": "Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.",
+      "doc": "Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality. The strings are read on the host and the graph's arrays are answered there.",
       "signature": ["smiles"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.chem.functions.v1", "operation": 0, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 27, "ints": 15, "floats": 1},
@@ -35,7 +35,7 @@
     },
     {
       "name": "morgan_fingerprint",
-      "doc": "Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.",
+      "doc": "Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True. The molecules are read on the host, where their graphs are laid out, and the fingerprints, made on the library's device, are answered there: one copy to the device and one back, however many molecules.",
       "signature": ["molecules", "radius", "fp_size", "*", "count", "include_chirality", "include_redundant_environments", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.chem.functions.v1", "operation": 1, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 27, "ints": 15, "floats": 1},
@@ -71,7 +71,7 @@
     },
     {
       "name": "path_fingerprint",
-      "doc": "Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.",
+      "doc": "Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True. The molecules are read on the host, where their graphs are laid out, and the fingerprints, made on the library's device, are answered there: one copy to the device and one back, however many molecules.",
       "signature": ["molecules", "min_path", "max_path", "fp_size", "*", "count", "branched_paths", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.chem.functions.v1", "operation": 2, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 27, "ints": 15, "floats": 1},
@@ -107,7 +107,7 @@
     },
     {
       "name": "molecular_descriptors",
-      "doc": "QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.",
+      "doc": "QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names. The molecules are read on the host, where their graphs are laid out, and the descriptors, computed on the library's device, are answered there: one copy to the device and one back, however many molecules.",
       "signature": ["molecules", "names", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.chem.functions.v1", "operation": 3, "host": "chem/host_entry.mojo chem_fn_v1", "layout": "descriptor", "addresses": 27, "ints": 15, "floats": 1},

@@ -3175,19 +3175,22 @@ pub mod bandits {
 
     static F_ARM_PROBABILITIES: FunctionCell = FunctionCell::new(c"bandits.arm_probabilities");
 
-    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
+    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, of SoftmaxExplorer, BernoulliTS and GaussianTS in the sums of the arms' rewards, and of LinTS and LogisticTS in the coefficients and the inverse factors the draws are made of; the counts and the settings are constants, and their places hold 0. In a context of zeros every draw is the same point, and the gradient is 0. A Thompson sampler's is served for at most 256 arms and not for a LinTS with n_arm_features. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ArmProbabilitiesVjp`].
     ///
     /// - `state`: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
     /// - `grad_probabilities`: The number's gradient in the probabilities, (n, n_arms).
+    /// - `contexts`: What is known of each round, (n, n_features), for a policy with n_features.
     /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
     /// - `gradient`: The gradient.
     pub fn arm_probabilities_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_probabilities: impl Into<ArrayRef<'a>>) -> ArmProbabilitiesVjp<'a> { call_of!(ArmProbabilitiesVjp, array(c"state", state.into()), array(c"grad_probabilities", grad_probabilities.into())) }
     call_builder! { arm_probabilities_vjp => ArmProbabilitiesVjp<'a>, F_ARM_PROBABILITIES_VJP [call] [call_in Session function];
+        /// the array `contexts` (F32).
+        contexts: impl Into<ArrayRef<'a>> = array(c"contexts", contexts.into());
         /// the array `advice` (F32).
         advice: impl Into<ArrayRef<'a>> = array(c"advice", advice.into());
-        /// What the gradient is in: 'state', the record, or 'advice', of EXP4 (default `'state'`).
+        /// What the gradient is in: 'state', the record, 'contexts', of LinTS and LogisticTS, or 'advice', of EXP4 (default `'state'`).
         wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -3374,7 +3377,7 @@ pub mod bandits {
                 MethodCall::new(&M_EPSILONGREEDY_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_EPSILONGREEDY_PROBABILITIES, &self.0)
             }
@@ -3430,7 +3433,7 @@ pub mod bandits {
                 MethodCall::new(&M_UCB_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_UCB_PROBABILITIES, &self.0)
             }
@@ -3586,7 +3589,7 @@ pub mod bandits {
                 MethodCall::new(&M_SOFTMAXEXPLORER_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_SOFTMAXEXPLORER_PROBABILITIES, &self.0)
             }
@@ -3637,7 +3640,7 @@ pub mod bandits {
                 MethodCall::new(&M_EXP3_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_EXP3_PROBABILITIES, &self.0)
             }
@@ -3693,7 +3696,7 @@ pub mod bandits {
                 MethodCall::new(&M_EXP4_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend(c"advice", advice.into()).lend_given(c"propensities", propensities)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
             pub fn probabilities(&self, advice: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_EXP4_PROBABILITIES, &self.0).lend(c"advice", advice.into())
             }
@@ -3748,7 +3751,7 @@ pub mod bandits {
                 MethodCall::new(&M_GRADIENTBANDIT_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_GRADIENTBANDIT_PROBABILITIES, &self.0)
             }
@@ -3804,7 +3807,7 @@ pub mod bandits {
                 MethodCall::new(&M_LINUCB_SCORES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
             pub fn probabilities(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LINUCB_PROBABILITIES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
             }
@@ -3910,7 +3913,7 @@ pub mod bandits {
                 MethodCall::new(&M_LINGREEDY_SCORES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
             pub fn probabilities(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LINGREEDY_PROBABILITIES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
             }
@@ -3966,7 +3969,7 @@ pub mod bandits {
                 MethodCall::new(&M_LOGISTICUCB_SCORES, &self.0).lend(c"contexts", contexts.into())
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
             pub fn probabilities(&self, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LOGISTICUCB_PROBABILITIES, &self.0).lend(c"contexts", contexts.into())
             }
@@ -16120,7 +16123,7 @@ pub mod sparse {
         }
         static F_FACTORIZED: FunctionCell = FunctionCell::new(c"sparse.linalg.factorized");
 
-        /// Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
+        /// Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. A program that solves many times with one factorization passes it as factor. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
         ///
         /// Its outputs: `x` (data). Optional arguments through [`SpluSolve`].
         ///
@@ -16134,6 +16137,8 @@ pub mod sparse {
         call_builder! { splu_solve => SpluSolve<'a>, F_SPLU_SOLVE [call] [call_in Session function];
             /// 'N': A x = rhs; 'T' and 'H' (the same for real matrices): A^T x = rhs (default `'N'`).
             trans: &str = value(c"trans", Value::Text(trans.to_owned()));
+            /// The factorization L, U, perm_r and perm_c are fields of, for solving with it many times: what splu, spilu or factorized answered (in C its RESULT handle, kept by the caller). The first solve given it finds the order in which the rows are solved and leaves that in the factorization, and the next ones use it; it is freed with the factorization. Of L and U only the shapes and the numbers of entries are then looked at: pass the factorization's own, unchanged. None (the default) keeps nothing (default `None`).
+            factor: Option<i64> = value(c"factor", match factor { Some(v) => Value::Int(v), None => Value::None });
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
@@ -42383,13 +42388,13 @@ pub mod pharmacometrics {
         rtol: f64 = value(c"rtol", Value::Float(rtol));
         /// Absolute tolerance, non-negative (default `1e-06`).
         atol: f64 = value(c"atol", Value::Float(atol));
-        /// The largest step, positive (Python's default float('inf')) (default `inf`).
+        /// The largest step of 'RK45' and 'BDF', positive (Python's default float('inf')); 'expm' takes none (default `inf`).
         max_step: f64 = value(c"max_step", Value::Float(max_step));
-        /// The first step, positive; None lets the solver choose (default `None`).
+        /// The first step of 'RK45' and 'BDF', positive; None lets the solver choose (default `None`).
         first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
         /// Read as a truth value (default `True`).
         dense_output: bool = value(c"dense_output", Value::Bool(dense_output));
-        /// The most integration steps, positive (default `100000`).
+        /// The most integration steps of 'RK45' and 'BDF', positive (default `100000`).
         max_steps: i64 = value(c"max_steps", Value::Int(max_steps));
         /// Steady-state relative tolerance (default `1e-06`).
         ss_rtol: f64 = value(c"ss_rtol", Value::Float(ss_rtol));
@@ -132859,6 +132864,28 @@ pub mod streaming {
     }
     static F_CLUSTER_MANY_VJP: FunctionCell = FunctionCell::new(c"streaming.cluster_many_vjp");
 
+    /// The gradient of a number in the model that micro_clusters was given, given its gradient in centers, weights or radii: the vector-Jacobian product, for a model with time_gap or n_samples_init as for any other. Handed to cluster_many_vjp it goes on to the rows. Which places hold a micro-cluster, the settings and the times are held: 0. A micro-cluster whose rows lie at one point has the radius 0, which has no slope: a gradient in it is refused. The model's settings and one number, whether there is such a radius, are read on the host. Returns grad_model, of the model's shape.
+    ///
+    /// Its outputs: `grad_model` (data). Optional arguments through [`MicroClustersVjp`].
+    ///
+    /// - `model`: The CluStream or DenStream that micro_clusters was given, or the float64 array it holds.
+    /// - `grad_centers`: The number's gradient in centers, of its shape; None is 0.
+    /// - `grad_weights`: Its gradient in weights, of its shape; None is 0.
+    /// - `grad_radii`: Its gradient in radii, of its shape; None is 0.
+    /// - `grad_model`: The gradient in the model, of its shape.
+    pub fn micro_clusters_vjp<'a>(model: impl Into<ArrayRef<'a>>) -> MicroClustersVjp<'a> { call_of!(MicroClustersVjp, array(c"model", model.into())) }
+    call_builder! { micro_clusters_vjp => MicroClustersVjp<'a>, F_MICRO_CLUSTERS_VJP [call] [call_in Session function];
+        /// the array `grad_centers` (F32).
+        grad_centers: impl Into<ArrayRef<'a>> = array(c"grad_centers", grad_centers.into());
+        /// the array `grad_weights` (F32).
+        grad_weights: impl Into<ArrayRef<'a>> = array(c"grad_weights", grad_weights.into());
+        /// the array `grad_radii` (F32).
+        grad_radii: impl Into<ArrayRef<'a>> = array(c"grad_radii", grad_radii.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MICRO_CLUSTERS_VJP: FunctionCell = FunctionCell::new(c"streaming.micro_clusters_vjp");
+
     static F_TREE_NODES: FunctionCell = FunctionCell::new(c"streaming.tree_nodes");
 
     /// Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation. It is what a Hoeffding tree splits by, with the range of its merit. In a recording mojolearn.ops Session it carries a gradient in n. Returns bound, of n's shape. Example: hoeffding_bound([200.0], 1.0, 1e-7) is 0.2007.
@@ -134033,7 +134060,7 @@ pub mod tensor {
 
     /// CANDECOMP/PARAFAC decomposition by alternating least squares (tensorly.decomposition.parafac): R components, each a weight times the outer product of one column of every factor, whose sum is near the tensor. Returns weights (R,) and factors, a list of (I_n, R), and with return_errors the errors. The order and the signs are fixed: components by descending size, the largest entry of every column positive but in the first factor. In Python the answer is a tuple (weights, factors) with the attribute errors and the method to_tensor. In a recording mojolearn.ops Session weights and factors carry gradients to the tensor where the sweeps have come to rest, without mask and fixed_modes, for a rank times the sum of the tensor's extents of at most 4096. Differences from TensorLy: whether to end is looked at every 8 sweeps, by the error of the last two; without normalize_factors a component's size is shared equally by the factors; factors to begin with are init_factors; results are float32. Raises ValueError for a tensor of zeros or fewer than two modes. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803 and the factors (0.4472, 0.8944) and (0.6, 0.8).
     ///
-    /// Its outputs: `weights` (data), `factors` (data), `errors` (data). Optional arguments through [`Parafac`].
+    /// Its outputs: `weights` (data), `factors` (data), `errors` (data), `sparse_component` (data). Optional arguments through [`Parafac`].
     ///
     /// - `tensor`: The tensor, of 1 to 8 modes (axes).
     /// - `mask`: An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
@@ -134041,13 +134068,14 @@ pub mod tensor {
     /// - `weights`: The size of each component, (R,), descending; ones without normalize_factors.
     /// - `factors`: The factors, (I_n, R), one a mode.
     /// - `errors`: With return_errors: the relative error after every sweep.
+    /// - `sparse_component`: With sparsity: the sparse tensor beside the components, of the tensor's shape.
     pub fn parafac<'a>(tensor: impl Into<ArrayRef<'a>>, rank: i64) -> Parafac<'a> { call_of!(Parafac, array(c"tensor", tensor.into()), value(c"rank", Value::Int(rank))) }
     call_builder! { parafac => Parafac<'a>, F_PARAFAC [call] [call_in Session function];
         /// The most sweeps over the modes (default `100`).
         n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
         /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
         init: &str = value(c"init", Value::Text(init.to_owned()));
-        /// How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
         normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
@@ -134061,6 +134089,8 @@ pub mod tensor {
         verbose: impl Into<Value> = value(c"verbose", verbose.into());
         /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
         return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// The tensor is taken for the sum of the components and a sparse tensor: how many numbers of that one are not 0, a whole number, or what share of them, a float above 0 and at most 1. They stand where the tensor is farthest from the components, and each sweep fits the components to what is left. It is answered as sparse_component. None: no sparse tensor (default `None`).
+        sparsity: impl Into<Value> = value(c"sparsity", sparsity.into());
         /// The weight of the factors' squared sizes, added to the squared error (default `0`).
         l2_reg: impl Into<Value> = value(c"l2_reg", l2_reg.into());
         /// the array `mask` (F32).
@@ -134096,7 +134126,7 @@ pub mod tensor {
         n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
         /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
         init: &str = value(c"init", Value::Text(init.to_owned()));
-        /// How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-06`).
         tol: f64 = value(c"tol", Value::Float(tol));
@@ -134121,7 +134151,7 @@ pub mod tensor {
     }
     static F_NON_NEGATIVE_PARAFAC: FunctionCell = FunctionCell::formed(c"tensor.non_negative_parafac", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
 
-    /// CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
+    /// CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
     ///
     /// Its outputs: `weights` (data), `factors` (data), `errors` (data). Optional arguments through [`NonNegativeParafacHals`].
     ///
@@ -134137,17 +134167,19 @@ pub mod tensor {
         n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
         /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
         init: &str = value(c"init", Value::Text(init.to_owned()));
-        /// How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-07`).
         tol: f64 = value(c"tol", Value::Float(tol));
         /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// A number of at least 0 for each mode, or one for all: the weight of the sum of the mode's factor, added to half the squared error its least squares make smallest. The factor then holds the components' sizes and the others' columns have length 1, so a larger weight leaves more zeros in it and a smaller model. None: no weight (default `None`).
+        sparsity_coefficients: impl Into<Value> = value(c"sparsity_coefficients", sparsity_coefficients.into());
         /// The modes whose factor stays as init_factors gives it. The components then keep its order, and the last free factor has their sizes (default `None`).
         fixed_modes: impl Into<Value> = value(c"fixed_modes", fixed_modes.into());
-        /// 'all' only (default `'all'`).
-        nn_modes: &str = value(c"nn_modes", Value::Text(nn_modes.to_owned()));
-        /// False only: a row is solved by 10 rounds of coordinate descent a sweep, from where it stands (default `False`).
+        /// The modes whose factor is nowhere negative: 'all', or a list. Each of the others is found by plain least squares, as parafac finds it, and the first of them takes the components' signs (default `'all'`).
+        nn_modes: impl Into<Value> = value(c"nn_modes", nn_modes.into());
+        /// False: a row is solved by at most 10 rounds of coordinate descent a sweep, from where it stands. True: until no number of it moves, for at most 5000 rounds: fewer sweeps, each dearer (default `False`).
         exact: bool = value(c"exact", Value::Bool(exact));
         /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
         normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
@@ -134181,7 +134213,7 @@ pub mod tensor {
         n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
         /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'random'`).
         init: &str = value(c"init", Value::Text(init.to_owned()));
-        /// How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-08`).
         tol: f64 = value(c"tol", Value::Float(tol));
@@ -134218,12 +134250,14 @@ pub mod tensor {
         n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
         /// How the first factors are made: 'random', numbers of random_state's stream; 'svd', ones for A, the identity for B and for C the leading right singular vectors of the slices one above the other (default `'random'`).
         init: &str = value(c"init", Value::Text(init.to_owned()));
-        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        /// How init='svd' finds the vectors of C: 'truncated_svd', 'symeig_svd' or 'randomized_svd', as in parafac. The projections are linalg.svd's whatever it says (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
         normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
         /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-08`).
         tol: f64 = value(c"tol", Value::Float(tol));
+        /// The modes whose factor is nowhere negative: 0, which is A, and 2, which is C, each found by nonnegative least squares. B, mode 1, cannot be: the projections decide its signs. None: no mode (default `None`).
+        nn_modes: impl Into<Value> = value(c"nn_modes", nn_modes.into());
         /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
         /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
@@ -134275,7 +134309,7 @@ pub mod tensor {
         init: &str = value(c"init", Value::Text(init.to_owned()));
         /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
         return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
-        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `0.0001`).
         tol: f64 = value(c"tol", Value::Float(tol));
@@ -134312,7 +134346,7 @@ pub mod tensor {
         init: &str = value(c"init", Value::Text(init.to_owned()));
         /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `0.0001`).
         tol: f64 = value(c"tol", Value::Float(tol));
-        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
@@ -134374,7 +134408,7 @@ pub mod tensor {
     /// - `factors`: The cores, (r, I_n, r'), one a mode.
     pub fn tensor_train<'a>(input_tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorTrain<'a> { call_of!(TensorTrain, array(c"input_tensor", input_tensor.into()), value(c"rank", rank.into())) }
     call_builder! { tensor_train => TensorTrain<'a>, F_TENSOR_TRAIN [call] [call_in Session function];
-        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
         verbose: impl Into<Value> = value(c"verbose", verbose.into());
@@ -134391,7 +134425,7 @@ pub mod tensor {
     /// - `factors`: The cores, (r, I_k, J_k, r').
     pub fn tensor_train_matrix<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorTrainMatrix<'a> { call_of!(TensorTrainMatrix, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
     call_builder! { tensor_train_matrix => TensorTrainMatrix<'a>, F_TENSOR_TRAIN_MATRIX [call] [call_in Session function];
-        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
         verbose: impl Into<Value> = value(c"verbose", verbose.into());
@@ -134410,7 +134444,7 @@ pub mod tensor {
     call_builder! { tensor_ring => TensorRing<'a>, F_TENSOR_RING [call] [call_in Session function];
         /// The mode that is split first (default `0`).
         mode: i64 = value(c"mode", Value::Int(mode));
-        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        /// How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
         /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
         verbose: impl Into<Value> = value(c"verbose", verbose.into());

@@ -308,7 +308,7 @@ from autograd.nn_cbw import (
 # lane w1418 begin: the recorded pull of a graph that holds custom nodes (its statements stood in
 # autograd/pull_recorded.mojo, whose functions now forward here) and the pull of a program as one operation
 # (autograd/program_pull.mojo). The recorded backward's own pieces: autograd/higher.mojo
-from autograd.higher import lower_vjp, recorded_admit, recorded_leaves
+from autograd.higher import lower_vjp, recorded_admit, recorded_leaves, recorded_table
 from autograd.higher_import import import_recorded
 from autograd.higher_ops import higher_refusal
 from autograd.higher_rankn import rankn_recorded

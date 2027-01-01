@@ -1,6 +1,6 @@
 --- a/optimize/robust_program.mojo
 +++ b/optimize/robust_program.mojo
-@@ -124,4 +124,4 @@
+@@ -174,4 +174,4 @@
          var values = List[Float32]()
          for j in range(numbers):  # small-loop(one scenario's numbers)
 -            values.append(scenarios[s * numbers + j])

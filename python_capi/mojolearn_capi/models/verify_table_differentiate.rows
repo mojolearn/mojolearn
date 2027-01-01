@@ -1,8 +1,8 @@
-MOJOLEARN-VERIFY-DATA 2 table differentiate 531462851205813394 baad0d2002f4bdf60663dba478581aa638074481be929709b9249af35227a077
+MOJOLEARN-VERIFY-DATA 2 table differentiate 1036404245125054809 3f0f876362e8790dcf2ab286480a2177a6ceed1658d70e5aa04d409b94a1fb9d
 unit 13
 differentiate
-layout 10
-1571747343
+layout 9
+305599832
 lanes 1
 3
 reach 152
@@ -22,12 +22,12 @@ slopes
 values
 pool 142
 h64:0000803f0000803f00000000000000000000803f0000803f0000803f00000000000000000000803f0000803f0000803f00000000000000000000803f0000803fs7:formats
-row 232
+row 190
 0
-i1571747343;s27:differentiate.group_columnsi1;s0:i0;i0;i0;i11;s1:Ai0;i2;i4;i4;i1;i1;t0;i45;s6:groupsi46;i17;i47;i4;i44;d0;i44;d1;i44;d2;i44;d0;i48;d0;i49;s0:i50;i2;i51;i-1;i45;s6:groupsi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 602
+i305599832;s27:differentiate.group_columnsi1;s0:i0;i0;i0;i11;s1:Ai0;i2;i4;i4;i1;i1;t0;i45;s6:groupsi46;i17;i47;i4;i44;d0;i44;d1;i44;d2;i44;d0;i48;d0;i49;s0:i50;i2;i51;i-1;i85;s6:groupsi0;.
+row 437
 0
-i1571747343;s28:differentiate.precision_plani1;s0:i0;i0;i0;i7;s6:budgeti8;i1;x3fb999999999999ai11;s6:valuesi0;i1;i2;i1;i0;h8:0000803f0000003fi11;s6:slopesi0;i1;i2;i1;i0;h8:0000803f0000803fi11;s6:shapesi2;i2;i1;i2;i1;i0;h8:0100000002000000i45;t132;i46;i17;i47;i1;i44;d3;i48;d0;i49;s0:i50;i2;i51;i-1;i45;s5:errori46;i17;i47;i1;i44;x3fb8000000000000i48;d0;i49;s0:i50;i1;i51;i-1;i45;t132;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:errori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:sizesi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 345
+i305599832;s28:differentiate.precision_plani1;s0:i0;i0;i0;i7;s6:budgeti8;i1;x3fb999999999999ai11;s6:valuesi0;i1;i2;i1;i0;h8:0000803f0000003fi11;s6:slopesi0;i1;i2;i1;i0;h8:0000803f0000803fi11;s6:shapesi2;i2;i1;i2;i1;i0;h8:0100000002000000i45;t132;i46;i17;i47;i1;i44;d3;i48;d0;i49;s0:i50;i2;i51;i-1;i45;s5:errori46;i17;i47;i1;i44;x3fb8000000000000i48;d0;i49;s0:i50;i1;i51;i-1;i85;t132;i0;i85;s5:errori64;i85;s6:errorsi64;i85;s5:sizesi0;.
+row 303
 0
-i1571747343;s26:differentiate.hold_formatsi1;s0:i0;i0;i0;i11;s6:valuesi0;i1;i2;i1;i0;h8:3333f33f9a99993ei11;s6:shapesi2;i2;i1;i2;i1;i0;h8:0100000002000000i11;t132;i2;i1;i1;i1;i0;h4:06000000i45;s4:heldi46;i17;i47;i2;i44;x3ff8000000000000i44;x3fd0000000000000i48;d0;i49;s0:i50;i0;i51;i-1;i45;s4:heldi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i305599832;s26:differentiate.hold_formatsi1;s0:i0;i0;i0;i11;s6:valuesi0;i1;i2;i1;i0;h8:3333f33f9a99993ei11;s6:shapesi2;i2;i1;i2;i1;i0;h8:0100000002000000i11;t132;i2;i1;i1;i1;i0;h4:06000000i45;s4:heldi46;i17;i47;i2;i44;x3ff8000000000000i44;x3fd0000000000000i48;d0;i49;s0:i50;i0;i51;i-1;i85;s4:heldi64;.

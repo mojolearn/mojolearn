@@ -1,8 +1,8 @@
 --- a/isolation_forest/isolation_forest_member.mojo
 +++ b/isolation_forest/isolation_forest_member.mojo
-@@ -751,4 +751,4 @@
-                             slot[].words.random_state)
--    slot[].words.drawn = Int(drawn.unsafe_ptr())
+@@ -762,4 +762,4 @@
+                                 slot[].words.random_state)
+-    slot[].words.drawn = member_x_word(left.slot.view()) if stays else Int(drawn.unsafe_ptr())
 +    slot[].words.drawn = 0  # SABOTAGE w1373-forest-weights-unread: the trees draw their rows without the weights
      try:
          _fit_rows(slot, call)

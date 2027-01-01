@@ -35,8 +35,9 @@ A TEST states what the session counts (Session.function_report: uploads and down
                                        tensor that the host reads, an upload of an answer that lies in host memory
   identity.residency.setting.<path>.<argument>
                                        of a function and an argument that its docs say is read on the host (bounds, a structure, a start) and
-                                       that no test above gives it as a tensor: the shortest hand-written verify test that gives it one, with
-                                       every such argument a tensor: a download for each, and every other array read where it lies. The catalog
+                                       that no test above gives it as a tensor: the shortest hand-written verify test that gives it one (else the
+                                       case at the default settings, where the argument is required), with every such argument a tensor, of the
+                                       nearest float32 numbers: a download for each, and every other array read where it lies. The catalog
                                        shows the count; it does not decide the operation's class, since a call without the argument makes none
   of an estimator: the class made at the case's construction, its fit, and its transform (else its predict) twice, as above
   of stats: the functions of one law, at most GROUP_MOST of them, are one test (a law's functions share an entry; 2,500 operations are laws')
@@ -258,7 +259,7 @@ def function_call(lib, path):
     lend_values(call, row)
     if not call.tensors:
         lend_defaults(call, row)
-    function_answer(lib, call, f)
+    function_answer(lib, call, f, () if call.tensors else case.get("expect") or ())
     if not call.tensors and (call.reader is None or call.up or "device_answers" not in row):
         raise Untested("value", "it is lent no array%s" % ("" if call.reader is None else ", and its schema does not say that what it makes of "
                                                            "numbers stays on the device (device_answers)"))
@@ -339,6 +340,16 @@ def chained(lib, name, said):
     raise said
 
 
+def default_recipe(lib, path, key):
+    """[what answers the Recipe of function `path`'s default-settings case] where that case gives the array `key` (a required one: how many zeros,
+    a grid) and is plain; else []."""
+    record = getattr(lib, "records", {}).get(path)
+    if (record is None or not plain(record) or all(a["key"] != key for a in record["calls"][0]["arrays"])
+            or " made first" in str(((lib.schema.get(path) or {}).get("conformance") or {}).get("verify_none") or "")):
+        return []
+    return [lambda: recipes.of_record(record)]
+
+
 def setting_chains(lib, path, given, held):
     """([(an array of function `path` that its docs give to the host, the Chain of a call that is lent it)], [(an array, why it has none)]);
     `given`: what Library.read_settings found; `held`: the arrays whose copies another test counts. An array that the chain of one before it
@@ -348,9 +359,9 @@ def setting_chains(lib, path, given, held):
         if key in held:
             continue
         said = Untested("form", "no verify test gives it")
-        for x in given.get((path, key), ()):
+        for read in [lambda x=x: recipes.of_lane(x) for x in given.get((path, key), ())] + default_recipe(lib, path, key):
             try:
-                chain = recipes.setting_chain(lib, recipes.of_lane(x), path, key)
+                chain = recipes.setting_chain(lib, read(), path, key)
             except (Untested, KeyError, TypeError, ValueError) as lost:  # (as `chained`)
                 said = lost if isinstance(lost, Untested) else Untested("form", "a recipe in a form not read here (%s: %s)" % (
                     type(lost).__name__, lost))
@@ -529,7 +540,7 @@ SETTING_NOTE = ("%s as in %s, called twice, with %s as tensors of the session, a
 #: of the calls that are given a record (an agent, a policy, a model), by whose settings the host lays the launches out
 HEADS_SAID = "%s reads the settings of what it is given there on the host, as its doc says, %d download(s) a call"
 HOSTED_SAID = ("the record that %s makes of numbers is in host memory, where the first call reads it; the second is given it as a tensor, so it goes up "
-               "once and its settings come home, %d download(s)")
+               "once and %s")
 HEADS_SOURCE = ("By definition: what a function reads of a lent array on the host is counted (src/core/device_lent.mojo `lent_home`; how often: the "
                 "schema's head_home), and an answer in host memory goes up once, when an operation reads it (src/autograd/ops_api.mojo "
                 "`function_records`). Fault arm residency-counted on a GPU library: neither is counted, 0 for what is stated: WRONG.")
@@ -732,7 +743,8 @@ def chain_lane(name, chain, arm, back=False, library=False):
         note += LIBRARY_NOTE % recipes.THROUGH[0]
     if moves(chain):
         said = "; ".join(filter(None, [HEADS_SAID % (n.path, n.heads) if n.heads else "" for n in chain.nodes] + [
-            HOSTED_SAID % (chain.nodes[node].path, copies) for node, copies in last.hosted.items()]))
+            HOSTED_SAID % (chain.nodes[node].path, "its settings come home, %d download(s)" % copies if copies else "nothing of it comes home")
+            for node, copies in last.hosted.items()]))
         if last.up and (last.formed or not last.hosted):
             said += "; the answer of %s, which is in host memory, goes up once, when an operation reads the second one" % last.path
         note = note.replace("No array crosses.", "What crosses between host and device on a GPU library: %s. The report is in no digest, since a CPU "
