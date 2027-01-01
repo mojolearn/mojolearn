@@ -1,0 +1,12 @@
+diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
+--- a/x_linear/sgd_member.mojo
++++ b/x_linear/sgd_member.mojo
+@@ -723,7 +723,7 @@ def _history_from(slot: _SlotP, result: List[Float32], problems: Int, d: Int, epochs: Int, classes: Int):
+         var at = base + c * (1 + epochs)
+         var count = min(Int(result[at]), epochs)
+         for e in range(count):  # small-loop(the recorded epochs of one problem, once per fit)
+-            slot[].history.add(Float64(result[at + 1 + e]))
++            slot[].history.add(Float64(result[at + 1 + e]) + 1.0)
+         if classes > 0:
+             slot[].history.end_group()
+     if classes > 0:
