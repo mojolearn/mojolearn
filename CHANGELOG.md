@@ -24,14 +24,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Tensor decompositions
 
-- **`tensor`** decomposes arrays of several axes, with TensorLy's names: `parafac` (CP, with missing values and a ridge),
+- **`tensor`** decomposes arrays of several axes, with TensorLy's names: `parafac` (CP, with missing values, a ridge and a line search),
+  `parafac2` (slices of different heights),
   `non_negative_parafac`, `non_negative_parafac_hals`, `randomised_parafac`, `symmetric_parafac_power_iteration`, `hosvd`, `tucker`,
   `partial_tucker`, `non_negative_tucker`, `tensor_train`, `tensor_train_matrix` (a layer's weights as a tensor train), `tensor_ring` and
   `robust_pca`; puts them together again (`cp_to_tensor`, `tucker_to_tensor`, `tt_to_tensor`, `tr_to_tensor`, `tt_matrix_to_tensor`);
   and has the products they are made of (`unfold`, `fold`, `mode_dot`, `multi_mode_dot`, `kronecker`, `khatri_rao`, `inner`, `outer`,
   `unfolding_dot_khatri_rao`). The order of the components and the signs are fixed, so every device answers the same factors.
 - In a recorded `Session` the products and the reconstructions carry gradients, and so do the factors of `parafac`, the nonnegative CP
-  fits, `hosvd`, `tucker`, `partial_tucker` and the tensor trains in the tensor.
+  fits, `hosvd`, `tucker`, `partial_tucker`, `non_negative_tucker` (with `normalize_factors`), the tensor trains and the tensor ring, and
+  the weights and the factor of `symmetric_parafac_power_iteration`, in the tensor.
 
 ### One program for many units, and programs of derivatives
 
@@ -531,6 +533,21 @@ In a recorded session these answers now carry gradients in the arrays they are m
   `qNoisyExpectedImprovement`. In a recording Session gradients pass
   through a posterior and an acquisition function to the points, and on through the fit to the data; `optimize_acqf` and `suggest`
   carry one through the point they find.
+
+### Bandits
+
+- **`bandits`** chooses among arms and learns from what they earn. `suggest` answers the arms of many rounds at once and the
+  probability of each, `observe` takes the rewards, `best` the best arm so far. Without contexts: `EpsilonGreedy`, `UCB` (UCB1,
+  UCB1-Tuned, KL-UCB), `BernoulliTS`, `GaussianTS`, `SoftmaxExplorer`, `EXP3` (and EXP3-IX), `EXP4` and `GradientBandit`; with
+  them `LinUCB`, `LinTS` and `LinGreedy`, disjoint or hybrid, and `LogisticUCB` and `LogisticTS`. The same seed takes the same arms on
+  every device.
+- **`bandits.estimate_policy_value`** values a policy from rounds another one chose in, by inverse propensity scoring, self-normalized,
+  by the direct method or doubly robust, with its standard error. In a recording Session its value has a gradient in the policy's
+  probabilities, so a network is trained as a policy by it. `choose_arms` makes a policy of any model's predictions, and
+  `cumulative_regret` is the curve policies are compared by.
+- **A bandit policy is differentiated through what it learns:** `bandits.observe` carries gradients in the rewards, the record before, the
+  contexts, the arms' features, EXP4's advice and the propensities, `arm_scores` in the record and the contexts, and `arm_probabilities`
+  and `suggest` in the record and the advice.
 
 ### Gradients through implicit solves
 

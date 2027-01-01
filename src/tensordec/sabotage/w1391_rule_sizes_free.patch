@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -819,3 +819,3 @@
+     var apart = s.p.sub(x, model)
+-    goal = s.p.scale(s.p.add(goal, s.total(s.p.mul(apart, apart))), Float32(0.5))
++    goal = s.p.scale(s.p.add(s.p.scale(goal, Float32(0)), s.total(s.p.mul(apart, apart))), Float32(0.5))  # SABOTAGE w1391-rule-sizes-free: nothing holds the columns' lengths
+     var by: List[Int] = [free]

@@ -3394,7 +3394,10 @@ def function_lines(f, def_name=None, private=False):
         # python_tuple's through `_item`; lane w747b: an ARRAY LIST's python_tuple (milp's constraints: one triple or a
         # sequence of triples) through `_items_of_tuples`, item k of every tuple as the list
         listed = {a["name"] for a in f["arrays"] if a.get("list")}
-        arrays = [(n, ("_pair_item(%s, %d, %r, %r)" % (folded[n][0], folded[n][1], folded[n][0], f["path"])
+        # (audit w1391: a pair that holds a list is no pair of bounds: its refusal names the two items)
+        named = {p: ", %r" % ", ".join(two) for p, two in (f.get("python_pair") or {}).items() if listed & set(two)}
+        arrays = [(n, ("_pair_item(%s, %d, %r, %r%s)" % (folded[n][0], folded[n][1], folded[n][0], f["path"],
+                                                         named.get(folded[n][0], ""))
                        if folded[n][0] in pairs else ("_items_of_tuples(%s, %d)" % folded[n] if n in listed
                                                       else "_item(%s, %d)" % (
                            ("_tuple_of(%s)" % folded[n][0]) if folded[n][0] in alone

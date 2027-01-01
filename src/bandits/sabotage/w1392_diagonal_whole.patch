@@ -1,0 +1,8 @@
+diff --git a/bandits/pull_cells.mojo b/bandits/pull_cells.mojo
+--- a/bandits/pull_cells.mojo
++++ b/bandits/pull_cells.mojo
+@@ -147,3 +147,3 @@
+         if i == j:
+-            total = dmul(D64_HALF, total)
++            total = dmul(D64_ONE, total)  # SABOTAGE (w1392-diagonal-whole)
+     w[unsafe_offset=a.i2 + u] = total

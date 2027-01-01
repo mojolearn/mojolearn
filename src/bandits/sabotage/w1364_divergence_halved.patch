@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -60,3 +60,3 @@
+         var far = dadd(_kl_part(mean, q), _kl_part(rest, dsub(D64_ONE, q)))
+-        if dle(far, limit):
++        if dle(dmul(D64_HALF, far), limit):  # SABOTAGE (w1364-divergence-halved)
+             low = q
