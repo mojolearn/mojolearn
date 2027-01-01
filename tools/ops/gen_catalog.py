@@ -1300,7 +1300,8 @@ def number_range(p):
 def value_row(p, forced=(), item_of=None, ranges=None):
     """A named value: `kind` its kinds ("float|array|None"); `default` as JSON, "inf" or "nan" as that word, null for None; a
     required one has none; the range its number must lie in (`number_range`; `ranges`: by the parameter's name); `length` the count
-    of numbers of a list that has a fixed one. `item_of`: the one tuple argument of Python's that it is an item of."""
+    of numbers of a list that has a fixed one. A list of numbers that may be an array says its shape: that count, or an axis called by its own
+    name. `item_of`: the one tuple argument of Python's that it is an item of."""
     required = bool(p.get("required")) or p["name"] in forced
     kind = p.get("value") or "value"
     if p.get("reading") == "tensor":  # (the schema's words for a session's tensor are those of the handle it travels as)
@@ -1309,8 +1310,12 @@ def value_row(p, forced=(), item_of=None, ranges=None):
     if not required:
         out["default"] = str(p["default_number"]) if p.get("has_default_number") else p.get("default")
     length = p.get("length")
+    length = length if isinstance(length, int) and length > 0 else None
     out.update(row(doc=p.get("doc"), choices=list(p.get("choices") or []) or None, **(ranges or {}).get(p["name"], {}),
-                   length=length if isinstance(length, int) and length > 0 else None, item_of=item_of))
+                   length=length, item_of=item_of))
+    if p.get("type") in ("numbers", "number_list", "int_list") and "array" in kind.split("|"):
+        out["shape"] = ("[] or [%s]" if p.get("scalar_as_list") else "[%s]") % (length or p["name"])
+        out["rank"] = rank_of(out["shape"])
     return out
 
 
@@ -1516,7 +1521,8 @@ def function_parameters(f, ranges=None, forms=None):
         if s["array"] and name in arrays:
             out.append(array_row(arrays[name], forced, of.get(name), (forms or {}).get(name)))
         elif name in params:
-            out.append(value_row(params[name], forced, of.get(name), ranges))
+            value = value_row(params[name], forced, of.get(name), ranges)  # (a number has no form, whatever a line with stars says)
+            out.append(told_row(value, (forms or {}).get(name)) if "array" in value["kind"].split("|") else value)
     return out
 
 

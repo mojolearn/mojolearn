@@ -473,6 +473,21 @@ def test_a_class_has_lines_of_its_own(tree):
     assert fit["parameters"][0]["shape"] == transform["parameters"][0]["shape"] == "[n,d]"
 
 
+def test_a_list_of_numbers_says_its_shape_and_a_number_takes_none():
+    def said(**p):
+        out = C.value_row(dict({"name": "v", "type": "number_list", "value": "list|array", "required": True}, **p))
+        return out.get("shape"), out.get("rank")
+    assert said() == ("[v]", 1) and said(type="numbers", length=2) == ("[2]", 1)
+    assert said(scalar_as_list="all", value="float|list|array") == ("[] or [v]", [0, 1])
+    assert said(value="list|tuple") == said(type="number", value="float") == (None, None)
+    # the table's line goes before it, and a line that stars bring to a plain number says nothing of it
+    params = [{"name": "v", "type": "number_list", "value": "list|array"}, {"name": "w", "type": "union", "value": "str|array"},
+              {"name": "k", "type": "number", "value": "int"}]
+    f = {"signature": [{"name": p["name"], "array": False} for p in params], "arrays": [], "params": params}
+    told = {name: {"shape": "[2] or [n,2]"} for name in ("v", "k")}
+    assert [(r.get("shape"), r.get("rank")) for r in C.function_parameters(f, forms=told)] == [("[2] or [n,2]", [1, 2]), (None, None), (None, None)]
+
+
 def test_what_a_schema_says_in_place_of_a_shape():
     assert [C.shape_of_rank("v", rank) for rank in (0, [1, 1], [2, 2], [1, 2], "any", None, [0, 8], "call")] == [
         "[]", "[v_0]", "[v_0,v_1]", "[v_0] or [v_0,v_1]", None, None, None, None]

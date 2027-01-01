@@ -5282,6 +5282,348 @@ pde.*_backward	grad	shape_of	u0	pde/pde_fn_entry.mojo	pde_check_like(f5_rank_sha
 pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), MEMBER_F32, shape, False))
 pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), MEMBER_F32, shape, False))
 pde.*_backward	->rate_grad	rule	[len(u0)] + u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("rate_grad"), MEMBER_F32, by_axis, False))
+# ---- ot's rest (src/ot/ot_entry.mojo): m places on the first side and n on the second; the plan is (m, n), its duals have a number a place; h problems
+ot.emd*1d	x_a	shape	[m] or [m,1]	ot/ot_entry.mojo	 holds numbers on a line, (n,) or (n, 1)
+ot.emd*1d	x_b	shape	[n] or [n,1]	ot/ot_entry.mojo	 holds numbers on a line, (n,) or (n, 1)
+ot.wasserstein_1d	u_values	shape	[m] or [m,h]	ot/ot_entry.mojo	_values holds numbers, (n,), or (n, d) with a problem a column
+ot.wasserstein_1d	v_values	shape	[n] or [n,h]	ot/ot_entry.mojo	_values holds numbers, (n,), or (n, d) with a problem a column
+ot.wasserstein_1d	u_weights	shape	[m] or [m,h]	ot/ot_entry.mojo	_values, or is one list for all columns
+ot.wasserstein_1d	v_weights	shape	[n] or [n,h]	ot/ot_entry.mojo	_values, or is one list for all columns
+ot.wasserstein_1d	->cost	rule	u_values[1:]	core/schema/functions/ot.json	The distance to the power p, a number a column.
+ot.sinkhorn*	b	shape	[n] or [n,h]	ot/ot_entry.mojo	b is (n,), or (n, h) with a problem a column, n the columns of M
+ot.sinkhorn*	->P	rule	M + [] if len(b or [1]) < 2 else b[1:]	core/schema/functions/ot.json	The plan, (m, n), or the h costs.
+ot.sinkhorn*	->W	rule	(b or [1])[1:]	core/schema/functions/ot.json	The cost, or (h,).
+ot.sinkhorn*	->err	rule	(b or [1])[1:]	ot/ot_entry.mojo	answers.put(r, String("err"), each, places[SQ_ERR - SQ_NITER])
+ot.sinkhorn*	->niter	rule	(b or [1])[1:]	ot/ot_entry.mojo	answers.put_whole(r, String("niter"), each, places[0])
+ot.sinkhorn*	->u	rule	M[:1] + (b or [1])[1:]	core/schema/functions/ot.json	log: the first side's scalings, (m,) or (m, h).
+ot.sinkhorn*	->alpha	rule	M[:1] + (b or [1])[1:]	core/schema/functions/ot.json	log: reg log u, which does not overflow where u does.
+ot.sinkhorn*	->v	rule	M[1:] + (b or [1])[1:]	core/schema/functions/ot.json	log: the second side's, (n,) or (n, h).
+ot.sinkhorn*	->beta	rule	M[1:] + (b or [1])[1:]	core/schema/functions/ot.json	log: reg log v.
+ot.*	reg_m	shape	[] or [2]	ot/ot_entry.mojo	"reg_m is one number, or a pair, one for each marginal"
+ot.*	c	shape	[m,n]	ot/ot_entry.mojo	"c is a reference plan of M's shape"
+ot.*	w	shape	[d]	core/schema/functions/ot.json	"w"
+ot.*barycenter*	A	shape	[dim,hists]	ot/ot_entry.mojo	"A holds a histogram a column, (dim, n_hists)"
+ot.*barycenter*	M	shape	[dim,dim]	core/schema/functions/ot_bregman.json	The cost between the places of the support, (dim, dim).
+ot.*barycenter*	->a	shape	[dim]	core/schema/functions/ot.json	The barycenter, (dim,).
+ot.*barycenter*	->err	shape	[looks]	core/schema/functions/ot.json	log: the errors, of the first iteration and of every tenth.
+ot.lp.free_support_barycenter	measures_locations	must	len(chained(measures_locations)) == 2 * len(measures_locations) and min(axes(measures_locations, 1)) == X_init[1] and max(axes(measures_locations, 1)) == X_init[1]	ot/ot_entry.mojo	"each measure's locations are (n, "
+ot.lp.free_support_barycenter	measures_weights	must	len(measures_weights) == len(measures_locations) and chained(measures_weights) == axes(measures_locations, 0)	ot/ot_entry.mojo	"each measure's weights are one a location"
+ot.lp.free_support_barycenter	X_init	shape	[k,d]	core/schema/functions/ot_lp.json	The points to begin from, (k, d).
+ot.lp.free_support_barycenter	b	shape	[k]	core/schema/functions/ot_lp.json	The weights of the barycenter's points, (k,), above 0.
+ot.lp.free_support_barycenter	weights	must	weights == [len(measures_locations)]	core/schema/functions/ot_lp.json	The weight of each measure, of sum 1. None: equal ones.
+ot.lp.free_support_barycenter	->X	shape_of	X_init	core/schema/functions/ot_lp.json	The barycenter's points, (k, d).
+ot.lp.free_support_barycenter	->displacement_square_norms	shape	[iterations]	core/schema/functions/ot_lp.json	log: the sum of the squared moves of each iteration.
+ot.*barycenter*	weights	shape	[hists]	core/schema/functions/ot.json	The weight of each histogram, (n_hists,), of sum 1. None: equal ones.
+ot.*	projections	shape	[d,directions]	ot/ot_entry.mojo	"projections holds a direction a column, ("
+ot.*	->projections	shape	[d,directions]	core/schema/functions/ot.json	log: the directions, one a column.
+ot.*	->projected_emds	shape	[directions]	core/schema/functions/ot.json	log: each direction's one-dimensional distance to the power p.
+ot.*	X_s	shape	[m,d] or [m]	ot/ot_entry.mojo	 holds a point a row, (n, d); (n,) for points on a line
+ot.*	X_t	shape	[n,d] or [n]	ot/ot_entry.mojo	 holds a point a row, (n, d); (n,) for points on a line
+ot.plan_vjp	G	shape	[m,n]	core/schema/functions/ot.json	The plan, (m, n).
+ot.plan_vjp	grad	shape	[m,n]	ot/ot_entry.mojo	"grad has the plan's shape"
+ot.gromov.*	C1	shape	[m,m]	ot/ot_entry.mojo	"C1 is a square matrix"
+ot.gromov.*	C2	shape	[n,n]	ot/ot_entry.mojo	"C2 is a square matrix"
+ot.gromov.*	p	shape	[m]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.gromov.*	q	shape	[n]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.gromov.*	G0	shape	[m,n]	ot/ot_entry.mojo	"G0 is a plan of "
+ot.da.*fit*	Xs	shape	[m,d] or [m]	ot/ot_entry.mojo	 holds a point a row, (n, d); (n,) for points on a line
+ot.da.*fit*	Xt	shape	[n,d] or [n]	ot/ot_entry.mojo	 holds a point a row, (n, d); (n,) for points on a line
+ot.da.*fit*	ys	shape	[*m]	ot/ot_entry.mojo	"ys and yt hold one label a sample"
+ot.da.*fit*	yt	shape	[*n]	ot/ot_entry.mojo	"ys and yt hold one label a sample"
+ot.da.transport_new	->*	shape	[0]	ot/ot_entry.mojo	_ = fields.alloc(k, [0])
+ot.da.*fit*	->cost_	shape	[m,n]	ot/ot_entry.mojo	out.put(r, names[0], [m, n], cost)
+ot.da.*fit*	->coupling_	shape	[m,n]	ot/ot_entry.mojo	out.put(r, names[1], [m, n], plan)
+ot.da.*fit*	->mu_s	shape	[m]	ot/ot_entry.mojo	out.put(r, names[2], [m], a)
+ot.da.*fit*	->mu_t	shape	[n]	ot/ot_entry.mojo	out.put(r, names[3], [n], b)
+ot.da.*fit*	->xs_	rule	[Xs[0], Xs[1] if len(Xs) == 2 else 1]	ot/ot_entry.mojo	out.put(r, names[4], [m, x.dims[1]], x_at)
+ot.da.*fit*	->xt_	rule	[Xt[0], Xt[1] if len(Xt) == 2 else 1]	ot/ot_entry.mojo	out.put(r, names[5], [n, y.dims[1]], y_at)
+ot.da.*fit*	->alpha_	shape	[m]	ot/ot_entry.mojo	out.put(r, names[6], [m], alpha)
+ot.da.*fit*	->beta_	shape	[n]	ot/ot_entry.mojo	out.put(r, names[7], [n], beta)
+ot.da.*fit_transform	->transp_Xs_	rule	[Xs[0], Xs[1] if len(Xs) == 2 else 1]	ot/ot_entry.mojo	out.put(r, names[8], [m, y.dims[1]], moved_at)
+ot.da.*fit	->transp_Xs_	shape	[0]	ot/ot_entry.mojo	out.put(r, names[8], [0], 0)
+ot.da.*map	coupling_	shape	[m,n]	ot/ot_entry.mojo	var n = held.dims[1]
+ot.da.*map	xs_	shape	[m,d]	core/schema/functions/ot_da.json	The source samples.
+ot.da.*map	xt_	shape	[n,d]	core/schema/functions/ot_da.json	The target samples.
+ot.da.*map	alpha_	shape	[*m]	core/schema/functions/ot_da.json	'continuous': the source side's potential, (m,).
+ot.da.*map	beta_	shape	[*n]	core/schema/functions/ot_da.json	'continuous': the target side's potential, (n,).
+ot.da.transport_map	Xs	shape	[k,d] or [k]	ot/ot_entry.mojo	"the points have " + String(d) + " coordinates, got "
+ot.da.inverse_transport_map	Xt	shape	[k,d] or [k]	ot/ot_entry.mojo	"the points have " + String(d) + " coordinates, got "
+ot.da.*map	->*	shape	[k,d]	ot/ot_entry.mojo	"transp_Xs"), [rows, d], made)
+ot.*	a	shape	[m]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.*	b	shape	[n]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.*	M	shape	[m,n]	ot/ot_entry.mojo	 is a matrix of at least one row and one column
+ot.*	warmstart_f	shape	[m]	ot/ot_entry.mojo	"warmstart is a pair, the logarithms of the scalings of a's "
+ot.*	warmstart_g	shape	[n]	ot/ot_entry.mojo	"warmstart is a pair, the logarithms of the scalings of a's "
+ot.*	->M	shape	[m,n]	ot/ot_entry.mojo	out.put(r, String("M"), [m, n], made.cost)
+ot.*	->a	shape	[m]	ot/ot_entry.mojo	out.put(r, String("a"), [m], to_a)
+ot.*	->b	shape	[n]	ot/ot_entry.mojo	out.put(r, String("b"), [n], to_b)
+ot.*	->G	shape	[m,n]	core/schema/functions/ot.json	The plan, (m, n).
+ot.*	->P	shape	[m,n]	core/schema/functions/ot_bregman.json	The plan, (m, n).
+ot.*	->T	shape	[m,n]	core/schema/functions/ot_gromov.json	The plan, (m, n).
+ot.*	->u	shape	[m]	core/schema/functions/ot_bregman.json	log: the first side's scalings, (m,).
+ot.*	->alpha	shape	[m]	core/schema/functions/ot_bregman.json	log: reg log u.
+ot.*	->v	shape	[n]	core/schema/functions/ot_bregman.json	log: the second side's, (n,).
+ot.*	->beta	shape	[n]	core/schema/functions/ot_bregman.json	log: reg log v.
+ot.*	->cost	shape	[]	core/schema/functions/ot_partial.json	The least cost.
+ot.*	->result_code	shape	[]	core/schema/functions/ot.json	log: 1 at an optimum.
+ot.*	->W	shape	[]	core/schema/functions/ot_bregman.json	The cost.
+ot.*	->err	shape	[]	core/schema/functions/ot_bregman.json	log: the last error looked at.
+ot.*	->niter	shape	[]	ot/ot_entry.mojo	out.fields.alloc_ints(which, List[Int](), [made.niter])
+ot.*	->distance	shape	[]	core/schema/functions/ot.json	The distance.
+ot.*	->divergence	shape	[]	core/schema/functions/ot_bregman.json	The divergence.
+ot.*	->sinkhorn_loss_ab	shape	[]	core/schema/functions/ot_bregman.json	log: the cost between the clouds.
+ot.*	->sinkhorn_loss_a	shape	[]	core/schema/functions/ot_bregman.json	log: that of the first with itself.
+ot.*	->sinkhorn_loss_b	shape	[]	core/schema/functions/ot_bregman.json	log: that of the second with itself.
+ot.*	->gw_dist	shape	[]	core/schema/functions/ot_gromov.json	The distortion.
+ot.*	->m_dual	shape	[]	core/schema/functions/ot_partial.json	log: what one more unit of mass moved costs.
+ot.*	->partial_w_dist	shape	[]	core/schema/functions/ot_partial.json	log: its cost.
+# ---- pce's rest (src/pce/pce_fn_entry.mojo): a law and an expansion are arrays of words; coefficients are (P,), or (P, K) of K outputs, and an answer
+# has its outputs first; points are (D, n), a row a variable
+pce.joint	dists	undecided	a list of distributions, one a variable, each with one number for each of its parameters	core/schema/functions/pce.json	The distributions, one a variable: distributions of mojolearn.stats
+pce.joint	R	shape	[D,D]	core/schema/functions/pce.json	The correlation matrix of the normal numbers behind dependent variables, (D, D), positive definite;
+pce.*	->joint	shape	[words]	core/schema/functions/pce.json	The joint law as one array.
+pce.*	joint	shape	[*law_words]	core/schema/functions/pce.json	The joint law as one array.
+pce.*	dist	shape	[*law_words]	core/schema/functions/pce.json	The joint law as one array.
+pce.joint_inv*	u	shape	[D,n] or [k] or []	core/schema/functions/pce.json	Numbers in [0, 1], (D, n): a row for each of the D variables.
+pce.joint_inv	->x	shape_of	u	pce/pce_fn_entry.mojo	var made = there.alloc(fields, 0, at.given.x.dims)
+pce.joint_fwd*	x	shape	[D,n] or [k] or []	pce/pce_fn_entry.mojo	, n), a row for each variable, or
+pce.joint_fwd	->u	shape_of	x	pce/pce_fn_entry.mojo	var made = there.alloc(fields, 0, at.given.x.dims)
+pce.joint_sample	->samples	shape	[D,=size]	pce/pce_fn_entry.mojo	var made = there.alloc(fields, 0, [joint.variables(), n])
+pce.joint_inv_backward	grad_x	shape_of	u	core/schema/functions/pce.json	The gradient of the points, of their shape.
+pce.joint_inv_backward	->gradient	rule	joint + [] if call.wrt == 'joint' else u + []	core/schema/functions/pce.json	The gradient, of the shape of what it is in.
+pce.joint_fwd_backward	grad_u	shape_of	x	core/schema/functions/pce.json	The gradient of the uniform numbers, of their shape.
+pce.joint_fwd_backward	->gradient	rule	joint + [] if call.wrt == 'joint' else x + []	core/schema/functions/pce.json	The gradient, of the shape of what it is in.
+pce.generate_expansion*	order	shape	[] or [D]	core/schema/functions/pce.json	"order"
+pce.generate_quadrature*	order	shape	[] or [D]	core/schema/functions/pce.json	"order"
+pce.generate_expansion	->coef	shape	[0]	pce/pce_fn_entry.mojo	_ = fields.alloc(0, [0])
+pce.*	->expansion	shape	[words]	core/schema/functions/pce.json	The expansion as one array.
+pce.*	->indices	shape	[P,D]	core/schema/functions/pce.json	The degrees of each polynomial in each variable, (P, D).
+pce.*	->norms	shape	[P]	core/schema/functions/pce.json	The mean of each polynomial's square, (P,).
+pce.generate_expansion_backward	grad	undecided	(P,) of the norms, or the expansion's own words: order and the law say how many	core/schema/functions/pce.json	The gradient of the norms, (P,), or of the expansion's array, of its shape.
+pce.generate_*_backward	->gradient	shape_of	dist	core/schema/functions/pce.json	The gradient, of the shape of dist's array.
+pce.generate_quadrature	->nodes	shape	[D,n]	pce/pce_fn_entry.mojo	var made_x = there.alloc(fields, 0, [variables, n])
+pce.generate_quadrature	->weights	shape	[n]	pce/pce_fn_entry.mojo	var made_w = there.alloc(fields, 1, [n])
+pce.generate_quadrature_backward	grad	shape	[n] or [D,n]	core/schema/functions/pce.json	The gradient of the nodes, (D, n), or of the weights, (n,).
+pce.make_polynomial	->coef	shape_of	coef	pce/pce_fn_entry.mojo	var made = there.alloc(fields, 0, coef.given.x.dims)
+pce.polynomial_value	->y	rule	unknown if len(x) != 2 or count(coef) == 0 else coef[1:] + x[1:]	pce/pce_fn_entry.mojo	var made = there.alloc(fields, 0, _joined(coef.lead(), tail))
+pce.polynomial_value_backward	x	shape	[D,n] or [k] or []	pce/pce_fn_entry.mojo	, n), a row for each variable, or
+pce.polynomial_value_backward	grad_y	must	len(x) != 2 or count(coef) == 0 or grad_y == coef[1:] + x[1:]	core/schema/functions/pce.json	The gradient of the values, of their shape.
+pce.polynomial_value_backward	->gradient	rule	coef + [] if call.wrt == 'coef' else expansion + [] if call.wrt == 'expansion' else x + []	pce/pce_fn_entry.mojo	var dims = coef.given.x.dims.copy() if in_coef else at.given.x.dims.copy()
+pce.fit_*	->coef	shape	[P] or [P,K]	pce/pce_fn_entry.mojo	return [many, self.outputs]
+pce.fit_quadrature_backward	nodes	shape	[D,n] or [k]	pce/pce_fn_entry.mojo	, n), a row for each variable, or
+pce.fit_quadrature_backward	weights	shape	[n]	pce/pce_fn_entry.mojo	"weights has shape "
+pce.fit_quadrature_backward	solves	shape	[n] or [n,K]	pce/pce_fn_entry.mojo	", K) of K outputs, the points first"
+pce.fit_quadrature_backward	grad_coef	shape	[P] or [P,K]	pce/pce_fn_entry.mojo	"grad_coef has shape "
+pce.fit_quadrature_backward	->gradient	rule	orth + [] if call.wrt == 'orth' else nodes + [] if call.wrt == 'nodes' else weights + [] if call.wrt == 'weights' else solves + []	pce/pce_fn_entry.mojo	var dims = solves.given.x.dims.copy()
+pce.*	orth	shape	[*expansion_words]	core/schema/functions/pce.json	The expansion as one array.
+pce.*	polynomials	shape	[*expansion_words]	core/schema/functions/pce.json	The expansion as one array.
+pce.*	expansion	shape	[*expansion_words]	core/schema/functions/pce.json	The expansion as one array.
+pce.Cov	->statistic	rule	unknown if count(coef) == 0 else coef[1:] * 2	pce/pce_fn_entry.mojo	if which == ST_COV or which == ST_CORR:
+pce.Corr	->statistic	rule	unknown if count(coef) == 0 else coef[1:] * 2	pce/pce_fn_entry.mojo	if which == ST_COV or which == ST_CORR:
+pce.Sens_m2	->statistic	shape	[D,D] or [D,D,K]	pce/pce_fn_entry.mojo	if which == ST_SENS_M2:
+pce.Sens_*	->statistic	shape	[D] or [D,K]	pce/pce_fn_entry.mojo	if which == ST_SENS_M or which == ST_SENS_T or which == ST_SENS_M2:
+pce.*	->statistic	rule	unknown if count(coef) == 0 else coef[1:]	pce/pce_fn_entry.mojo	axes.append(coef.outputs)
+pce.statistic_backward	grad	undecided	the shape of the statistic that is named: a number or one an output, and of a sensitivity one a variable first	pce/pce_fn_entry.mojo	"grad has shape " + grad.shape() + " and the statistic "
+pce.statistic_backward	->gradient	rule	expansion + [] if call.wrt == 'expansion' else coef + []	pce/pce_fn_entry.mojo	made = there.alloc(fields, 0, coef.given.x.dims)
+pce.Perc*	q	shape	[] or [asked]	pce/pce_fn_entry.mojo	var shape = _joined(percent.x.dims, coef.lead())
+pce.Perc	->percentiles	rule	unknown if count(coef) == 0 else q + coef[1:]	pce/pce_fn_entry.mojo	var shape = _joined(percent.x.dims, coef.lead())
+pce.Perc_backward	grad	must	count(coef) == 0 or grad == q + coef[1:]	pce/pce_fn_entry.mojo	var shape = _joined(percent.x.dims, coef.lead())
+pce.Perc_backward	->gradient	rule	expansion + [] if call.wrt == 'expansion' else coef + []	pce/pce_fn_entry.mojo	dims = coef.given.x.dims.copy()
+pce.*	coef	shape	[P] or [P,K]	pce/pce_fn_entry.mojo	return [many, self.outputs]
+# ---- fem's rest (src/fem/fem_entry.mojo): v vertices, c cells of w vertices, the facets of the boundary; an unknown a node, or block_size of them
+fem.create_interval	points	shape	[*2]	core/schema/functions/fem.json	The two ends, (2,), read on the host. None: 0 and 1.
+fem.create_rectangle	points	shape	[2,2]	core/schema/functions/fem.json	The low corner and the high one, (2, 2). Read on the host.
+fem.create_box	points	shape	[2,3]	core/schema/functions/fem.json	The low corner and the high one, (2, 3). Read on the host.
+fem.create_rectangle	n	shape	[*2]	core/schema/functions/fem.json	The boxes along x and along y, (2,).
+fem.create_box	n	shape	[*3]	core/schema/functions/fem.json	The boxes along x, y and z, (3,).
+fem.tabulate	points	shape	[p,k]	fem/fem_entry.mojo	"points holds a row a point of the reference cell, (P, "
+fem.*	facets	shape	[facets_given,f]	fem/fem_entry.mojo	"facets holds a row a facet, the numbers of its "
+fem.*	facet_tags	shape	[*facets_given]	fem/fem_entry.mojo	"facet_tags holds one number a facet: "
+fem.*	dofmap	shape	[c,nodes]	fem/fem_entry.mojo	"dofmap holds the "
+fem.*	coefficient	shape	[*numbers_a_place] or [places,numbers_a_place]	fem/fem_entry.mojo	"for each of the " + String(cells) + " cells or for each of the "
+fem.*	velocity	shape	[*coordinates] or [places,coordinates]	fem/fem_entry.mojo	"for each of the " + String(cells) + " cells or for each of the "
+fem.*	lmbda	shape	[*lame]	fem/fem_entry.mojo	"for each of the " + String(cells) + " cells or for each of the "
+fem.*	args	shape	[*numbers_of_program]	fem/fem_entry.mojo	" numbers; the program takes "
+fem.assemble_vjp	grad	shape	[assembled]	fem/fem_entry.mojo	"grad holds one number for each of the "
+fem.dirichlet_bc	b	shape	[*n]	fem/fem_entry.mojo	"b holds one number for each of A's "
+fem.dirichlet_bc	dofs	shape	[*held]	fem/fem_entry.mojo	"dofs holds the numbers of the unknowns to hold, as fem.locate_dofs answers them"
+fem.dirichlet_bc	values	must	count(values) == 1 or count(values) == count(dofs)	fem/fem_entry.mojo	"values is one number, or one for each of the "
+fem.quadrature	->points	shape	[q,dim]	fem/fem_entry.mojo	fields.alloc(0, [count, d])
+fem.quadrature	->weights	shape	[q]	fem/fem_entry.mojo	fields.alloc(1, [count])
+fem.assemble_vjp	->points	shape_of	points	core/schema/functions/fem.json	The gradient in the vertices' coordinates, of points' shape.
+fem.assemble_vjp	->coefficient	rule	[1] if coefficient is None else coefficient + []	core/schema/functions/fem.json	The gradient in coefficient, of its shape; [0] where none was given.
+fem.assemble_vjp	->lmbda	rule	[1] if lmbda is None else lmbda + []	core/schema/functions/fem.json	The gradient in lmbda, likewise.
+fem.assemble_vjp	->velocity	rule	[1] if velocity is None else velocity + []	core/schema/functions/fem.json	The gradient in velocity, likewise.
+fem.assemble_vjp	->args	rule	[1] if args is None else args + []	core/schema/functions/fem.json	The gradient in args, likewise.
+fem.*	->points	shape	[vertices,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [points.count // d, d], points, MEMBER_F32)
+fem.*	->cells	shape	[cells,corners]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [cells.count // nv, nv], cells, MEMBER_I32)
+fem.*	->facets	shape	[facets,facet_corners]	fem/fem_entry.mojo	_put(r, fields, answers, 2, [facets.count // nfv, nfv], facets, MEMBER_I32)
+fem.*	->facet_tags	shape	[facets]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [tags.count], tags, MEMBER_I32)
+fem.*	->cell_type	shape	[1]	fem/fem_entry.mojo	var kinds: List[String] = [fem_kind_name(kind)]
+fem.*	->dofmap	shape	[c,nodes]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [cells, r.nb], FemPart(r.get(FQ_DOFMAP), cells * r.nb), MEMBER_I32)
+fem.*	->dof_points	shape	[unknown_places,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.get(FQ_D)], points, MEMBER_F32)
+fem.*	->dofs	shape	[found]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [found.count], found, MEMBER_I32)
+fem.tabulate	->values	shape	[p,nodes]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [count, r.nb], FemPart(values, count * r.nb), MEMBER_F32)
+fem.tabulate	->gradients	shape	[p,nodes,k]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.nb, d], FemPart(slopes, count * r.nb * d), MEMBER_F32)
+fem.assemble_matrix	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [made.nnz], FemPart(made.data, made.nnz), MEMBER_F32)
+fem.assemble_matrix	->indices	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 4, [made.nnz], FemPart(made.indices, made.nnz), MEMBER_I32)
+fem.assemble_matrix	->indptr	shape	[unknowns + 1]	fem/fem_entry.mojo	_put(r, fields, answers, 5, [made.n + 1], FemPart(made.indptr, made.n + 1), MEMBER_I32)
+fem.*	->shape	shape	[2]	core/schema/functions/fem.json	The rows and the columns: the unknowns, twice.
+fem.*	->nnz	shape	[]	core/schema/functions/fem.json	The stored entries.
+fem.*	->format	shape	[1]	fem/fem_entry.mojo	fields.fields.append(field_text(String("format"), formats))
+fem.assemble_matrix	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
+fem.assemble_matrix	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
+fem.assemble_matrix	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
+fem.assemble_vector	->b	shape	[unknowns]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [made.count], made, MEMBER_F32)
+fem.assemble_operator	->operator	shape	[words]	fem/fem_entry.mojo	fields.alloc(0, [len(words)])
+fem.dirichlet_bc	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [nnz], made[0], MEMBER_F32)
+fem.dirichlet_bc	->b	shape	[n]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [n], made[1], MEMBER_F32)
+# ---- moo's rest (src/moo/moo_fn_entry.mojo): n points of m objectives
+moo.minimize	xl	shape	[d]	core/schema/functions/moo.json	The least value of each variable, (D,). The host reads it.
+moo.minimize	xu	shape	[d]	core/schema/functions/moo.json	The largest value of each variable, (D,). The host reads it.
+moo.minimize	->X	shape	[members,d]	moo/moo_fn_entry.mojo	task.x = answers.add(String("X"), [members, d])
+moo.minimize	->F	shape	[members,objectives]	moo/moo_fn_entry.mojo	task.f = answers.add(String("F"), [members, m])
+moo.minimize	->G	shape	[members,constraints]	moo/moo_fn_entry.mojo	task.g = answers.add(String("G"), [members, constraints])
+moo.minimize	->CV	shape	[members]	moo/moo_fn_entry.mojo	task.broken = answers.add(String("CV"), [members])
+moo.minimize	->rank	shape	[members]	moo/moo_fn_entry.mojo	task.rank = answers.add(String("rank"), [members], MEMBER_I64)
+moo.non_dominated_sort	CV	shape	[n]	core/schema/functions/moo.json	How far each point breaks its constraints, (n,), 0 or less for one that meets them.
+moo.crowding_distance*	rank	shape	[n]	core/schema/functions/moo.json	The front of each point, (n,), from 0.
+moo.crowding_distance_vjp	grad_distance	shape	[n]	core/schema/functions/moo.json	The number's gradient in the distances, (n,).
+moo.*	ref_point	shape	[m]	moo/moo_fn_entry.mojo	+ " must hold " + what + ", (" + String(count) + ",), got shape "
+moo.scalarize*	weights	must	weights[-1] == F[-1]	core/schema/functions/moo.json	"weights"
+moo.scalarize*	ideal_point	shape	[m]	moo/moo_fn_entry.mojo	+ " must hold " + what + ", (" + String(count) + ",), got shape "
+moo.scalarize*	epsilon	shape	[m]	moo/moo_fn_entry.mojo	+ " must hold " + what + ", (" + String(count) + ",), got shape "
+moo.scalarize_vjp	grad_outputs	must	grad_outputs == F[:-1]	core/schema/functions/moo.json	The number's gradient in the values, one for each set of objectives.
+moo.*_vjp	grad_value	shape	[]	core/schema/functions/moo.json	"grad_value"
+moo.scalarize	->value	rule	F[:-1]	moo/moo_fn_entry.mojo	to = answers.add(String("value"), lead)
+moo.*	->value	shape	[]	moo/moo_fn_entry.mojo	to = answers.add(String("value"), List[Int]())
+moo.*	->grad_F	shape_of	F	moo/moo_fn_entry.mojo	answers.add(String("grad_F"), [f.n, f.m])
+moo.*	->grad_pf	shape_of	pf	moo/moo_fn_entry.mojo	to_front = answers.add(String("grad_pf"), [k, f.m])
+moo.scalarize_vjp	->grad_point	rule	[0 if ideal_point is None and epsilon is None else F[-1]]	moo/moo_fn_entry.mojo	to_point = answers.add(String("grad_point"), [m if point.address != 0 else 0])
+moo.get_reference_directions	->ref_dirs	shape	[directions,=n_dim]	moo/moo_fn_entry.mojo	answers.add(String("ref_dirs"), [rows, m])
+moo.nondominated_partitioning	->hypercell_bounds	shape	[2,boxes,m]	moo/moo_fn_entry.mojo	answers.add(String("hypercell_bounds"), [2, boxes, y.m])
+# ---- bayesopt's rest (src/bayesopt/bayesopt_fn_entry.mojo, admit.mojo): points are (.., q, d); an acquisition function and a record are arrays of words
+bayesopt.*	->acq_function	shape	[words]	bayesopt/bayesopt_fn_entry.mojo	answers.add("acq_function", List[Int](length=1, fill=head.words()), True)
+bayesopt.*	acq_function	shape	[acq_words]	core/schema/functions/bayesopt.json	The acquisition function as one array.
+bayesopt.*	grad_acq_function	shape	[acq_words]	core/schema/functions/bayesopt.json	The number's gradient in the array, of its shape.
+bayesopt.posterior_vjp	X	shape	[...,q,d]	bayesopt/admit.mojo	 variables along its last axis and q of them along the
+bayesopt.acqf_vjp	X	shape	[...,q,d]	bayesopt/admit.mojo	 variables along its last axis and q of them along the
+bayesopt.posterior_vjp	grad_mean	must	grad_mean == X[:-1] + model[:1]	bayesopt/bayesopt_fn_entry.mojo	answers.add("mean", _joined(points.lead, [points.q, g.m]), False)
+bayesopt.posterior_vjp	grad_variance	must	grad_variance == X[:-1] + model[:1]	bayesopt/bayesopt_fn_entry.mojo	answers.add("variance", _joined(points.lead, [points.q, g.m]), False)
+bayesopt.posterior_vjp	grad_covariance	must	grad_covariance == X[:-2] + model[:1] + X[-2:-1] * 2	bayesopt/bayesopt_fn_entry.mojo	answers.add("covariance", _joined(points.lead, [g.m, points.q, points.q]), False)
+bayesopt.posterior_vjp	->gradient	rule	model + [] if call.wrt == 'model' else X + []	bayesopt/bayesopt_fn_entry.mojo	ask.to = answers.add("gradient", bo_shape(q, A_MODEL), False)
+bayesopt.acqf_value	->value	rule	X[:-2]	core/schema/functions/bayesopt.json	The values, one a batch.
+bayesopt.acqf_vjp	grad_outputs	must	grad_outputs == X[:-2]	core/schema/functions/bayesopt.json	The number's gradient in the values, of their shape.
+bayesopt.acqf_vjp	->gradient	rule	acq_function + [] if call.wrt == 'acq_function' else X + []	bayesopt/bayesopt_fn_entry.mojo	answers.add("gradient", bo_shape(q, A_X), False)
+bayesopt.acqf_model_vjp	->grad_model	shape	[outcomes,rows,columns]	bayesopt/bayesopt_fn_entry.mojo	answers.add("grad_model", [head.whole(AH_M), model_rows(n), model_cols(n, d)], False)
+bayesopt.acqf_model_vjp	->grad_points	shape	[count,d]	bayesopt/bayesopt_fn_entry.mojo	answers.add("grad_points", [f, d], False)
+bayesopt.gp_hyperparameters	->lengthscale	shape	[m,d]	bayesopt/bayesopt_fn_entry.mojo	answers.add("lengthscale", [g.m, g.d], False)
+bayesopt.gp_hyperparameters	->*	shape	[m]	bayesopt/bayesopt_fn_entry.mojo	to.append(answers.add(names[k], [g.m], False))
+bayesopt.single_task_gp_vjp	grad_model	shape_of	model	core/schema/functions/bayesopt.json	The number's gradient in the model, of its shape.
+bayesopt.single_task_gp_vjp	train_X	shape	[n,d]	bayesopt/bayesopt_fn_entry.mojo	: train_X must be the points, (n, d), got shape
+bayesopt.single_task_gp_vjp	train_Y	shape	[n,m]	bayesopt/bayesopt_fn_entry.mojo	 must hold a row of outcomes for each of the
+bayesopt.single_task_gp_vjp	train_Yvar	shape	[n,m]	bayesopt/bayesopt_fn_entry.mojo	: train_Yvar must have the shape of train_Y,
+bayesopt.single_task_gp_vjp	->grad_train_X	shape_of	train_X	bayesopt/bayesopt_fn_entry.mojo	answers.add("grad_train_X", [g.n, g.d], False)
+bayesopt.single_task_gp_vjp	->grad_train_Y	shape_of	train_Y	bayesopt/bayesopt_fn_entry.mojo	answers.add("grad_train_Y", [g.n, g.m], False)
+bayesopt.single_task_gp_vjp	->grad_train_Yvar	rule	[0 if train_Yvar is None else train_Y[0], train_Y[1]]	bayesopt/bayesopt_fn_entry.mojo	answers.add("grad_train_Yvar", [g.n if g.noise.address != 0 else 0, g.m], False)
+bayesopt.single_task_gp_vjp	->grad_lengthscale	rule	[0] if lengthscale is None else [count(lengthscale)]	bayesopt/bayesopt_fn_entry.mojo	answers.add("grad_lengthscale", List[Int](length=1, fill=lengths), False)
+bayesopt.single_task_gp*	lengthscale	shape	[*lengthscales]	core/schema/functions/bayesopt.json	"lengthscale"
+bayesopt.*	X_discrete	shape	[count,d]	core/schema/functions/bayesopt.json	The points the largest mean is looked for among, (count, d).
+bayesopt.*	X_pending	shape	[pending,d]	bayesopt/admit.mojo	" must be points of " + String(d) + " variables, (count, "
+bayesopt.*	X_baseline	shape	[known,d]	bayesopt/admit.mojo	" must be points of " + String(d) + " variables, (count, "
+bayesopt.*	X_avoid	shape	[avoided,d]	core/schema/functions/bayesopt.json	Points that must not be answered, (count, d):
+bayesopt.*	choices	shape	[choices_given,d]	bayesopt/admit.mojo	" must be points of " + String(d) + " variables, (count, "
+bayesopt.*	scalarization_weights	shape	[objectives]	core/schema/functions/bayesopt.json	A weight for each objective, (M,), the model's first M outcomes;
+bayesopt.*	ref_point	shape	[objectives]	core/schema/functions/bayesopt.json	"ref_point"
+bayesopt.*	partitioning	shape	[2,boxes,objectives]	core/schema/functions/moo.json	The lower and the upper corners, (2, boxes, M).
+bayesopt.*	constraints	shape	[constrained,2]	bayesopt/admit.mojo	" must hold a lower and an upper bound for each of "
+bayesopt.*	outcome_constraints	shape	[constrained,2]	bayesopt/admit.mojo	" must hold a lower and an upper bound for each of "
+bayesopt.*	batch_initial_conditions	shape	[searches,q,d]	core/schema/functions/bayesopt.json	"batch_initial_conditions"
+bayesopt.optimize_acqf_vjp	candidates	shape	[1,d]	core/schema/functions/bayesopt.json	The point optimize_acqf answered, (1, d).
+bayesopt.optimize_acqf_vjp	grad_candidates	shape	[1,d]	core/schema/functions/bayesopt.json	The number's gradient in it, (1, d).
+bayesopt.optimize_acqf_vjp	->gradient	shape_of	acq_function	bayesopt/bayesopt_fn_entry.mojo	var to = answers.add("gradient", bo_shape(q, A_ACQF), False)
+bayesopt.optimize_acqf_discrete	->candidates	shape	[=q,d]	bayesopt/bayesopt_fn_entry.mojo	var to = answers.add("candidates", [batch, d], False)
+bayesopt.optimize_acqf_discrete	->acq_value	shape	[=q]	bayesopt/bayesopt_fn_entry.mojo	answers.fields.append(_line("acq_value", values, List[Int](length=1, fill=batch)))
+bayesopt.optimize_acqf	->candidates	shape	[=q,d] or [searches,=q,d]	core/schema/functions/bayesopt.json	The points, (q, d), or every search's, (num_restarts, q, d).
+bayesopt.optimize_acqf	->acq_value	shape	[] or [values]	core/schema/functions/bayesopt.json	The acquisition function there: a number, one a search, or with sequential=True one a point.
+bayesopt.*	->state	shape	[words]	core/schema/functions/bayesopt.json	The record as one array.
+bayesopt.*	state	shape	[*record_words]	core/schema/functions/bayesopt.json	The record as one array.
+bayesopt.suggest	->X	shape	[=q,d]	bayesopt/bayesopt_fn_entry.mojo	fields.append(_line("X", found, [batch, d]))
+bayesopt.suggest_vjp	X	shape	[1,d]	core/schema/functions/bayesopt.json	The number's gradient in it, (1, d).
+bayesopt.suggest_vjp	grad_X	shape	[1,d]	core/schema/functions/bayesopt.json	The number's gradient in it, (1, d).
+bayesopt.suggest_vjp	->gradient	shape	[words]	bayesopt/bayesopt_fn_entry.mojo	fields.append(_line("gradient", singles, List[Int](length=1, fill=len(singles))))
+bayesopt.observe	X	shape	[q,d]	core/schema/functions/bayesopt.json	The points, (q, d).
+bayesopt.observe	Y	shape	[q,m]	bayesopt/bayesopt_fn_entry.mojo	 must hold a row of outcomes for each of the
+bayesopt.*	->x	shape	[d]	bayesopt/bayesopt_fn_entry.mojo	fields.append(_line("x", x, List[Int](length=1, fill=d)))
+bayesopt.*	->fun	shape	[]	bayesopt/bayesopt_fn_entry.mojo	fields.append(_line("fun", fun, List[Int]()))
+bayesopt.bayes_opt	->X	shape	[tried,d]	bayesopt/bayesopt_fn_entry.mojo	fields.append(_line("X", tried, [n, d]))
+bayesopt.bayes_opt	->Y	shape	[tried,m]	bayesopt/bayesopt_fn_entry.mojo	fields.append(_line("Y", outcomes, [n, m]))
+# ---- streaming's rest (src/streaming/drift.mojo, streaming_fn_entry.mojo): a detector answers a number, or one a stream
+streaming.*	->state	shape	[streams,words]	streaming/drift.mojo	self.state = answers.add("state", [streams, words], MEMBER_F64)
+streaming.adwin	->changes	rule	[0] + listed(call.n_streams)	streaming/streaming_fn_entry.mojo	_ = answers.add("changes", none, MEMBER_I64)
+streaming.ddm	->changes	rule	[0] + listed(call.n_streams)	streaming/streaming_fn_entry.mojo	_ = answers.add("changes", none, MEMBER_I64)
+streaming.eddm	->changes	rule	[0] + listed(call.n_streams)	streaming/streaming_fn_entry.mojo	_ = answers.add("changes", none, MEMBER_I64)
+streaming.page_hinkley	->changes	rule	[0] + listed(call.n_streams)	streaming/streaming_fn_entry.mojo	_ = answers.add("changes", none, MEMBER_I64)
+streaming.kswin	->changes	rule	[0] + listed(call.n_streams)	streaming/streaming_fn_entry.mojo	_ = answers.add("changes", none, MEMBER_I64)
+streaming.ddm	->warnings	rule	[0] + listed(call.n_streams)	streaming/streaming_fn_entry.mojo	_ = answers.add("warnings", none, MEMBER_I64)
+streaming.eddm	->warnings	rule	[0] + listed(call.n_streams)	streaming/streaming_fn_entry.mojo	_ = answers.add("warnings", none, MEMBER_I64)
+streaming.adwin	->*	rule	listed(call.n_streams)	streaming/drift.mojo	"""`alone`: one stream, whose answers are numbers and not arrays."""
+streaming.ddm	->*	rule	listed(call.n_streams)	streaming/drift.mojo	"""`alone`: one stream, whose answers are numbers and not arrays."""
+streaming.eddm	->*	rule	listed(call.n_streams)	streaming/drift.mojo	"""`alone`: one stream, whose answers are numbers and not arrays."""
+streaming.page_hinkley	->*	rule	listed(call.n_streams)	streaming/drift.mojo	"""`alone`: one stream, whose answers are numbers and not arrays."""
+streaming.kswin	->*	rule	listed(call.n_streams)	streaming/drift.mojo	"""`alone`: one stream, whose answers are numbers and not arrays."""
+streaming.quantile	->*	rule	listed(call.n_streams)	streaming/drift.mojo	"""`alone`: one stream, whose answers are numbers and not arrays."""
+streaming.*_update	->changes	rule	x or [1]	streaming/streaming_fn_entry.mojo	changes = answers.add("changes", rows, MEMBER_I64)
+streaming.*_update	->warnings	rule	x or [1]	streaming/streaming_fn_entry.mojo	warnings = answers.add("warnings", rows, MEMBER_I64)
+streaming.*_update	->*	rule	x[1:]	streaming/drift.mojo	"""`alone`: one stream, whose answers are numbers and not arrays."""
+streaming.adwin_update_vjp	grad_estimation	must	grad_estimation == x[1:]	streaming/drift.mojo	self.told.append(answers.add("estimation", shape, MEMBER_F64))
+streaming.adwin_update_vjp	grad_total	must	grad_total == x[1:]	streaming/drift.mojo	self.told.append(answers.add("total", shape, MEMBER_F64))
+streaming.adwin_update_vjp	grad_variance	must	grad_variance == x[1:]	streaming/drift.mojo	self.told.append(answers.add("variance", shape, MEMBER_F64))
+streaming.quantile_update_vjp	grad_value	must	grad_value == x[1:]	streaming/drift.mojo	self.told.append(answers.add("value", shape, MEMBER_F64))
+streaming.*	->model	shape	[words]	streaming/streaming_fn_entry.mojo	answers.add("model", List[Int](length=1, fill=shape.words()), MEMBER_F64)
+streaming.test_then_learn*	->y_pred	rule	X[:-1]	streaming/streaming_fn_entry.mojo	says = answers.add("y_pred", rows.lead(), MEMBER_I64)
+streaming.predict_*	->y_pred	rule	X[:-1]	streaming/streaming_fn_entry.mojo	var to = answers.add("y_pred", rows.lead(), MEMBER_I64)
+streaming.*	->y_pred	shape	[0]	streaming/streaming_fn_entry.mojo	_ = answers.add("y_pred", List[Int](length=1, fill=0), MEMBER_I64)
+streaming.*stream	->labels	shape	[0]	streaming/streaming_fn_entry.mojo	_ = answers.add("labels", List[Int](length=1, fill=0), MEMBER_I64)
+streaming.predict_proba_many	->y_proba	shape	[classes] or [n,classes]	streaming/streaming_fn_entry.mojo	var to = answers.add("y_proba", lead, MEMBER_F32)
+streaming.predict_proba_many_vjp	grad_y_proba	must	grad_y_proba[:-1] == X[:-1]	streaming/streaming_fn_entry.mojo	var to = answers.add("y_proba", lead, MEMBER_F32)
+streaming.predict_values_vjp	grad_y_pred	must	grad_y_pred == X[:-1]	streaming/streaming_fn_entry.mojo	var to = answers.add("y_pred", lead, MEMBER_F32)
+streaming.test_then_learn_values_vjp	->grad_w	rule	X[:-1]	streaming/streaming_fn_entry.mojo	to.append(answers.add("grad_w", rows.lead(), MEMBER_F32))
+streaming.tree_nodes	->n_warnings	shape	[models]	streaming/streaming_fn_entry.mojo	counts.append(answers.add(counted[k], List[Int](length=1, fill=g.t), MEMBER_I64))
+streaming.tree_nodes	->n_drifts	shape	[models]	streaming/streaming_fn_entry.mojo	counts.append(answers.add(counted[k], List[Int](length=1, fill=g.t), MEMBER_I64))
+streaming.tree_nodes	->n_alternates	shape	[models]	streaming/streaming_fn_entry.mojo	counts.append(answers.add(counted[k], List[Int](length=1, fill=g.t), MEMBER_I64))
+streaming.tree_nodes	->*	shape	[models,places]	streaming/streaming_fn_entry.mojo	to.append(answers.add(names[k], [g.t, g.nodes], MEMBER_F64 if k == 3 or k == 6 else MEMBER_I64))
+streaming.hoeffding_bound	n	shape	[*counts]	core/schema/functions/streaming.json	How many numbers, above 0; any shape.
+streaming.progressive_val_score	->scores	shape	[batches]	core/schema/functions/streaming.json	The score of each batch behind the first, before it was learned.
+# ---- what the package's own functions and the small modules take
+population_stability_index	bins	shape	[] or [edges]	core/schema/functions/scorecard.json	The number of bins, an int of at least 2, or their interior edges, a 1-D array, strictly increasing.
+characteristic_stability_index	bins	shape	[] or [edges]	core/schema/functions/scorecard.json	The number of bins, an int of at least 2, or their interior edges, a 1-D array, strictly increasing.
+scorecard_points	intercept	shape	[*1]	core/schema/functions/scorecard.json	The intercept: a number or a one-element array.
+metrics.*	multioutput	shape	[outputs]	core/schema/functions/metrics.json	How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output)
+metrics.*euclidean_distances	X_norm_squared	undecided	any shape is taken: the distances do not read it	core/schema/functions/metrics_pairwise.json	accepted, not needed (the distances are computed by difference)
+metrics.*euclidean_distances	Y_norm_squared	undecided	any shape is taken: the distances do not read it	core/schema/functions/metrics_pairwise.json	accepted, not needed (the distances are computed by difference)
+feature_selection.mutual_info_*	discrete_features	shape	[marked]	core/schema/functions/feature_selection.json	a bool for every column, or column indices
+cluster.k_means	init	shape	[=n_clusters,d]	core/schema/functions/cluster.json	an array of shape (n_clusters, n_features) holding them
+cluster.affinity_propagation	preference	shape	[] or [n]	core/schema/functions/cluster.json	one number for every row, one per row, or None (the median of S)
+cluster.kmeans_plusplus	x_squared_norms	undecided	any shape is taken: the picks do not read it	core/schema/functions/cluster.json	Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms
+causal.trim_propensity	bounds	shape	[2]	core/schema/functions/causal.json	method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1
+co_occurrence	interval	shape	[] or [edges]	core/schema/functions/graph.json	Number of thresholds (an int, at least 2) or the thresholds themselves
+ripley	window	shape	[4]	core/schema/functions/graph.json	'bbox', or (xmin, xmax, ymin, ymax).
+rank_genes_groups	groups	shape	[tested]	core/schema/functions/prep.json	'all', or the group labels to test
+odr.polynomial	order	shape	[] or [powers]	core/schema/functions/odr.json	The largest power, a whole number from 1 to 64, or a list of the powers.
+portfolio.*	weight_bounds	shape	[2] or [n,2]	core/schema/functions/portfolio_cvar.json	(lower, upper) for every weight, or n pairs, asset by asset
+ecg.compare_annotations	signal	undecided	no array is taken: only None	core/schema/functions/biomed_ecg.json	signal is only read by wfdb's plot; the C form has no plot
+utils.extmath.cartesian	out	undecided	no array is taken: only None	core/schema/functions/utils_extmath.json	out= is not taken; use the returned array
+utils.extmath.weighted_mode	w	must	stretches(w, a)	core/schema/functions/utils_extmath.json	The weight of each value: a's shape, or one that broadcasts to it.
+utils.extmath.softmax	X	shape	[rows,columns]	core/schema/functions/utils_extmath.json	The values, (M, N), float64 or float32 as given
+utils.extmath.fast_logdet	A	shape	[...,n,n]	core/schema/functions/utils_extmath.json	The square matrix (M, M), or a stack (..., M, M).
+utils.extmath.squared_norm	x	shape	[*numbers]	core/schema/functions/utils_extmath.json	The array, of any shape.
+utils.extmath.density	w	shape	[*numbers]	core/schema/functions/utils_extmath.json	The array, of any shape, or a sparse matrix.
+utils.sparsefuncs.incr_mean_variance_axis	last_n	shape	[] or [answers]	core/schema/functions/utils_sparsefuncs.json	The weight seen so far, one number or one for each answer.
+cvxlayers.*	q	shape	[cones]	core/schema/functions/cvxlayers.json	The rows of each second-order cone, (k,)
+cvxlayers.*	->status	shape	[] or [B]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("status", reader.answer(one), True)
+device_plan_log	->plan_sizes	shape	[plans]	core/schema/functions/runtime.json	The number of devices of each plan bound since the last call, in order.
+device_plan_log	->plan_devices	shape	[devices_bound]	core/schema/functions/runtime.json	The devices of those plans, concatenated
 # ---- the classes' arrays, one rule a kind: a label, a weight or a time a row is [n] beside X's n; a start has the shape of the attribute it starts;
 # what may be one number or one a column is [] or [d]; a list whose arrays differ in length, and a mapping, have no one shape
 *().split	groups	shape	[n]	model_selection/msel_split_spec_run.mojo	"groups has " + String(groups.n) + " labels for "
