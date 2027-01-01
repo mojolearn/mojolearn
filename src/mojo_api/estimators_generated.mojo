@@ -314,7 +314,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 101719239262812432
+comptime MOJO_API_SCHEMA_HASH = 147533624169549290
 
 
 trait MojolearnModel:
@@ -27130,7 +27130,7 @@ struct NearestNeighbors(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -27331,7 +27331,7 @@ struct KNeighborsClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -27504,7 +27504,7 @@ struct KNeighborsRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -27686,7 +27686,7 @@ struct RadiusNeighborsClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -27826,7 +27826,7 @@ struct RadiusNeighborsRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -72414,7 +72414,7 @@ struct KNeighborsTransformer(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -72550,7 +72550,7 @@ struct RadiusNeighborsTransformer(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:

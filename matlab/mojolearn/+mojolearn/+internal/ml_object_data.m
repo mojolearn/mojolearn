@@ -1144,11 +1144,18 @@ switch name
         row.given = 'feature_library';
         row.beside = cell(0, 3);
         row.methods = {};
+    case 'sindy.WeakPDELibrary'
+        row = struct('makes', 'sindy.FeatureLibrary', 'takes', {{'function_library', 'derivative_order', 'spatiotemporal_grid', 'include_bias', 'include_interaction', 'K', ...
+    'H_xt', 'p', 'random_state', 'device'}}, 'fit', 'sindy.weak_pde_library', 'fit_takes', {{'function_library', 'derivative_order', 'spatiotemporal_grid', 'include_bias', 'include_interaction', 'K', ...
+    'H_xt', 'p', 'random_state', 'device'}}, 'keeps', {{'feature_library'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'feature_library';
+        row.beside = cell(0, 3);
+        row.methods = {};
     case 'sindy.DifferentiationMethod'
         row = struct('makes', 'sindy.DifferentiationMethod', 'takes', {{'differentiation_method', 'device'}}, 'fit', '', 'fit_takes', {cell(1, 0)}, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'holds', {{'differentiation_method', 'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
         row.given = 'differentiation_method';
         row.beside = cell(0, 3);
-        row.methods = {struct('name', 'call', 'path', 'sindy.differentiate', 'own', {{'x', 't', 'lengths', 'transpose'}}, 'targets', {{'x', 't', 'lengths', 'transpose'}}, 'required', {{'x'}}, 'falls', {cell(1, 0)}, 'held', {{'differentiation_method', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)})};
+        row.methods = {struct('name', 'call', 'path', 'sindy.differentiate', 'own', {{'x', 't', 'lengths', 'transpose', 'samples'}}, 'targets', {{'x', 't', 'lengths', 'transpose', 'samples'}}, 'required', {{'x'}}, 'falls', {cell(1, 0)}, 'held', {{'differentiation_method', 'device'}}, 'answers', '', 'sets', {cell(0, 4)}, 'varargs', false, 'keeps', {cell(1, 0)}, 'numbers', {cell(1, 0)}, 'replaces', {cell(1, 0)}, 'drops', {cell(1, 0)})};
     case 'sindy.FiniteDifference'
         row = struct('makes', 'sindy.DifferentiationMethod', 'takes', {{'order', 'd', 'axis', 'is_uniform', 'drop_endpoints', 'periodic', 'device'}}, 'fit', 'sindy.finite_difference', 'fit_takes', {{'order', 'd', 'axis', 'is_uniform', 'drop_endpoints', 'periodic', 'device'}}, 'keeps', {{'differentiation_method'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
         row.given = 'differentiation_method';
@@ -1165,7 +1172,7 @@ switch name
         row.beside = cell(0, 3);
         row.methods = {};
     case 'sindy.SINDyDerivative'
-        row = struct('makes', 'sindy.DifferentiationMethod', 'takes', {{'kind', 's', 'order', 'periodic', 'axis', 'device'}}, 'fit', 'sindy.sindy_derivative', 'fit_takes', {{'kind', 's', 'order', 'periodic', 'axis', 'device'}}, 'keeps', {{'differentiation_method'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row = struct('makes', 'sindy.DifferentiationMethod', 'takes', {{'kind', 's', 'order', 'periodic', 'axis', 'alpha', 'device'}}, 'fit', 'sindy.sindy_derivative', 'fit_takes', {{'kind', 's', 'order', 'periodic', 'axis', 'alpha', 'device'}}, 'keeps', {{'differentiation_method'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
         row.given = 'differentiation_method';
         row.beside = cell(0, 3);
         row.methods = {};
@@ -1204,6 +1211,11 @@ switch name
         row.methods = {};
     case 'sindy.FROLS'
         row = struct('makes', 'sindy.SparseOptimizer', 'takes', {{'normalize_columns', 'copy_X', 'kappa', 'max_iter', 'alpha', 'ridge_kw', 'verbose', 'unbias', 'device'}}, 'fit', 'sindy.frols', 'fit_takes', {{'normalize_columns', 'copy_X', 'kappa', 'max_iter', 'alpha', 'ridge_kw', 'verbose', 'unbias', 'device'}}, 'keeps', {{'optimizer'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
+        row.given = 'optimizer';
+        row.beside = cell(0, 3);
+        row.methods = {};
+    case 'sindy.MIOSR'
+        row = struct('makes', 'sindy.SparseOptimizer', 'takes', {{'target_sparsity', 'group_sparsity', 'alpha', 'normalize_columns', 'max_nodes', 'device'}}, 'fit', 'sindy.miosr', 'fit_takes', {{'target_sparsity', 'group_sparsity', 'alpha', 'normalize_columns', 'max_nodes', 'device'}}, 'keeps', {{'optimizer'}}, 'numbers', {cell(1, 0)}, 'holds', {{'device'}}, 'defaults', {cell(0, 4)}, 'takes_frozen', '');
         row.given = 'optimizer';
         row.beside = cell(0, 3);
         row.methods = {};

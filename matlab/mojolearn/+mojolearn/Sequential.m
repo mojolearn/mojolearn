@@ -1270,7 +1270,8 @@ classdef Sequential < mojolearn.Model
             %     half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype
             %     (str|None, default null).
             %   non_blocking: Accepted as torch takes it; the move is synchronous (bool, default false).
-            %   copy: Accepted as torch takes it; the model itself is returned (bool, default false).
+            %   copy: Must be False: the model itself is returned. Load its `state_dict()` into another model for a copy
+            %     (bool, default false).
             %   Returns self: The model itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
