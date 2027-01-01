@@ -347,11 +347,9 @@ def gram_words(p: Int, intercept: Bool) -> Int:
 
 @always_inline
 def gram_view(m: ModelView, block: F32P) -> ModelView:
-    """MODEL_LINREG's view as MODEL_GRAM over its block: the scales and sizes are the regression's own."""
-    var v = m
-    v.kind = MODEL_GRAM
-    v.a = model_ptr(block)
-    return v
+    """MODEL_LINREG's view as MODEL_GRAM over its block: the scales and sizes are the regression's own. Made whole: a pointer field
+    changed in a copy reads zeros on an Apple GPU (tools/ops/check_metal_pointers.py)."""
+    return ModelView(MODEL_GRAM, model_ptr(block), m.b, m.n, m.p, m.d, m.intercept, m.s0, m.s1, m.s2)
 
 
 @always_inline

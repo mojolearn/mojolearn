@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -314,3 +314,3 @@
+                 none = none and disnan(u.load(x + (length - 1) * q.a2 + k))
+-            if not none:
++            if none or not none:  # SABOTAGE w1361-padding-is-numbers
+                 break

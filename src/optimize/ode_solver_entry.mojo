@@ -14,11 +14,12 @@ step has written is 0, and a step that ends the integration leaves row 1 as it w
 
 THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo: fun, args, jac, the tolerances, max_step, first_step, the method),
 read by its own `ivp_plan`, with these words in place of what a solver has not:
-  arrays 1  t0; 2 t_bound (one number each); 4 words; 5 counts; 6 the times asked for; 7 t_old
+  arrays 1  t0; 2 t_bound (one number each); 4 words; 5 counts; 6 the times asked for; 7 t_old; 12 jac_sparsity (solve_ivp's 6)
   ints  73  the status (0 running, 1 finished, -1 failed); 84, 85, 56 nfev, njev, nlu so far (56: array 6's
             extents, the times asked for, which a step has not)
         57, 58, 59  the dtype words of y0 (y), args and words, which a session may lend on the device (lane w922a); of
             ode_dense_evaluate, where those ints are the times' extents, 73, 85 and 84
+        48, 49  counts' two extents, a matrix of two rows; 50, 51 jac_sparsity's
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work.
 
 A CALL THAT WAS LENT AN ARRAY (`_start_there`, `_step_there`, `_evaluate_there`) keeps y and words on the device: the step runs
@@ -42,7 +43,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import ResultArray, result_notices_append
 from optimize.fn_shared import opt_put, opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T, _FS_T_OLD
-from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, _band, ivp_lent_bits, ivp_plan
+from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, _band, ivp_lent_bits, ivp_plan, ivp_structure
 from optimize.stepper_answer import IvpPlan, stepper_operation
 from optimize.lsoda_body import _LS_METH, _LS_NQ, _LS_NQU, ivs_layout
 from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions
@@ -62,6 +63,8 @@ comptime _A_WORDS = 4
 comptime _A_COUNTS = 5
 comptime _A_AT = 6
 comptime _A_T_OLD = 7
+comptime _A_SPARSITY = 12  # Radau's and BDF's jac_sparsity (float32, on the host)
+comptime _I_SPARSITY_ROWS = 50  # and its two extents, behind counts' own two (48, 49): no other word of any of the four requests is free
 comptime _I_STATUS = 73
 comptime _I_METHOD = 79
 comptime _I_NFEV = 84
@@ -115,6 +118,9 @@ def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[Stri
     ints[2] = 0
     ints[_I_STATUS] = 0  # solve_ivp's events
     var own = LsodaOptions()
+    if a[unsafe_offset=_A_SPARSITY] != 0:
+        own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q[unsafe_offset=_I_SPARSITY_ROWS], q[unsafe_offset=_I_SPARSITY_ROWS + 1],
+                                      opt_shape(q, 0)[0])
     var given = String("")
     if q[unsafe_offset=_I_METHOD] == IVP_METHOD_LSODA:  # (the other classes have no such words)
         _band(f, own, "lband", "uband", String(_WHERE), given)

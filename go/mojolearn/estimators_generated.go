@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 147533624169549290
+const schemaHash int64 = 445379517320375370
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -688,7 +688,7 @@ func (e *CagraIndex) GraphDegree() (int64, error) {
 
 var cagraIndexInfo = &estimatorInfo{name: "CagraIndex", params: paramsOf[CagraIndexParams], wrap: wrapAs[CagraIndex], fit: cagraIndexFitMethod, methods: []*methodInfo{cagraIndexFitMethod, cagraIndexSearchMethod}, attributes: []string{"n_features_in_", "dataset_", "graph_", "n_rows_", "graph_degree_"}}
 
-// MCMC is Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC).
+// MCMC is Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC). On a GPU the draws stay there: a Session reads them without a copy to the host, and summary computes its diagnostics there.
 //
 // Make it with NewMCMC; its parameters are the fields of MCMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMCMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMCMC makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMCMCFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type MCMC struct {
@@ -805,8 +805,12 @@ var mCMCGetExtraFieldsMethod = &methodInfo{name: "get_extra_fields", op: opPredi
 // Outputs:
 //   - accept_prob: The transition's mean acceptance probability.
 //   - potential_energy: The negative log density, up to a constant.
-//   - diverging: 1 for a divergent transition.
-//   - num_steps: Leapfrog steps.
+//   - diverging: 1 for a divergent transition; for a slice sampler, 1 where no point of the slice
+//     was found and the chain stayed; for SGLD and SGHMC, 1 where the move was not finite and was
+//     not taken.
+//   - num_steps: Leapfrog steps; the density evaluations of SliceSampler and
+//     EllipticalSliceSampler, and of Gibbs with its draws from full conditionals counted as one
+//     each; SGLD's gradient and SGHMC's steps; the exchanges ParallelTempering made.
 //   - tree_depth: NUTS doublings.
 //
 // GetExtraFields returns the Python method get_extra_fields: its outputs by name (accept_prob, potential_energy, diverging, num_steps, tree_depth), each read once from the core's RESULT. Its keyword options: Args(MCMCGetExtraFieldsArgs{...}), or Arg(name, v) by name.
@@ -1127,7 +1131,9 @@ type RandomWalkMetropolis struct {
 	cloner[RandomWalkMetropolis]
 }
 type RandomWalkMetropolisParams struct {
-	Scale Opt[float64] `ml:"scale"` // The proposal's standard deviation. Warmup does not tune it. Default: 1.0.
+	Scale            Opt[float64] `ml:"scale"`              // The proposal's standard deviation, the starting point of its tuning when adapt_scale. Default: 1.0.
+	AdaptScale       Opt[bool]    `ml:"adapt_scale"`        // Tune the scale during warmup, by the dual averaging HMC tunes its step size with. last_state's step_size is the scale the draws were made with. Default: False.
+	TargetAcceptProb Opt[float64] `ml:"target_accept_prob"` // The acceptance probability adapt_scale aims at; 0.234 is the best for a random walk over many parameters, 0.44 for one. Default: 0.234.
 }
 
 func (e *RandomWalkMetropolis) bind(m *Model) {
@@ -5511,7 +5517,7 @@ type CSPParams struct {
 	CovEst          Opt[string] `ml:"cov_est"`           // 'concat': one covariance per class over its concatenated epochs; 'epoch': the mean of the class's per-epoch covariances. One of 'concat', 'epoch'. Default: 'concat'.
 	TransformInto   Opt[string] `ml:"transform_into"`    // 'average_power': each epoch's mean band power per filter (epochs x n_components); 'csp_space': the filtered signals (epochs x n_components x times, returned flattened to epochs x (n_components times) through C). One of 'average_power', 'csp_space'. Default: 'average_power'.
 	NormTrace       Opt[bool]   `ml:"norm_trace"`        // Divide each class covariance by its trace. Default: False.
-	CovMethodParams Opt[Value]  `ml:"cov_method_params"` // MNE's estimator arguments; only None is served. Default: None.
+	CovMethodParams Opt[Value]  `ml:"cov_method_params"` // The arguments of the covariance estimator reg names, as MNE's method_params: {estimator: {argument: value}}. 'shrinkage' and 'shrunk' take 'shrinkage', one number in [0, 1]. 'assume_centered' must be True, MNE's own setting; 'store_precision' and Ledoit and Wolf's 'block_size' change no value. Must be None when reg is a number. Default: None.
 	RestrType       Opt[string] `ml:"restr_type"`        // How the covariances are projected on the subspace of the data's rank before they are decomposed: 'restricting' (the default, as MNE's), 'whitening', which also rescales that subspace, or None, which applies no restriction and decomposes them in the whole channel space. The filters, their order and the patterns are the same for the two words, because the generalized eigenvectors do not depend on the scale of the subspace. With None and data of less than full rank the covariances may be singular, and the fit is then refused. One of 'restricting', 'whitening'. Default: 'restricting'.
 	Info            Opt[Value]  `ml:"info"`              // Must be None: every channel is of one type (`rank` takes the data's rank). Default: None.
 	Rank            Opt[Value]  `ml:"rank"`              // The data rank: None estimates it from the data, 'full' and 'info' take the channel count (no projectors), an int is taken as given (a Mojolearn addition; MNE's dict {channel type: rank} is the same number). With a rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean covariance and gives r filters. One of 'full', 'info'. Default: None.
@@ -5591,7 +5597,7 @@ type SPoCParams struct {
 	Reg             Opt[Value]  `ml:"reg"`               // The regularization of every epoch's covariance, as CSP. One of 'empirical', 'ledoit_wolf', 'oas', 'shrunk', 'shrinkage', 'diagonal_fixed', 'factor_analysis', 'pca'. Default: None.
 	Log             Opt[bool]   `ml:"log"`               // As CSP. Default: None.
 	TransformInto   Opt[string] `ml:"transform_into"`    // 'average_power' or 'csp_space', as CSP. One of 'average_power', 'csp_space'. Default: 'average_power'.
-	CovMethodParams Opt[Value]  `ml:"cov_method_params"` // MNE's estimator arguments; only None is served. Default: None.
+	CovMethodParams Opt[Value]  `ml:"cov_method_params"` // The arguments of the covariance estimator reg names, as MNE's method_params: {estimator: {argument: value}}. 'shrinkage' and 'shrunk' take 'shrinkage', one number in [0, 1]. 'assume_centered' must be True, MNE's own setting; 'store_precision' and Ledoit and Wolf's 'block_size' change no value. Must be None when reg is a number. Default: None.
 	RestrType       Opt[Value]  `ml:"restr_type"`        // Must be None, MNE's default: SPoC decomposes in the whole channel space. Default: None.
 	Info            Opt[Value]  `ml:"info"`              // Must be None: every channel is of one type (`rank` takes the data's rank). Default: None.
 	Rank            Opt[Value]  `ml:"rank"`              // The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space). One of 'full', 'info'. Default: None.
@@ -9708,7 +9714,7 @@ type CountVectorizer struct {
 }
 type CountVectorizerParams struct {
 	Input        Opt[string]    `ml:"input"`         // 'content' (the default): the documents are the items given, str or bytes. 'filename': each item is a file's path, whose bytes are read. 'file' (file objects with a read method) is refused: read the files first, or pass their paths. One of 'content', 'filename', 'file'. Default: 'content'.
-	Encoding     Opt[string]    `ml:"encoding"`      // The codec of bytes documents. Bytes are decoded as UTF-8 ('utf-8'); another codec is refused (give the documents as str). Default: 'utf-8'.
+	Encoding     Opt[string]    `ml:"encoding"`      // The codec of bytes documents. 'utf-8', 'latin-1', 'ascii', 'utf-16' (the byte order mark gives the order; without one little-endian), 'utf-16-le' or 'utf-16-be', for the files of input='filename' and for documents given as one block of bytes and their lengths; a list of byte strings is read as UTF-8 alone. str documents are not decoded. Default: 'utf-8'.
 	DecodeError  Opt[string]    `ml:"decode_error"`  // What a byte sequence that is not valid UTF-8 does: 'strict' raises UnicodeDecodeError, 'ignore' drops it, 'replace' writes U+FFFD, as Python's bytes.decode. One of 'strict', 'replace', 'ignore'. Default: 'strict'.
 	StripAccents Opt[string]    `ml:"strip_accents"` // Remove accents before tokenizing: 'ascii' (NFKD, then every non-ASCII character dropped) or 'unicode' (NFKD, then every combining character dropped); None does nothing. A callable is not called: use 'ascii' or 'unicode'. One of 'ascii', 'unicode'. Default: None.
 	Lowercase    Opt[bool]      `ml:"lowercase"`     // Convert the text to lower case before tokenizing (str.lower: full Unicode lowercase with the final sigma rule). Default: True.
@@ -9840,7 +9846,7 @@ type TfidfVectorizer struct {
 }
 type TfidfVectorizerParams struct {
 	Input        Opt[string]    `ml:"input"`         // As CountVectorizer's: 'content' or 'filename'; 'file' is refused. One of 'content', 'filename', 'file'. Default: 'content'.
-	Encoding     Opt[string]    `ml:"encoding"`      // As CountVectorizer's: bytes are decoded as UTF-8. Default: 'utf-8'.
+	Encoding     Opt[string]    `ml:"encoding"`      // As CountVectorizer's: the codec of bytes documents. Default: 'utf-8'.
 	DecodeError  Opt[string]    `ml:"decode_error"`  // As CountVectorizer's. One of 'strict', 'replace', 'ignore'. Default: 'strict'.
 	StripAccents Opt[string]    `ml:"strip_accents"` // As CountVectorizer's. One of 'ascii', 'unicode'. Default: None.
 	Lowercase    Opt[bool]      `ml:"lowercase"`     // As CountVectorizer's. Default: True.
@@ -11175,7 +11181,7 @@ type Theta struct {
 type ThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
 	DecompositionType Opt[string]  `ml:"decomposition_type"` // Seasonal decomposition used when the series tests as seasonal. One of 'multiplicative', 'additive'. Default: 'multiplicative'.
-	Model             Opt[string]  `ml:"model"`              // Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of 'STM', 'OTM', 'DSTM', 'DOTM'. Default: None.
+	Model             Opt[string]  `ml:"model"`              // ``"STM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them). One of 'STM'. Default: None.
 	InitialSmoothed   Opt[float64] `ml:"initial_smoothed"`   // Fixes the initial smoothed level; None estimates it. Default: None.
 	Alpha             Opt[float64] `ml:"alpha"`              // Fixes the smoothing parameter; None estimates it. Default: None.
 	Theta             Opt[float64] `ml:"theta"`              // Fixes the theta coefficient; None estimates it. Default: None.
@@ -11342,7 +11348,7 @@ type OptimizedTheta struct {
 type OptimizedThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
 	DecompositionType Opt[string]  `ml:"decomposition_type"` // Seasonal decomposition used when the series tests as seasonal. One of 'multiplicative', 'additive'. Default: 'multiplicative'.
-	Model             Opt[string]  `ml:"model"`              // Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of 'STM', 'OTM', 'DSTM', 'DOTM'. Default: None.
+	Model             Opt[string]  `ml:"model"`              // ``"OTM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them). One of 'OTM'. Default: None.
 	InitialSmoothed   Opt[float64] `ml:"initial_smoothed"`   // Fixes the initial smoothed level; None estimates it. Default: None.
 	Alpha             Opt[float64] `ml:"alpha"`              // Fixes the smoothing parameter; None estimates it. Default: None.
 	Theta             Opt[float64] `ml:"theta"`              // Fixes the theta coefficient; None estimates it. Default: None.
@@ -11513,7 +11519,7 @@ type DynamicTheta struct {
 type DynamicThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
 	DecompositionType Opt[string]  `ml:"decomposition_type"` // Seasonal decomposition used when the series tests as seasonal. One of 'multiplicative', 'additive'. Default: 'multiplicative'.
-	Model             Opt[string]  `ml:"model"`              // Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of 'STM', 'OTM', 'DSTM', 'DOTM'. Default: None.
+	Model             Opt[string]  `ml:"model"`              // ``"DSTM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them). One of 'DSTM'. Default: None.
 	InitialSmoothed   Opt[float64] `ml:"initial_smoothed"`   // Fixes the initial smoothed level; None estimates it. Default: None.
 	Alpha             Opt[float64] `ml:"alpha"`              // Fixes the smoothing parameter; None estimates it. Default: None.
 	Theta             Opt[float64] `ml:"theta"`              // Fixes the theta coefficient; None estimates it. Default: None.
@@ -11682,7 +11688,7 @@ type DynamicOptimizedTheta struct {
 type DynamicOptimizedThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
 	DecompositionType Opt[string]  `ml:"decomposition_type"` // Seasonal decomposition used when the series tests as seasonal. One of 'multiplicative', 'additive'. Default: 'multiplicative'.
-	Model             Opt[string]  `ml:"model"`              // Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of 'STM', 'OTM', 'DSTM', 'DOTM'. Default: None.
+	Model             Opt[string]  `ml:"model"`              // ``"DOTM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them). One of 'DOTM'. Default: None.
 	InitialSmoothed   Opt[float64] `ml:"initial_smoothed"`   // Fixes the initial smoothed level; None estimates it. Default: None.
 	Alpha             Opt[float64] `ml:"alpha"`              // Fixes the smoothing parameter; None estimates it. Default: None.
 	Theta             Opt[float64] `ml:"theta"`              // Fixes the theta coefficient; None estimates it. Default: None.
@@ -15890,11 +15896,11 @@ type OrdinaryKriging3DParams struct {
 	VariogramFunction   Opt[Value]   `ml:"variogram_function"`   // Custom Python variogram functions are not available; must be None. Default: None.
 	Nlags               Opt[int]     `ml:"nlags"`                // Bins of the experimental variogram (at least 1, checked with the data). Default: 6.
 	Weight              Opt[bool]    `ml:"weight"`               // Fit with PyKrige's logistic weights. Default: False.
-	AnisotropyScalingY  Opt[float64] `ml:"anisotropy_scaling_y"` // Three-dimensional anisotropy is not available; must be 1.0. Default: 1.0.
-	AnisotropyScalingZ  Opt[float64] `ml:"anisotropy_scaling_z"` // Three-dimensional anisotropy is not available; must be 1.0. Default: 1.0.
-	AnisotropyAngleX    Opt[float64] `ml:"anisotropy_angle_x"`   // Three-dimensional anisotropy is not available; must be 0.0. Default: 0.0.
-	AnisotropyAngleY    Opt[float64] `ml:"anisotropy_angle_y"`   // Three-dimensional anisotropy is not available; must be 0.0. Default: 0.0.
-	AnisotropyAngleZ    Opt[float64] `ml:"anisotropy_angle_z"`   // Three-dimensional anisotropy is not available; must be 0.0. Default: 0.0.
+	AnisotropyScalingY  Opt[float64] `ml:"anisotropy_scaling_y"` // What the second coordinate is multiplied by after the rotations, about the middle of the data; positive. Default: 1.0.
+	AnisotropyScalingZ  Opt[float64] `ml:"anisotropy_scaling_z"` // What the third coordinate is multiplied by after the rotations, about the middle of the data; positive. Default: 1.0.
+	AnisotropyAngleX    Opt[float64] `ml:"anisotropy_angle_x"`   // Degrees, counterclockwise, the axes are turned about the x axis, before the other two rotations. Default: 0.0.
+	AnisotropyAngleY    Opt[float64] `ml:"anisotropy_angle_y"`   // Degrees, counterclockwise, the axes are turned about the y axis, after the rotation about x. Default: 0.0.
+	AnisotropyAngleZ    Opt[float64] `ml:"anisotropy_angle_z"`   // Degrees, counterclockwise, the axes are turned about the z axis, after the rotations about x and y. Default: 0.0.
 	Verbose             Opt[bool]    `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
 	EnablePlotting      Opt[bool]    `ml:"enable_plotting"`      // Must be False. Default: False.
 	ExactValues         Opt[bool]    `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
@@ -15991,27 +15997,32 @@ func (e *OrdinaryKriging3D) VariogramModelParameters() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "variogram_model_parameters")
 }
 
-// XCENTER returns the fitted attribute XCENTER: 0 (three-dimensional anisotropy is not available).
+// XCENTER returns the fitted attribute XCENTER: x of the anisotropy centre (0 without anisotropy).
 func (e *OrdinaryKriging3D) XCENTER() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "XCENTER")
 }
 
-// YCENTER returns the fitted attribute YCENTER: 0 (three-dimensional anisotropy is not available).
+// YCENTER returns the fitted attribute YCENTER: y of the anisotropy centre (0 without anisotropy).
 func (e *OrdinaryKriging3D) YCENTER() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "YCENTER")
 }
 
-// XADJUSTED returns the fitted attribute X_ADJUSTED: x of the data (three-dimensional anisotropy is not available: the data's x).
+// ZCENTER returns the fitted attribute ZCENTER: z of the anisotropy centre (0 without anisotropy).
+func (e *OrdinaryKriging3D) ZCENTER() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "ZCENTER")
+}
+
+// XADJUSTED returns the fitted attribute X_ADJUSTED: x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy).
 func (e *OrdinaryKriging3D) XADJUSTED() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "X_ADJUSTED")
 }
 
-// YADJUSTED returns the fitted attribute Y_ADJUSTED: y of the data.
+// YADJUSTED returns the fitted attribute Y_ADJUSTED: y of the data after PyKrige's anisotropy adjustment (the data's y without anisotropy).
 func (e *OrdinaryKriging3D) YADJUSTED() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "Y_ADJUSTED")
 }
 
-// ZADJUSTED returns the fitted attribute Z_ADJUSTED: z of the data.
+// ZADJUSTED returns the fitted attribute Z_ADJUSTED: z of the data after PyKrige's anisotropy adjustment (the data's z without anisotropy).
 func (e *OrdinaryKriging3D) ZADJUSTED() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "Z_ADJUSTED")
 }
@@ -16026,7 +16037,7 @@ func (e *OrdinaryKriging3D) Converged() (bool, error) {
 	return attributeBool(modelOf(e), "converged_")
 }
 
-var ordinaryKriging3DInfo = &estimatorInfo{name: "OrdinaryKriging3D", params: paramsOf[OrdinaryKriging3DParams], wrap: wrapAs[OrdinaryKriging3D], fit: ordinaryKriging3DFitMethod, methods: []*methodInfo{ordinaryKriging3DFitMethod, ordinaryKriging3DExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z_ADJUSTED", "VALUES", "n_iter_", "converged_"}}
+var ordinaryKriging3DInfo = &estimatorInfo{name: "OrdinaryKriging3D", params: paramsOf[OrdinaryKriging3DParams], wrap: wrapAs[OrdinaryKriging3D], fit: ordinaryKriging3DFitMethod, methods: []*methodInfo{ordinaryKriging3DFitMethod, ordinaryKriging3DExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "ZCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z_ADJUSTED", "VALUES", "n_iter_", "converged_"}}
 
 // GaussianProcessRegressor is Exact Gaussian process regression on the GPU.
 //
@@ -18399,8 +18410,9 @@ var isolationForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0,
 
 // Fit: Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and
 // set offset_, the contamination percentile of the training scores (-0.5 when contamination is
-// 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a
-// given one raises: the trees are grown unweighted. Returns the estimator.
+// 'auto'). Takes no y. sample_weight, one non-negative number per row, sets each row's chance of
+// being drawn into a tree's subsample; without bootstrap at least max_samples_ of them must be
+// positive. Returns the estimator.
 //
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
@@ -18412,7 +18424,7 @@ func (e *IsolationForest) Estimator() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimator_")
 }
 
-// EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file. A model fitted with sample_weight has them until it is saved. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *IsolationForest) EstimatorsSamples() (Output, error) {
 	return attributeNested(modelOf(e), "estimators_samples_")
 }
@@ -26806,12 +26818,13 @@ func (e *NonlinearMixedEffects) Fit(x, y Array, opts ...CallOption) error {
 
 var nonlinearMixedEffectsSimulateMethod = &methodInfo{name: "simulate", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false, args: argsOf[NonlinearMixedEffectsSimulateArgs]}
 
-// Simulate: Simulate the dependent variable at every record from the model: subject random effects
-// and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted
-// and the initial estimates otherwise. The records are given as for `fit` (ID, TIME and the keyword
-// arrays). Returns float32 values in record order: shape (n_records,) when `n_replicates` is None,
-// else (n_replicates, n_records), one row per replicate of the whole data set; replicate 0 equals
-// the single simulation with the same seed.
+// Simulate: Simulate the observations from the model, NaN at every record that is none (a dose, a
+// reset, another event, a record MDV marks): subject random effects and residual errors are drawn
+// with `seed`, using the fitted estimates when the model is fitted and the initial estimates
+// otherwise. The records are given as for `fit` (ID, TIME and the keyword arrays). Returns float32
+// values in record order: shape (n_records,) when `n_replicates` is None, else (n_replicates,
+// n_records), one row per replicate of the whole data set; replicate 0 equals the single simulation
+// with the same seed.
 //
 // Keyword options (Keyword(name, value)):
 //   - AMT: Dose amounts, one per record (default None).
@@ -40115,7 +40128,7 @@ type SequentialConv2dArgs struct {
 	Dilation    Opt[Value] `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
 	Groups      Opt[Value] `ml:"groups"`       // Channel groups. Default: 1.
 	Bias        Opt[Value] `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[Value] `ml:"padding_mode"` // 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: 'zeros'.
+	PaddingMode Opt[Value] `ml:"padding_mode"` // What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: 'zeros'.
 }
 type SequentialMaxPool2dArgs struct {
 	Stride Opt[Value] `ml:"stride"` // The step between windows; None is kernel_size. Default: None.
@@ -40129,7 +40142,7 @@ type SequentialConv1dArgs struct {
 	Dilation    Opt[Value] `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
 	Groups      Opt[Value] `ml:"groups"`       // Channel groups. Default: 1.
 	Bias        Opt[Value] `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[Value] `ml:"padding_mode"` // 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: 'zeros'.
+	PaddingMode Opt[Value] `ml:"padding_mode"` // What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: 'zeros'.
 }
 type SequentialMaxPool1dArgs struct {
 	Stride  Opt[Value] `ml:"stride"`  // The step between windows; None is kernel_size. Default: None.
@@ -40174,8 +40187,8 @@ type SequentialConvTranspose3dArgs struct {
 type SequentialBatchNorm3dArgs struct {
 	Eps               Opt[Value] `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
 	Momentum          Opt[Value] `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
-	Affine            Opt[Value] `ml:"affine"`              // Must be True: a learned scale and shift. Default: True.
-	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Must be True: predict normalizes with the running statistics. Default: True.
+	Affine            Opt[Value] `ml:"affine"`              // Learn a scale and shift per channel; False leaves both out (float32 models). Default: True.
+	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Keep running statistics for predict; False (float32 models) normalizes by the rows of the batch at prediction too, which then needs more than one value per channel. Default: True.
 }
 type SequentialInstanceNorm3dArgs struct {
 	Eps               Opt[Value] `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
@@ -40246,7 +40259,7 @@ type SequentialAttentionArgs struct {
 }
 type SequentialLstmArgs struct {
 	NumLayers     Opt[Value] `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	Bias          Opt[Value] `ml:"bias"`          // Learn the gates' biases; False leaves them out (float32 models). Default: True.
 	BatchFirst    Opt[Value] `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
 	Dropout       Opt[Value] `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
 	Bidirectional Opt[Value] `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
@@ -40255,7 +40268,7 @@ type SequentialLstmArgs struct {
 }
 type SequentialGruArgs struct {
 	NumLayers     Opt[Value] `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Bias          Opt[Value] `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	Bias          Opt[Value] `ml:"bias"`          // Learn the gates' biases; False leaves them out (float32 models). Default: True.
 	BatchFirst    Opt[Value] `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
 	Dropout       Opt[Value] `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
 	Bidirectional Opt[Value] `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
@@ -40263,8 +40276,8 @@ type SequentialGruArgs struct {
 }
 type SequentialRnnArgs struct {
 	NumLayers     Opt[Value] `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Nonlinearity  Opt[Value] `ml:"nonlinearity"`  // Must be 'tanh' ('relu' is refused). Default: 'tanh'.
-	Bias          Opt[Value] `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	Nonlinearity  Opt[Value] `ml:"nonlinearity"`  // The units' activation, 'tanh' or 'relu' (float32 models). Default: 'tanh'.
+	Bias          Opt[Value] `ml:"bias"`          // Learn the gates' biases; False leaves them out (float32 models). Default: True.
 	BatchFirst    Opt[Value] `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
 	Dropout       Opt[Value] `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
 	Bidirectional Opt[Value] `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
@@ -40273,14 +40286,14 @@ type SequentialRnnArgs struct {
 type SequentialBatchNorm1dArgs struct {
 	Eps               Opt[Value] `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
 	Momentum          Opt[Value] `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
-	Affine            Opt[Value] `ml:"affine"`              // Must be True: a learned scale and shift. Default: True.
-	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Must be True: predict normalizes with the running statistics. Default: True.
+	Affine            Opt[Value] `ml:"affine"`              // Learn a scale and shift per channel; False leaves both out (float32 models). Default: True.
+	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Keep running statistics for predict; False (float32 models) normalizes by the rows of the batch at prediction too, which then needs more than one value per channel. Default: True.
 }
 type SequentialBatchNorm2dArgs struct {
 	Eps               Opt[Value] `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
 	Momentum          Opt[Value] `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
-	Affine            Opt[Value] `ml:"affine"`              // Must be True: a learned scale and shift. Default: True.
-	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Must be True: predict normalizes with the running statistics. Default: True.
+	Affine            Opt[Value] `ml:"affine"`              // Learn a scale and shift per channel; False leaves both out (float32 models). Default: True.
+	TrackRunningStats Opt[Value] `ml:"track_running_stats"` // Keep running statistics for predict; False (float32 models) normalizes by the rows of the batch at prediction too, which then needs more than one value per channel. Default: True.
 }
 type SequentialGroupNormArgs struct {
 	Eps    Opt[Value] `ml:"eps"`    // Added to the variance; positive. Default: 1e-05.
@@ -40358,8 +40371,8 @@ type SequentialGinConvArgs struct {
 type SequentialMultiheadAttentionArgs struct {
 	Dropout        Opt[Value] `ml:"dropout"`          // Dropout on the attention weights. Default: 0.0.
 	Bias           Opt[Value] `ml:"bias"`             // Biases on the projections. Default: True.
-	AddBiasKv      Opt[Value] `ml:"add_bias_kv"`      // Must be False. Default: False.
-	AddZeroAttn    Opt[Value] `ml:"add_zero_attn"`    // Must be False. Default: False.
+	AddBiasKv      Opt[Value] `ml:"add_bias_kv"`      // Learn one more key and value (bias_k, bias_v), which every query reads after the source's (float32 models). Default: False.
+	AddZeroAttn    Opt[Value] `ml:"add_zero_attn"`    // Add a key and value of zeros after the source's, so a query may attend to nothing (float32 models). Default: False.
 	Kdim           Opt[Value] `ml:"kdim"`             // The keys' width (with source). Default: None.
 	Vdim           Opt[Value] `ml:"vdim"`             // The values' width, equal to kdim. Default: None.
 	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
@@ -40379,7 +40392,7 @@ type SequentialTransformerEncoderLayerArgs struct {
 	LayerNormEps   Opt[Value] `ml:"layer_norm_eps"`   // The norms' epsilon. Default: 1e-05.
 	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	NormFirst      Opt[Value] `ml:"norm_first"`       // Normalize before each block (pre-norm). Default: False.
-	Bias           Opt[Value] `ml:"bias"`             // Must be True. Default: True.
+	Bias           Opt[Value] `ml:"bias"`             // Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all out (float32 models). Default: True.
 	IsCausal       Opt[Value] `ml:"is_causal"`        // Mask the future positions. Default: False.
 	KeyPaddingMask Opt[Value] `ml:"key_padding_mask"` // Mask the padded keys. Default: False.
 }
@@ -40390,7 +40403,7 @@ type SequentialTransformerDecoderLayerArgs struct {
 	LayerNormEps         Opt[Value] `ml:"layer_norm_eps"`          // The norms' epsilon. Default: 1e-05.
 	BatchFirst           Opt[Value] `ml:"batch_first"`             // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	NormFirst            Opt[Value] `ml:"norm_first"`              // Normalize before each block (pre-norm). Default: False.
-	Bias                 Opt[Value] `ml:"bias"`                    // Must be True. Default: True.
+	Bias                 Opt[Value] `ml:"bias"`                    // Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all out (float32 models). Default: True.
 	Memory               Opt[Value] `ml:"memory"`                  // The earlier layer the cross-attention reads (None: set by transformer_decoder). Default: None.
 	TgtIsCausal          Opt[Value] `ml:"tgt_is_causal"`           // Mask the future positions of the self-attention. Default: False.
 	TgtKeyPaddingMask    Opt[Value] `ml:"tgt_key_padding_mask"`    // Mask the padded keys of the self-attention. Default: False.
@@ -40676,8 +40689,8 @@ func (e *Sequential) Flatten(opts ...CallOption) (*Sequential, error) {
 //   - dilation: The spacing between kernel taps (default 1).
 //   - groups: Channel groups (default 1).
 //   - bias: Add a learned bias per output channel (default True).
-//   - padding_mode: 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect',
-//     'replicate' and 'circular' are refused (default 'zeros').
+//   - padding_mode: What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without
+//     the edge), 'replicate' (the edge) or 'circular' (the other end) (default 'zeros').
 //
 // Conv2d runs the Python method conv2d. Its keyword options: Args(SequentialConv2dArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) Conv2d(outChannels Value, kernelSize Value, opts ...CallOption) (*Sequential, error) {
@@ -40723,8 +40736,8 @@ func (e *Sequential) AvgPool2d(kernelSize Value, opts ...CallOption) (*Sequentia
 //   - dilation: The spacing between kernel taps (default 1).
 //   - groups: Channel groups (default 1).
 //   - bias: Add a learned bias per output channel (default True).
-//   - padding_mode: 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect',
-//     'replicate' and 'circular' are refused (default 'zeros').
+//   - padding_mode: What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without
+//     the edge), 'replicate' (the edge) or 'circular' (the other end) (default 'zeros').
 //
 // Conv1d runs the Python method conv1d. Its keyword options: Args(SequentialConv1dArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) Conv1d(outChannels Value, kernelSize Value, opts ...CallOption) (*Sequential, error) {
@@ -40858,9 +40871,11 @@ func (e *Sequential) ConvTranspose3d(outChannels Value, kernelSize Value, opts .
 //   - num_features: Channels of the input (required).
 //   - eps: Added to the variance; positive (default 1e-05).
 //   - momentum: The running statistics' update weight, in [0, 1] (default 0.1).
-//   - affine: Must be True: a learned scale and shift (default True).
-//   - track_running_stats: Must be True: predict normalizes with the running statistics (default
+//   - affine: Learn a scale and shift per channel; False leaves both out (float32 models) (default
 //     True).
+//   - track_running_stats: Keep running statistics for predict; False (float32 models) normalizes
+//     by the rows of the batch at prediction too, which then needs more than one value per channel
+//     (default True).
 //
 // BatchNorm3d runs the Python method batch_norm3d. Its keyword options: Args(SequentialBatchNorm3dArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) BatchNorm3d(numFeatures Value, opts ...CallOption) (*Sequential, error) {
@@ -41242,7 +41257,7 @@ func (e *Sequential) Attention(heads Value, opts ...CallOption) (*Sequential, er
 // Keyword options (Keyword(name, value)):
 //   - hidden_size: The size of the hidden state (required).
 //   - num_layers: Stacked recurrent layers (default 1).
-//   - bias: Learned biases; must be True (bias=False is refused) (default True).
+//   - bias: Learn the gates' biases; False leaves them out (float32 models) (default True).
 //   - batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and
 //     evaluate is (length, batch, features); True: (batch, length, features). fit, predict and
 //     predict_proba take one row per sample, (n_samples, length, features), either way. Every
@@ -41265,7 +41280,7 @@ func (e *Sequential) Lstm(hiddenSize Value, opts ...CallOption) (*Sequential, er
 // Keyword options (Keyword(name, value)):
 //   - hidden_size: The size of the hidden state (required).
 //   - num_layers: Stacked recurrent layers (default 1).
-//   - bias: Learned biases; must be True (bias=False is refused) (default True).
+//   - bias: Learn the gates' biases; False leaves them out (float32 models) (default True).
 //   - batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and
 //     evaluate is (length, batch, features); True: (batch, length, features). fit, predict and
 //     predict_proba take one row per sample, (n_samples, length, features), either way. Every
@@ -41279,16 +41294,16 @@ func (e *Sequential) Gru(hiddenSize Value, opts ...CallOption) (*Sequential, err
 	return selfOr(e, modelOf(e).callSelf(sequentialGruMethod, nil, nil, append([]CallOption{Keyword("hidden_size", hiddenSize)}, opts...)))
 }
 
-// Rnn: Append an Elman recurrent layer (tanh) over the sequence axis with `hidden_size` units,
-// `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's
-// nn.RNN (its argument order; the input size is taken from the previous layer); `output` chooses
-// the whole output sequence or the last step. Returns the model.
+// Rnn: Append an Elman recurrent layer (tanh or ReLU, `nonlinearity`) over the sequence axis with
+// `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between
+// layers, as PyTorch's nn.RNN (its argument order; the input size is taken from the previous
+// layer); `output` chooses the whole output sequence or the last step. Returns the model.
 //
 // Keyword options (Keyword(name, value)):
 //   - hidden_size: The size of the hidden state (required).
 //   - num_layers: Stacked recurrent layers (default 1).
-//   - nonlinearity: Must be 'tanh' ('relu' is refused) (default 'tanh').
-//   - bias: Learned biases; must be True (bias=False is refused) (default True).
+//   - nonlinearity: The units' activation, 'tanh' or 'relu' (float32 models) (default 'tanh').
+//   - bias: Learn the gates' biases; False leaves them out (float32 models) (default True).
 //   - batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and
 //     evaluate is (length, batch, features); True: (batch, length, features). fit, predict and
 //     predict_proba take one row per sample, (n_samples, length, features), either way. Every
@@ -41310,9 +41325,11 @@ func (e *Sequential) Rnn(hiddenSize Value, opts ...CallOption) (*Sequential, err
 //   - num_features: Features (channels) of the input (required).
 //   - eps: Added to the variance; positive (default 1e-05).
 //   - momentum: The running statistics' update weight, in [0, 1] (default 0.1).
-//   - affine: Must be True: a learned scale and shift (default True).
-//   - track_running_stats: Must be True: predict normalizes with the running statistics (default
+//   - affine: Learn a scale and shift per channel; False leaves both out (float32 models) (default
 //     True).
+//   - track_running_stats: Keep running statistics for predict; False (float32 models) normalizes
+//     by the rows of the batch at prediction too, which then needs more than one value per channel
+//     (default True).
 //
 // BatchNorm1d runs the Python method batch_norm1d. Its keyword options: Args(SequentialBatchNorm1dArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) BatchNorm1d(numFeatures Value, opts ...CallOption) (*Sequential, error) {
@@ -41327,9 +41344,11 @@ func (e *Sequential) BatchNorm1d(numFeatures Value, opts ...CallOption) (*Sequen
 //   - num_features: Channels of the input (required).
 //   - eps: Added to the variance; positive (default 1e-05).
 //   - momentum: The running statistics' update weight, in [0, 1] (default 0.1).
-//   - affine: Must be True: a learned scale and shift (default True).
-//   - track_running_stats: Must be True: predict normalizes with the running statistics (default
+//   - affine: Learn a scale and shift per channel; False leaves both out (float32 models) (default
 //     True).
+//   - track_running_stats: Keep running statistics for predict; False (float32 models) normalizes
+//     by the rows of the batch at prediction too, which then needs more than one value per channel
+//     (default True).
 //
 // BatchNorm2d runs the Python method batch_norm2d. Its keyword options: Args(SequentialBatchNorm2dArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) BatchNorm2d(numFeatures Value, opts ...CallOption) (*Sequential, error) {
@@ -41629,8 +41648,10 @@ func (e *Sequential) Gated(gate Estimator, up Estimator, opts ...CallOption) (*S
 //   - num_heads: The heads; divides embed_dim (required).
 //   - dropout: Dropout on the attention weights (default 0.0).
 //   - bias: Biases on the projections (default True).
-//   - add_bias_kv: Must be False (default False).
-//   - add_zero_attn: Must be False (default False).
+//   - add_bias_kv: Learn one more key and value (bias_k, bias_v), which every query reads after the
+//     source's (float32 models) (default False).
+//   - add_zero_attn: Add a key and value of zeros after the source's, so a query may attend to
+//     nothing (float32 models) (default False).
 //   - kdim: The keys' width (with source) (default None).
 //   - vdim: The values' width, equal to kdim (default None).
 //   - batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and
@@ -41677,7 +41698,8 @@ func (e *Sequential) PositionalEncoding(dModel Value, opts ...CallOption) (*Sequ
 //     predict_proba take one row per sample either way. Every sequence layer of one model takes the
 //     same value (default False).
 //   - norm_first: Normalize before each block (pre-norm) (default False).
-//   - bias: Must be True (default True).
+//   - bias: Learn the biases of the attentions, the linear layers and the layer norms; False leaves
+//     them all out (float32 models) (default True).
 //   - is_causal: Mask the future positions (default False).
 //   - key_padding_mask: Mask the padded keys (default False).
 //
@@ -41702,7 +41724,8 @@ func (e *Sequential) TransformerEncoderLayer(dModel Value, nhead Value, opts ...
 //     predict_proba take one row per sample either way. Every sequence layer of one model takes the
 //     same value (default False).
 //   - norm_first: Normalize before each block (pre-norm) (default False).
-//   - bias: Must be True (default True).
+//   - bias: Learn the biases of the attentions, the linear layers and the layer norms; False leaves
+//     them all out (float32 models) (default True).
 //   - memory: The earlier layer the cross-attention reads (None: set by transformer_decoder)
 //     (default None).
 //   - tgt_is_causal: Mask the future positions of the self-attention (default False).
@@ -49831,10 +49854,12 @@ var programFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, que
 //   - loss_curve_: The mean training loss of each epoch this call ran (with source and steps, of
 //     each pass), as a list of floats.
 //   - n_iter_: The number of epochs this call ran: epochs, or fewer when early stopping ended it.
+//   - validation_curve_: The held-out loss of each epoch this call ran, NaN for an epoch that was
+//     not validated; returned only when validation is given.
 //
-// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramFitArgs{...}), or Arg(name, v) by name; its outputs (self (self), loss_curve_ (data), n_iter_ (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramFitArgs{...}), or Arg(name, v) by name; its outputs (self (self), loss_curve_ (data), n_iter_ (int), validation_curve_ (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
 func (e *Program) Fit(arrays []Array, optimizer int, opts ...CallOption) (*AdmitResult, error) {
-	return modelOf(e).callAdmit(programFitMethod, append([]Array{}, arrays...), nil, []admitOut{{kind: "self"}, {kind: "data"}, {kind: "int"}}, append([]CallOption{Keyword("optimizer", Int(int64(optimizer)))}, opts...))
+	return modelOf(e).callAdmit(programFitMethod, append([]Array{}, arrays...), nil, []admitOut{{kind: "self"}, {kind: "data"}, {kind: "int"}, {kind: "data"}}, append([]CallOption{Keyword("optimizer", Int(int64(optimizer)))}, opts...))
 }
 
 var programFitIfMethod = &methodInfo{name: "fit_if", op: opPredict, fitOutput: 0, query: 2010, takesY: false, noX: true, result: false, args: argsOf[ProgramFitIfArgs]}
@@ -50700,10 +50725,12 @@ var importedProgramFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput
 //   - loss_curve_: The mean training loss of each epoch this call ran (with source and steps, of
 //     each pass), as a list of floats.
 //   - n_iter_: The number of epochs this call ran: epochs, or fewer when early stopping ended it.
+//   - validation_curve_: The held-out loss of each epoch this call ran, NaN for an epoch that was
+//     not validated; returned only when validation is given.
 //
-// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramFitArgs{...}), or Arg(name, v) by name; its outputs (self (self), loss_curve_ (data), n_iter_ (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramFitArgs{...}), or Arg(name, v) by name; its outputs (self (self), loss_curve_ (data), n_iter_ (int), validation_curve_ (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
 func (e *ImportedProgram) Fit(arrays []Array, optimizer int, opts ...CallOption) (*AdmitResult, error) {
-	return modelOf(e).callAdmit(importedProgramFitMethod, append([]Array{}, arrays...), nil, []admitOut{{kind: "self"}, {kind: "data"}, {kind: "int"}}, append([]CallOption{Keyword("optimizer", Int(int64(optimizer)))}, opts...))
+	return modelOf(e).callAdmit(importedProgramFitMethod, append([]Array{}, arrays...), nil, []admitOut{{kind: "self"}, {kind: "data"}, {kind: "int"}, {kind: "data"}}, append([]CallOption{Keyword("optimizer", Int(int64(optimizer)))}, opts...))
 }
 
 var importedProgramFitIfMethod = &methodInfo{name: "fit_if", op: opPredict, fitOutput: 0, query: 2010, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramFitIfArgs]}
@@ -75989,7 +76016,7 @@ type LazyConv2dParams struct {
 	Dilation    Opt[Value]  `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
 	Groups      Opt[Value]  `ml:"groups"`       // Channel groups. Default: 1.
 	Bias        Opt[Value]  `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[Value]  `ml:"padding_mode"` // 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: 'zeros'.
+	PaddingMode Opt[Value]  `ml:"padding_mode"` // What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: 'zeros'.
 	Device      Opt[string] `ml:"device"`       // Must be None: the parameters are where the model is (Sequential's device). Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
@@ -76023,7 +76050,7 @@ type LazyConv1dParams struct {
 	Dilation    Opt[Value]  `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
 	Groups      Opt[Value]  `ml:"groups"`       // Channel groups. Default: 1.
 	Bias        Opt[Value]  `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[Value]  `ml:"padding_mode"` // 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: 'zeros'.
+	PaddingMode Opt[Value]  `ml:"padding_mode"` // What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: 'zeros'.
 	Device      Opt[string] `ml:"device"`       // Must be None: the parameters are where the model is (Sequential's device). Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
@@ -76232,8 +76259,8 @@ type BatchNorm3d struct {
 type BatchNorm3dParams struct {
 	Eps               Opt[Value]  `ml:"eps"`                 // Added to the variance; positive. Default: 1e-05.
 	Momentum          Opt[Value]  `ml:"momentum"`            // The running statistics' update weight, in [0, 1]. Default: 0.1.
-	Affine            Opt[Value]  `ml:"affine"`              // Must be True: a learned scale and shift. Default: True.
-	TrackRunningStats Opt[Value]  `ml:"track_running_stats"` // Must be True: predict normalizes with the running statistics. Default: True.
+	Affine            Opt[Value]  `ml:"affine"`              // Learn a scale and shift per channel; False leaves both out (float32 models). Default: True.
+	TrackRunningStats Opt[Value]  `ml:"track_running_stats"` // Keep running statistics for predict; False (float32 models) normalizes by the rows of the batch at prediction too, which then needs more than one value per channel. Default: True.
 	Device            Opt[string] `ml:"device"`              // Must be None: the parameters are where the model is (Sequential's device). Default: None.
 	Dtype             Opt[string] `ml:"dtype"`               // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 	Bias              Opt[bool]   `ml:"bias"`                // Must be True: affine decides on the scale and the shift together. Default: True.
@@ -76834,7 +76861,7 @@ type LSTM struct {
 }
 type LSTMParams struct {
 	NumLayers     Opt[Value]  `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Bias          Opt[Value]  `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	Bias          Opt[Value]  `ml:"bias"`          // Learn the gates' biases; False leaves them out (float32 models). Default: True.
 	BatchFirst    Opt[Value]  `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
 	Dropout       Opt[Value]  `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
 	Bidirectional Opt[Value]  `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
@@ -76869,7 +76896,7 @@ type GRU struct {
 }
 type GRUParams struct {
 	NumLayers     Opt[Value]  `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Bias          Opt[Value]  `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	Bias          Opt[Value]  `ml:"bias"`          // Learn the gates' biases; False leaves them out (float32 models). Default: True.
 	BatchFirst    Opt[Value]  `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
 	Dropout       Opt[Value]  `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
 	Bidirectional Opt[Value]  `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
@@ -76903,8 +76930,8 @@ type RNN struct {
 }
 type RNNParams struct {
 	NumLayers     Opt[Value]  `ml:"num_layers"`    // Stacked recurrent layers. Default: 1.
-	Nonlinearity  Opt[Value]  `ml:"nonlinearity"`  // Must be 'tanh' ('relu' is refused). Default: 'tanh'.
-	Bias          Opt[Value]  `ml:"bias"`          // Learned biases; must be True (bias=False is refused). Default: True.
+	Nonlinearity  Opt[Value]  `ml:"nonlinearity"`  // The units' activation, 'tanh' or 'relu' (float32 models). Default: 'tanh'.
+	Bias          Opt[Value]  `ml:"bias"`          // Learn the gates' biases; False leaves them out (float32 models). Default: True.
 	BatchFirst    Opt[Value]  `ml:"batch_first"`   // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: False.
 	Dropout       Opt[Value]  `ml:"dropout"`       // Dropout after every layer but the last, in [0, 1). Default: 0.0.
 	Bidirectional Opt[Value]  `ml:"bidirectional"` // Also run each layer backwards and join the two. Default: False.
@@ -77036,8 +77063,8 @@ type MultiheadAttention struct {
 type MultiheadAttentionParams struct {
 	Dropout        Opt[Value]  `ml:"dropout"`          // Dropout on the attention weights. Default: 0.0.
 	Bias           Opt[Value]  `ml:"bias"`             // Biases on the projections. Default: True.
-	AddBiasKv      Opt[Value]  `ml:"add_bias_kv"`      // Must be False. Default: False.
-	AddZeroAttn    Opt[Value]  `ml:"add_zero_attn"`    // Must be False. Default: False.
+	AddBiasKv      Opt[Value]  `ml:"add_bias_kv"`      // Learn one more key and value (bias_k, bias_v), which every query reads after the source's (float32 models). Default: False.
+	AddZeroAttn    Opt[Value]  `ml:"add_zero_attn"`    // Add a key and value of zeros after the source's, so a query may attend to nothing (float32 models). Default: False.
 	Kdim           Opt[Value]  `ml:"kdim"`             // The keys' width (with source). Default: None.
 	Vdim           Opt[Value]  `ml:"vdim"`             // The values' width, equal to kdim. Default: None.
 	BatchFirst     Opt[Value]  `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
@@ -77079,7 +77106,7 @@ type TransformerEncoderLayerParams struct {
 	LayerNormEps   Opt[Value]  `ml:"layer_norm_eps"`   // The norms' epsilon. Default: 1e-05.
 	BatchFirst     Opt[Value]  `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	NormFirst      Opt[Value]  `ml:"norm_first"`       // Normalize before each block (pre-norm). Default: False.
-	Bias           Opt[Value]  `ml:"bias"`             // Must be True. Default: True.
+	Bias           Opt[Value]  `ml:"bias"`             // Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all out (float32 models). Default: True.
 	IsCausal       Opt[Value]  `ml:"is_causal"`        // Mask the future positions. Default: False.
 	KeyPaddingMask Opt[Value]  `ml:"key_padding_mask"` // Mask the padded keys. Default: False.
 	Device         Opt[string] `ml:"device"`           // Must be None: the parameters are where the model is (Sequential's device). Default: None.
@@ -77116,7 +77143,7 @@ type TransformerDecoderLayerParams struct {
 	LayerNormEps         Opt[Value]  `ml:"layer_norm_eps"`          // The norms' epsilon. Default: 1e-05.
 	BatchFirst           Opt[Value]  `ml:"batch_first"`             // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	NormFirst            Opt[Value]  `ml:"norm_first"`              // Normalize before each block (pre-norm). Default: False.
-	Bias                 Opt[Value]  `ml:"bias"`                    // Must be True. Default: True.
+	Bias                 Opt[Value]  `ml:"bias"`                    // Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all out (float32 models). Default: True.
 	Memory               Opt[Value]  `ml:"memory"`                  // The earlier layer the cross-attention reads (None: set by transformer_decoder). Default: None.
 	TgtIsCausal          Opt[Value]  `ml:"tgt_is_causal"`           // Mask the future positions of the self-attention. Default: False.
 	TgtKeyPaddingMask    Opt[Value]  `ml:"tgt_key_padding_mask"`    // Mask the padded keys of the self-attention. Default: False.
@@ -77538,7 +77565,7 @@ var RestoreMSELoss = restoreOf[MSELoss](mSELossInfo)
 
 var mSELossInfo = &estimatorInfo{name: "MSELoss", params: paramsOf[MSELossParams], wrap: wrapAs[MSELoss], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// CrossEntropyLoss is The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure; label_smoothing is not served (0.0 only).
+// CrossEntropyLoss is The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure.
 //
 // Make it with NewCrossEntropyLoss; its parameters are the fields of CrossEntropyLossParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCrossEntropyLoss checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCrossEntropyLoss makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CrossEntropyLoss (no LoadCrossEntropyLoss): its MarshalBinary and WriteFile are refused in the core's words.
 type CrossEntropyLoss struct {
@@ -77551,7 +77578,7 @@ type CrossEntropyLossParams struct {
 	IgnoreIndex    Opt[Value] `ml:"ignore_index"`    // The target value that adds nothing to the loss or its gradient; the mean is over the other targets. Default: -100.
 	Reduce         Opt[Value] `ml:"reduce"`          // Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: None.
 	Reduction      Opt[Value] `ml:"reduction"`       // 'mean' or 'sum'. Default: 'mean'.
-	LabelSmoothing Opt[Value] `ml:"label_smoothing"` // Must be 0.0. Default: 0.0.
+	LabelSmoothing Opt[Value] `ml:"label_smoothing"` // The share of each target spread evenly over the classes, from 0 to 1 (float32 models). Default: 0.0.
 }
 
 func (e *CrossEntropyLoss) bind(m *Model) {
@@ -77574,7 +77601,7 @@ type BCEWithLogitsLoss struct {
 	cloner[BCEWithLogitsLoss]
 }
 type BCEWithLogitsLossParams struct {
-	Weight      Opt[Value] `ml:"weight"`       // Must be None (a per-element rescaling is not served). Default: None.
+	Weight      Opt[Value] `ml:"weight"`       // One weight per output, which multiplies its losses (float32 models); None: every output weighs 1. Default: None.
 	SizeAverage Opt[Value] `ml:"size_average"` // Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: None.
 	Reduce      Opt[Value] `ml:"reduce"`       // Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: None.
 	Reduction   Opt[Value] `ml:"reduction"`    // 'mean' or 'sum'. Default: 'mean'.
@@ -77730,7 +77757,7 @@ type KLDivLossParams struct {
 	SizeAverage Opt[Value] `ml:"size_average"` // Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: None.
 	Reduce      Opt[Value] `ml:"reduce"`       // Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: None.
 	Reduction   Opt[Value] `ml:"reduction"`    // 'mean', 'sum' or 'batchmean' (the sum divided by the batch size, the divergence's own mean). Default: 'mean'.
-	LogTarget   Opt[Value] `ml:"log_target"`   // Must be False: the target is a probability. Default: False.
+	LogTarget   Opt[Value] `ml:"log_target"`   // Whether the target holds log-probabilities (float32 models); False: probabilities. Default: False.
 }
 
 func (e *KLDivLoss) bind(m *Model) {
@@ -77824,7 +77851,7 @@ type BCELoss struct {
 	cloner[BCELoss]
 }
 type BCELossParams struct {
-	Weight      Opt[Value] `ml:"weight"`       // Must be None (a per-element rescaling is not served). Default: None.
+	Weight      Opt[Value] `ml:"weight"`       // One weight per output, which multiplies its losses (float32 models); None: every output weighs 1. Default: None.
 	SizeAverage Opt[Value] `ml:"size_average"` // Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: None.
 	Reduce      Opt[Value] `ml:"reduce"`       // Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: None.
 	Reduction   Opt[Value] `ml:"reduction"`    // 'mean' or 'sum'. Default: 'mean'.
@@ -77853,7 +77880,7 @@ type PoissonNLLLossParams struct {
 	LogInput    Opt[Value] `ml:"log_input"`    // The input is a log rate (else the rate itself). Default: True.
 	Full        Opt[Value] `ml:"full"`         // Add the Stirling approximation term. Default: False.
 	SizeAverage Opt[Value] `ml:"size_average"` // Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: None.
-	Eps         Opt[Value] `ml:"eps"`          // Added to the rate inside the log when log_input is False; 1e-8 only. Default: 1e-08.
+	Eps         Opt[Value] `ml:"eps"`          // Added to the rate inside the log when log_input is False (another value than 1e-8 in float32 models). Default: 1e-08.
 	Reduce      Opt[Value] `ml:"reduce"`       // Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: None.
 	Reduction   Opt[Value] `ml:"reduction"`    // 'mean' or 'sum'. Default: 'mean'.
 }
@@ -77903,7 +77930,7 @@ type MultiLabelSoftMarginLoss struct {
 	cloner[MultiLabelSoftMarginLoss]
 }
 type MultiLabelSoftMarginLossParams struct {
-	Weight      Opt[Value] `ml:"weight"`       // Must be None (a per-class rescaling is not served). Default: None.
+	Weight      Opt[Value] `ml:"weight"`       // One weight per class, which multiplies its losses (float32 models); None: every class weighs 1. Default: None.
 	SizeAverage Opt[Value] `ml:"size_average"` // Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: None.
 	Reduce      Opt[Value] `ml:"reduce"`       // Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: None.
 	Reduction   Opt[Value] `ml:"reduction"`    // 'mean' or 'sum'. Default: 'mean'.
@@ -77957,7 +77984,7 @@ type MultiMarginLoss struct {
 type MultiMarginLossParams struct {
 	P           Opt[Value] `ml:"p"`            // 1 or 2. Default: 1.
 	Margin      Opt[Value] `ml:"margin"`       // The margin. Default: 1.0.
-	Weight      Opt[Value] `ml:"weight"`       // Must be None (a per-class rescaling is not served). Default: None.
+	Weight      Opt[Value] `ml:"weight"`       // One weight per class, which multiplies its losses (float32 models); None: every class weighs 1. Default: None.
 	SizeAverage Opt[Value] `ml:"size_average"` // Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: None.
 	Reduce      Opt[Value] `ml:"reduce"`       // Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: None.
 	Reduction   Opt[Value] `ml:"reduction"`    // 'mean' or 'sum'. Default: 'mean'.
@@ -78023,6 +78050,212 @@ var NewSparsemax = newOf[Sparsemax, SparsemaxParams](sparsemaxInfo)
 var RestoreSparsemax = restoreOf[Sparsemax](sparsemaxInfo)
 
 var sparsemaxInfo = &estimatorInfo{name: "Sparsemax", params: paramsOf[SparsemaxParams], wrap: wrapAs[Sparsemax], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// MALA is The Metropolis-adjusted Langevin algorithm (a specification): a step along the gradient plus noise, x + step_size g + sqrt(2 step_size) z, accepted or rejected so that the target is exact. It is HMC with one leapfrog step of sqrt(2 step_size), and the mass matrix preconditions it.
+//
+// Make it with NewMALA; its parameters are the fields of MALAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMALA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MALA (no LoadMALA): its MarshalBinary and WriteFile are refused in the core's words.
+type MALA struct {
+	*Model
+	cloner[MALA]
+}
+type MALAParams struct {
+	StepSize         Opt[float64] `ml:"step_size"`          // The gradient's factor; the noise's variance is twice it. The starting point of its tuning when adapt_step_size. Default: 0.5.
+	AdaptStepSize    Opt[bool]    `ml:"adapt_step_size"`    // Tune the step size during warmup (Stan's dual averaging). Default: True.
+	AdaptMassMatrix  Opt[bool]    `ml:"adapt_mass_matrix"`  // Estimate the preconditioner, the inverse mass matrix, during warmup (Stan's windows): its diagonal, or the full matrix with dense_mass=True. Default: True.
+	DenseMass        Opt[bool]    `ml:"dense_mass"`         // Whether warmup estimates a full preconditioner rather than a diagonal one. Default: False.
+	TargetAcceptProb Opt[float64] `ml:"target_accept_prob"` // The acceptance probability the step-size tuning aims at; 0.574 is the best for many parameters (Roberts and Rosenthal). Default: 0.574.
+}
+
+func (e *MALA) bind(m *Model) {
+	*e = MALA{m, cloner[MALA]{m}}
+}
+
+// MALAIn makes a MALA in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MALAIn = makeOf[MALAParams]("MALA")
+
+// NewMALA makes a MALA from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewMALA(model Estimator, p MALAParams, more ...Option) (*MALA, error) {
+	return newFrom[MALA](mALAInfo, []Option{With("model", Nested(model))}, p, more)
+}
+
+var RestoreMALA = restoreOf[MALA](mALAInfo)
+
+var mALAInfo = &estimatorInfo{name: "MALA", params: paramsOf[MALAParams], wrap: wrapAs[MALA], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// SliceSampler is Slice sampling along a uniform random direction (a specification): a height is drawn under the density, an interval around the current point is widened until both ends are below it, and a point of it above the height is drawn, the interval shrinking at each miss (Neal 2003). It reads no gradient and has no step to tune closely. Gibbs with site_kernels='slice' moves one coordinate at a time instead.
+//
+// Make it with NewSliceSampler; its parameters are the fields of SliceSamplerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSliceSampler makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SliceSampler (no LoadSliceSampler): its MarshalBinary and WriteFile are refused in the core's words.
+type SliceSampler struct {
+	*Model
+	cloner[SliceSampler]
+}
+type SliceSamplerParams struct {
+	StepSize    Opt[float64] `ml:"step_size"`     // The width of the first interval and of each widening. Default: 1.0.
+	MaxStepsOut Opt[int]     `ml:"max_steps_out"` // The most widenings of the interval, on both sides together (at most 1024); the draws are exact whatever it is. Default: 10.
+}
+
+func (e *SliceSampler) bind(m *Model) {
+	*e = SliceSampler{m, cloner[SliceSampler]{m}}
+}
+
+// SliceSamplerIn makes a SliceSampler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SliceSamplerIn = makeOf[SliceSamplerParams]("SliceSampler")
+
+// NewSliceSampler makes a SliceSampler from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewSliceSampler(model Estimator, p SliceSamplerParams, more ...Option) (*SliceSampler, error) {
+	return newFrom[SliceSampler](sliceSamplerInfo, []Option{With("model", Nested(model))}, p, more)
+}
+
+var RestoreSliceSampler = restoreOf[SliceSampler](sliceSamplerInfo)
+
+var sliceSamplerInfo = &estimatorInfo{name: "SliceSampler", params: paramsOf[SliceSamplerParams], wrap: wrapAs[SliceSampler], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// EllipticalSliceSampler is Elliptical slice sampling (Murray, Adams and MacKay 2010; a specification) for a target with a normal prior: each move is a point of the ellipse through the current point and a draw of the prior, and no step size is set. The model is the whole target, prior included, as for every sampler; mean and cov are the normal prior's, over the unconstrained parameters. The target is sampled exactly whatever normal is given, and efficiently when it is the prior.
+//
+// Make it with NewEllipticalSliceSampler; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreEllipticalSliceSampler makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve EllipticalSliceSampler (no LoadEllipticalSliceSampler): its MarshalBinary and WriteFile are refused in the core's words.
+type EllipticalSliceSampler struct {
+	*Model
+	cloner[EllipticalSliceSampler]
+}
+
+func (e *EllipticalSliceSampler) bind(m *Model) {
+	*e = EllipticalSliceSampler{m, cloner[EllipticalSliceSampler]{m}}
+}
+
+// EllipticalSliceSamplerIn makes a EllipticalSliceSampler in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var EllipticalSliceSamplerIn = makePlainOf("EllipticalSliceSampler")
+
+// NewEllipticalSliceSampler makes a EllipticalSliceSampler from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewEllipticalSliceSampler(model Estimator, mean Value, cov Value, more ...Option) (*EllipticalSliceSampler, error) {
+	return newPlain[EllipticalSliceSampler](ellipticalSliceSamplerInfo, []Option{With("model", Nested(model)), With("mean", mean), With("cov", cov)}, more)
+}
+
+var RestoreEllipticalSliceSampler = restoreOf[EllipticalSliceSampler](ellipticalSliceSamplerInfo)
+
+var ellipticalSliceSamplerInfo = &estimatorInfo{name: "EllipticalSliceSampler", wrap: wrapAs[EllipticalSliceSampler], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// Gibbs is Gibbs sampling with a kernel a site (a specification): each iteration moves every unconstrained coordinate in turn given the newest values of the others. A site whose full conditionals are normal (a normal target; a linear regression's coefficients and intercept; the hierarchical model's mu and eta) is drawn from them exactly; any other is moved by a slice update or a random walk. A linear regression is read from X'X and X'y, made once a run, so an iteration over its p coefficients costs p**2 operations and reads no row.
+//
+// Make it with NewGibbs; its parameters are the fields of GibbsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreGibbs makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Gibbs (no LoadGibbs): its MarshalBinary and WriteFile are refused in the core's words.
+type Gibbs struct {
+	*Model
+	cloner[Gibbs]
+}
+type GibbsParams struct {
+	StepSize    Opt[float64] `ml:"step_size"`     // The width of a 'slice' site's first interval and of each widening. Default: 1.0.
+	MaxStepsOut Opt[int]     `ml:"max_steps_out"` // The most widenings of a 'slice' site's interval, on both sides together (at most 1024). Default: 10.
+	Scale       Opt[float64] `ml:"scale"`         // The proposal's standard deviation of a 'random_walk' site. Default: 1.0.
+	SiteKernels Opt[Value]   `ml:"site_kernels"`  // What moves each site: 'conjugate' (a draw from its normal full conditionals), 'slice' (a slice update a coordinate) or 'random_walk' (one Metropolis step of the whole site). A list names one a site in the order the model samples them (coef, intercept, sigma; coef, intercept; mu, tau, eta; a program's inputs); one str is every site's. None takes 'conjugate' where it can be and 'slice' elsewhere. Default: None.
+}
+
+func (e *Gibbs) bind(m *Model) {
+	*e = Gibbs{m, cloner[Gibbs]{m}}
+}
+
+// GibbsIn makes a Gibbs in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var GibbsIn = makeOf[GibbsParams]("Gibbs")
+
+// NewGibbs makes a Gibbs from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewGibbs(model Estimator, p GibbsParams, more ...Option) (*Gibbs, error) {
+	return newFrom[Gibbs](gibbsInfo, []Option{With("model", Nested(model))}, p, more)
+}
+
+var RestoreGibbs = restoreOf[Gibbs](gibbsInfo)
+
+var gibbsInfo = &estimatorInfo{name: "Gibbs", params: paramsOf[GibbsParams], wrap: wrapAs[Gibbs], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// SGLD is Stochastic gradient Langevin dynamics (Welling and Teh 2011; a specification): x + e g + sqrt(2 temperature e) z, g the gradient estimated from a minibatch of the model's rows. There is no accept step, so the draws are approximate, closer as the step is smaller: iteration t takes e = step_size (step_size_offset + t) ** -step_size_decay.
+//
+// Make it with NewSGLD; its parameters are the fields of SGLDParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSGLD makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SGLD (no LoadSGLD): its MarshalBinary and WriteFile are refused in the core's words.
+type SGLD struct {
+	*Model
+	cloner[SGLD]
+}
+type SGLDParams struct {
+	StepSize       Opt[float64] `ml:"step_size"`        // The gradient's factor (Welling and Teh write half of their step for it). Default: 0.001.
+	BatchSize      Opt[int]     `ml:"batch_size"`       // The rows each gradient reads, drawn with replacement and weighted to the whole data. None reads every row. A model without rows of data takes None only. Default: None.
+	StepSizeDecay  Opt[float64] `ml:"step_size_decay"`  // The power the step falls with the iteration by; 0 keeps it. Welling and Teh ask for one in (0.5, 1]. Default: 0.0.
+	StepSizeOffset Opt[float64] `ml:"step_size_offset"` // What is added to the iteration, counted from 0 at the first warmup iteration, in the step's schedule. Default: 1.0.
+	Temperature    Opt[float64] `ml:"temperature"`      // The noise's factor: 1 samples the target, 0 is gradient ascent on it. Default: 1.0.
+}
+
+func (e *SGLD) bind(m *Model) {
+	*e = SGLD{m, cloner[SGLD]{m}}
+}
+
+// SGLDIn makes a SGLD in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SGLDIn = makeOf[SGLDParams]("SGLD")
+
+// NewSGLD makes a SGLD from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewSGLD(model Estimator, p SGLDParams, more ...Option) (*SGLD, error) {
+	return newFrom[SGLD](sGLDInfo, []Option{With("model", Nested(model))}, p, more)
+}
+
+var RestoreSGLD = restoreOf[SGLD](sGLDInfo)
+
+var sGLDInfo = &estimatorInfo{name: "SGLD", params: paramsOf[SGLDParams], wrap: wrapAs[SGLD], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// SGHMC is Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances.
+//
+// Make it with NewSGHMC; its parameters are the fields of SGHMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSGHMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SGHMC (no LoadSGHMC): its MarshalBinary and WriteFile are refused in the core's words.
+type SGHMC struct {
+	*Model
+	cloner[SGHMC]
+}
+type SGHMCParams struct {
+	StepSize       Opt[float64] `ml:"step_size"`        // The gradient's factor, the paper's eta: the square of the step HMC would take. Default: 0.001.
+	BatchSize      Opt[int]     `ml:"batch_size"`       // The rows each gradient reads, drawn with replacement and weighted to the whole data. None reads every row. A model without rows of data takes None only. Default: None.
+	StepSizeDecay  Opt[float64] `ml:"step_size_decay"`  // The power the step falls with the iteration by; 0 keeps it. Default: 0.0.
+	StepSizeOffset Opt[float64] `ml:"step_size_offset"` // What is added to the iteration, counted from 0 at the first warmup iteration, in the step's schedule. Default: 1.0.
+	Temperature    Opt[float64] `ml:"temperature"`      // The factor of the momentum's variance and of the noise's: 1 samples the target. Default: 1.0.
+	NumSteps       Opt[int]     `ml:"num_steps"`        // The steps between two momentum draws, 2 to 1024. The first moves by the momentum drawn; each later one reads a gradient of its own, so an iteration reads num_steps - 1. Default: 10.
+	Alpha          Opt[float64] `ml:"alpha"`            // The friction: the share of the momentum each step loses. Default: 0.01.
+	Beta           Opt[float64] `ml:"beta"`             // The noise the minibatches' gradients already carry, in alpha's units: that much less is added. At most alpha. Default: 0.0.
+}
+
+func (e *SGHMC) bind(m *Model) {
+	*e = SGHMC{m, cloner[SGHMC]{m}}
+}
+
+// SGHMCIn makes a SGHMC in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SGHMCIn = makeOf[SGHMCParams]("SGHMC")
+
+// NewSGHMC makes a SGHMC from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewSGHMC(model Estimator, p SGHMCParams, more ...Option) (*SGHMC, error) {
+	return newFrom[SGHMC](sGHMCInfo, []Option{With("model", Nested(model))}, p, more)
+}
+
+var RestoreSGHMC = restoreOf[SGHMC](sGHMCInfo)
+
+var sGHMCInfo = &estimatorInfo{name: "SGHMC", params: paramsOf[SGHMCParams], wrap: wrapAs[SGHMC], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// ParallelTempering is Parallel tempering, or replica exchange (a specification), for a target with several modes: each chain carries one replica per inverse temperature b, which samples the density to the power b by random-walk Metropolis, and neighbouring replicas exchange their points. The draws are those of the first replica, whose b is 1.
+//
+// Make it with NewParallelTempering; its parameters are the fields of ParallelTemperingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreParallelTempering makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ParallelTempering (no LoadParallelTempering): its MarshalBinary and WriteFile are refused in the core's words.
+type ParallelTempering struct {
+	*Model
+	cloner[ParallelTempering]
+}
+type ParallelTemperingParams struct {
+	Scale               Opt[float64] `ml:"scale"`                // The first replica's proposal standard deviation; the replica of inverse temperature b proposes with scale / sqrt(b). Default: 1.0.
+	InverseTemperatures Opt[Value]   `ml:"inverse_temperatures"` // The replicas' inverse temperatures: 1 first, then decreasing and positive, at most 64. None is [1, 0.5, 0.25, 0.125]. Default: None.
+}
+
+func (e *ParallelTempering) bind(m *Model) {
+	*e = ParallelTempering{m, cloner[ParallelTempering]{m}}
+}
+
+// ParallelTemperingIn makes a ParallelTempering in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var ParallelTemperingIn = makeOf[ParallelTemperingParams]("ParallelTempering")
+
+// NewParallelTempering makes a ParallelTempering from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewParallelTempering(model Estimator, p ParallelTemperingParams, more ...Option) (*ParallelTempering, error) {
+	return newFrom[ParallelTempering](parallelTemperingInfo, []Option{With("model", Nested(model))}, p, more)
+}
+
+var RestoreParallelTempering = restoreOf[ParallelTempering](parallelTemperingInfo)
+
+var parallelTemperingInfo = &estimatorInfo{name: "ParallelTempering", params: paramsOf[ParallelTemperingParams], wrap: wrapAs[ParallelTempering], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // NewColumnTransformerMakeColumnTransformer is Python's ColumnTransformer.make_column_transformer(...): Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of ColumnTransformerMakeColumnTransformerParams.
 func NewColumnTransformerMakeColumnTransformer(transformers Value, p ColumnTransformerMakeColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
@@ -78142,7 +78375,7 @@ func NewGradientBoostingFromText(lossFunction string, text string, nFeaturesIn i
 
 type GradientBoostingFromTextParams struct {
 	NClasses    Opt[int]     `ml:"n_classes"`    // Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text. Default: None.
-	NumericMode Opt[string]  `ml:"numeric_mode"` // The numeric mode recorded with the model. Default: None.
+	NumericMode Opt[string]  `ml:"numeric_mode"` // The numeric mode the model predicts in; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Bias        Opt[float64] `ml:"bias"`         // The starting constant; must agree with the model text when given. Default: None.
 	Estimator   Opt[string]  `ml:"estimator"`    // The class that saved the model. Default: 'GradientBoosting'.
 	CategoryMap Opt[Value]   `ml:"category_map"` // The model's category_map_ (a model fitted with cat_features). Default: None.
@@ -79138,6 +79371,13 @@ var estimatorInfos = []*estimatorInfo{
 	multiMarginLossInfo,
 	nestedEstimatorInfo,
 	sparsemaxInfo,
+	mALAInfo,
+	sliceSamplerInfo,
+	ellipticalSliceSamplerInfo,
+	gibbsInfo,
+	sGLDInfo,
+	sGHMCInfo,
+	parallelTemperingInfo,
 }
 
 // Abs calls abs of the estimator's class, which the core says whether it has (Call).

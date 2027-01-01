@@ -42,6 +42,7 @@ from autograd.program_device_execution import program_device_execute  # lane for
 from autograd.program_entries import program_execute_prepare, program_execute_run
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_kept import program_place_fixed
+from autograd.program_kept import program_run_refused  # lane w1390
 from autograd.program_save import program_save_verified
 from autograd.program_slots import (  # lane w1252: the library's own slots
     LentSlot, program_slots_run, program_slots_vjp, slots_points,
@@ -402,6 +403,11 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
                 dsts.append(FP(unsafe_from_address=Int(held[k].unsafe_ptr())))
                 direct.append(False)
         program_place_fixed(s[], pi)  # lane w1130: where its values lie, made at the first run (one test after it)
+        comptime if E.IS_DEVICE:
+            # lane w1390: a program the device cannot hold is refused HERE, in words made once with the plan, before
+            # its inputs are uploaded (the driver's error came at some launch). One length test a run; none in the
+            # CPU library
+            program_run_refused(s[], pi)
         s[].run_program(pid, srcs, dsts)
         _ = inputs^
         for k in range(n_out):  # driver-loop: over program outputs (the ones the caller gave no dst)

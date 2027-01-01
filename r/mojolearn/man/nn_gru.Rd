@@ -12,7 +12,7 @@ nn_gru(input_size, hidden_size, num_layers = 1, bias = TRUE, batch_first = FALSE
 \item{input_size}{The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input) (required).}
 \item{hidden_size}{The size of the hidden state (required).}
 \item{num_layers}{Stacked recurrent layers (default 1).}
-\item{bias}{Learned biases; must be True (bias=False is refused) (default TRUE).}
+\item{bias}{Learn the gates' biases; False leaves them out (float32 models) (default TRUE).}
 \item{batch_first}{PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value (default FALSE).}
 \item{dropout}{Dropout after every layer but the last, in [0, 1) (default 0.0).}
 \item{bidirectional}{Also run each layer backwards and join the two (default FALSE).}

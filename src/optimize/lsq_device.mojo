@@ -52,6 +52,7 @@ from optimize.lsq_cells import (
     LSQ_SUM_BLOCK, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
 )
 from optimize.lsq_asked import LsqReplay, asked_device_rows, asked_device_terms  # lane w1255
+from optimize.lsq_grouped import grouped_device_rows  # lane w1354
 from optimize.lsq_whole import whole_device_rows, whole_device_terms, whole_instruction_units  # lane w842
 from optimize.words import opt_range
 from usermodel.lower import um_plan_header
@@ -134,8 +135,13 @@ struct LsqDevice(Movable):
     var units: List[Int]
     #: lane w1255: a whole problem whose program calls the library: the program, replayed (optimize/lsq_asked.mojo); one or none
     var asked: List[ArcPointer[LsqReplay]]
+    #: lane w1354: a whole problem with jac_sparsity: its groups of columns (0: none given) and the words of them (optimize/grouped_jacobian.mojo)
+    var groups: Int
+    var structure: List[DeviceBuffer[DType.float32]]
 
     def __init__(out self):
+        self.groups = 0
+        self.structure = List[DeviceBuffer[DType.float32]]()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.m = 0
         self.n = 0
@@ -236,6 +242,14 @@ def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: I
     _ = len(pp)  # read through its address by the upload above
 
 
+def lsq_device_structure(mut dev: LsqDevice, words: List[Float32]) raises:
+    """After `lsq_device_open`, of a problem with jac_sparsity: its words up, once a solve. One wait."""
+    var ctx = _ctx()
+    dev.structure.append(_up(ctx, Int(words.unsafe_ptr()), len(words)))
+    ctx.synchronize()
+    _ = len(words)  # read through its address by the upload above
+
+
 def lsq_device_close(mut dev: LsqDevice) raises:
     """The solve's words freed, and the frees drained on the context (x_decomp/linalg_public_device.mojo DEVIATION
     3010)."""
@@ -244,6 +258,7 @@ def lsq_device_close(mut dev: LsqDevice) raises:
     var ctx = _ctx()
     dev.held = List[DeviceBuffer[DType.float32]]()
     dev.units = List[Int]()
+    dev.structure = List[DeviceBuffer[DType.float32]]()
     ctx.synchronize()
 
 
@@ -348,6 +363,11 @@ def lsq_rows_enqueue(ctx: DeviceContext, mut dev: LsqDevice, mut dx: DeviceBuffe
     if dev.whole:
         if len(dev.asked) > 0:  # lane w1255, as in `lsq_sum_enqueue`
             asked_device_rows(ctx, dev.asked[0][], dpp, dx, dy, dw, dws, drows, m, n, dev.per, flags, loss, f_scale)
+        elif dev.groups > 0:  # lane w1354: jac_sparsity
+            var structure = dev.structure[0].copy()
+            grouped_device_rows(ctx, dpp, dx, dy, dw, dws, drows, structure, dev.groups, dev.units, m, n, dev.span,
+                                (1 + dev.span) * dev.per, flags, loss, f_scale)
+            _ = structure^  # (the solve's own buffer, held to its end)
         else:
             whole_device_rows(ctx, dpp, dx, dy, dw, dws, drows, dev.units, m, n, dev.span, (1 + dev.span) * dev.per,
                               flags, loss, f_scale)

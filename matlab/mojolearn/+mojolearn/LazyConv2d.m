@@ -12,7 +12,7 @@ classdef LazyConv2d < mojolearn.Model
 %     dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
 %     groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
 %     bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
-%     padding_mode: 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused (int|float|bool|str|None|tuple|list, default "zeros").
+%     padding_mode: What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end) (int|float|bool|str|None|tuple|list, default "zeros").
 %     device: Must be None: the parameters are where the model is (Sequential's device) (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     dtype: Must be None: the parameters have the model's dtype (Sequential.to converts it) (str|None, default null).
 %

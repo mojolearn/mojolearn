@@ -1322,6 +1322,28 @@ def weighted_units_device(
     _ = d_w^
 
 
+def sample_units_device(dsts: List[Int], n_pool: Int, n_draw: Int, replace: Bool, seed: Int, first: Int) raises:
+    """`sample_indices_device` for a bag's members without weights: member u's `n_draw` >= 1 row numbers, stream `first` +
+    2 u, into the int32 host words `dsts[u]`. With replacement one wait for all; without, a selection each."""
+    if not replace:
+        for u in range(len(dsts)):  # driver-loop: over the members (a selection each)
+            sample_indices_device(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), n_pool, n_draw, False,
+                                  seed, first + 2 * u)
+        return
+    if n_pool <= 0 or n_draw < 1:
+        raise Error("x_trees sample_indices: need n_pool > 0 and 0 <= n_draw (<= n_pool without replacement)")
+    var ctx = _ctx()
+    var d_res = ctx.enqueue_create_buffer[DType.int32](n_draw)
+    for u in range(len(dsts)):  # driver-loop: over the members (their draws, a launch each)
+        ctx.enqueue_function[si_replace_kernel](
+            d_res.unsafe_ptr(), Int64(n_draw), stream_base(seed, first + 2 * u), UInt64(n_pool),
+            grid_dim=_blocks(n_draw), block_dim=OPS_TPB,
+        )
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), src_buf=d_res)
+    ctx.synchronize()
+    _ = d_res^
+
+
 # ------------------------------------------- the meta-estimators' per-row stages (audit w550-a7a) --
 # OneVsOneClassifier's vote (scikit-learn's `_ovr_decision_function`), OutputCodeClassifier's nearest code
 # (`pairwise_distances_argmin` over the code book) and a threshold classifier's compare

@@ -33,7 +33,8 @@ from autograd.function_rule_kit import (
 from autograd.function_rule_state import RuleStatement, stated_checked, stated_checked_by_size
 from autograd.function_rule_steps import _add_at, _counting, _index, _spread
 from core.native_json_value import JsonDoc
-from optimize.program_slopes import ProgramRecord, ProgramSlopes, program_at_rows, program_loaded, same_numbers
+from optimize.program_slopes import ProgramSlopes, program_at_rows, program_loaded, same_numbers
+from optimize.record_slopes import ProgramRecord
 from optimize.rule_arguments import rule_objective, rule_opened, rule_program_of
 
 #: the filters, whose backward is written here; and those that are a formula (autograd/function_rule_state.mojo)

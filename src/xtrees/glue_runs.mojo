@@ -503,11 +503,21 @@ def dart_rescale_run(c: XtCall) raises -> Int:
 
 
 def sample_indices_run(c: XtCall) raises -> Int:
-    """params = [n_pool, n_draw, replace, seed, stream]."""
-    _addrs(c, 1, "x_trees_sample_indices")
-    var out_addr = _a(c, 0)
+    """params = [n_pool, n_draw, replace, seed, stream]; of several addresses [draw 0, draw 1, ...] a bag's members, member
+    u on the stream `stream` + 2 u."""
     _need(c, 5, "x_trees_sample_indices")
     var n_draw = _count(_i(c, 1), "x_trees_sample_indices")
+    if c.n_addrs > 1:
+        comptime if XTREES_DEVICE_OPS:
+            var dsts = List[Int](capacity=c.n_addrs)
+            for u in range(c.n_addrs):  # small-loop(the members: one address each)
+                dsts.append(_a(c, u))
+            elem_dev.sample_units_device(dsts, _i(c, 0), n_draw, _i(c, 2) != 0, _i(c, 3), _i(c, 4))
+        else:
+            raise Error("x_trees_sample_indices: a CPU library draws a bag's rows over its cores, not by this operation")
+        return n_draw
+    _addrs(c, 1, "x_trees_sample_indices")
+    var out_addr = _a(c, 0)
     if n_draw > 0:
         comptime if XTREES_DEVICE_OPS:
             elem_dev.sample_indices_device(i32_ptr(out_addr), _i(c, 0), n_draw, _i(c, 2) != 0,

@@ -641,7 +641,7 @@ structure Params where
   groups : Arg := .unset
   /-- Add a learned bias per output channel. Default: `true`. -/
   bias : Arg := .unset
-  /-- 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: `"zeros"`. -/
+  /-- What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: `"zeros"`. -/
   paddingMode : Arg := .unset
   /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
   device : Arg := .unset
@@ -681,7 +681,7 @@ structure Params where
   groups : Arg := .unset
   /-- Add a learned bias per output channel. Default: `true`. -/
   bias : Arg := .unset
-  /-- 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: `"zeros"`. -/
+  /-- What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: `"zeros"`. -/
   paddingMode : Arg := .unset
   /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
   device : Arg := .unset
@@ -903,9 +903,9 @@ structure Params where
   eps : Arg := .unset
   /-- The running statistics' update weight, in [0, 1]. Default: `0.1`. -/
   momentum : Arg := .unset
-  /-- Must be True: a learned scale and shift. Default: `true`. -/
+  /-- Learn a scale and shift per channel; False leaves both out (float32 models). Default: `true`. -/
   affine : Arg := .unset
-  /-- Must be True: predict normalizes with the running statistics. Default: `true`. -/
+  /-- Keep running statistics for predict; False (float32 models) normalizes by the rows of the batch at prediction too, which then needs more than one value per channel. Default: `true`. -/
   trackRunningStats : Arg := .unset
   /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
   device : Arg := .unset

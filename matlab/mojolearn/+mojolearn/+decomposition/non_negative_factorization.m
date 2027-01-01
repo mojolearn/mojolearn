@@ -1,5 +1,5 @@
 function varargout = non_negative_factorization(varargin)
-%NON_NEGATIVE_FACTORIZATION  Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
+%NON_NEGATIVE_FACTORIZATION  Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
 %   [W, H, n_iter] = mojolearn.decomposition.non_negative_factorization(X, W, H, n_components, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The non-negative data, (n_samples, n_features).

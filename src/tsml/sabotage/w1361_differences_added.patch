@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -310,3 +310,3 @@
+         var row = t // (q.a1 - 1)
+-        var at = q.a0 + row * q.a1 + t - row * (q.a1 - 1)
++        var at = q.a0 + row * q.a1  # SABOTAGE w1361-differences-added: the first difference everywhere
+         _put(i, q.a2 + t, ftz(_real(i, at + 1) - _real(i, at)))

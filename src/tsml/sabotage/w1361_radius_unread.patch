@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -144,3 +144,3 @@
+         if self.kind == 1:
+-            var radius = Int(i.load(s + TQ_RADIUS))
++            var radius = m  # SABOTAGE w1361-radius-unread
+             self.before = radius + max(m - n, 0)

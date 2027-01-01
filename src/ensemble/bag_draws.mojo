@@ -14,14 +14,17 @@ scikit-learn 1.9.1 (sklearn/ensemble/_bagging.py):
 
 Both Bagging routes call this module: the public door (bindings/trees_public_boost_door.mojo `_bagging_fit_bags`)
 and the META member (core/ensemble_member.mojo `_fit_bag`), and IsolationForest's weighted fit (lane w1373,
-isolation_forest/isolation_forest_member.mojo `_weighted_fit`). The draws run on the host, one law on every column
-(the weighted draw with replacement is `xtrees/ops.mojo::weighted_sample`, the CPU column's spelling of the device
-one; the draw without replacement is the exponential-clock law below, an order-free selection). Of sample weights in a
-device slot (lane w1177) both weighted laws run there, `xtrees/ops_device_elem.mojo::weighted_units_device`, and draw the
-same rows. No Python.
+isolation_forest/isolation_forest_member.mojo `_weighted_fit`). One law on every column (the weighted draw with
+replacement is `xtrees/ops.mojo::weighted_sample`, the CPU column's spelling of the device one; the draw without
+replacement is the exponential-clock law below, an order-free selection): a CPU library draws every member's rows over its
+cores (`bag_draw_units`), a GPU library on the device (`bag_draw_rows_there`, lane w1400; weights in a device slot since lane
+w1177: `xtrees/ops_device_elem.mojo` `weighted_units_device` and `sample_units_device`), and they are the same rows. A
+member's features, of which there are few, are drawn on the host. No Python.
 """
 from std.memory import bitcast
 from checks.numerics import identical_log64
+from core.entry_table import EntryRef
+from xtrees.glue_calls import xt_sample_units, xt_weighted_units
 from xtrees.ops import stream_base, draw, unit, weighted_sample, sample_indices, smallest_keys, CLOCK_NEVER
 from core.host_parallel import host_parallelize
 
@@ -176,6 +179,21 @@ def bag_counts_units(dst_at: List[Int], draw_at: List[Int], draw_n: List[Int], n
     _ = len(dst_at)  # read through the tasks above
     _ = len(draw_at)
     _ = len(draw_n)
+
+
+def bag_draw_rows_there(glue: EntryRef, rows_at: List[Int], first: Int, weights: BagWeights, weighted: Bool, n: Int,
+                        n_rows: Int, bootstrap: Bool, seed: Int) raises:
+    """`bag_draw_units`' row draws on the device of a GPU library's trees glue: member `first` + i's `n_rows` rows, stream
+    2 (`first` + i), into the host words `rows_at[i]`. The same rows, and the same refusal."""
+    if len(rows_at) == 0:
+        return
+    if not weighted:
+        _ = xt_sample_units(glue, rows_at, n, n_rows, seed, 2 * first, bootstrap)
+        return
+    if not bootstrap and n_rows > weights.positive:
+        raise Error("ValueError: Fewer non-zero entries in p than size")
+    _ = xt_weighted_units(glue, Int(weights.w64.unsafe_ptr()), rows_at, n, n_rows, seed, 2 * first, bootstrap)
+    _ = len(weights.w64)  # read through its address by the draws
 
 
 def bag_draw_units(rows_at: List[Int], cols_at: List[Int], first: Int, weights: BagWeights, weighted: Bool, n: Int,

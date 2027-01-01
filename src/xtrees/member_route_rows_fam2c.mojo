@@ -161,13 +161,15 @@ def dart_route_row(mode: Int, vendor: Int, dart: EntryRef, glue: EntryRef, fores
 
 
 @always_inline
-def iforest_route_row(mode: Int, vendor: Int, entry: EntryRef) -> DeviceRoute:
+def iforest_route_row(mode: Int, vendor: Int, entry: EntryRef, glue: EntryRef) -> DeviceRoute:
     """The IsolationForest member route (isolation_forest/isolation_forest_member.mojo reads `entry`, `mode`,
-    `vendor`)."""
+    `vendor`, and `second`, the x_trees glue entry, by which a weighted fit's rows are drawn on the device)."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
     route.entry = entry
+    route.second = glue
+    route.has_second = True
     return route^
 
 
@@ -221,7 +223,8 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
                 EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)),
                 EntryRef(rf_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         else:
-            route = iforest_route_row(m, v, EntryRef(iforest_host_entry_native, entry_ref_word(m, v, IF_OP_COUNT)))
+            route = iforest_route_row(m, v, EntryRef(iforest_host_entry_native, entry_ref_word(m, v, IF_OP_COUNT)),
+                                      EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)))
     else:
         # the GPU forest entries' store transport tables (Tree, ExtraTrees and Dart name them), before any member of
         # this route asks for one (ensemble/forest_store_publish.mojo; lane w73-providers)
@@ -241,7 +244,8 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
                 EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)),
                 EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         else:
-            route = iforest_route_row(m, v, EntryRef(svm_iforest_entry_v1, entry_ref_word(m, v, IF_OP_COUNT)))
+            route = iforest_route_row(m, v, EntryRef(svm_iforest_entry_v1, entry_ref_word(m, v, IF_OP_COUNT)),
+                                      EntryRef(seam_trees_glue(), entry_ref_word(m, v, XT_OP_COUNT)))
     if family == MEMBER_FAMILY_TREE:
         plan.member = MemberRef(EntryRef(tree_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_EXTRA_TREES:

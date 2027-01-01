@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -400,3 +400,3 @@
+         if time < q.a1 - 1:
+-            acc = dsub(acc, u.load(at))
++            acc = dsub(acc, D64_ZERO)  # SABOTAGE w1393-difference-one-side
+         u.store(q.a2 + t, acc)

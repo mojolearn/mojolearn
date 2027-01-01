@@ -4,13 +4,52 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### A program's memory is planned with its values' sizes
+
+- **A program larger than the GPU is refused before it starts**, in words that give the bytes it holds at one time, the device's memory
+  and its largest value: `Program.run` and `Program.profile` at the captured shapes, and `Program.fit` whose batch has the captured shape
+  (by the least one training step holds). On an Apple GPU, whose memory is the machine's, `Program.validate` states the figures and
+  nothing is refused by them.
+- **A run reserves less storage.** Storage that a value no longer needs is taken by the next value it fits, and an elementwise operation
+  (`relu`, `gelu`, `scale`, ...) that alone reads its operand writes its result where the operand was. The answers are the same bits;
+  nothing is added to a run.
+
 ### The new modules follow their references' documentation
 
 - **Names, orders and defaults** of the modules new in this release are those POT, qpth, NumPyro, PyDMD, SALib, PySINDy, Pymanopt, Chaospy,
-  torchcde, MNE, scikit-survival and BoTorch document: `ot.da`'s `fit(Xs, ys, Xt, yt)` and `fit_transform`, `cvxlayers`' `(Q, p, G, h, A, b)`,
+  torchcde, MNE, scikit-survival, BoTorch, TensorLy, BlackJAX and GSTools document: `ot.da`'s `fit(Xs, ys, Xt, yt)` and `fit_transform`, `cvxlayers`' `(Q, p, G, h, A, b)`,
   `SVI.run(rng_key, num_steps, *args)`, `SINDy.fit(feature_names=)`, polynomials called with one array a variable, `CSP(restr_type=None)`,
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
+- **`standard_bins`** takes `(pos, dim, latlon, mesh_type, bin_no, max_dist, geo_scale)` in GSTools' order, and **`geo_scale`** there and in
+  `vario_estimate` gives a `latlon` variogram's bins in kilometres or degrees.
+
+### Uncertain inputs, sparse Jacobians and learned programs
+
+- **`differentiate.propagate(f, mean, cov, method=)`**: the mean and the covariance of a program's answer at uncertain inputs, to first order
+  ('linear'), by the unscented points ('unscented'), by draws ('monte_carlo') or by a polynomial chaos expansion ('pce'), with gradients in the mean,
+  the covariance and the program's numbers.
+- **`differentiate.group_columns(A)` and `sparse_jacobian(f, x, sparsity)`**: the exact Jacobian of a program whose nonzeros are known, by one
+  forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
+- **`LinearOperator.jacobian(f, x)`** (`sparse.linalg.operator_jacobian`): the Jacobian of a program at a point as a linear operator, with both of its
+  products and no matrix formed, for every solver of `sparse.linalg`: a Newton step is `gmres(J, -f)`.
+- **`jac_sparsity`** of `optimize.least_squares`, of `integrate.solve_ivp`'s 'Radau' and 'BDF' and of the solver classes `integrate.Radau` and `BDF`: the
+  exact Jacobian in one sweep a group of columns that share no row of the structure, with the numbers of the dense one.
+- **`optimize.minimize(hessp=)`** takes a program of the Hessian's product with a vector for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr';
+  without one they use the exact product of the objective's own program, as before. `optimize.fmin_ncg(fhess_p=)` is the same under SciPy's older name.
+- **`differentiate.precision_plan(values, budget, slopes, shapes, f=)` and `hold_formats`**: which number format, from FP32 to INT4, can hold each tensor of
+  a program so that its answer moves by at most `budget`, as data, with the error and the bytes of every choice; and the tensors held so. With `f` a saved
+  program they plan its own inputs, parameters and operations, and run it with each held in its format.
+- **`optimize.minimize_robust(fun, x0, scenarios, measure=)`**: the worst case, the mean or the mean of the worst part of a program over scenarios of
+  its uncertain numbers, minimized, with a constraint that holds in every scenario or in all but a given share of them. Its value and its
+  solution have gradients in the scenarios, in `args` and in the bounds in a recording Session.
+- **`integrate.forward_sensitivity(fun, t_span, y0, args)`**: the solution of an initial value problem and its derivatives in `y0` and `args` at every
+  answered time, integrated together by any of `solve_ivp`'s methods, with gradients of both; with `events`, the derivatives of each event's time and of
+  the state there (`dt_events`, `dy_events`), which have gradients too.
+- **`Sequential.quadratic_program(n_ineq, n_eq=0)` and `nn.QuadraticProgram`**: a layer that answers the solution of a quadratic program whose cost
+  and rows are learned (OptNet), by `cvxlayers`' own solve and gradient.
+- **`Sequential.equilibrium(max_iter=50, tol=1e-8)` and `nn.Equilibrium`**: a layer that answers the root z = tanh(W z + x + b) of a learned system (a
+  deep equilibrium model), differentiated at the root and refused where the solve did not settle.
 
 ### Several objectives at once
 
@@ -92,6 +131,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   of clouds, spaces known by their own distances, and domain adaptation.
 - In a recorded `Session` the costs and the plans carry gradients in the points, the cost matrix and the weights: a point cloud can be
   learned through its Sinkhorn divergence. **`ot.plan_vjp`** answers the gradient of a plan for a gradient of your own.
+
+### Machine learning on time series
+
+- **`tsml`** aligns series under tslearn's names: `dtw`, `dtw_path`, `soft_dtw`, `soft_dtw_alignment`, `gak` and the matrices `cdist_dtw`,
+  `cdist_soft_dtw`, `cdist_soft_dtw_normalized` and `cdist_gak`, with Sakoe-Chiba and Itakura bands, several coordinates and series of
+  unequal length; `lb_envelope` and `lb_keogh`; the barycenters `euclidean_barycenter`, `dtw_barycenter_averaging` and
+  `softdtw_barycenter`; `TimeSeriesKMeans`, `KNeighborsTimeSeriesClassifier`, `LearningShapelets` and `shapelet_transform`; scalings and
+  resampling of series.
+- **`Rocket`**, **`MiniRocket`** and **`MultiRocket`** (sktime's names) turn series into features for a linear classifier; the drawn kernels
+  are the same on every run and device.
+- All six estimators are steps of a `Pipeline` and of a search, and are saved as every other.
+- **`stump`**, `mass`, `motifs` (stumpy's names) and `discords` find the patterns a series repeats and the ones it does not, with windows
+  scaled or, by `normalize=False` and `p`, as they are. **`allc`** and `atsc` follow a pattern that drifts; **`snippets`** finds the pieces
+  that stand best for a series.
+- In a recorded `Session` the distances, the barycenters, the settled fits of `time_series_kmeans_fit` and `learning_shapelets_fit`, the
+  kernel transforms, `shapelet_transform`, the matrix profile and the scalings carry gradients in the series. `cdist_vjp`, `rocket_vjp`,
+  `mini_rocket_fit_vjp`, `multi_rocket_vjp`, `shapelet_vjp`, `lb_keogh_vjp`, `dtw_barycenter_vjp` and `softdtw_barycenter_vjp` answer them
+  for a gradient of your own.
 
 ### Equations of motion from data
 

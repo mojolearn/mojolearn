@@ -204,14 +204,15 @@ struct _XiPool(Movable):
     def fp(mut self, s: Int) -> FPtr:
         return self.f[s].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
-    def scan_into(mut self, f: IPtr, m: Int, part: Int, ex: Int, tot: Int) raises:
-        """The exclusive integer scan of m flags into ex, the total into tot[0]."""
+    def scan_into(mut self, f: IPtr, m: Int, part: Int, ex: Int, tot: Int, at: Int = 0) raises:
+        """The exclusive integer scan of m flags into ex, the total into tot[at]."""
         var nb = (m + SCAN_PER - 1) // SCAN_PER
         if nb < 1:
             nb = 1
         self.ctx.enqueue_function[scan_part_kernel](f, Int32(m), self.ip(part), grid_dim=nb, block_dim=RTPB)
         self.ctx.enqueue_function[scan_out_kernel](
-            f, Int32(m), self.ip(part), Int32(nb), self.ip(ex), self.ip(tot), grid_dim=nb, block_dim=RTPB,
+            f, Int32(m), self.ip(part), Int32(nb), self.ip(ex), self.ip(tot).unsafe_offset(at), grid_dim=nb,
+            block_dim=RTPB,
         )
 
     def scan(mut self, f: IPtr, m: Int) raises -> Tuple[Int, Int]:
@@ -223,12 +224,14 @@ struct _XiPool(Movable):
         self.scan_into(f, m, part, ex, tot)
         return (ex, tot)
 
-    def read1(mut self, s: Int) raises -> Int:
-        var h = List[Int32](unsafe_uninit_length=1)
-        var view = self.i[s].create_sub_buffer[DType.int32](0, 1)
+    def words(mut self, s: Int, count: Int) raises -> List[Int32]:
+        """The first `count` words of a slot, home; one wait."""
+        var h = List[Int32](length=count, fill=Int32(0))
+        var view = self.i[s].create_sub_buffer[DType.int32](0, count)
         self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=view)
         self.ctx.synchronize()
-        return Int(h[0])
+        _ = view^
+        return h^
 
     def table(mut self, src: FPtr, m: Int, is_max: Bool) raises -> Int:
         """A sparse min / max table over m values (level k at k * m)."""
@@ -350,10 +353,11 @@ def optics_xi_device(
         var nbm = (mmax + SCAN_PER - 1) // SCAN_PER
         var part = P.ib(nbm if nbm > 0 else 1)
         var ex = P.ib(mmax)
-        var tot = P.ib(1)
-        var counts = List[Int]()
+        var parts = (nu + rows - 1) // rows
+        var tot = P.ib(parts)
         var r0 = 0
-        while r0 < nu:
+        var q = 0
+        while r0 < nu:  # driver-loop: over the parts of the pairs (their counts come home together)
             var rr = rows if r0 + rows <= nu else nu - r0
             var m = rr * nd
             ctx.enqueue_function[xi_pair_kernel](
@@ -361,18 +365,19 @@ def optics_xi_device(
                 P.fp(mibt), Int32(ne1), xc, Int32(min_cluster_size), Int32(1 if pc else 0), Int32(nd),
                 Int32(r0), P.ip(flag), P.ip(cs_), P.ip(ce_), Int32(m), grid_dim=pgrid(m), block_dim=PTPB,
             )
-            P.scan_into(P.ip(flag), m, part, ex, tot)
-            var k = P.read1(tot)
-            counts.append(k)
-            c += k
+            P.scan_into(P.ip(flag), m, part, ex, tot, q)
+            q += 1
             r0 += rr
+        var counts = P.words(tot, parts)
+        for k in range(parts):  # small-loop(the parts' counts)
+            c += Int(counts[k])
         cl = P.ib(2 * c)
         rw = P.ib(c)
-        var one = len(counts) == 1
+        var one = parts == 1
         var off = 0
         r0 = 0
-        var q = 0
-        while r0 < nu:
+        q = 0
+        while r0 < nu:  # driver-loop: over the parts of the pairs
             var rr = rows if r0 + rows <= nu else nu - r0
             var m = rr * nd
             if not one:
@@ -386,7 +391,7 @@ def optics_xi_device(
                 P.ip(flag), P.ip(ex), P.ip(cs_), P.ip(ce_), Int32(r0), Int32(nd), Int32(off), P.ip(cl), P.ip(rw),
                 Int32(m), grid_dim=pgrid(m), block_dim=PTPB,
             )
-            off += counts[q]
+            off += Int(counts[q])
             q += 1
             r0 += rr
     if c > 0:

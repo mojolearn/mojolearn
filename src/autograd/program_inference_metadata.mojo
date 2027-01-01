@@ -71,6 +71,12 @@ struct SlotPlacement(Movable):
     next node takes them: a run holds the program's widest cut, not the sum of its values. Before, a value's slot was the
     next one in creation order and nothing was taken again before the next run.
 
+    WHICH NODE HANDS A VALUE BACK IS THE PLAN'S (lane w1390), and this struct asks nothing of it: `ran` hands back what
+    the list names at the node that names it. The value a node's own value fits best is listed at the node before it,
+    last, so that it is the slot taken next (autograd/program_extent.mojo `placement_by_extent`: later than the value's
+    last reader, never sooner); the operand an elementwise map overwrites is listed before the map
+    (autograd/program_optimize.mojo `in_place_operands`, whose note carries the proof).
+
     HOW, WITHOUT A TEST IN THE TAPE. `Tape._alloc` takes the slot at the tape's cursor. A slot handed back is exchanged
     with the last one in use and the cursor steps down over it, so it is the next one taken; no operation, no trainer and
     no other run of a tape pays anything. A slot taken by a node belongs to that node's value, scratch included.
@@ -193,12 +199,16 @@ struct ProgramPlan(Movable):
     var optimization: ProgramOptimization
     var replay: PreparedProgramReplay
     var placement: SlotPlacement
+    #: lane w1390: why the device cannot hold a run of this plan at the program's captured shapes, in words; empty where
+    #: it can (autograd/program_kept.mojo `keep_plan` makes it with the plan; a run tests its length, once)
+    var refusal: String
 
     def __init__(out self, var optimization: ProgramOptimization, var replay: PreparedProgramReplay,
                  var placement: SlotPlacement):
         self.optimization = optimization^
         self.replay = replay^
         self.placement = placement^
+        self.refusal = String("")
 
 
 struct RewrittenRun(Movable):
@@ -264,6 +274,12 @@ struct PreparedInferenceReplay(Movable):
     #: `slots_lend`): 0 not asked yet, 1 yes, 2 no (an operation of the program may write an operand in place). Asked
     #: once a program, by a replay on lent slots alone
     var lends: Int
+    #: lane w1390, THE REFUSAL BEFORE THE FIRST LAUNCH: why the device cannot hold the fixed-shape run (`refusal`, made
+    #: with `placement`: autograd/program_kept.mojo `program_place_fixed`) or a step of the fit of `trained_for` at the
+    #: captured shapes (`step_refusal`, made with `step_plan`: `keep_training`), in words; empty where it can, where a
+    #: shape is unknown, in the CPU library and on an Apple GPU. A run and a fit test the length, once
+    var refusal: String
+    var step_refusal: String
 
     def __init__(out self, p: OpsProgram, slot_bits: Int, slot_mask: Int):
         self.replay = PreparedProgramReplay(p)
@@ -290,6 +306,8 @@ struct PreparedInferenceReplay(Movable):
         self.step_plan = List[StepPlacement]()
         self.step_fold = List[Int]()
         self.lends = 0
+        self.refusal = String("")
+        self.step_refusal = String("")
 
     def trained_with(self, trainable: List[Bool]) -> Bool:
         """Whether the training step's description was looked for with exactly this set of trained parameters. One

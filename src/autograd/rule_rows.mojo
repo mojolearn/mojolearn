@@ -113,6 +113,8 @@ from pce.rules_pce import rule_rows_pce
 from bandits.rules_bandits import rule_rows_bandits
 from moo.rules_moo import rule_rows_moo
 from tensordec.rules_tensordec import rule_rows_tensordec
+from tsml.rules_tsml import rule_rows_tsml  # lane w1361
+from tsml.rule_rows_series import rule_rows_series  # lane w1393
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -157,6 +159,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_optim(operation, ask, made):  # the optimizers' (unit nnsession)
         return True
     if rule_rows_dart(operation, ask, made):  # DART's (unit trees)
+        return True
+    if rule_rows_series(operation, ask, made):  # the time series estimators' (unit tsml)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True
@@ -304,6 +308,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_moo(operation, ask, made):  # the hypervolume's, the indicators', the scalarizations', the crowding's (unit moo)
         return
     if rule_rows_tensordec(operation, ask, made):  # the tensor decompositions' (unit tensordec)
+        return
+    if rule_rows_tsml(operation, ask, made):  # the time series functions' (unit tsml)
         return
     if _asked_of_classes(operation, ask, made):
         return

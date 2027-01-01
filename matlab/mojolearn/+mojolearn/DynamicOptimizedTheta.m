@@ -7,7 +7,7 @@ classdef DynamicOptimizedTheta < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     season_length: Number of observations per season (int, default 1).
 %     decomposition_type: Seasonal decomposition used when the series tests as seasonal (str, default "multiplicative").
-%     model: Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta (str|None, default null).
+%     model: ``"DOTM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them) (str|None, default null).
 %     initial_smoothed: Fixes the initial smoothed level; None estimates it (float|None, default null).
 %     alpha: Fixes the smoothing parameter; None estimates it (float|None, default null).
 %     theta: Fixes the theta coefficient; None estimates it (float|None, default null).

@@ -1,0 +1,7 @@
+--- a/tsml/shapelet_cells.mojo
++++ b/tsml/shapelet_cells.mojo
+@@ -69,3 +69,3 @@
+                 var x = u.load(Int(i.load(s + HQ_X)) + (q.a5 + n) * wide + p * d + cell)
+-                acc = dadd(acc, dmul(g, dsub(own, x)))
++                acc = dadd(acc, dmul(g, dsub(x, own)))  # SABOTAGE w1361-shapelet-walks-away
+             acc = ddiv(dmul(D64_TWO, acc), dfrom_int(l))

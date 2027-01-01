@@ -27,7 +27,7 @@ classdef IsolationForest < mojolearn.Model
 
     properties (Dependent)
         estimator_  % The unfitted ExtraTreeRegressor that the isolation trees are made from: one random feature and one random threshold a node, with the forest's random_state.
-        estimators_samples_  % The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file.
+        estimators_samples_  % The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file. A model fitted with sample_weight has them until it is saved.
         estimators_  % The isolation trees, one fitted DecisionTreeRegressor per tree, whose apply and decision_path follow the tree's splits on the original columns (scikit-learn's ExtraTreeRegressor reads X[:, estimators_features_[i]]); their node values are 0.
         estimators_features_  % The features each tree splits on, in increasing order, one int array per tree. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file.
         n_offsets  % Each tree's first node (trees + 1 values, int32). Its core name is `_offsets`.
