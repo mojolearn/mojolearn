@@ -1,0 +1,8 @@
+diff --git a/differentiate/sparse_body.mojo b/differentiate/sparse_body.mojo
+--- a/differentiate/sparse_body.mojo
++++ b/differentiate/sparse_body.mojo
+@@ -75,3 +75,3 @@
+             return False
+-        marks[theirs // _ROWS_A_WORD] = marks[theirs // _ROWS_A_WORD] | (Int32(1) << Int32(theirs % _ROWS_A_WORD))
++        marks[theirs // _ROWS_A_WORD] = Int32(1) << Int32(theirs % _ROWS_A_WORD)  # SABOTAGE (w1354-neighbour-unmarked)
+     var least = 0

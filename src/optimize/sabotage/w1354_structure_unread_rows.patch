@@ -1,0 +1,8 @@
+--- a/optimize/lsq_grouped.mojo
++++ b/optimize/lsq_grouped.mojo
+@@ -28,4 +28,4 @@
+ def _spread(structure: PF, n: Int, e: Int, k: Int, slope: Float32, weight: Float32, weighs: Bool) -> Float32:
+     """Entry (e, k) of J from its group's tangent at row e."""
+-    if structure[unsafe_offset=1 + n + e * n + k] == Float32(0):
++    if structure[unsafe_offset=1 + n + e * n + k] < Float32(0):  # SABOTAGE w1354-structure-unread-rows
+         return Float32(0)

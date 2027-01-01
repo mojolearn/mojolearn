@@ -1,0 +1,8 @@
+diff --git a/differentiate/propagate_entry.mojo b/differentiate/propagate_entry.mojo
+--- a/differentiate/propagate_entry.mojo
++++ b/differentiate/propagate_entry.mojo
+@@ -43,3 +43,3 @@
+         var each = 1.0 / Float64(size)
+-        var spread = 1.0 / Float64(size - 1)
++        var spread = 1.0 / Float64(size)  # SABOTAGE (w1354-draws-divided-by-all)
+         numbers[PN_MEAN_0] = dw(each)

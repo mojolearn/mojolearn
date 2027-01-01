@@ -7,7 +7,8 @@ describes the public functions over the operations below, and the object LinearO
 
 THE OPERATIONS: 0 linear_operator, 1 operator_from_matrix, 2 operator_identity, 3 operator_diagonal, 4 operator_block_diagonal,
 5 operator_kronecker, 6 operator_sum, 7 operator_difference, 8 operator_product, 9 operator_scaled, 10 operator_power, 11
-operator_adjoint, 12 operator_apply, 13 operator_args_gradient. The first twelve make an operator's words on the host
+operator_adjoint, 12 operator_apply, 13 operator_args_gradient, 14 operator_jacobian (operators/of_program.mojo: f's state at int 18, x at address 2, its
+count at int 21). The first twelve and the last make an operator's words on the host
 (operators/words.mojo): no launch, no arithmetic but the sign of a difference. operator_apply is the product on the column, of
 one vector or of a block, by the runner every solver has (operators/device.mojo, operators/host_run.mojo), and
 operator_args_gradient the same runner's over the steps of operators/pull.mojo.
@@ -49,6 +50,7 @@ from operators.device import OperatorDevice, operator_move_kernel
 from operators.from_matrix import matrix_refusals, operator_of_matrix, operator_of_parts
 from operators.held import operator_held_of
 from operators.host_run import OperatorHost
+from operators.of_program import operator_of_jacobian
 from operators.product import PRODUCT_BLOCK, product_device, product_host, product_turn_host
 from operators.pull import operator_pull_plan
 from operators.steps import OperatorPlan, ST_TURN
@@ -62,8 +64,8 @@ from usermodel.arith import ufp
 from usermodel.lower import um_pull_plan
 
 comptime OP_FN_ABI = "mojolearn.sparse.operator.v1"
-comptime OP_FN_OPERATION_COUNT = 14
-comptime OP_FN_OPERATIONS = "0 linear_operator -;1 operator_from_matrix -;2 operator_identity -;3 operator_diagonal -;4 operator_block_diagonal -;5 operator_kronecker -;6 operator_sum -;7 operator_difference -;8 operator_product -;9 operator_scaled -;10 operator_power -;11 operator_adjoint -;12 operator_apply -;13 operator_args_gradient -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime OP_FN_OPERATION_COUNT = 15
+comptime OP_FN_OPERATIONS = "0 linear_operator -;1 operator_from_matrix -;2 operator_identity -;3 operator_diagonal -;4 operator_block_diagonal -;5 operator_kronecker -;6 operator_sum -;7 operator_difference -;8 operator_product -;9 operator_scaled -;10 operator_power -;11 operator_adjoint -;12 operator_apply -;13 operator_args_gradient -;14 operator_jacobian -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime OP_FN_ADDRESSES = 6
 comptime OP_FN_INTS = 35
 comptime OP_FN_FLOATS = 1
@@ -82,6 +84,7 @@ comptime OPF_POWER = 10
 comptime OPF_ADJOINT = 11
 comptime OPF_APPLY = 12
 comptime OPF_ARGS_GRADIENT = 13
+comptime OPF_JACOBIAN = 14
 
 comptime _A_FIRST = 0
 comptime _A_OTHER = 1
@@ -204,6 +207,12 @@ def _operator(address: Int, count: Int, what: String) raises -> OperatorView:
 def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut held: List[ResultArray]) raises -> List[UInt32]:
     if operation == OPF_NEW:
         return _new(a, q)
+    if operation == OPF_JACOBIAN:
+        if q[unsafe_offset=_Q_MATVEC] == 0 or a[unsafe_offset=_A_X] == 0:
+            raise Error("TypeError: mojolearn.sparse.linalg.operator_jacobian: give f, a mojolearn.optimize.UserObjective over a saved "
+                + "mojolearn.ops program, and the point x")
+        return operator_of_jacobian(q[unsafe_offset=_Q_MATVEC], _finite_words(String("x"), a[unsafe_offset=_A_X], q[unsafe_offset=_Q_N]),
+                                    _finite_words(String("args"), a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS]))
     if operation == OPF_MATRIX:
         return _from_matrix(a, q, held)
     if operation == OPF_IDENTITY:

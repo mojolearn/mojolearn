@@ -5,7 +5,6 @@
 # estimator inserted in the middle of the table (in its family's schema file) moved the index of every estimator after
 # it and rebuilt every library unit holding one. The table therefore keeps the `base` estimators it had, in schema-file
 # order, and puts every estimator added since at its END, in the order of the lines below.
-#
 # ADDING AN ESTIMATOR: write it in its family's schema file as always AND append its name as the last line here.
 # Renaming one listed here: rename its line. Removing one listed here: remove its line. Removing one of the base
 # (the indexes after it move once): set the base to the count the generator names. The generator refuses a name
@@ -166,3 +165,5 @@ Gibbs
 SGLD
 SGHMC
 ParallelTempering
+QuadraticProgram
+Equilibrium

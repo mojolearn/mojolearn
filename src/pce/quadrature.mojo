@@ -26,12 +26,13 @@ from std.builtin.sort import sort
 from core.cell_call import CellCall
 from core.d64_math import choose_exact
 from core.d64_words import (
-    D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon0, ddiv, deq, dfrom_int, dgt, disnan, dlt, dmul, dneg, dpow, dsqrt, dsub, dv,
+    D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon0, ddiv, deq, dfrom_int, dgt, disnan, dlt, dmul, dneg, dsqrt, dsub, dv,
     dw,
 )
 from core.device_sort64 import sortable64
 from core.native_descriptor_abi import NativeDescriptorCall
 from pce.cells import PC_CLENSHAW, PC_LEJA, PC_NODE, PceCells
+from pce.degrees import truncated_degrees
 from pce.laws import ASK_DENSITY, ASK_LOG_DENSITY, asked_of, same_words
 from pce.recurrence import Recurrence, law_recurrence
 from pce.words import PCE_DEGREE, PCE_POLYNOMIALS, Joint, pce_refused
@@ -479,56 +480,10 @@ def _next_level(mut level: List[Int], orders: List[Int], order: Int) -> Bool:
 
 
 def expansion_degrees(orders: List[Int], truncation: Float64, least: List[Int]) raises -> List[Int]:
-    """The degrees of the polynomials, (P, D): every one of at most o_d, the order of its variable, with (sum of (i_d / o_d)^q)^(1/q)
-    <= 1, q the truncation: 1 the total degree (of one order for all), below 1 hyperbolic, infinite the full product. By the total
-    degree, then by the degrees from the first variable on. `least`: the points of each variable's law, which bound its degrees."""
-    var variables = len(orders)
-    var kept = List[List[Int]]()  # by total degree
-    var infinite = truncation > 1e300
-    var most = 0
-    var all = 0
-    for d in range(variables):  # small-loop(the variables)
-        most = max(most, orders[d])
-        all += orders[d]
-    var whole = all if infinite or truncation > 1.0 else most
-    for _ in range(whole + 1):  # small-loop(the total degrees)
-        kept.append(List[Int]())
-    var share = List[UInt64](length=variables * (most + 1), fill=D64_ZERO)  # (i / o_d)^q
-    for d in range(variables):  # small-loop(the variables)
-        for i in range(1, orders[d] + 1):  # small-loop(the degrees)
-            if not infinite:
-                share[d * (most + 1) + i] = dpow(ddiv(dfrom_int(i), dfrom_int(orders[d])), dw(truncation))
-    var bound = dw(1.0 + 1e-9)
-    var index = List[Int](length=variables, fill=0)
-    var sums = List[UInt64](length=variables + 1, fill=D64_ZERO)  # of the shares before each variable
-    var many = 0
-    while True:  # driver-loop: over the polynomials of a model
-        var total = 0
-        for d in range(variables):  # small-loop(the variables)
-            total += index[d]
-        many += 1
-        if many > PCE_POLYNOMIALS:
-            raise pce_refused("an expansion of more than " + String(PCE_POLYNOMIALS) + " polynomials is not served")
-        kept[total].extend(index.copy())
-        # the next one: the last variable that can grow does, those after it return to 0
-        var turn = variables - 1
-        while turn >= 0:  # small-loop(the variables)
-            var degree = index[turn] + 1
-            var fits = degree <= orders[turn] and degree < least[turn]
-            if fits and not infinite:
-                fits = not dgt(dadd(sums[turn], share[turn * (most + 1) + degree]), bound)
-            if fits:
-                index[turn] = degree
-                for e in range(turn, variables):  # small-loop(the variables)
-                    sums[e + 1] = dadd(sums[e], share[e * (most + 1) + index[e]])
-                break
-            index[turn] = 0
-            turn -= 1
-        if turn < 0:
-            break
-    var degrees = List[Int](capacity=many * variables)
-    for total in range(whole + 1):  # small-loop(the total degrees)
-        degrees.extend(kept[total].copy())
+    """The degrees of the polynomials, (P, D) (pce/degrees.mojo `truncated_degrees`, the body since lane w1354)."""
+    var degrees = truncated_degrees(orders, truncation, least, PCE_POLYNOMIALS)
+    if len(degrees) == 0:
+        raise pce_refused("an expansion of more than " + String(PCE_POLYNOMIALS) + " polynomials is not served")
     return degrees^
 
 
