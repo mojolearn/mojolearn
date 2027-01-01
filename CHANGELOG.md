@@ -12,6 +12,18 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
 
+### Instruments, panels, synthetic controls and causal forests
+
+- **`causal`** has the estimates of linearmodels, did, synthdid and econml that were missing: `IV2SLS`, `IVLIML` and `IVGMM`
+  (first-stage and weak-instrument statistics, Sargan's and Hansen's tests, robust and clustered covariances), `did_2x2`, `PanelOLS`
+  (effects of entities and times, two-way clusters), `demean`, `event_study` with its test of the times before the treatment, `att_gt`
+  (Callaway and Sant'Anna's group-time effects and their averages), `synthetic_control` (simplex weights, placebos, a ridge) and
+  `synthetic_did`, `LinearDML`, `SparseLinearDML` and `CausalForestDML` with `effect`, `effect_interval` and `ate`. The models inside the
+  last three are any estimators of the library.
+- In a recorded `Session` the coefficients, the residuals, `att_gt`'s effects, the synthetic control's weights and the linear effects with
+  their intervals carry gradients.
+- In `synthetic_control` the importance `V` of the predictors is given (`'equal'`, `'inverse_variance'` or numbers) and not searched for.
+
 ### Tensor decompositions
 
 - **`tensor`** decomposes arrays of several axes, with TensorLy's names: `parafac` (CP, with missing values and a ridge),

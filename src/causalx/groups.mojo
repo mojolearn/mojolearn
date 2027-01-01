@@ -25,7 +25,7 @@ from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_ADDS, OP_SCALE, OP_SE
 
 struct CxGroups(Movable):
     """(n rows, `count` groups) `order` (n, 1): the row at each place. `codes` (n, 1): the group at each place. `starts` (count, 1):
-    each group's first place; `first` the same as whole numbers with n behind them, which the sums read."""
+    each group's first place."""
     var order: Int
     var codes: Int
     var starts: Int

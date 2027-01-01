@@ -296,8 +296,14 @@ def _summaries(mut kit: LinKit, mut made: StaggeredMade, member: Int, shares: Li
 def staggered_answers(a: MxIntPtr, mut kit: LinKit, made: StaggeredMade) raises:
     """The fields of `att_gt` (core/schema/functions/causalx.json)."""
     var c = len(made.cohorts)
-    cx_numbers(a, String("group"), [c], made.cohorts)
-    cx_numbers(a, String("time"), [c], made.times)
+    var names = List[Float32](capacity=2 * c)  # (the cells' cohorts, then their times: numbers the caller gave in float32)
+    for i in range(c):  # small-loop(the cells)
+        names.append(Float32(made.cohorts[i]))
+    for i in range(c):  # small-loop(the cells)
+        names.append(Float32(made.times[i]))
+    var table = cx_matrix(kit, names, 2, c)
+    cx_field(a, kit, String("group"), [c], mx_rows(kit, table, 0, 1))
+    cx_field(a, kit, String("time"), [c], mx_rows(kit, table, 1, 2))
     cx_field(a, kit, String("att"), [c], made.att)
     cx_field(a, kit, String("std_errors"), [c], made.errors)
     cx_numbers(a, String("pvalues"), [c], cx_pvalues(cx_words(kit, kit.ew(OP_DIV, made.att, made.errors)), 0, False))

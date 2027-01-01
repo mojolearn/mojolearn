@@ -24,6 +24,30 @@ predictions the classical host predict bodies. A public method is one native cal
 that is any other classifier with `predict_proba`, or an outcome or effect model that is any other regressor (a tree, a
 pipeline, a search), is fitted and asked as itself (`src/causal/given_models.mojo`, `src/causal/device_given.mojo`).
 
+## Instruments, panels, synthetic controls, double machine learning, causal forests (`src/causalx`, unit `causalx`, lane w1363, 2026-12-31)
+
+Written, not generated, not compiled, not run.
+
+| Public name | Reference it follows | Source |
+|---|---|---|
+| `IV2SLS`, `IVLIML`, `IVGMM` (`iv2sls_fit`, `ivliml_fit`, `ivgmm_fit`) | linearmodels `iv` | `iv.mojo` |
+| `did_2x2` | the textbook two by two, as least squares | `iv.mojo`, the entry's `_did` |
+| `PanelOLS` (`panel_ols_fit`), `demean`, `event_study` | linearmodels `panel`; Cameron, Gelbach and Miller (2011) | `panel.mojo` |
+| `att_gt` | Callaway and Sant'Anna (2021), R's `did` without covariates | `staggered.mojo` |
+| `synthetic_control` | Abadie, Diamond and Hainmueller (2010); ridge: Ben-Michael, Feller and Rothstein (2021) | `synth.mojo`, `weights.mojo` |
+| `synthetic_did` | Arkhangelsky et al. (2021), R's `synthdid` | `synth.mojo` |
+| `LinearDML`, `SparseLinearDML` and the `linear_dml_*` functions | econml `dml`; Chernozhukov et al. (2018) | `dml.mojo` |
+| `CausalForestDML` and the `causal_forest_*` functions | econml `dml`; Athey, Tibshirani and Wager (2019) | `forest.mojo` |
+
+What is shared and not written again: least squares is the linalg kit's singular value decomposition; the simplex weights, the treated
+unit's and every placebo's, are one batch of the convex layers' solver; a causal tree is `DecisionTreeRegressor` on the residuals' ratio
+with the squared treatment residual as weight; the models of Y and T are any estimators, fitted through `core/nested_start.mojo`; the
+folds are `DRLearner`'s. V of a synthetic control is given and not searched for: a search's answer depends on where it starts.
+
+Draws: folds as above; a causal forest's bags and trees take the kinds 0xCF05 and 0xCF06 under `random_state`, a bag's and a tree's number.
+Gradients: `src/causalx/rules_causalx.mojo` (22960 to 22973); what has none, and what is owed: `src/core/schema/gradient_reasons.tsv`.
+Tests: `verify_lanes.d/causalx_w1363.json`, `src/capi/tests/function_conformance_w1363.json`; fault arms `src/causalx/sabotage/`.
+
 ## Where it runs
 
 Every public name runs on the CPU and the GPU column (`"devices": ["cpu", "gpu"]` in `src/core/schema/causal.json` and

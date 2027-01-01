@@ -11,6 +11,7 @@ is the answer's and its derivative the implicit function theorem's. All numbers 
       derivative in w is 0 where it is least, so b_D stands still in it
   panel_ols_fit, event_study     r = X~' (y - X b) + (X - its value)' e, X~ the columns without the effects (causal.demean)
   demean                         a symmetric projection: its own adjoint
+  att_gt                         a fixed sum of the outcomes a cell
   synthetic_control              the weights above 0 solve least squares with the sum 1; the others stay 0
   linear_dml_effect, ..          the formula itself
 
@@ -18,6 +19,7 @@ REFUSED in words: weights, clusters and V's other forms where a formula does not
 the fits of other estimators (linear_dml_fit, causal_forest_fit), and a forest's decisions.
 CARE: once per node, output and set of shapes; the loops are over a call's arguments and treatments. State: none. Unsafe memory
 operations: none."""
+from autograd.function_rule_implicit import implicit_solve
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT, RULE_NE, rule_mark
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting
@@ -39,7 +41,8 @@ comptime _INTERVAL = CX_RULE_FIRST + 9
 comptime _MEAN = CX_RULE_FIRST + 10
 comptime _MEAN_INTERVAL = CX_RULE_FIRST + 11
 comptime _MARGINAL = CX_RULE_FIRST + 12
-comptime _LAST = _MARGINAL
+comptime _STAGGERED = CX_RULE_FIRST + 13
+comptime _LAST = _STAGGERED
 
 #: below this a weight is one the program left at 0 (its solver ends within 1e-8 of the bound)
 comptime _ON = Float32(1.0e-5)
@@ -63,8 +66,8 @@ def _beside(mut s: RuleStatement, x: Int, y: Int) raises -> Int:
 
 
 def _solve(mut s: RuleStatement, a: Int, b: Int) raises -> Int:
-    """a^-1 b, either of them moving: linalg.solve, whose adjoint the deriver has."""
-    return s.p.call(String("linalg.solve"), [a, b], rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1), s.p.dims(b))
+    """a^-1 b of matrices, either of them moving: the kit's one solve."""
+    return implicit_solve(s.p, a, b, s.p.dim(b, 0), s.p.dim(b, 1))
 
 
 def _turned(mut s: RuleStatement, x: Int, y: Int) raises -> Int:
@@ -264,6 +267,40 @@ def _demean(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.p.reshape(_demeaned(s, call, x, True, True), call.out_shape.dims())
 
 
+def _staggered(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """att, in y: each cell's fixed sum of the outcomes (causalx/staggered.mojo), its weights made again from the times, the cohorts and
+    the cells the function answered (`others`: group, time)."""
+    if call.output != 2 or call.whole("anticipation", 0) != 0:
+        return -1
+    var y = _table(s, String("y"))
+    var time = _table(s, String("time"))
+    var cohort = _table(s, String("cohort"))
+    if y < 0 or time < 0 or cohort < 0:
+        return -1
+    time = s.hold(time)
+    cohort = s.hold(cohort)
+    var c = call.out_shape.d[0]
+    var group = s.hold(s.p.reshape(s.others[0], [1, c]))
+    var at = s.hold(s.p.reshape(s.others[1], [1, c]))
+    var one = s.p.full([1, 1], Float32(1))
+    var on = s.p.compare(RULE_NE, cohort, s.p.full([1, 1], Float32(call.real("never_treated", 0.0))))
+    var member = s.p.mul(on, s.p.compare(RULE_EQ, cohort, group))
+    # the time a cell is compared with: the last one below the treatment, or below the cell's own time before it
+    var limit = group if call.text("base_period", "varying") == "universal" else s.least_of(group, at)
+    var low = s.p.scale(s.p.largest(s.p.scale(time, Float32(-1)), [0]), Float32(-1))
+    var top = s.p.largest(time, [0])
+    var base = s.p.add(s.p.largest(s.p.mul(s.p.compare(RULE_LT, time, limit), s.p.sub(time, low)), [0]), low)
+    # the controls: never treated, or not by the later of the two times; an entity never treated is one treated after every time
+    var begun = s.p.add(s.p.mul(on, cohort), s.p.mul(s.p.sub(one, on), s.p.add(top, one)))
+    var bound = s.most_of(at, base) if call.text("control_group", "never_treated") == "not_yet_treated" else top
+    var controls = s.p.mul(s.p.compare(RULE_GT, begun, bound), s.p.sub(one, member))
+    var here = s.p.compare(RULE_EQ, time, at)
+    var ours = s.p.div(member, s.p.sum(s.p.mul(member, here), [0]))
+    var theirs = s.p.div(controls, s.p.sum(s.p.mul(controls, here), [0]))
+    var weights = s.hold(s.p.mul(s.p.sub(here, s.p.compare(RULE_EQ, time, base)), s.p.sub(ours, theirs)))
+    return s.p.reshape(s.p.sum(s.p.mul(y, weights), [0]), [c])
+
+
 # ---------------------------------------------------------------- synthetic control
 
 
@@ -359,6 +396,7 @@ struct CausalxRules(RuleFamily):
             String("causal.panel_ols_fit"), String("causal.event_study"), String("causal.demean"), String("causal.synthetic_control"),
             String("causal.linear_dml_effect"), String("causal.linear_dml_effect_interval"), String("causal.linear_dml_ate"),
             String("causal.linear_dml_ate_interval"), String("causal.linear_dml_const_marginal_effect"),
+            String("causal.att_gt"),
         ]
         for k in range(len(names)):  # small-loop(the family's functions)
             if names[k] == name:
@@ -385,6 +423,8 @@ struct CausalxRules(RuleFamily):
             return String(". Its rule serves params in y, without weights")
         if name == "causal.demean":
             return String(". Its rule serves demeaned in x")
+        if name == "causal.att_gt":
+            return String(". Its rule serves att in y, for anticipation 0")
         if name == "causal.synthetic_control":
             return String(". Its rule serves weights, synthetic and gap in Y1, Y0, X1 and X0, with V 'equal' and ridge 0")
         if name == "causal.linear_dml_effect" or name == "causal.linear_dml_ate" or name == "causal.linear_dml_const_marginal_effect":
@@ -406,7 +446,13 @@ struct CausalxRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        """The coefficients, where another output is differentiated."""
+        """The coefficients, where another output is differentiated; of att_gt the cells."""
+        if rule == _STAGGERED:
+            if call.output == 2:
+                for k in range(2):  # small-loop(group and time)
+                    outputs.append(k)
+                    dims.append([call.out_shape.d[0]])
+            return
         var place = 3 if rule == _DID else 0
         if rule > _SYNTH or rule == _DEMEAN or call.output == place:
             return
@@ -439,6 +485,8 @@ struct CausalxRules(RuleFamily):
             return _demean(call, s)
         if rule == _SYNTH:
             return _synthetic(call, s)
+        if rule == _STAGGERED:
+            return _staggered(call, s)
         return _effects(rule, call, s)
 
 

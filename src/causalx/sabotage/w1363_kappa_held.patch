@@ -1,6 +1,6 @@
 --- a/causalx/rules_causalx.mojo
 +++ b/causalx/rules_causalx.mojo
-@@ -155,3 +155,3 @@
+@@ -158,3 +158,3 @@
              var ratio = s.p.div(_turned(s, wide, wide), _turned(s, less, less))
 -            var k = s.p.sub(ratio, s.p.full([1, 1], Float32(fuller)))
 +            var k = s.p.sub(s.hold(ratio), s.p.full([1, 1], Float32(fuller)))  # SABOTAGE w1363-kappa-held: kappa does not move with the arrays
