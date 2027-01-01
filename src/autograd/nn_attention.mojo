@@ -7,7 +7,9 @@
                               4 key_padding_mask), a2 key/value source   in_proj_bias, out_proj.bias
                               (-2 self, -1 the model input, else an     (PyTorch's names; its layouts in
                               earlier layer), a3 embed_dim, a4 kdim      state_dict, see below)
-                              (0: embed_dim; the value width too);
+                              (0: embed_dim; the value width too),      then bias_k, bias_v (1, 1, E) with
+                              a5 added keys (1 add_bias_kv,             add_bias_kv (lane w1369)
+                              2 add_zero_attn);
                               f dropout of the attention weights
   72    positional_encoding   a0 max_len, a1 d_model; f dropout         none
 

@@ -823,7 +823,9 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
                 Float64(SEQ_FORM_PADDED_CONV),
                 Float64(SEQ_REFLECTION_PAD if padding_mode == "reflect" else SEQ_REPLICATION_PAD), Float64(padding),
                 2.0 if name == "conv2d" else 1.0, 1.0 if padding_mode == "circular" else 0.0]
-            _put_all(padded, _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args))
+            var bare = _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
+            for k in range(len(bare)):  # small-loop(one record's form words)
+                padded.append(bare[k])
             return padded^
         return _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
     if name == "max_pool2d" or name == "avg_pool2d":
@@ -1836,7 +1838,7 @@ def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[
     _ = _flag(o[6], "batch_first")  # lane w640b: served both ways (the LAYOUT prefix of the return; was True only)
     var norm_first = _flag(o[7], "norm_first")
     # lane w1369: bias=False leaves the bias out of the attentions (their flag's bit 0), the linears and the layer
-    # norms (autograd/sequential_describe.mojo `_transformer_records` reads it off self_flags)
+    # norms (autograd/sequential_describe.mojo `_transformer_bare` reads it off self_flags)
     var with_bias = 1 if _flag(o[8], "bias") else 0
     var self_flags = with_bias + (2 if _flag(o[10 if decoder else 9], "tgt_is_causal" if decoder else "is_causal") else 0)
     self_flags += 4 if _flag(o[11 if decoder else 10], "tgt_key_padding_mask" if decoder else "key_padding_mask") else 0
