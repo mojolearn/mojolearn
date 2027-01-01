@@ -33,7 +33,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   Session, answers the gradient of the Beta draws in the sums of the rewards: that of the quantile at each draw's level (the implicit
   reparameterization gradient), whose mean is the gradient of a mean. (It was refused.)
 - **`integrate.forward_sensitivity(wrt='t0')`** answers the derivative of the solution in the time it starts at, integrated beside the
-  solution like the derivatives in `y0` and `args`: `dy` is `(n, 1, m)`. The times and states of events have it too.
+  solution like the derivatives in `y0` and `args`: `dy` is `(n, 1, m)`. The times and states of events have it too, and it carries
+  gradients in `y0` and `args`.
+- **`integrate.forward_sensitivity` takes a batch of initial states**, `y0` of shape `(B, n)` with `t_eval`, as `solve_ivp` does: `y` is
+  `(B, n, m)` and `dy` `(B, n, K, m)`, each state integrated in steps of its own, with gradients in `y0` and `args`.
+- **`streaming.micro_clusters`' weights and radii carry gradients** in a model made with `time_gap` or `n_samples_init` too.
 
 ### Uncertainty in many inputs
 

@@ -41,7 +41,7 @@ def event_row_kernel(plan: PF, rows: PF, wide: Int64, args: PF, slots: Int64, ws
     event_row(r, plan, rows, Int(wide), args, Int(slots), ws, dst)
 
 
-def _at_rows(plan: List[Float32], rows: List[Float32], wide: Int, args_at: Int, numbers: Int, args_there: Bool) raises -> List[Float32]:
+def plan_at_rows(plan: List[Float32], rows: List[Float32], wide: Int, args_at: Int, numbers: Int, args_there: Bool) raises -> List[Float32]:
     """The program's answers at the rows, one behind another."""
     var count = len(rows) // wide
     var slots = um_plan_header(plan, UH_SLOTS)
@@ -81,10 +81,11 @@ def _at_rows(plan: List[Float32], rows: List[Float32], wide: Int, args_at: Int, 
     return made^
 
 
-def event_answers(mut fields: List[ResultArray], plan: List[Float32], ne: Int, n: Int, columns: Int, args_at: Int, numbers: Int,
-                  args_there: Bool) raises:
+def event_answers(mut fields: List[ResultArray], plan: List[Float32], ne: Int, count: Int, is_batch: Bool, n: Int, columns: Int, args_at: Int,
+                  numbers: Int, args_there: Bool) raises:
     """solve_ivp's `t_events` and `y_events` of z among `fields`, the second cut to the n states, and behind them `dt_events` and `dy_events`: each a list
-    with one array an event. `plan`: the program of the derivatives."""
+    with one array an event. `plan`: the program of the derivatives. Of a batch of `count` states solve_ivp's arrays are (B, k), as long as the most any
+    state has, NaN past a state's own: these derivatives are NaN there too."""
     var at = 0
     while fields[at].name != "t_events.0":  # small-loop(the answer's fields)
         at += 1
@@ -94,7 +95,7 @@ def event_answers(mut fields: List[ResultArray], plan: List[Float32], ne: Int, n
     var counts = List[Int]()
     var rows = List[Float32]()
     for e in range(ne):  # small-loop(the events)
-        var many = fields[at + e].rows
+        var many = count * max(fields[at + e].cols, 0) if is_batch else fields[at + e].rows
         counts.append(many)
         var times = f5_floats(f5_addr(fields[at + e]))
         var states = f5_singles(f5_addr(fields[at + ne + e]))
@@ -103,15 +104,31 @@ def event_answers(mut fields: List[ResultArray], plan: List[Float32], ne: Int, n
             rows.extend(Span(unsafe_ptr=states.unsafe_offset(r * wide), length=wide))
     var found = List[Float32]()
     if len(rows) > 0:
-        found = _at_rows(plan, rows, 1 + wide, args_at, numbers, args_there)
+        found = plan_at_rows(plan, rows, 1 + wide, args_at, numbers, args_there)
+    if is_batch:
+        for r in range(len(rows) // (1 + wide)):  # driver-loop: over the events that happened
+            var time = rows[r * (1 + wide)]
+            if time != time:  # (a place past a state's own)
+                for k in range(ne * each):  # PACK: no number
+                    found[r * ne * each + k] = time
     var first = 0
     var times_made = List[ResultArray]()
     var states_made = List[ResultArray]()
     for e in range(ne):  # small-loop(the events)
         var many = counts[e]
-        var y = f5_field("y_events." + String(e), MEMBER_F32, [many, n], False)
-        var dt = f5_field("dt_events." + String(e), MEMBER_F32, [many, columns], False)
-        var dy = f5_field("dy_events." + String(e), MEMBER_F32, [many, n, columns], False)
+        var lead = List[Int]()
+        if is_batch:
+            lead.append(count)
+        lead.append(many // count if is_batch else many)
+        var y_shape = lead.copy()
+        y_shape.append(n)
+        var dt_shape = lead.copy()
+        dt_shape.append(columns)
+        var dy_shape = y_shape.copy()
+        dy_shape.append(columns)
+        var y = f5_field("y_events." + String(e), MEMBER_F32, y_shape, False)
+        var dt = f5_field("dt_events." + String(e), MEMBER_F32, dt_shape, False)
+        var dy = f5_field("dy_events." + String(e), MEMBER_F32, dy_shape, False)
         var y_to = f5_singles(f5_addr(y))
         var dt_to = f5_singles(f5_addr(dt))
         var dy_to = f5_singles(f5_addr(dy))

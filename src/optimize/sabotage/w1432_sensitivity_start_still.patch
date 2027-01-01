@@ -1,0 +1,7 @@
+--- a/optimize/rules_sensitivity.mojo
++++ b/optimize/rules_sensitivity.mojo
+@@ -117,3 +117,3 @@
+             var y0 = p.narrow(p.line(start_kept), 0, b * n, n)
+-            var less = _start_moved(p, program, t_first, y0, theta, a, n, k)
++            var less = p.scale(_start_moved(p, program, t_first, y0, theta, a, n, k), Float32(0))  # SABOTAGE w1432-sensitivity-start-still: the derivative in t0 starts at a number
+             to_start = p.sub(to_start, p.narrow(less, 0, 1, n))

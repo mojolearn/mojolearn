@@ -1,7 +1,7 @@
 --- a/optimize/sensitivity_entry.mojo
 +++ b/optimize/sensitivity_entry.mojo
-@@ -103,3 +103,3 @@
-             start[n + i * columns + columns - 1] = Float32(0) - rate[i]
+@@ -146,3 +146,3 @@
+                 start.append(tail[(b * rest if of_t0 else 0) + e])
 -    var held = IvpHeld(lent != 0)
 +    var held = IvpHeld(False)  # SABOTAGE w1354-sensitivity-comes-home-gpu
      var start_at = Int(start.unsafe_ptr())
