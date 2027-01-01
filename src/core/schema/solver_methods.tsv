@@ -1,42 +1,42 @@
 path	method	needs	takes	best_for	most	why
-optimize.minimize	BFGS	-	-	-	2000	the usual choice for a smooth function: exact gradients, and a matrix of their changes for the curvature
-optimize.minimize	L-BFGS-B	-	bounds	bounds	-	as BFGS with a few vectors for the matrix, so it serves many variables, and it keeps to the bounds
-optimize.minimize	SLSQP	-	bounds,linear_constraints,nonlinear_constraints	linear_constraints,nonlinear_constraints	500	a sequence of quadratic programs: few iterations where the constraints are smooth
-optimize.minimize	trust-constr	-	bounds,linear_constraints,nonlinear_constraints	linear_constraints,nonlinear_constraints	2000	a trust region with a barrier and the exact Hessian: slower than SLSQP and steadier on hard constraints
-optimize.minimize	trust-exact	-	-	convex	1000	the exact Hessian in a trust region solved exactly: few iterations, each a factorization of the matrix
-optimize.minimize	trust-krylov	-	-	-	-	the exact Hessian by its products alone, in a trust region: many variables with curvature that matters
-optimize.minimize	trust-ncg	-	-	-	-	as trust-krylov, by conjugate gradients
-optimize.minimize	Newton-CG	-	-	convex	-	Newton's steps solved by conjugate gradients with the exact Hessian's products
-optimize.minimize	dogleg	convex	-	convex	1000	the exact Hessian, which must be positive definite, in a trust region
-optimize.minimize	CG	-	-	-	-	conjugate gradients: three vectors of memory, more iterations
-optimize.minimize	TNC	-	bounds	bounds	-	truncated Newton steps inside the bounds
-optimize.minimize	COBYQA	-	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy	no_gradient	100	quadratic models of the values alone, and it takes every constraint
-optimize.minimize	COBYLA	-	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy	no_gradient,noisy	100	linear models of the values alone: simple, and steady where the values are rough
-optimize.minimize	Nelder-Mead	-	bounds,no_gradient,noisy	no_gradient,noisy	20	a simplex of points moved by their values alone
-optimize.minimize	Powell	-	bounds,no_gradient	no_gradient	100	a search along one line after another, by the values alone
+optimize.minimize	BFGS	-	-	-	46340	the usual choice for a smooth function: exact gradients, and a matrix of their changes for the curvature, n by n numbers
+optimize.minimize	L-BFGS-B	-	bounds	bounds,many_variables	-	as BFGS with a few vectors for the matrix, so it serves many variables, and it keeps to the bounds
+optimize.minimize	SLSQP	-	bounds,linear_constraints,nonlinear_constraints	linear_constraints,nonlinear_constraints	46340	a sequence of quadratic programs over a matrix of n by n numbers: few iterations where the constraints are smooth
+optimize.minimize	trust-constr	-	bounds,linear_constraints,nonlinear_constraints	linear_constraints,nonlinear_constraints	-	a trust region with a barrier and the exact Hessian: slower than SLSQP and steadier on hard constraints
+optimize.minimize	trust-exact	-	-	convex	46340	the exact Hessian, n by n numbers, in a trust region solved exactly: few iterations, each a factorization of the matrix
+optimize.minimize	trust-krylov	-	-	many_variables	-	the exact Hessian by its products alone, in a trust region: many variables with curvature that matters
+optimize.minimize	trust-ncg	-	-	many_variables	-	as trust-krylov, by conjugate gradients
+optimize.minimize	Newton-CG	-	-	convex,many_variables	-	Newton's steps solved by conjugate gradients with the exact Hessian's products, which need no matrix
+optimize.minimize	dogleg	convex	-	convex	46340	the exact Hessian, n by n numbers, which must be positive definite, in a trust region
+optimize.minimize	CG	-	-	many_variables	-	conjugate gradients: three vectors of memory, more iterations
+optimize.minimize	TNC	-	bounds	bounds,many_variables	-	truncated Newton steps inside the bounds, by products with the Hessian
+optimize.minimize	COBYQA	-	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy	no_gradient	46340	quadratic models of the values alone, through 2 n + 1 points of n numbers, and it takes every constraint
+optimize.minimize	COBYLA	-	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy	no_gradient,noisy	46340	linear models of the values alone, through n + 1 points of n numbers: simple, and steady where the values are rough
+optimize.minimize	Nelder-Mead	-	bounds,no_gradient,noisy	no_gradient,noisy	46340	a simplex of n + 1 points of n numbers moved by their values alone, one point a step: for a few variables
+optimize.minimize	Powell	-	bounds,no_gradient	no_gradient	46340	a search along one of n lines after another, by the values alone
 optimize.least_squares	trf	least_squares	bounds	least_squares,bounds,robust	-	the residuals' exact Jacobian gives the curvature; robust losses; bounds
-optimize.least_squares	lm	least_squares	-	least_squares	1000	Levenberg and Marquardt's method: the quickest on a small problem without bounds
-optimize.least_squares	dogbox	least_squares	bounds	least_squares,bounds	1000	a dogleg inside the bounds, for a small problem
+optimize.least_squares	lm	least_squares	-	least_squares	-	Levenberg and Marquardt's method: the quickest on a small problem without bounds
+optimize.least_squares	dogbox	least_squares	bounds	least_squares,bounds	-	a dogleg inside the bounds, for a small problem
 optimize.curve_fit	-	curve	bounds	curve,least_squares,robust	-	takes the points and the model's program, and answers the parameters with their covariance
 optimize.nnls	-	least_squares,linear_residuals	bounds	least_squares,linear_residuals	-	exact, where the only bound is that each variable is at least 0
 odr.odr	-	curve,errors_in_x	-	errors_in_x,curve	-	measures the distance to the curve in x and y both
 optimize.linprog	highs	linear	bounds,linear_constraints,integer	linear	-	the dual simplex method: an exact corner of the region, with the prices of the constraints
 optimize.linprog	highs-ipm	linear	bounds,linear_constraints	linear	-	an interior point method, moved to a corner at the end: steady on a large problem
-optimize.linprog	pdlp	linear	bounds,linear_constraints	linear	-	a first-order method in float32 for a very large problem, to a moderate accuracy
+optimize.linprog	pdlp	linear	bounds,linear_constraints	linear,many_variables	-	a first-order method in float32 for a very large problem, by products with the matrix alone, to a moderate accuracy
 optimize.milp	-	linear,integer	bounds,linear_constraints,integer	linear,integer	-	branch and bound over the dual simplex method
 optimize.solve_qp	-	quadratic	bounds,linear_constraints	quadratic,linear_constraints	-	splits the quadratic from the constraints; a bound is a row of them
-optimize.differential_evolution	-	bounds	bounds,linear_constraints,nonlinear_constraints,integer,no_gradient,noisy	many_minima,no_gradient,noisy,integer	50	a population moved by its values alone; polish=False leaves out the last step, which uses the gradient
-optimize.dual_annealing	-	bounds	bounds,no_gradient	many_minima	100	a random walk that cools, with local searches; method='Nelder-Mead' where there is no gradient
-optimize.basinhopping	-	-	bounds,no_gradient	many_minima	100	random steps with a local search after each, from a start of yours; method names the local search
-optimize.shgo	-	bounds	bounds,linear_constraints,nonlinear_constraints	many_minima	10	a local search from every low corner of a triangulated box: answers all the local minima it meets
-optimize.direct	-	bounds	bounds,no_gradient	many_minima	10	divides the box into thirds by the values alone; draws nothing
-optimize.brute	-	bounds	bounds,no_gradient	many_minima	3	every point of a grid at once, then a local search from the best
-bayesopt.bayes_opt	-	bounds	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy	costly,noisy,no_gradient	20	a Gaussian process of the values so far chooses each next point: the fewest evaluations
-bayesopt.BayesOptimizer	-	bounds	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy,outside	outside,costly,noisy	20	as bayes_opt, and you make the evaluations: suggest a point, observe its value
+optimize.differential_evolution	-	bounds	bounds,linear_constraints,nonlinear_constraints,integer,no_gradient,noisy	many_minima,no_gradient,noisy,integer	8460	a population of 15 n points of n numbers moved by its values alone; polish=False leaves out the last step, which uses the gradient
+optimize.dual_annealing	-	bounds	bounds,no_gradient	many_minima	-	a random walk that cools, with local searches; method='Nelder-Mead' where there is no gradient
+optimize.basinhopping	-	-	bounds,no_gradient	many_minima	-	random steps with a local search after each, from a start of yours; method names the local search
+optimize.shgo	-	bounds	bounds,linear_constraints,nonlinear_constraints	many_minima	30	a local search from every low corner of a triangulated box, which has 2 to the power n corners: answers all the local minima it meets
+optimize.direct	-	bounds	bounds,no_gradient	many_minima	-	divides the box into thirds by the values alone, one axis at a time, so each further variable takes more evaluations; draws nothing
+optimize.brute	-	bounds	bounds,no_gradient	many_minima	7	every point of a grid at once, 20 to the power n of them unless Ns says otherwise, then a local search from the best
+bayesopt.bayes_opt	-	bounds	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy	costly,noisy,no_gradient	-	a Gaussian process of the values so far chooses each next point: the fewest evaluations
+bayesopt.BayesOptimizer	-	bounds	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy,outside	outside,costly,noisy	-	as bayes_opt, and you make the evaluations: suggest a point, observe its value
 optimize.minimize_scalar	-	-	bounds,no_gradient	-	1	one variable: parabolas and golden sections
 optimize.elementwise.find_minimum	-	-	no_gradient	many_problems	1	one variable in each of many problems at once, each in a bracket of its own
 manifoldopt.trust_regions	-	manifold	manifold	manifold,many_problems	-	the exact second derivative along the manifold: a second-order end
-manifoldopt.conjugate_gradient	-	manifold	manifold	manifold,many_problems	-	first derivatives alone, with less work an iteration
+manifoldopt.conjugate_gradient	-	manifold	manifold	manifold,many_problems,many_variables	-	first derivatives alone, with less work an iteration
 manifoldopt.steepest_descent	-	manifold	manifold	many_problems	-	the plainest: steps along the gradient
-manifoldopt.particle_swarm	-	manifold	manifold,no_gradient,noisy	no_gradient,many_minima	50	a swarm of points on the manifold moved by their values alone
-manifoldopt.nelder_mead	-	manifold	manifold,no_gradient	no_gradient	20	a simplex of points on the manifold moved by their values alone
+manifoldopt.particle_swarm	-	manifold	manifold,no_gradient,noisy	no_gradient,many_minima	-	a swarm of points on the manifold moved by their values alone
+manifoldopt.nelder_mead	-	manifold	manifold,no_gradient	no_gradient	46340	a simplex of points on the manifold, one more than its dimension, moved by their values alone

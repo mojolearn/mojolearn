@@ -9,12 +9,14 @@ core/schema/verify_lanes.d/catalog_w1211.json's.
     the kept index one read a process: a file changed afterwards is not read again, and another directory is not taken for it
     one build      the catalog's words beside a library's: equal, a number in quotes, one that differs, and nothing in common
     the unknown    a transition with no record is said to be unknown
-    the extents    an answer's length as a formula of the arguments' (catalog/composition.mojo)
+    the extents    an answer's length as a formula of the arguments', and a symbol found from one (catalog/composition.mojo)
+    the rules      the shapes that symbols can not say, and what the operations refuse (catalog/answer_shapes.mojo)
 
 Every expectation is worked by hand from files of a few lines, written into a directory of this process."""
 from std.os import mkdir
 from std.os.path import isdir
-from catalog.composition import _Axes, _any_rank, _extent, _forms
+from catalog.answer_shapes import answer_shape, shape_text
+from catalog.composition import _Axes, _any_rank, _extent, _forms, _solved
 from catalog.describe import catalog_describe, catalog_json
 from catalog.installed import catalog_agrees
 from catalog.kept import catalog_index_kept, catalog_index_read
@@ -170,8 +172,75 @@ def check_extents() raises:
             "a shape that leaves its axes open")
 
 
+    # a length of a sum says what its one unknown symbol is; of two unknown ones, or of a product, nothing
+    var axes = _Axes()
+    _solved(String("n + 3"), 8, String("m.0"), axes)
+    _solved(String("d + n + 3"), 10, String("m.1"), axes)
+    _solved(String("p + q"), 4, String("z.0"), axes)
+    _solved(String("2 * r"), 4, String("z.1"), axes)
+    require(axes.at(String("n")) == 0 and axes.lengths[0] == 5 and axes.at(String("d")) == 1 and axes.lengths[1] == 2
+            and len(axes.names) == 2, "the symbols of a sum: " + String(len(axes.names)))
+
+
+def _shaped(rule: String, values: String, a: List[Int], b: List[Int], wanted: String) raises:
+    """The shape of an answer by `rule` of tensors of the shapes a and b (an empty b: of a alone), with the step's `values`; `wanted`: the
+    shape as text, "?" where the rule does not say, or words of the refusal."""
+    var plan = JsonDoc()
+    var node = catalog_json(plan, values, "the values")
+    var given = List[List[Int]]()
+    given.append(a.copy())
+    if len(b) > 0:
+        given.append(b.copy())
+    var got = String("")
+    try:
+        var known = True
+        var dims = answer_shape(rule, plan, node, given, known)
+        got = shape_text(dims) if known else String("?")
+    except problem:
+        got = String(problem)
+    require(got == wanted or (wanted.byte_length() > 12 and got.find(wanted) >= 0), rule + " " + values + ": got " + got + ", wanted " + wanted)
+
+
+def check_rules() raises:
+    var none = List[Int]()
+    var a: List[Int] = [5, 3]
+    var b: List[Int] = [3, 2]
+    var row: List[Int] = [3]
+    var stack: List[Int] = [4, 1, 5, 3]
+    var ones: List[Int] = [1, 3, 1]
+    _shaped(String("same"), String("{}"), a, none, String("(5, 3)"))
+    _shaped(String("broadcast"), String("{}"), a, row, String("(5, 3)"))
+    _shaped(String("broadcast"), String("{}"), a, b, String("do not broadcast"))
+    _shaped(String("matmul"), String("{}"), stack, b, String("(4, 1, 5, 2)"))
+    _shaped(String("matmul"), String("{}"), a, row, String("(5,)"))  # (a row of numbers is a column on the right)
+    _shaped(String("matmul"), String("{}"), row, b, String("(2,)"))
+    _shaped(String("matmul"), String('{"transpose_a": true}'), b, b, String("(2, 2)"))
+    _shaped(String("matmul"), String("{}"), a, a, String("the first has 3 columns and the second 5 rows"))
+    _shaped(String("outer"), String("{}"), row, b, String("(3, 6)"))
+    _shaped(String("transpose"), String("{}"), stack, none, String("(4, 1, 3, 5)"))
+    _shaped(String("transpose"), String('{"a": 0, "b": 2}'), stack, none, String("(5, 1, 4, 3)"))
+    _shaped(String("permute"), String('{"dims": [3, 0, 1, 2]}'), stack, none, String("(3, 4, 1, 5)"))
+    _shaped(String("permute"), String('{"dims": [0, 0, 1, 2]}'), stack, none, String("dims names axis 0 twice"))
+    _shaped(String("reshape"), String('{"shape": [-1, 5]}'), a, none, String("(3, 5)"))
+    _shaped(String("reshape"), String('{"shape": [4, 4]}'), a, none, String("has 15 numbers, which (4, 4) does not hold"))
+    _shaped(String("unsqueeze"), String('{"dim": -1}'), a, none, String("(5, 3, 1)"))
+    _shaped(String("squeeze"), String("{}"), ones, none, String("(3,)"))
+    _shaped(String("squeeze"), String('{"dim": 0}'), ones, none, String("(3, 1)"))
+    _shaped(String("expand"), String('{"shape": [2, 6, 3, -1]}'), ones, none, String("(2, 6, 3, 1)"))
+    _shaped(String("expand"), String('{"shape": [2, 6, 4, 7]}'), ones, none, String("does not expand to"))
+    _shaped(String("expand"), String('{"shape": [6, -1, 7]}'), ones, none, String("(6, 3, 7)"))
+    _shaped(String("cat"), String("{}"), a, a, String("(10, 3)"))
+    _shaped(String("cat"), String("{}"), a, b, String("must agree on every other axis"))
+    _shaped(String("stack"), String('{"dim": 2}'), a, a, String("(5, 3, 2)"))
+    _shaped(String("reduce"), String("{}"), a, none, String("()"))
+    _shaped(String("reduce"), String('{"dim": [0], "keepdim": true}'), a, none, String("(1, 3)"))
+    _shaped(String("loss"), String("{}"), a, a, String("()"))
+    _shaped(String("loss"), String('{"reduction": "none"}'), a, a, String("?"))
+
+
 def run_checks() raises:
     check_extents()
+    check_rules()
     check_file()
     check_order()
     check_kept()

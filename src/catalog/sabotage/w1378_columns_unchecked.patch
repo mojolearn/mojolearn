@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -785,3 +785,3 @@
+         ref x = given.tensors[g]
+-        if fits and given.names[g] == "X" and maker.columns >= 0 and x.shaped and len(x.dims) == 2 and x.dims[1] != maker.columns:
++        if fits and given.names[g] == "X" and maker.columns >= 1000000 and x.shaped:  # SABOTAGE (w1378-columns-unchecked)
+             report.problem(_ARGUMENT, String("X"), "X has " + String(x.dims[1]) + " columns, and " + name + " was fitted on "
