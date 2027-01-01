@@ -1,7 +1,7 @@
 --- a/multigrid/multigrid_fn_entry.mojo
 +++ b/multigrid/multigrid_fn_entry.mojo
-@@ -396,3 +396,3 @@
-         for k in range(3 if level < levels - 1 else 1):  # small-loop(A, P and R)
+@@ -435,3 +435,3 @@
+                 continue
 -            var one = _matrix_at(p, nodes[4 * level + order[k]])
 +            var one = _matrix_at(p, nodes[order[k]])  # SABOTAGE w1204-level-finest: the finest level for every one
-             var label = String("A") if k == 0 else (String("P") if k == 1 else String("R"))
+             if turned:

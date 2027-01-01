@@ -25,7 +25,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.fold_x_device import FOLD_X_STORE
 from core.launch_words import launch_tid as _gid
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray, result_device_field
 from core.session_context import sequence_ctx
@@ -197,6 +197,41 @@ def held_csr_home(p: OpWords, at: Int) raises -> List[Int32]:
     """The offsets, the columns and the values of the HELD_SPARSE node at word `at`, one after another on the host, for a step that
     reads its entries there: one download, counted."""
     return lent_home[DType.int32](held_address(p, at), held_words(p, at))
+
+
+def offsets_widened_kernel(src: I32Ptr, count: Int64, dst: MutPointer[Int64, MutAnyOrigin]):
+    """Row offset i on thread i, as the int64 a CSR answer has."""
+    var i = _gid()
+    if i < Int(count):
+        dst.unsafe_store(i, Int64(src.unsafe_load(i)))
+
+
+def held_csr_answer(p: OpWords, at: Int, rows: Int, cols: Int, entries: Int, turned: Bool, offsets: Int, columns: Int, values: Int) raises:
+    """The rows x cols HELD_SPARSE node at word `at`, or (`turned`) its transpose, into an answer's three arrays on the device:
+    int64 offsets, and for `entries` above 0 int32 columns and float32 values. Nothing comes home (lane w1433). Waits."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = sequence_ctx()
+        var source = held_address(p, at)
+        var given: List[Int] = [source, source + 4 * (rows + 1), source + 4 * (rows + 1 + entries)]
+        var to_ptr = ctx.enqueue_create_buffer[DType.int32](1)
+        var to_idx = ctx.enqueue_create_buffer[DType.int32](1)
+        var to_val = ctx.enqueue_create_buffer[DType.float32](1)
+        if turned:
+            csr_turned(ctx, rows, cols, entries, given[0], given[1], given[2], to_ptr, to_idx, to_val)
+            given = [Int(to_ptr.unsafe_ptr()), Int(to_idx.unsafe_ptr()), Int(to_val.unsafe_ptr())]
+        var count = (cols if turned else rows) + 1
+        ctx.enqueue_function[offsets_widened_kernel](
+            I32Ptr(unsafe_from_address=given[0]), Int64(count), MutPointer[Int64, MutAnyOrigin](unsafe_from_address=offsets),
+            grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
+        if entries > 0:
+            device_words_copy(ctx, columns, given[1], entries, MEMBER_I32)
+            device_words_copy(ctx, values, given[2], entries)
+        ctx.synchronize()
+        _ = to_ptr^  # read by the launch and the copies above
+        _ = to_idx^
+        _ = to_val^
 
 
 def held_home(address: Int, rows: Int, cols: Int) raises -> List[Float32]:

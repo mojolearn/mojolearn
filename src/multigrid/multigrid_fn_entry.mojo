@@ -13,7 +13,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     14 its extents, 15 x0's dtype, 16 its rank, 17 .. 24 its extents, 25 B's rank, 26 .. 33 its extents, 34 strength, 35
     interpolation, 36 P is smoothed, 37 the symmetry's word, 38 block_size, 39 presmoother, 40 postsmoother, 41 iterations, 42
     degree, 43 max_levels, 44 max_coarse, 45 random_state, 46 maxiter, 47 cycle, 48 accel, 49 level, 50 method, 51 smoother_omega
-    is given, 52 the caller keeps the RESULT (operations 0 and 1)
+    is given, 52 the caller keeps the RESULT (operations 0, 1 and 5)
   floats (MF_FLOATS): 0 theta, 1 omega, 2 smoother_omega, 3 tol
 THE RESULT: a RESULT this entry mints; of multigrid_solve with accel, the solver's own (x and info).
 
@@ -21,7 +21,8 @@ A HIERARCHY is the uint32 words of a linear operator (operators/words.mojo ON_CY
 that of A^T: what the gradient of a solve asks (multigrid/rules_multigrid.mojo).
 ON THE DEVICE. b and x0 are read where a session has them, and x stays there where b was. The matrices of a hierarchy made in a
 session on a GPU stay there too, in one slot its RESULT owns (multigrid/hierarchy_held.mojo), and so do those a solve makes, for the call: a solve and a product read them
-where they lie; multigrid_level, which answers a level's arrays, brings that level home, counted.
+where they lie, and multigrid_level answers a level's arrays there; for a caller that does not keep the RESULT it brings that
+level home, counted.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.device_lent import LentAnswers
@@ -44,7 +45,7 @@ from multigrid.setup import (
 )
 from multigrid.solve import MgSystem, MgVector, multigrid_iterate
 from operators.from_matrix import operator_of_matrix
-from operators.held import held_csr_home, held_home
+from operators.held import held_csr_answer, held_csr_home, held_home
 from operators.words import (
     HELD_SPARSE, OC_LEVELS, ON_COLS, ON_HEAD, ON_KIND, ON_MATRIX, ON_ROWS, OW_HEAD, OW_NESTED, OperatorView, OpWords, cycle_at,
     cycle_nodes, cycle_with_form, held_as, node_entries, op_int, op_words, operator_admit, operator_held_dense,
@@ -393,6 +394,20 @@ def _sparse_field(mut fields: FnResult, name: String, a: MgCsr) raises:
     fields.alloc_ints(fields.named(name + ".shape", FN_I64), [2], [a.rows, a.cols])
 
 
+def _sparse_field_there(mut fields: FnResult, mut stay: LentAnswers, name: String, p: OpWords, at: Int, turned: Bool) raises:
+    """`_sparse_field` of the matrix on the device at word `at`, or of its transpose, whose arrays stay there; the shape is a
+    host field."""
+    var rows = op_int(p, at + ON_ROWS)
+    var cols = op_int(p, at + ON_COLS)
+    var entries = node_entries(p, at)
+    var shown: List[Int] = [cols, rows] if turned else [rows, cols]
+    var offsets = stay.alloc(fields, fields.named(name + ".indptr", FN_I64), [shown[0] + 1])
+    var columns = stay.alloc(fields, fields.named(name + ".indices", FN_I32), [entries])
+    var values = stay.alloc(fields, fields.named(name + ".data", FN_F32), [entries])
+    held_csr_answer(p, at, rows, cols, entries, turned, offsets, columns, values)
+    fields.alloc_ints(fields.named(name + ".shape", FN_I64), [2], shown)
+
+
 def _described_hierarchy[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """Operations 4 to 7: the RESULT's handle."""
     var names: List[String] = [String("multigrid_levels"), String("multigrid_level"), String("multigrid_operator_complexity"),
@@ -411,9 +426,14 @@ def _described_hierarchy[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr)
         var fields = FnResult(List[String](), List[Int]())
         # (of the transpose of a hierarchy: A^T, R^T and P^T)
         var order: List[Int] = [0, 3, 2] if turned else [0, 2, 3]
+        # (lane w1433) matrices that lie on the device are answered there to a caller that keeps the RESULT
+        var stay = LentAnswers(DEVICE and q[unsafe_offset=_Q_KEEPS] != 0 and held_as(p, nodes[4 * level], HELD_SPARSE))
         for k in range(3 if level < levels - 1 else 1):  # small-loop(A, P and R)
-            var one = _matrix_at(p, nodes[4 * level + order[k]])
             var label = String("A") if k == 0 else (String("P") if k == 1 else String("R"))
+            if stay.there:
+                _sparse_field_there(fields, stay, label, p, nodes[4 * level + order[k]], turned)
+                continue
+            var one = _matrix_at(p, nodes[4 * level + order[k]])
             if turned:
                 one = mg_turned[DEVICE](one)
             _sparse_field(fields, label, one)
@@ -421,6 +441,7 @@ def _described_hierarchy[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr)
             var unknowns = op_int(p, nodes[4 * level] + ON_ROWS)
             _sparse_field(fields, String("P"), MgCsr(unknowns, 0))
             _sparse_field(fields, String("R"), MgCsr(0, unknowns))
+        stay.give(fields)
         return fields.mint()
     var rows = List[Int]()
     var entries = List[Int]()

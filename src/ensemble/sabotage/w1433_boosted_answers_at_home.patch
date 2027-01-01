@@ -1,0 +1,8 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -18456,4 +18456,4 @@
+     if _ada_kind(slot[].kind):  # (lane w1433) voted in slots (`_ada_there`)
+-        if not _ada_left(slot, call):
++        if _ada_left(slot, call):  # SABOTAGE w1433-boosted-answers-at-home: an AdaBoost says that it leaves no answer in a slot
+             return 0
+         return MEMBER_DEVICE_DST_PREDICT | (MEMBER_DEVICE_DST_CODES if slot[].kind == META_ADA_CLASSIFIER else 0)
