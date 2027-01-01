@@ -7,7 +7,9 @@
                               4 key_padding_mask), a2 key/value source   in_proj_bias, out_proj.bias
                               (-2 self, -1 the model input, else an     (PyTorch's names; its layouts in
                               earlier layer), a3 embed_dim, a4 kdim      state_dict, see below)
-                              (0: embed_dim; the value width too);
+                              (0: embed_dim; the value width too),      then bias_k, bias_v (1, 1, E) with
+                              a5 added keys (1 add_bias_kv,             add_bias_kv (lane w1369)
+                              2 add_zero_attn);
                               f dropout of the attention weights
   72    positional_encoding   a0 max_len, a1 d_model; f dropout         none
 
@@ -60,7 +62,12 @@ from autograd.tape import Tape, Tensor, BackwardRules
 from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.rankn_api import rn_shape
 from autograd.rankn_bmm import rankn_matmul
-from autograd.rankn_layout import _put_record, _dense_strides, _slab_copy, rankn_narrow
+from autograd.rankn_layout import _put_record, _dense_strides, _slab_copy, rankn_concat, rankn_narrow
+# lane w1369: the masks beside add_bias_kv / add_zero_attn's keys
+from sequence.ops import OP_FILL, OP_SEQ_IOTA
+from autograd.import_api import imp_binary, imp_where
+from autograd.import_ops import IMP_GT
+from autograd.nn_recurrent import nn_rnn_pad_mask
 from autograd.nn_qkv import qkv_masked_softmax
 from autograd.nn_attention_ops import (
     OP_NN_ATTN_SOFTMAX, OP_NN_ATTN_SOFTMAX_VJP, OP_NN_PE_ADD, NN_OP_CAUSAL, NN_OP_KEY_PADDING,
@@ -72,6 +79,15 @@ comptime LAYER_NN_POS_ENC = 72
 comptime NN_MHA_BIAS = 1
 comptime NN_MHA_CAUSAL = 2
 comptime NN_MHA_KEY_PADDING = 4
+#: multihead_attention a5 (lane w1369): PyTorch's add_bias_kv (one learned key and value after the source's) and
+#: add_zero_attn (one key and value of zeros after those)
+comptime NN_MHA_EXTRA_BIAS_KV = 1
+comptime NN_MHA_EXTRA_ZERO = 2
+#: an init bound (autograd/model.mojo `model_init_params`): normal draws of standard deviation 1 / sqrt(the tensor's
+#: words), PyTorch's xavier_normal_ of a (1, 1, E) bias_k / bias_v
+comptime NN_INIT_NORMAL_BY_SIZE = Float32(-3.0e9)
+#: the score a masked position holds beside the added keys' (autograd/model_blocks.mojo ATTENTION_MASKED's word)
+comptime _SCORE_MASKED = Float32(-1.0e30)
 #: a2: the key/value source of self-attention, and a decoder-stack template's memory placeholder
 comptime NN_MHA_SELF = -2
 comptime NN_MHA_MEMORY_UNSET = -3
@@ -138,6 +154,8 @@ def nn_attention_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: Sha
             raise Error(name + " (MultiheadAttention): unknown flags " + String(flags))
         if _x(xargs, i, 4) < 0:
             raise Error(name + " (MultiheadAttention): kdim must be positive")
+        if _x(xargs, i, 5) < 0 or _x(xargs, i, 5) > 3:
+            raise Error(name + " (MultiheadAttention): unknown added keys " + String(_x(xargs, i, 5)))
         return cur
     if code == LAYER_NN_POS_ENC:
         var ml = _x(xargs, i, 0)
@@ -207,16 +225,22 @@ def nn_attention_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -
         out.append(e * e)             # out_proj.weight (E, E)
         out.append(3 * e)             # in_proj_bias [bq | bk | bv]
         out.append(e)                 # out_proj.bias
+        if (_x(xargs, i, 5) & NN_MHA_EXTRA_BIAS_KV) != 0:
+            out.append(e)             # bias_k
+            out.append(e)             # bias_v
     return out^
 
 
-def nn_attention_param_names(code: Int) -> List[String]:
+def nn_attention_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
     var out = List[String]()
     if code == LAYER_NN_MHA:
         out.append(".in_proj_weight")
         out.append(".out_proj.weight")
         out.append(".in_proj_bias")
         out.append(".out_proj.bias")
+        if (_x(xargs, i, 5) & NN_MHA_EXTRA_BIAS_KV) != 0:
+            out.append(".bias_k")
+            out.append(".bias_v")
     return out^
 
 
@@ -231,6 +255,9 @@ def nn_attention_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -
         out.append(ftz(identical_div(Float32(1), identical_sqrt(e))))
         out.append(Float32(-1))
         out.append(Float32(-1))
+        if (_x(xargs, i, 5) & NN_MHA_EXTRA_BIAS_KV) != 0:
+            out.append(NN_INIT_NORMAL_BY_SIZE)
+            out.append(NN_INIT_NORMAL_BY_SIZE)
     return out^
 
 
@@ -258,6 +285,11 @@ def nn_attention_tensor_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, s
             out.append(e)
         elif slot == 2:
             out.append(3 * e)
+        elif slot >= 4:
+            # bias_k, bias_v: PyTorch's (1, 1, E)
+            out.append(1)
+            out.append(1)
+            out.append(e)
         else:
             out.append(e)
     return out^
@@ -389,8 +421,72 @@ def nn_mha_forward[E: Exec](
         if bias:
             b_in = Optional[Tensor](_p(tape, ex, P, Gr, o_b, 1, Ed, train))
             b_kv = Optional[Tensor](_p(tape, ex, P, Gr, o_b + Ed, 1, 2 * Ed, train))
+    var extra = _x(xargs, i, 5)
+    var bias_k: Optional[Tensor] = None
+    var bias_v: Optional[Tensor] = None
+    if (extra & NN_MHA_EXTRA_BIAS_KV) != 0:
+        bias_k = Optional[Tensor](_p(tape, ex, P, Gr, o_b + 4 * Ed, 1, Ed, train))
+        bias_v = Optional[Tensor](_p(tape, ex, P, Gr, o_b + 5 * Ed, 1, Ed, train))
     return nn_mha_core(tape, ex, cur, H, flags, f, h, memory, w_in, b_in, w_kv, b_kv, wo, bo, train, seed, counter,
-                       lengths)
+                       lengths, extra=extra, bias_k=bias_k, bias_v=bias_v)
+
+
+def _context_with_added_keys[E: Exec](
+    mut tape: Tape, mut ex: E, q: Tensor, v: Tensor, var scores: Tensor, B: Int, H: Int, T: Int, S: Int, hd: Int,
+    scale: Float32, flags: Int, lengths: Optional[FP], bias_k: Optional[Tensor], bias_v: Optional[Tensor],
+    zero_attn: Bool, f: Float32, train: Bool, seed: UInt64, counter: Int,
+) raises -> Tensor:
+    """The context (B, H, T, hd) of attention whose S keys and values are followed by add_bias_kv's learned pair and
+    add_zero_attn's zeros (lane w1369; PyTorch's multi_head_attention_forward): every query reads the added keys,
+    whatever the masks. The source's scores are masked here, before the added columns join them, so the softmax row
+    runs without a mask; the zeros' value adds nothing to the context, so only the learned one is multiplied."""
+    var masked = (flags & NN_MHA_CAUSAL) != 0 or ((flags & NN_MHA_KEY_PADDING) != 0 and Bool(lengths))
+    if masked:
+        var mp = tape.reserve(ex, 1)
+        var fa = Args()
+        fa.p0 = mp
+        fa.f0 = _SCORE_MASKED
+        ex.launch[OP_FILL](fa, 1)
+        var word = tape.variable(ex, mp, 1, 1, False)
+        if (flags & NN_MHA_CAUSAL) != 0:
+            var pos = tape.reserve(ex, T)
+            var ia = Args()
+            ia.p0 = pos
+            ex.launch[OP_SEQ_IOTA](ia, T)
+            var col = tape.variable(ex, pos, T, 1, False)
+            var row = tape.view_nd(ex, col, ShapeN.matrix(1, T))
+            scores = imp_where(tape, ex, imp_binary(tape, ex, row, col, IMP_GT), word, scores)
+        if (flags & NN_MHA_KEY_PADDING) != 0 and lengths:
+            var pad = nn_rnn_pad_mask[E, False](tape, ex, lengths.value(), S, B)
+            var p4: List[Int] = [B, 1, 1, S]
+            scores = imp_where(tape, ex, tape.view_nd(ex, pad, _sh(p4)), word, scores)
+    var s4: List[Int] = [B, H, T, S]
+    var parts: List[Tensor] = [tape.view_nd(ex, scores, _sh(s4))]
+    var s1: List[Int] = [B, H, T, 1]
+    if bias_k:
+        var k4: List[Int] = [1, H, hd, 1]
+        parts.append(rankn_matmul(tape, ex, q, tape.view_nd(ex, bias_k.value(), _sh(k4))))
+    if zero_attn:
+        var zp = tape.reserve(ex, B * H * T)
+        var za = Args()
+        za.p0 = zp
+        za.f0 = Float32(0)
+        ex.launch[OP_FILL](za, B * H * T)
+        parts.append(tape.view_nd(ex, tape.variable(ex, zp, B * H * T, 1, False), _sh(s1)))
+    var wide = S + len(parts) - 1
+    var joined = rankn_concat(tape, ex, parts, 3)
+    var probs = nn_attn_softmax(tape, ex, joined, B, H, T, wide, scale, 0, None)
+    if train and f > Float32(0):
+        var w4: List[Int] = [B, H, T, wide]
+        probs = tape.view_nd(ex, tape.dropout(ex, probs, f, seed, counter), _sh(w4))
+    var ctx = rankn_matmul(tape, ex, rankn_narrow(tape, ex, probs, 3, 0, S), v)
+    if bias_v:
+        var v4: List[Int] = [1, H, 1, hd]
+        ctx = tape.add(ex, ctx, rankn_matmul(tape, ex, rankn_narrow(tape, ex, probs, 3, S, 1),
+                                             tape.view_nd(ex, bias_v.value(), _sh(v4))))
+        var c4: List[Int] = [B, H, T, hd]
+        ctx = tape.view_nd(ex, ctx, _sh(c4))
+    return ctx
 
 
 def nn_mha_core[E: Exec](
@@ -398,7 +494,7 @@ def nn_mha_core[E: Exec](
     w_in: Tensor, b_in: Optional[Tensor], w_kv: Optional[Tensor], b_kv: Optional[Tensor], wo: Tensor,
     bo: Optional[Tensor], train: Bool, seed: UInt64, counter: Int, lengths: Optional[FP],
     attn_mask: Optional[Tensor] = None, mask_bool: Bool = False, value: Optional[Tensor] = None,
-    weights_out_in: Bool = False,
+    weights_out_in: Bool = False, extra: Int = 0, bias_k: Optional[Tensor] = None, bias_v: Optional[Tensor] = None,
 ) raises -> Tensor:
     """The multihead attention of queries h (B, T, E) (cur = (T, E)) over keys and values from `memory`, its
     weights given as tensors in the tape's Linear layout (in, out): self-attention (w_kv None) w_in (E, 3E) with
@@ -412,7 +508,9 @@ def nn_mha_core[E: Exec](
     `weights_out_in` (lane w601, Session.multihead_attention): every weight is in torch's (out, in) layout
     instead: w_in (3E, E) with the rows [q; k; v] (torch's in_proj_weight), or Wq (E, E) and [Wk; Wv] (2E, kdim),
     wo (E, E) (torch's out_proj.weight); each projection reads its weight through the GEMM's strides (the
-    linear node's layout word, no copy), so the result is the (in, out) form's of the transposed weights."""
+    linear node's layout word, no copy), so the result is the (in, out) form's of the transposed weights.
+    `extra` (lane w1369, NN_MHA_EXTRA_*; Sequential's layer only, which gives no attn_mask): the keys and values
+    added after the source's, `bias_k` / `bias_v` (1, E) the learned pair (`_context_with_added_keys`)."""
     # the weight slices along the output axis: columns of an (in, out) weight, rows of an (out, in) one
     var w_axis = 0 if weights_out_in else 1
     var T = cur.d[0]
@@ -502,16 +600,29 @@ def nn_mha_core[E: Exec](
             key_limit = lengths
         probs = qkv_masked_softmax(tape, ex, scores, attn_mask, mask_bool, (flags & NN_MHA_CAUSAL) != 0, scale, B, H,
                                    T, S, True, key_limit, True)
+    elif extra != 0:
+        var wider = _context_with_added_keys(tape, ex, q, v, scores, B, H, T, S, hd, scale, flags, lengths, bias_k,
+                                             bias_v, (extra & NN_MHA_EXTRA_ZERO) != 0, f, train, seed, counter)
+        return _heads_joined(tape, ex, wider, wo, bo, B, T, Ed, weights_out_in)
     else:
         probs = nn_attn_softmax(tape, ex, scores, B, H, T, S, scale, flags, lengths)
     if train and f > Float32(0):
         var s4: List[Int] = [B, H, T, S]
         probs = tape.view_nd(ex, tape.dropout(ex, probs, f, seed, counter), _sh(s4))
     var ctx = rankn_matmul(tape, ex, probs, v)    # (B, H, T, hd)
+    return _heads_joined(tape, ex, ctx, wo, bo, B, T, Ed, weights_out_in)
+
+
+@always_inline
+def _heads_joined[E: Exec](
+    mut tape: Tape, mut ex: E, ctx: Tensor, wo: Tensor, bo: Optional[Tensor], B: Int, T: Int, Ed: Int,
+    weights_out_in: Bool,
+) raises -> Tensor:
+    """The context's heads joined (one copy) and the output projection: (B, T, E)."""
     var cp: List[Int] = [0, 2, 1, 3]
     var c2: List[Int] = [B * T, Ed]
-    ctx = tape.view_nd(ex, tape.permute(ex, ctx, cp), _sh(c2))   # the heads joined: one copy
-    var y = tape.linear(ex, ctx, wo, bo, 0, weight_out_in=weights_out_in)
+    var joined = tape.view_nd(ex, tape.permute(ex, ctx, cp), _sh(c2))
+    var y = tape.linear(ex, joined, wo, bo, 0, weight_out_in=weights_out_in)
     var y3: List[Int] = [B, T, Ed]
     return tape.view_nd(ex, y, _sh(y3))
 

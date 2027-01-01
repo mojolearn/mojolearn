@@ -46,7 +46,7 @@ a handful of value reads, one route and one capability probe per nuisance model.
 Serial by nature.
 """
 from core.seed_u64 import seed_word_of
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberCall, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT,
     MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
 )
@@ -73,7 +73,7 @@ from core.member_state_entry import member_state_find
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_table
 from core.nested_regressor import nested_regressor_open
 from core.nested_start import NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_OLS, nested_start_linear, nested_start_open
-from core.member_abi import MEMBER_CAN_PREDICT_PROBA
+from core.abi.abi_core import MEMBER_CAN_PREDICT_PROBA
 from causal.causal_plans import CAUSAL_GIVEN_PROPENSITY, given_at
 from core.meta_words import MetaNested  # lane untangle2-meta: its definition (ensemble/meta_admit.mojo re-exported it)
 from ensemble.meta_admit import meta_nested_of_handle  # a nested estimator fitted as itself (lane w1061)

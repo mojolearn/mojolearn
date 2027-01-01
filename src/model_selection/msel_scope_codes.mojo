@@ -46,7 +46,7 @@ inside one, the whole stamp of the n codes (one parallel read) and one cache loo
 """
 from core.arena_cache_run import ArenaCachePut, ArenaStoreOps, arena_store_ops_transport
 from core.entry_table import EntryRef
-from core.member_abi import MEMBER_SCOPE_NONE
+from core.abi.abi_core import MEMBER_SCOPE_NONE
 from core.resident_scope import resident_active, resident_scope_block, resident_keyed_put
 from model_selection.msel_entry_table import MH_STORE_PUT, MH_STORE_FREE
 from core.msel_split_words import MselSplitRoute

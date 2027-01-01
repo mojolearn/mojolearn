@@ -28,10 +28,11 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.hostptr import f32_ptr, i32_ptr
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_U8, MEMBER_HOME_HANDOFF, MEMBER_HOME_HOST, MEMBER_X_CSR,
-)
-from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_input, member_handoff_new, member_handoff_part
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_HOME_HANDOFF, MEMBER_HOME_HOST
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_U8
+from core.abi.abi_sparse import MEMBER_X_CSR
+from core.io.io_core import MemberHandoff, member_handoff_free, member_handoff_input, member_handoff_new
+from core.io.io_inspection import member_handoff_part
 from core.prep_entry_table import xp_transport_call
 from core.request_words import request_int
 from core.result_array import ResultArray

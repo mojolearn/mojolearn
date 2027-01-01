@@ -16,7 +16,7 @@ What this module imports is the floor of the type and must stay so: core/member_
 core/str_labels_table.mojo (the str-label table TEXT classes keep their lookup in, built once per fit or
 restore by the constructor below). It imports no encoder, no kernel provider and no schema module.
 """
-from core.member_abi import MEMBER_I32
+from core.member_dtypes import MEMBER_I32
 from core.str_labels_table import StrTable, StrClasses, str_classes
 
 #: `call.classes` of a FIT (and of a SCORE) through core/member_host_door.mojo: y holds the caller's labels

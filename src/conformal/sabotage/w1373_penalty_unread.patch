@@ -1,0 +1,13 @@
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -1253,8 +1253,8 @@
+     req.k = k_classes
+     req.kind = kind
+     req.last = LAST_TRUE
+-    req.kreg = s[].kreg if s[].kreg_given else -1
+-    req.w0 = dw(s[].lam)
++    req.kreg = -1  # SABOTAGE w1373-conformal-penalty-unread: k_reg is estimated whatever is given
++    req.w0 = dw(0.01)  # SABOTAGE w1373-conformal-penalty-unread: lambda_reg's default
+     req.seed = seed
+     req.out1 = Int(q_fixed.unsafe_ptr())
+     req.out2 = Int(ks.unsafe_ptr())

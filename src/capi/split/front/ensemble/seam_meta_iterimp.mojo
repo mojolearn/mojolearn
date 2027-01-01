@@ -11,7 +11,7 @@ from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_META
 from core.seam_ids_u3 import SEAM_META_ENSEMBLE_ENTRY, SEAM_META_ITERIMP_ADOPT
 from core.seam_ids_u3 import SEAM_META_ITERIMP_WRAPPED  # lane w35-core
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 
 
 def seam_ensemble_member_entry() raises -> NativeDescriptorCall:

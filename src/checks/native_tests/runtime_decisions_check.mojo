@@ -23,14 +23,15 @@ Cost: two eight-row fits. Serial: each test makes and frees states in the one pr
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_FIT
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_FIT
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.member_result import member_result_shaped_by, member_result_negative, member_result_list_by
 from core.result_store import ResultNesting
 from core.result_store import ResultArray
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import SCHEMA_VALUE_ARRAY
 from core.member_call_forms import member_call_exog, member_call_columns
-from core.member_abi import MEMBER_F64, MEMBER_NONE
+from core.member_dtypes import MEMBER_F64, MEMBER_NONE
 from metrics.metrics_fn_out import FnOut
 from tsa.exog_rows import forecast_exog_rows
 from core.device_route import DeviceRoute, DEVICE_CPU

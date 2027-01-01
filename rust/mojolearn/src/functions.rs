@@ -4589,7 +4589,7 @@ pub mod cde {
     }
     static F_HERMITE_CUBIC_COEFFICIENTS_WITH_BACKWARD_DIFFERENCES: FunctionCell = FunctionCell::new(c"cde.hermite_cubic_coefficients_with_backward_differences");
 
-    /// The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), float32: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, of which torchcde warns and this says nothing), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].
+    /// The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), float32: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, which a warning says, as torchcde's; on a GPU the library reads one whole number for it), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].
     ///
     /// Its outputs: `coeffs` (data). Optional arguments through [`LinearInterpolationCoeffs`].
     ///
@@ -6019,7 +6019,7 @@ pub mod cluster {
         }
         static F_INCONSISTENT: FunctionCell = FunctionCell::new(c"cluster.hierarchy.inconsistent");
 
-        /// Reorder a linkage matrix so that neighbouring leaves are close, as SciPy's scipy.cluster.hierarchy.optimal_leaf_ordering: a copy of Z in which the two clusters of some merges change places, so that the sum of the distances between neighbours of leaves_list(Z_ordered) is the least any order of the same tree has. The two clusters of the last merge keep their places (an order and its mirror image have the same sum), and of equal sums the order of the lowest leaf positions of leaves_list(Z) is taken; SciPy may return another order of the same sum. The sums are float32 (SciPy computes in float64). The work grows with the cube of the number of observations. Example: for the points 0, 1, 3, 7 and Z = [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]], whose leaves are the points 7, 3, 0, 1, the first merge becomes [1, 0, 1, 2] and the leaves 7, 3, 1, 0.
+        /// Reorder a linkage matrix so that neighbouring leaves are close, as SciPy's scipy.cluster.hierarchy.optimal_leaf_ordering: a copy of Z in which the two clusters of some merges change places, so that the sum of the distances between neighbours of leaves_list(Z_ordered) is the least any order of the same tree has. The two clusters of the last merge keep their places (an order and its mirror image have the same sum), and of equal sums the order of the lowest leaf positions of leaves_list(Z) is taken; SciPy may return another order of the same sum. Observations y that form a square matrix with a diagonal of 0, equal to its transpose and nowhere negative, are taken with a ClusterWarning, as linkage takes them. The sums are float32 (SciPy computes in float64). The work grows with the cube of the number of observations. Example: for the points 0, 1, 3, 7 and Z = [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]], whose leaves are the points 7, 3, 0, 1, the first merge becomes [1, 0, 1, 2] and the leaves 7, 3, 1, 0.
         ///
         /// Its outputs: `Z_ordered` (data). Optional arguments through [`OptimalLeafOrdering`].
         ///
@@ -6231,7 +6231,7 @@ pub mod cluster {
         /// - `valid`: Whether Z is a linkage matrix.
         pub fn is_valid_linkage<'a>(z: impl Into<ArrayRef<'a>>) -> IsValidLinkage<'a> { call_of!(IsValidLinkage, array(c"Z", z.into())) }
         call_builder! { is_valid_linkage => IsValidLinkage<'a>, F_IS_VALID_LINKAGE [call] [call_in Session function];
-            /// Give a warning for each condition the matrix breaks (default `False`).
+            /// Give a ClusterWarning for each condition the matrix breaks (default `False`).
             warning: bool = value(c"warning", Value::Bool(warning));
             /// Raise ValueError for the first condition the matrix breaks, instead of answering False (default `False`).
             throw: bool = value(c"throw", Value::Bool(throw));
@@ -6250,7 +6250,7 @@ pub mod cluster {
         /// - `valid`: Whether R is an inconsistency matrix.
         pub fn is_valid_im<'a>(r: impl Into<ArrayRef<'a>>) -> IsValidIm<'a> { call_of!(IsValidIm, array(c"R", r.into())) }
         call_builder! { is_valid_im => IsValidIm<'a>, F_IS_VALID_IM [call] [call_in Session function];
-            /// Give a warning for each condition the matrix breaks (default `False`).
+            /// Give a ClusterWarning for each condition the matrix breaks (default `False`).
             warning: bool = value(c"warning", Value::Bool(warning));
             /// Raise ValueError for the first condition the matrix breaks, instead of answering False (default `False`).
             throw: bool = value(c"throw", Value::Bool(throw));
@@ -14271,7 +14271,7 @@ pub mod sparse {
         }
         static F_FUNM_MULTIPLY_KRYLOV: FunctionCell = FunctionCell::new(c"sparse.linalg.funm_multiply_krylov");
 
-        /// Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure (row offsets and column numbers) on the host; the values of an A or of a sparse b on a GPU stay there. The factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
+        /// Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure (row offsets and column numbers) on the host; the values of an A or of a sparse b on a GPU stay there, and so does the x of such a b. The factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
         ///
         /// Its outputs: `x` (data). Optional arguments through [`Spsolve`].
         ///
@@ -14413,7 +14413,7 @@ pub mod sparse {
         }
         static F_SPSOLVE_TRIANGULAR: FunctionCell = FunctionCell::new(c"sparse.linalg.spsolve_triangular");
 
-        /// The inverse of a sparse square matrix, as a sparse matrix (scipy.sparse.linalg.inv): the solution of A X = I by spsolve's factorization. A is a CSR, CSC or COO matrix; the answer is the CSR matrix of the inverse's nonzeros, float32 when A is, else float64. The inverse of a sparse matrix is usually full: to solve a system, spsolve is faster and more exact. As in spsolve, the column ordering reads A's structure (row offsets and column numbers) on the host and the values of an A on a GPU stay there; the inverse's three arrays are in host memory. The same bits come out on the CPU and on every GPU. Raises TypeError for a dense A (linalg.inv takes it), RuntimeError for a singular one, 'Factor is exactly singular', ValueError for one that is not square. Example: the inverse of the CSR matrix [[1, 0], [1, 2]] is [[1, 0], [-0.5, 0.5]].
+        /// The inverse of a sparse square matrix, as a sparse matrix (scipy.sparse.linalg.inv): the solution of A X = I by spsolve's factorization. A is a CSR, CSC or COO matrix; the answer is the CSR matrix of the inverse's nonzeros, float32 when A is, else float64. The inverse of a sparse matrix is usually full: to solve a system, spsolve is faster and more exact. As in spsolve, the column ordering reads A's structure (row offsets and column numbers) on the host and the values of an A on a GPU stay there, as the three arrays of its inverse do; of an A in host memory they are in host memory. The same bits come out on the CPU and on every GPU. Raises TypeError for a dense A (linalg.inv takes it), RuntimeError for a singular one, 'Factor is exactly singular', ValueError for one that is not square. Example: the inverse of the CSR matrix [[1, 0], [1, 2]] is [[1, 0], [-0.5, 0.5]].
         ///
         /// Its outputs: `Ainv` (data). Optional arguments through [`Inv`].
         ///
@@ -15509,12 +15509,12 @@ pub mod sparse {
                     MethodCall::new(&M_MULTILEVELSOLVER_ASPRECONDITIONER, &self.0)
                 }
 
-                /// The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host. With what the object holds: run it with `.call()`.
+                /// The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The counts stand in the hierarchy's own words, so they are read on the host. With what the object holds: run it with `.call()`.
                 pub fn levels(&self) -> MethodCall<'a, Outputs> {
                     MethodCall::new(&M_MULTILEVELSOLVER_LEVELS, &self.0)
                 }
 
-                /// The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have. With what the object holds, its own `level` by name: run it with `.call()`.
+                /// The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices are answered in host memory: those of a hierarchy that a session holds on the device are copied from it. Raises IndexError for a level the hierarchy does not have. With what the object holds, its own `level` by name: run it with `.call()`.
                 pub fn level(&self) -> MethodCall<'a, Outputs> {
                     MethodCall::new(&M_MULTILEVELSOLVER_LEVEL, &self.0)
                 }
@@ -18551,7 +18551,7 @@ pub mod fem {
     }
     static F_ASSEMBLE_VECTOR: FunctionCell = FunctionCell::new(c"fem.assemble_vector");
 
-    /// A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
+    /// A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
     ///
     /// Its outputs: `operator` (data), `shape` (data). Optional arguments through [`AssembleOperator`].
     ///
@@ -25316,7 +25316,7 @@ pub mod linalg {
     }
     static F_LU_SOLVE: FunctionCell = FunctionCell::new(c"linalg.lu_solve");
 
-    /// Solve the equation a @ x = b for x, where a is a square matrix (scipy.linalg.solve), by LU factorization with partial pivoting. a is (N, N) or a stack (..., N, N); b is (N,) or (N, K), or a stack (..., N, K), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape (a 1-D b gives a 1-D x). assume_a reads only the part of a SciPy's solver for that structure reads: 'diagonal' its diagonal, 'tridiagonal' its three central diagonals, 'upper triangular' or 'lower triangular' that triangle, 'sym' / 'symmetric' and 'her' / 'hermitian' the symmetric matrix of the triangle `lower` names; 'pos' / 'positive definite' factors that symmetric matrix by Cholesky and solves on the factor (linalg.cho_factor's and cho_solve's computation); None, 'general' / 'gen' and 'banded' the whole matrix. transposed=True solves a^T x = b. An a of one element divides b, as SciPy's. Empty a or b give an empty x. Differences from SciPy: x is float32 (float64 input is converted once), solved in one fixed order so the same bits come out on the CPU and on every GPU; overwrite_a and overwrite_b never write the inputs; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization; a LinAlgWarning names every matrix of the stack whose reciprocal condition number, estimated from its LU factorization by a few more solves as LAPACK's gecon does, is below float32's epsilon ('pos' gives none); with check_finite=False an infinity or NaN in a or b gives NaN everywhere. Raises LinAlgError for an exactly singular matrix (a zero pivot of the factorization, or with 'pos' a matrix that is not positive definite), naming every singular matrix of the stack ('A singular matrix detected: slice(s) [0] are singular.'), and ValueError for an a that is not square, for b's rows other than a's, for stacks that do not broadcast, for an unknown assume_a, or (with check_finite) for an infinity or NaN. Example: solve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, 4, -1]) is [2, -2, 9].
+    /// Solve the equation a @ x = b for x, where a is a square matrix (scipy.linalg.solve), by LU factorization with partial pivoting. a is (N, N) or a stack (..., N, N); b is (N,) or (N, K), or a stack (..., N, K), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape (a 1-D b gives a 1-D x). assume_a reads only the part of a SciPy's solver for that structure reads: 'diagonal' its diagonal, 'tridiagonal' its three central diagonals, 'upper triangular' or 'lower triangular' that triangle, 'sym' / 'symmetric' and 'her' / 'hermitian' the symmetric matrix of the triangle `lower` names; 'pos' / 'positive definite' factors that symmetric matrix by Cholesky and solves on the factor (linalg.cho_factor's and cho_solve's computation); None, 'general' / 'gen' and 'banded' the whole matrix. transposed=True solves a^T x = b. An a of one element divides b, as SciPy's. Empty a or b give an empty x. Differences from SciPy: x is float32 (float64 input is converted once), solved in one fixed order so the same bits come out on the CPU and on every GPU; overwrite_a and overwrite_b never write the inputs; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization; a LinAlgWarning names every matrix of the stack whose reciprocal condition number, estimated from its factorization by a few more solves as LAPACK's gecon and pocon do, is below float32's epsilon; with check_finite=False an infinity or NaN in a or b gives NaN everywhere. Raises LinAlgError for an exactly singular matrix (a zero pivot of the factorization, or with 'pos' a matrix that is not positive definite), naming every singular matrix of the stack ('A singular matrix detected: slice(s) [0] are singular.'), and ValueError for an a that is not square, for b's rows other than a's, for stacks that do not broadcast, for an unknown assume_a, or (with check_finite) for an infinity or NaN. Example: solve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, 4, -1]) is [2, -2, 9].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`Solve`].
     ///
@@ -25478,7 +25478,7 @@ pub mod linalg {
     }
     static F_PINV: FunctionCell = FunctionCell::new(c"linalg.pinv");
 
-    /// Compute the inverse of a square matrix (scipy.linalg.inv): the solution of a x = I by LU factorization with partial pivoting, the factor and solve linalg.solve runs, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M) inverted matrix by matrix. assume_a reads only part of a, as SciPy's does: 'diagonal' its diagonal, 'upper triangular' or 'lower triangular' that triangle, 'sym' or 'her' the symmetric matrix of the triangle `lower` names; None and 'general' (or 'gen') the whole matrix. assume_a='pos' factors the symmetric matrix of the `lower` triangle by Cholesky and solves the identity on the factor (linalg.cho_factor's and linalg.cho_solve's computation). Differences from SciPy: the result is float32 (float64 input is converted once); overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN everywhere; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization. A matrix whose reciprocal condition number is below float32's epsilon is inverted with a LinAlgWarning that gives the number (for every assume_a but 'pos'; of the part of a that is read). Raises LinAlgError naming every singular matrix of the stack, or (assume_a='pos') for a matrix that is not positive definite, ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN, KeyError for an unknown assume_a. Example: inv([[1, 2], [3, 4]]) is [[-2, 1], [1.5, -0.5]].
+    /// Compute the inverse of a square matrix (scipy.linalg.inv): the solution of a x = I by LU factorization with partial pivoting, the factor and solve linalg.solve runs, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M) inverted matrix by matrix. assume_a reads only part of a, as SciPy's does: 'diagonal' its diagonal, 'upper triangular' or 'lower triangular' that triangle, 'sym' or 'her' the symmetric matrix of the triangle `lower` names; None and 'general' (or 'gen') the whole matrix. assume_a='pos' factors the symmetric matrix of the `lower` triangle by Cholesky and solves the identity on the factor (linalg.cho_factor's and linalg.cho_solve's computation). Differences from SciPy: the result is float32 (float64 input is converted once); overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN everywhere; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization. A matrix whose reciprocal condition number is below float32's epsilon is inverted with a LinAlgWarning that gives the number, of the part that assume_a reads. Raises LinAlgError naming every singular matrix of the stack, or (assume_a='pos') for a matrix that is not positive definite, ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN, KeyError for an unknown assume_a. Example: inv([[1, 2], [3, 4]]) is [[-2, 1], [1.5, -0.5]].
     ///
     /// Its outputs: `ainv` (data). Optional arguments through [`Inv`].
     ///
@@ -35376,7 +35376,7 @@ pub mod odr {
                 MethodCall::new(&M_ODR_RUN, &self.0)
             }
 
-            /// Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. In a session on a GPU it stays there between the two calls, as the other arrays of the data's size do; beta, sd_beta and cov_beta are formed on the host from the last step's few numbers. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone. Returns run_odr's Output. With what the object holds, its own `iter` by name: run it with `.call()`.
+            /// Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. In a session on a GPU it stays there between the two calls, as the other arrays of the data's size do; beta, sd_beta and cov_beta are formed on the host from the last step's few numbers. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone, and maxit, delta0 and work change nothing, since iter and last_work stand for them. Returns run_odr's Output. With what the object holds, its own `iter` by name: run it with `.call()`.
             pub fn restart(&self, last_work: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_ODR_RESTART, &self.0).lend_given(c"last_work", last_work)
             }
@@ -35568,7 +35568,7 @@ pub mod optimize {
     }
     static F_MILP: FunctionCell = FunctionCell::new(c"optimize.milp");
 
-    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds. On a GPU, x0 and the arrays of args given as tensors are read where they lie by every method, and x stays there; Nelder-Mead and Powell with bounds, and SLSQP with a LinearConstraint's keep_feasible, also read the start's numbers on the host, once, for the rule on them.
+    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side; allvecs is answered in host memory, so a start that lies on the device is read home once); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds. On a GPU, x0 and the arrays of args given as tensors are read where they lie by every method, and x stays there; Nelder-Mead and Powell with bounds, and SLSQP with a LinearConstraint's keep_feasible, also read the start's numbers on the host, once, for the rule on them.
     ///
     /// Its outputs: `x` (data), `jac` (data), `grad` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `hess_inv` (data), `direc` (data), `nhev` (data), `hess` (data), `cg_niter` (data), `optimality` (data), `constr_violation` (data), `maxcv` (data), `tr_radius` (data), `constr_penalty` (data), `barrier_parameter` (data), `allvecs` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     ///
@@ -36072,14 +36072,14 @@ pub mod optimize {
     }
     static F_LEAST_SQUARES: FunctionCell = FunctionCell::new(c"optimize.least_squares");
 
-    /// Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. The model, the Jacobian, their sums and the steps over the parameters are made on the library's device: xdata, ydata and p0 given as tensors on a GPU are read where they lie, and popt, pcov and full_output's fvec of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts), never the parameters. Bounds given as tensors on a GPU are checked and read where they lie (the library reads two flags of them), and so are the errors sigma, one number or one a point; whether nan_policy has a NaN to act on is found where the data lies, so 'raise' refuses without reading the data. What is read on the host, once: a sigma given as a covariance matrix (its factor is checked there), and, where nan_policy='omit' leaves points out, the data and sigma (the points left out are cut there). Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+    /// Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. The model, the Jacobian, their sums and the steps over the parameters are made on the library's device: xdata, ydata and p0 given as tensors on a GPU are read where they lie, and popt, pcov and full_output's fvec of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts), never the parameters. Bounds given as tensors on a GPU are checked and read where they lie (the library reads two flags of them), and so is sigma, the errors or their covariance matrix, which is factored there (the library reads whether it is positive definite); a NaN that nan_policy acts on is found where the data lies: 'raise' refuses without reading the data, and 'omit' cuts the points there (the library reads how many are left, and the first one's place). Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
     ///
     /// Its outputs: `popt` (data), `pcov` (data), `nfev` (data), `fvec` (data), `mesg` (data), `ier` (data). Optional arguments through [`CurveFit`].
     ///
     /// - `xdata`: The data the model is measured at, as many values as the program's first input holds: (M,), or (k, M) for k predictors.
     /// - `ydata`: The measurements, (M,).
     /// - `p0`: The start, (n,).
-    /// - `sigma`: The errors of ydata, one number or (M,), or its covariance matrix, (M, M). Errors given as a tensor on a GPU are read where they lie; a covariance matrix given there is read on the host, once.
+    /// - `sigma`: The errors of ydata, one number or (M,), or its covariance matrix, (M, M). A tensor on a GPU is read where it lies.
     /// - `bounds_lower`: The parameters' lower bounds, (n,), or one number for every one; None is -inf. A tensor on a GPU is checked and read where it lies.
     /// - `bounds_upper`: The parameters' upper bounds, (n,), or one number for every one; None is inf. A tensor on a GPU is checked and read where it lies.
     /// - `popt`: The parameters that minimize the sum of the squared residuals, (n,).
@@ -39210,31 +39210,35 @@ pub mod pce {
 
     static F_JOINT_SAMPLE: FunctionCell = FunctionCell::new(c"pce.joint_sample");
 
-    /// The gradient of joint_inv in u from the gradient grad_x of its points: of independent variables grad_x over each distribution's density. Example: of the uniform law on [-1, 1], whose density is 1/2, joint_inv_backward([1, 10], joint, [0.25, 0.5]) is [2, 20].
+    /// The gradient of joint_inv in u from the gradient grad_x of its points: of independent variables grad_x over each distribution's density. Example: of the uniform law on [-1, 1], whose density is 1/2, joint_inv_backward([1, 10], joint, [0.25, 0.5]) is [2, 20]. With wrt='joint' it is the gradient in the numbers of the array that joint holds, the uniform numbers held: each distribution's shift and scale, a mixture's weights, and the root of the correlation matrix; what makes a distribution (stats.Normal, stats.Mixture, ..) and joint have a gradient from them to their parameters. It is served of distributions with a shift and a scale alone (normal, uniform, exponential, ..) and of mixtures of those, and is answered on the host, where the array lies. Example: there, -1 + 2 u, it is 11 at the shift and 1/4 + 10/2 at the scale.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`JointInvBackward`].
     ///
     /// - `grad_x`: The gradient of the points, of their shape.
     /// - `joint`: The joint law: a J, one distribution of mojolearn.stats, or the array either holds. It is a structure, read on the host.
     /// - `u`: The uniform numbers joint_inv was given.
-    /// - `gradient`: The gradient, of u's shape.
+    /// - `gradient`: The gradient, of the shape of what it is in.
     pub fn joint_inv_backward<'a>(grad_x: impl Into<ArrayRef<'a>>, joint: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>) -> JointInvBackward<'a> { call_of!(JointInvBackward, array(c"grad_x", grad_x.into()), array(c"joint", joint.into()), array(c"u", u.into())) }
     call_builder! { joint_inv_backward => JointInvBackward<'a>, F_JOINT_INV_BACKWARD [call] [call_in Session function];
+        /// What the gradient is in: 'u' or 'joint' (default `'u'`).
+        wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_JOINT_INV_BACKWARD: FunctionCell = FunctionCell::new(c"pce.joint_inv_backward");
 
-    /// The gradient of joint_fwd in x from the gradient grad_u of its uniform numbers: of independent variables grad_u times each distribution's density. Example: of the uniform law on [-1, 1] joint_fwd_backward([1, 10], joint, [-0.5, 0]) is [0.5, 5].
+    /// The gradient of joint_fwd in x from the gradient grad_u of its uniform numbers: of independent variables grad_u times each distribution's density. Example: of the uniform law on [-1, 1] joint_fwd_backward([1, 10], joint, [-0.5, 0]) is [0.5, 5]. With wrt='joint' it is the gradient in the numbers of the array that joint holds, the points held, served and answered as joint_inv_backward's.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`JointFwdBackward`].
     ///
     /// - `grad_u`: The gradient of the uniform numbers, of their shape.
     /// - `joint`: The joint law: a J, one distribution of mojolearn.stats, or the array either holds. It is a structure, read on the host.
     /// - `x`: The points, (D, n): a row for each of the D variables. Of one variable also n numbers; of several also one point of D numbers.
-    /// - `gradient`: The gradient, of u's shape.
+    /// - `gradient`: The gradient, of the shape of what it is in.
     pub fn joint_fwd_backward<'a>(grad_u: impl Into<ArrayRef<'a>>, joint: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> JointFwdBackward<'a> { call_of!(JointFwdBackward, array(c"grad_u", grad_u.into()), array(c"joint", joint.into()), array(c"x", x.into())) }
     call_builder! { joint_fwd_backward => JointFwdBackward<'a>, F_JOINT_FWD_BACKWARD [call] [call_in Session function];
+        /// What the gradient is in: 'x' or 'joint' (default `'x'`).
+        wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -39295,7 +39299,7 @@ pub mod pce {
     }
     static F_GENERATE_EXPANSION_BACKWARD: FunctionCell = FunctionCell::new(c"pce.generate_expansion_backward");
 
-    /// Nodes and weights that integrate over a law of independent variables: the mean of f is about sum(weights f(nodes)). rule='gaussian' has order + 1 nodes a variable and is exact for polynomials of degree 2 order + 1, for every distribution; rule='clenshaw_curtis' has order + 1 nodes on the ends of a bounded support and between them, weighed by the density; rule='leja' has the mean and order further nodes of a continuous distribution, each where the root of the density times the distances to the nodes before it is greatest, so that a rule holds the nodes of every lower order, and is exact for polynomials of degree order. With no rule named a continuous variable has 'clenshaw_curtis' and a discrete one its own values and their masses, or 'gaussian' where it has more than order + 1 values; a continuous law without two finite ends (a normal one) is then refused: name 'gaussian'. order may be a list of one order a variable. The full grid has every combination, the first variable's nodes changing slowest. sparse=True is Smolyak's grid: exact for the same total degree with far fewer nodes in many variables, some of them of negative weight; its points are listed on the host, in ascending order; with a list of orders it is made of the full grids of the levels l whose sum is at most the greatest order and none of which is above its variable's own, so the orders (3, 1, 1) have the level (1, 1, 1). growth=True lets clenshaw_curtis take 2^order + 1 nodes, whose larger rules hold the smaller ones' nodes; None does so for a sparse grid. A distribution of fewer values than nodes answers its values. A full grid is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there. In a session nodes and weights have a gradient in the numbers of dist, so the mean of a model at the nodes is differentiated in the distributions' parameters. Returns nodes (D, n) and weights (n,). Example: of the uniform law on [-1, 1] generate_quadrature(2, dist) has the nodes -1, 0 and 1 with the weights 1/6, 2/3 and 1/6, Simpson's rule, and generate_quadrature(1, dist, 'gaussian') the nodes -1 / sqrt(3) and 1 / sqrt(3), each of weight 1/2.
+    /// Nodes and weights that integrate over a law of independent variables: the mean of f is about sum(weights f(nodes)). rule='gaussian' has order + 1 nodes a variable and is exact for polynomials of degree 2 order + 1, for every distribution; rule='clenshaw_curtis' has order + 1 nodes on the ends of a bounded support and between them, weighed by the density; rule='leja' has the mean and order further nodes of a continuous distribution, each where the root of the density times the distances to the nodes before it is greatest, so that a rule holds the nodes of every lower order, and is exact for polynomials of degree order. With no rule named a continuous variable between two finite ends has 'clenshaw_curtis' and a discrete one its own values and their masses; 'gaussian' is that of a continuous law without two finite ends (a normal one), of one whose density is not finite at an end or 0 at every node, and of a discrete one of more than order + 1 values. order may be a list of one order a variable. The full grid has every combination, the first variable's nodes changing slowest. sparse=True is Smolyak's grid: exact for the same total degree with far fewer nodes in many variables, some of them of negative weight; its points are listed on the host, in ascending order; with a list of orders it is made of the full grids of the levels l whose sum is at most the greatest order and none of which is above its variable's own, so the orders (3, 1, 1) have the level (1, 1, 1). growth=True lets clenshaw_curtis take 2^order + 1 nodes, whose larger rules hold the smaller ones' nodes; None does so for a sparse grid. A distribution of fewer values than nodes answers its values. A full grid is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there. In a session nodes and weights have a gradient in the numbers of dist, so the mean of a model at the nodes is differentiated in the distributions' parameters. Returns nodes (D, n) and weights (n,). Example: of the uniform law on [-1, 1] generate_quadrature(2, dist) has the nodes -1, 0 and 1 with the weights 1/6, 2/3 and 1/6, Simpson's rule, and generate_quadrature(1, dist, 'gaussian') the nodes -1 / sqrt(3) and 1 / sqrt(3), each of weight 1/2.
     ///
     /// Its outputs: `nodes` (data), `weights` (data). Optional arguments through [`GenerateQuadrature`].
     ///
@@ -39304,7 +39308,7 @@ pub mod pce {
     /// - `weights`: Their weights, (n,), which sum to 1.
     pub fn generate_quadrature<'a>(order: impl Into<Value>, dist: impl Into<ArrayRef<'a>>) -> GenerateQuadrature<'a> { call_of!(GenerateQuadrature, value(c"order", order.into()), array(c"dist", dist.into())) }
     call_builder! { generate_quadrature => GenerateQuadrature<'a>, F_GENERATE_QUADRATURE [call] [call_in Session function];
-        /// 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one, and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian'. A continuous law without two finite ends then needs a rule named (default `None`).
+        /// 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one between two finite ends, 'gaussian' of a continuous one without (a normal one), and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian' (default `None`).
         rule: Option<&str> = value(c"rule", match rule { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Smolyak's sparse grid in place of the full one (default `False`).
         sparse: bool = value(c"sparse", Value::Bool(sparse));
@@ -39336,7 +39340,7 @@ pub mod pce {
     call_builder! { generate_quadrature_backward => GenerateQuadratureBackward<'a>, F_GENERATE_QUADRATURE_BACKWARD [call] [call_in Session function];
         /// Which answer grad is the gradient of: 'nodes' or 'weights' (default `'nodes'`).
         of: &str = value(c"of", Value::Text(of.to_owned()));
-        /// 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one, and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian'. A continuous law without two finite ends then needs a rule named (default `None`).
+        /// 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one between two finite ends, 'gaussian' of a continuous one without (a normal one), and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian' (default `None`).
         rule: Option<&str> = value(c"rule", match rule { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Smolyak's sparse grid in place of the full one (default `False`).
         sparse: bool = value(c"sparse", Value::Bool(sparse));
@@ -39351,7 +39355,7 @@ pub mod pce {
 
     static F_POLYNOMIAL_VALUE: FunctionCell = FunctionCell::new(c"pce.polynomial_value");
 
-    /// The gradient of polynomial_value from the gradient grad_y of its values: with wrt='x' grad_y times the slopes at each point, with wrt='coef' for each coefficient the sum over the points of grad_y times its polynomial. Example: of 2 + 3 x + x^2 at [-1, 0, 1] with grad_y of ones it is [1, 3, 5] in x.
+    /// The gradient of polynomial_value from the gradient grad_y of its values: with wrt='x' grad_y times the slopes at each point, with wrt='coef' for each coefficient the sum over the points of grad_y times its polynomial. Example: of 2 + 3 x + x^2 at [-1, 0, 1] with grad_y of ones it is [1, 3, 5] in x. With wrt='expansion' it is the gradient in the numbers of the expansion's array, the coefficients of its recurrences and its norms, which generate_expansion_backward takes on to the distributions; it is summed over the points on the library's device and answered on the host, where the array lies.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`PolynomialValueBackward`].
     ///
@@ -39359,19 +39363,19 @@ pub mod pce {
     /// - `coef`: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs. None or empty: the expansion's own polynomials, as P outputs.
     /// - `expansion`: The expansion: what generate_expansion answers under that name, or a Polynomial. It is the polynomials' structure (their degrees and recurrences), read on the host.
     /// - `x`: The points, (D, n): a row for each of the D variables. Of one variable also n numbers; of several also one point of D numbers.
-    /// - `gradient`: The gradient, of x's shape or of coef's.
+    /// - `gradient`: The gradient, of the shape of what it is in.
     pub fn polynomial_value_backward<'a>(grad_y: impl Into<ArrayRef<'a>>, expansion: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> PolynomialValueBackward<'a> { call_of!(PolynomialValueBackward, array(c"grad_y", grad_y.into()), array(c"expansion", expansion.into()), array(c"x", x.into())) }
     call_builder! { polynomial_value_backward => PolynomialValueBackward<'a>, F_POLYNOMIAL_VALUE_BACKWARD [call] [call_in Session function];
         /// the array `coef` (F64).
         coef: impl Into<ArrayRef<'a>> = array(c"coef", coef.into());
-        /// What the gradient is in: 'x' or 'coef' (default `'x'`).
+        /// What the gradient is in: 'x', 'coef' or 'expansion' (default `'x'`).
         wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_POLYNOMIAL_VALUE_BACKWARD: FunctionCell = FunctionCell::new(c"pce.polynomial_value_backward");
 
-    /// A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights and nodes, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.
+    /// A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights, nodes and orth, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.
     ///
     /// Its outputs: `coef` (data), `expansion` (data), `indices` (data), `norms` (data). Optional arguments through [`FitQuadrature`].
     ///
@@ -39397,7 +39401,7 @@ pub mod pce {
     }
     static F_FIT_QUADRATURE: FunctionCell = FunctionCell::new(c"pce.fit_quadrature");
 
-    /// The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights or in the nodes. Example: with the three Gauss nodes of the uniform law on [-1, 1] and grad_coef [0, 0, 1] it is [5/6, -5/3, 5/6] in the solves.
+    /// The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights, in the nodes, or (wrt='orth') in the numbers of the expansion's array, answered on the host, where the array lies. Example: with the three Gauss nodes of the uniform law on [-1, 1] and grad_coef [0, 0, 1] it is [5/6, -5/3, 5/6] in the solves.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`FitQuadratureBackward`].
     ///
@@ -39416,7 +39420,7 @@ pub mod pce {
     }
     static F_FIT_QUADRATURE_BACKWARD: FunctionCell = FunctionCell::new(c"pce.fit_quadrature_backward");
 
-    /// A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.
+    /// A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas and polynomials where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.
     ///
     /// Its outputs: `coef` (data), `expansion` (data), `indices` (data), `norms` (data). Optional arguments through [`FitRegression`].
     ///
@@ -39465,18 +39469,22 @@ pub mod pce {
 
     static F_KURT: FunctionCell = FunctionCell::new(c"pce.Kurt");
 
-    /// The gradient in coef of one of the statistics E, Var, Std, Cov, Corr, Sens_m, Sens_t, Sens_m2, Skew and Kurt, from the gradient grad of its answer. Example: of Var with grad 1 and coef [7/3, 3, 1] over the norms 1, 1/3, 4/45 it is [0, 2, 8/45].
+    /// The gradient in coef of one of the statistics E, Var, Std, Cov, Corr, Sens_m, Sens_t, Sens_m2, Skew and Kurt, from the gradient grad of its answer. Example: of Var with grad 1 and coef [7/3, 3, 1] over the norms 1, 1/3, 4/45 it is [0, 2, 8/45]. With wrt='expansion' it is the gradient in the numbers of the expansion's array: in its norms, 9 and 1 there, and of Skew and Kurt in the coefficients of its recurrences too; generate_expansion_backward takes it on to the distributions. It is answered on the host, where the array lies.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`StatisticBackward`].
     ///
     /// - `grad`: The gradient of the answer, of its shape.
-    /// - `coef`: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs.
+    /// - `coef`: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs. None or empty: the expansion's own polynomials, as P outputs.
     /// - `expansion`: The expansion: what generate_expansion answers under that name, or a Polynomial. It is the polynomials' structure (their degrees and recurrences), read on the host.
-    /// - `gradient`: The gradient, of coef's shape.
-    pub fn statistic_backward<'a>(grad: impl Into<ArrayRef<'a>>, coef: impl Into<ArrayRef<'a>>, expansion: impl Into<ArrayRef<'a>>) -> StatisticBackward<'a> { call_of!(StatisticBackward, array(c"grad", grad.into()), array(c"coef", coef.into()), array(c"expansion", expansion.into())) }
+    /// - `gradient`: The gradient, of the shape of what it is in.
+    pub fn statistic_backward<'a>(grad: impl Into<ArrayRef<'a>>, expansion: impl Into<ArrayRef<'a>>) -> StatisticBackward<'a> { call_of!(StatisticBackward, array(c"grad", grad.into()), array(c"expansion", expansion.into())) }
     call_builder! { statistic_backward => StatisticBackward<'a>, F_STATISTIC_BACKWARD [call] [call_in Session function];
+        /// the array `coef` (F64).
+        coef: impl Into<ArrayRef<'a>> = array(c"coef", coef.into());
         /// The statistic, by its function's name (default `'Var'`).
         statistic: &str = value(c"statistic", Value::Text(statistic.to_owned()));
+        /// What the gradient is in: 'coef' or 'expansion' (default `'coef'`).
+        wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -39484,21 +39492,25 @@ pub mod pce {
 
     static F_PERC: FunctionCell = FunctionCell::new(c"pce.Perc");
 
-    /// The gradient of Perc in coef from the gradient grad of its percentiles: each polynomial at the two sample points a percentile stands between, weighed as the percentile weighs their values. Example: of the one polynomial 1 it is grad itself.
+    /// The gradient of Perc in coef from the gradient grad of its percentiles: each polynomial at the two sample points a percentile stands between, weighed as the percentile weighs their values. Example: of the one polynomial 1 it is grad itself. With wrt='expansion' it is the gradient in the numbers of the expansion's array, in which the polynomials move at the sample points and the points move with their distributions, one with a shift and a scale alone each (normal, uniform, exponential, ..) or a mixture of those; it is answered on the host, where the array lies.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`PercBackward`].
     ///
     /// - `grad`: The gradient of the answer, of its shape.
-    /// - `coef`: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs.
+    /// - `coef`: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs. None or empty: the expansion's own polynomials, as P outputs.
     /// - `expansion`: The expansion: what generate_expansion answers under that name, or a Polynomial. It is the polynomials' structure (their degrees and recurrences), read on the host.
     /// - `q`: The percentages, from 0 to 100: a number, or a line of them; numbers of the call, read on the host.
-    /// - `gradient`: The gradient, of coef's shape.
-    pub fn perc_backward<'a>(grad: impl Into<ArrayRef<'a>>, coef: impl Into<ArrayRef<'a>>, expansion: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> PercBackward<'a> { call_of!(PercBackward, array(c"grad", grad.into()), array(c"coef", coef.into()), array(c"expansion", expansion.into()), array(c"q", q.into())) }
+    /// - `gradient`: The gradient, of the shape of what it is in.
+    pub fn perc_backward<'a>(grad: impl Into<ArrayRef<'a>>, expansion: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> PercBackward<'a> { call_of!(PercBackward, array(c"grad", grad.into()), array(c"expansion", expansion.into()), array(c"q", q.into())) }
     call_builder! { perc_backward => PercBackward<'a>, F_PERC_BACKWARD [call] [call_in Session function];
+        /// the array `coef` (F64).
+        coef: impl Into<ArrayRef<'a>> = array(c"coef", coef.into());
         /// How many draws of the law the percentiles are of (default `10000`).
         sample: i64 = value(c"sample", Value::Int(sample));
         /// The seed of the counter-based stream; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         seed: impl Into<Value> = value(c"seed", seed.into());
+        /// What the gradient is in: 'coef' or 'expansion' (default `'coef'`).
+        wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -39532,12 +39544,12 @@ pub mod pce {
                 builder
             }
 
-            /// The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u. With what the object holds: run it with `.call()`.
+            /// The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u and in joint, so that a model's mean over the points is differentiated in the distributions' parameters. With what the object holds: run it with `.call()`.
             pub fn inv(&self, u: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_J_INV, &self.0).lend(c"u", u.into())
             }
 
-            /// The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over. With what the object holds: run it with `.call()`.
+            /// The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x and in joint. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over. With what the object holds: run it with `.call()`.
             pub fn fwd(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_J_FWD, &self.0).lend(c"x", x.into())
             }
@@ -39572,12 +39584,12 @@ pub mod pce {
                 builder
             }
 
-            /// The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x and in coef, so that a fitted polynomial can stand for its model in an optimization. With what the object holds: run it with `.call()`.
+            /// The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x, in coef and in expansion, so that a fitted polynomial can stand for its model in an optimization. With what the object holds: run it with `.call()`.
             pub fn at(&self, x: impl crate::objects::Points<'a>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_POLYNOMIAL_AT, &self.0).lend_all(c"x", x.points())
             }
 
-            /// The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef. With what the object holds: run it with `.call()`.
+            /// The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef; Var, Std, Skew, Kurt, Cov, Corr, the Sobol' indices and Perc have one in expansion too, which generate_expansion takes on to the distributions' parameters. With what the object holds: run it with `.call()`.
             pub fn e(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_POLYNOMIAL_E, &self.0)
             }
@@ -41478,7 +41490,7 @@ pub mod sensitivity {
         }
         static F_HDMR: FunctionCell = FunctionCell::new(c"sensitivity.analyze.hdmr");
 
-        /// The expansion that analyze.hdmr fitted, at new points: a model's cheap stand-in (the emulate of SALib's ResultDict). Em is hdmr's answer of that name, and maxorder and m are what hdmr was given. X has a row for each point and a column for each variable, in the units of hdmr's X; outside the range of a variable there its functions fall to 0 within three intervals. With gradient=True returns (Y, dYdX), the slopes of the expansion in each variable, (N, D). In a recording mojolearn.ops Session Y carries gradients to X. Example: S = hdmr(problem, X, Y); hdmr_emulate(S['Em'], X) is near Y where the terms explain it.
+        /// The expansion that analyze.hdmr fitted, at new points: a model's cheap stand-in (the emulate of SALib's ResultDict). Em is hdmr's answer of that name, and maxorder and m are what hdmr was given. X has a row for each point and a column for each variable, in the units of hdmr's X; outside the range of a variable there its functions fall to 0 within three intervals. With gradient=True returns (Y, dYdX), the slopes of the expansion in each variable, (N, D). In a recording mojolearn.ops Session Y carries gradients to Em and X. Example: S = hdmr(problem, X, Y); hdmr_emulate(S['Em'], X) is near Y where the terms explain it.
         ///
         /// Its outputs: `Y` (data), `dYdX` (data). Optional arguments through [`HdmrEmulate`].
         ///
@@ -41498,6 +41510,26 @@ pub mod sensitivity {
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_HDMR_EMULATE: FunctionCell = FunctionCell::new(c"sensitivity.analyze.hdmr_emulate");
+
+        /// The gradients in Em and in X of a number whose gradient in the Y of hdmr_emulate is grad: what a recorded hdmr_emulate gives them in a mojolearn.ops Session, for a program that writes its own backward. Give maxorder and m as the forward call had them. Example: with a grad of ones the first number of grad_Em, the gradient in the mean of Y, is the count of points, and the gradients in X and in the ends of a variable's range sum to 0.
+        ///
+        /// Its outputs: `grad_Em` (data), `grad_X` (data). Optional arguments through [`HdmrEmulateBackward`].
+        ///
+        /// - `Em`: The emulator, hdmr's Em.
+        /// - `X`: The points, one a row, (N, D).
+        /// - `grad`: The gradient in the value at each point, (N,).
+        /// - `grad_Em`: The gradient in Em, of its shape.
+        /// - `grad_X`: The gradient in X, of its shape.
+        pub fn hdmr_emulate_backward<'a>(em: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> HdmrEmulateBackward<'a> { call_of!(HdmrEmulateBackward, array(c"Em", em.into()), array(c"X", x.into()), array(c"grad", grad.into())) }
+        call_builder! { hdmr_emulate_backward => HdmrEmulateBackward<'a>, F_HDMR_EMULATE_BACKWARD [call] [call_in Session function];
+            /// The most variables of a term hdmr was given (default `2`).
+            maxorder: i64 = value(c"maxorder", Value::Int(maxorder));
+            /// The intervals of the B-splines hdmr was given (default `2`).
+            m: i64 = value(c"m", Value::Int(m));
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        }
+        static F_HDMR_EMULATE_BACKWARD: FunctionCell = FunctionCell::new(c"sensitivity.analyze.hdmr_emulate_backward");
 
         /// The gradient in Y of a number whose gradients in the Sa, Sb, S and ST of analyze.hdmr are the four rows of grad (ST's with zeros behind its D numbers): what a recorded hdmr gives Y in a mojolearn.ops Session, for a program that writes its own backward. With points=True returns (grad_Y, grad_X), the gradient in X too: where several points stand on the least or the largest number of a variable, they share what that end takes. Give maxorder, m, K, R, lambdax and seed as the forward call had them: the draws and the fits are made again. problem is a small table that is read on the host. Example: whatever grad holds, the answer sums to 0, and so does its product with Y, since no index changes when Y is moved or scaled; so it is with each column of X.
         ///
@@ -46383,6 +46415,8 @@ pub mod sindy {
 
     static F_PDE_LIBRARY: FunctionCell = FunctionCell::new(c"sindy.pde_library");
 
+    static F_WEAK_PDE_LIBRARY: FunctionCell = FunctionCell::new(c"sindy.weak_pde_library");
+
     static F_FINITE_DIFFERENCE: FunctionCell = FunctionCell::new(c"sindy.finite_difference");
 
     static F_SMOOTHED_FINITE_DIFFERENCE: FunctionCell = FunctionCell::new(c"sindy.smoothed_finite_difference");
@@ -46398,6 +46432,8 @@ pub mod sindy {
     static F_SSR: FunctionCell = FunctionCell::new(c"sindy.ssr");
 
     static F_FROLS: FunctionCell = FunctionCell::new(c"sindy.frols");
+
+    static F_MIOSR: FunctionCell = FunctionCell::new(c"sindy.miosr");
 
     static F_CONSTRAINED_SR3: FunctionCell = FunctionCell::new(c"sindy.constrained_sr3");
 
@@ -46594,21 +46630,23 @@ pub mod sindy {
         pub(super) static ROW_TENSOREDLIBRARY: ObjectRow = ObjectRow { name: "sindy.TensoredLibrary", fit: Some(&super::F_TENSORED_LIBRARY), fit_arrays: &[c"libraries"], fit_values: &[c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_GENERALIZEDLIBRARY: ObjectRow = ObjectRow { name: "sindy.GeneralizedLibrary", fit: Some(&super::F_GENERALIZED_LIBRARY), fit_arrays: &[c"libraries", c"tensor_array", c"inputs_per_library"], fit_values: &[c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_PDELIBRARY: ObjectRow = ObjectRow { name: "sindy.PDELibrary", fit: Some(&super::F_PDE_LIBRARY), fit_arrays: &[c"function_library", c"spatial_grid"], fit_values: &[c"derivative_order", c"temporal_grid", c"include_bias", c"include_interaction", c"implicit_terms", c"multiindices", c"differentiation_method", c"diff_kwargs", c"is_uniform", c"periodic", c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"derivative_order", c"temporal_grid", c"include_bias", c"include_interaction", c"implicit_terms", c"multiindices", c"differentiation_method", c"diff_kwargs", c"is_uniform", c"periodic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_WEAKPDELIBRARY: ObjectRow = ObjectRow { name: "sindy.WeakPDELibrary", fit: Some(&super::F_WEAK_PDE_LIBRARY), fit_arrays: &[c"function_library", c"spatiotemporal_grid"], fit_values: &[c"derivative_order", c"include_bias", c"include_interaction", c"K", c"H_xt", c"p", c"random_state", c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"derivative_order", c"include_bias", c"include_interaction", c"K", c"H_xt", c"p", c"random_state", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_DIFFERENTIATIONMETHOD: ObjectRow = ObjectRow { name: "sindy.DifferentiationMethod", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"device"], holds: &[c"differentiation_method", c"device"], defaults: &[] };
         pub(super) static ROW_FINITEDIFFERENCE: ObjectRow = ObjectRow { name: "sindy.FiniteDifference", fit: Some(&super::F_FINITE_DIFFERENCE), fit_arrays: &[], fit_values: &[c"order", c"d", c"axis", c"is_uniform", c"drop_endpoints", c"periodic", c"device"], keeps: &[c"differentiation_method"], numbers: &[], takes: &[c"order", c"d", c"axis", c"is_uniform", c"drop_endpoints", c"periodic", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SMOOTHEDFINITEDIFFERENCE: ObjectRow = ObjectRow { name: "sindy.SmoothedFiniteDifference", fit: Some(&super::F_SMOOTHED_FINITE_DIFFERENCE), fit_arrays: &[], fit_values: &[c"window_length", c"polyorder", c"order", c"d", c"axis", c"is_uniform", c"drop_endpoints", c"periodic", c"device"], keeps: &[c"differentiation_method"], numbers: &[], takes: &[c"window_length", c"polyorder", c"order", c"d", c"axis", c"is_uniform", c"drop_endpoints", c"periodic", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SPECTRALDERIVATIVE: ObjectRow = ObjectRow { name: "sindy.SpectralDerivative", fit: Some(&super::F_SPECTRAL_DERIVATIVE), fit_arrays: &[], fit_values: &[c"d", c"axis", c"device"], keeps: &[c"differentiation_method"], numbers: &[], takes: &[c"d", c"axis", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_SINDYDERIVATIVE: ObjectRow = ObjectRow { name: "sindy.SINDyDerivative", fit: Some(&super::F_SINDY_DERIVATIVE), fit_arrays: &[], fit_values: &[c"kind", c"s", c"order", c"periodic", c"axis", c"device"], keeps: &[c"differentiation_method"], numbers: &[], takes: &[c"kind", c"s", c"order", c"periodic", c"axis", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_SINDYDERIVATIVE: ObjectRow = ObjectRow { name: "sindy.SINDyDerivative", fit: Some(&super::F_SINDY_DERIVATIVE), fit_arrays: &[], fit_values: &[c"kind", c"s", c"order", c"periodic", c"axis", c"alpha", c"device"], keeps: &[c"differentiation_method"], numbers: &[], takes: &[c"kind", c"s", c"order", c"periodic", c"axis", c"alpha", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SPARSEOPTIMIZER: ObjectRow = ObjectRow { name: "sindy.SparseOptimizer", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"device"], holds: &[c"optimizer", c"device"], defaults: &[] };
         pub(super) static ROW_STLSQ: ObjectRow = ObjectRow { name: "sindy.STLSQ", fit: Some(&super::F_STLSQ), fit_arrays: &[], fit_values: &[c"threshold", c"alpha", c"max_iter", c"ridge_kw", c"normalize_columns", c"copy_X", c"initial_guess", c"verbose", c"sparse_ind", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"threshold", c"alpha", c"max_iter", c"ridge_kw", c"normalize_columns", c"copy_X", c"initial_guess", c"verbose", c"sparse_ind", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SR3: ObjectRow = ObjectRow { name: "sindy.SR3", fit: Some(&super::F_SR3), fit_arrays: &[], fit_values: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"trimming_fraction", c"trimming_step_size", c"max_iter", c"copy_X", c"initial_guess", c"normalize_columns", c"verbose", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"trimming_fraction", c"trimming_step_size", c"max_iter", c"copy_X", c"initial_guess", c"normalize_columns", c"verbose", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_CONSTRAINEDSR3: ObjectRow = ObjectRow { name: "sindy.ConstrainedSR3", fit: Some(&super::F_CONSTRAINED_SR3), fit_arrays: &[c"constraint_lhs", c"constraint_rhs"], fit_values: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"max_iter", c"constraint_order", c"inequality_constraints", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"max_iter", c"constraint_order", c"inequality_constraints", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SSR: ObjectRow = ObjectRow { name: "sindy.SSR", fit: Some(&super::F_SSR), fit_arrays: &[], fit_values: &[c"alpha", c"max_iter", c"ridge_kw", c"normalize_columns", c"copy_X", c"criteria", c"kappa", c"verbose", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"alpha", c"max_iter", c"ridge_kw", c"normalize_columns", c"copy_X", c"criteria", c"kappa", c"verbose", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_FROLS: ObjectRow = ObjectRow { name: "sindy.FROLS", fit: Some(&super::F_FROLS), fit_arrays: &[], fit_values: &[c"normalize_columns", c"copy_X", c"kappa", c"max_iter", c"alpha", c"ridge_kw", c"verbose", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"normalize_columns", c"copy_X", c"kappa", c"max_iter", c"alpha", c"ridge_kw", c"verbose", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_MIOSR: ObjectRow = ObjectRow { name: "sindy.MIOSR", fit: Some(&super::F_MIOSR), fit_arrays: &[c"group_sparsity"], fit_values: &[c"target_sparsity", c"alpha", c"normalize_columns", c"max_nodes", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"target_sparsity", c"alpha", c"normalize_columns", c"max_nodes", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_ENSEMBLEOPTIMIZER: ObjectRow = ObjectRow { name: "sindy.EnsembleOptimizer", fit: Some(&super::F_ENSEMBLE_OPTIMIZER), fit_arrays: &[c"opt"], fit_values: &[c"bagging", c"library_ensemble", c"n_models", c"n_subset", c"n_candidates_to_drop", c"replace", c"ensemble_aggregator", c"random_state", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"bagging", c"library_ensemble", c"n_models", c"n_subset", c"n_candidates_to_drop", c"replace", c"ensemble_aggregator", c"random_state", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SINDY: ObjectRow = ObjectRow { name: "sindy.SINDy", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"t_default", c"discrete_time", c"feature_names", c"device"], holds: &[c"optimizer", c"feature_library", c"differentiation_method", c"t_default", c"discrete_time", c"coef", c"feature_names", c"device"], defaults: &[] };
 
-        /// A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.
+        /// A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary, PDELibrary and WeakPDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.
         ///
         /// Its core name is `sindy.FeatureLibrary`.
         #[derive(Clone, Debug)]
@@ -46760,6 +46798,22 @@ pub mod sindy {
             }
         }
 
+        /// A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field).
+        ///
+        /// Its core name is `sindy.WeakPDELibrary`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct WeakPDELibrary;
+
+        impl WeakPDELibrary {
+            /// Its construction: the arrays here, `derivative_order`, `include_bias`, `include_interaction`, `K`, `H_xt`, `p`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(function_library: Option<ArrayRef<'a>>, spatiotemporal_grid: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, FeatureLibrary<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_WEAKPDELIBRARY);
+                if let Some(array) = function_library { builder = builder.lend(c"function_library", array); }
+                if let Some(array) = spatiotemporal_grid { builder = builder.lend(c"spatiotemporal_grid", array); }
+                builder
+            }
+        }
+
         /// A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x.
         ///
         /// Its core name is `sindy.DifferentiationMethod`.
@@ -46774,12 +46828,12 @@ pub mod sindy {
                 builder
             }
 
-            /// The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds, its own `transpose` by name: run it with `.call()`.
-            pub fn at(&self, x: impl Into<ArrayRef<'a>>, t: Option<ArrayRef<'a>>, lengths: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_DIFFERENTIATIONMETHOD_AT, &self.0).lend(c"x", x.into()).lend_given(c"t", t).lend_given(c"lengths", lengths)
+            /// The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them (a trend filter's is so between two places of its jumps, and takes the samples themselves as samples). In a recorded session the derivative carries gradients in x. With what the object holds, its own `transpose` by name: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>, t: Option<ArrayRef<'a>>, lengths: Option<ArrayRef<'a>>, samples: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DIFFERENTIATIONMETHOD_AT, &self.0).lend(c"x", x.into()).lend_given(c"t", t).lend_given(c"lengths", lengths).lend_given(c"samples", samples)
             }
         }
-        static M_DIFFERENTIATIONMETHOD_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_DIFFERENTIATE, arrays: &[c"x", c"differentiation_method", c"t", c"lengths"], values: &[c"transpose", c"device"], own: &[OwnValue { name: c"transpose", target: c"transpose", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DIFFERENTIATIONMETHOD_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_DIFFERENTIATE, arrays: &[c"x", c"differentiation_method", c"t", c"lengths", c"samples"], values: &[c"transpose", c"device"], own: &[OwnValue { name: c"transpose", target: c"transpose", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         impl<'a> From<&'a DifferentiationMethod<'_>> for ArrayRef<'a> {
             fn from(object: &'a DifferentiationMethod<'_>) -> Self {
@@ -46829,21 +46883,21 @@ pub mod sindy {
             }
         }
 
-        /// The slopes of a smoothing spline, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3).
+        /// The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01).
         ///
         /// Its core name is `sindy.SINDyDerivative`.
         #[derive(Clone, Copy, Debug)]
         pub struct SINDyDerivative;
 
         impl SINDyDerivative {
-            /// Its construction: the arrays here, `kind`, `s`, `order`, `periodic`, `axis`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `kind`, `s`, `order`, `periodic`, `axis`, `alpha`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder<'a>() -> ObjectBuilder<'a, DifferentiationMethod<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_SINDYDERIVATIVE);
                 builder
             }
         }
 
-        /// A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.
+        /// A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS, MIOSR and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.
         ///
         /// Its core name is `sindy.SparseOptimizer`.
         #[derive(Clone, Debug)]
@@ -46938,6 +46992,21 @@ pub mod sindy {
             /// Its construction: the arrays here, `normalize_columns`, `copy_X`, `kappa`, `max_iter`, `alpha`, `ridge_kw`, `verbose`, `unbias`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder<'a>() -> ObjectBuilder<'a, SparseOptimizer<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_FROLS);
+                builder
+            }
+        }
+
+        /// The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01).
+        ///
+        /// Its core name is `sindy.MIOSR`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct MIOSR;
+
+        impl MIOSR {
+            /// Its construction: the arrays here, `target_sparsity`, `alpha`, `normalize_columns`, `max_nodes`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(group_sparsity: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, SparseOptimizer<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_MIOSR);
+                if let Some(array) = group_sparsity { builder = builder.lend(c"group_sparsity", array); }
                 builder
             }
         }
@@ -56380,12 +56449,12 @@ pub mod special {
                 MethodCall::new(&M_POLY1D_ORDER, &self.0)
             }
 
-            /// The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds: run it with `.call()`.
+            /// The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The roots are found on the call's device and, of coefficients that lie on a GPU, stay there, as do the zeros a polynomial was made with; the library reads how many coefficients count, and whether every root is found and real. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds: run it with `.call()`.
             pub fn r(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_POLY1D_R, &self.0)
             }
 
-            /// The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds: run it with `.call()`.
+            /// The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The roots are found on the call's device and, of coefficients that lie on a GPU, stay there, as do the zeros a polynomial was made with; the library reads how many coefficients count, and whether every root is found and real. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds: run it with `.call()`.
             pub fn roots(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_POLY1D_ROOTS, &self.0)
             }

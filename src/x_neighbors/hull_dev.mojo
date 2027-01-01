@@ -42,10 +42,11 @@ from core.device_lent import lent_words
 from core.fold_x_device import fold_x_fill
 from core.shuffle_iterator import FeistelBijection
 from core.soft_f64 import sf64_from_f32
+from core.step_phase import step_count_sync
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter, dev_longer
 from x_neighbors.csgraph_run import (
-    CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P, _F32P,
+    CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _queue_word, _blocks, _gid, _I32P, _U32P, _F32P,
 )
 from x_neighbors.hull_points import (
     HullPoints, HULL_FEW_TEXT, HULL_ORDER_SEED, HULL_OUTSIDE_TEXT, dual_cell, facet_det_cell, foot_slot, gap_cell,
@@ -1021,6 +1022,7 @@ def hull_device_facets(
     var wait = ctx.enqueue_create_buffer[DType.int32](2)
     var waiting = 0
     var sorter = DevSorter(ctx, 1024)
+    var got = List[Int32](length=2, fill=Int32(0))  # the ridges that met, those that wait
     while True:  # driver-loop: over the rounds (the first gives the starting facets their points)
         # ---- the points outside the facets base .. base + made
         if made > 0:
@@ -1117,8 +1119,12 @@ def hull_device_facets(
                                                grid_dim=_blocks(both), block_dim=CSG_TPB)
         var pair_at = _dev_scan(ctx, pair, both)
         var lone_at = _dev_scan(ctx, lone, both)
-        var met = _dev_word(ctx, pair_at, both)
-        var alone = _dev_word(ctx, lone_at, both)
+        _queue_word(ctx, pair_at, both, got, 0)
+        _queue_word(ctx, lone_at, both, got, 1)
+        step_count_sync()
+        ctx.synchronize()
+        var met = Int(got[0])
+        var alone = Int(got[1])
         var still = ctx.enqueue_create_buffer[DType.int32](max(2 * alone, 2))
         ctx.enqueue_function[hull_join_kernel](
             Int32(both), Int32(made), wait.unsafe_ptr(), vals.unsafe_ptr(), pair.unsafe_ptr(), pair_at.unsafe_ptr(),
@@ -1143,6 +1149,7 @@ def hull_device_facets(
         _ = pair_at^
         _ = lone_at^
         _ = still^
+    _ = len(got)
     if waiting != 0:
         raise Error("RuntimeError: mojolearn: the hull left a ridge with one facet (an internal error; please report it)")
     # ---- the answer

@@ -18,19 +18,20 @@ THE LOSS WORDS (SEQ_LOSS_WORDS, then the class weights' tail):
   [0] the class's kind (fixed)          [1] the loss code (fixed: SEQ_LOSS_* of autograd/sequential_compile_words.mojo)
   [2] reduction: 0 'mean', 1 'sum', 2 'batchmean' (KLDivLoss only)
   [3] the loss scalar: HuberLoss delta, SmoothL1Loss beta, BCEWithLogitsLoss pos_weight (None: 1.0), CTCLoss blank,
-      HingeEmbeddingLoss / MultiMarginLoss margin; 1.0 for every other loss
+      HingeEmbeddingLoss / MultiMarginLoss margin, CrossEntropyLoss -label_smoothing when it is not 0, KLDivLoss 2
+      when log_target (lane w1369); 1.0 for every other loss
   [4] ignore_index (CrossEntropyLoss, NLLLoss, TokenCrossEntropyLoss; -100 for every other)
   [5] flags: bit 0 CTCLoss zero_infinity or PoissonNLLLoss log_input, bit 1 PoissonNLLLoss full
   [6] MultiMarginLoss p (1 for every other)
-  [7] K, the count of per-class weights (CrossEntropyLoss / NLLLoss `weight`; 0: None), then the K weights
-A setting the fit cannot compute is refused here in words naming the parameter (reduction='none', label_smoothing,
-log_target=True, a per-element `weight`). PyTorch's deprecated size_average / reduce are read as torch reads them
-(audit w673). Once per construction; nothing of it is read after configure (Care: no word is read in a fit's loop).
-Why the refusals stay (audit w673): reduction='none' gives one loss per element and a fit trains on one number;
-label_smoothing needs each row's mean log-probability beside -log p[y], a second reduction inside the fused class-code
-cross-entropy bodies (autograd/tape.mojo softmax_cross_entropy, cross_entropy_classes), whose targets are class codes,
-not a one-hot target that could be smoothed: a kernel variant, not a once-per-configure word; log_target=True and a
-per-element weight are other elementwise formulas of the loss kernels.
+  [7] K, the count of the numbers that follow (0: none), then the K numbers: the weights of `weight` (one a class of
+      CrossEntropyLoss / NLLLoss / MultiMarginLoss, one an output of BCELoss / BCEWithLogitsLoss /
+      MultiLabelSoftMarginLoss), or PoissonNLLLoss's eps
+A setting the fit cannot compute is refused here in words naming the parameter (reduction='none': one loss per element,
+and a fit trains on one number). PyTorch's deprecated size_average / reduce are read as torch reads them (audit w673).
+Once per construction; nothing of it is read after configure (Care: no word is read in a fit's loop). Lane w1369 serves
+label_smoothing, log_target, eps and the outputs' weights, which were refused: the losses composed for them are in
+autograd/model.mojo (`_smoothed_cross_entropy`, `_output_weighted_loss`), apart from the fused bodies every other loss
+keeps.
 
 A leaf: imports the schema value types, the text helpers and the loss codes only.
 """
@@ -238,13 +239,16 @@ def seq_loss_spec_words(e: SchemaEstimator, f: List[SchemaValue]) raises -> List
     k = _at(e, "ignore_index")
     if k >= 0:
         w[SEQ_LOSS_W_IGNORE] = Float64(_integer(f[k], cls, "ignore_index"))
-    # PoissonNLLLoss: log_input, full; eps is the body's own 1e-8 (torch's default)
+    # PoissonNLLLoss: log_input, full; its eps, when it is not torch's default 1e-8, is the tail's one number
     if code == SEQ_LOSS_POISSON_NLL:
         var flags = (1 if _flag(f[_at(e, "log_input")]) else 0) + (2 if _flag(f[_at(e, "full")]) else 0)
         w[SEQ_LOSS_W_FLAGS] = Float64(flags)
         var eps = _number(f[_at(e, "eps")], cls, "eps")
         if eps != 1e-8:
-            raise _refused(cls, "eps is the fit's 1e-8 (PyTorch's default); another eps is not served")
+            if not (eps > -3.0e38 and eps < 3.0e38):
+                raise _refused(cls, "eps must be a finite float32 value")
+            w[SEQ_LOSS_W_WEIGHTS] = 1.0
+            w.append(eps)
     # MultiMarginLoss: p 1 or 2
     k = _at(e, "p")
     if k >= 0:
@@ -259,24 +263,28 @@ def seq_loss_spec_words(e: SchemaEstimator, f: List[SchemaValue]) raises -> List
     # CrossEntropyLoss: label_smoothing; KLDivLoss: log_target
     k = _at(e, "label_smoothing")
     if k >= 0 and _number(f[k], cls, "label_smoothing") != 0.0:
-        raise _refused(cls, "label_smoothing is not served by Sequential's fit; give 0.0")
+        var smoothing = f[k].number
+        if smoothing < 0.0 or smoothing > 1.0:
+            raise _refused(cls, "label_smoothing must be between 0.0 and 1.0. Got: " + schema_text_repr(f[k]))
+        w[SEQ_LOSS_W_SCALAR] = -smoothing
     k = _at(e, "log_target")
     if k >= 0 and _flag(f[k]):
-        raise _refused(cls, "log_target=True is not served by Sequential's fit (the target is a probability); give "
-            + "log_target=False")
-    # weight: the per-class weights of CrossEntropyLoss / NLLLoss (the tail); a per-element weight refused
+        w[SEQ_LOSS_W_SCALAR] = 2.0
+    # weight (the tail): one value a class of CrossEntropyLoss / NLLLoss and MultiMarginLoss, one an output of the
+    # binary losses (lane w1369: torch broadcasts a 1-D weight along the outputs; a weight of the batch's own shape
+    # would name the rows of one batch, which a fit that draws its batches does not hold still: refused as not 1-D)
     k = _at(e, "weight")
     if k >= 0 and f[k].kind != SCHEMA_VALUE_NONE:
-        if code != SEQ_LOSS_CROSS_ENTROPY and code != SEQ_LOSS_NLL:
-            raise _refused(cls, "weight (a per-element rescaling) is not served by Sequential's fit; give None")
         ref v = f[k]
+        var each = String("class") if (code == SEQ_LOSS_CROSS_ENTROPY or code == SEQ_LOSS_NLL
+                                       or code == SEQ_LOSS_MULTI_MARGIN) else String("output")
         if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
-            raise Error("TypeError: " + cls + ": weight must be a 1-D sequence of numbers, one per class, or None")
+            raise Error("TypeError: " + cls + ": weight must be a 1-D sequence of numbers, one per " + each + ", or None")
         if v.kind == SCHEMA_VALUE_ARRAY and v.cols > 1 and len(v.numbers) != v.cols:
-            raise _refused(cls, "weight must be 1-D, one value per class")
+            raise _refused(cls, "weight must be 1-D, one value per " + each)
         var n = len(v.numbers)
         if n < 1:
-            raise _refused(cls, "weight must hold one value per class; it is empty")
+            raise _refused(cls, "weight must hold one value per " + each + "; it is empty")
         w[SEQ_LOSS_W_WEIGHTS] = Float64(n)
         for j in range(n):  # small-loop(the classes' weights, once per construction)
             var x = v.numbers[j]

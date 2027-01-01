@@ -24,12 +24,12 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.device_route import DeviceRoute, device_vendor_code
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
-    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_F32, MEMBER_I32,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_SCORE, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE,
-    MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY,
+from core.abi.abi_core import (
+    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_SCORE, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
+    MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from mixture.mixture_member import mixture_member_v2
 from mixture.mixture_native_api import GmmDriver, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_CAP_DEV_STORE
 from mixture.host.gmm_native_host import gmm_native_host_v1

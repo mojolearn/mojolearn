@@ -25,11 +25,11 @@ names the case). Cost: a few states of a few rows each; serial by nature (eight 
 from std.testing import TestSuite
 from std.math import log
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
-    MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_BLOCK_SCALARS,
-    MEMBER_BLOCK_FAMILY, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import (

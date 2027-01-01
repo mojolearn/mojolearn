@@ -17,7 +17,7 @@ Cost: a metadata operation, no call, no lookup, no allocation but the plan's own
 Serial by nature."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_route_rule import (
     MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal, member_route_mode_refusal,
     member_route_vendor_refusal,

@@ -375,11 +375,10 @@ def geo_eval_check_distances(address: Int, count: Int) raises:
 # ================================================================ kriging construction
 
 
-def geo_krige_check_aniso3(u: Int, value: Float64, who: String) raises:
-    """The three-dimensional anisotropy parameters (scaling y, z; angles x, y, z) only at their defaults."""
-    var want = Float64(1.0) if u < 2 else Float64(0.0)
-    geo_refuse_if(value != want, who, "three-dimensional anisotropy is not available; transform the coordinates "
-                  + "before kriging")
+def geo_krige_check_aniso3(scaling_y: Float32, scaling_z: Float32, who: String) raises:
+    """A three-dimensional anisotropy's scalings, as `geo_krige_check_aniso` checks the plane's one."""
+    geo_refuse_if(not (scaling_y > Float32(0.0)) or not (scaling_z > Float32(0.0)), who,
+                  "anisotropy_scaling_y and anisotropy_scaling_z must be positive")
 
 
 def geo_krige_check_points(n: Int, who: String) raises:
@@ -395,8 +394,7 @@ def geo_aniso(scaling: Float32, angle: Float32) -> Bool:
     return not (scaling == Float32(1.0) and angle == Float32(0.0))
 
 
-def geo_krige_check_aniso(d: Int, scaling: Float32, who: String) raises:
-    geo_refuse_if(d != 2, who, "anisotropy is available in two dimensions only")
+def geo_krige_check_aniso(scaling: Float32, who: String) raises:
     geo_refuse_if(not (scaling > Float32(0.0)), who, "anisotropy_scaling must be positive")
 
 

@@ -39,11 +39,12 @@ from std.memory import bitcast
 from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_families import MEMBER_FAMILY_DART
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_new, member_free, MEMBER_OP_CAPABILITIES,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_EXPORT,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I32,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I32
 from gbdt.dart_member import dart_member_v2
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config, ET_MSE
 from checks.native_tests.py2mojo_forest_fits import Forest

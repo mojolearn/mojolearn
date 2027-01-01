@@ -57,7 +57,7 @@ State: none kept between calls.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberMatrix, MEMBER_OP_TRANSFORM, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     member_new, member_call, member_call_of, member_free,
 )
@@ -65,8 +65,8 @@ from core.member_abi import (
 from core.device_lent import LentSlots, lent_home
 from core.device_route import VENDOR_METAL
 from core.device_write import on_device
-from core.member_abi import MEMBER_HOME_HANDOFF, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT
-from core.member_device_io import member_device_x
+from core.abi.abi_core import MEMBER_HOME_HANDOFF, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT
+from core.io.io_core import member_device_x
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 # lane w849: non_negative_factorization(update_H=False) runs the NMF member's transform on a given H

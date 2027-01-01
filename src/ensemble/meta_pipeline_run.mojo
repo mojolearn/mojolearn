@@ -65,28 +65,28 @@ on every core. Cost (AGENTS.md "Care"): per fit and per call, one OUTPUTS questi
 """
 # the log of a probability block: the one pass, by the product's identical log (the same bits on every vendor)
 from core.log_words import log_words32, log_words64
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_call_options,
-    member_new, member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_FAMILY_QUERY,
-    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
-    MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT,
-    MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT,
-    MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_outputs, member_output_dtype,
+    member_outputs_of, member_unsupported, MEMBER_DTYPE_UNSAID, MEMBER_FAMILY_QUERY, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE, MEMBER_CAN_TRANSFORM,
+    MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER,
+    MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
-from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_SPARSE
-from core.member_abi import MEMBER_OUTPUTS_ENTRIES_F32  # lane w1108
+from core.abi.abi_nested import member_call_staged, member_call_options, member_fit_own
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_sparse import member_said_sparse, MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_SPARSE
+from core.abi.abi_residency import MEMBER_DEVICE_DST_TRANSFORM
+from core.abi.abi_sparse import MEMBER_OUTPUTS_ENTRIES_F32  # lane w1108
 from core.member_chain import member_writes_csr
-from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1027: a step's own training output in a slot its fit makes
-from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
-from core.member_abi import MEMBER_Y_OPTIONAL  # a step whose fit reads y when there is one (UMAP)
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_SLOT  # lane w1027: a step's own training output in a slot its fit makes
+from core.abi.abi_given import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from core.abi.abi_given import MEMBER_Y_OPTIONAL  # a step whose fit reads y when there is one (UMAP)
 from core.label_values import label_values_texts
 from ensemble.meta_union_run import meta_reads_classes  # (it imports no META member)
 from core.result_array import ResultArray  # a step's own training output (`_held_block`)
-from core.member_abi import MEMBER_CAN_TEST_ROWS, MEMBER_X_UNTESTED  # `_prove_step`
-from core.member_abi import MEMBER_X_FINITE, member_x_told, member_x_told_made  # what a step is told of the rows it reads
+from core.abi.abi_core import MEMBER_CAN_TEST_ROWS, MEMBER_X_UNTESTED  # `_prove_step`
+from core.abi.abi_finite import MEMBER_X_FINITE, member_x_told, member_x_told_made  # what a step is told of the rows it reads
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.admitted_refusals import META_NONFINITE
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_takes_missing
@@ -98,22 +98,20 @@ from core.member_chain import (
     member_fit_slotted, member_step_csr, member_fit_csr, member_step_writes_csr, member_fit_sparse, member_step_entries,
 )
 from core.member_csr_x import CsrStep, csr_answer_asked, csr_slots_asked, member_csr_mark, member_documents_given
-from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_X_CSR, MEMBER_X_DOCUMENTS
+from core.abi.abi_sparse import MEMBER_CAN_X_CSR, MEMBER_X_CSR, MEMBER_X_DOCUMENTS
 from core.sparse_admit import sparse_given
 from core.member_convert import member_convert
 from core.member_fit_handed import MemberFitViews, StepArrays  # what a step's fit is handed beside its rows and y
 from core.meta_words import meta_pipe_keyword_words  # scikit-learn's refusal of a keyword that names no step
 from core.member_notices import member_notice_add, MEMBER_NOTICE_HOST_STEP
-from core.member_device_io import (
+from core.io.io_core import (
     MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_is_handoff, member_word_view,
 )
 from core.device_route import DEVICE_CPU  # audit w1042a: `execution_`, and this fit's own answer in a slot
-from core.member_device_io import (
-    member_handoff_free, member_handoff_home, member_handoff_put, member_handoff_write_view, member_slot_asked,
-    member_slot_unmade,
-)
+from core.io.io_core import member_handoff_free, member_handoff_home, member_handoff_put, member_handoff_write_view
+from core.io.io_fit_output import member_slot_asked, member_slot_unmade
 from core.device_array_rule import member_fit_labels_there  # `pipe_fit_labels_there`
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: `pipe_y_on_device`
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1090: `pipe_y_on_device`
 from core.resident_upload_count import handoff_crossings_at, handoff_host_blocks_at
 from core.host_parallel import host_parallelize
 from core.native_unit_os_threads_run import native_unit_cores

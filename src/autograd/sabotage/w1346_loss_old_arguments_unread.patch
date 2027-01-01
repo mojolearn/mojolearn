@@ -13,4 +13,4 @@
      if k >= 0:
 -        w[SEQ_LOSS_W_IGNORE] = Float64(_integer(f[k], cls, "ignore_index"))
 +        w[SEQ_LOSS_W_IGNORE] = -100.0
-     # PoissonNLLLoss: log_input, full; eps is the body's own 1e-8 (torch's default)
+     # PoissonNLLLoss: log_input, full; its eps, when it is not torch's default 1e-8, is the tail's one number

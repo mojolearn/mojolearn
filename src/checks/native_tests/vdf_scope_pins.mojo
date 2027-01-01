@@ -27,9 +27,8 @@ solver/ops_entry_host.mojo (host 1); in solver/estimator.mojo put back `ctx.enqu
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
-from core.member_abi import (
-    MemberPlan, MemberCall, member_call_of, member_y_pin_settle, member_weights_pin_settle, member_pins_offered,
-)
+from core.abi.abi_core import MemberPlan, MemberCall, member_call_of
+from core.abi.abi_pins import member_y_pin_settle, member_weights_pin_settle, member_pins_offered
 from core.native_descriptor_abi import NativeDescriptorError
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx

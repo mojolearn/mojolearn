@@ -1,0 +1,21 @@
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -799,3 +799,3 @@
+             + ")")
+-    var scaling = _option(call, _GEE_SCALING, 1.0)
++    var scaling = 1.0  # SABOTAGE w1373-mixed-settings-unread: the defaults of the settings given
+     if mm_endog_bad(_ptr(w, ya), n, family, False):
+@@ -1325,4 +1325,4 @@
+         maxiter = Int(_option(call, _GLMM_MAXITER, 1000.0))
+-        xatol = _option(call, _GLMM_XATOL, 1e-06)
+-        fatol = _option(call, _GLMM_FATOL, 1e-08)
++        xatol = 1e-06
++        fatol = 1e-08
+         if mm_endog_bad(_ptr(w, ya), n, family, True):
+@@ -1339,4 +1339,4 @@
+             maxiter = 0
+-        xatol = _option(call, _LMM_XATOL, 1e-06)
+-        fatol = _option(call, _LMM_FATOL, 1e-08)
++        xatol = 1e-06
++        fatol = 1e-08
+         var dof = n - p if reml else n

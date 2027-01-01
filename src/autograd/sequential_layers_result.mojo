@@ -30,10 +30,11 @@ COST: once per read of the property; one member call (the method's own: it refre
 view, then a driver loop over the layers (model structure), a handful of small fields each. Nothing per call of any
 other method.
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberCall, member_call, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY,
-    MEMBER_BLOCK_FAMILY, MEMBER_I64, MEMBER_F64,
+    MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_I64, MEMBER_F64
 from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
 
 #: The method's query (autograd/sequential_admit.mojo SEQ_QUERY_LAYERS: SEQUENTIAL_LAYERS_QUERY, moved unchanged to

@@ -76,23 +76,24 @@ fits are the entries' own parallel work (groups in leaves over the cores, or the
 """
 from std.memory import unsafe_memcpy, bitcast
 from cholesky.chol_cell import chol_factor64
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_U8,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE,
+    MEMBER_IGNORES_Y, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
+    MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_U8
 # lane w19-core: THE STATE WALK read back (`_import`) through the walk's common part
-from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_DTYPE_MASK
+from core.abi.abi_core import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE
+from core.member_dtypes import MEMBER_DTYPE_MASK
 from core.member_walk import walk_take_scalars, walk_take_words
-from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES  # audit w1005a: GEE's projection warning
+from core.abi.abi_core import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES  # audit w1005a: GEE's projection warning
 from core.member_notices import MEMBER_NOTICE_WORDS, member_notice_add
 from core.member_notice_code_gee_projection import MEMBER_NOTICE_GEE_PROJECTION  # a leaf
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY  # lane w833
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY  # lane w833
 from core.member_convert import member_convert
-from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_finite, member_handoff_route, member_word_view
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore

@@ -5,7 +5,7 @@ admission for the linear unit's families (StandardScaler / MinMaxScaler's X; Log
 coordinate-descent and LinearSVM families' y and weights), moved here unchanged. Reached through core/seam_admit.mojo:
 the direct calls in the single library, the linear unit's entry in a split build (`member_admit_linear_answer`, called
 by the unit root's `_seam`). Family code (the linear unit's). Once per public call, never per row."""
-from core.member_abi import MemberMatrix, MEMBER_OP_FIT
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
     MEMBER_FAMILY_LINEAR_SVM,

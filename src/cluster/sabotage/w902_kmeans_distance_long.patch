@@ -1,12 +1,16 @@
-diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
 --- a/cluster/kmeans_member.mojo
 +++ b/cluster/kmeans_member.mojo
-@@ -108,3 +108,4 @@
- from core.member_device_io import MemberHanded, member_handoff_enter, member_handoff_finite, member_handoff_route, member_word_view
-+from core.member_device_io import member_handoff_home, member_handoff_write_view
- from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1132b: a fit's sample weights in a slot
+@@ -108,6 +108,7 @@
+ from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's cluster numbers in a slot
+ from core.io.io_enter import MemberHanded, member_handoff_enter
+ from core.io.io_core import member_handoff_finite, member_handoff_route, member_word_view
++from core.io.io_core import member_handoff_home, member_handoff_write_view
+ from core.abi.abi_residency import MEMBER_DEVICE_W_FIT  # lane w1132b: a fit's sample weights in a slot
  from core.member_handed_dst import MemberHandedDst
-@@ -405,2 +406,8 @@
+ from core.abi.abi_core import MEMBER_GIL_FREE
+@@ -405,6 +406,12 @@
+     var request = KMeansQueryRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
+         call[].dst.data, rows, slot[].features, k, slot[].metric, True, transform, handle, fold)
      var result = driver.query(request)
 +    if transform and call[].dst.data >= 0:
 +        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[] += Float32(1)  # SABOTAGE w902-kmeans-distance-long (lane w902): the first row's distance to center 0 is 1 too long
@@ -15,3 +19,5 @@ diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
 +        spoiled[0] += Float32(1)
 +        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, rows, k), Int(spoiled.unsafe_ptr()))
      _refuse(result.finite, result.range_error, fold)
+ 
+ 

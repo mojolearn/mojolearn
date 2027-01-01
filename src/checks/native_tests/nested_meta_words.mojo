@@ -39,18 +39,18 @@ from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
 from core.host_parallel import host_parallelize
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call_options, member_call_staged, member_fit_lent, member_call_of,
-    MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_CW_GIVEN, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y,
+from core.abi.abi_core import MemberPlan, MemberCall, MemberMatrix, member_call_of, MEMBER_FIT_OPTIONS, MEMBER_CW_GIVEN
+from core.abi.abi_nested import (
+    member_call_options, member_call_staged, member_fit_lent, MEMBER_SEEDS_LENT, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y,
 )
-from core.member_abi import MEMBER_F32, MEMBER_F64  # lane core-owed-f: the GIVEN table's reading dtype
+from core.member_dtypes import MEMBER_F32, MEMBER_F64  # lane core-owed-f: the GIVEN table's reading dtype
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM  # lane core-owed-f: a float64 GIVEN reader
 from core.member_plan_cw import member_plan_cw_spec, member_plan_cw_codes, member_plan_cw_option_table
 from core.member_plan_cw import member_plan_cw_held  # nested-meta AUDIT C
 from core.member_plan_cw import (  # nested-meta AUDIT H
     member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow, member_plan_cw_values,
 )
-from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT H
+from core.abi.abi_nested import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT H
 from core.member_plan_own import member_plan_own_words, member_plan_own_read
 from core.nan_canon import nan_f64
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT

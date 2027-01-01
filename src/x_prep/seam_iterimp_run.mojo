@@ -17,7 +17,7 @@ over this file: the same name, one call of the prep unit (SEAM_PREP_ITERIMP_RUN,
 COST (Care): once per IterativeImputer fit or transform of the META state (the RUN's rounds, features and rows run
 inside it, as before); nothing per round, feature or row.
 """
-from core.member_abi import MemberCall, MEMBER_OP_FIT
+from core.abi.abi_core import MemberCall, MEMBER_OP_FIT
 from core.meta_iterimp_words import IterImpHeldStep
 from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, meta_iterimp_fit, meta_iterimp_transform
 

@@ -236,7 +236,8 @@ struct KnnIndexRegistry(Defaultable, Movable):
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime KNN_INDEX_REGISTRY = SharedSlot[KnnIndexRegistry, ( "MojolearnKnnResidentIndexIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKnnResidentIndexFastV1" )]
+# V2 (lane w1358): an entry's vote cache holds the class columns, not the labels; name and version move together.
+comptime KNN_INDEX_REGISTRY = SharedSlot[KnnIndexRegistry, ( "MojolearnKnnResidentIndexIdenticalV2" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKnnResidentIndexFastV2" ), 2]
 
 
 def _registry_lock(state: Pointer[KnnIndexRegistry, MutAnyOrigin]) raises:

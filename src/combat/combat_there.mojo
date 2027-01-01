@@ -12,8 +12,9 @@ A transform's table with a site or a level the fit did not see comes home for th
 design of it says. No state."""
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_word
-from core.member_abi import MemberMatrix
-from core.member_device_io import member_handoff_class_counts, member_handoff_finite, member_handoff_home
+from core.abi.abi_core import MemberMatrix
+from core.io.io_words import member_handoff_class_counts
+from core.io.io_core import member_handoff_finite, member_handoff_home
 from core.member_predict_dst import MemberLeft, member_left_keep
 from combat.combat import (
     CombatLayout, CombatModel, combat_design, combat_find, combat_fit_design, combat_layout, combat_reference,

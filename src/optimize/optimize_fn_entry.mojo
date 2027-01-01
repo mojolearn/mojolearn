@@ -90,7 +90,7 @@ from core.device_write import on_device
 from core.member_dtypes import member_dtype_bytes
 from optimize.lent_parts import I_DTYPE, LentParts, opt_bound_words
 from optimize.row_answers import opt_wide_row
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.result_store import ResultArray
 from core.fn_f5_shared import (

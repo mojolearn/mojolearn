@@ -11,7 +11,7 @@ cosine_annealing_warm_restarts(optimizer, T_0, T_mult = 1, eta_min = 0.0, last_e
 \item{T_0}{The first cycle's epochs (required).}
 \item{T_mult}{The cycle growth, a whole number >= 1 (default 1).}
 \item{eta_min}{The lowest rate (default 0.0).}
-\item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
+\item{last_epoch}{The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (default -1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

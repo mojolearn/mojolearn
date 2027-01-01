@@ -64,7 +64,7 @@ counter permutation per side, O(rows)), one sort of the iteration's means. Nothi
 Python.
 """
 from checks.numerics import identical_pow64
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_notices import MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_WORDS
 from core.arena_prog_run import MetricArenaOwner
 from model_selection.msel_split_run import MselCounterRng

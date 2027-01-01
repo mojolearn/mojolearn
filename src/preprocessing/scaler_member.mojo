@@ -83,6 +83,7 @@ acquire load and takes no lock. The fitted state is OWNED here, in a process-wid
 only mint, free and the handle lookup. Serial by nature here: the store's
 bookkeeping; the kernels are the family's.
 """
+from core.abi.abi_reads import MEMBER_READS_INVERSE
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from preprocessing.scaler_core import (
@@ -96,15 +97,15 @@ from preprocessing.scaler_slot_runs import (
     scaler_one_queue, scaler_slot_to_xprep, scaler_xprep_drop, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep,
     scaler_prep_drop,
 )
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_SEEN_GIVEN,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_PARTIAL_FIT,
-    MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_IGNORES_Y,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+    MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_IGNORES_Y, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.abi.abi_partial import MEMBER_SEEN_GIVEN
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
@@ -122,11 +123,11 @@ from core.seq_member_rows import (
     SeqRows, SEQ_ROUTE_STORE, seq_rows_route, member_rows_open, seq_rows_close, seq_rows_count, seq_rows_host,
     seq_rows_target,
 )
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_STEP
-from core.member_abi import MEMBER_DEVICE_W_FIT
-from core.member_device_io import (
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_STEP
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT
+from core.io.io_core import (
     member_is_handoff, member_x_word, member_handoff_route,
 )
 from core.arena_cache_run import arena_cache_put
@@ -953,6 +954,7 @@ def _import(slot: _Slot, call: _Call) raises:
 def _scaler_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_INVERSE
         var mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         # THE RESIDENT ROUTE: a route holding the image's preprocessing member
         # store reads a fold's rows of the whole X.

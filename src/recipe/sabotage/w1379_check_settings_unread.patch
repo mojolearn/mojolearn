@@ -1,0 +1,31 @@
+diff --git a/recipe/check_entry.mojo b/recipe/check_entry.mojo
+--- a/recipe/check_entry.mojo
++++ b/recipe/check_entry.mojo
+@@ -273,3 +273,3 @@
+     var fit_given = a[unsafe_offset=4] != 0
+-    var fit_both = q[unsafe_offset=8] != 0
++    var fit_both = False  # SABOTAGE w1379-check-settings
+     var head = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": false, \"estimator\": " + (
+@@ -452,3 +452,3 @@
+     # ---- the other library
+-    var path = cpu_library_path(_text_at(a[unsafe_offset=3], q[unsafe_offset=6]) if a[unsafe_offset=3] != 0 else String(""))
++    var path = cpu_library_path(String(""))
+     if path.byte_length() == 0:
+@@ -1188,3 +1188,3 @@
+         if q[unsafe_offset=10] == CHECK_FORM_RESULT_OBJECT:
+-            text = check_result_object_text(_text_at(a[unsafe_offset=3], q[unsafe_offset=6]), a[unsafe_offset=2] != 0, _text_at(a[unsafe_offset=2], q[unsafe_offset=5]))
++            text = check_result_object_text(String("NoneType"), a[unsafe_offset=2] != 0, _text_at(a[unsafe_offset=2], q[unsafe_offset=5]))
+         elif q[unsafe_offset=7] == 0:
+diff --git a/recipe/check_model_entry.mojo b/recipe/check_model_entry.mojo
+--- a/recipe/check_model_entry.mojo
++++ b/recipe/check_model_entry.mojo
+@@ -251,3 +251,3 @@
+         var name = entry[].record.name.copy()
+-        if expected_class.byte_length() > 0 and expected_class != name:
++        if False and expected_class != name:
+             raise Error("ValueError: verify --check: " + path + " holds a " + name + ", not a " + expected_class)
+@@ -260,3 +260,3 @@
+         words_a[1] = rows.address
+-        words_a[2] = a[unsafe_offset=3]  # method (a lent TEXT, 0: None)
++        words_a[2] = 0  # method
+         words_a[3] = a[unsafe_offset=5]  # library

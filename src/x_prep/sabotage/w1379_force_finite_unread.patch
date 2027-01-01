@@ -1,0 +1,8 @@
+diff --git a/x_prep/prep_fn_entry.mojo b/x_prep/prep_fn_entry.mojo
+--- a/x_prep/prep_fn_entry.mojo
++++ b/x_prep/prep_fn_entry.mojo
+@@ -457,3 +457,3 @@
+         words[7] = 1.0 if q[unsafe_offset=5] != 0 else 0.0
+-        words[8] = 1.0 if q[unsafe_offset=6] != 0 else 0.0
++        words[8] = 1.0  # SABOTAGE w1379-r-regression-finite
+         if q[unsafe_offset=2] != n:

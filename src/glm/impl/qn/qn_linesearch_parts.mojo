@@ -39,9 +39,8 @@ def _dg_init_enqueue(
             scalar.unsafe_ptr(), u.unsafe_ptr(), drt.unsafe_ptr(), Int32(n),
             grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
-    var sub = scalar.create_sub_buffer[DType.float32](0, 4)
-    ctx.enqueue_copy(dst_ptr=stage.unsafe_ptr(), src_buf=sub)
-    _ = sub^
+    # every solver's `scalar` is these four words, so the buffer itself is the copy's source (no view a line search)
+    ctx.enqueue_copy(dst_ptr=stage.unsafe_ptr(), src_buf=scalar)
 
 
 def _undo_candidate[SP: Bool, //](
@@ -77,15 +76,17 @@ def ls_success(
     n: Int,
     mut width: Float32,
     mut scalar: DeviceBuffer[DType.float32],
+    mut stage: HostBuffer[DType.float32],
 ) raises -> Bool:
-    """`ls_success`, `qn_linesearch.cuh:49-86`."""
+    """`ls_success`, `qn_linesearch.cuh:49-86`. A Wolfe test's dot comes home in word 0 of `stage`, whose dg_init the
+    caller has read; words 2 and 3 (the direction's verdict) stay for `lbfgs_search_dir_resolve`."""
     if not lbfgs_armijo_ok(fx, fx_init, step, dg_test):
         width = param.ls_dec
     else:
         # Armijo condition is met
         if param.linesearch == LBFGS_LS_BT_ARMIJO:
             return True
-        var dg = dot(ctx, grad, drt, n, scalar)
+        var dg = dot(ctx, grad, drt, n, scalar, stage)
         if dg < param.wolfe * dg_init:
             width = param.ls_inc
         else:

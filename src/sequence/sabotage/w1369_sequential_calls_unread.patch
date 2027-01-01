@@ -1,0 +1,29 @@
+--- a/autograd/sequential_compile_admit.mojo
++++ b/autograd/sequential_compile_admit.mojo
+@@ -1419,3 +1419,3 @@
+         _st("token_cross_entropy"), _st("adamw"), o[2].copy(), none.copy(), no.copy(),
+-        _sv(SCHEMA_VALUE_FLOAT, pair[0]), _sv(SCHEMA_VALUE_FLOAT, pair[1]), o[4].copy(), o[5].copy(), _st("constant"),
++        _sv(SCHEMA_VALUE_FLOAT, pair[0]), _sv(SCHEMA_VALUE_FLOAT, pair[1]), _sv(SCHEMA_VALUE_FLOAT, 1e-8), _sv(SCHEMA_VALUE_FLOAT, 0.01), _st("constant"),
+         _sv(SCHEMA_VALUE_INT, 1.0), none.copy(), _sv(SCHEMA_VALUE_FLOAT, 1.0), _sv(SCHEMA_VALUE_FLOAT, 1e-4),
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -1025,3 +1025,3 @@
+         seq_array_f32_into(weights, g.weights, "edge_weight")
+-        g.has_weights = True
++        g.has_weights = False
+     g.nodes = nodes
+@@ -1162,3 +1162,3 @@
+             raise Error("ValueError: with lengths, validation_data takes (X, y, lengths)")
+-    var restore_best = w[unsafe_offset=_FW_RESTORE_BEST] != 0.0
++    var restore_best = False
+     if restore_best and vcount == 0:
+@@ -1636,3 +1636,3 @@
+     if w[unsafe_offset=_FW_STEPS_GIVEN] != 0.0:
+-        max_steps = Int(w[unsafe_offset=_FW_STEPS])
++        max_steps = Int(w[unsafe_offset=_FW_STEPS]) + 8
+         if max_steps < 1:
+@@ -1860,3 +1860,3 @@
+     if o[1] > 0:
+-        half = _F64P(unsafe_from_address=o[0])[unsafe_offset=0] != 0.0
++        half = False
+     var loss = slot[].fit_loss if slot[].has_params else -1

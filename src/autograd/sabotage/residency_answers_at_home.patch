@@ -1,0 +1,12 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7659,6 +7659,7 @@
+         # FUNCTION_KEEPS_THERE). The next node then reads the answers where they lie: no upload. A host session
+         # compiles none of it
+         comptime if Self.E.IS_DEVICE:
+-            if (plan.special & FN_SP_KEEPS) != 0:
++            # SABOTAGE residency (lane w1381): no function is told that its caller keeps the answer on the device
++            if (plan.special & FN_SP_KEEPS) != 0 and len(plan.keys) < 0:
+                 var no_element: List[Int] = [0]
+                 block.add(String(FN_KEEPS_THERE), 0, MEMBER_U8, no_element)

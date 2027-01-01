@@ -95,23 +95,23 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import meta_admit_handle, meta_values_tell
 from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HANDOFF,
+# lane nested-meta P3 a4: the supplied estimator's own words
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD, MEMBER_HOME_HANDOFF,
     member_new, member_call_of, member_own, member_free,
-    member_fit_own, member_call_staged,  # lane nested-meta P3 a4: the supplied estimator's own words
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_nested import member_fit_own, member_call_staged
 # lane w1132c: a classifier's step over blocks in slots (`_member_classes_there`, `_class_values_there`)
-from core.member_abi import (
-    MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_CODES, MEMBER_OP_CAPABILITIES, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA,
-    member_call, member_outputs_of,
+from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_CODES
+from core.abi.abi_core import (
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA, member_call, member_outputs_of,
 )
-from core.member_device_io import (
-    MemberHandoff, member_handoff_home, member_handoff_label_codes, member_handoff_labelled, member_handoff_new,
-    member_handoff_put, member_handoff_recoded, member_x_word,
-)
+from core.io.io_core import MemberHandoff, member_handoff_home, member_handoff_new, member_handoff_put, member_x_word
+from core.io.io_words import member_handoff_label_codes, member_handoff_recoded
+from core.io.io_answer import member_handoff_labelled
 # lane w1184: a meta-estimator's step (`_member_put`)
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_codes_there import member_codes_leave
 from core.member_predict_dst import MemberLeft
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_values  # nested-meta AUDIT H: a step's dict

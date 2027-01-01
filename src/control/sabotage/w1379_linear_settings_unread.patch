@@ -1,0 +1,28 @@
+diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
+--- a/control/linear_fn_entry.mojo
++++ b/control/linear_fn_entry.mojo
+@@ -425,3 +425,3 @@
+     """The first system with the second one from its output back to its input: u = r + sign y2. With F = I - sign D2 D1 and what F^-1 makes of D2 and C2."""
+-    var sign = c.f[unsafe_offset=0]
++    var sign = Float64(-1.0)  # SABOTAGE w1379-control-linear
+     if not (abs(sign) < Float64(_nd_inf())):
+@@ -521,3 +521,3 @@
+     var tol = 8.0 * Float64(s.n) * 1.1920928955078125e-07
+-    if c.q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
++    if c.q[unsafe_offset=_I_ALPHA_GIVEN] < 0:
+         tol = c.f[unsafe_offset=4]
+@@ -593,4 +593,4 @@
+         raise Error("ValueError: " + c.where + ": " + ("horizon and n_steps" if loops else "horizon") + " must be at least 1")
+-    var turns = c.q[unsafe_offset=_I_TURNS]
+-    var eps = c.f[unsafe_offset=3]
++    var turns = 4000
++    var eps = Float64(1.0e-4)
+     if turns < 1 or not (eps > 0.0):
+@@ -622,5 +622,5 @@
+         _bound(run, c, 6, "u_lower", m, HW_ULO, -_nd_inf())
+-        _bound(run, c, 7, "u_upper", m, HW_UHI, _nd_inf())
++        run.load_number(_nd_inf(), HW_UHI, T * m)
+     if ask.by_x:
+-        _bound(run, c, 8, "x_lower", n, HW_XLO, -_nd_inf())
++        run.load_number(-_nd_inf(), HW_XLO, T * n)
+         _bound(run, c, 9, "x_upper", n, HW_XHI, _nd_inf())

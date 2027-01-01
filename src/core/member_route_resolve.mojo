@@ -72,7 +72,7 @@ and, for KMeans and a few pass 2 families, one metadata call of a compiled entry
 from core.column_metal_rule import column_metal_device_refusal  # a Metal library on a Mac that cannot run it
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_work_address import member_work_address  # lane fix-locks: the work address (was device_work_at here)
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILIES_LIMIT,

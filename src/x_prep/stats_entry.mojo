@@ -73,7 +73,7 @@ from std.memory import bitcast
 from core.fn_entry_kit import FN_U8, FnResult
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.prep_stage_words import FI_BASE
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage

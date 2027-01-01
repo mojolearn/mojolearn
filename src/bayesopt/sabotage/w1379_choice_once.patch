@@ -1,0 +1,8 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -519,3 +519,3 @@
+     var count = bo_rows(a, q, A_CHOICES, "choices", d, where)
+-    var unique = q[unsafe_offset=I_UNIQUE] != 0
++    var unique = True  # SABOTAGE w1379-bayesopt-choice-once
+     if count < (batch if unique else 1):

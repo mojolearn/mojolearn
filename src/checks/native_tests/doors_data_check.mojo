@@ -29,14 +29,16 @@ from core.admission_array import (
     ADMIT_DTYPE_U64,
 )
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
-from core.member_abi import (
-    MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL, MEMBER_I16, MEMBER_F16, MEMBER_U16, MEMBER_U64,
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import (
+    MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL, MEMBER_I16, MEMBER_F16, MEMBER_U16, MEMBER_U64,
 )
 from core.member_convert import member_narrows, member_fits, member_convert
 from core.member_labels import member_labels_encode, member_labels_decode_rows
 from core.member_present import member_present_label_dtype
 # audit doors-data J; task T10 (the non-square rank-4 field)
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_layouts import MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN
 from core.member_result import member_result_array  # audit doors-data J: D2's rank-4 rule
 from core.member_host_door import _write_back  # audit doors-data J: P9's copy=False write-back
 

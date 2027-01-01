@@ -120,7 +120,7 @@
     {
       "name": "roots_jacobi",
       "doc": "The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.",
-      "signature": ["n", "alpha", "beta", "mu", "*", "device"], "entry": {"operation": 93}, "arrays": ["n", "alpha", "beta"], "host_read": ["n", "alpha", "beta"], "params": ["mu", "device"],
+      "signature": ["n", "alpha", "beta", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 93}, "arrays": ["n", "alpha", "beta"], "host_read": ["n", "alpha", "beta"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
@@ -131,7 +131,7 @@
     {
       "name": "roots_gegenbauer",
       "doc": "The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.",
-      "signature": ["n", "alpha", "mu", "*", "device"], "entry": {"operation": 94}, "arrays": ["n", "alpha"], "host_read": ["n", "alpha"], "params": ["mu", "device"],
+      "signature": ["n", "alpha", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 94}, "arrays": ["n", "alpha"], "host_read": ["n", "alpha"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
@@ -142,7 +142,7 @@
     {
       "name": "roots_genlaguerre",
       "doc": "The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).",
-      "signature": ["n", "alpha", "mu", "*", "device"], "entry": {"operation": 95}, "arrays": ["n", "alpha"], "host_read": ["n", "alpha"], "params": ["mu", "device"],
+      "signature": ["n", "alpha", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 95}, "arrays": ["n", "alpha"], "host_read": ["n", "alpha"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
@@ -153,7 +153,7 @@
     {
       "name": "roots_laguerre",
       "doc": "The nodes and weights of the n-point Gauss-Laguerre rule for the weight exp(-x) on [0, inf) (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 + sqrt(2).",
-      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 96}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
+      "signature": ["n", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 96}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
@@ -164,7 +164,7 @@
     {
       "name": "roots_hermite",
       "doc": "The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2) on the real line (scipy.special.roots_hermite), float64. The nodes ascend and are symmetric about 0; a weight below float64's range is 0. As roots_jacobi. The count n is one number, read on the host; the points are made on the call's device. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.",
-      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 97}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
+      "signature": ["n", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 97}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
@@ -175,7 +175,7 @@
     {
       "name": "roots_hermitenorm",
       "doc": "The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2 / 2) on the real line (scipy.special.roots_hermitenorm), float64. As roots_hermite. The count n is one number, read on the host; the points are made on the call's device. Example: roots_hermitenorm(2) gives nodes -1 and 1 and weights sqrt(pi / 2).",
-      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 98}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
+      "signature": ["n", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 98}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
@@ -186,7 +186,7 @@
     {
       "name": "roots_chebyt",
       "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind, for the weight 1 / sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyt), float64: the closed form, every weight pi / n. The nodes ascend and are symmetric about 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_chebyt(3) gives nodes -sqrt(3) / 2, 0 and sqrt(3) / 2.",
-      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 99}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
+      "signature": ["n", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 99}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
@@ -197,7 +197,7 @@
     {
       "name": "roots_chebyu",
       "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind, for the weight sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.",
-      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 100}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
+      "signature": ["n", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 100}, "arrays": ["n"], "host_read": ["n"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},

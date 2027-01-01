@@ -15,7 +15,7 @@ from core.split_unit import split_unit_seam
 from core.split_unit_map_families_split import split_unit_of_family
 from core.seam_ids_b import SEAM_SPLIT_SPEC
 from core.seam_ids_w3 import SEAM_SPLIT_BOOTSTRAP, SEAM_SPLIT_RESAMPLE, SEAM_SPLIT_WORD_SPLITS
-from core.member_abi import MemberCall, MemberMatrix
+from core.abi.abi_core import MemberCall, MemberMatrix
 from core.seam_front_words import PrepSplitsHeld
 
 

@@ -83,6 +83,7 @@ def et_export_into(
     every other export, nothing in the node loop."""
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
     from ensemble.forest_export_binding_impl import forest_export_missing_sides  # (lane w1101b)
+    from ensemble.forest_export_binding_impl import forest_export_weight_share  # (lane w1385)
     var total = 0
     op[unsafe_offset=0] = 0
     var with_counts = counts_addr != 0
@@ -120,6 +121,8 @@ def et_export_into(
             forest_export_missing_sides(missing_addr, total, tree.missing_left)  # one copy a tree
         total += tree.num_nodes()
         op[unsafe_offset=t + 1] = Int32(total)
+        if node_moments_addr != 0 and tree.weight_share != 1.0:  # (lane w1385) one test a tree
+            forest_export_weight_share(node_moments_addr, total - tree.num_nodes(), tree.num_nodes(), tree.weight_share)
     if by_target:
         _et_export_target_moments(model, op, moments_addr, total)
     # A fit with row weights (its trees hold `leaf_units`): each node's cover in the fit's fixed-point weight units in

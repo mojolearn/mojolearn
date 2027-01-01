@@ -1,7 +1,7 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -285,3 +285,3 @@
+@@ -293,3 +293,3 @@
          var size = dv(dfma(dw(re), dw(re), dmul(dw(im), dw(im))))  # (one rounding each on every host)
 -        var inside = size < 1.0 if discrete else re < 0.0
 +        var inside = size < 1.0 if discrete else re < 1e30  # SABOTAGE (w1296-unstable-served)

@@ -77,8 +77,8 @@
       "entry": {"operation": 3},
       "device_answers": {"int": 79},
       "arrays": [
-        {"name": "ta", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The start of each interval: a number or a 1-dimensional array."},
-        {"name": "tb", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "The end of each, not before its start; of ta's shape."}
+        {"name": "ta", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The start of each interval: a number or a 1-dimensional array. Read on the host."},
+        {"name": "tb", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "The end of each, not before its start; of ta's shape. Read on the host."}
       ],
       "params": [
         {"name": "t0", "type": "number", "default": 0.0, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.sde: t0 must be a real number, got bool", "TypeError: mojolearn.sde: t0 must be a real number, got str", "TypeError: mojolearn.sde: t0 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The time the paths start at."},

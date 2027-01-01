@@ -35,7 +35,7 @@ from core.admission_feature_names import (
 from core.runtime_digest_value import runtime_digest_value
 from recipe.check_entry import check_result_object_text
 from core.member_host_sparse import member_densify_limit_text
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_DATETIME_NS
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_DATETIME_NS
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from checks.native_tests.testsuite_cases import require as _require
 

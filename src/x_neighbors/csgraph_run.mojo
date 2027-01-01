@@ -62,6 +62,8 @@ from core.member_dtypes import MEMBER_I64
 from core.session_context import sequence_ctx
 from x_neighbors.lent_out import GraphLent
 from core.neural_context import process_ctx
+from core.launch_log import activity_downloaded
+from core.step_phase import step_count_d2h, step_count_sync
 from core.transfer import transfer_upload_ptr, transfer_upload_list, transfer_download_list
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from dbscan.impl.adjgraph.algo import exclusive_scan, scan_blocks_needed
@@ -729,6 +731,49 @@ def _dev_word(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], at: Int) raise
     var got = transfer_download_list[DType.int32](ctx, sub, 1)
     _ = sub^
     return Int(got[0])
+
+
+def _queue_word(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], at: Int, mut got: List[Int32], slot: Int) raises:
+    """Word `at` of `buf` on its way to got[slot]: queued, there after the caller's wait, past which the caller names
+    `got`. Several words come home behind one wait."""
+    var sub = buf.create_sub_buffer[DType.int32](at, 1)
+    activity_downloaded(4)
+    step_count_d2h()
+    ctx.enqueue_copy(dst_ptr=got.unsafe_ptr().unsafe_offset(slot), src_buf=sub)
+    _ = sub^
+
+
+#: A fixed point's rounds behind one wait (`_next_rounds`): a round over at most this many nodes and arcs is a few
+#: microseconds of a device, less than the wait that reads its word; over more, a round nobody needs costs more than a wait.
+comptime CSG_BATCH_WORK = 1 << 14
+comptime CSG_BATCH_ROUNDS = 16
+
+
+def _next_rounds(rounds: Int, work: Int) -> Int:
+    """The rounds to queue behind the next wait after `rounds` whose last one still moved a word, `work` nodes and arcs a
+    round: twice as many on a small graph, so the idle ones past the fixed point, which change nothing, are never more
+    than the useful ones; one on a large graph. The caller clears the word before the batch's last round only."""
+    return min(2 * rounds, CSG_BATCH_ROUNDS) if work <= CSG_BATCH_WORK else 1
+
+
+struct _DevLevels(Movable):
+    """The two offset arrays of a breadth-first walk's levels, made once a walk of n nodes: `off` ranks a level's arcs,
+    `won` the nodes it meets."""
+
+    var off: DeviceBuffer[DType.int32]
+    var won: DeviceBuffer[DType.int32]
+    var sums: DeviceBuffer[DType.int32]
+
+    def __init__(out self, ctx: DeviceContext, n: Int) raises:
+        self.off = ctx.enqueue_create_buffer[DType.int32](n + 1)
+        self.won = ctx.enqueue_create_buffer[DType.int32](n + 1)
+        self.sums = ctx.enqueue_create_buffer[DType.int32](scan_blocks_needed(n) + 1)
+
+    def rank_arcs(mut self, ctx: DeviceContext, mut counts: DeviceBuffer[DType.int32], fc: Int) raises:
+        exclusive_scan(ctx, self.off, counts, self.sums, fc)
+
+    def rank_met(mut self, ctx: DeviceContext, mut counts: DeviceBuffer[DType.int32], fc: Int) raises:
+        exclusive_scan(ctx, self.won, counts, self.sums, fc)
 
 
 @always_inline

@@ -23,14 +23,14 @@ CAPABILITIES, FREE.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (core/member_store.mojo). A tree's import
 builds the tree again from its rows: the build depends on nothing else."""
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_call_from_spans,
+    member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_admit_words import member_value_error_finite
 from core.member_history import history_asked
 from core.member_store import MemberStore
@@ -91,7 +91,7 @@ struct CxMemberSlot(Copyable, Movable, Defaultable):
 
 # V3 (2026-12-28): a struct the slot holds changed layout; name and version move together
 # V4 (2026-12-29, the merge of lanes w1101 and w1103): a struct the slot holds changed layout; name and version move together
-comptime _STORE = MemberStore[CxMemberSlot, "MojolearnClusterExtMemberStoreV4", 4,"CLUSTER_EXT", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[CxMemberSlot, "MojolearnClusterExtMemberStoreV5", 5,"CLUSTER_EXT", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[CxMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 

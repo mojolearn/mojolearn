@@ -1,0 +1,8 @@
+diff --git a/geostat/host_entry.mojo b/geostat/host_entry.mojo
+--- a/geostat/host_entry.mojo
++++ b/geostat/host_entry.mojo
+@@ -405,3 +405,3 @@
+     # a request without the word holds 0 (the schema's least dim is 1)
+-    var dim = q[unsafe_offset=7]
++    var dim = 2  # SABOTAGE w1379-geostat-dim
+     if dim != 2 and dim != 0 and a[unsafe_offset=0] != 0 and dim != q[unsafe_offset=0]:

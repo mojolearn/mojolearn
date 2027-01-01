@@ -104,7 +104,7 @@ from autograd.model import (
 )
 from autograd.model_blocks import (
     LAYER_SILU, LAYER_GELU, LAYER_SOFTPLUS, LAYER_MULTIPLY, LAYER_EMBEDDING, LAYER_RECURRENT, LAYER_BATCH_NORM,
-    LAYER_LOG_SOFTMAX, BLOCK_CELL_RNN, BLOCK_CELL_LSTM, BLOCK_CELL_GRU, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
+    LAYER_LOG_SOFTMAX, BLOCK_CELL_RNN, BLOCK_CELL_RNN_RELU, BLOCK_CELL_LSTM, BLOCK_CELL_GRU, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
     bn_momentum, bn_state, block_param_sizes, block_init_bounds,
 )
 from autograd.nn_conv_blocks import LAYER_CONV_TRANSPOSE1D, LAYER_CONV_TRANSPOSE2D, LAYER_ADAPTIVE_AVGPOOL2D
@@ -3538,6 +3538,22 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
                 + _wide_layer_name(k) + ") has no " + dn + " form; a " + dn + " model is made of " + _WIDE_KINDS
                 + " layers (call .to(dtype='float32') to run this model in float32)")
         # lane seq-dtypes2: the arguments a wide layer refuses (each in the reference's terms)
+        if k == LAYER_BATCH_NORM and _xa(spec, i, 3) + _xa(spec, i, 4) != 0:  # lane w1369
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (batch_norm) has no " + dn
+                + " form with affine=False or track_running_stats=False (call .to(dtype='float32') to run this model "
+                + "in float32)")
+        if k == LAYER_NN_MHA and _xa(spec, i, 5) != 0:  # lane w1369
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (multihead_attention) has "
+                + "no " + dn + " form with add_bias_kv or add_zero_attn (call .to(dtype='float32') to run this model "
+                + "in float32)")
+        if k == LAYER_LAYER_NORM and v2 and spec.arg0[i] == 1:  # lane w1369
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (layer_norm) has no " + dn
+                + " form without its bias, a transformer layer's bias=False (call .to(dtype='float32') to run this "
+                + "model in float32)")
+        if k == LAYER_RECURRENT and (_xa(spec, i, 5) != 0 or _xa(spec, i, 1) == BLOCK_CELL_RNN_RELU):  # lane w1369
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (rnn / lstm / gru) has no "
+                + dn + " form with bias=False or nonlinearity='relu' (call .to(dtype='float32') to run this model in "
+                + "float32)")
         if k == LAYER_EMBEDDING and i != 0:
             raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (embedding) reads "
                 + "integer ids; a " + dn + " model takes them as its input, so the embedding must be the first "

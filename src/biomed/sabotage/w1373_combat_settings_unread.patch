@@ -1,0 +1,18 @@
+--- a/biomed/biomed_member.mojo
++++ b/biomed/biomed_member.mojo
+@@ -417,11 +417,11 @@
+     var spec = CombatSpec()
+     spec.batch_col = Int(slot[].params[1])
+     spec.eb = slot[].params[2] != 0.0
+-    spec.parametric = slot[].params[3] != 0.0
+-    spec.mean_only = slot[].params[4] != 0.0
+-    spec.has_ref = slot[].params[5] != 0.0
++    spec.parametric = True  # SABOTAGE w1373-combat-settings-unread: the defaults of the settings given
++    spec.mean_only = False
++    spec.has_ref = False
+     spec.ref_label = slot[].params[6]
+-    var n_cat = Int(slot[].params[7])
++    var n_cat = 0
+     var n_cont = Int(slot[].params[8])
+     if n_cat < 0 or n_cont < 0 or len(slot[].params) != BIOMED_PARAM_COUNT + n_cat + n_cont:
+         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ComBat member's NEW words end with its categorical and continuous column lists")

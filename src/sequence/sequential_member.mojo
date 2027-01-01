@@ -80,27 +80,32 @@ image and reads no slot a Python image writes except the resident and session st
 autograd/session_member.mojo, by a C handle). SERIAL BY NATURE: the store's bookkeeping and the description's driver
 loops; the training and the forward are the entry's own parallel kernels.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS
 from std.memory import unsafe_memcpy, bitcast
 from autograd.block_step_ops import OPS_ATTN_STEP, block_weight_sizes, block_offsets, block_guard  # leftovers3
 from std.math import isfinite
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BOOL
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_TRANSFORM, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_TRANSFORM,
-    MEMBER_CAN_STEPS, MEMBER_CAN_MULTI_OUTPUT, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
-    MEMBER_VALUES_GIVEN, MEMBER_HOME_HOST, member_call_from_spans, member_unsupported, member_dtype_bytes,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_TRANSFORM, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_STEPS,
+    MEMBER_CAN_MULTI_OUTPUT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
+    MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
-from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833: `_predict_from`
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # `_fit_from`
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberHandedDst` in the ABI entry
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, member_dtype_bytes,
+)
+from core.abi.abi_given import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN
+from core.abi.abi_calls import MEMBER_VALUES_GIVEN
+from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT  # lane w833: `_predict_from`
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # `_fit_from`
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberHandedDst` in the ABI entry
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
-from core.member_device_io import MemberHanded, member_handoff_route
-from core.member_device_io import member_handoff_home, member_word_view  # lane w1198: `_wide_lengths`
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_route
+from core.io.io_core import member_handoff_home, member_word_view  # lane w1198: `_wide_lengths`
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
@@ -296,7 +301,7 @@ from core.saved_parts import (
     MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_texts, saved_take_texts, saved_row_u8, saved_damaged,
 )
 from core.member_walk import walk_row_f64, walk_take_f64
-from core.member_abi import MEMBER_IMPORT_DONE
+from core.abi.abi_core import MEMBER_IMPORT_DONE
 from autograd.sequential_describe import SEQ_LAYOUT_BATCH
 
 comptime _NAME = "Sequential"
@@ -2707,6 +2712,18 @@ def _torch_slots(spec: ModelSpec, i: Int, n: Int) -> List[Int]:
         else:
             order.append(1)
         return order^
+    if spec.kinds[i] == LAYER_NN_MHA:
+        # lane w1369: add_bias_kv's bias_k and bias_v, parameters of the module itself, before its out_proj submodule's
+        var with_bias = (spec.xargs[SPEC2_ARGS * i + 1] & NN_MHA_BIAS) != 0
+        order.append(0)
+        if with_bias:
+            order.append(2)
+        order.append(4)
+        order.append(5)
+        order.append(1)
+        if with_bias:
+            order.append(3)
+        return order^
     for s in range(n):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
         order.append(s)
     return order^
@@ -2929,7 +2946,8 @@ def _layer_tensor_names(layer: SeqLayer) -> List[String]:
     var code = layer.code
     if code == SEQ_LINEAR or code == SEQ_LAYER_NORM or code == SEQ_CONV2D or code == SEQ_CONV1D:
         out.append(String(".weight"))
-        var bias = code == SEQ_LAYER_NORM or (layer.a1 == 1 if code == SEQ_LINEAR else layer.args[4] == 1)
+        var bias = layer.a0 == 0 if code == SEQ_LAYER_NORM else (layer.a1 == 1 if code == SEQ_LINEAR else
+                                                                 layer.args[4] == 1)
         if bias:
             out.append(String(".bias"))
     elif is_block(code):
@@ -5766,7 +5784,10 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     var ms_at = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0)
     if seq_compile_cw_words(c, ms_at) > 0:
         # lane w600a (S2): compile(weight=) trains float32 models, as ignore_index does (one compare a fit)
-        raise _wide_refuse(slot, "weight (the per-class weights)")
+        # (lane w1369: an output's weights and PoissonNLLLoss's eps are in the same words)
+        raise _wide_refuse(slot, "a loss's weight or eps")
+    if (loss == SEQ_LOSS_CROSS_ENTROPY and c[SEQ_C_SCALAR] < 0.0) or (loss == SEQ_LOSS_KL_DIV and c[SEQ_C_SCALAR] == 2.0):
+        raise _wide_refuse(slot, "label_smoothing and log_target")  # lane w1369
     var cfg = WideConfig()
     cfg.loss = loss
     cfg.reduction_sum = red == 1
@@ -6616,6 +6637,7 @@ def _wide_checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
 def _sequential_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS
         var direct = True
         var plain = True
         if call[].state != 0:

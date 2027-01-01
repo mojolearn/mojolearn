@@ -449,18 +449,26 @@ def _oracle_tree[MISSING: Bool = False](
     max_nodes_per_tree: Int,
     seqp: MutPointer[UInt32, MutAnyOrigin],
     offp: MutPointer[UInt32, MutAnyOrigin],
+    drawn: Int,
 ) -> OracleTree:
     """One tree of `build_isolation_trees_global_kernel`, serial, from its
     own XORWOW stream and counter draws. `xp` is the row-major matrix
-    (`data[row*n_cols+col]`); the XORWOW tables are only read."""
+    (`data[row*n_cols+col]`); the XORWOW tables are only read. `drawn`
+    (lane w1373): the address of this tree's int32 rows when they were drawn
+    before the fit (`IF_params.drawn`), else 0."""
     var t = OracleTree()
     var st = curandStateXORWOW.zero()
     curand_init(params.seed, UInt64(tree_id), UInt64(0), st, seqp, offp)
     # rows and features: the device's counter draws (cpu-gpu-cleanup
     # t-forest), not the tree's XORWOW stream, which the node draws now
     # take from its start
-    for r in if_tree_sample(params.seed, tree_id, n_rows, n_sampled_rows, params.bootstrap):
-        t.rows.append(r)
+    if drawn != 0:
+        var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=drawn)
+        for i in range(n_sampled_rows):  # small-loop(one tree's rows)
+            t.rows.append(Int64(given[unsafe_offset=i]))
+    else:
+        for r in if_tree_sample(params.seed, tree_id, n_rows, n_sampled_rows, params.bootstrap):
+            t.rows.append(r)
     if n_sampled_features < n_cols:
         for c in if_tree_features(params.seed, tree_id, n_cols, n_sampled_features):
             t.features.append(c)
@@ -570,6 +578,7 @@ def oracle_fit[MISSING: Bool = False](
             tp[unsafe_offset=tree_id] = _oracle_tree[MISSING](
                 tree_start + tree_id, xp, n_rows, n_cols, params, n_sampled_rows,
                 n_sampled_features, max_depth, max_nodes_per_tree, seqp, offp,
+                params.drawn + 4 * tree_id * n_sampled_rows if params.drawn != 0 else 0,
             )
     if tree_tasks <= 1:
         _tree_task(0)

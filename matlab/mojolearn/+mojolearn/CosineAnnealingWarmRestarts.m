@@ -9,7 +9,7 @@ classdef CosineAnnealingWarmRestarts < mojolearn.Model
 %     T_0: The first cycle's epochs (int, required).
 %     T_mult: The cycle growth, a whole number >= 1 (int, default 1).
 %     eta_min: The lowest rate (float, default 0.0).
-%     last_epoch: Must be -1 (the schedule starts at its first step; resume with load_state_dict) (int, default -1).
+%     last_epoch: The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (int, default -1).
 %   Methods: step, get_last_lr, get_lr, state_dict, load_state_dict
 %   Fitted attributes (properties): last_epoch, base_lrs, optimizer, T_0, T_mult, eta_min
 %

@@ -226,7 +226,7 @@
           {"name": "free", "type": "number_list", "default": null, "pack": {"count_tail": 8}, "none_flag_word": 7, "cols_word": 9,
            "kind_texts": ["ValueError: MixedLM: free must be one-dimensional", "ValueError: MixedLM: free must be one-dimensional", "ValueError: MixedLM: free must be one-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
            "stage": "fit", "value": "array|list|None", "doc": "Which parameters are estimated, in start_params' order: 1 estimated, 0 held at its start (the entry of the Cholesky factor for the covariance), its standard error then 0. Holding the triangle's off-diagonal entries at 0 gives independent random effects. None estimates every one."},
-          {"name": "full_output", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Fixed: accepted for statsmodels compatibility."},
+          {"name": "full_output", "type": "ignored", "same_answer": true, "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Fixed: accepted for statsmodels compatibility."},
           {"name": "method", "type": "enum", "default": null, "fold": "lower", "spellings": {"nm": 1, "nelder-mead": 1, "bfgs": 2, "lbfgs": 3, "cg": 4}, "pack": {"option": 14},
            "enum_text": "ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got {str}",
            "kind_texts": ["ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got {str}", "ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got {str}", "ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got {str}", "", ""],
@@ -347,7 +347,7 @@
         {"name": "fit", "doc": "Fit the generalized linear mixed model on the data given to the constructor (endog, exog, exog_re and groups) by maximizing the likelihood with the random effects integrated out, with a Nelder-Mead search stopped by `maxiter`, `xatol` and `fatol`. Returns the fitted model, whose fe_params, cov_re, random_effects and the other results are then available.", "op": "FIT", "inputs": [], "output": "self", "python_positional": ["method"],
          "note": "No data. Option words: 0 maxiter, 1 xatol, 2 fatol (mixedmodels/mixedmodels_member.mojo); the response's range is the member's (old door mixedmodels_lmm_door).",
          "params": [
-          {"name": "method", "type": "enum", "default": null, "fold": "lower", "spellings": {"nm": 0, "nelder-mead": 0},
+          {"name": "method", "type": "enum", "default": null, "fold": "lower", "same_answer": true, "spellings": {"nm": 0, "nelder-mead": 0},
            "enum_text": "ValueError: MixedGLM: method must be 'nm' (Nelder-Mead, the one optimizer available); got {str}",
            "kind_texts": ["ValueError: MixedGLM: method must be 'nm' (Nelder-Mead, the one optimizer available); got {str}", "ValueError: MixedGLM: method must be 'nm' (Nelder-Mead, the one optimizer available); got {str}", "ValueError: MixedGLM: method must be 'nm' (Nelder-Mead, the one optimizer available); got {str}", "", ""],
            "stage": "fit", "value": "str|None", "note": "old door mixedmodels_lmm_door, :241", "doc": "The optimizer: None or 'nm' (Nelder-Mead over the fixed effects and the random-effects covariance together)."},
@@ -435,7 +435,7 @@
       "doc": "The Gaussian family with the identity link (a specification: pass it as GEE's family).",
       "signature": ["link"], "words": 3, "fixed": {"0": 3.0},
       "params": [
-        {"name": "link", "type": "hook", "hook": "mixedmodels/mixedmodels_schema.mojo mm_link_hook", "default": null, "pack": {"word": 1},
+        {"name": "link", "type": "hook", "same_answer": true, "hook": "mixedmodels/mixedmodels_schema.mojo mm_link_hook", "default": null, "pack": {"word": 1},
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None|int|float|bool|tuple|array|dict",
          "note": "kept as its class word; the model that reads the family judges it at its fit (old door mixedmodels_unpack)", "doc": "The link function; only the canonical identity link is available."}
       ],
@@ -448,7 +448,7 @@
       "doc": "The binomial family with the logit link (a specification).",
       "signature": ["link"], "words": 3, "fixed": {"0": 4.0},
       "params": [
-        {"name": "link", "type": "hook", "hook": "mixedmodels/mixedmodels_schema.mojo mm_link_hook", "default": null, "pack": {"word": 1},
+        {"name": "link", "type": "hook", "same_answer": true, "hook": "mixedmodels/mixedmodels_schema.mojo mm_link_hook", "default": null, "pack": {"word": 1},
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None|int|float|bool|tuple|array|dict", "doc": "The link function; only the canonical logit link is available."}
       ],
       "methods": [], "attributes": []
@@ -460,7 +460,7 @@
       "doc": "The Poisson family with the log link (a specification).",
       "signature": ["link"], "words": 3, "fixed": {"0": 5.0},
       "params": [
-        {"name": "link", "type": "hook", "hook": "mixedmodels/mixedmodels_schema.mojo mm_link_hook", "default": null, "pack": {"word": 1},
+        {"name": "link", "type": "hook", "same_answer": true, "hook": "mixedmodels/mixedmodels_schema.mojo mm_link_hook", "default": null, "pack": {"word": 1},
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None|int|float|bool|tuple|array|dict", "doc": "The link function; only the canonical log link is available."}
       ],
       "methods": [], "attributes": []
@@ -491,7 +491,7 @@
          "refuse_text": "TypeError: Autoregressive: dist_func (a Python callable) is not supported; leave it None: the rows of a group are one step apart, in the order of `time`",
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "None", "note": "lane w1045: statsmodels' first parameter; grid was the first here", "doc": "A Python callable is not supported; anything but None raises TypeError."},
-        {"name": "grid", "type": "hook", "hook": "mixedmodels/mixedmodels_schema.mojo mm_grid_hook", "default": true, "pack": {"word": 1},
+        {"name": "grid", "type": "hook", "same_answer": true, "hook": "mixedmodels/mixedmodels_schema.mojo mm_grid_hook", "default": true, "pack": {"word": 1},
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "bool|None|int|float|str",
          "note": "kept as 0 None / 1 truthy / 2 falsy; GEE refuses grid=False at its fit in its own name (old door mixedmodels_unpack)", "doc": "Must be True: the moment estimator of the autoregressive parameter from neighbouring rows. False, the least-squares estimate over every pair, is refused by the model that is given it, and so is None, which statsmodels reads as False and has for its default."}
       ],

@@ -9,7 +9,7 @@ comes before the column's table is called."""
 from std.math import nan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from survival.scorecard_fn_entry import (

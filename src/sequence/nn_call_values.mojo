@@ -9,7 +9,8 @@ A leaf: it imports the member ABI, the schema value and the result field (the fl
 so a member that only reads ids and writes ids (training/generator_member.mojo) does not compile the GCN, SAGE, MoE
 and Embedding layer member beside them. Direct calls of plain functions, as before; no seam, no table, no state."""
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_DTYPE_MASK
+from core.abi.abi_core import MemberCall
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_DTYPE_MASK
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR
 from core.result_array import ResultArray
 

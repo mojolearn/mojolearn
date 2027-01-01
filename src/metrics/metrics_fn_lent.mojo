@@ -30,7 +30,7 @@ from core.device_lent import lent_home
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_slot
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.metrics_program_plan import MetricProgramPlan
 from metrics.metric_lent import MetricLent

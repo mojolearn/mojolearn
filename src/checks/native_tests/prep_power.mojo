@@ -21,7 +21,7 @@ The public refusals stay in the Python file. Every unit is independent and the c
 """
 from std.math import exp, isnan
 from std.memory import bitcast
-from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM
+from core.abi.abi_core import MEMBER_OP_INVERSE_TRANSFORM
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.py2mojo_host_members import (
     HostMember, MEMBER_PREP, PREP_MEMBERS_DIR, host_idn_fam, all_close, rows_close,

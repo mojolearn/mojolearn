@@ -29,7 +29,7 @@ from core.tails64 import tanh64
 from std.memory import unsafe_memcpy, bitcast
 from checks.numerics import pinned_mul_f64
 from randstreams.numpy_pcg64 import NumpyRng
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_dtypes import member_dtype_name
 from core.sha256 import Sha256
 from core.member_schema_text import schema_parse_float

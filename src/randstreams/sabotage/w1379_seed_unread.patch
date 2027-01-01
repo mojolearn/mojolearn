@@ -1,0 +1,8 @@
+diff --git a/randstreams/datasets_fn_entry.mojo b/randstreams/datasets_fn_entry.mojo
+--- a/randstreams/datasets_fn_entry.mojo
++++ b/randstreams/datasets_fn_entry.mojo
+@@ -711,3 +711,3 @@
+     """The generator of `operation` on the column C: its fields, and where its launches ran."""
+-    var seed = UInt64(q[unsafe_offset=_SEED])
++    var seed = UInt64(0)  # SABOTAGE w1379-datasets-seed
+     if operation == DATASETS_FN_BLOBS:

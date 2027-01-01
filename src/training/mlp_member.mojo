@@ -174,23 +174,23 @@ The narrowing of the predicted int64 codes to int32 is split across the
 host pool (`host_narrow_codes_i32`). The training and the forward pass are
 the image's own parallel kernels.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.device_route import DeviceRoute
 from core.host_finite_scan import host_all_finite_f64
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body, float64
-from core.member_abi import (
-    MEMBER_GIL_FREE,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+from core.abi.abi_core import (
+    MEMBER_GIL_FREE, MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_FIT_CHECKPOINT, MEMBER_I64,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans,
+    member_unsupported, MEMBER_OP_PARTIAL_FIT,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_partial import MEMBER_FIT_CHECKPOINT
 from sequence.mlp_progress import MLPProgress, MLP_PROGRESS_WORDS
 from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words, FIT_LOOP_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
@@ -207,17 +207,19 @@ from sequence.xseq_neural_run import (
 )
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP
-from core.member_abi import MEMBER_CODES_OF_PROBA  # lane w1132b: predict's codes are its probabilities' largest
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_STEP
+from core.abi.abi_residency import MEMBER_CODES_OF_PROBA  # lane w1132b: predict's codes are its probabilities' largest
 from model_selection.holdout_there import holdout_mask_there
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
 # w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): the schema's query MLP_QUERY_LOG_PROBA on PREDICT_PROBA
-from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS
+from core.abi.abi_core import MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS
 from core.member_history import fit_option, history_asked
 from model_selection.holdout_split import holdout_count, holdout_mask, holdout_order
 from std.math import inf
@@ -1604,6 +1606,7 @@ def _new(call: _CallP) raises:
 def _mlp_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS
         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): a route holding the
         # image's member store reads a fold's rows of the whole X and keeps a
         # pinned X in the caller's scope.

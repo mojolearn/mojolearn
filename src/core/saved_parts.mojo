@@ -33,7 +33,8 @@ text forms below: no member reads an address for it. The words come from a file:
 uses at MEMBER_IMPORT_DONE, in words. No state here. Cost: nothing on a step, a decode or a forward; once per part per save or
 load (one view, or one copy).
 """
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_families import (
     MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_LM_BYTE, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK,
     MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE,

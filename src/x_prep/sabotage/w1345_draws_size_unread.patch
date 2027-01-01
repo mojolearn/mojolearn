@@ -8,5 +8,5 @@ diff --git a/x_prep/stats_vectors_entry.mojo b/x_prep/stats_vectors_entry.mojo
 -        shape.append(Int(given[i]))
 +        shape.append(1)  # SABOTAGE w1345-draws-size-unread
      return shape^
-
-
+ 
+ 

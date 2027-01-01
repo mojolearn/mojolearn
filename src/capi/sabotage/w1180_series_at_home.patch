@@ -1,8 +1,11 @@
-diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10578,3 +10578,3 @@
-                     # (lane w1180) the same of Croston's and GARCH's; the family's other kinds do not say that their fit reads one
+@@ -10788,7 +10788,7 @@
+                              and entry[].record.index >= 0)
+                 if (said & MEMBER_READS_SERIES) != 0:
+                     # (lane w1132d) bit 32 alone: a forecaster's series. Its regressors, or an X its models refuse, are host words
 -                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)
-+                    _put(reads, 0)  # SABOTAGE w1180-series-at-home: neither is lent its series
-                     if not entry[].record.fit_no_x:
++                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT and family != MEMBER_FAMILY_FORECAST_X else 0)  # SABOTAGE w1180-series-at-home: neither Croston's fit nor GARCH's is lent its series
+                     return CAPI_OK
+                 if (said & MEMBER_READS_TIMES) != 0:
+                     # (lane w1180) Prophet's, whose X is its times: a vector (512) of float32, int32 or float64 numbers (16), at a

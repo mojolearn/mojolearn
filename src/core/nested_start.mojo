@@ -21,7 +21,8 @@ fitted or loaded.
 
 A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per call, never per row or tree."""
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MemberPlan, member_block_view, MEMBER_BLOCK_FAMILY, MEMBER_I64
+from core.abi.abi_core import MemberPlan, member_block_view, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_I64
 from core.nested_regressor import nested_regressor_copy
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
 from core.member_held_block import MEMBER_BLOCK_HELD

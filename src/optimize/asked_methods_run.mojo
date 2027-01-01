@@ -10,7 +10,7 @@ from std.memory import unsafe_memcpy
 
 from core.device_lent import device_view, publish_words
 from core.fn_f5_shared import f5_singles
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.result_store import ResultArray
 from optimize.asked_cells import AK_STATES, AM_BLOCK, AM_COUNT, AM_LEN, AM_START, AM_X0, AM_X0_STRIDE
 from optimize.asked_run import AskedObjective

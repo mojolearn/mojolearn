@@ -5,7 +5,7 @@ capi/split/unit_prepsel.mojo `_answer`): the split form of core/seam_door_family
 of a fit_transform and its cv capture at construction here (core/seam_ids_front.mojo layouts), each answered with the
 direct call the single form makes. Once per Prep fit_transform given a splitter or folds / per Prep construction."""
 from core.split_unit import split_int
-from core.member_abi import MemberCall
+from core.abi.abi_core import MemberCall
 from core.member_schema_state import MemberSchemaRecord
 from core.seam_front_words import PrepSplitsHeld
 from core.seam_ids_front import SEAM_PREP_TARGET_SPLITS, SEAM_PREP_TARGET_CV_CAPTURE

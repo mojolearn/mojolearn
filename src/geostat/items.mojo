@@ -1523,17 +1523,17 @@ comptime GEO_DEG = Float32(0.017453292519943295)
 
 
 @always_inline
-def centre_finish_item(lo: FP, hi: FP, chunks: Int, cxy: FP):
-    """PyKrige's anisotropy centre in two dimensions: the middle of the points' bounding box per axis (the chunks'
-    extremes of `bins_chunk_item` folded; exact in any order), cx = 0.5 (xmax + xmin), cy likewise."""
-    for f in range(2):
+def centre_finish_item(lo: FP, hi: FP, chunks: Int, d: Int, cxy: FP):
+    """PyKrige's anisotropy centre: the middle of the points' bounding box per axis (the chunks' extremes of
+    `bins_chunk_item` folded; exact in any order), cx = 0.5 (xmax + xmin), the other axes likewise."""
+    for f in range(d):
         var mn = lo.unsafe_load(f)
         var mx = hi.unsafe_load(f)
         for c in range(chunks):
-            if lo.unsafe_load(c * 2 + f) < mn:
-                mn = lo.unsafe_load(c * 2 + f)
-            if hi.unsafe_load(c * 2 + f) > mx:
-                mx = hi.unsafe_load(c * 2 + f)
+            if lo.unsafe_load(c * d + f) < mn:
+                mn = lo.unsafe_load(c * d + f)
+            if hi.unsafe_load(c * d + f) > mx:
+                mx = hi.unsafe_load(c * d + f)
         cxy.unsafe_store(f, gmul(Float32(0.5), gadd(mx, mn)))
 
 
@@ -1550,6 +1550,49 @@ def aniso_item(i: Int, pos: FP, cxy: FP, ca: Float32, sa: Float32, scaling: Floa
     var yr = gsub(gmul(ca, dy), gmul(sa, dx))
     pos.unsafe_store(i * 2, gadd(xr, cx))
     pos.unsafe_store(i * 2 + 1, gadd(gmul(scaling, yr), cy))
+
+
+#: the words of a three-dimensional anisotropy: the centre's three, then the matrix's nine by rows
+comptime ANISO3_WORDS = 12
+
+
+def aniso3_matrix(scaling_y: Float32, scaling_z: Float32, angle_x: Float32, angle_y: Float32, angle_z: Float32) -> List[Float32]:
+    """The words of a three-dimensional anisotropy, its centre still 0: the matrix diag(1, scaling_y, scaling_z) Rz Ry Rx, each
+    R the rotation by minus its angle (degrees) about its axis, x first, as `aniso_item` turns the plane about z. Made once per
+    estimator on the host, so every column reads the same nine words."""
+    var ax = gmul(angle_x, GEO_DEG)
+    var ay = gmul(angle_y, GEO_DEG)
+    var az = gmul(angle_z, GEO_DEG)
+    var cx = identical_cos(ax)
+    var sx = identical_sin(ax)
+    var cy = identical_cos(ay)
+    var sy = identical_sin(ay)
+    var cz = identical_cos(az)
+    var sz = identical_sin(az)
+    # Ry Rx: the rows (cy, sy sx, -sy cx), (0, cx, sx), (sy, -cy sx, cy cx)
+    var u1 = gmul(sy, sx)
+    var u2 = -gmul(sy, cx)
+    var words: List[Float32] = [
+        Float32(0.0), Float32(0.0), Float32(0.0),
+        gmul(cz, cy), gfma(cz, u1, gmul(sz, cx)), gfma(cz, u2, gmul(sz, sx)),
+        -gmul(scaling_y, gmul(sz, cy)), gmul(scaling_y, gsub(gmul(cz, cx), gmul(sz, u1))),
+        gmul(scaling_y, gsub(gmul(cz, sx), gmul(sz, u2))),
+        gmul(scaling_z, sy), -gmul(scaling_z, gmul(cy, sx)), gmul(scaling_z, gmul(cy, cx)),
+    ]
+    return words^
+
+
+@always_inline
+def aniso3_item(i: Int, pos: FP, words: FP):
+    """PyKrige's anisotropy adjustment of point i in three dimensions: the matrix of `words` (`aniso3_matrix`) times the point
+    less the centre, plus the centre."""
+    var dx = gsub(pos.unsafe_load(i * 3), words.unsafe_load(0))
+    var dy = gsub(pos.unsafe_load(i * 3 + 1), words.unsafe_load(1))
+    var dz = gsub(pos.unsafe_load(i * 3 + 2), words.unsafe_load(2))
+    for f in range(3):
+        var row = 3 + 3 * f
+        var turned = gfma(words.unsafe_load(row + 2), dz, gfma(words.unsafe_load(row + 1), dy, gmul(words.unsafe_load(row), dx)))
+        pos.unsafe_store(i * 3 + f, gadd(turned, words.unsafe_load(f)))
 
 
 @always_inline

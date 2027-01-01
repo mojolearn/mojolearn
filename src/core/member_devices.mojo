@@ -56,7 +56,7 @@ CARE: per call of a state WITHOUT devices: one length compare (`len(record.devic
 state with devices: one late-slot read (a lock and a scan of a few entries), one entry call, the drivers' own costs.
 Resolution: once per mint and per set_params (a scan of the class's params and of its named values, and of its nested
 estimators' for a meta-estimator). No state of its own: a CPU and a GPU library may both compile this file."""
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_OP_FIT
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_OP_FIT
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INT_LIST,

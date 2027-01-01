@@ -23,7 +23,8 @@ from sequence.mlp_progress import MLPProgress
 from sequence.xseq_steps import (  # moved there unchanged (lane split-build round 2)
     XseqRunF32P, xseq_run_shape_text, xseq_run_size, xseq_run_as_f32_check, xseq_run_class_counts,
 )
-from core.member_abi import MemberMatrix, MEMBER_I32
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_I32
 from core.member_sequence_steps import sequence_step_labels, sequence_step_codes
 from sequence.xseq_neural_run import (
     XseqRnnFitRequest, XseqRnnPredictRequest, XseqMlpFitRequest, XseqMlpPredictRequest,

@@ -64,7 +64,7 @@ def iforest_host_native_run(r: IFRunRequest) raises -> Int:
             r.train, r.n_train, r.n_features, r.n_estimators, r.max_samples_mode,
             r.max_samples_int, r.max_samples_frac, r.max_depth, r.max_features_mode,
             r.max_features_int, r.max_features_frac, r.bootstrap, r.random_state,
-            r.contamination_auto, r.contamination, r.tree_start,
+            r.contamination_auto, r.contamination, r.tree_start, r.drawn,
         )
         var held = if_host_resident_take(r.token, key)
         var new_token = 0
@@ -90,7 +90,7 @@ def iforest_host_native_run(r: IFRunRequest) raises -> Int:
         r.train, r.query, r.n_train, r.n_features, r.n_query, r.n_estimators,
         r.max_samples_mode, r.max_samples_int, r.max_samples_frac, r.max_depth,
         r.max_features_mode, r.max_features_int, r.max_features_frac, r.bootstrap,
-        r.random_state, r.contamination_auto, r.contamination, want, r.tree_start,
+        r.random_state, r.contamination_auto, r.contamination, want, r.tree_start, r.drawn,
     )
     iforest_host_outputs_run(run, want, out_i32_address, out_f32_address, r.n_query, r.n_features, ip)
     fit_loop_put(r.loop, run.fit_loop)
@@ -111,7 +111,7 @@ def iforest_host_native_export(request: IFExportRequest) raises -> Int:
         r.train, r.n_train, r.n_features, r.n_estimators, r.max_samples_mode,
         r.max_samples_int, r.max_samples_frac, r.max_depth, r.max_features_mode,
         r.max_features_int, r.max_features_frac, r.bootstrap, r.random_state,
-        r.contamination_auto, r.contamination, r.tree_start,
+        r.contamination_auto, r.contamination, r.tree_start, r.drawn,
     )
     var write = request.forest.offsets != 0
     var dst = _forest_words(request.forest)

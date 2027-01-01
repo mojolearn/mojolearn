@@ -62,10 +62,10 @@ from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.result_store import ResultArray, result_mint
-from core.member_abi import MEMBER_F32, MEMBER_C64
-from core.member_abi import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U32, MEMBER_U64, MEMBER_C128  # lane w649: shift
+from core.member_dtypes import MEMBER_F32, MEMBER_C64
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U32, MEMBER_U64, MEMBER_C128  # lane w649: shift
 # audit w649a: fftshift / ifftshift of the one- and two-byte dtypes, moved as their bits over the host's cores
-from core.member_abi import MEMBER_BOOL, MEMBER_I8, MEMBER_U8, MEMBER_I16, MEMBER_U16, MEMBER_F16
+from core.member_dtypes import MEMBER_BOOL, MEMBER_I8, MEMBER_U8, MEMBER_I16, MEMBER_U16, MEMBER_F16
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from std.sys.info import num_logical_cores  # audit w649a: SciPy's workers bound (os.cpu_count())

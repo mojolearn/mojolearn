@@ -33,7 +33,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.lent_text import lent_text as _text_at, text_before as _name_before
 from core.native_string import unsafe_string_from_utf8_cstr
-from core.member_abi import MEMBER_I64, member_dtype_bytes
+from core.member_dtypes import MEMBER_I64, member_dtype_bytes
 from core.member_dtypes import member_dtype_npy
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_schema_cache import schema_estimator_ref

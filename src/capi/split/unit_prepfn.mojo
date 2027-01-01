@@ -84,6 +84,7 @@ from x_prep.rule_rows_utils import rule_rows_utils
 # the experiment-define refusals of this unit's families (the front root asserts all): the metrics function unit's
 from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
 from core.experiment_guards_base import BASE_GUARDS_OK
+from core.experiment_guards_prep import PREP_GUARDS_OK
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 
 
@@ -92,6 +93,7 @@ def mjunit_prepfn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
+    comptime assert PREP_GUARDS_OK, "invalid integrated experiment configuration (prep guards)"
     comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         _answer(operation, aa, na, pp, np, result)

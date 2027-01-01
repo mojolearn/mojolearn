@@ -23,7 +23,7 @@ one_cycle_lr(optimizer, max_lr, total_steps = NULL, epochs = NULL, steps_per_epo
 \item{div_factor}{Initial rate = max_lr / div_factor; nonzero (default 25.0).}
 \item{final_div_factor}{Final rate = initial / final_div_factor; nonzero (default 10000.0).}
 \item{three_phase}{Use PyTorch's three-phase cycle: up to max_lr, back down to the initial rate, then down to the final rate (default FALSE).}
-\item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
+\item{last_epoch}{The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (default -1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

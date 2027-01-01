@@ -21,7 +21,7 @@ from core.archive_member_common import (
     ArchiveLoad, archive_schema_has, archive_value_text,
     ARCHIVE_DEVICE_DEFAULT, ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU,
 )
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, member_call, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_IMPORT_DONE,
 )
 from core.member_host_make import (

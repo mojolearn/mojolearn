@@ -1571,6 +1571,29 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch"
     comptime assert not is_defined["MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF"](), "removed 2026-12-30 (lane/w1134): MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch"
     # ---- end lane w1134
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Lane expdel-06-base-cluster-kernel (2026-11-15): owed deletions of docs/plans/EXPERIMENT_DELETIONS_2026-11-15.md (docs/TOMBSTONES.md).
+    # Restore: git apply experiments/removed/MOJOLEARN_AF_FAST_RESIDENT_OFF.patch
+    comptime assert not is_defined["MOJOLEARN_AF_FAST_RESIDENT_OFF"](), "removed 2026-11-15 (lane/expdel-06-base-cluster-kernel): AF_FAST_RESIDENT_OFF (FAST+Apple rollback to Adafactor's per-call entry) is gone; the resident second moment is the FAST+Apple path (adafactor 392.8 -> 205.2 ms, digest identical, rab10-afresident); IDENTICAL keeps MOJOLEARN_IDN_AF_RESIDENT_OFF; restore: experiments/removed/MOJOLEARN_AF_FAST_RESIDENT_OFF.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_LM_RESIDENT_GENERATE.patch
+    comptime assert not is_defined["MOJOLEARN_IDN_LM_RESIDENT_GENERATE"](), "removed 2026-11-15 (lane/expdel2-02-base): IDN_LM_RESIDENT_GENERATE (opt-in arm, never measured) is gone; the default is kept; code at 29fe2d5748; restore: experiments/removed/MOJOLEARN_IDN_LM_RESIDENT_GENERATE.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # MOJOLEARN_MAMBA3_FORWARD_ZERO_FILL: refusal removed 2026-11-15 (restored; owed B arm, see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply experiments/removed/MOJOLEARN_MLP_SESSIONS_PACKED.patch
+    comptime assert not is_defined["MOJOLEARN_MLP_SESSIONS_PACKED"](), "removed 2026-11-15 (lane/expdel2-02-base): MLP_SESSIONS_PACKED (opt-in arm, never measured) is gone; the default is kept; code at 1c0608ab17; restore: experiments/removed/MOJOLEARN_MLP_SESSIONS_PACKED.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # MOJOLEARN_MSEL_UNITS_GPU_PARALLEL: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply experiments/removed/MOJOLEARN_NEURAL_TABLE_ROUTE_OFF.patch
+    comptime assert not is_defined["MOJOLEARN_NEURAL_TABLE_ROUTE_OFF"](), "removed 2026-11-15 (lane/expdel2-02-base): NEURAL_TABLE_ROUTE_OFF (old path, never measured) is gone; the default is kept; code at 0ace134aa9; restore: experiments/removed/MOJOLEARN_NEURAL_TABLE_ROUTE_OFF.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Restore: git apply experiments/removed/MOJOLEARN_SEQ_MOE_DEVICE_IO_OFF.patch
+    comptime assert not is_defined["MOJOLEARN_SEQ_MOE_DEVICE_IO_OFF"](), "removed 2026-11-15 (lane/expdel2-02-base): SEQ_MOE_DEVICE_IO_OFF (old path, never measured) is gone; the default is kept; code at 193542c352; restore: experiments/removed/MOJOLEARN_SEQ_MOE_DEVICE_IO_OFF.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # ---- end lane fx-verdicts7
+    # ---- lane ab-prep-transformer (2026-11-23)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL.ab-prep.patch
+    comptime assert not is_defined["MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL"](), "removed 2026-11-23 (lane/ab-prep-transformer, removed without measurement: plumbing, rule 2026-11-22; the zero-filled array.array logits store held the same download bytes as the unfilled store); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL.ab-prep.patch"
     return True
 
 

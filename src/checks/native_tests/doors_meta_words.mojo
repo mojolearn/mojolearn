@@ -42,7 +42,8 @@ from core.outlier_label_decode import (
 from core.member_notices import MEMBER_NOTICE_RADIUS_OUTLIER
 from core.member_notice_text import member_notice_texts
 from core.member_labels import MemberLabels
-from core.member_abi import MEMBER_I64, MemberMatrix
+from core.member_dtypes import MEMBER_I64
+from core.abi.abi_core import MemberMatrix
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT,

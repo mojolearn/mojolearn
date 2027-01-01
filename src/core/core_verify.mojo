@@ -141,7 +141,7 @@ from core.verify_lane_decode import verify_lane_decode
 from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
 from core.package_version_read import schema_hash, SCHEMA_HASH_UNKNOWN  # the word read at run time (`verify_ready`)
 from core.member_route_rule import MEMBER_ROUTE_MODE
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.result_store import ResultArray, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
 

@@ -26,7 +26,7 @@ from core.cast_in import f64_to_f32_bits
 from core.d64_words import dsub, dw
 from core.device_lent import LentAnswers, device_view, lent_words, publish_words
 from core.hostptr import f32_ptr
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray
 from optimize.device import OPT_TPB, _download, _gid, _grid, _opt_ctx, _up_i32

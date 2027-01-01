@@ -11,7 +11,7 @@ The fault arms: core/sabotage/misc_b_digest_rank.patch (rank 1 hashed as (n, 1))
 core/sabotage/misc_b_verdict_shape.patch (the shape left out of a side's digest) each fail one test here.
 """
 from std.testing import TestSuite
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.runtime_fn_entry import (
     runtime_digest_array, runtime_set_numeric_mode, runtime_check_verdict_of, RuntimeSide,
 )

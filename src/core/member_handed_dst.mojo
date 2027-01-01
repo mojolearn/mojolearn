@@ -29,15 +29,19 @@ as float64 rounds each once to float32, to nearest even, or, given a slot of flo
 its OUTPUTS says so), writes them there unrounded. No other numerics.
 
 `MemberMadeSlot`: the slot a fit makes for its own training output, fills and answers (MEMBER_FIT_OUTPUT_SLOT)."""
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_DEVICE_DST_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_OP_FIT,
-    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_CSR, MEMBER_FAMILY_QUERY, MEMBER_I32,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_HANDOFF, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_FAMILY_QUERY,
 )
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_sparse import MEMBER_X_CSR
 from core.member_convert import member_convert
-from core.member_device_io import (
-    MemberHandoff, member_device_dst_bit, member_handoff_adopt, member_handoff_free, member_handoff_new,
-    member_handoff_write_view, member_slot_asked, member_x_word,
+from core.io.io_core import (
+    MemberHandoff, member_device_dst_bit, member_handoff_free, member_handoff_new, member_handoff_write_view,
+    member_x_word,
 )
+from core.io.io_fit_output import member_handoff_adopt, member_slot_asked
 
 
 @always_inline

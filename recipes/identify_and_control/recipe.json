@@ -1,0 +1,8 @@
+{
+  "title": "Identify a system from a record of its states and controls, and control it with the identified model",
+  "keywords": ["system identification", "model predictive control", "MPC", "sindy", "sparse regression", "controls", "closed loop", "pysindy"],
+  "operations": ["sindy.SINDy", "sindy.STLSQ", "sindy.PolynomialLibrary", "control.LinearMPC"],
+  "device": "any",
+  "expects": "the system's matrices within 1e-3, and the cart brought from 2 to within 0.05 of 0 without passing the force's limit",
+  "languages": ["python"]
+}

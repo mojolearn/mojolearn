@@ -387,6 +387,127 @@ def test_the_derivative_of_each_argument():
     assert C.gradient_rows(rows[:1], [], "order") == [{"argument": "x", "derivative": False, "reason": "order"}]
 
 
+# ---- the two tables of what a schema row does not hold, each line held to the code that decides it
+
+def schema_functions():
+    """{a function's path: (the names of its arguments, those of its answers)} of the library's own schema files."""
+    def names(rows):
+        return {r if isinstance(r, str) else r.get("name") or r.get("like") for r in rows or []}
+    out = {}
+    for file in (ROOT / "src/core/schema/functions").glob("*.json"):
+        doc = C.function_schema_file.expand(json.loads(file.read_text()), [])
+        for f in doc.get("functions") or []:
+            out["%s.%s" % (doc.get("module"), f["name"])] = (names(f.get("arrays")) | names(f.get("params")), names(f.get("outputs")))
+    return out
+
+
+def test_a_stated_fact_names_an_argument_and_the_words_of_its_code():
+    functions, sources, wrong = schema_functions(), {}, []
+    lines = C.read_call_facts(ROOT / C.CALL_TABLE)
+    assert lines and len({line[:3] for line in lines}) == len(lines)
+    for where, name, fact, value, file, words in lines:
+        fits = [path for path in functions if C.fnmatch.fnmatchcase(path, where)] if "*" in where else [where]
+        answer = name.startswith("->")
+        if not any(name.removeprefix("->") in functions.get(path, ((), ()))[answer] for path in fits):
+            wrong.append("%s has no %s" % (where, name))
+        if fact == "shape_of" and not any(value in functions.get(path, ((), ()))[0] for path in fits):
+            wrong.append("%s has no argument %s" % (where, value))
+        if file not in sources:
+            source = ROOT / "src" / file
+            sources[file] = source.read_text() if source.is_file() else ""
+        if words not in sources[file]:
+            wrong.append("%s %s %s: src/%s does not say %s" % (where, name, fact, file, words))
+    assert wrong == []
+
+
+def test_a_fact_of_a_path_goes_before_one_of_a_pattern(tmp_path):
+    table = tmp_path / "facts.tsv"
+    table.write_text("# a comment\nm.*\teps\tminimum\t0\tf\tw\nm.*\teps\tmaximum\t0.5\tf\tw\nm.*\t->x\tshape\t[n]\tf\tw\n"
+                     "m.a\teps\tminimum\t2\tf\tw\nm.a\t->x\trule\tmatmul\tf\tw\n")
+    lines = C.read_call_facts(table)
+    assert C.call_facts_of(lines, "m.a") == {"eps": {"minimum": 2, "maximum": 0.5}, "->x": {"rule": "matmul"}}
+    assert C.call_facts_of(lines, "m.b") == {"eps": {"minimum": 0, "maximum": 0.5}, "->x": {"shape": "[n]"}}
+    assert C.call_facts_of(lines, "k.a") == {}
+    for bad in ("m.a\t->x\tminimum\t2\tf\tw", "m.a\tx\trule\tmatmul\tf\tw", "m.a\t->x\trule\tproduct\tf\tw", "m.a\tx\tshape\tn by n\tf\tw",
+                "m.a\tx\tlength\t3\tf\tw", "m.a\tx\tshape\t[n]\tf"):
+        table.write_text(bad + "\n")
+        with pytest.raises(C.CatalogError, match="facts.tsv:1: "):
+            C.read_call_facts(table)
+
+
+def test_the_axes_of_a_stack_are_counted_from_its_end():
+    a, b = ({"name": n, "kind": "array", "shape": s} for n, s in (("a", "[...,n,n]"), ("b", "[n] or [...,n,k]")))
+    assert C.dimensions_of([a, b]) == {"n": ["a.-2", "a.-1", "b.-2"]}
+    # a number, a formula and a number of the call are no symbols: nothing is bound by them
+    rows = [{"name": "box", "kind": "array", "shape": "[2,d]"}, {"name": "m", "kind": "array", "shape": "[2,n + 3,d]"},
+            {"name": "u", "kind": "array", "shape": "[=horizon,n + 3]"}, {"name": "v", "kind": "array", "shape": "[=horizon]"}]
+    assert C.dimensions_of(rows) == {"d": ["box.1", "m.2"]}
+    assert C.rank_of("[...,n,n]") == "any"
+
+
+def test_a_tensor_of_a_session_is_called_one():
+    assert C.value_row({"name": "x", "value": "int", "reading": "tensor", "required": True})["kind"] == "tensor"
+    assert C.value_row({"name": "xs", "value": "list", "reading": "tensor", "required": True})["kind"] == "tensors"
+    assert C.value_row({"name": "w", "value": "int|None", "reading": "tensor", "default": None})["kind"] == "tensor|None"
+    assert C.value_row({"name": "k", "value": "int", "required": True})["kind"] == "int"
+
+
+#: an operation of a session's that a captured program calls otherwise (src/autograd/program_tools.mojo `program_op_name`)
+RECORDED_AS = {"sub": "subtract", "mul": "multiply", "div": "divide", "eq": "compare", "not_equal": "compare", "greater": "compare",
+               "greater_equal": "compare", "less": "compare", "less_equal": "compare", "logical_and": "logical", "logical_or": "logical",
+               "logical_not": "logical", "neg": "scale", "square": "multiply", "rsqrt": "reciprocal", "outer": "multiply",
+               "hardsigmoid": "hard_sigmoid", "hardswish": "hard_swish", "clamp": "clip", "unsqueeze": "reshape", "squeeze": "reshape",
+               "cat": "concat", "stack": "concat", "min": "max", "any": "any_all", "all": "any_all", "mse_loss": "mse", "l1_loss": "mae",
+               "huber_loss": "huber"}
+
+
+def test_the_sessions_operations_are_methods_by_their_numbers():
+    table = C.read_session_operations(ROOT / C.SESSION_TABLE)
+    session = next(e for e in json.loads((ROOT / "src/core/schema/nn_session.json").read_text())["estimators"] if e["name"] == C.SESSION)
+    methods = {m["name"]: [p for p in m.get("params") or [] if isinstance(p, dict)] for m in session["methods"]}
+    named = rule_readers.constant("autograd.program_tools", "program_op_name")
+    for method, (codes, arrays, _) in table.items():
+        tensors = {p["name"]: p for p in methods[method] if p.get("type") == "tensor"}
+        assert {name for name, *_ in arrays} <= set(tensors), method
+        assert {name for name, p in tensors.items() if p.get("required")} <= {name for name, *_ in arrays}, method
+        assert {named(code).removesuffix("_nd") for code in codes} == {RECORDED_AS.get(method, method)}, method
+
+
+def test_each_rule_of_an_answer_is_one_the_core_knows():
+    text = (ROOT / "src/catalog/answer_shapes.mojo").read_text()
+    assert [rule for rule in C.RULES if 'rule == "%s"' % rule not in text] == []
+    used = {answer["rule"] for _, _, answer in C.read_session_operations(ROOT / C.SESSION_TABLE).values() if "rule" in answer}
+    assert used == set(C.RULES)  # (none is idle)
+
+
+def test_what_a_backward_does_with_a_sessions_operands():
+    table = C.read_session_operations(ROOT / C.SESSION_TABLE)
+    said = C.session_gradients({m: table[m] for m in ("matmul", "argmax", "detach", "mse_loss")})
+    assert said["matmul.input"] == said["matmul.other"] == {"derivative": True, "order": 2}
+    # a step has no slope, and detach is asked to end it: a backward passes neither, and refuses neither
+    assert said["argmax.input"] == said["detach.input"] == {"derivative": False, "reason": C.STOPS}
+    assert said["mse_loss.input"]["derivative"] is True
+    assert said["mse_loss.weight"] == {"derivative": False, "reason": C.UNSERVED}
+
+
+def test_an_objects_methods_are_found_by_the_paths_a_session_calls(kinds):
+    files, _ = made(kinds)
+    index, e = {r[0]: r[8].split(" ") for r in rows(files, "index.tsv")}, entries(files)
+    curve = e["m.Curve"]
+    # (a session makes a curve by m.fit, which answers what the object holds)
+    assert curve["composable"] == "node" and curve["session"]["operation"] == "m.fit"
+    assert [r["name"] for r in curve["session"]["returns"]] == ["c", "rows", "k"]
+    call, slope = curve["methods"]
+    assert (call["session"], slope["session"]) == ("m.at", "m.slope")
+    # its x is the function's t; the arrays c and rows are the object's
+    assert [(p["name"], p.get("argument")) for p in call["parameters"]][0] == ("x", "t")
+    assert [r["name"] for r in call["holds"]] == [r["name"] for r in slope["holds"]] == ["c", "rows"]
+    # no path a Session calls is a dead end: each is an operation, or leads to its object
+    paths = [m["session"] for x in e.values() for m in x.get("methods", ()) if "session" in m]
+    paths += [x["session"]["operation"] for x in e.values() if "session" in x]
+    assert paths and [p for p in paths if p not in index and not any(p in words for words in index.values())] == []
+
+
 # ---- the solvers' tables
 
 def solver_tables():
@@ -404,6 +525,10 @@ def test_the_solvers_tables_name_what_there_is():
                              for w in C.gen_member_schema.choices(p) or ()}
         paths |= {"%s.%s" % (doc.get("module"), o["name"]) for o in doc.get("objects") or [] if isinstance(o, dict) and "name" in o}
     assert C.solver_problems(tables, paths, methods) == []
+    # a size is stated where arithmetic gives it: one variable; an n by n matrix, whose numbers pass 2^31 - 1 above 46340; a grid of 20^n
+    # points; the 2^n corners of a box; 15 n members of n numbers, 2^30 in all. What a method is good at is said by its properties
+    assert 46340 ** 2 <= 2 ** 31 - 1 < 46341 ** 2 and 15 * 8460 ** 2 <= 2 ** 30 < 15 * 8461 ** 2 and 20 ** 7 <= 2 ** 31 - 1 < 20 ** 8
+    assert {row[5] for row in tables["solver_methods.tsv"][1:]} <= {"-", "1", "7", "30", "8460", "46340"}
 
 
 def test_what_is_wrong_in_the_solvers_tables_is_said():
@@ -422,22 +547,26 @@ def test_what_is_wrong_in_the_solvers_tables_is_said():
 
 # ---- the small catalog the verify tests of the unit `catalog` read is one this generator would write
 
-VERIFY_TESTS = json.loads((ROOT / "src/core/schema/verify_lanes.d/catalog_w1211.json").read_text())["lanes"]
+VERIFY_TESTS = [test for name in ("w1211", "w1353", "w1378")
+                for test in json.loads((ROOT / ("src/core/schema/verify_lanes.d/catalog_%s.json" % name)).read_text())["lanes"]]
 
 
-@pytest.mark.parametrize("test", VERIFY_TESTS, ids=lambda t: t["lane"].rsplit(".", 1)[-1])
+@pytest.mark.parametrize("test", VERIFY_TESTS, ids=lambda t: t["lane"].split(".", 1)[-1])
 def test_the_verify_tests_small_catalogs_are_in_the_generators_form(test):
     files = {f["name"]: f["text"] for f in test["verify"]["files"]}
     if files["index.tsv"] == "not read\n":  # (a question that reads another file alone)
         return
     index = [line.split("\t") for line in files["index.tsv"].split("\n")[:-1]]
     assert files["index.tsv"] == "".join(C.tsv(*r) for r in sorted(index, key=lambda r: r[0].encode()))
-    # the facets' lines: the first of the generator's own table
+    # the facets' lines: lines of the generator's own table, in its order (their meanings may be cut short)
     said = files["facets.tsv"]
-    assert "".join(C.tsv(bit, name, meaning) for bit, name, meaning, _ in C.FACETS).startswith(said) and said.endswith("\n")
+    lines = [line.split("\t") for line in said.split("\n")[:-1]]
+    assert said.endswith("\n") and all(len(line) == 3 and line[2] for line in lines)
+    named = [line[:2] for line in lines]
+    assert named == [[str(bit), name] for bit, name, *_ in C.FACETS if [str(bit), name] in named]
     for path, kind, domain, facets, shard, offset, length, summary, words in index:
         assert kind in ("function", "estimator") and domain == path.split(".")[0] and shard == domain + ".jsonl"
-        assert int(facets) < 1 << said.count("\n") and summary == C.cut(C.sentence(summary))
+        assert int(facets) & ~sum(1 << int(bit) for bit, _ in named) == 0 and summary == C.cut(C.sentence(summary))
         assert words.split(" ")[:len(C.path_words(path))] == C.path_words(path), (path, words)
         if "shards/" + shard in files:
             line = files["shards/" + shard].encode()[int(offset):int(offset) + int(length)]

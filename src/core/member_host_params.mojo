@@ -52,16 +52,20 @@ A C-library and Mojo-API module: it imports core/meta_admit_named.mojo, which th
 Python package's door modules do not reach the META admission through it). Cost: once per construction, set_params,
 get_param or class read; nothing here runs on a fit or a call. Serial by nature (one state per call).
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE, MEMBER_SERIES_MAJOR,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE,
 )
-from core.member_abi import MEMBER_IMPORT_SET, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I64  # THE SETTABLE ATTRIBUTE
+from core.abi.abi_series import MEMBER_SERIES_MAJOR
+# THE SETTABLE ATTRIBUTE
+from core.abi.abi_archive import MEMBER_IMPORT_SET
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS
+from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE  # lane w800: a schedule's place
 from core.member_walk import walk_row_f64, walk_take_f64
 from core.saved_parts import MEMBER_BLOCK_SAVED
 from std.memory import bitcast
-from core.member_abi import MEMBER_OP_FIT  # lane wiring-rows (G20 edge): a FIT method's pending query is its fit_output
+from core.abi.abi_core import MEMBER_OP_FIT  # lane wiring-rows (G20 edge): a FIT method's pending query is its fit_output
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_STAGE_CONSTRUCT,
 )
@@ -73,7 +77,8 @@ from core.member_families import (
     MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_TEXT_FEATURES, MEMBER_FAMILY_HIERARCHY,
     MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS,
 )
-from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_I32
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_I32
 from core.member_schema_types import SCHEMA_PACK_FIT_OPTION
 # audit w735a: the entry a Birch groups its subclusters through, published here (`_named_state`)
 from core.member_late_entry import member_late_publish

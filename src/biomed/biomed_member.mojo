@@ -47,19 +47,20 @@ any image that compiles this file share it. SERIAL BY NATURE here: the store's b
 the fits are the kinds' own parallel work.
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE,
-    MEMBER_IGNORES_Y, MEMBER_CAN_COEF,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y, MEMBER_CAN_COEF,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS,
-    MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+)
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_residency import (
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_X_TRANSFORM,
     MEMBER_DEVICE_DST_TRANSFORM,
 )
-from core.member_device_io import MemberHanded, member_handoff_route, member_word_view, member_x_word
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_route, member_word_view, member_x_word
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import MemberLeft
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

@@ -1,0 +1,13 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -146,3 +146,3 @@
+     g.kernel = q[unsafe_offset=I_KERNEL]
+-    g.prior = q[unsafe_offset=I_PRIOR] != 0
++    g.prior = True  # SABOTAGE w1379-bayesopt-held
+     g.standardize = q[unsafe_offset=I_STANDARDIZE] != 0
+@@ -169,3 +169,3 @@
+             g.held.append(given[j if count == d else 0])
+-        g.held.append(f[unsafe_offset=F_SCALE] if q[unsafe_offset=I_SCALE_GIVEN] != 0 else 1.0)
++        g.held.append(1.0)
+         g.held.append(f[unsafe_offset=F_NOISE] if q[unsafe_offset=I_NOISE_GIVEN] != 0 else 1.0e-4)
