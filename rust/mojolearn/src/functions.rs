@@ -4328,6 +4328,40 @@ pub mod catalog {
     }
     static F_PORTABILITY: FunctionCell = FunctionCell::new(c"catalog.portability");
 
+    /// Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype}} (a dtype left out is 'F32'); steps, a list of {name, operation, arrays, values, settings}, where operation is a path of the catalog or 'Class.method', arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
+    ///
+    /// Its outputs: `text` (data). Optional arguments through [`Validate`].
+    ///
+    /// - `text`: The report, a JSON object.
+    pub fn validate<'a>(composition: &str) -> Validate<'a> { call_of!(Validate, value(c"composition", Value::Text(composition.to_owned()))) }
+    call_builder! { validate => Validate<'a>, F_VALIDATE [call] [call_in Session function];
+        /// The device every step has to run on: 'gpu' or 'cpu'. None asks for neither (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names (default `None`).
+        directory: Option<&str> = value(c"directory", match directory { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_VALIDATE: FunctionCell = FunctionCell::new(c"catalog.validate");
+
+    /// Which of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not. properties names what is true of the problem, commas between. Limits on the variables: bounds, linear_constraints, nonlinear_constraints, integer, manifold. What the objective is: least_squares, linear_residuals, curve, errors_in_x, linear, quadratic, convex. What evaluating it is like: no_gradient, noisy, costly, outside (the value comes from outside the library), many_minima, many_problems, robust. Leave out what does not hold: a saved program has exact first and second derivatives, so an empty text is a smooth function without limits, and Program.validate(wrt=['input0']) says whether a program of yours has a gradient. Returns a text: a line for each method, its path and its word for method=, then what it is good for; and behind them the methods left out, each with its reason. With as_json, the JSON object {problem: {properties, dimension}, total, solvers: [{path, method, best_for, why}], excluded: [{path, method, reasons}]}. A property that is none is refused with those there are. Example: catalog.solvers('costly,noisy,bounds', dimension=3) begins with bayesopt.bayes_opt.
+    ///
+    /// Its outputs: `text` (data). Optional arguments through [`Solvers`].
+    ///
+    /// - `text`: The methods that fit, and why the others do not.
+    pub fn solvers<'a>() -> Solvers<'a> { call_of!(Solvers) }
+    call_builder! { solvers => Solvers<'a>, F_SOLVERS [call] [call_in Session function];
+        /// What is true of the problem, commas between: 'bounds,least_squares'. None is a smooth function without limits (default `None`).
+        properties: Option<&str> = value(c"properties", match properties { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// How many variables there are; a method meant for fewer is left out. None leaves it open (default `None`).
+        dimension: Option<i64> = value(c"dimension", match dimension { Some(v) => Value::Int(v), None => Value::None });
+        /// The most methods to answer (default `20`).
+        limit: i64 = value(c"limit", Value::Int(limit));
+        /// Answer JSON for a program to read (default `False`).
+        as_json: bool = value(c"as_json", Value::Bool(as_json));
+        /// The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names (default `None`).
+        directory: Option<&str> = value(c"directory", match directory { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVERS: FunctionCell = FunctionCell::new(c"catalog.solvers");
+
 }
 
 /// The public module `causal`.

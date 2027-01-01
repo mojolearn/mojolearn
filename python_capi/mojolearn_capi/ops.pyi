@@ -83,7 +83,7 @@ class Program(_Estimator):
         """The pullback of this program as a program (reverse-mode differentiation, as jax.vjp): its inputs are this program's inputs followed by one cotangent of the output's shape, and it answers this program's output and, for each input of `argnums`, the cotangent pulled back to that input (the gradient of sum(output * cotangent)), in the input's shape."""
     def validate(self, *, device: str | None = ..., mode: str | None = ..., training: bool = ..., wrt: Sequence[str] | None = ...) -> JsonValue:
         """What a run of the program, or a gradient through it, would meet, answered without running anything: whether every operation can run on `device`, which gradients asked for have a derivative rule all the way and which operation ends the others, which operations bring data back to the host or run there, which operations each optimization pass would rewrite, and whether the answer has the same bits on every device."""
-    def inspect(self, *, optimize: bool = ...) -> JsonValue:
+    def inspect(self, *, optimize: bool = ..., explain: bool = ...) -> JsonValue:
         """A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document."""
     def profile(self, *arrays: ArrayLike, dynamic_shapes: bool = ..., optimize: bool = ...) -> dict[str, Any]:
         """Run the program as `run` does and return its outputs together with a profile of the run: the time and work of each operation and the executor's counters."""

@@ -12,6 +12,8 @@ __all__ = [
     'installed',
     'portability',
     'search',
+    'solvers',
+    'validate',
 ]
 
 def describe(path: str, *, language: str | None = ..., as_json: bool = ..., directory: str | PathLike[str] | None = ...) -> str:
@@ -28,3 +30,9 @@ def portability(*, what: str | None = ..., from_language: str | None = ..., to_l
 
 def search(query: str, *, domain: str | None = ..., device: Literal["gpu", "cpu"] | None = ..., mode: Literal["identical", "fast"] | None = ..., differentiable: bool | None = ..., composable: bool | None = ..., kind: Literal["function", "estimator"] | None = ..., facets: str | None = ..., limit: Int = ..., as_json: bool = ..., directory: str | PathLike[str] | None = ...) -> str:
     """Find the library's operations by words."""
+
+def solvers(properties: str | None = ..., *, dimension: Int | None = ..., limit: Int = ..., as_json: bool = ..., directory: str | PathLike[str] | None = ...) -> str:
+    """Which of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not."""
+
+def validate(composition: str, *, device: Literal["gpu", "cpu"] | None = ..., directory: str | PathLike[str] | None = ...) -> str:
+    """Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right."""

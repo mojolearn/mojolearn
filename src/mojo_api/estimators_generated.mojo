@@ -314,7 +314,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 629559125075162616
+comptime MOJO_API_SCHEMA_HASH = 101719239262812432
 
 
 trait MojolearnModel:
@@ -22783,7 +22783,7 @@ struct LogisticRegression(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, penalty: Optional[String] = "deprecated", *, C: Float64 = 1.0, l1_ratio: Optional[Float64] = 0.0, dual: Bool = False, tol: Float64 = 0.0001, fit_intercept: Bool = True, intercept_scaling: Float64 = 1.0, class_weight: Optional[String] = None, random_state: Seed = None, solver: String = "lbfgs", max_iter: Int = 100, verbose: Int = 0, warm_start: Bool = False, n_jobs: Optional[Int] = None, linesearch_max_iter: Int = 50, store_history: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+    def __init__(out self, penalty: Optional[String] = "deprecated", *, C: Float64 = 1.0, l1_ratio: Optional[Float64] = 0.0, dual: Bool = False, tol: Float64 = 0.0001, fit_intercept: Bool = True, intercept_scaling: Float64 = 1.0, class_weight: Optional[String] = None, random_state: Seed = None, solver: Optional[String] = "lbfgs", max_iter: Int = 100, verbose: Int = 0, warm_start: Bool = False, n_jobs: Optional[Int] = None, linesearch_max_iter: Int = 50, store_history: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
         """Logistic regression classifier, solved by a quasi-Newton method (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -22797,7 +22797,7 @@ struct LogisticRegression(MojolearnModelFile, Movable):
         put(keys, values, "class_weight", named_opt_text(class_weight))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
-        put(keys, values, "solver", named_text(solver))
+        put(keys, values, "solver", named_opt_text(solver))
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "verbose", named_int(verbose))
         put(keys, values, "warm_start", named_bool(warm_start))
@@ -46062,7 +46062,7 @@ struct Program(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2023, keys, values, arrays_, flags_, words_)
 
-    def inspect(mut self, *, optimize: Optional[Bool] = None) raises -> NamedOutputs:
+    def inspect(mut self, *, optimize: Optional[Bool] = None, explain: Optional[Bool] = None) raises -> NamedOutputs:
         """`inspect` (the Python method inspect): a typed core admission. Outputs: report (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46070,6 +46070,9 @@ struct Program(MojolearnModel, Movable):
         if optimize:
             keys.append(String("optimize"))
             values.append(named_bool(optimize.value()))
+        if explain:
+            keys.append(String("explain"))
+            values.append(named_bool(explain.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -46664,7 +46667,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2023, keys, values, arrays_, flags_, words_)
 
-    def inspect(mut self, *, optimize: Optional[Bool] = None) raises -> NamedOutputs:
+    def inspect(mut self, *, optimize: Optional[Bool] = None, explain: Optional[Bool] = None) raises -> NamedOutputs:
         """`inspect` (the Python method inspect): a typed core admission. Outputs: report (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46672,6 +46675,9 @@ struct ImportedProgram(MojolearnModel, Movable):
         if optimize:
             keys.append(String("optimize"))
             values.append(named_bool(optimize.value()))
+        if explain:
+            keys.append(String("explain"))
+            values.append(named_bool(explain.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
