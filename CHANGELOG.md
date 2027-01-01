@@ -4,6 +4,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Hybrid dynamical systems
+
+- **`integrate.solve_ivp(reset=, event_times=)`**: an event, or a given time, changes the state, and the integration goes on from
+  there: bounces, switches and modes, doses. `y_resets` holds the states after the events. Every method takes them, and each state of a batch has
+  its own events. In a recording Session the gradients go across each event, its own time's motion counted (the saltation matrix), to
+  `y0`, `args`, `t_span`, `t_eval` and `event_times`.
+- **`integrate.forward_sensitivity`** takes both too, and answers `y_resets` and `dy_resets`.
+
 ### Options of the new modules
 
 - **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.
