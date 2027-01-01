@@ -652,7 +652,8 @@ def _component[E: Exec & Movable & Deinitable](
     var slot = _program_of_handle(handle, what, True)
     if slot[].owner == owner:
         return s[].program(vmap_sized[E](s, slot, arrays, 0, arrays.count))
-    _sized_alone(slot, what + " of another Session")
+    if len(slot[].vmap_steps) > 0:  # (lane w1410: the words are joined for a refusal alone, not at every call)
+        _sized_alone(slot, what + " of another Session")
     var other = _session_ptr[E](_owner_slot(slot))
     var p = other[].program(slot[].pid)
     # lane w1122 (the planner's inventory, A2): BOTH SESSIONS HOLD THE PARAMETER ON THE DEVICE. Where their executors run

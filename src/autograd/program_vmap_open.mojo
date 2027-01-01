@@ -133,7 +133,8 @@ def vmap_sized[E: Exec & Movable & Deinitable](
     to the session `s`."""
     if len(slot[].vmap_steps) == 0:
         return slot[].pid
-    var p = s[].program(slot[].pid)
+    # (lane w1410: the description read where it lies; every run copied it whole, a dozen lists, to read its input ranks)
+    ref p = s[].programs[s[]._program_index(slot[].pid)]
     var sizes = _sizes_of(p, slot[].vmap_steps, arrays, first, count)
     var width = 1 + vmap_maps(slot)
     for at in range(0, len(slot[].vmap_made), width):  # small-loop(the kept counts: at most VMAP_KEPT)
@@ -142,7 +143,8 @@ def vmap_sized[E: Exec & Movable & Deinitable](
             same = same and slot[].vmap_made[at + 1 + step] == sizes[step]
         if same:
             return slot[].vmap_made[at]
-    var pid = s[].add_program(vmap_applied(p, slot[].vmap_steps, sizes))
+    var mapped = vmap_applied(p, slot[].vmap_steps, sizes)  # (`p` is not read past here: the next line may move the programs)
+    var pid = s[].add_program(mapped^)
     if len(slot[].vmap_made) >= VMAP_KEPT * width:
         s[].program_free(slot[].vmap_made[0])
         for _ in range(width):  # small-loop(one kept count's words)

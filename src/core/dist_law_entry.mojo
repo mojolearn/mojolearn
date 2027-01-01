@@ -705,6 +705,11 @@ def _table_law(c: _Call, law: Law) raises:
         raise Error("ValueError: " + c.where + ": the distribution is a table: rv_histogram or rv_discrete(values=)")
 
 
+def _confidence_text(where: String) -> String:
+    """interval's refusal, made where it is raised or waited for (lane w1410: it was made in every call of it)."""
+    return "ValueError: " + where + ": confidence must be between 0 and 1 inclusive"
+
+
 def _table_summary(mut c: _Call) raises -> Int:
     """stats, interval and expect of rv_histogram and rv_discrete(values=): the classic forms."""
     var law = c.lent()
@@ -714,17 +719,16 @@ def _table_summary(mut c: _Call) raises -> Int:
         var shape = _joined(c.where, shapes^)
         var n = f5_count(shape)
         var at = Spread(1, shape.copy())
-        var refusal = "ValueError: " + c.where + ": confidence must be between 0 and 1 inclusive"
         if not c.there(_A_FIRST):
             var values = fn_lent[DType.float64](c.a[unsafe_offset=_A_FIRST], f5_count(c.shape(_A_FIRST)))
             for k in range(len(values)):  # small-loop(the confidences asked for)
                 if values[k] < 0.0 or values[k] > 1.0:
-                    raise Error(refusal)
+                    raise Error(_confidence_text(c.where))
         # (1 - confidence) / 2 on each side
         var one = c.run.constant(D64_ONE, 1)
         var confidence = c.input(_A_FIRST, shape)
         if c.there(_A_FIRST):
-            c.watch(confidence, n, BREAKS_OUTSIDE, refusal^)
+            c.watch(confidence, n, BREAKS_OUTSIDE, _confidence_text(c.where))
         var side = c.run.hold(n)
         var none = List[Int]()
         c.run.cell(DLC_POWERS, n, c.run.plan(at, none), one, confidence, side, 1)
