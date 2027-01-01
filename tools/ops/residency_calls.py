@@ -350,6 +350,26 @@ def float32_takes(a, spec):
     return a["dtype"] in ("F32", "F64") and "F32" in (spec.get("dtypes") or []) + (spec.get("cast_from") or []) and all(map(near, a["data"]))
 
 
+def left_out(f, arguments):
+    """The arguments that function `f` (its plan) requires and a call's `arguments` do not name, by the rule that check_verify_test_words.py
+    refuses a node by; none of a function that takes any name."""
+    if f.get("named") is True or any(f.get(w) for w in ("python_kwargs_to", "python_var_kwargs", "arrays_named", "python_ragged")) or any(
+            p.get("python_var_kwargs") for p in f.get("params") or []):
+        return []
+    needed = [a["name"] for a in f.get("arrays") or [] if a.get("optional") is False and not a.get("inplace") and a.get("min_items") != 0]
+    needed += [p["name"] for p in f.get("params") or [] if p.get("required") and p.get("adapter_filled") is None]
+    return [n for n in needed if n not in arguments and not any(k.startswith(n + ".") for k in arguments)]
+
+
+def whole(f, call):
+    """`call` of function `f`, refused where it leaves out an argument that the function requires: what gave it (a case, a verify test) makes
+    its call in a form that is not read here (a fitted estimator under the test's "verify"), and a half of it is no test."""
+    lost = left_out(f, call.arguments)
+    if lost:
+        raise Untested("form", "its call is read without %s, which it requires" % ", ".join(lost))
+    return call
+
+
 def host_settings(f, row):
     """The arrays of function `f` (its plan; `row`: its schema) that its docs say are read on the host and that a float tensor can stand for,
     by name, in the schema's order."""
@@ -486,7 +506,7 @@ def counted_call(f, row, values, case):
     call.up = call.reader is not None
     if len(call.tensors) != call.down or not (call.down or (call.up and capability_facts.stated_host(f.get("doc")))):
         raise Untested("value", "it is lent no array, and its docs state no work on the host")
-    return call
+    return whole(f, call)
 
 
 def method_answer(lib, call, m):

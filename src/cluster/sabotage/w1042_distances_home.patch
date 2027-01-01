@@ -1,7 +1,7 @@
 diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
 --- a/cluster/kmeans_member.mojo
 +++ b/cluster/kmeans_member.mojo
-@@ -541,6 +541,6 @@
+@@ -581,6 +581,6 @@
          # its centers and no row; lane w1042: a transform too, which leaves its distances in a hand-off dst where it
          # downloaded them (cluster/estimator.mojo `kmeans_transform_device`)
          mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT

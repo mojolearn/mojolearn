@@ -1,0 +1,10 @@
+--- a/autograd/network_graph.mojo
++++ b/autograd/network_graph.mojo
+@@ -163,6 +163,6 @@
+     of the plan's (0 in the place of one not asked)."""
+     var made = NetworkValues()
+     var first = 2 * (len(plan.branch) - 1) if plan.operator() else 0
+-    var net = _layers(s, plan, plan.trunk, ws, first, x, plan.operator())
++    var net = _layers(s, plan, plan.trunk, ws, first, x, False)  # SABOTAGE S7-network-trunk-linear
+     var branch = 0
+     made.value = net

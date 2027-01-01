@@ -124,7 +124,8 @@ comptime NO_SPEC_DW = 29
 comptime NO_ATOM_FEAT = 30
 comptime NO_BOND_FEAT = 31
 #: Not a point step: the runners call the FFT family's pass (n0 lines; n1 points of the last axis; n2 the pass kind
-#: NO_FFT_*; n3 the rows of a 2-D transform, 0 for 1-D: then axis 2 from p0 into p1, axis 1 from p1 into p2).
+#: NO_FFT_*; n3 the rows of a 2-D transform, 0 for 1-D: then axis 2 from p0 into p1, axis 1 from p1 into p2; n4 1:
+#: the rows' axis alone, from p0 into p2, which is the leading axis of a 3-D transform).
 comptime NO_FFT = 32
 # round 2: the graph views on the device (neuralops/no_graph_build.mojo), integer steps over int buffers q0 .. q3
 comptime NO_G_PREP = 33
@@ -157,7 +158,12 @@ comptime NO_SPEC2_MUL = 57
 comptime NO_SPEC2_GRAD = 58
 comptime NO_SPEC2_DX = 59
 comptime NO_SPEC2_DW = 60
-comptime NO_OP_LAST = 60
+# lane S7: the 3-D spectral convolution, the 2-D bodies over flattened rows (n3 D H, n5 2 m0 m1, n7 spec3_sides(H, m1))
+comptime NO_SPEC3_MUL = 61
+comptime NO_SPEC3_GRAD = 62
+comptime NO_SPEC3_DX = 63
+comptime NO_SPEC3_DW = 64
+comptime NO_OP_LAST = 64
 
 
 @always_inline
@@ -548,20 +554,20 @@ def no_step_count(op: Int, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int) -> Int:
 
 
 def no_spec2_count(op: Int, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int, n5: Int, n6: Int) -> Int:
-    """The element count of a 2-D spectral step (B n0, Cin n1, Cout n2, H n3, W n4, m1 n5, m2 n6)."""
-    if op == NO_SPEC2_MUL:
+    """The element count of a 2-D or 3-D spectral step (B n0, Cin n1, Cout n2, H n3, W n4, m1 n5, m2 n6)."""
+    if op == NO_SPEC2_MUL or op == NO_SPEC3_MUL:
         return n0 * n2 * n3 * n4
-    if op == NO_SPEC2_GRAD:
+    if op == NO_SPEC2_GRAD or op == NO_SPEC3_GRAD:
         return n0 * n2 * 2 * n5 * n6
-    if op == NO_SPEC2_DX:
+    if op == NO_SPEC2_DX or op == NO_SPEC3_DX:
         return n0 * n1 * n3 * n4
-    if op == NO_SPEC2_DW:
+    if op == NO_SPEC2_DW or op == NO_SPEC3_DW:
         return n1 * n2 * 2 * n5 * n6
     return 0
 
 
 def no_count(op: Int, n0: Int, n1: Int, n2: Int, n3: Int, n4: Int, n5: Int, n6: Int) -> Int:
-    """The element count of any point step."""
+    """The element count of any point step (the 2-D and 3-D spectral codes are the last ones)."""
     if op >= NO_SPEC2_MUL:
         return no_spec2_count(op, n0, n1, n2, n3, n4, n5, n6)
     return no_step_count(op, n0, n1, n2, n3, n4)
@@ -641,6 +647,14 @@ def no_step_point(op: Int, i: Int, p0: NoPtr, p1: NoPtr, p2: NoPtr, p3: NoPtr, p
         no_spec2_dx_point(i, p0, p1, p2, n1, n2, n3, n4, n5, n6)
     elif op == NO_SPEC2_DW:
         no_spec2_dw_point(i, p0, p1, p2, n0, n1, n2, n3, n4, n5, n6)
+    elif op == NO_SPEC3_MUL:
+        no_spec2_mul_point[True](i, p0, p1, p2, n0, n1, n2, n3, n4, n5, n6, n7)
+    elif op == NO_SPEC3_GRAD:
+        no_spec2_grad_point[True](i, p0, p2, n3, n4, n5, n6, c0, c1, n7)
+    elif op == NO_SPEC3_DX:
+        no_spec2_dx_point[True](i, p0, p1, p2, n1, n2, n3, n4, n5, n6, n7)
+    elif op == NO_SPEC3_DW:
+        no_spec2_dw_point[True](i, p0, p1, p2, n0, n1, n2, n3, n4, n5, n6, n7)
     elif op == NO_ATOM_FEAT:
         no_atom_feature_point(i, q0, q1, q2, q3, p2)
     elif op == NO_BOND_FEAT:

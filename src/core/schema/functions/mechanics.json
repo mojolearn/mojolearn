@@ -1,0 +1,253 @@
+{
+  "module": "mechanics",
+  "declares": {"repeatable": ["hamiltonian_nn_fit", "hamiltonian_nn_fit_vjp", "hamiltonian_nn_predict", "hamiltonian_nn_predict_vjp", "lagrangian_nn_fit", "lagrangian_nn_fit_vjp", "lagrangian_nn_predict", "lagrangian_nn_predict_vjp"]},
+  "source": "lane S6 (2027-01-01; docs/plans/OPEN_WORK_0.9.2.md, the scientific machine learning agenda, section 2 rows 8 and 9): symplectic integration of a caller's Hamiltonian, Hamiltonian networks (Greydanus, Dzamba and Yosinski 2019) and Lagrangian networks (Cranmer and others 2020). A solve's arguments stand in the order of cde.cdeint's and torchdiffeq's odeint (the function, the state, the times).",
+  "note": "mechanics/request.mojo states the request, mechanics/mechanics_entry.mojo the operations. The vjp functions are what a recording Session's backward calls: what is computed and useful is public. The solves are not declared repeatable, as no solver is.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mechanics.functions.v1", "host": "mechanics/mechanics_entry.mojo mech_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 92, "floats": 5},
+      "entry_result": true
+    },
+    "arrays": {
+      "y0": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 64}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The state at t[0], (..., 2 n): the n coordinates q, then the n momenta p. Every axis before the last is a batch."},
+      "y": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 64}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The states, (states, 2 dimension): the coordinates q, then the momenta p."},
+      "args": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 65}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "Numbers for hamiltonian's inputs after t, q and p, in their order: (count,), shared by the batch, or a row for each state of it, (..., count)."},
+      "weights": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 65}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The network's weights, one run of numbers, as its init and its fit answer them."},
+      "given": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 66}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The gradient in the answer, of its shape."},
+      "targets": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 69}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "What is wanted of each state."},
+      "t": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The times to answer at, (times,), strictly increasing or strictly decreasing; the first is y0's. They are numbers of the call: a tensor given for them is read on the host, where they decide the steps."}
+    },
+    "params": {
+      "hamiltonian": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"71": 0}}, {"accept": "estimator", "words": {"71": "handle"}}], "kind_texts": ["TypeError: mojolearn.mechanics: hamiltonian must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the integration", "TypeError: mojolearn.mechanics: hamiltonian must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the integration", "TypeError: mojolearn.mechanics: hamiltonian must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the integration", "TypeError: mojolearn.mechanics: hamiltonian must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the integration", ""], "stage": "construct", "value": "estimator|None", "doc": "The energy H(t, q, p, args): a UserObjective whose program takes t (one value), q and p (n values each) and args' numbers, and answers one value. The program is of one state; a batch runs it for each. Its derivatives are taken here."},
+      "method": {"type": "enum", "default": "leapfrog", "pack": {"int": 72}, "spellings": {"symplectic_euler": 0, "leapfrog": 1, "ruth3": 2, "implicit_midpoint": 3}, "enum_text": "ValueError: mojolearn.mechanics: method {repr} is not available: use 'symplectic_euler', 'leapfrog', 'ruth3' or 'implicit_midpoint'", "kind_texts": ["TypeError: mojolearn.mechanics: method must be a string, got int", "TypeError: mojolearn.mechanics: method must be a string, got float", "TypeError: mojolearn.mechanics: method must be a string, got bool", "", "TypeError: mojolearn.mechanics: method must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'leapfrog', the Stoermer-Verlet method of order 2, 'symplectic_euler' of order 1 and 'ruth3' of order 3 are explicit and need an energy T(p) + V(q); 'implicit_midpoint', of order 2, takes any energy and solves an equation of 2 n unknowns a step."},
+      "step_size": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"75": 0}}, {"accept": "number", "words": {"92": "value", "75": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.mechanics: step_size must be a real number or None, got bool", "TypeError: mojolearn.mechanics: step_size must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The longest step: between two times of t the steps are equal and at most this long. None is one step between two times. A symplectic method keeps its long-time behaviour where all steps are equal, so times evenly apart serve it best."},
+      "order": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"73": 0}}, {"accept": "int", "words": {"74": "value", "73": 1}}], "kind_texts": ["", "TypeError: mojolearn.mechanics: order must be an int or None, got float", "TypeError: mojolearn.mechanics: order must be an int or None, got bool", "TypeError: mojolearn.mechanics: order must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The order of 'leapfrog' or 'implicit_midpoint', 2, 4, 6 or 8: a higher one makes each step of 3, 9 or 27 steps of the method, some of them backward, by the composition of Yoshida and Suzuki. 'leapfrog' of order 4 is the method of Forest and Ruth and of Yoshida. None is the method's own order."},
+      "tol": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"91": 0}}, {"accept": "number", "words": {"95": "value", "91": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.mechanics: tol must be a real number or None, got bool", "TypeError: mojolearn.mechanics: tol must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "Of 'implicit_midpoint' alone, which solves its step's equation by Newton's iteration: the iteration ends where it moves the middle of the step by at most this share of its largest number. Above 0 and below 1; None is 2.4e-7, two of float32's spacings. Where rounding keeps the iteration from contracting any further, a move of 1.2e-5 of it ends it too. The step is symplectic, and its gradient exact, to this tolerance and no further."},
+      "max_iter": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"89": 0}}, {"accept": "int", "words": {"90": "value", "89": 1}}], "kind_texts": ["", "TypeError: mojolearn.mechanics: max_iter must be an int or None, got float", "TypeError: mojolearn.mechanics: max_iter must be an int or None, got bool", "TypeError: mojolearn.mechanics: max_iter must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "Of 'implicit_midpoint' alone: the most turns of a step's iteration; a trajectory whose step needs more stops there. None is 30."},
+      "adjoint": {"type": "enum", "default": "discrete", "pack": {"int": 76}, "spellings": {"discrete": 0, "reversible": 1}, "enum_text": "ValueError: mojolearn.mechanics: adjoint {repr} is not available: use 'discrete' or 'reversible'", "kind_texts": ["TypeError: mojolearn.mechanics: adjoint must be a string, got int", "TypeError: mojolearn.mechanics: adjoint must be a string, got float", "TypeError: mojolearn.mechanics: adjoint must be a string, got bool", "", "TypeError: mojolearn.mechanics: adjoint must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "How the gradient is taken; it changes nothing of the solve. 'discrete': the state before every step is kept. 'reversible': none is, and the steps are undone on the way back, which these methods allow; an undone state differs from the one that was there by rounding, which a chaotic system multiplies with time, so the walk begins again at the answered state at each time of t. Both are the exact derivative of the steps, but for rounding."},
+      "dimension": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 77}, "kind_texts": ["", "TypeError: mojolearn.mechanics: dimension must be an int, got float", "TypeError: mojolearn.mechanics: dimension must be an int, got bool", "TypeError: mojolearn.mechanics: dimension must be an int, got str", "TypeError: mojolearn.mechanics: dimension must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The coordinates n of the system: a state has 2 n numbers."},
+      "hidden_width": {"type": "number", "integral_only": true, "default": 200, "pack": {"int": 78}, "kind_texts": ["", "TypeError: mojolearn.mechanics: hidden_width must be an int, got float", "TypeError: mojolearn.mechanics: hidden_width must be an int, got bool", "TypeError: mojolearn.mechanics: hidden_width must be an int, got str", "TypeError: mojolearn.mechanics: hidden_width must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The width of each hidden layer."},
+      "hidden_layers": {"type": "number", "integral_only": true, "default": 2, "pack": {"int": 79}, "kind_texts": ["", "TypeError: mojolearn.mechanics: hidden_layers must be an int, got float", "TypeError: mojolearn.mechanics: hidden_layers must be an int, got bool", "TypeError: mojolearn.mechanics: hidden_layers must be an int, got str", "TypeError: mojolearn.mechanics: hidden_layers must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The number of hidden layers, 1 to 64."},
+      "activation": {"type": "enum", "default": "tanh", "pack": {"int": 80}, "spellings": {"tanh": 0, "softplus": 1}, "enum_text": "ValueError: mojolearn.mechanics: activation {repr} is not available: use 'tanh' or 'softplus'", "kind_texts": ["TypeError: mojolearn.mechanics: activation must be a string, got int", "TypeError: mojolearn.mechanics: activation must be a string, got float", "TypeError: mojolearn.mechanics: activation must be a string, got bool", "", "TypeError: mojolearn.mechanics: activation must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The function behind each hidden layer: 'tanh' or 'softplus'. Both are smooth, which the derivatives a fit takes need."},
+      "mass": {"type": "number", "default": 1.0, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.mechanics: mass must be a real number, got bool", "TypeError: mojolearn.mechanics: mass must be a real number, got str", "TypeError: mojolearn.mechanics: mass must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The Lagrangian is mass |v|^2 / 2 + N(q, v), N the network; not negative. The term keeps the matrix d2L/dv2, which every acceleration is solved with, away from a singular one while the network is small. 0 is the network alone, as Cranmer and others write it."},
+      "separable": {"type": "truthy", "default": false, "pack": {"int": 81}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Learn V(q) + K(p) by two networks of these sizes, one of the coordinates and one of the momenta: the explicit methods then solve the learned system. False is one network of both, which 'implicit_midpoint' solves."},
+      "epochs": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 82}, "kind_texts": ["", "TypeError: mojolearn.mechanics: epochs must be an int, got float", "TypeError: mojolearn.mechanics: epochs must be an int, got bool", "TypeError: mojolearn.mechanics: epochs must be an int, got str", "TypeError: mojolearn.mechanics: epochs must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.mechanics: epochs must be at least 1"}, "stage": "construct", "value": "int", "doc": "The passes over the states."},
+      "batch_size": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"83": 0}}, {"accept": "int", "words": {"84": "value", "83": 1}}], "kind_texts": ["", "TypeError: mojolearn.mechanics: batch_size must be an int or None, got float", "TypeError: mojolearn.mechanics: batch_size must be an int or None, got bool", "TypeError: mojolearn.mechanics: batch_size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The states of one step, taken in the order they are given in; None is all of them."},
+      "learning_rate": {"type": "number", "default": 0.001, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.mechanics: learning_rate must be a real number, got bool", "TypeError: mojolearn.mechanics: learning_rate must be a real number, got str", "TypeError: mojolearn.mechanics: learning_rate must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "AdamW's step size, positive."},
+      "weight_decay": {"type": "number", "default": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.mechanics: weight_decay must be a real number, got bool", "TypeError: mojolearn.mechanics: weight_decay must be a real number, got str", "TypeError: mojolearn.mechanics: weight_decay must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "AdamW's decay of the weights, not negative; 0 is Adam."},
+      "random_state": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"85": 0}}, {"accept": "int", "words": {"86": "value", "85": 1}}], "kind_texts": ["", "TypeError: mojolearn.mechanics: random_state must be None or a non-negative int, got float", "TypeError: mojolearn.mechanics: random_state must be None or a non-negative int, got bool", "TypeError: mojolearn.mechanics: random_state must be None or a non-negative int, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the first weights. None is the fixed seed 0: the same call gives the same weights on every run and every device."},
+      "with_grad_data": {"type": "truthy", "default": true, "pack": {"int": 88}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer the gradients in the states and in the targets."},
+      "numeric_mode": {"type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "solve_hamiltonian",
+      "doc": "Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, float32. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].",
+      "note": "mechanics/solve_entry.mojo `mech_integrate`. New here: the methods' tables, the two parts of an energy told apart, the midpoint's iteration (mechanics/step_body.mojo); the flows' order is core/split_flow.mojo's, which the samplers' leapfrog reads too.",
+      "signature": ["hamiltonian", "y0", "t", "args", "*", "method", "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
+      "python_required": ["hamiltonian"],
+      "entry": {"operation": 1}, "batched": {"arrays": ["y0", "args"], "outputs": ["y"], "ranks": {"y0": 1, "args": 1}, "axes": "any"},
+      "takes_estimator": true,
+      "keywords": ["hamiltonian", "symplectic", "leapfrog", "verlet", "yoshida", "implicit midpoint", "energy conservation"],
+      "arrays": ["y0", "t", "args"],
+      "params": ["hamiltonian", "method", "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
+      "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states [q, p] at the times of t, (..., times, 2 n)."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "RK45", "text": "ValueError: mojolearn.mechanics: method 'RK45' is not available: use 'symplectic_euler', 'leapfrog', 'ruth3' or 'implicit_midpoint'"}, "verify_none": "Its energy is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/mechanics_s6.json capture, save and pass one."}
+    },
+    {
+      "name": "solve_hamiltonian_vjp",
+      "doc": "The gradient of a number in y0 and args, given its gradient in the states solve_hamiltonian answers: the vector-Jacobian product of the solve, float32. The arguments are solve_hamiltonian's with grad_y, of the shape of its answer. The solve is made again and its steps are taken backward by their exact derivative, from states that were kept (adjoint='discrete') or that are found again by undoing the steps (adjoint='reversible', whose memory does not grow with the steps). Returns (grad_y0, grad_args), each of its argument's shape: one shared by a batch gets the sum over the batch. grad_args is absent without args. A trajectory that failed has NaN. Example: for a free particle H = p^2 / 2, one step of 'leapfrog' over [0, 2] and grad_y [[0, 0], [1, 0]], grad_y0 is [1, 2].",
+      "note": "mechanics/pull_body.mojo; the rule of solve_hamiltonian (mechanics/rules_mechanics.mojo) is one call of it.",
+      "signature": ["hamiltonian", "y0", "t", "grad_y", "args", "*", "method", "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
+      "python_required": ["hamiltonian"],
+      "entry": {"operation": 2},
+      "takes_estimator": true,
+      "arrays": ["y0", "t", {"like": "given", "name": "grad_y", "doc": "The gradient in solve_hamiltonian's answer, (..., times, 2 n)."}, "args"],
+      "params": ["hamiltonian", "method", "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "grad_y0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in y0, of its shape."},
+        {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With args: the gradient in them, of their shape."}
+      ],
+      "conformance": {"refusal": {"param": "adjoint", "kind": "str", "value": "continuous", "text": "ValueError: mojolearn.mechanics: adjoint 'continuous' is not available: use 'discrete' or 'reversible'"}, "verify_none": "Its energy is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/mechanics_s6.json reach it through a recorded solve and call it."}
+    },
+    {
+      "name": "hamiltonian_nn_init",
+      "doc": "The first weights of a HamiltonianNN, one run of numbers: for each network its first layer, its bias, the further layers with theirs, and the last layer, which has no bias, for an energy is known up to a constant. Each is uniform in (-w, w), w = 1 / sqrt(the inputs of its layer), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. losses is empty: no step has been taken.",
+      "signature": ["dimension", "hidden_width", "*", "hidden_layers", "separable", "random_state", "numeric_mode", "device"],
+      "entry": {"operation": 5},
+      "device_answers": {"int": 87},
+      "arrays": [],
+      "params": ["dimension", "hidden_width", "hidden_layers", "separable", "random_state", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weights, (count,)."},
+        {"name": "losses", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss of every step taken: (0,)."}
+      ],
+      "conformance": {"refusal": {"param": "dimension", "kind": "str", "value": "one", "text": "TypeError: mojolearn.mechanics: dimension must be an int, got str"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json read its weights' range."}
+    },
+    {
+      "name": "hamiltonian_nn_fit",
+      "doc": "Fit a HamiltonianNN to states and their derivatives in time, from the weights given: a network is the energy H(q, p), and what it answers for the derivatives is (dH/dp, -dH/dq), so the learned motion keeps a learned energy. Each batch, in the order of the states, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean square error, by the exact gradient, which is a second derivative of the network. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in y and in dy in a recording Session, through every step. HamiltonianNN(...).fit(y, dy) is this call.",
+      "signature": ["y", "dy", "weights", "dimension", "hidden_width", "*", "hidden_layers", "activation", "separable", "epochs", "batch_size", "learning_rate", "weight_decay", "numeric_mode", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["y", {"like": "targets", "name": "dy", "doc": "The derivatives of the states in time, (states, 2 dimension): q', then p'."}, "weights"],
+      "params": ["dimension", "hidden_width", "hidden_layers", "activation", "separable", "epochs", "batch_size", "learning_rate", "weight_decay", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weights after the last step, (count,)."},
+        {"name": "losses", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The mean loss of the batch of every step, before that step, (steps,)."}
+      ],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json take a step worked by hand."}
+    },
+    {
+      "name": "hamiltonian_nn_fit_vjp",
+      "doc": "The gradient of a number in what a HamiltonianNN was fitted from, given its gradient in the weights hamiltonian_nn_fit ends with, float32: how the first weights, the states and their derivatives move the last weights, through every step of AdamW. The arguments are hamiltonian_nn_fit's with grad_weights, one number a weight. The fit is made again with four numbers a weight kept for each step, then its steps are taken backward, exactly. Returns (grad_weights, grad_y, grad_dy); the last two are absent with with_grad_data=False. A weight that the loss does not reach at a step stays there, and AdamW's step is steep beside a gradient of 0: its slope is learning_rate / 1e-8.",
+      "note": "mechanics/network_cells.mojo `FitBackCell`; the rule of hamiltonian_nn_fit is one call of it.",
+      "signature": ["y", "dy", "weights", "grad_weights", "dimension", "hidden_width", "*", "hidden_layers", "activation", "separable", "epochs", "batch_size", "learning_rate", "weight_decay", "with_grad_data", "numeric_mode", "device"],
+      "entry": {"operation": 7},
+      "arrays": ["y", {"like": "targets", "name": "dy", "doc": "The derivatives of the states, as hamiltonian_nn_fit takes them."}, "weights", {"like": "given", "name": "grad_weights", "doc": "The gradient in the weights hamiltonian_nn_fit answers, (count,)."}],
+      "params": ["dimension", "hidden_width", "hidden_layers", "activation", "separable", "epochs", "batch_size", "learning_rate", "weight_decay", "with_grad_data", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the first weights, (count,)."},
+        {"name": "grad_y", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_data: the gradient in the states, of y's shape."},
+        {"name": "grad_dy", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_data: the gradient in their derivatives, of dy's shape."}
+      ],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with a fit of one step worked by hand and reach it through a recorded fit of two."}
+    },
+    {
+      "name": "hamiltonian_nn_predict",
+      "doc": "What a HamiltonianNN with the weights given answers for states: their derivatives in time, (dH/dp, -dH/dq) of the learned energy H, and that energy, float32. An energy is known up to a constant. Both are differentiable in weights and y in a recording Session. HamiltonianNN(...).predict(y) is this call.",
+      "signature": ["y", "weights", "dimension", "hidden_width", "*", "hidden_layers", "activation", "separable", "numeric_mode", "device"],
+      "entry": {"operation": 8},
+      "arrays": ["y", "weights"],
+      "params": ["dimension", "hidden_width", "hidden_layers", "activation", "separable", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "dy", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The derivatives, (states, 2 dimension): q', then p'."},
+        {"name": "energy", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The learned energy of each state, (states,)."}
+      ],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with weights whose answer is worked by hand."}
+    },
+    {
+      "name": "hamiltonian_nn_predict_vjp",
+      "doc": "The gradient of a number in a HamiltonianNN's weights and states, given its gradient in the derivatives hamiltonian_nn_predict answers, grad_dy, in the energies, grad_energy, or in both, float32. Returns (grad_weights, grad_y).",
+      "signature": ["y", "weights", "dimension", "hidden_width", "*", "grad_dy", "grad_energy", "hidden_layers", "activation", "separable", "numeric_mode", "device"],
+      "entry": {"operation": 9},
+      "arrays": ["y", "weights", {"like": "given", "name": "grad_dy", "optional": true, "doc": "The gradient in hamiltonian_nn_predict's dy, (states, 2 dimension)."},
+        {"name": "grad_energy", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 67}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in its energy, (states,)."}],
+      "params": ["dimension", "hidden_width", "hidden_layers", "activation", "separable", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the weights, (count,)."},
+        {"name": "grad_y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the states, of y's shape."}
+      ],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json reach it through a recorded program and call it."}
+    },
+    {
+      "name": "hamiltonian_nn_solve",
+      "doc": "The motion a HamiltonianNN with the weights given has learned, from y0 = [q, p] at t[0], by a symplectic method with a fixed step: solve_hamiltonian with the network for the energy, float32. The explicit methods need separable=True; 'implicit_midpoint', the default here, takes either network. Differentiable in y0 and weights in a recording Session, so a network can be fitted to observed trajectories as well as to derivatives. HamiltonianNN(...).solve(y0, t) is this call.",
+      "signature": ["y0", "t", "weights", "dimension", "hidden_width", "*", "hidden_layers", "activation", "separable", "method", "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
+      "entry": {"operation": 3}, "batched": {"arrays": ["y0"], "outputs": ["y"], "ranks": {"y0": 1}, "axes": "any"},
+      "arrays": ["y0", "t", "weights"],
+      "params": ["dimension", "hidden_width", "hidden_layers", "activation", "separable", {"like": "method", "default": "implicit_midpoint"}, "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
+      "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states [q, p] at the times of t, (..., times, 2 dimension)."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "RK45", "text": "ValueError: mojolearn.mechanics: method 'RK45' is not available: use 'symplectic_euler', 'leapfrog', 'ruth3' or 'implicit_midpoint'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with weights whose motion is worked by hand."}
+    },
+    {
+      "name": "hamiltonian_nn_solve_vjp",
+      "doc": "The gradient of a number in y0 and the weights of a HamiltonianNN, given its gradient in the states hamiltonian_nn_solve answers, float32: solve_hamiltonian_vjp with the network for the energy. Returns (grad_y0, grad_weights); a y0 shared by a batch does not occur, and the weights get the sum over the batch.",
+      "signature": ["y0", "t", "grad_y", "weights", "dimension", "hidden_width", "*", "hidden_layers", "activation", "separable", "method", "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["y0", "t", {"like": "given", "name": "grad_y", "doc": "The gradient in hamiltonian_nn_solve's answer, (..., times, 2 dimension)."}, "weights"],
+      "params": ["dimension", "hidden_width", "hidden_layers", "activation", "separable", {"like": "method", "default": "implicit_midpoint"}, "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "grad_y0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in y0, of its shape."},
+        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the weights, (count,)."}
+      ],
+      "conformance": {"refusal": {"param": "adjoint", "kind": "str", "value": "continuous", "text": "ValueError: mojolearn.mechanics: adjoint 'continuous' is not available: use 'discrete' or 'reversible'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json reach it through a recorded program."}
+    },
+    {
+      "name": "lagrangian_nn_init",
+      "doc": "The first weights of a LagrangianNN, one run of numbers, drawn as hamiltonian_nn_init's. losses is empty: no step has been taken.",
+      "signature": ["dimension", "hidden_width", "*", "hidden_layers", "random_state", "numeric_mode", "device"],
+      "entry": {"operation": 10},
+      "device_answers": {"int": 87},
+      "arrays": [],
+      "params": ["dimension", {"like": "hidden_width", "default": 128}, "hidden_layers", "random_state", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weights, (count,)."},
+        {"name": "losses", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss of every step taken: (0,)."}
+      ],
+      "conformance": {"refusal": {"param": "dimension", "kind": "str", "value": "one", "text": "TypeError: mojolearn.mechanics: dimension must be an int, got str"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json read its weights' range."}
+    },
+    {
+      "name": "lagrangian_nn_fit",
+      "doc": "Fit a LagrangianNN to states [q, v], coordinates and velocities, and the accelerations seen at them, from the weights given. The Lagrangian is L(q, v) = mass |v|^2 / 2 + N(q, v), N the network, and the accelerations are those of its Euler-Lagrange equations, a = (d2L/dv2)^-1 (dL/dq - (d2L/dv dq) v): no momenta need to be known. Each batch, in the order of the states, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean square error, by the exact gradient, which is a third derivative of the network. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in y and in accelerations in a recording Session, through every step. LagrangianNN(...).fit(y, accelerations) is this call.",
+      "signature": ["y", "accelerations", "weights", "dimension", "hidden_width", "*", "hidden_layers", "activation", "mass", "epochs", "batch_size", "learning_rate", "weight_decay", "numeric_mode", "device"],
+      "entry": {"operation": 11},
+      "arrays": [{"like": "y", "doc": "The states, (states, 2 dimension): the coordinates q, then the velocities v."}, {"like": "targets", "name": "accelerations", "doc": "The accelerations, (states, dimension)."}, "weights"],
+      "params": ["dimension", {"like": "hidden_width", "default": 128}, "hidden_layers", {"like": "activation", "default": "softplus"}, "mass", "epochs", "batch_size", "learning_rate", "weight_decay", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weights after the last step, (count,)."},
+        {"name": "losses", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The mean loss of the batch of every step, before that step, (steps,)."}
+      ],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json take a step worked by hand."}
+    },
+    {
+      "name": "lagrangian_nn_fit_vjp",
+      "doc": "The gradient of a number in what a LagrangianNN was fitted from, given its gradient in the weights lagrangian_nn_fit ends with, float32, through every step of AdamW, as hamiltonian_nn_fit_vjp's. Returns (grad_weights, grad_y, grad_accelerations); the last two are absent with with_grad_data=False.",
+      "note": "mechanics/network_cells.mojo `FitBackCell`; the rule of lagrangian_nn_fit is one call of it.",
+      "signature": ["y", "accelerations", "weights", "grad_weights", "dimension", "hidden_width", "*", "hidden_layers", "activation", "mass", "epochs", "batch_size", "learning_rate", "weight_decay", "with_grad_data", "numeric_mode", "device"],
+      "entry": {"operation": 12},
+      "arrays": [{"like": "y", "doc": "The states, (states, 2 dimension): the coordinates q, then the velocities v."}, {"like": "targets", "name": "accelerations", "doc": "The accelerations, as lagrangian_nn_fit takes them."}, "weights", {"like": "given", "name": "grad_weights", "doc": "The gradient in the weights lagrangian_nn_fit answers, (count,)."}],
+      "params": ["dimension", {"like": "hidden_width", "default": 128}, "hidden_layers", {"like": "activation", "default": "softplus"}, "mass", "epochs", "batch_size", "learning_rate", "weight_decay", "with_grad_data", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the first weights, (count,)."},
+        {"name": "grad_y", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_data: the gradient in the states, of y's shape."},
+        {"name": "grad_accelerations", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_data: the gradient in the accelerations, of their shape."}
+      ],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with a fit of one step worked by hand and reach it through a recorded fit of two."}
+    },
+    {
+      "name": "lagrangian_nn_predict",
+      "doc": "The accelerations of the motion a LagrangianNN with the weights given has learned, at states [q, v], float32: the solution of the Euler-Lagrange equations of L(q, v) = mass |v|^2 / 2 + N(q, v). A state whose matrix d2L/dv2 has no inverse in float32, one of its pivots being rounding alone, has NaN. Differentiable in weights and y in a recording Session, and, called in a saved program, the right-hand side of integrate.solve_ivp, which then follows the learned motion. LagrangianNN(...).predict(y) is this call.",
+      "signature": ["y", "weights", "dimension", "hidden_width", "*", "hidden_layers", "activation", "mass", "numeric_mode", "device"],
+      "entry": {"operation": 13},
+      "arrays": [{"like": "y", "doc": "The states, (states, 2 dimension): the coordinates q, then the velocities v."}, "weights"],
+      "params": ["dimension", {"like": "hidden_width", "default": 128}, "hidden_layers", {"like": "activation", "default": "softplus"}, "mass", "numeric_mode", "device"],
+      "outputs": [{"name": "accelerations", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The accelerations, (states, dimension)."}],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with weights whose answer is worked by hand."}
+    },
+    {
+      "name": "lagrangian_nn_predict_vjp",
+      "doc": "The gradient of a number in a LagrangianNN's weights and states, given its gradient in the accelerations lagrangian_nn_predict answers, float32, by the implicit function theorem at each state. Returns (grad_weights, grad_y).",
+      "signature": ["y", "weights", "grad_accelerations", "dimension", "hidden_width", "*", "hidden_layers", "activation", "mass", "numeric_mode", "device"],
+      "entry": {"operation": 14},
+      "arrays": [{"like": "y", "doc": "The states, (states, 2 dimension): the coordinates q, then the velocities v."}, "weights", {"like": "given", "name": "grad_accelerations", "doc": "The gradient in lagrangian_nn_predict's answer, (states, dimension)."}],
+      "params": ["dimension", {"like": "hidden_width", "default": 128}, "hidden_layers", {"like": "activation", "default": "softplus"}, "mass", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the weights, (count,)."},
+        {"name": "grad_y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the states, of y's shape."}
+      ],
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json reach it through a recorded program."}
+    }
+  ],
+  "objects": [
+    {
+      "name": "HamiltonianNN", "signature": ["dimension", "hidden_width", "*", "hidden_layers", "activation", "separable", "epochs", "batch_size", "learning_rate", "weight_decay", "random_state", "device"], "fit": "hamiltonian_nn_init", "keeps": ["weights", "losses"],
+      "doc": "A Hamiltonian neural network: an energy H(q, p) learned from states and their derivatives, whose motion keeps it. HamiltonianNN(dimension).fit(y, dy).predict(y), y the states [q, p], a row each, dy their derivatives in time; solve(y0, t) follows the learned motion by a symplectic method. weights holds the network's weights and losses the loss of every step of the last fit. fit goes on from the weights there are.",
+      "methods": [
+        {"name": "fit", "function": "hamiltonian_nn_fit", "signature": ["y", "dy"], "answers": "HamiltonianNN", "in_place": true, "returns": "self"},
+        {"name": "predict", "function": "hamiltonian_nn_predict", "signature": ["y"]},
+        {"name": "solve", "function": "hamiltonian_nn_solve", "signature": ["y0", "t", "method", "step_size", "order", "tol", "max_iter"]}
+      ]
+    },
+    {
+      "name": "LagrangianNN", "signature": ["dimension", "hidden_width", "*", "hidden_layers", "activation", "mass", "epochs", "batch_size", "learning_rate", "weight_decay", "random_state", "device"], "fit": "lagrangian_nn_init", "keeps": ["weights", "losses"],
+      "doc": "A Lagrangian neural network: a Lagrangian L(q, v) learned from coordinates, velocities and accelerations, without the momenta a Hamiltonian needs. LagrangianNN(dimension).fit(y, accelerations).predict(y), y the states [q, v], a row each. weights holds the network's weights and losses the loss of every step of the last fit. fit goes on from the weights there are.",
+      "methods": [
+        {"name": "fit", "function": "lagrangian_nn_fit", "signature": ["y", "accelerations"], "answers": "LagrangianNN", "in_place": true, "returns": "self"},
+        {"name": "predict", "function": "lagrangian_nn_predict", "signature": ["y"]}
+      ]
+    }
+  ]
+}

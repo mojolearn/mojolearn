@@ -40,6 +40,7 @@ from optimize.lsoda_table import LsodaOptions
 from optimize.sensitivity_events import event_answers, plan_at_rows
 from optimize.sensitivity_program import event_record, event_slopes_record, event_values, sensitivity_record
 from optimize.stepper_answer import stepper_answer
+from optimize.stiff_call import stiff_named, stiff_slopes_run  # lane S11
 from usermodel.lower import UmRecord, um_plan_header
 from usermodel.words import UH_D, UH_OUTN
 
@@ -51,6 +52,7 @@ comptime _I_WRT = 71
 comptime _WRT_T0 = 3
 comptime _I_FUN = 72
 comptime _I_EVENTS = 73
+comptime _A_SPARSITY = 6
 comptime _ADDRESSES = 18
 comptime _INTS = 86
 comptime _TPB = 64
@@ -105,6 +107,12 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     var of_t0 = wrt == _WRT_T0
     var of_y0 = wrt != 2 and not of_t0
     var of_args = wrt != 1 and not of_t0 and numbers > 0
+    if a[unsafe_offset=_A_SPARSITY] != 0 or stiff_named(a, q, f):  # lane S11: the derivatives beside large states (optimize/stiff_call.mojo), no joined program
+        if of_t0:
+            raise Error("ValueError: " + where + ": wrt='t0' is answered by the dense steps alone: give neither linear, jac_sparsity, linear_solver "
+                        + "nor preconditioner")
+        stiff_slopes_run(a, q, f, of_y0, of_args, (n if of_y0 else 0) + (numbers if of_args else 0), result)
+        return
     var record = opt_objective_record(q[unsafe_offset=_I_FUN], where,
                                       String("fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
     var joined = sensitivity_record(record, n, numbers, of_y0, of_args, where, of_t0)

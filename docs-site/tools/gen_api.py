@@ -85,7 +85,7 @@ FAMILIES = [
      ("neural_network", "nn", "training", "mamba", "transformer", "embedding", "neuralops"),
      ("NN_LAYER", "NN_BLOCK", "NN_OPTIM", "NN_SCHEDULE", "NN_GENERATOR", "NN_SCVI", "MLP", "CNN", "SEQUENCE"),
      {"embedding", "training", "neural_network", "mamba", "transformer", "clip_grad_norm_", "cross_entropy",
-      "layer_norm_forward", "layer_norm_backward", "UNet"}),
+      "layer_norm_forward", "layer_norm_backward", "UNet", "FNO"}),
     ("autograd", "Build your own model",
      "Sequential models and the operation session: compose and train your own algorithms on the native autograd engine.",
      ("ops", "importers"), ("NN_SESSION", "NN_SEQUENTIAL"),
@@ -176,6 +176,10 @@ FAMILIES = [
      "Equations driven by a path made from an irregularly sampled series, their gradients, log-signatures over windows, and "
      "a ready model that classifies or regresses such series.",
      ("cde",), (), set()),
+    ("mechanics", "Hamiltonian and Lagrangian mechanics",
+     "Symplectic integration of an energy of your own, with gradients that keep every step or none, and neural networks that learn "
+     "an energy or a Lagrangian from motion.",
+     ("mechanics",), (), set()),
     ("fem", "Finite elements",
      "Meshes of intervals, triangles, quadrilaterals, tetrahedra and hexahedra, Lagrange elements, the assembly of mass, "
      "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
@@ -217,11 +221,13 @@ FAMILIES = [
      "Sparse equations of motion from measured states: feature libraries, derivatives of data, sparse regressions, and the identified "
      "model as a program that solvers integrate and optimizers refine.",
      ("sindy",), (), set()),
-    ("sensitivity", "Global sensitivity analysis",
+    ("sensitivity", "Sensitivity, identifiability and experimental design",
      "Which inputs of a model its output depends on: samples for Sobol' indices, Morris' elementary effects, Fourier amplitude tests, "
      "derivative-based and moment-independent measures and two-level designs, their analyses with bootstrap intervals, and the "
-     "values and slopes of a saved program at every row of a sample.",
-     ("sensitivity", "sensitivity.sample", "sensitivity.analyze"), (), set()),
+     "values and slopes of a saved program at every row of a sample. And whether observations determine a model's parameters: Fisher "
+     "information, the rank of the sensitivities, correlations, confidence regions and profile likelihoods; and which measurements "
+     "would tell most about them: D-, A- and E-optimal choices of times and sensors, and the expected information gain.",
+     ("sensitivity", "sensitivity.sample", "sensitivity.analyze", "sensitivity.design"), (), set()),
     ("dmd", "Dynamic mode decomposition",
      "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
      "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",

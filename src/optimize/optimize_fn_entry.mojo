@@ -149,6 +149,7 @@ from optimize.ivp_fn_entry import odeint_run, solve_ivp_run, OPTIMIZE_FN_ODEINT,
 from optimize.sensitivity_entry import OPTIMIZE_FN_SENSITIVITY, sensitivity_run
 from optimize.robust_entry import OPTIMIZE_FN_ROBUST, robust_run
 from optimize.shooting_entry import OPTIMIZE_FN_SHOOTING, shooting_run  # lane S2
+from optimize.stiff_call import OPTIMIZE_FN_SOLVE_IVP_VJP, stiff_vjp_run  # lane S11
 from optimize.ode_solver_entry import (
     ode_dense_evaluate, ode_dense_output, ode_solver_start, ode_solver_step, OPTIMIZE_FN_ODE_DENSE,
     OPTIMIZE_FN_ODE_EVALUATE, OPTIMIZE_FN_ODE_START, OPTIMIZE_FN_ODE_STEP,
@@ -179,11 +180,11 @@ from optimize.hessian_program import hessian_lowered
 from optimize.words import MIN_TRUST_KRYLOV, MIN_TRUST_NCG
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 35
+comptime OPTIMIZE_FN_OPERATION_COUNT = 36
 comptime OPTIMIZE_FN_ADDRESSES = 18
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 16
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;23 forward_sensitivity -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -;31 ode_new -;32 ode_solout -;33 minimize_robust -;34 multiple_shooting -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;23 forward_sensitivity -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -;31 ode_new -;32 ode_solout -;33 minimize_robust -;34 multiple_shooting -;35 solve_ivp_vjp -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
@@ -2828,6 +2829,8 @@ def _optimize_fn_on(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
             robust_run(a, q, f, result)
         elif operation == OPTIMIZE_FN_SHOOTING:
             shooting_run(a, q, f, f5_companion(a[unsafe_offset=_A_TABLE]), result)
+        elif operation == OPTIMIZE_FN_SOLVE_IVP_VJP:  # lane S11: the gradient of a large stiff integration
+            stiff_vjp_run(a, q, f, result)
         else:
             raise Error("RuntimeError: mojolearn.optimize: unknown operation " + String(operation))
         return

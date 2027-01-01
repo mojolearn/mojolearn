@@ -8,5 +8,5 @@ diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
 -            acc = _nd_add(acc, _nd_mul(h[unsafe_offset=i], Q[unsafe_offset=i * n + j]))
 +            acc = _nd_sub(acc, _nd_mul(h[unsafe_offset=i], Q[unsafe_offset=i * n + j]))  # SABOTAGE (w730a-krylov-uphill): the step of the wrong sign
          p[unsafe_offset=j] = acc
-     return built - held
+     return k
 

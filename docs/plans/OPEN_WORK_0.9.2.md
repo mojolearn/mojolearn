@@ -1714,6 +1714,75 @@ before), in the order of what a search gains:
 6. **MOJOLEARN_MSEL_UNITS_GPU_PARALLEL**: since the device's work lock its workers wait for one another on a device; the
    arm's A/B is still owed by the experiment rules, or its deletion (design.md section 7).
 
+#### Continued by lane w1431 (2027-01-01)
+
+WRITTEN, not compiled, not run, each answering the same operation with each member's bits its lone fit's:
+
+- **Ridge by the weighted entry** (sample weights, one column, a 2-D y, solver='cholesky', positive=True):
+  `src/glm/linear_member.mojo` `_fit_members_chol`, `src/x_linear/ridge_members.mojo`, operation 1 of x_linear's Ridge
+  entry. A fold's rows, finite test and statistics once; each member's factor and solves behind them; one wait a
+  request; positive=True by rounds of every live member's step launch.
+- **PoissonRegressor, GammaRegressor, TweedieRegressor** (solver='newton-cholesky', a cold start): batched Newton
+  iterations with per-member stopping, one wait a round: `src/x_linear/xlinear_member.mojo` `_fit_members`,
+  `src/x_linear/glm_members.mojo`, XL_OP_FIT_MEMBERS. Served by an Apple library too since the second round (a
+  guarded unit a round, checked behind the round's wait).
+- **A search whose X lies in a slot and whose y is host words** is fitted together too (`src/core/member_set_run.mojo`
+  `_together_fit` gathers a draw's host targets once).
+- The reads word of the operation is defined in `src/core/abi/abi_reads.mojo`; the twins of the arms that sabotage the
+  lone Ridge fit; tests `src/core/schema/verify_lanes.d/members_together_w1431.json` (ten), cases 17 to 21 of the
+  device room suite.
+
+WRITTEN IN THE LANE'S SECOND ROUND (2027-01-01), not compiled, not run:
+
+- **LogisticRegression** (solver='lbfgs' or 'liblinear', no l1 part, a cold start): the L-BFGS fits of a wave in
+  rounds, one wait a round of every live member's line search candidate, each member stopping on its own test:
+  `src/glm/logistic_member.mojo` `_fit_members`, `src/glm/impl/qn/qn_members.mojo`, QN_NATIVE_FIT_MEMBERS. A member is
+  made ready by the lone fit's own statements (`_fit` with `gather`), so its request is the lone fit's own.
+- **Ridge's named solvers**: a fold group's members over one preparation; 'svd' one factorization a fold, 'sparse_cg'
+  one Gram product; the iterative solves one member after another (`src/glm/ridge_named_run.mojo`
+  `ridge_named_members_run`, `src/glm/linear_member.mojo` `_fit_members_named`).
+- **KernelRidge**: a fold's kernel matrix formed once for the fold's candidates, one factorization an alpha, by the
+  provider's own form for one penalty a target (`src/kernel_methods/kernel_ridge_member.mojo` `_fit_members`,
+  `src/kernel_methods/estimator.mojo` `kernel_ridge_fit_ptr_into` with `members`).
+- Each solving Ridge member of the weighted entry has its own copy of the statistics (no member reads a word another
+  writes); the Newton loop's launches are one function each for the lone fit and the request; the lone generalized
+  linear fit's unread team scratch is gone.
+- Tests: `members_together_w1431_logistic.json` (three), `_named.json` (four), `_kernel.json` (three); case 22 of the
+  device room suite.
+
+#### Continued by lane w1443 (2027-01-01)
+
+WRITTEN, not compiled, not run, each member's bits its lone fit's:
+
+- **KMeans** (`src/cluster/kmeans_members.mojo`; `identical` on NVIDIA and AMD): Lloyd's iterations of every live member in
+  rounds. **RandomForest and DecisionTree** (`src/ensemble/forest_members.mojo`; the same two) and **ExtraTrees**
+  (`src/extratrees/forest_members.mojo`; every vendor): a wave's candidates as more trees of the same launches.
+- **LogisticRegression of every solver**: OWL-QN, 'newton-cg', 'newton-cholesky', 'sag', 'saga' beside L-BFGS, in the same
+  rounds, a warm start too (`src/glm/impl/qn/qn_members.mojo`, `qn_members_machine.mojo`, `qn_members_newton.mojo`,
+  `qn_members_sag.mojo`). Left alone: store_history, a sparse X.
+- **Ridge 'sag' and 'saga'**: a thread block a member and target in one request's launches (LF_STEPS_MEMBERS).
+- **A wave's own scores** (scoring=None): MEMBER_OP_SCORE of several members (`src/core/abi/abi_members.mojo` THE SCORES),
+  asked by the search, answered by Ridge: the candidates over one side predict by one call.
+- **A cross-fit's nuisance models** (`src/causalx/crossfit.mojo` `_in_set`; `src/core/nested_start.mojo` THE FITS OF A SET):
+  the folds' fits stand at their member calls one inside another, and the family is asked once. `_fit_steps`' statements
+  behind its member call are two functions of their own.
+- Tests: `members_together_w1443_{kmeans,trees,logistic,scores,crossfit}.json`; cases 25 and 26 of the device room suite.
+
+STOPPED, with the reason found by reading:
+
+- **LinearRegression**: a fold's solve is a singular value decomposition whose body (`src/x_decomp/device.mojo`
+  `_svd_rounds`, tuned, shared by every kit) waits for a convergence word every XD_SVD_GROUP sweeps, drains its QR's passes
+  and waits again for its NaN test, and whose orthogonalization drains two more. The number of waits is the data's, inside
+  one operation, so a queued form of it does not exist without a machine of that body; queued forms of the three small
+  operations around it would save about four of more than ten waits and have no other user. Needs: the Jacobi solve of
+  several matrices in one grid (the matrices of a fold set have one shape), written and measured as its own kernel.
+- **Ridge 'lsqr' and 'sparse_cg' in rounds**: each iteration's dot products wait inside the identity profile's matrix product
+  over many rows on NVIDIA (`src/gemm/checks/gemm_identical.mojo`, DEVIATION 2595), so rounds would still wait a member at a
+  time. Needs: that product's long sum with a caller's workspace and no wait.
+
+NOT ASKED OF LANE w1443: LinearSVC, LinearSVR and the QN regressors as members (w1431's T7); the scores of the families
+other than Ridge (each needs its prediction entry to take several models over one X, as Ridge's several targets do).
+
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
 SWEPT 2026-12-28. DONE; nothing of this section is open. The cuts of the seven slow units are lane w981's, the check keys w984's.
@@ -2392,6 +2461,8 @@ Beyond SciPy:
 | Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Audited and fixed by w1315 (gradients of every optimizer and of controls, `SINDyDerivative`'s spline; not compiled, not run); `MIOSR`, `SINDyDerivative(kind='trend_filtered')` and `WeakPDELibrary` by w1332 (not compiled, not run). Not offered, with the reasons in docs/families/sindy.md: inequality constraints, `TrappingSR3` |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
 | High | Global sensitivity analysis | SALib | w1294, audit w1307 (written, not compiled) |
+| Extremely high | Optimal experimental design: D-, A- and E-optimal choice of times and sensors with exchanges, the next measurement after others, the expected information gain, gradients in observation times (the agenda of 2027-01-01, section 3E) | Fedorov 1972; Foster and others 2020 | S4, audited by S4a (written, not compiled, not run: `sensitivity.design`, src/sensitivity/design.mojo) |
+| Extremely high | Practical identifiability: profile likelihood, Fisher information, rank, correlations, confidence regions, a report (the agenda of 2027-01-01, section 3A) | Raue and others 2009 | S1, audit S1a (written, not compiled); structural identifiability: its design is S1's tasks.txt |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
 | High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, audited and completed by w1314 (margin, minreal, gradients in bounds and of the cost), not compiled, not run (`src/control`, docs/families/control.md) |
 | High | Polynomial chaos expansion | Chaospy | w1297 |
@@ -3221,7 +3292,7 @@ Assuming the current assignments continue, I would queue these as slots become a
 | 4 | Optimal experimental design |
 | 5 | Hybrid systems, event resets and their gradients |
 | 6 | Hamiltonian neural networks and symplectic integration |
-| 7 | PINN, FNO and DeepONet training abstractions |
+| 7 | PINN, FNO and DeepONet training abstractions (WRITTEN by lanes S7 and S7a, 2027-01-01: `nn.FNO`, `neuralops.PINN`, `neuralops.DeepONet`, `neuralops.PINO`; not compiled, not run; open: the gradient of `neuralops.network_fit` and `pino_fit` in what they are fitted from) |
 | 8 | Universal differential equation training |
 | 9 | General method-of-lines discretization |
 | 10 | Float64 scientific execution audit and implementation plan |
@@ -3524,6 +3595,8 @@ After looking more carefully, I'd classify them as follows.
 The difficulty assessments are engineering judgments based on the existing implementation, without measured development-time estimates.
 
 # The orchestrator's reading of the second paste (not Andrew's words)
+S11's state (2027-01-01; written, not generated, not compiled, not run): `docs/families/stiff.md` has the seven items of its brief; the runs owed are in `~/mojolearn-evidence/S11/needs.txt`. Its audit S11a (written, not generated, not compiled, not run) repaired it and wrote its three extensions: `forward_sensitivity` of a batch of large states, the gradient of `forward_sensitivity`'s large form, and gradients in the stored numbers of `linear` and `mass`. Owed: the runs in `~/mojolearn-evidence/S11a/needs.txt`, the A/B in `measure.md` and the one edit of `src/autograd/solver_node.mojo` in `tasks.txt` beside it.
+
 Lanes beyond S1..S10, queued as slots free (each with its audit): S11 SPARSE AND MATRIX-FREE STIFF INTEGRATION (section 7: "may be the highest-impact scientific computing investment": launched FIRST, with S1 and S2); S12 finite elements: variational forms, nonlinear residual assembly and its Jacobians, coefficient programs taking u / grad u / test quantities, a posteriori error estimation, higher-order elements, then mixed spaces, refinement, DG, surfaces, curved geometry, mesh import / export, matrix-free gradients; S13 the symbolic equation system (named variables, equations, structural simplification, units, components, compile to solver programs); S14 higher-index DAEs (Pantelides, dummy derivatives, projection, stabilization) on S13's incidence graphs; S15 CFD: periodic 2-D incompressible Navier-Stokes (pseudospectral vorticity) first, reaction-diffusion, advection-diffusion, Darcy, projection methods, then the rest of the table and the six-step demonstration; S16 multiphysics coupling (field exchange, mesh-to-mesh interpolation, explicit / implicit coupling, subcycling, differentiation through coupling; thermoelasticity and reaction-diffusion first); S17 reaction networks + stochastic jump processes; S18 bifurcation and continuation; S19 3D-Var / 4D-Var; S20 operator inference and POD-Galerkin.
 
 # Andrew, Jan 1 2027 (evening): "thoughts on [the paste below]? good ideas? bad ideas? please do what you think is best... when time comes.... i know we are capped on subagents which is fine". VERBATIM:
@@ -3552,3 +3625,4 @@ These can share fixtures and generators while retaining independent expected ans
 # State of the lanes (not Andrew's words)
 
 - S3, written on lane/S3, not compiled, not run: `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion`, `gaspari_cohn`, the two `_vjp` functions and `EnsembleKalmanFilter` (`src/assimilation/`, unit assimilation), and `transition_functions` / `observation_functions` of `ExtendedKalmanFilter` and `UnscentedKalmanFilter`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S3/needs.txt`.
+- S6, written on lane/S6, not compiled, not run: `mechanics.solve_hamiltonian`, `HamiltonianNN`, `LagrangianNN`, their functions and gradients (`src/mechanics/`, unit mechanics), and the leapfrog the samplers share with them (`src/core/split_flow.mojo`). Audited and repaired on lane/S6a (an argument that multiplies both parts of an energy had a wrong gradient; `tol` and `max_iter`, `mass`; the orbits' leapfrog on the shared leaf). Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S6a/needs.txt`; the planner's row of `~/mojolearn-evidence/S6a/tasks.txt` (a Fable lane's).

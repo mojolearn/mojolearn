@@ -1,8 +1,8 @@
 diff --git a/ot/simplex_cells.mojo b/ot/simplex_cells.mojo
 --- a/ot/simplex_cells.mojo
 +++ b/ot/simplex_cells.mojo
-@@ -139,3 +139,3 @@
-                 run = Int(i.load(where + 2 * g + 1))
--        if level < 0 or (level == 0 and not dlt(rate, dneg(u.load(_w(i, s, NQ_TOL))))):
-+        if level <= 0:  # SABOTAGE w1291-first-plan-kept
-             i.store(state, Int32(1))
+@@ -169,3 +169,3 @@
+                     run = Int(i.load(where + 2 * g + 1))
+-        var none = level < 0 or (level == 0 and not dlt(rate, dneg(u.load(_w(i, s, NQ_TOL)))))
++        var none = level <= 0  # SABOTAGE w1291-first-plan-kept
+         var before = 0  # the runs of the windows before this turn's

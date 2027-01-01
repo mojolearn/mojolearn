@@ -108,7 +108,7 @@
       "name": "LanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
-      "doc": "FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host.",
+      "doc": "FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host: the parameters go to a GPU once, when training starts, and each step sends its token ids and brings its loss back. The state stays on the device until it is read or saved (with schedule='offload' it is kept on the host).",
       "signature": ["parameters", "*", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device", "random_state", "devices", "logical_shards", "pool_optimizer", "schedule"],
       "words": 15,
       "fixed": {"0": 0.0},

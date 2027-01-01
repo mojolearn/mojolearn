@@ -49,7 +49,8 @@ from vi.words import (
     VO_R2G, VO_R2V, VO_TRIL, VO_U, VO_XS,
 )
 from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TAILS, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
-from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, VO_DEALT, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, ST_TAPE, VN_RATE, VO_KEPT, VO_NUM, VO_TAPE
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, VO_DEALT, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, ST_TAPE, VN_RATE, VO_KEPT, VO_LOGS, VO_NUM, VO_TAPE
+from vi.words import LS_RENYI, ST_PARTS, VO_PARTS, WEIGH_RUN, weigh_runs
 from vi.words import (
     ST_BACK, ST_BACK_PULL, ST_CHUNK, ST_COLUMN, ST_COPY, ST_COTANGENT, ST_COUNT, ST_DATA, ST_DENSITY, ST_DEVIATION, ST_DIFFER, ST_DRAW,
     ST_FILL, ST_FLAG, ST_GRAD, ST_HESSIAN, ST_JOINT, ST_KL, ST_LAPLACE_OUT, ST_LR_FACTOR, ST_LR_GRAM, ST_LR_PROJECT, ST_LR_ROW,
@@ -490,7 +491,12 @@ struct ViDriver(Movable):
         self.run.run[ST_JOINT](self.p[VS_S], 0, 40 * (self.p[VS_D] + self.p[VS_K]), StepInts())
         if self.p[VS_LOSS] == LS_MEAN_FIELD:
             self.run.run[ST_KL](self.p[VS_K], 0, 60 * self.p[VS_D] // self.p[VS_K], StepInts())
-        self.run.run[ST_WEIGH](1, 0, 80 * self.p[VS_S], StepInts(step))
+        var runs = weigh_runs(self.p[VS_S])
+        if runs > 1:
+            for phase in range(3):  # small-loop(the parts of the particles' runs: cells.mojo `_parts`)
+                if phase != 1 or self.p[VS_LOSS] == LS_RENYI:
+                    self.run.run[ST_PARTS](runs, 0, 80 * WEIGH_RUN, StepInts(phase))
+        self.run.run[ST_WEIGH](1, 0, 80 * (runs if runs > 1 else self.p[VS_S]), StepInts(step))
 
     def pull(mut self) raises:
         """The pull of every draw of a caller's guide, by the cotangents that stand in VO_GU."""
@@ -807,6 +813,10 @@ def lay_loss(mut lay: ViLayout, model: ViModel, guide: ViGuide, settings: ViSett
     lay.room(VO_LS, s * k)
     lay.room(VO_LP, s)
     lay.room(VO_LQ, s)
+    if s > 1 and (guide.kind == GK_NORMAL or guide.kind == GK_FULL):  # (one particle makes its own)
+        lay.room(VO_LOGS, d)
+    if s > WEIGH_RUN:
+        lay.room(VO_PARTS, 2 * weigh_runs(s))
     lay.room(VO_FS, s)
     lay.room(VO_KL, k)
     lay.room(VO_LOSS, steps)

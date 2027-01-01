@@ -1,0 +1,8 @@
+diff --git a/sensitivity/design.mojo b/sensitivity/design.mojo
+--- a/sensitivity/design.mojo
++++ b/sensitivity/design.mojo
+@@ -258,3 +258,3 @@
+     var tol = _share(f, DF_TOL, String("tol"), who)
+-    var ridge = _share(f, DF_RIDGE, String("ridge"), who)
++    var ridge = 1e-8  # SABOTAGE S4a-ridge-unread
+     var again = q[unsafe_offset=DQ_AGAIN] != 0

@@ -17,7 +17,11 @@ this file is the statement a reader asks for first, on one picture:
                                                            they are not, its runtime libraries are. The pin's text alone,
                                                            over byte-equal libraries and runtime, runs nothing (the bytes
                                                            are what runs: tools/release_changed.py invariant 2)
+  5. a record of other compile flags                       as 4
+  6. a test that opens more now than its record says       it runs: what makes it open more is an edit of what it opened
+  7. a library renamed, or a unit added, by a split        what opened the old file runs; with no record of that, every test
 No build, no library, no box: the orchestrator runs it with the tool tests (AGENTS.md "Lanes": no lane runs anything)."""
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -28,7 +32,7 @@ import capi_split as cs  # noqa: E402
 import release_changed as R  # noqa: E402
 import verify_parts as VP  # noqa: E402
 from test_release_changed import BYTES, FRONT, NAME, build, edit_keys, tree, unit_file  # noqa: E402,F401  (`tree`: a fixture)
-from test_verify_parts import LANES, UNITS, cell, data, decide, keys_of, left, ran, record  # noqa: E402,F401  (`data` too)
+from test_verify_parts import LANES, NAMES, UNITS, cell, data, decide, keys_of, left, ran, record, write  # noqa: E402,F401  (`data` too)
 
 A, B = ["Pipeline of KMeans"], ["Pipeline", "Ridge"]
 #: the recorded column's processes and the units whose libraries each opened (module note)
@@ -109,6 +113,75 @@ def test_case_4_a_record_of_another_toolchain_runs_every_test_again(data, tmp_pa
     assert ran(decide(same, [elsewhere])) == LANES
     # the pin's text alone, over byte-equal libraries and runtime, runs nothing: what ran then is what would run now
     assert ran(decide(same, [prior])) == {}
+
+
+def test_case_5_a_record_of_a_build_with_other_flags_runs_every_test_again(data, tmp_path, monkeypatch):  # noqa: F811
+    """(audit w1444) One compile flag more: the key of every unit and the front's key of every test move, and libraries of
+    other bytes run every test. A flag that changed no byte of any library runs nothing: the bytes are what runs."""
+    was = keys_of()
+    prior = record(tmp_path / "prior", build(tmp_path / "lib0", was, BYTES), opened=OPENED)
+    monkeypatch.setattr(cs, "target_flags", lambda target, mode: ["-O3", "--target", target, mode, "-D", "MOJOLEARN_X=1"])
+    now = keys_of()
+    for u in UNITS:
+        assert all(was[u][word] != now[u][word] for word in ("key", "front_key", "run_key", "product_key")), u
+    other = {u: b"compiled with one flag more: " + BYTES[u] for u in UNITS}
+    plan = decide(build(tmp_path / "lib1", now, other, front=b"the front, with one flag more"), [prior])
+    assert ran(plan) == LANES and plan["unchanged"] == []
+    # one library alone of other bytes: no key holds the front for the tests that did not open it, its bytes do
+    plan = decide(build(tmp_path / "lib2", now, dict(BYTES, c=other["c"])), [prior])
+    assert ran(plan) == {"b": B, "c": LANES["c"]}
+    assert ran(decide(build(tmp_path / "lib3", now, BYTES), [prior])) == {}
+
+
+def test_case_6_a_test_that_opens_more_than_its_record_says_runs_again(data, tmp_path):  # noqa: F811
+    """(audit w1444) Since the record, A's process would open c too. Only an edit of something it opened then can make it: of
+    a library (a's code calls into c now), of the front, or of the test's own row. Each runs it, though the record does not
+    name c; and the record of the new run does, so the next edit of c runs it."""
+    lib0 = build(tmp_path / "lib0", keys_of(), BYTES)
+    prior = record(tmp_path / "prior", lib0, opened=OPENED)
+    data["x/a_kernel.mojo"] += "x"
+    calls = dict(BYTES, a=b"a, which calls into c")
+    lib1 = build(tmp_path / "lib1", keys_of(), calls)
+    assert ran(decide(lib1, [prior])) == {"a": LANES["a"], "b": A}
+    grown = {"a": [(LANES["a"], ["a", "c"])], "b": [(A, ["a", "b", "c"]), (B, ["b", "c"])], "c": OPENED["c"]}
+    second = record(tmp_path / "second", lib1, opened=grown)
+    data["x/c_only.mojo"] += "x"
+    lib2 = build(tmp_path / "lib2", keys_of(), dict(calls, c=b"another c"))
+    assert ran(decide(lib2, [second])) == LANES
+    # against the record that does not know of c, both edits at once: a's library says it
+    assert ran(decide(lib2, [prior])) == LANES
+    # the test's own row names a class of another unit now: its data moved, whatever the libraries are
+    data["x/a_kernel.mojo"], data["x/c_only.mojo"] = data["x/a_kernel.mojo"][:-1], data["x/c_only.mojo"][:-1]
+    write(carried=dict(NAMES, Ridge="KMeans"))
+    plan = decide(build(tmp_path / "lib3", keys_of(), BYTES), [prior])
+    assert ran(plan) == {"b": ["Ridge"]}
+
+
+def test_case_7_a_library_a_unit_split_renamed_or_added_runs_what_opened_it(data, tmp_path):  # noqa: F811
+    """(audit w1444; lanes w1434, S3 and S11 add units) c is cut in two: its library has another name and other bytes, and
+    the unit d holds the rest. The record names the old file, which no key names now: the processes that opened it run."""
+    lib0 = build(tmp_path / "lib0", keys_of(), BYTES)
+    data["x/c_only.mojo"] += "x"
+    lib1 = build(tmp_path / "lib1", keys_of(), dict(BYTES, c=b"the first half of c"))
+    renamed, added = unit_file("cfirst"), unit_file("d")
+    (lib1 / unit_file("c")).rename(lib1 / renamed)
+    (lib1 / added).write_bytes(b"the second half of c")
+
+    def split(doc):
+        rows = doc["units"]
+        rows["c"]["file"] = renamed
+        rows["d"] = dict(rows["c"], file=added, library_sha256=hashlib.sha256(b"the second half of c").hexdigest(), held={}, tests={})
+        for u in UNITS:
+            rows[u]["seam_reach"] = sorted({*rows[u]["seam_reach"], "d"})
+    edit_keys(lib1 / ("lib%s.unit-keys.json" % NAME), split)
+    assert R.bind(lib1, NAME)["bound"] is True
+    plan = decide(lib1, [record(tmp_path / "prior", lib0, opened=OPENED)])
+    assert ran(plan) == {"b": B, "c": LANES["c"]} and plan["unchanged"] == ["a"]
+    # the record says nothing of what was opened: the new unit is in every reach, and no prior holds its bytes
+    assert ran(decide(lib1, [record(tmp_path / "blind", lib0, opened=None)])) == LANES
+    # the old NAME is not enough to be the same library: another unit's bytes under it run the same tests
+    lib2 = build(tmp_path / "lib2", keys_of(), dict(BYTES, c=b"another library under c's old name"))
+    assert ran(decide(lib2, [tmp_path / "prior"])) == {"b": B, "c": LANES["c"]}
 
 
 def test_a_record_that_shows_a_library_outside_a_units_reach_takes_the_reach_away(data, tmp_path, monkeypatch):  # noqa: F811

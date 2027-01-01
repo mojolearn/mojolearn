@@ -19,7 +19,7 @@ from core.d64_words import (
 from optimize.quad_words import QuadArgs
 from randstreams.stream import rs_integer_at, rs_permutation_at, rs_stream
 from sindy.words import (
-    FA_POWER, FA_PROGRAM, FA_UNARY, FT_FACTOR, FT_FACTOR_AT, FT_FEATURES, FT_INPUTS, FT_LEN, FT_OUTPUTS, FT_PROGRAMS, FT_PROGRAM_AT,
+    FA_POWER, FA_PROGRAM, FA_UNARY, FT_FACTOR, FT_FACTOR_AT, FT_FEATURES, FT_INPUTS, FT_LEN, FT_OUTPUTS, FT_PROGRAMS, FT_PROGRAM_AT, FT_SLOTS,
     PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SC_APPLY, SC_APPLY_BACK, SC_BAND, SC_CENTRE, SC_COLUMN, SC_COUNT, SC_DRAW,
     SC_FEATURES, SC_FEATURE_PULL, SC_FINITE, SC_GRAM, SC_GRAM_SUM, SC_KEEP, SC_MAP, SC_NEXT, SC_PLACES, SC_TURN, SC_PRODUCT, SC_PULL_ROWS,
     SC_SCORE, SC_SCORE_END, SC_SCORE_PULL, SC_SHARE, WN_BOUNDARY, WN_COUNT, WN_FIRST, WN_LEN, WN_LOW, WN_SIZE, sindy_run_length,
@@ -168,6 +168,7 @@ def _feature_pull(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     var dst = w.unsafe_offset(a.i3 + u * d)
     var reached = scr.unsafe_offset(outputs)
     var own = reached.unsafe_offset(outputs)
+    var held = own.unsafe_offset(_int(t, FT_SLOTS))  # a feature's factors
     _programs(t, plan, z, scr, own)
     for j in range(d):  # the inputs
         dst[unsafe_offset=j] = D64_ZERO
@@ -177,11 +178,14 @@ def _feature_pull(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     for f in range(p):  # the features
         var first = _int(t, FT_LEN + f)
         var last = _int(t, FT_LEN + f + 1)
+        if last - first > 1:  # (each factor once: the slopes below read all but their own)
+            for o in range(first, last):  # the factors
+                held[unsafe_offset=o - first] = _factor(factors.unsafe_offset(o * FT_FACTOR), z, scr)
         for k in range(first, last):  # the factor whose slope is taken
             var g = given[unsafe_offset=f]
             for o in range(first, last):  # the others
                 if o != k:
-                    g = dmul(g, _factor(factors.unsafe_offset(o * FT_FACTOR), z, scr))
+                    g = dmul(g, held[unsafe_offset=o - first])
             var own_factor = factors.unsafe_offset(k * FT_FACTOR)
             if _int(own_factor, 0) == FA_PROGRAM:
                 var place = _int(own_factor, 2)
@@ -408,13 +412,15 @@ def _keep(u: Int, a: QuadArgs, w: PW):
 
 @always_inline
 def _draw(u: Int, a: QuadArgs, w: PW):
-    """SC_DRAW. The sample that stands at place u of model i1's own: of i2 samples, drawn with replacement (i3) or without, by
-    stream i1 of the seed at i4."""
-    var s = rs_stream(w[unsafe_offset=a.i4], UInt64(a.i1))
+    """SC_DRAW. The sample that stands at place u % i5 of model i1 + u // i5's own: of i2 samples, drawn with replacement (i3) or without, by
+    the model's stream of the seed at i4."""
+    var m = u // a.i5
+    var place = UInt64(u - m * a.i5)
+    var s = rs_stream(w[unsafe_offset=a.i4], UInt64(a.i1 + m))
     if a.i3 != 0:
-        w[unsafe_offset=a.i0 + u] = UInt64(Int(rs_integer_at(s, UInt64(u), Int64(0), UInt64(a.i2))))
+        w[unsafe_offset=a.i0 + u] = UInt64(Int(rs_integer_at(s, place, Int64(0), UInt64(a.i2))))
     else:
-        w[unsafe_offset=a.i0 + u] = rs_permutation_at(s, UInt64(a.i2), UInt64(u))
+        w[unsafe_offset=a.i0 + u] = rs_permutation_at(s, UInt64(a.i2), place)
 
 
 @always_inline
@@ -433,7 +439,8 @@ def _counted(u: Int, a: QuadArgs, w: PW):
 @always_inline
 def _gram(u: Int, a: QuadArgs, w: PW):
     """SC_GRAM. Row r of run g (u = g (i3 + i4) + r) of Z' Z, its lower triangle: Z the i3 features at i0 and the i4 targets at i1,
-    side by side. i5 samples; i6: a word a sample, 0 where it does not count (0: all do); i7: the samples' numbers (0: their own)."""
+    side by side. i5 samples; i6: a word a sample, 0 where it does not count (0: all do); i7: the samples' numbers (0: their own). i8: the
+    runs of a matrix, where several follow one another, each of its own i5 numbers at i7 (0: one matrix)."""
     var side = a.i3 + a.i4
     var g = u // side
     var r = u - g * side
@@ -441,8 +448,13 @@ def _gram(u: Int, a: QuadArgs, w: PW):
     var dst = w.unsafe_offset(a.i2 + u * side)
     for c in range(side):  # the row
         dst[unsafe_offset=c] = D64_ZERO
+    var numbers = a.i7
+    if a.i8 != 0:
+        var m = g // a.i8
+        g -= m * a.i8
+        numbers += m * a.i5
     for k in range(g * each, min((g + 1) * each, a.i5)):  # the run
-        var i = _int(w, a.i7 + k) if a.i7 != 0 else k
+        var i = _int(w, numbers + k) if numbers != 0 else k
         if a.i6 != 0 and w[unsafe_offset=a.i6 + i] == UInt64(0):
             continue
         var x = w.unsafe_offset(a.i0 + i * a.i3)
@@ -454,10 +466,13 @@ def _gram(u: Int, a: QuadArgs, w: PW):
 
 @always_inline
 def _gram_sum(u: Int, a: QuadArgs, w: PW):
-    """SC_GRAM_SUM. Entry u of the matrix of i2 rows at i1, the sum over the i3 runs at i0; both triangles."""
-    var r = u // a.i2
-    var c = u - r * a.i2
-    var at = max(r, c) * a.i2 + min(r, c)
+    """SC_GRAM_SUM. Entry u of the matrices of i2 rows at i1, one behind another: each the sum over its i3 runs, which stand so at i0; both
+    triangles."""
+    var m = u // (a.i2 * a.i2)
+    var e = u - m * a.i2 * a.i2
+    var r = e // a.i2
+    var c = e - r * a.i2
+    var at = m * a.i3 * a.i2 * a.i2 + max(r, c) * a.i2 + min(r, c)
     var s = D64_ZERO
     for g in range(a.i3):  # the runs
         s = dadd(s, w[unsafe_offset=a.i0 + g * a.i2 * a.i2 + at])

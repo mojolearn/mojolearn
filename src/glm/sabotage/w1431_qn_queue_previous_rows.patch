@@ -1,0 +1,12 @@
+diff --git a/glm/impl/qn/qn_members.mojo b/glm/impl/qn/qn_members.mojo
+--- a/glm/impl/qn/qn_members.mojo
++++ b/glm/impl/qn/qn_members.mojo
+@@ -426,7 +426,7 @@
+                 if not any:
+                     continue  # (none of its members is fitted here: its rows are not sent)
+                 # the lone fit tests X on the device where its door did not (its request's status address)
+-                folds.append(_Fold(ctx, request, f, request[].requests[first].status != 0))
++                folds.append(_Fold(ctx, request, f if len(folds) == 0 else f - 1, request[].requests[first].status != 0))  # SABOTAGE w1431-qn-queue-previous-rows (lane w1431): a fold group after a queue's first reads the rows, codes and weights of the group before it
+                 var g = len(folds) - 1
+                 for m in range(first, first + request[].fold_count[f]):  # driver-loop: over the group's members
+                     if not _served(request, f, m):

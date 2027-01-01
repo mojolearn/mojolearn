@@ -21,6 +21,8 @@ from ensemble.forest_inference_run import (
     forest_resident_rows_native,
 )
 from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, fit_loop_put
+from ensemble.forest_fit_request import XF_CAP_MEMBERS
+from extratrees.forest_members import ET_MEMBERS_SERVED, et_fit_members_device  # lane w1443
 from ensemble.forest_store_transport import forest_store_words, forest_store_admit
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_abi import NativeDescriptorError
@@ -99,6 +101,8 @@ struct EtGpuForest(ForestImage):
         var caps = forest_gpu_resident_caps() | XF_CAP_DEV_ROWS | XF_CAP_ET_CODES
         comptime if FOREST_DEVICE_FINITE:
             caps |= XF_CAP_DEVICE_SCAN
+        comptime if ET_MEMBERS_SERVED:
+            caps |= XF_CAP_MEMBERS
         return caps
 
     @staticmethod
@@ -223,6 +227,10 @@ struct EtGpuForest(ForestImage):
         var store = ET_STORE.get_or_create_ptr()
         return forest_resident_rows_native[False](store[], et_store_ctx(), mode, handle, store_id, idx,
                                                   out_addr, rows, cols, outputs, groups)
+
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        return et_fit_members_device(address)
 
 
 def _et_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:

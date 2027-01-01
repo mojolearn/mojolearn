@@ -389,6 +389,59 @@ def ridge_positive_grid[FLOAT_FLOAT: Bool](
     return answer
 
 
+def ridge_stats_queued(ctx: DeviceContext, xp: FP, yp: FP, n: Int, d: Int, t_n: Int, fi: Int, sw: Int, fw: FP, state: FP,
+                       wp: FP, gp: FP, wf: IP, woff: Int, nonce: Int32) raises -> Int:
+    """THE STATISTICS OF A RIDGE FIT, enqueued with NO wait (lane w1431: the one body of these launches, which
+    `ridge_fit_grid` makes for a lone fit and x_linear/ridge_members.mojo once for the members of a fold): xm, G, ym and
+    X'Y into `fw` (`_ridge_off`'s layout, zeros before), and with sample weights (`sw`) sum(w) into `state`. Weighted: the
+    blocked statistics, whose launches write their witness words from `woff` on with `nonce`; else the moments of
+    [X | Y] (x_linear/moments_grid.mojo), which take no witness. No alpha enters: a fit's alpha is read after these.
+    Returns the witness words the launches write (0 unweighted). `wp`: (d + T + 1) x fold_blocks(n) words, `gp`:
+    (d (d + 1) / 2 + d T) x fold_blocks(n), read by the weighted launches only."""
+    var o = _ridge_off(d, t_n)
+    if sw == 0:
+        # the moments of [X | Y] (lane/neural-pass120): xm, G, ym, X'Y
+        var tl = mg_tiles(d, t_n)
+        ctx.enqueue_function[mg_means_kernel](
+            xp, yp, Int32(n), Int32(d), Int32(t_n), Int32(fi), fw, Int32(o[0]), Int32(o[4]),
+            grid_dim=tl, block_dim=MG_NT,
+        )
+        ctx.enqueue_function[mg_cross_kernel](
+            xp, yp, Int32(n), Int32(d), Int32(t_n), fw, Int32(o[0]), Int32(o[4]), Int32(o[1]), Int32(o[5]),
+            grid_dim=tl * (tl + 1) // 2, block_dim=MG_NT,
+        )
+        return 0
+    var nb = fold_blocks(n)
+    var cells = d * (d + 1) // 2
+    var g_w = _rb((d + t_n + 1) * nb)
+    var g_m = _rb(d + t_n)
+    var g_g = _rb((cells + d * t_n) * nb)
+    var g_f = _rb(cells + d * t_n)
+    var wo = woff
+    ctx.enqueue_function[rw_parts_kernel](xp, yp, Int32(n), Int32(d), Int32(t_n), wp,
+                                          wf, Int32(wo), nonce, grid_dim=g_w, block_dim=RG_TPB)
+    wo += g_w
+    ctx.enqueue_function[rw_means_kernel](Int32(n), Int32(d), Int32(t_n), Int32(fi), wp, fw, state,
+                                          wf, Int32(wo), nonce, grid_dim=g_m, block_dim=RG_TPB)
+    wo += g_m
+    ctx.enqueue_function[rw_gram_parts_kernel](xp, yp, Int32(n), Int32(d), Int32(t_n), fw, gp,
+                                               wf, Int32(wo), nonce, grid_dim=g_g, block_dim=RG_TPB)
+    wo += g_g
+    ctx.enqueue_function[rw_gram_fin_kernel](Int32(n), Int32(d), Int32(t_n), gp, fw,
+                                             wf, Int32(wo), nonce, grid_dim=g_f, block_dim=RG_TPB)
+    wo += g_f
+    return wo - woff
+
+
+def ridge_stats_blocks(n: Int, d: Int, t_n: Int, sw: Int) -> Int:
+    """The witness words `ridge_stats_queued` writes (0 unweighted): what its caller sizes its witness by."""
+    if sw == 0:
+        return 0
+    var nb = fold_blocks(n)
+    var cells = d * (d + 1) // 2
+    return _rb((d + t_n + 1) * nb) + _rb(d + t_n) + _rb((cells + d * t_n) * nb) + _rb(cells + d * t_n)
+
+
 def ridge_fit_grid[PER_TARGET: Bool](
     var ctx: DeviceContext, xp: FP, yp: FP, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
     n_out: Int, res: FP, kept: Int = 0,
@@ -451,7 +504,6 @@ def ridge_fit_grid[PER_TARGET: Bool](
     # PER_TARGET a thread per target) and store_cv_results' words
     var g_a = 1 + nsl * _rb(slice) + _rb(nb * t_n) + (_rb(t_n) if PER_TARGET else 1) + (_rb(n * t_n) if store else 0)
     var wit = Witness(ctx, max(g_w + g_m + g_g + g_f, g_a) + 2)
-    var tl = mg_tiles(d, t_n)
     var tries = 0
     while True:
         var nonce = wit.begin()
@@ -459,35 +511,18 @@ def ridge_fit_grid[PER_TARGET: Bool](
         dfw.enqueue_fill(Float32(0))
         dstate.enqueue_fill(Float32(0))
         dout.enqueue_fill(Float32(0))
-        if sw != 0:
-            ctx.enqueue_function[rw_parts_kernel](xp, yp, Int32(n), Int32(d), Int32(t_n), dwp.unsafe_ptr(),
-                                                  wit.p(), Int32(wo), nonce, grid_dim=g_w, block_dim=RG_TPB)
-            wo += g_w
-            ctx.enqueue_function[rw_means_kernel](Int32(n), Int32(d), Int32(t_n), Int32(fi), dwp.unsafe_ptr(), fwp, stp,
-                                                  wit.p(), Int32(wo), nonce, grid_dim=g_m, block_dim=RG_TPB)
-            wo += g_m
-            ctx.enqueue_function[rw_gram_parts_kernel](xp, yp, Int32(n), Int32(d), Int32(t_n), fwp, dgp.unsafe_ptr(),
-                                                       wit.p(), Int32(wo), nonce, grid_dim=g_g, block_dim=RG_TPB)
-            wo += g_g
-            ctx.enqueue_function[rw_gram_fin_kernel](Int32(n), Int32(d), Int32(t_n), dgp.unsafe_ptr(), fwp,
-                                                     wit.p(), Int32(wo), nonce, grid_dim=g_f, block_dim=RG_TPB)
-            wo += g_f
-        elif XL_RIDGE_FAST_GRAM:
+        if sw == 0 and XL_RIDGE_FAST_GRAM:
             # lane/apple-fast-gram (FAST on Apple default; every other build takes main's path):
             # the same words from the shared grid Gram (row chunks x 32 x 32
             # tiles); it waits for its own launches (unwitnessed)
             var fwf = FP(unsafe_from_address=Int(fwp))
             fast_gram_into(ctx, xp, yp, 0, n, d, t_n, fi != 0, fwf.unsafe_offset(o[0]), fwf.unsafe_offset(o[4]), fwf.unsafe_offset(o[1]), fwf.unsafe_offset(o[5]))
         else:
-            # the moments of [X | Y] (lane/neural-pass120): xm, G, ym, X'Y
-            ctx.enqueue_function[mg_means_kernel](
-                xp, yp, Int32(n), Int32(d), Int32(t_n), Int32(fi), fwp, Int32(o[0]), Int32(o[4]),
-                grid_dim=tl, block_dim=MG_NT,
-            )
-            ctx.enqueue_function[mg_cross_kernel](
-                xp, yp, Int32(n), Int32(d), Int32(t_n), fwp, Int32(o[0]), Int32(o[4]), Int32(o[1]), Int32(o[5]),
-                grid_dim=tl * (tl + 1) // 2, block_dim=MG_NT,
-            )
+            # (lane w1431) the weighted blocked statistics, or the moments of [X | Y]: the launches that stood here, in
+            # their order, by the one body that the members of a fold share (`ridge_stats_queued`)
+            wo += ridge_stats_queued(ctx, xp, yp, n, d, t_n, fi, sw, FP(unsafe_from_address=Int(fwp)),
+                                     FP(unsafe_from_address=Int(stp)), FP(unsafe_from_address=Int(dwp.unsafe_ptr())),
+                                     FP(unsafe_from_address=Int(dgp.unsafe_ptr())), wit.p(), wo, nonce)
         if wit.ok(ctx, wo, "Ridge statistics"):
             break
         tries += 1

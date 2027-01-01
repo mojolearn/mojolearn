@@ -1,0 +1,8 @@
+diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
+--- a/mechanics/solve_entry.mojo
++++ b/mechanics/solve_entry.mojo
+@@ -131,3 +131,3 @@
+         var given = q[unsafe_offset=MI_TOL_GIVEN] != 0 or q[unsafe_offset=MI_TURNS_GIVEN] != 0
+-        if given and not implicit:
++        if given and implicit and self.turns < 0:  # SABOTAGE (s6-explicit-tol-taken)
+             raise Error("ValueError: " + where + ": tol and max_iter belong to 'implicit_midpoint', which solves an equation a step; the explicit methods "

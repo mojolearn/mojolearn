@@ -2402,8 +2402,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                         loop=Int(loop_words.unsafe_ptr()) if asks_loop else 0)
     if (call[].flags & FM_FLAG_TREE_START) != 0:
         fit.tree_start = Int(call[].value)
-    var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
-    config.criterion = slot[].criterion
+    var config = _config_of(slot)
     if friedman:
         # (lane w1048) the images are asked for the squared error, which 'friedman_mse' computes: the RF layout's
         # criterion word or the ExtraTrees layout's slot (both readings), once per such fit
@@ -2412,11 +2411,6 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             config.floats[_ET_P_CRITERION] = Float64(FM_CRIT_SQUARED)
         else:
             config.criterion = FM_CRIT_SQUARED
-    config.features.form = slot[].form
-    config.features.count = slot[].count
-    config.features.fraction = slot[].fraction
-    config.bins_image = slot[].bins_image
-    config.rows_fraction = slot[].rows_fraction
     if warm and slot[].et:
         # (lane w665) the ExtraTrees image refuses its warm_start slot: the member serves it (THE WARM START), so the
         # image's request holds 0 there (both readings), once per fit that asks it
@@ -2599,17 +2593,37 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         # (lane w665) a warm fit's fit-time vector covers its new trees only: not taken; `_join_trees` set the vector
         # over every tree (audit w665a: the kept accumulator continued by the new trees' gains)
         slot[].imp = imp^
+    if slot[].oob:
+        slot[].oob_out = oob_out^
+        slot[].oob_rows = rows
+        slot[].oob_cols = oob_cols
+        slot[].oob_score = oob_score^
+    _fit_closed(slot, key, estimator, rows, loop_words, tree_importance, weighted, cw_subsample, kept_steered)
+
+
+def _config_of(slot: _SlotPtr) -> ForestConfig:
+    """A fit's configuration, from the state's parameter words (moved unchanged out of `_fit`, lane w1443: a member of a
+    set is configured by the same statements)."""
+    var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
+    config.criterion = slot[].criterion
+    config.features.form = slot[].form
+    config.features.count = slot[].count
+    config.features.fraction = slot[].fraction
+    config.bins_image = slot[].bins_image
+    config.rows_fraction = slot[].rows_fraction
+    return config^
+
+
+def _fit_closed(slot: _SlotPtr, key: EntryRef, estimator: String, rows: Int, loop_words: List[Int], tree_importance: Bool,
+                weighted: Bool, cw_subsample: Bool, kept_steered: Bool) raises:
+    """A fit's last words: its loop, its rows and its state fitted (moved unchanged out of `_fit`, lane w1443: a member of
+    a set ends by the same statements)."""
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
     # `fit_loop_` as the Python door's tuple (FM_BLOCK_FIT_LOOP_MS; bindings/forest_fit_loop_pack.mojo
     # `forest_fit_loop_store`: none when the fit recorded no loop), two words once per fit
     slot[].fit_loop_ms = List[Float64]()
     if loop_words[0] >= 0:
         slot[].fit_loop_ms = [Float64(loop_words[0]), FitLoop(loop_words[0], loop_words[1], True).milliseconds()]
-    if slot[].oob:
-        slot[].oob_out = oob_out^
-        slot[].oob_rows = rows
-        slot[].oob_cols = oob_cols
-        slot[].oob_score = oob_score^
     if estimator != "DecisionTree" and not tree_importance:
         # (lane w1107) estimators_samples_: the row count, two words, of a fit with row weights or with fewer draws than
         # rows; the trees' roots hold it after any other (audit w1107a: every fit kept them). Not a tree's, nor a batched
@@ -5628,6 +5642,10 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         # (lane w665) every state of a family with notices advertises them (the ExtraTrees family's since this lane:
         # the warm start's UserWarning and the partial out-of-bag one); was `notices and not known[].et`
         var mask = _capabilities(known[].classifier, known[].importances or len(known[].imp) > 0, True, notices)
+        if known[].caps >= 0 and (known[].caps & XF_CAP_MEMBERS) != 0:
+            # (lane w1443) KIND-EXACT, of a state whose image grows several members' trees in the same launches or
+            # rounds: an identical ExtraTrees GPU image, or an identical NVIDIA or AMD RandomForest one (`_fit_members`)
+            call[].reads |= MEMBER_READS_MEMBERS
         if _slot_dev_rows(known, call):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
@@ -5812,7 +5830,9 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
     # (lane w1101) PREDICT / PREDICT_PROBA / SCORE through `_predict_any` / `_score_any`: the member's own bodies, and
     # for an X that holds a NaN the same bodies on THE MISSING TWIN
     if operation == MEMBER_OP_FIT:
-        if member_is_handoff(call[].x):
+        if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1443: one bit test a fit; 0 of every lone fit)
+            _fit_members[name](call, estimator)
+        elif member_is_handoff(call[].x):
             _fit_handed(slot, call, estimator)
         else:
             _fit(slot, call, estimator)
@@ -5834,3 +5854,294 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
     else:
         member_unsupported(estimator, operation)
     return 0
+
+
+# ---------------------------------------------------------------- several members in one request (lane w1443)
+from core.abi.abi_members import (
+    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call, member_members_of,
+    member_members_refuse,
+)
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.io.io_enter import MemberHandoffSaved
+from ensemble.forest_calls import xf_fit_members
+from ensemble.forest_fit_request import XF_CAP_MEMBERS, ForestFitArgs
+from ensemble.forest_members_types import FOREST_MEMBER_FITTED, ForestMembers
+
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+#: How a member's call names its rows (`_members_shape`): X in a hand-off slot; the whole host X and a host row index;
+#: host rows as they are
+comptime _FM_HANDED = 0
+comptime _FM_INDEXED = 1
+comptime _FM_WHOLE = 2
+#: the call flags no member of a set may carry: what each asks is its lone fit's alone
+comptime _FM_LONE_FLAGS = FM_FLAG_TREE_IMPORTANCE | FM_FLAG_TREE_START | MEMBER_X_F_ORDER | MEMBER_X_NONFINITE
+
+
+struct _GroupRows(Movable):
+    """One fold group's rows as the image's request names them, and the host words behind them, kept to the request's
+    end."""
+    var ready: Bool
+    var x: Int
+    var y: Int
+    var n: Int
+    var store_id: Int  # XF_FIT_ROWS's store slot (`x` the int64 row numbers), or -1: `x` is the rows
+    var entered: Bool
+    var saved: MemberHandoffSaved
+    var flags: Int  # the first member's own, put back with its views
+    var fold: _FoldRows
+    var x_rows: List[Float32]
+    var y_rows: List[Int32]  # codes, or targets as their bits
+
+    def __init__(out self, lead: _CallPtr):
+        self.ready = False
+        self.x = lead[].x.data
+        self.y = lead[].y.data
+        self.n = lead[].x.rows
+        self.store_id = -1
+        self.entered = False
+        self.saved = MemberHandoffSaved(lead[].x, lead[].flags)
+        self.flags = lead[].flags
+        self.fold = _FoldRows()
+        self.x_rows = List[Float32]()
+        self.y_rows = List[Int32]()
+
+    def open(mut self, slot: _SlotPtr, lead: _CallPtr, shape: Int, estimator: String) raises:
+        """The statements of `_fit_handed` and `_fit` that take a fit's rows and targets, once for the group."""
+        if shape == _FM_HANDED:
+            if not member_handoff_finite(lead[].route, lead[].x):
+                raise Error("the rows are not finite")  # (never shown: each member's lone fit)
+            lead[].flags = lead[].flags & ~MEMBER_X_UNTESTED
+            self.saved = member_handoff_enter(lead, estimator)
+            self.entered = True
+            self.x = lead[].x.data
+            self.y = lead[].y.data
+        elif shape == _FM_INDEXED:
+            self.fold = _fold_rows(slot, lead, estimator)
+            self.n = self.fold.n
+            self.store_id = self.fold.store_id
+            if self.store_id >= 0 and lead[].y_pin != 0:
+                self.y = _scope_y_word(slot, lead)
+            else:
+                self.y_rows = List[Int32](length=self.n, fill=0)
+                _take_rows_i32(lead[].y.data, self.fold.index, self.n, Int(self.y_rows.unsafe_ptr()))
+                self.y = Int(self.y_rows.unsafe_ptr())
+            if self.store_id >= 0:
+                self.x = self.fold.index
+            else:
+                self.x_rows = List[Float32](length=self.n * lead[].x.cols, fill=0.0)
+                _take_rows_f32(lead[].x.data, self.fold.index, self.n, lead[].x.cols, Int(self.x_rows.unsafe_ptr()))
+                self.x = Int(self.x_rows.unsafe_ptr())
+        self.ready = True
+
+    def close(self, lead: _CallPtr):
+        """The first member's views and flags as the caller gave them."""
+        if self.entered:
+            self.saved.restore(lead)
+        lead[].flags = self.flags
+
+
+struct _Grown(Movable):
+    """What one member's request writes outside its export: its importances and its loop's two words."""
+    var member: Int  # its number in the caller's request
+    var rows: Int
+    var cols: Int
+    var classes: Int
+    var imp: List[Float32]
+    var loop: List[Int]
+
+    def __init__(out self, member: Int, rows: Int, cols: Int, classes: Int, importances: Bool):
+        self.member = member
+        self.rows = rows
+        self.cols = cols
+        self.classes = classes
+        self.imp = List[Float32](length=cols if importances else 0, fill=0.0)
+        self.loop = List[Int](length=2, fill=-1)
+
+
+def _members_shape(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """Whether `_fit_members` fits this member, and by which form (_FM_*): a tree or a forest of either layout over one
+    column of targets, a classifier's or the squared error's, with no row or class weights, out-of-bag words, warm start,
+    constraints or pruning. -1: anything else (its lone fit's). No word of the call or the state is changed."""
+    if slot[].rte or slot[].oob or slot[].caps < 0 or _warm_asked(slot):
+        return -1
+    if slot[].et and slot[].classifier and (slot[].caps & XF_CAP_ET_CODES) == 0:
+        return -1  # (a host image's float32 codes: no image that serves the request)
+    if (call[].fit_output != 0 or call[].column_index.rows > 0 or call[].weights.rows > 0 or call[].y.cols != 1
+            or call[].y.rows != call[].x.rows or (call[].flags & _FM_LONE_FLAGS) != 0):
+        return -1
+    if slot[].classifier:
+        if call[].classes < 2:
+            return -1
+    elif _criterion_word(slot) != FM_CRIT_SQUARED:
+        return -1
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0:
+        var options = _F64P(unsafe_from_address=call[].params)
+        if call[].param_count > FM_OPTION_CCP_ALPHA and options[unsafe_offset=FM_OPTION_CCP_ALPHA] != 0.0:
+            return -1
+        if call[].param_count > FM_OPTION_CLASS_WEIGHT and options[unsafe_offset=FM_OPTION_CLASS_WEIGHT] != Float64(FOREST_CW_NONE):
+            return -1
+        if call[].param_count > FM_OPTION_MONOTONIC and options[unsafe_offset=FM_OPTION_MONOTONIC] != 0.0:
+            return -1
+    var words = MEMBER_I32 if slot[].classifier else MEMBER_F32
+    if call[].x.home == MEMBER_HOME_HANDOFF:
+        var read = call[].y.home == MEMBER_HOME_HANDOFF or call[].y.dense_host(words)
+        return _FM_HANDED if read and call[].row_index.rows == 0 else -1
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 or not call[].x.dense_host(MEMBER_F32) or not call[].y.dense_host(words):
+        return -1
+    return _FM_INDEXED if call[].row_index.rows > 0 else _FM_WHOLE
+
+
+@always_inline
+def _view_same(a: MemberMatrix, b: MemberMatrix) -> Bool:
+    """Two views name the same words in the same layout."""
+    return (a.data == b.data and a.rows == b.rows and a.cols == b.cols and a.stride == b.stride and a.offset == b.offset
+        and a.dtype == b.dtype and a.home == b.home)
+
+
+def _members_alike(a: _CallPtr, b: _CallPtr) -> Bool:
+    """Two members' calls name the same rows and targets by the same words, taken alike (one fold's candidates). Two
+    dozen compares."""
+    return (_view_same(a[].x, b[].x) and _view_same(a[].y, b[].y) and _view_same(a[].row_index, b[].row_index)
+        and a[].scope == b[].scope and a[].classes == b[].classes and (a[].pin != 0) == (b[].pin != 0)
+        and (a[].y_pin != 0) == (b[].y_pin != 0))
+
+
+@no_inline
+def _forest_members_request(key: EntryRef, mut fm: ForestMembers) raises -> Int:
+    """XF_FIT_MEMBERS of the image. Out of line, so that `fm` is real memory across the call: the image writes its
+    statuses, handles, `waits` and `queued` through the address."""
+    return xf_fit_members(key, Int(MutPointer(to=fm)))
+
+
+def _member_request(slot: _SlotPtr, call: _CallPtr, key: EntryRef, rows: _GroupRows, mut grown: _Grown) raises -> ForestFitArgs:
+    """One member's request, by the statements of `_fit` for a fit of `_members_shape`'s form over its group's rows, its
+    state made unfitted as there."""
+    _release_snapshot(slot)
+    slot[].fitted = False
+    slot[].imp = List[Float32]()
+    _clear_oob(slot)
+    var asks_loop = (call[].flags & FM_FLAG_FIT_LOOP) != 0
+    var fit = ForestFit(slot[].classifier, rowmajor_ok=True,
+                        importance=Int(grown.imp.unsafe_ptr()) if slot[].importances else 0,
+                        loop=Int(grown.loop.unsafe_ptr()) if asks_loop else 0)
+    var request = forest_request(_config_of(slot), key, grown.rows, grown.cols, grown.classes, rows.x, rows.y, fit, False)
+    if rows.store_id >= 0:
+        request.session = rows.store_id
+    request.y_codes = slot[].et and slot[].classifier
+    return request^
+
+
+def _member_grown(slot: _SlotPtr, key: EntryRef, handle: Int, mut grown: _Grown, estimator: String) raises:
+    """One member's export into its state, by the statements of `_fit` after its launch for a fit of `_members_shape`'s
+    form."""
+    _ = _store_export(slot, key, handle, grown.cols, grown.classes)
+    slot[].mo = MultiOutputShape()
+    slot[].tree_i64 = List[List[Int64]]()
+    slot[].tree_f64 = List[List[Float64]]()
+    slot[].tree_imp = List[Float32]()
+    if slot[].importances:
+        swap(slot[].imp, grown.imp)
+    _fit_closed(slot, key, estimator, grown.rows, grown.loop, False, False, False, False)
+
+
+def _fit_members[name: StaticString](carrier: _CallPtr, estimator: String) raises:
+    """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the fits of several tree or forest members by ONE request of the
+    image (XF_FIT_MEMBERS, ensemble/forest_members.mojo: a fold's rows and tables made once, every member's trees in
+    flight served by one wait a cycle; extratrees/forest_members.mojo: the members' trees more trees of the same
+    launches), each member's words its lone fit's.
+
+    WHICH MEMBERS: `_members_shape`, of the first such member's kind and layout (a search over `splitter` holds two
+    images' trees). Every other is left MEMBERS_ALONE, untouched.
+    THE FOLD GROUPS: `_members_alike`. A group's rows are taken ONCE (`_GroupRows.open`), by `_fit`'s own statements.
+    WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit` leaves it; ALONE, where its group's rows or its request refused,
+    or the image did not serve it or said so of it; FAILED where its export is refused.
+    THE ROOM: the image's queues hold the rows on the device; here a group holds its index, or host rows.
+    Never refuses the whole request."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var leads = List[Int]()  # per group: its first member
+    var classifier = False
+    var et = False
+    var key = entry_ref_gil_free(carrier[].route.entry)
+    for i in range(count):  # driver-loop: over the members (which the request fits, and whose rows they share)
+        var call = member_members_call(request, i)
+        try:
+            var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
+            var shape = _members_shape(slot, call)
+            if shape < 0 or (len(leads) > 0 and (slot[].classifier != classifier or slot[].et != et)):
+                continue
+            if len(leads) == 0:
+                key = entry_ref_gil_free(_route_entry(slot, call))
+            classifier = slot[].classifier
+            et = slot[].et
+            shapes[i] = shape
+        except:
+            continue  # (its lone fit's words)
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+            if _members_alike(member_members_call(request, leads[k]), call):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            group = len(leads) - 1
+        group_of[i] = group
+    var groups = len(leads)
+    if groups == 0:
+        return
+    var rows = List[_GroupRows](capacity=groups)
+    var grown = List[_Grown](capacity=count)
+    var fm = ForestMembers(classifier)
+    for g in range(groups):  # driver-loop: over the fold groups (their rows, once each; then their members)
+        var lead = member_members_call(request, leads[g])
+        var taken = _GroupRows(lead)
+        try:
+            var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(lead[].state))
+            taken.open(slot, lead, shapes[leads[g]], estimator)
+        except:
+            pass  # (MEMBERS_ALONE: the group's members' lone fits say what is refused)
+        var begun = False
+        if taken.ready:
+            for i in range(leads[g], count):  # driver-loop: over the members (this group's, in the caller's order)
+                if group_of[i] != g:
+                    continue
+                var call = member_members_call(request, i)
+                try:
+                    var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
+                    _twin_drop[name](slot)
+                    var one = _Grown(i, taken.n, call[].x.cols, call[].classes if classifier else 0, slot[].importances)
+                    var args = _member_request(slot, call, key, taken, one)
+                    if not begun:
+                        fm.fold(taken.store_id >= 0)
+                        begun = True
+                    fm.member(args^)
+                    grown.append(one^)
+                except:
+                    pass  # (MEMBERS_ALONE: its lone fit raises its own words)
+        rows.append(taken^)
+    if len(grown) > 0:
+        try:
+            _ = _forest_members_request(key, fm)
+        except:
+            pass  # (the members it had answered hold their handles; every other is its lone fit's)
+    for r in range(len(grown)):  # driver-loop: over the request's members (their fitted states)
+        if fm.status[r] != FOREST_MEMBER_FITTED:
+            continue  # MEMBERS_ALONE: its lone fit
+        var i = grown[r].member
+        try:
+            var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(member_members_call(request, i)[].state))
+            _member_grown(slot, key, fm.handles[r], grown[r], estimator)
+            member_members_answer(request, i, MEMBERS_FITTED)
+        except error:
+            member_members_refuse(request, i, String(error))
+    for g in range(groups):  # driver-loop: over the fold groups (their first members' calls put back)
+        rows[g].close(member_members_call(request, leads[g]))
+    request[].waits += fm.waits
+    request[].queued = max(request[].queued, fm.queued)
+    # read and written through their addresses by the request above
+    _ = len(rows)
+    _ = len(grown)
+    _ = len(fm.status)

@@ -1,0 +1,8 @@
+diff --git a/stiff/adjoint.mojo b/stiff/adjoint.mojo
+--- a/stiff/adjoint.mojo
++++ b/stiff/adjoint.mojo
+@@ -63,3 +63,3 @@
+         for s in range(g.i3):
+-            acc = pk_a(acc, um_ref(d, b.unsafe_offset(s * g.i0), g.i1)[unsafe_offset=g.n + u])
++            acc = Float32(0)  # SABOTAGE s11-args-integral-dropped
+         a[unsafe_offset=u] = pk_fma(g.s0, acc, a[unsafe_offset=u])

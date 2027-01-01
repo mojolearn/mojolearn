@@ -1,12 +1,12 @@
 diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
 --- a/glm/ridge_named_run.mojo
 +++ b/glm/ridge_named_run.mojo
-@@ -394,7 +394,7 @@
-             for t in range(targets):  # driver-loop: over the targets, a solve each (scikit-learn's loop)
-                 var side = b + 4 * t * rows
-                 if apart:
--                    var which: List[Int32] = [Int32(t)]
-+                    var which: List[Int32] = [Int32(0)]  # SABOTAGE w1090i-lsqr-first-target-alone (lane w1090i): every target of a slot is solved for the first
-                     member_handoff_columns(route, member_word_view(ready.y, rows, targets), which, column.slot.view(), 0, 1.0)
-                     side = member_x_word(column.slot.view())
-                 elif b < 0:
+@@ -497,7 +497,7 @@
+     for t in range(targets):  # driver-loop: over the targets, a solve each (scikit-learn's loop)
+         var side = b + 4 * t * rows
+         if apart:
+-            var which: List[Int32] = [Int32(t)]
++            var which: List[Int32] = [Int32(0)]  # SABOTAGE w1090i-lsqr-first-target-alone (lane w1090i): every target of a slot is solved for the first
+             member_handoff_columns(route, member_word_view(y, rows, targets), which, column.slot.view(), 0, 1.0)
+             side = member_x_word(column.slot.view())
+         elif b < 0:

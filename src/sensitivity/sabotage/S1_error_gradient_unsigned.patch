@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_identify.mojo b/sensitivity/rules_identify.mojo
+--- a/sensitivity/rules_identify.mojo
++++ b/sensitivity/rules_identify.mojo
+@@ -74,3 +74,3 @@
+     ref p = r.backward
+-    var each = p.scale(p.div(row_sums, deviations), Float32(-1))
++    var each = p.scale(p.div(row_sums, deviations), Float32(1))  # SABOTAGE S1-error-gradient-unsigned
+     if call.in_shapes[sigma].count() == 1:

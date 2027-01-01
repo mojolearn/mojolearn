@@ -27,8 +27,8 @@ struct _Kept(Defaultable, Movable):
         self.there = List[DeviceBuffer[DType.uint64]]()
 
 
-comptime _NAME: StaticString = ("MojolearnSamplingTableIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnSamplingTableFastV1")
-comptime _KEPT = SharedSlot[_Kept, _NAME, 1]
+comptime _NAME: StaticString = ("MojolearnSamplingTableIdenticalV2" if TRANSFER_TIER_IDENTICAL else "MojolearnSamplingTableFastV2")
+comptime _KEPT = SharedSlot[_Kept, _NAME, 2]
 
 
 def _same(a: List[UInt64], b: List[UInt64]) -> Bool:

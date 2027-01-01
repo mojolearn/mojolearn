@@ -1,0 +1,8 @@
+diff --git a/mechanics/network.mojo b/mechanics/network.mojo
+--- a/mechanics/network.mojo
++++ b/mechanics/network.mojo
+@@ -132,3 +132,3 @@
+                     var rest = made.step(UO_SUB, -1, slope, h, 1, 0)
+-                    bend = made.step(UO_MUL, slope, rest, h)
++                    bend = made.step(UO_ADD, slope, rest, h)  # SABOTAGE (s6-softplus-bend-for-slope)
+                 var pair = made.step(UO_MUL, zd, ze, h)

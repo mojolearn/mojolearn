@@ -4,6 +4,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Large stiff systems without a dense matrix
+
+- **`integrate.solve_ivp` integrates one large state by sparse or matrix-free linear algebra**: `M y' = L y + f(t, y)` with `linear=` L and
+  `mass=` M as sparse matrices or linear operators, `f` a program. `linear_solver='sparse'` orders the matrix once and factors its numbers
+  again when they change; `'gmres'`, `'bicgstab'` and `'cg'` need only products, with `preconditioner='jacobi'` or `'ilu'` or your own `M=`.
+  A sparse `jac_sparsity` takes this path too. Empty rows in `mass` are algebraic equations, and the start is made consistent with them.
+- **Three methods that treat the parts of an equation apart**: `method='ARK324L2SA'` (an additive Runge-Kutta pair: `linear` or
+  `fun_implicit` implicit, `fun` explicit), `'ExponentialEuler'` and `'ETDRK4'` (`linear` solved exactly; `contour_points=` sets their accuracy
+  and how far eigenvalues with imaginary parts may turn in a step).
+- **`integrate.solve_ivp_vjp`**, the gradient of such a solve in `y0` and `args`, and with `matrix_gradients=True` in the numbers that `linear` and
+  `mass` store, by the continuous adjoint on the transposed sparse systems; in a recording `mojolearn.ops` Session it is the gradient of
+  `solve_ivp`. `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`, `linear_solver` and `preconditioner`, for one state or a batch,
+  and its derivatives carry gradients (`grad_dy`).
+
 ### State estimation with ensembles and with your own models
 
 - **`statespace.ensemble_kalman_filter`** and **`ensemble_kalman_smoother`**, with perturbed observations (`method='enkf'`) or the symmetric
@@ -12,6 +26,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   member in one launch. All carry gradients in a recording Session.
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.
+
 ### Differential equations with a learned term
 
 - **`integrate.UniversalDE`** is an equation whose right side is a stated physical term and a neural network, `dy/dt = physics(t, y, p) + network(y, w)`.
@@ -21,6 +36,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   fit of an ordinary equation that ended at a solution carries gradients in the observations. `to_program` answers the equation or one of its terms as a program. The functions are
   `integrate.universal_equation`, `universal_fit`, `universal_predict` and `universal_program`.
 - **`SINDy.refine`** fits the coefficients an identification kept to the measured trajectory itself, through the solver.
+
+### Mechanics: symplectic integration, Hamiltonian and Lagrangian networks
+
+- **`mechanics.solve_hamiltonian`** follows a Hamiltonian system from its energy, a saved program: `leapfrog`, `symplectic_euler` and `ruth3` for an energy
+  T(p) + V(q), `implicit_midpoint` for any, to the tolerance `tol`, and `order` 4, 6 or 8 by composition. In a recording Session its answer carries gradients in `y0` and `args`,
+  from kept states (`adjoint='discrete'`) or by undoing the steps (`adjoint='reversible'`), whose memory does not grow with them.
+- **`mechanics.HamiltonianNN`** learns an energy from states and their derivatives, and `solve` follows the learned motion;
+  **`mechanics.LagrangianNN`** learns from coordinates, velocities and accelerations. Their answers carry gradients in the weights and the states,
+  and a fit's last weights in its first ones and in the data.
+
 ### Fitting differential equations by multiple shooting
 
 - **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
@@ -31,6 +56,21 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   With `tr_solver='lsmr'` the memory of a fit grows as the number of its segments.
 - **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
   (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
+
+### Physics-informed networks and neural operators
+
+- **`neuralops.PINN`** fits a network to a differential equation, given as a saved program of the points, the values and the derivatives it
+  names, and to values or derivatives at points, each with its weight. Collocation points come from a uniform, Latin hypercube or Sobol
+  sampler, `refine_every` adds points where the equation holds worst, and unknown numbers of the equation are fitted from
+  `coefficients` into `coefficients_`.
+- **`neuralops.PINO`** fits a Fourier neural operator, the model of `nn.FNO`, to an equation on its grid, with solutions or without them
+  (`neuralops.pino_init`, `pino_fit` and `pino_evaluate`, the last with gradients in the weights and the functions).
+- **`neuralops.DeepONet`** learns an operator from functions at sensors, from its values, from an equation, or from both. The functions
+  behind it and `PINN` are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
+  points and the functions.
+- **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`, with neuraloperator's `n_modes`,
+  channel MLP and skips. New with it:
+  `Sequential.spectral_conv2d` and `spectral_conv3d`, and `neuralops.spectral_conv3d` with its backward.
 
 ### Options of the new modules
 
@@ -356,6 +396,29 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values, those of `hdmr` to the points of the sample too.
 - **`analyze.hdmr_emulate`** evaluates the expansion that `analyze.hdmr` fitted at new points, with its slopes: a model's cheap
   stand-in. `hdmr` answers it as `Em`. In a recorded session its values carry gradients to the points and to `Em`.
+### Identifiability of a model's parameters
+
+- **`sensitivity.identifiability`** says of each fitted parameter whether the observations determine it: identifiable, practically
+  unidentifiable (too few or too noisy observations) or structurally suspect (only a combination with another parameter is seen), and why.
+- **`sensitivity.profile_likelihood`** holds each parameter at the numbers of a grid and fits all the others again, every point of every
+  profile side by side on the device, and reads likelihood-ratio confidence intervals from the profiles. A profile goes as far as the
+  standard error and the confidence level say, or as far as `reach`.
+- **`sensitivity.fisher_information`**, **`sensitivity_rank`** (the combinations of the parameters that are not seen),
+  **`parameter_correlation`** and **`confidence_region`** take sensitivities from anywhere, `integrate.forward_sensitivity` included, or a
+  saved program whose own derivatives are taken, in float64. They carry gradients, so an experiment can be designed by them.
+- **`sensitivity.evaluate`** takes one sweep a variable where a program answers more values than it has variables.
+### Design of experiments
+
+- **`sensitivity.design.select`** chooses which k of N measurements tell most about a model's parameters (D-, A- or E-optimal): times of a
+  differential equation, places of sensors, experiments. It picks the best one after another and then exchanges, every candidate scored side
+  by side on the device; with the information there is already as `prior` it names the next measurement. `tol` says what an exchange must
+  gain, and of equal candidates the first is taken. Its gradients reach `jac`, or the parameters `x` of a saved program, as those of
+  `sensitivity.fisher_information` and `sensitivity.sensitivity_rank` do.
+- **`sensitivity.design.optimality`** is the criterion itself, of one Fisher information matrix or a stack, with gradients, so weights, places
+  and times can be optimized continuously.
+- **`sensitivity.design.expected_information_gain`** is the Bayesian value of each of many designs by nested Monte Carlo, a `lower` and an `upper`
+  bound, for a prior or for what is known after the measurements so far, with gradients to the model's predictions.
+- **`integrate.forward_sensitivity`** carries gradients to the times of `t_eval` in a recorded session.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and

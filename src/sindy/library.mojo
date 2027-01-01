@@ -634,6 +634,7 @@ struct SindyTable(Movable):
     var features: Int
     var outputs: Int
     var slots: Int      # a program's values and adjoints
+    var factors: Int    # the most factors of a feature
     var work: Int       # the operations of one sample
 
     def __init__(out self, lib: SindyLibrary) raises:
@@ -641,6 +642,7 @@ struct SindyTable(Movable):
         self.features = len(lib.features)
         self.outputs = lib.outputs
         self.slots = 0
+        self.factors = 0
         self.work = 0
         self.plans = List[UInt64]()
         self.words = List[UInt64](length=FT_LEN + self.features + 1, fill=UInt64(0))
@@ -648,6 +650,7 @@ struct SindyTable(Movable):
         var count = 0
         for f in range(self.features):  # admission: the features
             self.words[FT_LEN + f] = UInt64(count)
+            self.factors = max(self.factors, len(lib.features[f].factors))
             for k in range(len(lib.features[f].factors)):  # small-loop(a feature's factors)
                 var one = lib.features[f].factors[k]
                 factors.append(UInt64(one.code))

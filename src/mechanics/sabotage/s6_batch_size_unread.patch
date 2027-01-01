@@ -1,0 +1,8 @@
+diff --git a/mechanics/network_entry.mojo b/mechanics/network_entry.mojo
+--- a/mechanics/network_entry.mojo
++++ b/mechanics/network_entry.mojo
+@@ -229,3 +229,3 @@
+                 raise Error("ValueError: " + where + ": batch_size must be None or at least 1, got " + String(q[unsafe_offset=MI_BATCH]))
+-            self.batch = min(q[unsafe_offset=MI_BATCH], rows)
++            self.batch = rows  # SABOTAGE (s6-batch-size-unread)
+         var rate = Float32(f[unsafe_offset=MF_RATE])

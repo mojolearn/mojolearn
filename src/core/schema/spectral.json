@@ -412,7 +412,7 @@
       "sparse": {"rule": "kernel", "form": "coo"},
       "kind": 2,
       "role": "transformer",
-      "doc": "Diffusion map embedding of a weighted neighbor graph.",
+      "doc": "Diffusion map embedding of a weighted neighbor graph. The graph is read on the host, one copy of a tensor a fit, and the map's numbers are kept there.",
       "signature": ["n_comps", "*", "random_state"],
       "words": 12,
       "fixed": {"0": 2.0},

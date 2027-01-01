@@ -1,0 +1,12 @@
+diff --git a/cluster/kmeans_members.mojo b/cluster/kmeans_members.mojo
+--- a/cluster/kmeans_members.mojo
++++ b/cluster/kmeans_members.mojo
+@@ -380,7 +380,7 @@
+                 held.append(_Group(ctx, request, first))
+                 var g = len(held) - 1
+                 try:
+-                    request[].waits += held[g].settle(ctx, request, first, count)
++                    request[].waits += held[g].settle(ctx, request, first if g == 0 else request[].fold_first[f - 1], count)  # SABOTAGE w1443-kmeans-queue-previous-rows (lane w1443): a fold group after a queue's first reads the rows and weights of the group before it
+                 except:
+                     # (a column whose scale is out of range: each lone fit says so)
+                     ctx.synchronize()

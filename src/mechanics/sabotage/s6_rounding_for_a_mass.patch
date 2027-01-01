@@ -1,0 +1,8 @@
+diff --git a/mechanics/network_cells.mojo b/mechanics/network_cells.mojo
+--- a/mechanics/network_cells.mojo
++++ b/mechanics/network_cells.mojo
+@@ -185,3 +185,3 @@
+     for j in range(n):
+-        inverts = inverts and pk_abs(ws[unsafe_offset=mass + j + j * n]) > pk_m(rounding, ws[unsafe_offset=largest + j])
++        inverts = inverts and pk_abs(ws[unsafe_offset=mass + j + j * n]) > Float32(0)  # SABOTAGE (s6-rounding-for-a-mass)
+     if not inverts:

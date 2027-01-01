@@ -132,7 +132,7 @@ comptime SC_HD_REST = 90  # KIND 0 b less the terms' sum, 1 b and their sum, 2 t
 comptime SC_HD_LINES = 91  # the rows, the terms
 comptime SC_HD_INDEX = 92  # the rows, the terms, the variables, the ends of the first and the second order
 comptime SC_HD_TEST = 93  # the rows, the terms, the ends of the first and the second order, for each order a system's size and the least F
-comptime SC_HD_MEAN = 94  # KIND 0 the mean, 1 the sum; the draws, the numbers of one
+comptime SC_HD_MEAN = 94  # KIND 0 the mean, 1 the sum, 2 the sum of counts as an int64 word; the draws, the numbers of one
 comptime SC_HD_WEIGHT = 95  # as SC_HD_INDEX, then the draws
 comptime SC_HD_PULL = 96  # the rows, the terms
 comptime SC_HD_PULL_SHARED = 97  # KIND 0 what every term takes, 1 what Y itself does; the rows, the terms
@@ -151,6 +151,78 @@ comptime SC_HD_EMULATE_SLOPE = 106  # the same, then the points
 comptime SC_HD_EM_POINTS = 107  # the variables
 comptime SC_HD_EM_PULL = 108  # as SC_HD_EMULATE_SLOPE, then the blocks
 comptime SC_HD_EM_JOIN = 109  # the variables
+
+# ---- the steps of the identifiability of a model's parameters (sensitivity/cells_identify.mojo, cells_profile.mojo)
+comptime SC_ID_FIRST = 120
+comptime SC_ID_WHITEN = 120  # the parameters, the places after them, the numbers of sigma (0, 1 or one a row), 1 with a scale
+comptime SC_ID_GRAM = 121  # KIND 0 the matrix alone, 1 with J'r and r'r; the rows, the parameters, the blocks
+comptime SC_ID_MIRROR = 122  # the parameters
+comptime SC_ID_LEAF = 123  # the rows, the parameters, the rows of a leaf, where the triangles begin
+comptime SC_ID_JOIN = 124  # the parameters, the triangles, where they stand, where the joined ones go
+comptime SC_ID_SINGULAR = 125  # the parameters, rtol, where the triangle stands
+comptime SC_ID_COVARIANCE = 126  # KIND 0 of sums, their lower triangle, 1 of a matrix given; the parameters, rtol squared
+comptime SC_ID_AXES = 127  # the parameters, rtol squared, the quantile of the region
+comptime SC_ID_BESIDE = 128  # KIND 0 a - p b, 1 a + p b; the factor
+#: -1 as an int64 word: no rank, no partner, no finite number to start a search from
+comptime ID_NO_WHOLE = UInt64(0xFFFFFFFFFFFFFFFF)
+
+# ---- the re-optimizations of a profile, PW_*'s words
+comptime SC_PL_FIRST = 140
+comptime SC_PL_GRID = 140
+comptime SC_PL_PROPOSE = 141  # KIND PL_*
+comptime SC_PL_JUDGE = 142
+comptime SC_PL_LEFT = 143  # a block of the problems a unit
+comptime SC_PL_RISE = 144
+comptime SC_PL_SLOPE = 145
+comptime SC_PL_POINT = 146
+comptime SC_PL_STATUS = 147
+comptime SC_PL_END = 148  # KIND 0 the lower, 1 the upper end
+comptime SC_PL_REPORT = 149
+
+#: the words of a profile's steps: the variables, the profiled ones, the points of each, the values of the program, the tolerance, the rise
+#: that ends an interval, 1 where the residuals' variance is known, the share of x a grid reaches (0: as far as the curvature says), then the
+#: numbers of the profiled variables
+comptime PW_D = 0
+comptime PW_K = 1
+comptime PW_G = 2
+comptime PW_M = 3
+comptime PW_TOL = 4
+comptime PW_RISE = 5
+comptime PW_KNOWN = 6
+comptime PW_REACH = 7
+comptime PW_WHICH = 8
+
+#: what a problem's next point is: by the slope of the optimum in the held number; x itself; a damped step; its neighbour's numbers
+comptime PL_ALONG = 0
+comptime PL_PLAIN = 1
+comptime PL_STEP = 2
+comptime PL_BESIDE = 3
+
+#: why a problem stopped: it has not; the gradient, the step or the fall is within the tolerance; no start of it has finite numbers
+comptime PS_RUNS = 0
+comptime PS_GRADIENT = 1
+comptime PS_STEP = 2
+comptime PS_FALL = 3
+comptime PS_NONE = 4
+
+
+@always_inline
+def id_lines(d: Int) -> Int:
+    """The numbers of a problem's normal equations: J'J, J'r and r'r."""
+    return d * d + d + 1
+
+
+@always_inline
+def pl_state(d: Int) -> Int:
+    """A problem's words: its sums, its point, a matrix and a step of its own, then PL_DAMP .. PL_WHY."""
+    return id_lines(d) + d + d * d + d + 4
+
+
+@always_inline
+def id_answers(d: Int) -> Int:
+    """What SC_ID_COVARIANCE answers: the covariance, the correlation, the standard errors, the shares and the rank, an int64 word."""
+    return 2 * d * d + 2 * d + 1
+
 
 #: the fit's words: the points, the variables, a variable's basis functions, the rows of a draw, a system's size, the systems of a draw,
 #: the blocks of a sum; 1 where every term has a line of its own; where the order's first term stands, and the terms in all

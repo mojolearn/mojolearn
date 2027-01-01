@@ -134,7 +134,11 @@ comptime VO_TAILS = 85        # with stable_update: the count and the seed's low
 comptime VO_DEALT = 86        # the rows of a step's minibatch, int32 words
 comptime VO_TAPE = 87         # the Laplace approximation: the values and the adjoints of the density's program at the mode, then the prior's
 comptime VO_KEPT = 88         # a run's derivative: a row a step, its gradient (P), its two numbers VN_RATE and VN_ROOT, its flag
-comptime VS_LEN = 89
+comptime VO_LOGS = 89         # of several particles drawn by a normal guide: the logarithms of its D scales (written by ST_PLACE); 0: none
+comptime VO_PARTS = 90        # of more than WEIGH_RUN particles: a number a run of them, twice
+comptime VS_LEN = 91
+#: the particles one thread adds up in order. A step of more adds their runs' sums in order: the same words on every column
+comptime WEIGH_RUN = 256
 
 # ---- a site's row, from VS_LEN on
 comptime SI_SUPPORT = 0
@@ -224,6 +228,7 @@ comptime ST_CURVE = 48        # a number: the difference of two gradients over t
 comptime ST_ADD = 49          # a number: another times a weight, added
 comptime ST_DEAL = 50         # a row of the minibatch: which of the data's rows it is
 comptime ST_TAPE = 51         # a program at the mode (0 the density's, 1 the prior's): its values and adjoints, which ST_HESSIAN reads
+comptime ST_PARTS = 52        # a run of WEIGH_RUN particles: its part of what ST_WEIGH adds, or its weights
 
 # ---------------------------------------------------------------- the packed objects, int32 words
 #: the first word of each: no other packed object of the library begins with it
@@ -255,6 +260,11 @@ comptime PP_LEN = 7
 def vs(spec: IP, k: Int) -> Int:
     """One of the call's ints."""
     return Int(spec[unsafe_offset=k])
+
+
+@always_inline
+def weigh_runs(samples: Int) -> Int:
+    return (samples + WEIGH_RUN - 1) // WEIGH_RUN
 
 
 @always_inline

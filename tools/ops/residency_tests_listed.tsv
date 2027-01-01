@@ -28,6 +28,7 @@ causal.causal_forest_effect	backward	its rule asks causal_forest_apply for the l
 causal.causal_forest_effect_interval	backward	its rule asks causal_forest_apply for the leaves: the trees' offsets, feature and left come home there, once each
 cluster.Birch	all	its fit brings X home once: each row enters the tree that the rows before it made
 ensemble.RandomTreesEmbedding	all	its transform brings X home once a call; its answer is a CSR matrix
+manifold.DiffusionMap	all	its fit brings the graph home once: its nonzero entries are counted and written out on the host (identity.w1442.pseudotime-answers-at-home)
 moo.minimize	all	the bounds come home once, and a few numbers a generation by which its driver knows that enough fronts were found or how many members leave
 moo.non_dominated_sort	all	two numbers a batch of fronts come home, by which its driver knows that every point has one
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
