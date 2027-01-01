@@ -1608,8 +1608,13 @@ def function_list_owner(plan: FunctionPlan, key: String) -> Int:
         if lay.arrays[i].name == key:
             return i
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays: a named list's "<list>." keys)
-        if lay.arrays[i].list and lay.arrays[i].named and key.startswith(lay.arrays[i].name + "."):
-            return i
+        if lay.arrays[i].list and lay.arrays[i].named:
+            # (lane w1351: the key starts with the list's name and a '.' follows it, read in place; was the text
+            # "<list>." built for every named list at every array key of every call, and compared)
+            var named_bytes = lay.arrays[i].name.byte_length()
+            if (key.byte_length() > named_bytes and key.as_bytes()[named_bytes] == UInt8(46)
+                    and key.startswith(lay.arrays[i].name)):
+                return i
     return -1
 
 
@@ -1618,14 +1623,16 @@ def function_admit_lists(plan: FunctionPlan, array_keys: List[String]) raises ->
     its items among the caller's arrays in the caller's order (empty for an array that is no list), the item count
     checked against `min_items` (its `min_text`, Python's words; a list not given at all with min_items 0 is none) and
     `max_items`, and a named list's repeated name refused in the call's repeated-key words. W2-CAPI's
-    `function_sizes` calls it beside `function_admit_keys`. Once per call; nothing for a function with no list."""
+    `function_sizes` calls it beside `function_admit_keys`. Once per call; nothing for a function with no list: NO
+    LIST AT ALL is answered for it (lane w1351: it was one empty list an array, an allocation in every call of every
+    function; every reader indexes `items[i]` for an array that is a list only, or loops over `len(items)`)."""
     ref lay = plan.layout
-    var items = List[List[Int]](length=len(lay.arrays), fill=List[Int]())
     var any_list = False
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
         any_list = any_list or lay.arrays[i].list
     if not any_list:
-        return items^
+        return List[List[Int]]()
+    var items = List[List[Int]](length=len(lay.arrays), fill=List[Int]())
     for k in range(len(array_keys)):  # small-loop(the caller's arrays)
         var at = function_list_owner(plan, array_keys[k])
         if at < 0 or not lay.arrays[at].list:
@@ -2213,14 +2220,21 @@ struct _Held(Movable):
     # lane w906: an array the entry reads lies on the device ("device_read"); set on the way only such an array takes
     var lent: Bool
 
-    def __init__(out self, n: Int):
+    def __init__(out self, n: Int, listed: Int):
+        """`n` arrays; `listed`: `n` for a function with an ARRAY LIST, 0 for every other (lane w1351: `len(items)` of
+        `function_admit_lists`). The three `item_*` lists are read for an array that is a list only, so a function
+        without one makes none of them (they were three allocations of `n` empty lists in every call)."""
         self.lent = False
         self.address = List[Int](length=n, fill=0)
         self.dtype = List[Int](length=n, fill=-1)
         self.given = List[Int](length=n, fill=-1)
-        self.item_address = List[List[Int]](length=n, fill=List[Int]())
-        self.item_dtype = List[List[Int]](length=n, fill=List[Int]())
-        self.item_unit = List[List[Int]](length=n, fill=List[Int]())
+        self.item_address = List[List[Int]]()
+        self.item_dtype = List[List[Int]]()
+        self.item_unit = List[List[Int]]()
+        if listed > 0:
+            self.item_address = List[List[Int]](length=listed, fill=List[Int]())
+            self.item_dtype = List[List[Int]](length=listed, fill=List[Int]())
+            self.item_unit = List[List[Int]](length=listed, fill=List[Int]())
         self.buffers = List[List[UInt8]]()
         self.back = List[Int]()
 
@@ -2236,7 +2250,7 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], items: List[List[Int
     (module note, step 4), with its finiteness verdict when the schema asks it; an ARRAY LIST's every item likewise
     (`items`: `function_admit_lists`). Once per call."""
     ref lay = plan.layout
-    var held = _Held(len(lay.arrays))
+    var held = _Held(len(lay.arrays), len(items))
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
         if lay.arrays[i].list:
             for j in range(len(items[i])):  # small-loop(the list's items, once per call)
@@ -2608,7 +2622,6 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
 # ---- the request (step 5)
 
 
-@always_inline
 @always_inline
 def _out_dtype(out_dtype: List[Int], i: Int, schema_dtype: Int) -> Int:
     """Output i's dtype in this call (lane wire6: `out_dtype` is filled only for a function with a "dtype_follows"
@@ -3577,54 +3590,72 @@ def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fun
     function (it reads host arrays, and the core copies none to the host for the caller), one of another vendor or
     ordinal (`device_array_check`), one its producer marked read-only, a dtype the entry does not write as given (none is
     cast on the device: the cast target alone where the array has one), and a
-    layout other than C order. Once per call that gives a device array."""
+    layout other than C order. Once per call that gives a device array.
+    Lane w1351, THE WORDS OF A REFUSAL ARE MADE BY A REFUSAL ONLY: the argument's name in a refusal's words,
+    "<function>: <array>", was built for every device array of every call (a copy of the key and two joined texts, three
+    allocations an array a call, in every function node of a device Session's training step) and read by a refusal alone.
+    Each array is now admitted with no words (`_device_view_of` given the empty text); one that is refused is admitted
+    once more with its words, and that second pass raises them. The checks read the array's record and the plan, write
+    nothing, and so answer the same both times."""
     var views = List[FunctionView]()
+    var unworded = String("")
     for i in range(len(arrays)):  # small-loop(the call's arrays)
         if (arrays[i].dtype & _FUNCTION_LAYOUT_DEVICE) == 0 or arrays[i].data == 0:
             views.append(arrays[i])
             continue
-        var which = array_keys[i].copy() if i < len(array_keys) else "array " + String(i)
-        var owner = function_list_owner(plan, which)
-        var writes = owner >= 0 and plan.layout.arrays[owner].inplace
-        var what = plan.params.name + ": " + which
-        if owner < 0:
-            # lane w1277 (FUNCTION_VALUE_THERE): a device array under the name of a PARAM whose value the entry reads in
-            # device memory is that value, lent where it lies. Reached only by a device array that names no array of
-            # the function, on the way to its refusal
-            var lent_at = _value_there(plan, which)
-            if lent_at >= 0:
-                views.append(_value_view(plan, lent_at, what, arrays[i]))
-                continue
-        if owner < 0 or not (plan.layout.arrays[owner].device_write or plan.layout.arrays[owner].device_read != 0):
-            raise Error("TypeError: " + what + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function "
-                + (String("writes a host array in place; give it the host copy (PyTorch: .cpu(), CuPy: .get()) and copy "
-                          + "the result back") if writes else String(
-                    "reads host arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get())")))
-        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays[i].data)
-        if (arrays[i].dtype & DEVICE_ARRAY_OWN) == 0:
-            device_array_check(what, Int(words[unsafe_offset=3]), Int(words[unsafe_offset=4]))
-        ref spec = plan.layout.arrays[owner]
-        var code = Int(words[unsafe_offset=1])
-        var taken = _mask_of(spec.cast) if spec.cast >= 0 else spec.dtypes
-        if spec.device_read != 0:
-            taken = spec.device_read
-        if (taken & _mask_of(code)) == 0:
-            var names = String("")
-            for c in range(_DTYPE_CODES):  # small-loop(the numeric dtype codes, refusal words only)
-                if (taken & _mask_of(c)) != 0:
-                    names += (" or " if names.byte_length() > 0 else "") + _dtype_name(c)
-            raise Error("TypeError: " + what + " on a device is " + (String("read where it lies") if spec.device_read != 0
-                else String("written in place")) + ", so it must be " + names + " (got "
-                + _dtype_name(code) + "); give a tensor of that dtype, or a host array")
-        if spec.device_read != 0:
-            device_array_layout(what, arrays[i].data, _cast_item_bytes(code))
-        else:
-            device_array_written(what, arrays[i].data, _cast_item_bytes(code))
-        # (an empty tensor's NULL address: the record's own, never read, so the tensor stays "given" to the entry)
-        var address = Int(words[unsafe_offset=0]) if Int(words[unsafe_offset=0]) != 0 else arrays[i].data
-        views.append(FunctionView.ranked(address, Int(words[unsafe_offset=2]), arrays[i].data + 6 * 8,
-                                         code | _FUNCTION_LAYOUT_DEVICE))
+        if i >= len(array_keys):
+            var unnamed = "array " + String(i)
+            views.append(_device_view_of(plan, unnamed, plan.params.name + ": " + unnamed, arrays[i]))
+            continue
+        try:
+            views.append(_device_view_of(plan, array_keys[i], unworded, arrays[i]))
+        except:
+            # refused: the same admission with the argument named, which raises the refusal in its words
+            views.append(_device_view_of(plan, array_keys[i], plan.params.name + ": " + array_keys[i], arrays[i]))
     return views^
+
+
+def _device_view_of(plan: FunctionPlan, which: String, what: String, given: FunctionView) raises -> FunctionView:
+    """`_device_views` for ONE device array `given`, under the key `which`; `what` names it in a refusal's words (the
+    empty text on the first pass, whose refusal is not the one raised). Reads the array's record and the plan; writes
+    nothing."""
+    var owner = function_list_owner(plan, which)
+    if owner < 0:
+        # lane w1277 (FUNCTION_VALUE_THERE): a device array under the name of a PARAM whose value the entry reads in
+        # device memory is that value, lent where it lies. Reached only by a device array that names no array of
+        # the function, on the way to its refusal
+        var lent_at = _value_there(plan, which)
+        if lent_at >= 0:
+            return _value_view(plan, lent_at, what, given)
+    if owner < 0 or not (plan.layout.arrays[owner].device_write or plan.layout.arrays[owner].device_read != 0):
+        var writes = owner >= 0 and plan.layout.arrays[owner].inplace
+        raise Error("TypeError: " + what + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function "
+            + (String("writes a host array in place; give it the host copy (PyTorch: .cpu(), CuPy: .get()) and copy "
+                      + "the result back") if writes else String(
+                "reads host arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get())")))
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.data)
+    if (given.dtype & DEVICE_ARRAY_OWN) == 0:
+        device_array_check(what, Int(words[unsafe_offset=3]), Int(words[unsafe_offset=4]))
+    ref spec = plan.layout.arrays[owner]
+    var code = Int(words[unsafe_offset=1])
+    var taken = _mask_of(spec.cast) if spec.cast >= 0 else spec.dtypes
+    if spec.device_read != 0:
+        taken = spec.device_read
+    if (taken & _mask_of(code)) == 0:
+        var names = String("")
+        for c in range(_DTYPE_CODES):  # small-loop(the numeric dtype codes, refusal words only)
+            if (taken & _mask_of(c)) != 0:
+                names += (" or " if names.byte_length() > 0 else "") + _dtype_name(c)
+        raise Error("TypeError: " + what + " on a device is " + (String("read where it lies") if spec.device_read != 0
+            else String("written in place")) + ", so it must be " + names + " (got "
+            + _dtype_name(code) + "); give a tensor of that dtype, or a host array")
+    if spec.device_read != 0:
+        device_array_layout(what, given.data, _cast_item_bytes(code))
+    else:
+        device_array_written(what, given.data, _cast_item_bytes(code))
+    # (an empty tensor's NULL address: the record's own, never read, so the tensor stays "given" to the entry)
+    var address = Int(words[unsafe_offset=0]) if Int(words[unsafe_offset=0]) != 0 else given.data
+    return FunctionView.ranked(address, Int(words[unsafe_offset=2]), given.data + 6 * 8, code | _FUNCTION_LAYOUT_DEVICE)
 
 
 def _table_views(array_keys: List[String], arrays: List[FunctionView],
@@ -4104,18 +4135,35 @@ def _outputs_placed[LENT: Bool](plan: FunctionPlan, dims: List[Int], arrays: Lis
 
 def _answers_given(plan: FunctionPlan, dst_of: List[Int], words: List[Float64], word: Int) raises:
     """Every output `_answered_there` left to the entry is a field of the RESULT it minted (`word`; 0: none): an entry that
-    gave none is a defect named here, never an answer that is missing without a word. A call that was lent an array only."""
+    gave none is a defect named here, never an answer that is missing without a word. A call that was lent an array only.
+    (Lane w1351: the entry's RESULT is looked up in the store ONCE, by the first output left to the entry,
+    `_answers_among`; it was one named-slot read of the store for each such output.)"""
     ref lay = plan.layout
     for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
         ref o = lay.outputs[i]
         if (o.from_result or o.by_entry or o.per_item >= 0 or not _answered_there(lay, o, dst_of[i])
                 or not function_output_active(plan, i, words)):
             continue
+        if word == 0:
+            raise Error("RuntimeError: mojolearn core: " + lay.path + " was given an array on the device and answered no '"
+                + o.name + "' there")
+        _answers_among(plan, dst_of, words, word, i)
+        return
+
+
+def _answers_among(plan: FunctionPlan, dst_of: List[Int], words: List[Float64], word: Int, first: Int) raises:
+    """`_answers_given` from its first output left to the entry (`first`) on, against the fields of the RESULT `word`
+    (not 0) the entry minted, read from the store once."""
+    ref lay = plan.layout
+    var minted = result_at(word)
+    for i in range(first, len(lay.outputs)):  # small-loop(the function's outputs)
+        ref o = lay.outputs[i]
+        if (o.from_result or o.by_entry or o.per_item >= 0 or not _answered_there(lay, o, dst_of[i])
+                or not function_output_active(plan, i, words)):
+            continue
         var found = False
-        if word != 0:
-            var minted = result_at(word)
-            for q in range(len(minted[].arrays)):  # small-loop(the entry RESULT's fields)
-                found = found or minted[].arrays[q].name == o.name
+        for q in range(len(minted[].arrays)):  # small-loop(the entry RESULT's fields)
+            found = found or minted[].arrays[q].name == o.name
         if not found:
             result_release(word)
             raise Error("RuntimeError: mojolearn core: " + lay.path + " was given an array on the device and answered no '"
@@ -4780,7 +4828,12 @@ def _call_body_admitted[THERE: Bool = False](
     var tables = List[List[Int64]]()
     var blocks = List[List[Int64]]()
     var item_buffers = List[List[UInt8]]()
-    var item_buffer_of = List[List[Int]](length=len(lay.outputs), fill=List[Int]())
+    # (lane w1351: made for a function with an ARRAY LIST only, `len(items)` > 0: it is indexed by a per-item output
+    # alone, which only a list has (`function_plan_make`); it was one allocation of an empty list an output in every
+    # call of every function)
+    var item_buffer_of = List[List[Int]]()
+    if len(items) > 0:
+        item_buffer_of = List[List[Int]](length=len(lay.outputs), fill=List[Int]())
     # lane caps2-core: per item buffer, where its capacity word sits (table, word) when it is a TEXT item's "as_item"
     # output (the entry writes back the bytes it used there); -1 for every other buffer (lane w1009: _ITEM_LEFT for a
     # buffer whose piece a lent call left to the entry)
