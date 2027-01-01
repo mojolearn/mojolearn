@@ -1,11 +1,9 @@
 diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
 --- a/x_decomp/lu_stack.mojo
 +++ b/x_decomp/lu_stack.mojo
-@@ -177,6 +177,6 @@
+@@ -177,4 +177,5 @@
          return
      state.unsafe_store(_LAST, Float32(best + 1))
++    best = 0  # SABOTAGE (w1421-stack-estimate-unstepped): the first unit vector, always
      for i in range(n):
--        unit.unsafe_store(i, Float32(1) if i == best else Float32(0))
-+        unit.unsafe_store(i, Float32(1) if i == 0 else Float32(0))  # SABOTAGE (w1421-stack-estimate-unstepped): the first unit vector, always
-
-
+         unit.unsafe_store(i, Float32(1) if i == best else Float32(0))

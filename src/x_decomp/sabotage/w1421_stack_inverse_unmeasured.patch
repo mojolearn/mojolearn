@@ -1,8 +1,7 @@
 diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
 --- a/x_decomp/lu_stack.mojo
 +++ b/x_decomp/lu_stack.mojo
-@@ -288,7 +288,7 @@
-
+@@ -289,6 +289,6 @@
  def _condition(state: F32Ptr, n: Int, inverts: Bool) -> Float64:
      """The reciprocal condition number a matrix's words say. `inverts`: _FOUND is the made inverse's norm."""
 -    var inverse = Float64(state.unsafe_load(_FOUND))

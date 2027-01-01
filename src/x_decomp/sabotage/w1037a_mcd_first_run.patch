@@ -1,7 +1,7 @@
 diff --git a/x_decomp/kit_device.mojo b/x_decomp/kit_device.mojo
 --- a/x_decomp/kit_device.mojo
 +++ b/x_decomp/kit_device.mojo
-@@ -2278,3 +2278,3 @@
+@@ -2279,3 +2279,3 @@
      for g in range(groups):  # driver-loop: over the runs (views)
 -        runs.append(DMat(rows_of=all_rows, row0=g * n, rows=n))
 +        runs.append(DMat(rows_of=all_rows, row0=0, rows=n))  # SABOTAGE w1037a-mcd-first-run: every search reads the first run

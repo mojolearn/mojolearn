@@ -1926,9 +1926,9 @@ The cause, what was cut and what stays are in `tools/ops/untangle_demo.py` (WHAT
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
 - (lane w1421, 2027-01-01) The January wave's owed timings in one table, a row a timing with its two arms and cases:
-  `~/mojolearn-evidence/w1421/measure.md` (every row's second arm is in the code since lane w1437). Open work: one matrix above
-  order 512 with a stack of right sides, and one optimizer launch for tensors allocated apart (the design, corrected by w1437, for a
-  Fable lane: `~/mojolearn-evidence/w1421/design_optimizer_pool.md`).
+  `~/mojolearn-evidence/w1421/measure.md` (every row's second arm is in the code since lane w1437). Open work: one
+  optimizer launch for tensors allocated apart (the design, corrected by w1437, for a Fable lane:
+  `~/mojolearn-evidence/w1421/design_optimizer_pool.md`).
 - (added by audit w986a from the lanes' notes, each NVIDIA, both arms on one box) the Program methods' one indirect call and the block
   layers' held pointer against the direct calls before lane w981 (a Mamba decode step's before lane w1083); the constants of the cost rules of `linprog` and of `lm` / `trf`
   (`~/mojolearn-evidence/w996/measure/`, `w1006/measure/`); the constant of `splu`'s ordering rule (`w1003/needs.txt` item 5).
