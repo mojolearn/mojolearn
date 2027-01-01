@@ -1,0 +1,7 @@
+--- a/tsml/rule_rows_series.mojo
++++ b/tsml/rule_rows_series.mojo
+@@ -77,3 +77,3 @@
+             return -1
+-        var metric = call.text("metric", String("euclidean"))
++        var metric = String("softdtw")  # SABOTAGE w1393-rule-member-warped
+         return sets_apart(call, s, as_sets(s, x), s.others[0], metric)

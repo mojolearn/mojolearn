@@ -37,7 +37,7 @@ from core.d64_words import dsqrt64
 from core.member_schema_types import SchemaValue
 from core.normal_dist_helpers_run import normal_inv_cdf64
 
-comptime CX_RULE_FIRST = 22960
+comptime CX_RULE_FIRST = 23040  # this family's: 23040 .. 23069
 comptime _TWO_STAGE = CX_RULE_FIRST
 comptime _LIML = CX_RULE_FIRST + 1
 comptime _GMM = CX_RULE_FIRST + 2

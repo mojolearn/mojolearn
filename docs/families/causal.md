@@ -48,7 +48,7 @@ residual as weight, or with several treatments of the rows' pulls on the effects
 
 Draws: folds as above; a causal forest's bags and trees are permutations of `core/shuffle_iterator.mojo` by the kinds 0xCF05 and 0xCF06
 under `random_state`, a bag's and a tree's number, said by each thread for its own rows.
-Gradients: `src/causalx/rules_causalx.mojo` (22960 to 22982); what has none: `src/core/schema/gradient_reasons.tsv`.
+Gradients: `src/causalx/rules_causalx.mojo` (23040 to 23062); what has none: `src/core/schema/gradient_reasons.tsv`.
 Tests: `verify_lanes.d/causalx_w1363.json` and `causalx_w1397.json`, `src/capi/tests/function_conformance_w1363.json` and
 `function_conformance_w1397.json`; fault arms `src/causalx/sabotage/`.
 

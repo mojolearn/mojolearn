@@ -14,8 +14,8 @@ nn_multihead_attention(embed_dim, num_heads, dropout = 0.0, bias = TRUE,
 \item{num_heads}{The heads; divides embed_dim (required).}
 \item{dropout}{Dropout on the attention weights (default 0.0).}
 \item{bias}{Biases on the projections (default TRUE).}
-\item{add_bias_kv}{Must be False (default FALSE).}
-\item{add_zero_attn}{Must be False (default FALSE).}
+\item{add_bias_kv}{Learn one more key and value (bias_k, bias_v), which every query reads after the source's (float32 models) (default FALSE).}
+\item{add_zero_attn}{Add a key and value of zeros after the source's, so a query may attend to nothing (float32 models) (default FALSE).}
 \item{kdim}{The keys' width (with source) (default NULL).}
 \item{vdim}{The values' width, equal to kdim (default NULL).}
 \item{batch_first}{PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (default FALSE).}

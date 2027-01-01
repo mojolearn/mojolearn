@@ -1,0 +1,12 @@
+diff --git a/bayes/bayes_member.mojo b/bayes/bayes_member.mojo
+--- a/bayes/bayes_member.mojo
++++ b/bayes/bayes_member.mojo
+@@ -1101,7 +1101,7 @@
+             if slot[].site_block[t] == k:
+                 var size = slot[].site_size[t]
+                 var vector = _site_vector(Int(slot[].scalars[3]), t)
+-                var stays = asked_there and _there(slot, t)
++                var stays = asked_there and _there(slot, t) and False  # SABOTAGE w1395-mcmc-draws-at-home
+                 var words = 0
+                 if stays:
+                     words = slot[].left[t][].slot.slot

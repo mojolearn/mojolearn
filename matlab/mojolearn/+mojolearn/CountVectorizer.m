@@ -7,7 +7,7 @@ classdef CountVectorizer < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     input: 'content' (the default): the documents are the items given, str or bytes. 'filename': each item is a file's path, whose bytes are read. 'file' (file objects with a read method) is refused: read the files first, or pass their paths (str, default "content").
-%     encoding: The codec of bytes documents. Bytes are decoded as UTF-8 ('utf-8'); another codec is refused (give the documents as str) (str, default "utf-8").
+%     encoding: The codec of bytes documents. 'utf-8', 'latin-1', 'ascii', 'utf-16' (the byte order mark gives the order; without one little-endian), 'utf-16-le' or 'utf-16-be', for the files of input='filename' and for documents given as one block of bytes and their lengths; a list of byte strings is read as UTF-8 alone. str documents are not decoded (str, default "utf-8").
 %     decode_error: What a byte sequence that is not valid UTF-8 does: 'strict' raises UnicodeDecodeError, 'ignore' drops it, 'replace' writes U+FFFD, as Python's bytes.decode (str, default "strict").
 %     strip_accents: Remove accents before tokenizing: 'ascii' (NFKD, then every non-ASCII character dropped) or 'unicode' (NFKD, then every combining character dropped); None does nothing. A callable is not called: use 'ascii' or 'unicode' (str|None, default null).
 %     lowercase: Convert the text to lower case before tokenizing (str.lower: full Unicode lowercase with the final sigma rule) (bool, default true).

@@ -37,10 +37,17 @@ signal.Pelt	decision	the places of the change points
 seqmc.CategoricalHMM	integer	its observations are symbols, and its priors are settings
 # ---- estimators: draws
 Scrublet	draw	it scores rows beside doublets it draws
+bayes.EllipticalSliceSampler	draw	a chain of draws
+bayes.Gibbs	draw	a chain of draws
 bayes.HMC	draw	a chain of draws
+bayes.MALA	draw	a chain of draws
 bayes.MCMC	draw	a chain of draws
 bayes.NUTS	draw	a chain of draws
+bayes.ParallelTempering	draw	a chain of draws
 bayes.RandomWalkMetropolis	draw	a chain of draws
+bayes.SGHMC	draw	a chain of draws
+bayes.SGLD	draw	a chain of draws
+bayes.SliceSampler	draw	a chain of draws
 randstreams.RandomStream	draw	a stream of draws
 seqmc.ParticleFilter	draw	particles that are drawn and resampled
 stats.qmc.Halton	draw	a sequence of points, scrambled by a seed
@@ -247,6 +254,8 @@ linalg.quantize_int4	decision	a rounding, by powers of two
 linalg.quantize_int8	decision	a rounding, by powers of two
 linalg.to_bf16	decision	a rounding
 linalg.to_fp8	decision	a rounding
+differentiate.hold_formats	decision	a rounding, by powers of two
+differentiate.precision_plan	decision	which format holds each tensor, and the bounds it was chosen by, which are powers of two
 linalg.to_fp16	decision	a rounding, by powers of two
 linalg.to_fp4	decision	a rounding, by powers of two
 linalg.to_mxfp4	decision	a rounding, by powers of two
@@ -291,6 +300,7 @@ chem.path_fingerprint	integer	bits of a molecule's parts
 chem.molecular_descriptors	integer	its input is molecules, read from their words
 cluster.hierarchy.num_obs_linkage	integer	a count
 conformal.conformal_folds	integer	places of rows
+differentiate.group_columns	integer	each column's group
 feature_extraction.image.grid_to_graph	integer	which cells touch
 fft.next_fast_len	integer	a length
 fft.prev_fast_len	integer	a length
@@ -466,6 +476,10 @@ sensitivity.analyze.pawn	order	distances of counts of points in the order of Y, 
 bayesopt.make_optimizer	undefined	it takes settings
 bayesopt.best	decision	which observation is taken; its numbers are handed back
 bayesopt.bayes_opt	decision	which evaluation is taken; it asks nothing of the objective but its values
+# ---- functions: multi-objective optimization (the others have rules: moo/rules_moo.mojo; the sorts answer ranks and marks)
+moo.minimize	decision	which members are kept; it asks nothing of the objectives but their values
+moo.nondominated_partitioning	order	the outcomes' own numbers and the reference point's, in order, are handed back as the corners of boxes
+moo.get_reference_directions	integer	it takes whole numbers; scaling is a setting
 # ---- lane w1293: dynamic mode decomposition (every fit, forecast, rate and tool but these two has a rule)
 dmd.compute_rank	integer	a number of modes
 dmd.dmd_new	undefined	it takes no array
@@ -480,6 +494,12 @@ manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
 # ---- lane w1291: optimal transport
 ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit
+# ---- lane w1361: machine learning on time series (the distances, envelopes, means, scalings, kernels and profiles have rules)
+tsml.rocket_fit	draw	kernels drawn by a seed for the shape of the series
+tsml.mini_rocket_transform	decision	the share of a series' places above a bias: constant between the numbers at which a place crosses it
+# ---- lane w1364: bandits (the others have rules: bandits/rules_bandits.mojo)
+bandits.make_*	undefined	it takes the settings of a policy
+bandits.best	decision	which arm has the best mean; its numbers are handed back
 # ---- lane w1362: tensor decompositions (every other one has a rule)
 tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
 tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings

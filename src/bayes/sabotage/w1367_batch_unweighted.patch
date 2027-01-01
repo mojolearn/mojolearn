@@ -1,0 +1,12 @@
+diff --git a/bayes/models.mojo b/bayes/models.mojo
+--- a/bayes/models.mojo
++++ b/bayes/models.mojo
+@@ -286,7 +286,7 @@
+     var like = fold4(p0, p1, p2, p3)
+     var rsum = fold4(r0, r1, r2, r3)
+     comptime if BATCH:
+-        var weight = div(Float32(n), Float32(rows))
++        var weight = Float32(1.0)  # SABOTAGE w1367-batch-unweighted: a minibatch counts as the whole data
+         like = mul(like, weight)
+         rsum = mul(rsum, weight)
+         for j in range(p):

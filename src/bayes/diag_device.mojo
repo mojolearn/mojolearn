@@ -6,7 +6,7 @@ column of `rhat`, `ess`, `mcse`, `summary` and `MCMC.summary`. The arithmetic is
 `diag_series`, the body the host loop runs, so the two columns write the same words.
 
 THE BATCH IS THE PARAMETERS: one thread per parameter, each over its own workspace span (`diag_stride(m, n)` words
-of one device buffer). ONE upload of the (m, n, k) draws as float64 words, one launch per block of parameters (the
+of one device buffer). ONE upload of the (m, n, k) draws as float64 words (none for draws that lie on the device), one launch per block of parameters (the
 block keeps the workspace under `_DIAG_WS_WORDS`; the blocks reuse one workspace in stream order), ONE download of
 the answers. No host step between the upload and the download: the host's only loop is the driver loop over the
 parameter blocks.
@@ -15,7 +15,8 @@ Module state: the diagnostics' DeviceContext slot (core/science_ctx_slots.mojo B
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer
-from core.lent_operand import words_up
+from core.fold_x_device import fold_x_fill, fold_x_here, fold_x_view
+from core.lent_operand import LENT_RECAST, words_up
 from core.neural_context import process_ctx
 from core.science_ctx_slots import BAYES_DIAG_CTX_SLOT
 from core.session_queue import on_session_queue
@@ -55,13 +56,22 @@ def diag_run_device(which: Int, method: Int, relative: Bool, q_low: UInt64, q_hi
                     k: Int, dst: Int, lent: Int = 0) raises:
     """The device column of `diagnostics.diag_run`: the same arguments, the same answers at `dst`. `lent` (lane w923;
     core/lent_operand.mojo's lent word of operand 0, 0: `addr` is a host address): the draws are read where they lie on
-    the device, widened there by one launch where they are float32."""
+    the device, widened there by one launch where they are float32. A negative `addr` (lane w1395) is the word of a hand-off
+    slot of float32 draws (core/fold_x_word.mojo), an MCMC state's own: read there and widened the same way."""
     comptime assert on_session_queue(BAYES_DIAG_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     var ctx = process_ctx[BAYES_DIAG_CTX_SLOT]()
     var total = m * n * k
     var width = SUM_COUNT if which < 0 else 1
     var src: DeviceBuffer[DType.uint64]
-    if lent != 0:
+    var held = List[DeviceBuffer[DType.float32]]()  # (the slot's words, to the wait below)
+    if addr < 0:
+        if fold_x_here(ctx, addr):
+            held.append(fold_x_view(addr, total))
+        else:
+            held.append(ctx.enqueue_create_buffer[DType.float32](total))
+            fold_x_fill(ctx, held[0], addr, total)
+        src = words_up[DType.uint64](ctx, Int(held[0].unsafe_ptr()), total, 1 | (1 << LENT_RECAST), 0)
+    elif lent != 0:
         src = words_up[DType.uint64](ctx, addr, total, lent, 0)
     else:
         src = transfer_upload_ptr[DType.uint64](
@@ -95,6 +105,7 @@ def diag_run_device(which: Int, method: Int, relative: Bool, q_low: UInt64, q_hi
     ctx.synchronize()
     # every buffer a queued launch read stays named until the download above waited
     _ = view^
+    _ = len(held)
     _ = src^
     _ = res^
     _ = ws^

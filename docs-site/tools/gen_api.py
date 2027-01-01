@@ -196,6 +196,14 @@ FAMILIES = [
      "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
      "functions that are costly to evaluate.",
      ("bayesopt",), (), set()),
+    ("bandits", "Bandits",
+     "Policies that choose among arms and learn from what they earn, with and without contexts, the value of a policy from rounds "
+     "another one chose in, and regret.",
+     ("bandits",), (), set()),
+    ("moo", "Multi-objective optimization",
+     "Evolutionary searches for the best trade-offs of several objectives (NSGA-II, NSGA-III, SPEA2, R-NSGA-II, MOEA/D), non-dominated fronts, "
+     "hypervolume and distance indicators, and scalarizations, with gradients.",
+     ("moo",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
@@ -225,6 +233,11 @@ FAMILIES = [
      "Exact and entropic transport plans and their costs, Sinkhorn divergences between point clouds, unbalanced and partial "
      "transport, barycenters, Gromov-Wasserstein, sliced distances and transport on a line, with gradients through each.",
      ("ot",), (), set()),
+    ("tsml", "Machine learning on time series",
+     "Dynamic time warping, soft-DTW and the global alignment kernel with their gradients, barycenters, clustering and neighbours under "
+     "them, the convolution kernels of ROCKET, MiniROCKET and MultiROCKET, learned shapelets, and matrix profiles with motifs, "
+     "discords, chains and snippets.",
+     ("tsml",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

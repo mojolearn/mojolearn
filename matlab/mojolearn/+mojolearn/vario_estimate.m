@@ -7,20 +7,20 @@ function varargout = vario_estimate(varargin)
 %     bin_edges: an array (F32), optional. Increasing bin edges; None uses standard_bins.
 %     direction: an array (F32), optional. Direction vectors (n_directions, dim), normalised by the call.
 %     angles: an array (F32), optional. In two dimensions, the angles (radians) of the directions.
-%     sampling_size: Random subsampling is not available; must be None (int|None, default null).
-%     sampling_seed: Accepted and not used (int|None, default null).
+%     mask: an array (F32), optional. One value a point, in field's order: a point where it is not 0 (True) is left out.
+%     sampling_size: Estimate from this many of the points, drawn at random without replacement; None, or a number that is not below their count, reads all. The draw is Mojolearn's own stream, not NumPy's (int|None, default null).
+%     sampling_seed: The seed of sampling_size's draw; None is the fixed seed 0 (int|None, default null).
 %     estimator: 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (str, default "matheron").
-%     latlon: Must be False (bool|None, default false).
+%     latlon: pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians. Isotropic only: a direction or angles beside it are refused (bool, default false).
 %     angles_tol: Largest angle between a pair and a direction (float|int|bool|str, default 0.39269908169872414).
 %     bandwidth: Largest distance of a pair from the direction's axis; None: none (float|int|None, default null).
-%     no_data: Must be NaN; non-finite field values are refused (float|int|bool|str, default NaN).
-%     mask: Not available; must be None (array|None, default null).
-%     mesh_type: Only 'unstructured' (str, default "unstructured").
+%     no_data: The value that marks a missing one in field: points that hold it, to numpy.isclose's tolerance, are in no pair. NaN (the default) marks none; a NaN in the field is refused (float|int|bool|str, default NaN).
+%     mesh_type: 'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length, and field the values over the mesh, the last axis running fastest (str, default "unstructured").
 %     return_counts: Also return the number of pairs in each bin (bool, default false).
-%     mean: Not available; must be None (float|array|None, default null).
-%     normalizer: Not available; must be None (str|None, default null).
-%     trend: Not available; must be None (float|array|None, default null).
-%     fit_normalizer: Must be False (bool, default false).
+%     mean: The mean of the normalized field, a number. A variogram is made of differences, so it changes nothing (float|None, default null).
+%     normalizer: A normalizer of GSTools by its class' name, with its parameters' defaults: field less trend goes through it first (str|None, default null).
+%     trend: A number taken from the field before the normalizer. For a trend that changes from place to place pass the field without it (float|None, default null).
+%     fit_normalizer: Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: bin_center, gamma, counts
 %     bin_center: The bin centres.

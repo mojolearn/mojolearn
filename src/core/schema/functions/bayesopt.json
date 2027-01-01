@@ -1,6 +1,6 @@
 {
   "module": "bayesopt",
-  "declares": {"repeatable": ["single_task_gp", "posterior", "posterior_vjp", "gp_hyperparameters", "posterior_mean", "probability_of_improvement", "expected_improvement", "log_expected_improvement", "upper_confidence_bound", "constrained_expected_improvement", "log_constrained_expected_improvement", "acqf_value", "acqf_vjp", "acqf_model_vjp", "single_task_gp_vjp", "optimize_acqf_vjp", "optimize_acqf_discrete", "suggest", "suggest_vjp", "observe", "best"]},
+  "declares": {"repeatable": ["single_task_gp", "posterior", "posterior_vjp", "gp_hyperparameters", "posterior_mean", "probability_of_improvement", "expected_improvement", "log_expected_improvement", "upper_confidence_bound", "constrained_expected_improvement", "log_constrained_expected_improvement", "expected_hypervolume_improvement", "acqf_value", "acqf_vjp", "acqf_model_vjp", "single_task_gp_vjp", "optimize_acqf_vjp", "optimize_acqf_discrete", "suggest", "suggest_vjp", "observe", "best"]},
   "source": "lane w1290 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, the wave of 2026-01-01): Bayesian optimization with BoTorch's names (SingleTaskGP, the acquisition functions, optimize_acqf). Searched before adding: gaussian_process.GaussianProcessRegressor fits a float32 process and answers no joint covariance with a gradient in the points; optimize.minimize takes one start or a batch of them over a caller's function, and is the body the searches here run.",
   "note": "bayesopt/bayesopt_fn_entry.mojo and bayesopt/admit.mojo state the request. A model, an acquisition function and an optimizer's record are one float64 array each (bayesopt/words.mojo, loop.mojo), which the objects hold and stand for. Not here, and why: likelihood, mean_module, post_processing_func and the samplers are objects of the caller's language that a search would call; a list of models is one model of several outcomes at the same points.",
   "shared": {
@@ -25,6 +25,8 @@
       "grad_covariance": {"role": "gradient", "device_read": ["F32"], "dtype_pack": {"int": 156}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 12}, "rank_pack": {"int": 12}, "extents_pack": {"int": 112}, "doc": "Its gradient in the covariance, of its shape; None is 0."},
       "lengthscale": {"role": "parameters", "device_read": ["F64", "F32"], "dtype_pack": {"int": 157}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 13}, "rank_pack": {"int": 13}, "extents_pack": {"int": 120}, "doc": "The lengthscales to hold, one or one a variable, in the scaled variables; nothing is then fitted. None: they are fitted."},
       "state": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 158}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 14}, "rank_pack": {"int": 14}, "extents_pack": {"int": 128}, "doc": "The optimizer's record: a BayesOptimizer, or the float64 array it holds."},
+      "ref_point": {"role": "parameters", "device_read": ["F64", "F32"], "dtype_pack": {"int": 157}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 13}, "rank_pack": {"int": 13}, "extents_pack": {"int": 120}, "doc": "The reference point, (M,), below the outcomes that count: the hypervolume is measured from it. The host reads it."},
+      "partitioning": {"role": "data", "device_read": ["F64", "F32"], "dtype_pack": {"int": 159}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 15}, "rank_pack": {"int": 15}, "extents_pack": {"int": 136}, "doc": "The boxes of the region the outcomes so far do not dominate, (2, boxes, M): what moo.nondominated_partitioning(ref_point, Y) answers."},
       "choices": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 159}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 15}, "rank_pack": {"int": 15}, "extents_pack": {"int": 136}, "doc": "The points to choose among, (count, d)."}
     },
     "params": {
@@ -36,6 +38,11 @@
       "posterior_transform": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt: posterior_transform must be None: objective_index names the outcome that is sought; fit the process to the outcome you would make of several", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "An object that makes one outcome of the posterior's: None only; objective_index takes one of them."},
       "sampler": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt: sampler must be None: num_samples and seed say which samples are drawn", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A sampler object: None only; num_samples and seed stand for it."},
       "sampled_objective": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt: objective must be None: a function of the caller's is never called; objective_index names the outcome that is sought", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A function of the samples: None only; objective_index takes one of the outcomes."},
+      "volume_objective": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt: objective must be None: a function of the caller's is never called; the objectives are the model's first outcomes", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A function of the samples: None only; the objectives are the model's first outcomes."},
+      "no_constraints": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt: constraints must be None with a hypervolume: bound outcomes with qNParEGO, or leave the points that break them out of the front", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Bounds of the outcomes: None only; qNParEGO takes them."},
+      "unbounded_eta": {"type": "ignored", "same_answer": true, "default": 0.001, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float", "doc": "Accepted for BoTorch's callers: the width of a constraint's bound; a hypervolume takes no constraints, so it changes nothing."},
+      "unbounded_fat": {"type": "ignored", "same_answer": true, "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for BoTorch's callers: the form of a constraint's bound; a hypervolume takes no constraints, so it changes nothing."},
+      "no_prune": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.bayesopt: prune_baseline must be False with several objectives: give X_baseline the points whose outcomes no other dominates (moo.is_non_dominated)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to leave out points of X_baseline: False only."},
       "fat": {"type": "truthy", "default": false, "pack": {"int": 170}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "With constraints: whether a bound's worth falls as 1 / t^2, t the distance outside it in units of eta, and not as e^-t, so that a slope is left far outside: (2/3) / (1 + (t + 1 / sqrt(3))^2) outside, and 1 less that of the distance inside, this library's form of a fat tail."},
       "num_samples": {"type": "union", "default": 512, "forms": [{"accept": "int", "words": {"168": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: num_samples must be an int, got float", "TypeError: mojolearn.bayesopt: num_samples must be an int, got bool", "TypeError: mojolearn.bayesopt: num_samples must be an int, got str", "TypeError: mojolearn.bayesopt: num_samples must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The normal samples the expectation is the mean over: quantiles of a scrambled Sobol sequence, the same ones at every point. A power of 2 is best."},
       "seed": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"169": -1}}, {"accept": "int", "words": {"169": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: seed must be an int or None, got float", "TypeError: mojolearn.bayesopt: seed must be an int or None, got bool", "TypeError: mojolearn.bayesopt: seed must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the sequence, from 0 to 2**32 - 1; None is a fixed one, so a call without it gives the same answer every time."},
@@ -191,7 +198,7 @@
       "name": "knowledge_gradient",
       "doc": "How much one observation at a point is expected to raise the largest mean, what KnowledgeGradient(model, X_discrete) holds. The largest mean is looked for among X_discrete, a grid or the points that could be chosen in the end, and the point itself: E max_j (mean_j + C_xj z / sqrt(C_xx + noise)) less the largest mean now, z normal. The model has one outcome.",
       "signature": ["model", "X_discrete", "num_samples", "maximize", "seed", "*", "device"],
-      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 7}],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 8}],
       "arrays": ["model", {"like": "X_baseline", "name": "X_discrete", "doc": "The points the largest mean is looked for among, (count, d)."}],
       "params": ["num_samples", "maximize", "seed", "device"], "outputs": {"like": "posterior_mean"},
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
@@ -200,7 +207,7 @@
       "name": "q_expected_improvement",
       "doc": "The expected improvement of the best of q points evaluated together, what qExpectedImprovement(model, best_f) holds: the mean over normal samples of max_i (f_i - best_f)+. An outcome is better the larger it is. The samples are fixed, so the value is a smooth function of the points and the same on every device.",
       "signature": ["model", "best_f", "sampler", "objective", "posterior_transform", "X_pending", "constraints", "eta", "fat", "*", "num_samples", "seed", "objective_index", "device"],
-      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 8}],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 9}],
       "arrays": ["model", "X_pending", "constraints"], "params": ["best_f", "sampler", {"like": "sampled_objective", "name": "objective"}, "posterior_transform", "eta", "fat", "num_samples", "seed", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
     },
@@ -208,7 +215,7 @@
       "name": "q_log_expected_improvement",
       "doc": "The logarithm of the expected improvement of the best of q points, what qLogExpectedImprovement(model, best_f) holds, with the two corners made smooth: (x)+ is tau_relu log(1 + e^(x / tau_relu)), and the largest of the logarithms M + tau_max log sum_i p((M - l_i) / tau_max). With fat=True p(t) = 1 / (1 + t + t^2 / 2) and the first has tau_relu / 10 over 1 + (x / tau_relu)^2 more, so a slope is left far from an improvement; with fat=False p(t) = e^-t. With constraints each sample counts by a step of its distance t inside a bound in units of eta: with fat=True (2/3) / (1 + (1/sqrt(3) - t)^2) outside and 1 less the same of -t inside, with fat=False 1 / (1 + e^-t).",
       "signature": ["model", "best_f", "sampler", "objective", "posterior_transform", "X_pending", "constraints", "eta", "fat", "tau_max", "tau_relu", "*", "num_samples", "seed", "objective_index", "device"],
-      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 9}],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 10}],
       "arrays": ["model", "X_pending", "constraints"],
       "params": ["best_f", "sampler", {"like": "sampled_objective", "name": "objective"}, "posterior_transform", "eta",
         {"like": "fat", "default": true, "doc": "Whether the smooth forms have tails that fall as a power and not as an exponential."},
@@ -222,7 +229,7 @@
       "name": "q_upper_confidence_bound",
       "doc": "The upper confidence bound of q points together, what qUpperConfidenceBound(model, beta) holds: the mean over normal samples of max_i (mean_i + sqrt(beta pi / 2) |f_i - mean_i|), which for one point is mean + sqrt(beta) sigma.",
       "signature": ["model", "beta", "sampler", "objective", "posterior_transform", "X_pending", "*", "num_samples", "seed", "objective_index", "device"],
-      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 10}],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 11}],
       "arrays": ["model", "X_pending"], "params": ["beta", "sampler", {"like": "sampled_objective", "name": "objective"}, "posterior_transform", "num_samples", "seed", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
     },
@@ -230,7 +237,7 @@
       "name": "q_noisy_expected_improvement",
       "doc": "The expected improvement of q points over the best true outcome of the points observed, what qNoisyExpectedImprovement(model, X_baseline) holds: for noisy outcomes, where the best one observed is partly luck. Each sample draws the outcomes at X_baseline and at the q points together. With constraints the best is that of the baseline's points within them, and the least of all where a sample has none. With prune_baseline=True the points of X_baseline that are the best in none of the samples are left out first: they cost time at every step of a search, and without them the value is the same to the error of the samples; the host reads one number a point of X_baseline to know them.",
       "signature": ["model", "X_baseline", "sampler", "objective", "posterior_transform", "X_pending", "prune_baseline", "cache_root", "constraints", "eta", "fat", "marginalize_dim", "*", "num_samples", "seed", "objective_index", "device"],
-      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 11}],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 12}],
       "arrays": ["model", "X_baseline", "X_pending", "constraints"], "params": ["sampler", {"like": "sampled_objective", "name": "objective"}, "posterior_transform",
         {"name": "prune_baseline", "type": "truthy", "default": true, "pack": {"int": 182}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to leave out the points of X_baseline that are the best in none of the samples."},
         {"name": "cache_root", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Accepted for BoTorch's callers: the baseline's factor is always kept, whatever it says, and the answer is the same."},
@@ -238,6 +245,57 @@
         {"name": "marginalize_dim", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.qNoisyExpectedImprovement: marginalize_dim must be None: a model here has no axis of its own to take a mean over", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "An axis of a batched model: None only."},
         "num_samples", "seed", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "expected_hypervolume_improvement",
+      "doc": "The acquisition function that is how much one point is expected to add to the hypervolume of a front, for several outcomes that are each to be made large, what ExpectedHypervolumeImprovement(model, ref_point, partitioning) holds, in closed form: the outcomes are processes of their own, and in each box of the region the front does not dominate the expected volume is a product of one-dimensional expected improvements. partitioning is what moo.nondominated_partitioning(ref_point, Y) answers of the outcomes so far. The objectives are the model's first M outcomes, M the length of ref_point. Negate an outcome that is to be made small before fitting. Returns acq_function, one array that acqf_value and optimize_acqf take.",
+      "signature": ["model", "ref_point", "partitioning", "posterior_transform", "*", "constraints", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 7}],
+      "arrays": ["model", "ref_point", "partitioning"], "params": ["posterior_transform", {"like": "no_constraints", "name": "constraints"}, "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "posterior_transform", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.bayesopt: posterior_transform must be None: objective_index names the outcome that is sought; fit the process to the outcome you would make of several"}, "verify_none": "Its verify tests stand in verify_lanes.d/moo_w1360_bayesopt.json, where a model is made first."}
+    },
+    {
+      "name": "q_expected_hypervolume_improvement",
+      "doc": "How much q points evaluated together are expected to add to the hypervolume of a front, what qExpectedHypervolumeImprovement(model, ref_point, partitioning) holds: the mean over normal samples of the volume the q outcomes add in the boxes of partitioning, overlaps counted once. Points of X_pending are members of every batch, so the value is what they and the q points add together, and optimize_acqf(sequential=True) finds points one after another with the ones before pending. The cost doubles with each point, so q and the pending points are at most 10 together; for more, and for noisy outcomes, take q_noisy_expected_hypervolume_improvement. The samples are fixed, so the value is the same on every device.",
+      "signature": ["model", "ref_point", "partitioning", "sampler", "objective", "constraints", "X_pending", "eta", "fat", "*", "num_samples", "seed", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 14}],
+      "arrays": ["model", "ref_point", "partitioning", "X_pending"],
+      "params": ["sampler", {"like": "volume_objective", "name": "objective"}, {"like": "no_constraints", "name": "constraints"}, {"like": "unbounded_eta", "name": "eta"}, {"like": "unbounded_fat", "name": "fat"},
+        {"like": "num_samples", "default": 128}, "seed", "device"],
+      "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/moo_w1360_bayesopt.json, where a model is made first."}
+    },
+    {
+      "name": "q_noisy_expected_hypervolume_improvement",
+      "doc": "How much q points are expected to add to the hypervolume of the true outcomes of the points observed, what qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline) holds: for noisy outcomes, where the front observed is partly luck. Each sample draws the outcomes at X_baseline and at the q points together, and has a front and boxes of its own, made once. Points of X_pending count as observed ones whose outcomes are drawn, so the value is what the q points add beyond them, and optimize_acqf(sequential=True) finds many points one after another. The boxes of n points in M objectives are (n + 1)^(M - 1) a sample: give as X_baseline the points that no other dominates.",
+      "signature": ["model", "ref_point", "X_baseline", "sampler", "objective", "constraints", "X_pending", "eta", "fat", "prune_baseline", "alpha", "cache_pending", "max_iep", "incremental_nehvi", "cache_root", "marginalize_dim", "*", "num_samples", "seed", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 15}],
+      "arrays": ["model", "ref_point", "X_baseline", "X_pending"],
+      "params": ["sampler", {"like": "volume_objective", "name": "objective"}, {"like": "no_constraints", "name": "constraints"}, {"like": "unbounded_eta", "name": "eta"}, {"like": "unbounded_fat", "name": "fat"},
+        {"like": "no_prune", "name": "prune_baseline"},
+        {"name": "alpha", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0.0, "refuse_text": "NotImplementedError: mojolearn.bayesopt.qNoisyExpectedHypervolumeImprovement: alpha must be 0.0: the boxes are exact", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float", "doc": "How much of the volume a coarser partition may leave out: 0.0 only."},
+        {"name": "cache_pending", "type": "ignored", "same_answer": true, "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for BoTorch's callers: the pending points are always part of the front that is kept."},
+        {"name": "max_iep", "type": "ignored", "same_answer": true, "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for BoTorch's callers: how many pending points would be counted by inclusion and exclusion; here they are always part of the front, which is the same volume."},
+        {"name": "incremental_nehvi", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.bayesopt.qNoisyExpectedHypervolumeImprovement: incremental_nehvi must be True: the value is what the q points add beyond X_pending", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: the value is what the q points add beyond X_pending."},
+        {"name": "cache_root", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Accepted for BoTorch's callers: the front's factor is always kept, whatever it says, and the answer is the same."},
+        {"name": "marginalize_dim", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.qNoisyExpectedHypervolumeImprovement: marginalize_dim must be None: a model here has no axis of its own to take a mean over", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "An axis of a batched model: None only."},
+        {"like": "num_samples", "default": 128}, "seed", "device"],
+      "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/moo_w1360_bayesopt.json, where a model is made first."}
+    },
+    {
+      "name": "q_nparego",
+      "doc": "The expected improvement of q points in a random scalarization of several outcomes, qNParEGO: the noisy expected improvement over X_baseline of min_k w_k y_k + alpha sum w_k y_k, where y_k is outcome k scaled to [0, 1] over the model's means at X_baseline. Each set of weights looks for another part of the front, so make the function again, with another seed, for every batch. scalarization_weights None draws them evenly from the simplex by seed. It costs far less than a hypervolume for many objectives.",
+      "signature": ["model", "X_baseline", "scalarization_weights", "sampler", "objective", "constraints", "X_pending", "eta", "fat", "prune_baseline", "cache_root", "*", "incremental", "alpha", "num_samples", "seed", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 13}],
+      "arrays": ["model", "X_baseline", {"like": "ref_point", "name": "scalarization_weights", "optional": true, "doc": "A weight for each objective, (M,), the model's first M outcomes; None: one for each outcome, drawn by seed."}, "X_pending", "constraints"],
+      "params": ["sampler", {"like": "volume_objective", "name": "objective"}, "eta", "fat", {"like": "no_prune", "name": "prune_baseline"},
+        {"name": "cache_root", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Accepted for BoTorch's callers: the baseline's factor is always kept, whatever it says, and the answer is the same."},
+        {"name": "incremental", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.bayesopt.qNParEGO: incremental must be False: the points of X_pending are members of every batch", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: the value is what the q points and those of X_pending improve together. BoTorch's qLogNParEGO has True as its default, what the q points improve beyond the pending ones: less by a number that X does not change, so the best X is the same."},
+        {"name": "alpha", "type": "number", "default": 0.05, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.bayesopt: alpha must be a real number, got bool", "TypeError: mojolearn.bayesopt: alpha must be a real number, got str", "TypeError: mojolearn.bayesopt: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How much the weighted outcomes' sum counts beside the least of them."},
+        "num_samples", "seed", "device"],
+      "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/moo_w1360_bayesopt.json, where a model is made first."}
     },
     {
       "name": "acqf_value",
@@ -517,6 +575,26 @@
     {
       "name": "qNoisyExpectedImprovement", "fit": "q_noisy_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
       "doc": "The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "ExpectedHypervolumeImprovement", "fit": "expected_hypervolume_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "qExpectedHypervolumeImprovement", "fit": "q_expected_hypervolume_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler.",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "qNoisyExpectedHypervolumeImprovement", "fit": "q_noisy_expected_hypervolume_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "qNParEGO", "fit": "q_nparego", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {

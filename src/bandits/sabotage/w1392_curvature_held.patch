@@ -1,0 +1,8 @@
+diff --git a/bandits/pull_cells.mojo b/bandits/pull_cells.mojo
+--- a/bandits/pull_cells.mojo
++++ b/bandits/pull_cells.mojo
+@@ -302,3 +302,3 @@
+     var chance = dsub(w[unsafe_offset=fw(w, F_REW) + i], w[unsafe_offset=a.i2 + i])
+-    var slope = dmul(w[unsafe_offset=a.i1 + i], dfma(dneg(D64_TWO), chance, D64_ONE))
++    var slope = dmul(D64_ZERO, chance)  # SABOTAGE (w1392-curvature-held)
+     w[unsafe_offset=a.i3 + i] = dmul(square, slope)

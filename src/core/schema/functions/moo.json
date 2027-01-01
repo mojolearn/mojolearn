@@ -1,0 +1,237 @@
+{
+  "module": "moo",
+  "declares": {"repeatable": ["non_dominated_sort", "crowding_distance", "is_non_dominated", "hypervolume", "gd", "gd_plus", "igd", "igd_plus", "spread", "scalarize", "get_reference_directions", "nondominated_partitioning", "crowding_distance_vjp", "hypervolume_vjp", "indicator_vjp", "scalarize_vjp"]},
+  "source": "lane w1360 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, multi-objective optimization): pymoo's evolutionary methods and indicators and BoTorch's tools of a front. Searched before adding: no function sorted a set into fronts, measured one or searched for one; optimize.differential_evolution is a search for one objective; stats.pareto is a distribution. The hypervolume acquisition functions are mojolearn.bayesopt's.",
+  "note": "moo/moo_fn_entry.mojo states the request. One minimize with algorithm= stands for pymoo's minimize(problem, NSGA2(...)), since its algorithm objects hold settings alone.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.moo.functions.v1", "host": "moo/moo_fn_entry.mojo moo_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 79, "floats": 9},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "F": {"role": "data", "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The objectives of each point, one a row, (n, M), each to be made small."},
+      "ref_point": {"role": "parameters", "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The reference point, (M,), worse than the points in every objective; a point past it in one counts for nothing."},
+      "pf": {"role": "data", "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "Points of the Pareto front the set is compared with, (k, M)."},
+      "rank": {"role": "data", "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The front of each row, (n,), as non_dominated_sort answers it: a row's neighbours are those of its own front. None: all rows are one front."},
+      "weights": {"role": "parameters", "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "A weight for each objective, (M,); with 'asf', which divides by them, one below 1e-6 counts as 1e-6."},
+      "ideal_point": {"role": "parameters", "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 29}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "doc": "The least value of each objective, (M,), which 'tchebycheff', 'pbi' and 'asf' measure from. None: 0."},
+      "epsilon": {"role": "parameters", "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 49}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 40}, "extents_pack": {"int": 41}, "doc": "With 'epsilon_constraint', which needs it: the bound of each objective, (M,); that of the one made small is not read."},
+      "grad_value": {"role": "gradient", "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 39}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "doc": "The number's gradient in the value, one number."}
+    },
+    "params": {
+      "maximize": {"type": "truthy", "default": false, "pack": {"int": 59}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether larger objectives are better; the reference point is then below them."},
+      "filter_out_duplicates": {"type": "truthy", "default": true, "pack": {"int": 60}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether of rows that are the same the first alone counts; the others' distance is 0."},
+      "method": {"type": "enum", "default": "weighted_sum", "spellings": {"weighted_sum": 0, "tchebycheff": 1, "pbi": 2, "asf": 3, "epsilon_constraint": 4}, "pack": {"int": 58}, "kind_texts": ["ValueError: mojolearn.moo.scalarize: method must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or 'epsilon_constraint', got {repr}", "ValueError: mojolearn.moo.scalarize: method must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or 'epsilon_constraint', got {repr}", "ValueError: mojolearn.moo.scalarize: method must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or 'epsilon_constraint', got {repr}", "", "ValueError: mojolearn.moo.scalarize: method must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or 'epsilon_constraint', got {repr}"], "enum_text": "ValueError: mojolearn.moo.scalarize: method must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or 'epsilon_constraint', got {repr}", "stage": "construct", "value": "str", "doc": "How the objectives become one number: see above."},
+      "objective": {"type": "union", "default": 0, "forms": [{"accept": "int", "words": {"63": "value"}}], "kind_texts": ["", "TypeError: mojolearn.moo.scalarize: objective must be an int, got float", "TypeError: mojolearn.moo.scalarize: objective must be an int, got bool", "TypeError: mojolearn.moo.scalarize: objective must be an int, got str", "TypeError: mojolearn.moo.scalarize: objective must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "With 'epsilon_constraint': which objective is made small, the others being bounded."},
+      "theta": {"type": "number", "default": 5.0, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.moo: theta must be a real number, got bool", "TypeError: mojolearn.moo: theta must be a real number, got str", "TypeError: mojolearn.moo: theta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With 'pbi': how much the distance from the weights' line counts."},
+      "rho": {"type": "number", "default": 0.0, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.moo.scalarize: rho must be a real number, got bool", "TypeError: mojolearn.moo.scalarize: rho must be a real number, got str", "TypeError: mojolearn.moo.scalarize: rho must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With 'tchebycheff' and 'asf': how much the sum of the terms counts beside the largest, a small number such as 0.05, which makes the function grow in every objective."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "minimize",
+      "doc": "Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).",
+      "note": "moo/evolve.mojo. A program that calls functions of the library is replayed once a generation, mapped over the members, or once a member where the session does not map it.",
+      "signature": ["problem", "xl", "xu", "algorithm", "*", "pop_size", "n_gen", "n_ieq_constr", "ref_dirs", "ref_points", "epsilon", "sampling", "prob_crossover", "eta_crossover", "prob_mutation", "eta_mutation", "n_neighbors", "prob_neighbor_mating", "decomposition", "theta", "seed", "device"],
+      "python_required": ["problem"],
+      "entry": {"operation": 0},
+      "device_answers": {"int": 56},
+      "takes_estimator": true,
+      "result_class": {"name": "MultiObjectiveResult", "doc": "The result of minimize: a mapping whose keys are also attributes.", "fields": ["X", "F", "G", "CV", "rank", "nfev"]},
+      "arrays": [
+        {"like": "F", "name": "xl", "role": "parameters", "doc": "The least value of each variable, (D,). The host reads it."},
+        {"like": "ref_point", "name": "xu", "doc": "The largest value of each variable, (D,). The host reads it."},
+        {"like": "ideal_point", "name": "ref_dirs", "role": "data", "doc": "With 'nsga3' and 'moead', which need them: the directions, one a row, (H, M), as get_reference_directions answers them."},
+        {"like": "ideal_point", "name": "ref_points", "role": "data", "dtype_pack": {"int": 78}, "pack": {"address": 5}, "rank_pack": {"int": 69}, "extents_pack": {"int": 70}, "doc": "With 'rnsga2', which needs them: objectives you would like, a point a row, (R, M); they need not be attainable."},
+        {"like": "grad_value", "name": "sampling", "role": "data", "optional": true, "doc": "First members of your own, at most pop_size points, (count, D); the others are drawn between the bounds."}
+      ],
+      "params": [
+        {"name": "problem", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"50": 0}}, {"accept": "estimator", "words": {"50": "handle"}}], "kind_texts": ["TypeError: mojolearn.moo.minimize: problem must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int", "TypeError: mojolearn.moo.minimize: problem must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float", "TypeError: mojolearn.moo.minimize: problem must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool", "TypeError: mojolearn.moo.minimize: problem must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The objectives and constraints: a UserObjective over a saved program of one point."},
+        {"name": "algorithm", "type": "enum", "default": "nsga2", "spellings": {"nsga2": 0, "nsga3": 1, "moead": 2, "spea2": 3, "rnsga2": 4}, "pack": {"int": 51}, "kind_texts": ["ValueError: mojolearn.moo.minimize: algorithm must be 'nsga2', 'nsga3', 'moead', 'spea2' or 'rnsga2', got {repr}", "ValueError: mojolearn.moo.minimize: algorithm must be 'nsga2', 'nsga3', 'moead', 'spea2' or 'rnsga2', got {repr}", "ValueError: mojolearn.moo.minimize: algorithm must be 'nsga2', 'nsga3', 'moead', 'spea2' or 'rnsga2', got {repr}", "", "ValueError: mojolearn.moo.minimize: algorithm must be 'nsga2', 'nsga3', 'moead', 'spea2' or 'rnsga2', got {repr}"], "enum_text": "ValueError: mojolearn.moo.minimize: algorithm must be 'nsga2', 'nsga3', 'moead', 'spea2' or 'rnsga2', got {repr}", "stage": "construct", "value": "str", "doc": "The method: 'nsga2', 'nsga3', 'moead', 'spea2' or 'rnsga2'."},
+        {"name": "epsilon", "type": "number", "default": 0.001, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.moo.minimize: epsilon must be a real number, got bool", "TypeError: mojolearn.moo.minimize: epsilon must be a real number, got str", "TypeError: mojolearn.moo.minimize: epsilon must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With 'rnsga2': two members of a front whose objectives differ by no more than this in all, each difference over the objective's range, are not both preferred; larger, a wider part of the front."},
+        {"name": "pop_size", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"52": -1}}, {"accept": "int", "words": {"52": "value"}}], "kind_texts": ["", "TypeError: mojolearn.moo.minimize: pop_size must be an int or None, got float", "TypeError: mojolearn.moo.minimize: pop_size must be an int or None, got bool", "TypeError: mojolearn.moo.minimize: pop_size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The members. None: one a direction with 'nsga3' and 'moead', else 100."},
+        {"name": "n_gen", "type": "union", "default": 200, "forms": [{"accept": "int", "words": {"53": "value"}}], "kind_texts": ["", "TypeError: mojolearn.moo.minimize: n_gen must be an int, got float", "TypeError: mojolearn.moo.minimize: n_gen must be an int, got bool", "TypeError: mojolearn.moo.minimize: n_gen must be an int, got str", "TypeError: mojolearn.moo.minimize: n_gen must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The generations, the first members counted as one."},
+        {"name": "n_ieq_constr", "type": "union", "default": 0, "forms": [{"accept": "int", "words": {"54": "value"}}], "kind_texts": ["", "TypeError: mojolearn.moo.minimize: n_ieq_constr must be an int, got float", "TypeError: mojolearn.moo.minimize: n_ieq_constr must be an int, got bool", "TypeError: mojolearn.moo.minimize: n_ieq_constr must be an int, got str", "TypeError: mojolearn.moo.minimize: n_ieq_constr must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many of the program's last numbers are constraints, met at 0 or below."},
+        {"name": "prob_crossover", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 0}}, {"accept": "number", "words": {"80": "value", "66": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.moo.minimize: prob_crossover must be a real number or None, got bool", "TypeError: mojolearn.moo.minimize: prob_crossover must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "How often two parents cross. None: 1 with 'nsga3' and 'moead', else 0.9."},
+        {"name": "eta_crossover", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"65": 0}}, {"accept": "number", "words": {"79": "value", "65": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.moo.minimize: eta_crossover must be a real number or None, got bool", "TypeError: mojolearn.moo.minimize: eta_crossover must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "How near their parents the children of a crossover stand: larger, nearer. None: 30 with 'nsga3', 20 with 'moead', else 15."},
+        {"name": "prob_mutation", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"82": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.moo.minimize: prob_mutation must be a real number or None, got bool", "TypeError: mojolearn.moo.minimize: prob_mutation must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "How often a variable of a new member is moved. None: 1 / D."},
+        {"name": "eta_mutation", "type": "number", "default": 20.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.moo.minimize: eta_mutation must be a real number, got bool", "TypeError: mojolearn.moo.minimize: eta_mutation must be a real number, got str", "TypeError: mojolearn.moo.minimize: eta_mutation must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How little a moved variable moves: larger, less."},
+        {"name": "n_neighbors", "type": "union", "default": 20, "forms": [{"accept": "int", "words": {"57": "value"}}], "kind_texts": ["", "TypeError: mojolearn.moo.minimize: n_neighbors must be an int, got float", "TypeError: mojolearn.moo.minimize: n_neighbors must be an int, got bool", "TypeError: mojolearn.moo.minimize: n_neighbors must be an int, got str", "TypeError: mojolearn.moo.minimize: n_neighbors must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "With 'moead': the nearest directions a direction takes parents from and gives its new member to, itself among them; at most every one."},
+        {"name": "prob_neighbor_mating", "type": "number", "default": 0.9, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.moo.minimize: prob_neighbor_mating must be a real number, got bool", "TypeError: mojolearn.moo.minimize: prob_neighbor_mating must be a real number, got str", "TypeError: mojolearn.moo.minimize: prob_neighbor_mating must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With 'moead': how often the parents are neighbours; else they are any two members."},
+        {"name": "decomposition", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"58": -1}}, {"accept": "spelling", "spellings": {"weighted_sum": 0, "tchebycheff": 1, "pbi": 2, "asf": 3}, "enum_text": "ValueError: mojolearn.moo.minimize: decomposition must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or None, got {repr}", "words": {"58": "code"}}], "kind_texts": ["TypeError: mojolearn.moo.minimize: decomposition must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or None, got int", "TypeError: mojolearn.moo.minimize: decomposition must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or None, got float", "TypeError: mojolearn.moo.minimize: decomposition must be 'weighted_sum', 'tchebycheff', 'pbi', 'asf' or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "With 'moead': what a direction makes small, a method of scalarize with the direction as its weights and the least values found as its ideal point. None: 'tchebycheff' for two objectives, 'pbi' for more."},
+        {"like": "theta", "doc": "With 'moead' and 'pbi': how much the distance from the direction counts."},
+        {"name": "seed", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"55": -1}}, {"accept": "int", "words": {"55": "value"}}], "kind_texts": ["", "TypeError: mojolearn.moo.minimize: seed must be an int or None, got float", "TypeError: mojolearn.moo.minimize: seed must be an int or None, got bool", "TypeError: mojolearn.moo.minimize: seed must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so a call without it gives the same answer every time."},
+        "device"],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The last members, (pop_size, D)."},
+        {"name": "F", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Their objectives, (pop_size, M)."},
+        {"name": "G", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Their constraints, (pop_size, n_ieq_constr)."},
+        {"name": "CV", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The sum of each member's constraints above 0, (pop_size,)."},
+        {"name": "rank", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The front each member is in, (pop_size,): 0 the members that no other dominates."},
+        {"name": "nfev", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The evaluations made, pop_size times n_gen."}
+      ],
+      "conformance": {"refusal": {"param": "problem", "kind": "int", "value": 1, "text": "TypeError: mojolearn.moo.minimize: problem must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int"}, "verify_none": "Its problem is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/moo_w1360.json capture, save and pass one."}
+    },
+    {
+      "name": "non_dominated_sort",
+      "doc": "Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; the host reads two numbers for each batch of fronts, the first of 4 and each next one doubling the count, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).",
+      "signature": ["F", "CV", "*", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["F", {"like": "rank", "name": "CV", "doc": "How far each point breaks its constraints, (n,), 0 or less for one that meets them. None: all meet them."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "rank", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The front of each point, (n,), from 0."},
+        {"name": "n_fronts", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "How many fronts there are."}
+      ]
+    },
+    {
+      "name": "crowding_distance",
+      "doc": "How much room each point of a front has: for each objective the distance between its two neighbours over the front's range, and their mean over the objectives; infinite for a point at either end of an objective and for a front of one or two points. NSGA-II prefers the points with the most. With rank each front is measured by itself. In a recording mojolearn.ops Session it carries a gradient in F. Returns distance, (n,). Example: crowding_distance([[0, 2], [1, 1], [2, 0]]) is [inf, 1, inf].",
+      "signature": ["F", "rank", "*", "filter_out_duplicates", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["F", "rank"],
+      "params": ["filter_out_duplicates", "device"],
+      "outputs": [{"name": "distance", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The crowding distance of each row, (n,)."}]
+    },
+    {
+      "name": "is_non_dominated",
+      "doc": "Which points no other dominates, BoTorch's is_non_dominated(Y, maximize=True, deduplicate=True): the Pareto front of a sample is Y[mask == 1], and the Pareto set the same rows of its points. With maximize=True, the default as in BoTorch, larger is better. With deduplicate=True the first of several equal points is kept and the others are not. Returns mask, (n,), 1 for a point that is kept and 0 for the others. Example: is_non_dominated([[1, 2], [2, 1], [1, 1]]) is [1, 1, 0].",
+      "signature": ["Y", "maximize", "deduplicate", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": [{"like": "F", "name": "Y", "doc": "The outcomes of each point, one a row, (n, M)."}],
+      "params": [{"like": "maximize", "default": true, "doc": "Whether larger outcomes are better."}, {"like": "filter_out_duplicates", "name": "deduplicate", "doc": "Whether of equal points the first alone is kept."}, "device"],
+      "outputs": [{"name": "mask", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1 for each point that is kept, else 0, (n,)."}]
+    },
+    {
+      "name": "hypervolume",
+      "doc": "The volume that a set of points dominates up to a reference point, pymoo's HV(ref_point)(F): the measure of a front that grows when a point is added to it or made better. It is exact for any number of objectives: in two and three by a walk over the sorted points for each of them, from four on by the WFG algorithm, whose time grows by a factor of up to n / 2 with every objective more: n points in M objectives take up to n^2 (n / 2)^(M - 3) steps, and a set for which 8 n (n / 2)^(M - 3) passes 2^32, such as 100 points in 7 objectives, is refused. The points may be in any order and need not be a front. With maximize=True larger is better and the reference point is below the points. In a recording mojolearn.ops Session it carries gradients in F and in ref_point: the derivative in one number of a point is minus the area of the face that the point alone has there. Returns value. Example: hypervolume([[1, 3], [2, 2], [3, 1]], [4, 4]) is 6.",
+      "signature": ["F", "ref_point", "*", "maximize", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["F", "ref_point"],
+      "params": ["maximize", "device"],
+      "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The volume."}]
+    },
+    {
+      "name": "gd",
+      "doc": "The generational distance, pymoo's GD(pf)(F): the mean over the points F of the distance to the nearest point of the front pf; 0 when every point is on it. It says how near the points are, not how much of the front they cover. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: gd([[1, 1], [2, 0]], [[0, 1], [2, 0]]) is 0.5.",
+      "signature": ["F", "pf", "*", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 64, "value": 0}],
+      "arrays": ["F", "pf"], "params": ["device"],
+      "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The indicator."}]
+    },
+    {
+      "name": "gd_plus",
+      "doc": "The generational distance that counts only what a point is worse by, pymoo's GDPlus(pf)(F): the distance from a point a to a point z of the front is the root of the sum of max(a_k - z_k, 0)^2. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: gd_plus([[1, 0]], [[0, 1]]) is 1, where gd is 1.414.",
+      "signature": ["F", "pf", "*", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 64, "value": 1}],
+      "arrays": ["F", "pf"], "params": ["device"], "outputs": {"like": "gd"}
+    },
+    {
+      "name": "igd",
+      "doc": "The inverted generational distance, pymoo's IGD(pf)(F): the mean over the front pf of the distance to the nearest point of F; small only when the points are near the front and cover it. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: igd([[0, 1]], [[0, 1], [3, 1]]) is 1.5.",
+      "signature": ["F", "pf", "*", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 64, "value": 2}],
+      "arrays": ["F", "pf"], "params": ["device"], "outputs": {"like": "gd"}
+    },
+    {
+      "name": "igd_plus",
+      "doc": "The inverted generational distance that counts only what a point is worse by, pymoo's IGDPlus(pf)(F): igd with the distance of gd_plus, which never prefers a set that another one dominates. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: igd_plus([[1, 0]], [[0, 1]]) is 1.",
+      "signature": ["F", "pf", "*", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 64, "value": 3}],
+      "arrays": ["F", "pf"], "params": ["device"], "outputs": {"like": "gd"}
+    },
+    {
+      "name": "spread",
+      "doc": "How evenly the points of a front of two objectives are spread, the Delta of NSGA-II's paper: with d_i the distances between neighbours along the front, (d_f + d_l + sum |d_i - mean d|) / (d_f + d_l + sum d_i), 0 when they are evenly spaced. d_f and d_l are the distances from the two end points to the ends of the front pf; without pf they are 0 and the spacing alone is measured. In a recording mojolearn.ops Session it carries a gradient in F. Returns value. Example: spread([[0, 3], [1, 2], [3, 0]]) is 1/3.",
+      "signature": ["F", "pf", "*", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 64, "value": 4}],
+      "arrays": ["F", {"like": "pf", "optional": true, "doc": "Points of the Pareto front, (k, 2): its ends are the ones of least and of largest first objective. None: the ends are not measured."}],
+      "params": ["device"], "outputs": {"like": "gd"}
+    },
+    {
+      "name": "scalarize",
+      "doc": "Make one number of several objectives, so that a method for one objective can be used on them: in a recorded mojolearn.ops program it follows the objectives, and the saved program is then the function of optimize.minimize. With weights w, objectives f and the ideal point z: 'weighted_sum' is sum w f; 'tchebycheff' is max w |f - z| + rho sum w |f - z|, whose minima reach every point of a front, its hollows too; 'pbi' is the distance along the weights' line plus theta times the distance from it, z being no larger than f; 'asf', the achievement function, is max (f - z) / w + rho sum (f - z) / w; 'epsilon_constraint' is w f of the one objective plus the others' w max(f - epsilon, 0), which for weights large enough holds them at their bounds epsilon. It carries gradients in F, weights and ideal_point or epsilon; where two terms are the largest the first one's is taken. Returns value, (...,), a number for each set of objectives. Example: scalarize([1, 2], [0.5, 0.5]) is 1.5.",
+      "signature": ["F", "weights", "method", "*", "ideal_point", "epsilon", "objective", "theta", "rho", "device"],
+      "entry": {"operation": 6}, "batched": {"arrays": ["F"], "outputs": ["value"], "ranks": {"F": 1}, "axes": "any"},
+      "arrays": [{"like": "F", "doc": "The objectives along the last axis, (..., M)."}, "weights", "ideal_point", "epsilon"],
+      "params": ["method", "objective", "theta", "rho", "device"],
+      "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "One number for each set of objectives, (...,)."}]
+    },
+    {
+      "name": "get_reference_directions",
+      "doc": "Directions spread evenly over the objectives, pymoo's get_reference_directions('das-dennis', n_dim, n_partitions=): every point of the unit simplex whose numbers are whole multiples of 1 / n_partitions, in ascending order, for 'nsga3' and 'moead'. 'uniform' is the same set. There are (n_partitions + n_dim - 1) choose (n_dim - 1) of them. With scaling the set is drawn toward the middle: each number r becomes scaling r + (1 - scaling) / n_dim. Returns ref_dirs, (H, n_dim). Example: get_reference_directions('das-dennis', 2, 2) is [[0, 1], [0.5, 0.5], [1, 0]].",
+      "signature": ["name", "n_dim", "n_partitions", "*", "scaling", "device"],
+      "entry": {"operation": 7},
+      "device_answers": {"int": 56},
+      "arrays": [],
+      "params": [
+        {"name": "name", "type": "enum", "required": true, "spellings": {"das-dennis": 0, "uniform": 0}, "pack": {"int": 58}, "kind_texts": ["ValueError: mojolearn.moo.get_reference_directions: name must be 'das-dennis' or 'uniform', got {repr}", "ValueError: mojolearn.moo.get_reference_directions: name must be 'das-dennis' or 'uniform', got {repr}", "ValueError: mojolearn.moo.get_reference_directions: name must be 'das-dennis' or 'uniform', got {repr}", "", "ValueError: mojolearn.moo.get_reference_directions: name must be 'das-dennis' or 'uniform', got {repr}"], "enum_text": "ValueError: mojolearn.moo.get_reference_directions: name must be 'das-dennis' or 'uniform', got {repr}", "stage": "construct", "value": "str", "doc": "'das-dennis' or 'uniform', two names of one set."},
+        {"name": "n_dim", "type": "union", "required": true, "forms": [{"accept": "int", "words": {"62": "value"}}], "kind_texts": ["", "TypeError: mojolearn.moo.get_reference_directions: n_dim must be an int, got float", "TypeError: mojolearn.moo.get_reference_directions: n_dim must be an int, got bool", "TypeError: mojolearn.moo.get_reference_directions: n_dim must be an int, got str", "TypeError: mojolearn.moo.get_reference_directions: n_dim must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many objectives."},
+        {"name": "n_partitions", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"61": -1}}, {"accept": "int", "words": {"61": "value"}}], "kind_texts": ["", "TypeError: mojolearn.moo.get_reference_directions: n_partitions must be an int, got float", "TypeError: mojolearn.moo.get_reference_directions: n_partitions must be an int, got bool", "TypeError: mojolearn.moo.get_reference_directions: n_partitions must be an int, got str", ""], "stage": "construct", "value": "int|None", "doc": "How many parts each axis is divided in; it must be given."},
+        {"name": "scaling", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "number", "words": {"86": "value", "68": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.moo.get_reference_directions: scaling must be a real number or None, got bool", "TypeError: mojolearn.moo.get_reference_directions: scaling must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "From 0, every direction the middle one, to 1 or None, the whole simplex."},
+        "device"],
+      "outputs": [{"name": "ref_dirs", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The directions, one a row, (H, n_dim), each of sum 1."}]
+    },
+    {
+      "name": "nondominated_partitioning",
+      "doc": "Divide the region above a reference point that the outcomes Y do not dominate into boxes, what BoTorch's NondominatedPartitioning(ref_point, Y).get_hypercell_bounds() answers: the improvement of a new outcome is the volume it dominates in them, so bayesopt.ExpectedHypervolumeImprovement and qExpectedHypervolumeImprovement take them as partitioning. Larger outcomes are better. n outcomes of M objectives make (n + 1)^(M - 1) boxes: for two objectives the steps between the points, for more of them more boxes than BoTorch makes of the same region, so give the outcomes that none dominates, Y[is_non_dominated(Y) == 1]. Returns hypercell_bounds, (2, boxes, M): the lower corners, then the upper ones, infinite where a box has no end. Example: nondominated_partitioning([0, 0], [[1, 2], [2, 1]]) has the lower corners [0, 2], [1, 1] and [2, 0].",
+      "signature": ["ref_point", "Y", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": [{"like": "F", "name": "Y", "doc": "The outcomes, one a row, (n, M); one at or below the reference point changes nothing."}, {"like": "ref_point", "doc": "The reference point, (M,), below the outcomes that count."}],
+      "params": ["device"],
+      "outputs": [{"name": "hypercell_bounds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The lower and the upper corners, (2, boxes, M)."}]
+    },
+    {
+      "name": "crowding_distance_vjp",
+      "doc": "The gradient of a number in F, given its gradient in the crowding distances: the vector-Jacobian product of crowding_distance, given the same arguments. Between two changes of the points' order a distance moves with its point's two neighbours and with the front's two ends in each objective; an infinite one, and the 0 of a duplicate, move with nothing. Returns grad_F, (n, M).",
+      "signature": ["F", "grad_distance", "rank", "*", "filter_out_duplicates", "device"],
+      "entry": {"operation": 9},
+      "arrays": ["F", {"like": "grad_value", "name": "grad_distance", "doc": "The number's gradient in the distances, (n,)."}, "rank"],
+      "params": ["filter_out_duplicates", "device"],
+      "outputs": [{"name": "grad_F", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in F, (n, M)."}]
+    },
+    {
+      "name": "hypervolume_vjp",
+      "doc": "The gradients of a number in F and in the reference point, given its gradient in the hypervolume: the vector-Jacobian product of hypervolume. The derivative in objective k of a point is minus the volume, in the other objectives, that the point has beyond those that are better in k; that in the reference point is the sum of these faces. Where two points share a number it is one of the one-sided derivatives. Returns grad_F, (n, M), and grad_ref_point, (M,). Example: hypervolume_vjp([[1, 3], [2, 2], [3, 1]], [4, 4], 1) has grad_F [[-1, -1], [-1, -1], [-1, -1]] and grad_ref_point [3, 3].",
+      "signature": ["F", "ref_point", "grad_value", "*", "maximize", "device"],
+      "entry": {"operation": 10},
+      "arrays": ["F", "ref_point", "grad_value"],
+      "params": ["maximize", "device"],
+      "outputs": [
+        {"name": "grad_F", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in F, (n, M)."},
+        {"name": "grad_ref_point", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in ref_point, of its shape."}
+      ]
+    },
+    {
+      "name": "indicator_vjp",
+      "doc": "The gradients of a number in the points and in the front, given its gradient in an indicator: the vector-Jacobian product of gd, gd_plus, igd, igd_plus or spread, as indicator says. It is that of the nearest pairs, or of the neighbours, as they stand; a distance of 0 has the slope 0. Returns grad_F, (n, M), and but for the spread grad_pf, (k, M).",
+      "signature": ["F", "pf", "grad_value", "indicator", "*", "device"],
+      "python_required": ["indicator"],
+      "entry": {"operation": 11},
+      "arrays": ["F", {"like": "pf", "optional": true, "doc": "Points of the Pareto front, (k, M); None is for the spread alone."}, "grad_value"],
+      "params": [
+        {"name": "indicator", "type": "enum", "required": true, "spellings": {"gd": 0, "gd_plus": 1, "igd": 2, "igd_plus": 3, "spread": 4}, "pack": {"int": 64}, "kind_texts": ["ValueError: mojolearn.moo.indicator_vjp: indicator must be 'gd', 'gd_plus', 'igd', 'igd_plus' or 'spread', got {repr}", "ValueError: mojolearn.moo.indicator_vjp: indicator must be 'gd', 'gd_plus', 'igd', 'igd_plus' or 'spread', got {repr}", "ValueError: mojolearn.moo.indicator_vjp: indicator must be 'gd', 'gd_plus', 'igd', 'igd_plus' or 'spread', got {repr}", "", "ValueError: mojolearn.moo.indicator_vjp: indicator must be 'gd', 'gd_plus', 'igd', 'igd_plus' or 'spread', got {repr}"], "enum_text": "ValueError: mojolearn.moo.indicator_vjp: indicator must be 'gd', 'gd_plus', 'igd', 'igd_plus' or 'spread', got {repr}", "stage": "construct", "value": "str", "doc": "Which indicator: 'gd', 'gd_plus', 'igd', 'igd_plus' or 'spread'."},
+        "device"],
+      "outputs": [
+        {"name": "grad_F", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in F, (n, M)."},
+        {"name": "grad_pf", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in pf, (k, M); the spread has none."}
+      ]
+    },
+    {
+      "name": "scalarize_vjp",
+      "doc": "The gradients of a number in the objectives, the weights and the point of a scalarization, given its gradient in the values: the vector-Jacobian product of scalarize, given the same arguments. Returns grad_F, of F's shape, grad_weights, of weights', and grad_point, (M,), the gradient in ideal_point or epsilon, with no element where neither was given.",
+      "signature": ["F", "weights", "grad_outputs", "method", "*", "ideal_point", "epsilon", "objective", "theta", "rho", "device"],
+      "entry": {"operation": 12},
+      "arrays": [{"like": "F", "doc": "The objectives along the last axis, (..., M)."}, "weights", {"like": "grad_value", "name": "grad_outputs", "doc": "The number's gradient in the values, one for each set of objectives."}, "ideal_point", "epsilon"],
+      "params": ["method", "objective", "theta", "rho", "device"],
+      "outputs": [
+        {"name": "grad_F", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in F, of its shape."},
+        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in weights, of their shape."},
+        {"name": "grad_point", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in ideal_point or epsilon, (M,); (0,) where neither was given."}
+      ]
+    }
+  ]
+}

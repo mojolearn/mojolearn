@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -190,3 +190,3 @@
+             squares = dadd(squares, dmul(gap, gap))
+-        var over = dadd(dsqrt(ddiv(squares, dfrom_int(q.a1))), _TINY)
++        var over = dadd(ddiv(squares, dfrom_int(q.a1)), _TINY)  # SABOTAGE w1361-scaled-by-variance
+         for k in range(q.a1):  # its times

@@ -6,7 +6,7 @@ function varargout = guide_vjp(varargin)
 %     grad: an array (F32). The number's gradient in the answer, of its shape.
 %     params: an array (F32), optional. The guide's parameters, what run and get_params answer.
 %     svi_state: an array (F32), optional. With of='params': the state.
-%     quantiles: an array (F64), optional. With of='quantiles': the levels.
+%     quantiles: an array (F64), optional. With of='quantiles': the levels. Read on the host.
 %     of: Whose answer grad is a gradient in (str, default "sample").
 %     rng_key: The seed of the draws, a whole number below 2**48. The same seed gives the same draws on every device (int, default 0).
 %     num_samples: The draws, each a row of the answer (int, default 1).

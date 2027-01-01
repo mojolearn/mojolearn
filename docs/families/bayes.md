@@ -16,7 +16,14 @@ themselves are identical, not only their distribution.
 
 | Public name | What | Device |
 |---|---|---|
-| `RandomWalkMetropolis(model, scale=1.0)` | Gaussian random-walk proposal in the unconstrained space, Metropolis accept | GPU (one thread per chain) and CPU |
+| `RandomWalkMetropolis(model, scale=1.0, adapt_scale=False, target_accept_prob=0.234)` | Gaussian random-walk proposal in the unconstrained space, Metropolis accept; the scale tuned by HMC's dual averaging on request | GPU (one thread per chain) and CPU |
+| `MALA(model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob)` | HMC's transition with one leapfrog step of sqrt(2 step_size) | GPU and CPU |
+| `SliceSampler(model, step_size, max_steps_out)` | Neal 2003: stepping out and shrinkage along a random direction | GPU and CPU |
+| `EllipticalSliceSampler(model, mean, cov)` | Murray, Adams and MacKay 2010; the likelihood is the model over N(mean, cov), so the target is exact for any normal | GPU and CPU |
+| `Gibbs(model, step_size, max_steps_out, scale, site_kernels)` | a sweep over the coordinates, each site by a normal full conditional, a slice update or a random walk; a linear regression is read from X'X, X'y and the residuals at a reference point, made once a run (`src/bayes/gram.mojo`), so a sweep costs p^2 | GPU and CPU |
+| `SGLD(model, step_size, batch_size, step_size_decay, step_size_offset, temperature)` | Welling and Teh 2011, no accept test | GPU and CPU |
+| `SGHMC(..., num_integration_steps, alpha, beta)` | Chen, Fox and Guestrin 2014, Algorithm 2 as printed: the position by the momentum, then the momentum by the gradient there; no accept test; num_integration_steps - 1 gradients an iteration | GPU and CPU |
+| `ParallelTempering(model, scale, inverse_temperatures)` | random-walk replicas in one chain's workspace, neighbours exchanged, even and odd pairs in turn | GPU and CPU |
 | `HMC(model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass=False, target_accept_prob, trajectory_length, num_steps)` | leapfrog trajectory of fixed length, Metropolis accept | GPU and CPU |
 | `NUTS(model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass=False, target_accept_prob, max_tree_depth)` | No-U-Turn sampler, multinomial selection, Stan's generalized U-turn criterion | GPU and CPU |
 | `MCMC(sampler, num_warmup, num_samples, num_chains, thinning, ..., device)` with `run`, `get_samples`, `get_extra_fields`, `summary`, `last_state` | NumPyro's driver; Stan's windowed warmup (dual averaging, diagonal mass matrix) | GPU and CPU |
@@ -36,6 +43,10 @@ on the host cores (one task per block of parameters) from one body over float64 
 `diag_series`; `src/core/d64_words.mojo`: native doubles on the host, soft binary64 in the kernel, the same IEEE words);
 `MCMC.summary` runs on the MCMC object's device.
 
+Where the draws lie: on a GPU library an MCMC state keeps its draws, and the accept_prob and potential_energy fields, in slots
+of the session's store. A Session reads them there, `summary` tests, widens and reads them there, and a host caller's first
+read brings an array home, once a run. The integer fields and the last state come to the host in every run.
+
 `dense_mass=True` estimates one full matrix over every parameter (Stan's `dense_e`); a list of site tuples, NumPyro's
 block form, is refused.
 
@@ -49,7 +60,7 @@ Every decision a floating value makes is taken on a pinned float32 word with a s
 
 | Row | Decision | Pinned rule | Tie |
 |---|---|---|---|
-| H1 | accept / reject (RWM, HMC) | accept when u < min(1, exp(log ratio)), u = unit(seed, chain, iteration, ACCEPT, 0) in [0, 1); NaN ratio is 0 | u == a rejects |
+| H1 | accept / reject (RWM, HMC, MALA, a tempered replica, an exchange of two) | accept when u < min(1, exp(log ratio)), u = unit(seed, chain, iteration, ACCEPT, 0) in [0, 1) (tempering: a uniform behind the transition's normals); NaN ratio is 0 | u == a rejects |
 | H2 | NUTS direction | forward when unit(DIRECTION, depth) < 0.5 | 0.5 goes backward |
 | H3 | NUTS divergence | dH = H - H0, NaN H read as +inf; divergent when dH > 1000; the subtree is discarded | dH == 1000 is not divergent |
 | H4 | NUTS U-turn | persists only when (M^-1 r_left) . rho > 0 and (M^-1 r_right) . rho > 0; every completed sub-subtree at each leaf (NumPyro's checkpoints), the whole trajectory after each doubling | a zero or NaN dot is a U-turn |
@@ -60,6 +71,8 @@ Every decision a floating value makes is taken on a pinned float32 word with a s
 | H9 | HMC step count with num_steps None | L = ceil(trajectory_length / step_size) from the float32 quotient, in [1, 1024] | an exact integer quotient is its own ceiling |
 | H10 | diagnostics: rank normalization and quantiles | each draw's order-preserving 64-bit key, heap-sorted per parameter; a rank is the count of keys below plus at or below, halved | -0 and +0 are one value; tied draws share one average rank |
 | H11 | diagnostics: Geyer's sequences and min / max of two answers | word compares (false for NaN); NaN in either answer gives NaN | min / max keep the left answer on a tie |
+| H12 | a point of a slice (slice and elliptical slice sampling) | inside when its log density is > the height; NaN is outside; at most `max_steps_out` widenings and 100 shrinkages, then the chain stays and the draw reads diverging | equality is outside |
+| H13 | SGLD and SGHMC moves | no accept test; a move that is not finite is not taken and reads diverging | none |
 
 Random numbers: `src/bayes/stream.mojo`, the one adapter. A draw is a pure function of (seed, chain, iteration,
 purpose, index) through the tree's Philox4x32-10 (counter = (iteration, block, chain, purpose), key = seed), mapped

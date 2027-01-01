@@ -78,6 +78,7 @@ from optimize.fn_shared import (
 from optimize.asked_programs import GivenProgram
 from optimize.asked_run import AskedObjective, asked_objective_of
 from optimize.lsq_asked import LsqReplay  # lane w1255
+from optimize.grouped_jacobian import structure_words  # lane w1354
 from optimize.lsq_whole import lsq_lower_factor  # lane w842
 from max.gpu.host import DeviceBuffer  # audit w1334: what a call holds on the device to its one wait
 from optimize.lsq_body import (
@@ -131,6 +132,8 @@ comptime _I_TR_SOLVER = 85      # 1: 'lsmr' (lane w787)
 comptime _I_FULL = 85           # full_output (curve_fit; least_squares' tr_solver)
 comptime _I_TR_COUNT = 74      # tr_options (least_squares; these two are curve_fit's 74 and 75 there)
 comptime _I_TR_KEYS = 75
+comptime _A_SPARSITY = 3        # least_squares' jac_sparsity (float32, on the host)
+comptime _I_SPARSITY_ROWS = 32  # and its two extents, where array 3's stand (64 to 71 are the extents of args, of up to eight axes)
 comptime _F_FTOL = 0
 comptime _F_XTOL = 1
 comptime _F_GTOL = 2
@@ -451,11 +454,11 @@ def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswe
         return known
 
 
-def _tr_settings(a: F5IntPtr, q: F5IntPtr, lm: Bool, dogbox: Bool, where: String,
+def _tr_settings(a: F5IntPtr, q: F5IntPtr, lm: Bool, dogbox: Bool, sparse: Bool, where: String,
                  mut notices: List[String]) raises -> LsmrSettings:
     """tr_solver, and tr_options for 'lsmr' ('exact', and method 'lm', do not read them, as scipy's): scipy's lsmr's
     own keywords, and trf's regularize."""
-    var t = lsmr_defaults(q[unsafe_offset=_I_TR_SOLVER] == 1 and not lm)
+    var t = lsmr_defaults((q[unsafe_offset=_I_TR_SOLVER] == 1 or sparse) and not lm)
     if not t.on:
         return t^
     var v = opt_options(a, q, _I_TR_COUNT, _I_TR_KEYS)
@@ -571,7 +574,21 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                         _tolerance(q[unsafe_offset=_I_GTOL_GIVEN] != 0, f[unsafe_offset=_F_GTOL]), q[unsafe_offset=_I_LOSS], _f_scale(f, where), jac,
                         _limit(q, 100 * n, "max_nfev", where))
     var dogbox = q[unsafe_offset=_I_METHOD] == _DOGBOX
-    var inner = _tr_settings(a, q, lm, dogbox, where, notices)
+    # lane w1354: jac_sparsity, with scipy's three rules of it
+    var structure = List[Float32]()
+    if a[unsafe_offset=_A_SPARSITY] != 0:
+        if lm:
+            raise Error("ValueError: method='lm' does not support `jac_sparsity`.")
+        if q[unsafe_offset=_I_TR_SOLVER] == 2:
+            raise Error("ValueError: tr_solver='exact' is incompatible with `jac_sparsity`.")
+        if asked.on:
+            raise Error("ValueError: " + where + ": the program of fun calls functions of the library, whose derivative is a pull a residual: it "
+                        + "takes no jac_sparsity")
+        if q[unsafe_offset=_I_SPARSITY_ROWS] != m or q[unsafe_offset=_I_SPARSITY_ROWS + 1] != n:
+            raise Error("ValueError: `jac_sparsity` has wrong shape.")
+        structure = structure_words(a[unsafe_offset=_A_SPARSITY], m, n)
+    # (SciPy: a structure asks for 'lsmr' where no solver was named)
+    var inner = _tr_settings(a, q, lm, dogbox, len(structure) > 0, where, notices)
     # scipy's `make_strictly_feasible` of a start on a bound, for trf (dogbox starts on a bound as it is given). Audit
     # w1334: of a host start with host bounds it is made HERE, as before lane w1328 (which launched the START stage
     # for every call, a launch such a call did not pay); the START stage is launched only where the start, or the
@@ -582,7 +599,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE,
-                             inner.on and not lm, asked.on)
+                             inner.on and not lm, asked.on, structure^)
     if there.any():
         problem.lend(there.address[0], there.count[0], 0)  # (the plan's last constants, or the replay's one given input)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`).
@@ -948,7 +965,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if inside and not start_there:
         lsq_make_feasible(lsq_at(Int(p.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
-    var problem = LsqProblem(plan^, ydata^, w^, weight, False, asked.on)
+    var problem = LsqProblem(plan^, ydata^, w^, weight, False, asked.on, List[Float32]())
     if x_there or y_there:
         problem.lend(x_at if x_there else 0, x_count, y_at if y_there else 0)
     if w_at != 0:

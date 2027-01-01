@@ -23,9 +23,11 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
-from bayesopt.acquire import BoAsk, BoHead, BoSeek, bo_make_on, bo_optimize_on, bo_posterior_on, bo_value_on
+from core.d64_words import dlog, dv, dw
+from randstreams.stream import rs_stream, rs_u32_at
+from bayesopt.acquire import BoAsk, BoHead, BoSeek, bo_front_boxes, bo_make_on, bo_optimize_on, bo_posterior_on, bo_value_on
 from bayesopt.admit import (
-    A_ACQF, A_AVOID, A_BOUNDS, A_CHOICES, A_OPTIONS, A_OPTION_KEYS, I_MOST, I_OPTION_BYTES, I_OPTION_COUNT, I_PRUNE, I_VALUES, A_FRONT, A_GRAD, A_GRAD_COVARIANCE, A_GRAD_VARIANCE, A_LENGTHS, A_LIMITS, A_MODEL, A_PENDING, A_STARTS, A_STATE, A_X,
+    A_PARTS, A_REF, F_ALPHA, A_ACQF, A_AVOID, A_BOUNDS, A_CHOICES, A_OPTIONS, A_OPTION_KEYS, I_MOST, I_OPTION_BYTES, I_OPTION_COUNT, I_PRUNE, I_VALUES, A_FRONT, A_GRAD, A_GRAD_COVARIANCE, A_GRAD_VARIANCE, A_LENGTHS, A_LIMITS, A_MODEL, A_PENDING, A_STARTS, A_STATE, A_X,
     A_Y, A_YVAR, BO_FN_ADDRESSES, BO_FN_FLOATS, BO_FN_INTS, F_BEST, F_BETA, F_ETA, F_NOISE, F_SCALE, F_TAU_MAX, F_TAU_RELU, I_ACQUISITION,
     I_BEST_ONLY, I_COVARIANCE, I_FAT, I_HANDLE, I_INITIAL, I_KERNEL, I_KIND, I_MAXIMIZE, I_MAXITER, I_NOISE, I_NOISE_GIVEN, I_NORMALIZE, I_OBJECTIVE,
     I_PRIOR, I_Q, I_RAW, I_RESTARTS, I_SAMPLES, I_SCALE_GIVEN, I_SEQUENTIAL, I_STANDARDIZE, I_TURNS, I_UNIQUE, I_WRT, bo_batches, bo_bounds, bo_count,
@@ -42,6 +44,7 @@ from bayesopt.loop import (
 )
 from bayesopt.model_pull import bo_front_bar_on, bo_optimum_bar_on, bo_posterior_bar_on, bo_value_bar_on
 from bayesopt.words import (
+    AH_CELLS, AH_GOALS, AK_EHVI, AK_Q_EHVI, AK_Q_NEHVI, AK_Q_NPAREGO, VOLUME_MOST_Q,
     AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_GIVEN, AH_KIND, AH_LIMITED, AH_M, AH_N, AH_OBJECTIVE, AH_S, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU,
     AK_CEI, AK_KG, AK_LOG_CEI, AK_Q_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB, MR_MEAN, MR_NOISE, MR_SCALE, MR_VALUE, model_cols, model_rows, model_words,
 )
@@ -304,9 +307,76 @@ def _posterior_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 def _acqf_name(kind: Int) -> String:
     var names: List[String] = ["PosteriorMean", "ProbabilityOfImprovement", "ExpectedImprovement", "LogExpectedImprovement", "UpperConfidenceBound",
-                               "ConstrainedExpectedImprovement", "LogConstrainedExpectedImprovement", "KnowledgeGradient", "qExpectedImprovement",
-                               "qLogExpectedImprovement", "qUpperConfidenceBound", "qNoisyExpectedImprovement"]
+                               "ConstrainedExpectedImprovement", "LogConstrainedExpectedImprovement", "ExpectedHypervolumeImprovement",
+                               "KnowledgeGradient", "qExpectedImprovement", "qLogExpectedImprovement", "qUpperConfidenceBound",
+                               "qNoisyExpectedImprovement", "qNParEGO", "qExpectedHypervolumeImprovement", "qNoisyExpectedHypervolumeImprovement"]
     return names[kind].copy()
+
+
+def _goals(a: F5IntPtr, q: F5IntPtr, mut head: BoHead, where: String) raises -> BoGiven:
+    """What a function of several objectives is asked: the reference point, or the weights of a random scalarization, on the host; the boxes of a
+    front that is given, where they lie."""
+    var kind = head.whole(AH_KIND)
+    var m = head.whole(AH_M)
+    if kind == AK_Q_NPAREGO:
+        var goals = m
+        if a[unsafe_offset=A_REF] != 0:
+            goals = f5_count(bo_shape(q, A_REF))
+            head.goals = bo_numbers(bo_doubles_of(a, q, A_REF), goals)
+        else:
+            # (uniform on the simplex: exponentials over their sum, of the function's own stream)
+            var stream = rs_stream(head.seed(), UInt64(0xA0000000) << 32)
+            var total = 0.0
+            for e in range(goals):  # small-loop(the objectives)
+                var v = -dv(dlog(dw((Float64(Int(rs_u32_at(stream, UInt64(e)))) + 0.5) / 4294967296.0)))
+                head.goals.append(v)
+                total += v
+            for e in range(goals):  # small-loop(the objectives)
+                head.goals[e] = head.goals[e] / total
+        if goals < 2 or goals > m:
+            raise Error("ValueError: " + where + ": the scalarization takes from 2 to the model's " + String(m) + " outcomes, got " + String(goals))
+        for e in range(goals):  # small-loop(the objectives)
+            if not (head.goals[e] >= 0.0) or head.goals[e] - head.goals[e] != 0.0:
+                raise Error("ValueError: " + where + ": scalarization_weights must be finite numbers of at least 0")
+        head.numbers[AH_GOALS] = Float64(goals)
+        return BoGiven()
+    bo_required(a, A_REF, "ref_point", where)
+    var goals = f5_count(bo_shape(q, A_REF))
+    if goals < 2 or goals > m:
+        raise Error("ValueError: " + where + ": ref_point must hold a number for each objective, from 2 to the model's " + String(m) + " outcomes, got "
+                    + String(goals))
+    head.goals = bo_numbers(bo_doubles_of(a, q, A_REF), goals)
+    for e in range(goals):  # small-loop(the objectives)
+        if head.goals[e] - head.goals[e] != 0.0:
+            raise Error("ValueError: " + where + ": ref_point must hold finite numbers")
+    head.numbers[AH_GOALS] = Float64(goals)
+    if kind == AK_Q_NEHVI:
+        head.numbers[AH_CELLS] = Float64(bo_front_boxes(head.whole(AH_F), goals, head.whole(AH_S), where))
+        return BoGiven()
+    bo_required(a, A_PARTS, "partitioning", where)
+    var shape = bo_shape(q, A_PARTS)
+    if len(shape) != 3 or shape[0] != 2 or shape[1] < 1 or shape[1] > (1 << 26) or shape[2] != goals:
+        raise Error("ValueError: " + where + ": partitioning must hold the lower and the upper corners of the boxes, (2, boxes, " + String(goals)
+                    + "), as moo.nondominated_partitioning answers them, got shape " + f5_shape_text(shape))
+    head.numbers[AH_CELLS] = Float64(shape[1])
+    return bo_doubles_of(a, q, A_PARTS)
+
+
+def _together(head: BoHead, q: Int, sequential: Bool, where: String) raises:
+    """The refusals of the functions whose cost or whose front sets how their points are asked."""
+    var kind = head.whole(AH_KIND)
+    if kind != AK_Q_EHVI and kind != AK_Q_NEHVI:
+        return
+    if kind == AK_Q_EHVI:
+        # (its pending points, the ones a sequential search has found among them, are members of every batch)
+        var waiting = head.whole(AH_F)
+        if q + waiting > VOLUME_MOST_Q:
+            raise Error("ValueError: " + where + ": " + _acqf_name(kind) + " values at most " + String(VOLUME_MOST_Q) + " points together, the pending "
+                        + "ones among them, for its cost doubles with each, got q = " + String(q) + " and " + String(waiting)
+                        + " pending; qNoisyExpectedHypervolumeImprovement finds more with sequential=True")
+    elif not sequential and q > VOLUME_MOST_Q:
+        raise Error("ValueError: " + where + ": " + _acqf_name(kind) + " values at most " + String(VOLUME_MOST_Q) + " points together, for its cost "
+                    + "doubles with each, got q = " + String(q) + "; take sequential=True for more")
 
 
 def _make[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -335,7 +405,7 @@ def _make[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
         head.numbers[AH_S] = Float64(bo_count(q, I_SAMPLES, "num_samples", 1, _MOST_SAMPLES, where))
         head.set_seed(bo_seed(q, where))
         var front = 0
-        if kind == AK_KG or kind == AK_Q_NEI:
+        if kind == AK_KG or kind == AK_Q_NEI or kind == AK_Q_NEHVI or kind == AK_Q_NPAREGO:
             var name = String("X_discrete") if kind == AK_KG else String("X_baseline")
             bo_required(a, A_FRONT, name, where)
             front = bo_rows(a, q, A_FRONT, name, g.d, where)
@@ -349,13 +419,23 @@ def _make[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             pending = bo_singles_of(a, q, A_PENDING)
         head.numbers[AH_F] = Float64(front + waiting)
         head.numbers[AH_FB] = Float64(front)
+    var volume = BoGiven()
+    if kind == AK_EHVI or kind >= AK_Q_NPAREGO:
+        volume = _goals(a, q, head, where)
+        _together(head, 1, False, where)  # (the pending points leave room for one more)
+        if kind == AK_Q_EHVI and head.whole(AH_F) > 0 and head.whole(AH_GOALS) * head.whole(AH_F) > (1 << 26) // head.whole(AH_S):
+            raise Error("ValueError: " + where + ": the samples of the pending points pass what one call keeps: take fewer num_samples")
+        if kind == AK_Q_NPAREGO:
+            head.goals.append(f[unsafe_offset=F_ALPHA])
+            if not (head.goals[len(head.goals) - 1] >= 0.0) or f[unsafe_offset=F_ALPHA] - f[unsafe_offset=F_ALPHA] != 0.0:
+                raise Error("ValueError: " + where + ": alpha must be a finite number of at least 0")
     if kind >= AK_Q_EI:
         head.numbers[AH_FAT] = 1.0 if q[unsafe_offset=I_FAT] != 0 else 0.0
         var settings: List[Int] = [F_ETA, F_TAU_MAX, F_TAU_RELU]
         var fields: List[Int] = [AH_ETA, AH_TAU_MAX, AH_TAU_RELU]
         var names: List[String] = ["eta", "tau_max", "tau_relu"]
         for k in range(3):  # small-loop(the three smoothings, those the function takes)
-            if kind == AK_Q_UCB or (k > 0 and kind != AK_Q_LOG_EI):
+            if kind == AK_Q_UCB or (k > 0 and kind != AK_Q_LOG_EI) or kind >= AK_Q_EHVI:
                 continue
             var v = f[unsafe_offset=settings[k]]
             if not (v > 0.0) or v - v != 0.0:
@@ -364,9 +444,9 @@ def _make[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var model = bo_doubles_of(a, q, A_MODEL)
     if kind == AK_Q_NEI and q[unsafe_offset=I_PRUNE] != 0:
         bo_prune_on[C](head, model, baseline, where)
-    var answers = _Answers(model.there or baseline.there or pending.there)
+    var answers = _Answers(model.there or baseline.there or pending.there or volume.there)
     var to = answers.add("acq_function", List[Int](length=1, fill=head.words()), True)
-    bo_make_on[C](head, model, BoGiven(), 0, baseline, pending, to.address, to.there, where)
+    bo_make_on[C](head, model, BoGiven(), 0, baseline, pending, volume, to.address, to.there, where)
     answers.mint(result)
 
 
@@ -382,6 +462,10 @@ def _value[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) ra
     var head = bo_head_of(a, q, where)
     var points = bo_batches(a, q, A_X, "X", head.whole(AH_D), where)
     _one_point(head, points.q, where)
+    _together(head, points.q, False, where)
+    if pulls and q[unsafe_offset=I_WRT] != 0 and head.whole(AH_KIND) >= AK_Q_NPAREGO:
+        raise Error("NotImplementedError: " + where + ": " + _acqf_name(head.whole(AH_KIND)) + " has no gradient in its array: the boxes and the "
+                    + "scalarization made of its front are constants; its gradient in X is served")
     var x = bo_singles_of(a, q, A_X)
     var acqf = bo_doubles_of(a, q, A_ACQF)
     var shape = points.lead.copy()
@@ -405,6 +489,9 @@ def _value[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) ra
 def _make_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "acqf_model_vjp"
     var head = bo_head_of(a, q, where)
+    if head.whole(AH_KIND) >= AK_Q_NPAREGO:
+        raise Error("NotImplementedError: " + where + ": " + _acqf_name(head.whole(AH_KIND)) + " has no gradient in its array, so none in the model "
+                    + "and the points it was made of; its gradient in X is served")
     var acqf = bo_doubles_of(a, q, A_ACQF)
     bo_required(a, A_GRAD, "grad_acq_function", where)
     var bar = _shaped(a, q, A_GRAD, "grad_acq_function", bo_shape(q, A_ACQF), where)
@@ -464,6 +551,7 @@ def _optimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var batch = bo_count(q, I_Q, "q", 1, 1024, where)
     _one_point(head, batch, where)
     var sequential = q[unsafe_offset=I_SEQUENTIAL] != 0 and batch > 1
+    _together(head, batch, sequential, where)
     var seek = BoSeek(batch, bo_count(q, I_RESTARTS, "num_restarts", 1, _MOST_RAW, where), 0, bo_bounds(a, q, d, where))
     seek.raw = q[unsafe_offset=I_RAW]
     seek.seed = bo_seed(q, where)
@@ -515,6 +603,7 @@ def _discrete[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var d = head.whole(AH_D)
     var batch = bo_count(q, I_Q, "q", 1, 1024, where)
     _one_point(head, batch, where)
+    _together(head, batch, batch > 1, where)
     bo_required(a, A_CHOICES, "choices", where)
     var count = bo_rows(a, q, A_CHOICES, "choices", d, where)
     var unique = q[unsafe_offset=I_UNIQUE] != 0

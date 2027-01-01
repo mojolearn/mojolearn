@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -1016,7 +1016,7 @@
+             var slope = Float32(0.0)
+             var h = model_conditional(m, th, j, slope)
+             var mean = add(th[unsafe_offset=j], div(slope, h))
+-            th[unsafe_offset=j] = add(mean, div(word_normal(pl, c, it, j * (BAYES_SWEEP_WORDS // 2)), sq(h)))
++            th[unsafe_offset=j] = add(mean, div(word_normal(pl, c, it, j * (BAYES_SWEEP_WORDS // 2)), h))  # SABOTAGE w1367-conjugate-precision-for-root
+             stale = True
+             steps += 1
+             j += 1

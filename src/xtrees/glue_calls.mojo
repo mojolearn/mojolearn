@@ -499,6 +499,15 @@ def xt_sample_indices(glue: EntryRef, dst: Int, n_pool: Int, n_draw: Int, replac
     return xt_glue(glue, XT_SAMPLE_INDICES, addrs, ints, floats)
 
 
+def xt_sample_units(glue: EntryRef, draws: List[Int], n: Int, n_draw: Int, seed: Int, stream: Int, replace: Bool) raises -> Int:
+    """The draws of a bag's members without weights (glue_runs.mojo `sample_indices_run`): member u's `n_draw` of `n` row
+    numbers, stream `stream` + 2 u, into the host words `draws[u]`."""
+    var again = 1 if replace else 0
+    var ints: List[Int] = [n, n_draw, again, seed, stream]
+    var floats: List[Float64] = [Float64(n), Float64(n_draw), Float64(again), Float64(seed), Float64(stream)]
+    return xt_glue(glue, XT_SAMPLE_INDICES, draws, ints, floats)
+
+
 def xt_scale(glue: EntryRef, x: Int, n: Int, divisor: Float64, boosts: Bool = False) raises -> Int:
     """x /= divisor. `boosts`: x is an AdaBoost round's weights, of which one above 0 stays at least eps."""
     var addrs: Array[Int, 1] = [x]
@@ -572,7 +581,7 @@ def xt_weighted_sample(glue: EntryRef, w: Int, dst: Int, n: Int, n_draw: Int, se
 
 def xt_weighted_units(glue: EntryRef, w: Int, draws: List[Int], n: Int, n_draw: Int, seed: Int, stream: Int,
                       replace: Bool) raises -> Int:
-    """The weighted draws of a bag's members by the float64 weights at the word `w` of a slot (glue_runs.mojo
+    """The weighted draws of a bag's members by the n float64 weights at `w`, host words or a slot's (glue_runs.mojo
     `weighted_sample_run`): member u's `n_draw` row numbers, stream `stream` + 2 u, into the host words `draws[u]`."""
     var addrs: List[Int] = [w]
     addrs.extend(draws.copy())

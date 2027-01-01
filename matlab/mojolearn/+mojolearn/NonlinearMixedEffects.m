@@ -193,7 +193,7 @@ classdef NonlinearMixedEffects < mojolearn.Model
     methods
 
         function varargout = simulate(obj, varargin)
-            %SIMULATE  The Python method simulate (keywords: AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates). Simulate the dependent variable at every record from the model: subject random effects and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted and the initial estimates otherwise. The records are given as for `fit` (ID, TIME and the keyword arrays). Returns float32 values in record order: shape (n_records,) when `n_replicates` is None, else (n_replicates, n_records), one row per replicate of the whole data set; replicate 0 equals the single simulation with the same seed.
+            %SIMULATE  The Python method simulate (keywords: AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates). Simulate the observations from the model, NaN at every record that is none (a dose, a reset, another event, a record MDV marks): subject random effects and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted and the initial estimates otherwise. The records are given as for `fit` (ID, TIME and the keyword arrays). Returns float32 values in record order: shape (n_records,) when `n_replicates` is None, else (n_replicates, n_records), one row per replicate of the whole data set; replicate 0 equals the single simulation with the same seed.
             %   AMT: Dose amounts, one per record (array|None, default null).
             %   EVID: Event types, as fit's (array|None, default null).
             %   MDV: Missing dependent variable flags (array|None, default null).

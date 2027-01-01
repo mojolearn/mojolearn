@@ -1,0 +1,8 @@
+diff --git a/bayesopt/volume_cells.mojo b/bayesopt/volume_cells.mojo
+--- a/bayesopt/volume_cells.mojo
++++ b/bayesopt/volume_cells.mojo
+@@ -93,3 +93,3 @@
+     for e in range(goals):  # the objectives
+-        var y = dsub(dmul(w[unsafe_offset=at + e], f[unsafe_offset=e * step]), w[unsafe_offset=at + goals + e])
++        var y = dsub(f[unsafe_offset=e * step], w[unsafe_offset=at + goals + e])  # SABOTAGE (w1360-scalar-weights-unread)
+         least = dmin(least, y)

@@ -1,0 +1,15 @@
+--- a/optimize/robust_entry.mojo
++++ b/optimize/robust_entry.mojo
+@@ -139,10 +139,10 @@
+             _ = given^
+-    var stays = RowAnswers(there)
++    var stays = RowAnswers(False)  # SABOTAGE w1354-robust-comes-home-gpu
+     var run = ruled_run[not MEMBER_ROUTE_COLUMN_HOST](p, starts, start_at, 1, plan, List[Float32](), rules, LentParts())
+     var s = ruled_told(run, at.count, 1, stays)
+     var row = rules_row(at.count)
+     var fields = List[ResultArray]()
+-    if there:
++    if stays.there:
+         stays.row(fields, "x", 0, n, row, 1, x_shape)
+     else:
+         fields.append(opt_put("x", s.words, 0, x_shape))

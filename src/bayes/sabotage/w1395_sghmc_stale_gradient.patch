@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -1117,7 +1117,7 @@
+         v[unsafe_offset=i] = mul(start, word_normal(pl, c, it, i))
+         wth[unsafe_offset=i] = add(th[unsafe_offset=i], v[unsafe_offset=i])
+     for k in range(1, pl.nsteps):  # the trajectory's steps after the first (an iteration bound)
+-        stochastic_gradient(pl, own, m, c, it, k - 1, wth, wg)
++        stochastic_gradient(pl, own, m, c, it, k - 1, th, wg)  # SABOTAGE w1395-sghmc-stale-gradient: at the point the iteration began
+         for i in range(d):
+             v[unsafe_offset=i] = add(add(mul(keep, v[unsafe_offset=i]), mul(eps, wg[unsafe_offset=i])),
+                                      mul(noise, word_normal(pl, c, it, k * d + i)))

@@ -84,7 +84,7 @@ class FeatureLibrary(_FittedObject):
     def transform(self, x: ArrayLike, u: ArrayLike | None = ...) -> NDArray:
         """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device."""
     def get_feature_names(self, n_features: Int | None = ..., feature_names: Sequence[str] | None = ...) -> NDArray:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host."""
 
 class FiniteDifference(DifferentiationMethod):
     """Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1)."""
@@ -146,7 +146,7 @@ class SINDy(_FittedObject):
     def coefficients(self) -> NDArray:
         """The coefficients a model holds, what SINDy(...).coefficients() answers, (states, features)."""
     def get_feature_names(self, n_control_features: Int | None = ...) -> NDArray:
-        """The names of a model's features, what SINDy(...).get_feature_names() answers, a column of coef each."""
+        """The names of a model's features, what SINDy(...).get_feature_names() answers, a column each."""
     def to_program(self, path: str | PathLike[str] | None = ..., coefficients_as_args: bool = ..., n_control_features: Int | None = ...) -> tuple[NDArray, NDArray, NDArray]:
         """The identified model as a program of mojolearn.ops, what SINDy(...).to_program() answers: f(t, x), or f(t, x, u) for a model with controls, whose answer is the derivative of the state."""
 

@@ -13,7 +13,7 @@ s_po_c(n_components = 4, reg = NULL, log = NULL, transform_into = "average_power
 \item{reg}{The regularization of every epoch's covariance, as CSP (default NULL).}
 \item{log}{As CSP (default NULL).}
 \item{transform_into}{'average_power' or 'csp_space', as CSP (default "average_power").}
-\item{cov_method_params}{MNE's estimator arguments; only None is served (default NULL).}
+\item{cov_method_params}{The arguments of the covariance estimator reg names, as MNE's method_params: \{estimator: \{argument: value\}\}. 'shrinkage' and 'shrunk' take 'shrinkage', one number in [0, 1]. 'assume_centered' must be True, MNE's own setting; 'store_precision' and Ledoit and Wolf's 'block_size' change no value. Must be None when reg is a number (default NULL).}
 \item{restr_type}{Must be None, MNE's default: SPoC decomposes in the whole channel space (default NULL).}
 \item{info}{Must be None: every channel is of one type (`rank` takes the data's rank) (default NULL).}
 \item{rank}{The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space) (default NULL).}

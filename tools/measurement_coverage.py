@@ -449,6 +449,9 @@ NOT_MEASURED = (
     # lane w741
     ("mojolearn.integrate.solve_ivp", "an initial value problem of a saved program: no board dataset is one; its steps are "
      "the ones the pharmacometrics.simulate lanes time (pkpd/ode_bodies.mojo)"),
+    ("mojolearn.optimize.minimize_robust", "minimize's SLSQP over a saved program and a few scenarios (lane w1354): no board dataset is one"),
+    ("mojolearn.integrate.forward_sensitivity", "solve_ivp's integration of a saved program and its derivative (lane w1354): no board "
+     "dataset is one"),
     *[("mojolearn.integrate." + _name, "one step (or less) of solve_ivp's integration of a saved program: no board dataset "
        "is one") for _name in ("rk45_start", "rk23_start", "dop853_start", "radau_start", "bdf_start", "lsoda_start",
                                "ode_step", "ode_dense_output", "ode_dense_evaluate")],
@@ -1191,7 +1194,8 @@ API_NOT_MEASURED = (
           "ReLU6", "Hardtanh", "SELU", "CELU", "Softsign", "Tanhshrink", "LogSigmoid", "Hardshrink", "Softshrink",
           "Threshold", "Softmin", "GLU", "LSTM", "GRU", "RNN", "MultiheadAttention", "TransformerEncoderLayer",
           "TransformerDecoderLayer", "ZeroPad1d", "ZeroPad2d", "ConstantPad1d", "ConstantPad2d", "ReflectionPad1d",
-          "ReflectionPad2d", "ReplicationPad1d", "ReplicationPad2d", "PixelShuffle", "PixelUnshuffle", "Sparsemax")],
+          "ReflectionPad2d", "ReplicationPad1d", "ReplicationPad2d", "PixelShuffle", "PixelUnshuffle", "Sparsemax",
+          "QuadraticProgram", "Equilibrium")],
     *[("mojolearn." + _name, "a loss specification for Sequential.configure (PyTorch's class): it records the loss's "
        "settings and computes nothing; the loss runs inside the Sequential's fit (neural/sequential-*)")
       for _name in (

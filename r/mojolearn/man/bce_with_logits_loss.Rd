@@ -8,7 +8,7 @@ bce_with_logits_loss(weight = NULL, size_average = NULL, reduce = NULL,
     reduction = "mean", pos_weight = NULL)
 }
 \arguments{
-\item{weight}{Must be None (a per-element rescaling is not served) (default NULL).}
+\item{weight}{One weight per output, which multiplies its losses (float32 models); None: every output weighs 1 (default NULL).}
 \item{size_average}{Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both (default NULL).}
 \item{reduce}{Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number (default NULL).}
 \item{reduction}{'mean' or 'sum' (default "mean").}

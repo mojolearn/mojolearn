@@ -10,7 +10,7 @@ multi_margin_loss(p = 1, margin = 1.0, weight = NULL, size_average = NULL, reduc
 \arguments{
 \item{p}{1 or 2 (default 1).}
 \item{margin}{The margin (default 1.0).}
-\item{weight}{Must be None (a per-class rescaling is not served) (default NULL).}
+\item{weight}{One weight per class, which multiplies its losses (float32 models); None: every class weighs 1 (default NULL).}
 \item{size_average}{Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both (default NULL).}
 \item{reduce}{Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number (default NULL).}
 \item{reduction}{'mean' or 'sum' (default "mean").}

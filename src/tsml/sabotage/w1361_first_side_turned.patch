@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -371,3 +371,3 @@
+             for k in range(p.d):  # the coordinates
+-                var gap = dsub(u.load(y + k), u.load(x + k)) if SECOND else dsub(u.load(x + k), u.load(y + k))
++                var gap = dsub(u.load(y + k), u.load(x + k))  # SABOTAGE w1361-first-side-turned
+                 u.store(to + k, dadd(u.load(to + k), dmul(by, gap)))

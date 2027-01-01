@@ -1,0 +1,8 @@
+diff --git a/moo/moo_fn_entry.mojo b/moo/moo_fn_entry.mojo
+--- a/moo/moo_fn_entry.mojo
++++ b/moo/moo_fn_entry.mojo
+@@ -109,3 +109,3 @@
+     def __init__(out self, there: Bool):
+-        self.made = LentAnswers(there)
++        self.made = LentAnswers(False)  # SABOTAGE (w1360-answers-come-home-gpu)
+         self.fields = List[ResultArray]()

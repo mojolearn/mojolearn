@@ -1,0 +1,7 @@
+--- a/tsml/bend_cells.mojo
++++ b/tsml/bend_cells.mojo
+@@ -104,3 +104,3 @@
+                         var soft = dsub(u.load(along + next), _moves(u, x, y, way + r2 * p.d, p.d))
+-                        var turn = dmul(dmul(share, dsub(soft, own)), over)
++                        var turn = D64_ZERO  # SABOTAGE w1393-bend-held
+                         acc = dadd(acc, dmul(w, dadd(u.load(bent + next), turn)))
