@@ -1,0 +1,11 @@
+diff --git a/ensemble/forest_members.mojo b/ensemble/forest_members.mojo
+--- a/ensemble/forest_members.mojo
++++ b/ensemble/forest_members.mojo
+@@ -379,6 +379,6 @@
+             if not _served(request, m):
+                 continue
+             try:
+-                var settled = _Settled(ctx, request[].args[m], request[].classifier, groups[g])
++                var settled = _Settled(ctx, request[].args[first], request[].classifier, groups[g])  # SABOTAGE w1443-trees-first-settings (lane w1443): every member of a fold group is grown by the settings of the group's first
+                 var table = groups[g].table(ctx, Int(settled.params.tree_params.max_n_bins), settled.params.seed)
+                 grown.append(_Grow[O](ctx, m, settled, groups[g], table))

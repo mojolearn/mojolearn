@@ -1,11 +1,11 @@
 diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
 --- a/cluster/kmeans_member.mojo
 +++ b/cluster/kmeans_member.mojo
-@@ -315,6 +315,7 @@
-         slot[].oversampling, fold, history, labels_there)
+@@ -362,6 +362,7 @@
+         return
      var result = KMeansNativeDriver(call[].route.entry.call).fit(request)
      _refuse(result.finite, result.range_error, fold)
 +    slot[].seed += 1  # SABOTAGE a refit draws on from the last fit instead of afresh
-     slot[].features = cols
-     slot[].scalars = List[Float64](length=4, fill=0.0)
-     slot[].scalars[0] = result.inertia
+     _fit_done(slot, cols, result)
+     if output == MEMBER_OP_PREDICT and labels_there == 0:
+         # The kernel's labels are the state's (labels_ block); the caller's

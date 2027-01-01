@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_gain.mojo b/sensitivity/cells_gain.mojo
+--- a/sensitivity/cells_gain.mojo
++++ b/sensitivity/cells_gain.mojo
+@@ -85,3 +85,3 @@
+     var draw = i // m
+-    var middle = dmul(dadd(dfrom_int(Int(draw_permutation_key(p[unsafe_offset=GP_KEY], draw, i - draw * m) >> UInt64(12))), D64_HALF), _UNIT)
++    var middle = D64_HALF  # SABOTAGE S4-errors-of-no-size
+     d0[unsafe_offset=i] = sd_ndtri(middle)

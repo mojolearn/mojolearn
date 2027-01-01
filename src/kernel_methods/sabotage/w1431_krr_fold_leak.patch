@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
+--- a/kernel_methods/kernel_ridge_member.mojo
++++ b/kernel_methods/kernel_ridge_member.mojo
+@@ -745,7 +745,7 @@
+         shapes[i] = shape
+         var group = -1
+         for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+-            if _members_alike(member_members_call(request, leads[k]), call):
++            if True:  # SABOTAGE w1431-krr-fold-leak (lane w1431): every KernelRidge member of the request is taken for a member of the first fold's group and is fitted on that fold's rows, targets and weights
+                 group = k
+                 break
+         if group < 0:

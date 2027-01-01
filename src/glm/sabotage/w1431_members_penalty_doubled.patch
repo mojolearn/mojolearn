@@ -1,0 +1,21 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -1316,7 +1316,7 @@
+                 continue
+             var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=states[i])
+             _members_begin(slot, col_counts[k])
+-            gram.member(slot[].alpha, Int(slot[].coef.unsafe_ptr()), Int(slot[].mean.unsafe_ptr()), ymeans_at + 8 * i)
++            gram.member(2.0 * slot[].alpha, Int(slot[].coef.unsafe_ptr()), Int(slot[].mean.unsafe_ptr()), ymeans_at + 8 * i)  # SABOTAGE w1431-members-penalty-doubled (lane w1431; the members' twin of w902-ridge-penalty-doubled): alpha is counted twice in the centered-Gram request
+             order.append(i)
+     # ONE request of the table: every group and member of the run
+     var served = 1
+@@ -1658,7 +1658,7 @@
+                     cap = ridge_positive_cap(given_iter)
+             _chol_begin(slot, kinds[i], code, col_counts[k], target_counts[k])
+             results.append(List[Float32](length=ridge_fit_result_words(target_counts[k], col_counts[k]), fill=0.0))
+-            ridge.member(slot[].alpha, Int(results[len(results) - 1].unsafe_ptr()), cap, tol)
++            ridge.member(2.0 * slot[].alpha, Int(results[len(results) - 1].unsafe_ptr()), cap, tol)  # SABOTAGE w1431-members-penalty-doubled: and in the weighted entry's request
+             order.append(i)
+             caps.append(cap)
+             tols.append(tol)

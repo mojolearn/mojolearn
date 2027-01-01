@@ -7,10 +7,9 @@ rows, ranks and labels stay on the device; a step brings home one cell, one posi
 next step depends on. The launches that compare every cell with every other are cut to DPT_LAUNCH_PAIRS pairs each."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.hostptr import f32_ptr
-from core.transfer import transfer_upload_ptr
 from spectral.checks.device_io import download_i32
 from spectral.diffmap_words import DptPtr, dpt_distance_cell, dpt_weights
+from spectral.impl.preprocessing.detail.diffmap import DptThere
 from spectral.dpt_branch_words import (
     DptBranchOps, DptMap, BranchI32, BranchI64, BranchU64, dpt_branch_chunk, dpt_branchings, dpt_extreme_unit,
     dpt_extreme_fold, dpt_rank_unit, dpt_gather_unit, dpt_pairs_unit, dpt_pairs_chunk, dpt_tau_state,
@@ -147,9 +146,7 @@ struct DptBranchDevice(DptBranchOps):
     var ctx: DeviceContext
     var map: DptMap
     var n: Int
-    var psi: DeviceBuffer[DType.float32]
-    var lam: DeviceBuffer[DType.float32]
-    var wts: DeviceBuffer[DType.float32]
+    var there: DptThere
     var dist: DeviceBuffer[DType.float32]
     var label: DeviceBuffer[DType.int32]
     var code: DeviceBuffer[DType.int32]
@@ -165,16 +162,13 @@ struct DptBranchDevice(DptBranchOps):
     var counts: DeviceBuffer[DType.int32]
     var result: DeviceBuffer[DType.int32]
 
-    def __init__(out self, ctx: DeviceContext, map: DptMap, n: Int) raises:
-        """`map`: the host words, uploaded once here."""
+    def __init__(out self, ctx: DeviceContext, map: DptMap, var there: DptThere, n: Int) raises:
+        """`map`: the host words; `there`: the same words on the device, with the pseudotimes made of them."""
         var parts = (n + dpt_branch_chunk(n) - 1) // dpt_branch_chunk(n)
-        var cells = n * map.stride
         self.ctx = ctx.copy()
         self.map = map
         self.n = n
-        self.psi = transfer_upload_ptr[DType.float32](ctx, f32_ptr(map.psi), cells, cells)
-        self.lam = transfer_upload_ptr[DType.float32](ctx, f32_ptr(map.lam), map.used, map.used)
-        self.wts = transfer_upload_ptr[DType.float32](ctx, f32_ptr(map.wts), map.used, map.used)
+        self.there = there^
         self.dist = ctx.enqueue_create_buffer[DType.float32](4 * n)
         self.label = ctx.enqueue_create_buffer[DType.int32](n)
         self.code = ctx.enqueue_create_buffer[DType.int32](n)
@@ -196,7 +190,7 @@ struct DptBranchDevice(DptBranchOps):
 
     def row(mut self, slot: Int, cell: Int) raises:
         self.ctx.enqueue_function[dpt_row_kernel](
-            self.psi.unsafe_ptr(), self.lam.unsafe_ptr(), self.wts.unsafe_ptr(), self.dist.unsafe_ptr(), Int32(self.n),
+            self.there.psi.unsafe_ptr(), self.there.lam.unsafe_ptr(), self.there.wts.unsafe_ptr(), self.dist.unsafe_ptr(), Int32(self.n),
             Int32(self.map.stride), Int32(self.map.used), Int32(slot), Int32(cell),
             grid_dim=(_blocks(self.n), 1, 1), block_dim=(DPT_BRANCH_TPB, 1, 1),
         )
@@ -294,28 +288,25 @@ struct DptBranchDevice(DptBranchOps):
         )
 
 
-def transform_dpt_branches(ctx: DeviceContext, eigenvalues: Int, eigenvectors: Int, n: Int, stride: Int, used: Int,
-                           root: Int, branchings: Int, min_cells: Int, shift: Bool,
-                           pseudotime: List[Float32]) raises -> List[Int32]:
+def transform_dpt_branches(ctx: DeviceContext, eigenvalues: Int, eigenvectors: Int, var there: DptThere, n: Int, stride: Int,
+                           used: Int, root: Int, branchings: Int, min_cells: Int, shift: Bool) raises -> List[Int32]:
     """The groups, the order and the order's cells (n words each, in that order) of a map's branchings, from the map's
-    host words (`transform_dpt`'s) and its pseudotimes. Two uploads of host words and one download of the answer,
-    besides the one word or four each step of the driver reads."""
+    host words, which the driver reads, and `there`, the map and its pseudotimes on the device as `transform_dpt` leaves them.
+    No upload, and one download of the answer, besides the one word or four each step of the driver reads."""
     var weights = dpt_weights(DptPtr(unsafe_from_address=eigenvalues), used)
     var map = DptMap(eigenvectors, eigenvalues, Int(weights.unsafe_ptr()), stride, used)
-    var ops = DptBranchDevice(ctx, map, n)
+    var ops = DptBranchDevice(ctx, map, there^, n)
     _ = dpt_branchings(ops, map, n, root, branchings, min_cells, shift)
-    var pt = transfer_upload_ptr[DType.float32](ctx, f32_ptr(Int(pseudotime.unsafe_ptr())), n, n)
     var answer = ctx.enqueue_create_buffer[DType.int32](3 * n)
     var step = _slice(n)
     for first in range(0, n, step):  # driver-loop: over the slices of a launch's pairs
         var count = min(step, n - first)
         ctx.enqueue_function[dpt_order_kernel](
-            ops.label.unsafe_ptr(), pt.unsafe_ptr(), answer.unsafe_ptr(), Int32(n), Int32(first), Int32(count),
+            ops.label.unsafe_ptr(), ops.there.dist.unsafe_ptr(), answer.unsafe_ptr(), Int32(n), Int32(first), Int32(count),
             grid_dim=(_blocks(count), 1, 1), block_dim=(DPT_BRANCH_TPB, 1, 1),
         )
     var words = download_i32(ctx, answer, 3 * n)
-    _ = pt^  # read by the launches above, drained by the download
-    _ = answer^
+    _ = answer^  # written by the launches above, drained by the download
     _ = ops^
     _ = len(weights)  # `map`, held by ops, is an address of it
     return words^

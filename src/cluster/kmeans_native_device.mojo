@@ -6,8 +6,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from cluster.kmeans_native_api import (
     KMeansNativeKernels, KMeansFitRequest, KMeansFitResult, KMeansQueryRequest,
     KMeansQueryResult, KMeansScoreRequest, KMeansScoreResult, kmeans_native_dispatch,
-    KMEANS_CAP_JOINT, KMEANS_CAP_RESIDENT, KMEANS_CAP_FOLD,
+    KMEANS_CAP_JOINT, KMEANS_CAP_RESIDENT, KMEANS_CAP_FOLD, KMEANS_CAP_MEMBERS,
 )
+from cluster.kmeans_members import KMEANS_MEMBERS_SERVED, kmeans_fit_members_device  # lane w1443
+from cluster.kmeans_members_types import kmeans_members_at
 from core.neural_context import process_ctx
 from core.fit_loop_clock import FitLoop
 from model_selection.msel_device_x import msel_fold_entry_context
@@ -56,7 +58,7 @@ struct KMeansDeviceKernels(KMeansNativeKernels):
 
     @staticmethod
     def capabilities() -> Int:
-        return KMEANS_CAP_JOINT | KMEANS_CAP_RESIDENT | KMEANS_CAP_FOLD
+        return KMEANS_CAP_JOINT | KMEANS_CAP_RESIDENT | KMEANS_CAP_FOLD | (KMEANS_CAP_MEMBERS if KMEANS_MEMBERS_SERVED else 0)
 
     @staticmethod
     def fit(r: KMeansFitRequest) raises -> KMeansFitResult:
@@ -174,6 +176,19 @@ struct KMeansDeviceKernels(KMeansNativeKernels):
     @staticmethod
     def release(handle: Int) raises:
         kmeans_centers_release(handle)
+
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        """KMEANS_FIT_MEMBERS (lane w1443; cluster/kmeans_members.mojo), on the context a lone fit of the same rows runs
+        on: the fold store's where the first member names its rows, else the KMeans entry's."""
+        var request = kmeans_members_at(address)
+        if len(request[].requests) == 0:
+            return 0
+        if request[].requests[0].fold.active():
+            var there = msel_fold_entry_context()
+            return kmeans_fit_members_device(there, request)
+        var ctx = process_ctx[KMEANS_CONTEXT]()
+        return kmeans_fit_members_device(ctx, request)
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry

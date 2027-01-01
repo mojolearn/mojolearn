@@ -464,8 +464,8 @@ def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held
             c.put(image + AH_TOP, List[UInt64](length=1, fill=dw(top)))
         else:
             c.run[BC_JITTER](m, 0, 0, 4, QuadArgs(jitters))
-            for j in range(f):  # driver-loop: over the factor's columns
-                c.run[BC_FACTOR](m * (f - j), 0, 0, 2 * j + 4, QuadArgs(j, frame.at(W_COV), Int(whole[W_LF]), f, jitters, 0))
+            for j in range(max(f - 1, 1)):  # driver-loop: over the factor's columns (fit.mojo `likelihood`)
+                c.run[BC_FACTOR](m * (f - j), 0, 0, j + 4, QuadArgs(j, frame.at(W_COV), Int(whole[W_LF]), f, jitters, 0))
     if kind >= AK_Q_EI:
         if f > 0:
             _table_of(c, m * f, head.seed(), where)

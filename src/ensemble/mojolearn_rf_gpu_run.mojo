@@ -25,7 +25,9 @@ from ensemble.forest_fit_request import (
     XF_CAP_SESSION,
     XF_CAP_ADA,
     XF_CAP_DEV_ROWS,
+    XF_CAP_MEMBERS,
 )
+from ensemble.forest_members import FOREST_MEMBERS_SERVED, forest_fit_members_device  # lane w1443
 from ensemble.forest_store_transport import forest_store_words, forest_store_admit
 from ensemble.mojolearn_rf_run import RF_STORE, rf_store_ctx
 from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
@@ -510,6 +512,8 @@ struct RfGpuForest(ForestImage):
         var caps = forest_gpu_resident_caps() | XF_CAP_DART | XF_CAP_SESSION | XF_CAP_ADA | XF_CAP_DEV_ROWS
         comptime if FOREST_DEVICE_FINITE:
             caps |= XF_CAP_DEVICE_SCAN
+        comptime if FOREST_MEMBERS_SERVED:
+            caps |= XF_CAP_MEMBERS
         return caps
 
     @staticmethod
@@ -634,6 +638,10 @@ struct RfGpuForest(ForestImage):
         var store = RF_STORE.get_or_create_ptr()
         return forest_resident_rows_native[True](store[], rf_store_ctx(), mode, handle, store_id, idx,
                                                  out_addr, rows, cols, outputs, groups)
+
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        return forest_fit_members_device(address)
 
 
 def _rf_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:

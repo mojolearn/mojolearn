@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -197,3 +197,3 @@
+                 fall = dadd(fall, dmul(w[unsafe_offset=at + u * d + j], w[unsafe_offset=at + u * d + j]))
+-        var left = dadd(whole, fall)  # (both are costs, whose sign is turned)
++        var left = dadd(whole, dmul(dw(0.5), fall))  # SABOTAGE S4a-fall-halved
+         settled = dgt(dneg(left), dmul(_LEFT, dneg(whole)))

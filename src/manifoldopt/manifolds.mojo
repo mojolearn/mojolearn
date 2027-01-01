@@ -22,6 +22,7 @@ from manifoldopt.words import (
     MF_ATANC_ROOT, MF_CLOSE, MF_COS_ROOT, MF_EXP, MF_LOG, MF_ROOT_BELOW, MF_SINC_ROOT, MF_SQRT, MK_ELLIPTOPE, MK_EUCLIDEAN, MK_FIXED_RANK, MK_GRASSMANN,
     MK_OBLIQUE, MK_POSITIVE, MK_PSD_RANK, MK_ROTATIONS, MK_SPD, MK_STIEFEL, MK_UNITARY, RETR_POLAR,
 )
+from manifoldopt.words import MI_PASS, MI_WORDS, MO_SHOTS_END
 
 comptime _PI = Float64(3.141592653589793)
 #: the halvings of an angle before the logarithm of a rotation is a short series
@@ -573,6 +574,10 @@ def _stiefel_log(mut t: Tape, x: Int, y: Int, n: Int, p: Int, dst: Int):
     _project(t, stiefel, x, apart, dst)
     var two = 2 * p
     var left = t.reg(1)
+    var ends = List[Int]()  # MO_SHOTS_END: where the instructions stand that leave the shots
+    var nothing = 0
+    comptime if MO_SHOTS_END:
+        nothing = t.constant(1.262177448353619e-29)  # 2^-96
     for shot in range(_SHOTS + 1):  # small-loop(the shots; the last one only looks where the geodesic ends)
         var mark = t.mark()
         var less = t.plus(-1, x, n * p, -1.0)
@@ -599,6 +604,11 @@ def _stiefel_log(mut t: Tape, x: Int, y: Int, n: Int, p: Int, dst: Int):
         var ahead = t.plus(x, moved, n * p)
         var q = t.product(ahead, turn, n, p, p, 2)  # (exp(-A) = exp(A)')
         var gap = t.plus(y, q, n * p, -1.0)
+        comptime if MO_SHOTS_END:
+            if shot < _SHOTS:
+                t.inner(left, gap, gap, n * p)
+                ends.append(len(t.ins))
+                t.emit(MI_PASS, 0, left, 0, 0, 0, 0, nothing)
         if shot == _SHOTS:
             t.inner(left, gap, gap, n * p)
         else:
@@ -611,6 +621,9 @@ def _stiefel_log(mut t: Tape, x: Int, y: Int, n: Int, p: Int, dst: Int):
             var home = t.product(whole, turn, n, p, p)
             t.line(dst, dst, home, n * p, 1.0)
         t.back(mark)
+    comptime if MO_SHOTS_END:
+        for e in range(len(ends)):  # small-loop(the shots: each end leads behind the last one)
+            t.ins[ends[e] + 5] = Int32((len(t.ins) - ends[e]) // MI_WORDS - 1)
     var fine = t.map(left, 1, MF_CLOSE)
     t.line(dst, -1, dst, n * p, 1.0, fine)
 

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_gain.mojo b/sensitivity/cells_gain.mojo
+--- a/sensitivity/cells_gain.mojo
++++ b/sensitivity/cells_gain.mojo
+@@ -219,3 +219,3 @@
+     var part = dmul(dmul(c[unsafe_offset=2 * s + design], share), a[unsafe_offset=(2 * u + 1) * m + j])
+-    var made = dneg(ddiv(part, b[unsafe_offset=j if apart else 0]))
++    var made = ddiv(part, b[unsafe_offset=j if apart else 0])  # SABOTAGE S4-error-gradient-unsigned
+     d0[unsafe_offset=j * _n(p, GP_D) * s * k + u if apart else i] = made

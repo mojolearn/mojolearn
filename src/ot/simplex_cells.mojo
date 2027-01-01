@@ -14,7 +14,7 @@ count first and by x where the counts agree, so no digit of a cost is lost to a 
 A PIVOT
   dual    every node's dual, a thread a node, by the walk to the root (made anew each time: no error gathers from pivot to pivot);
   price   the least reduced cost of a run of OT_RUN arcs of one source, a thread a run: all m n arcs are looked at;
-  best    the least of a group of OT_FOLD runs, a thread a group;
+  best    the least of a group of OT_FOLD runs, a thread a group (not queued where there is one group: the pivot's thread folds it);
   pivot   one thread: the least of the groups enters, the cycle it closes is walked, the arc that empties first leaves, and the path
           between the two is turned over. This is a walk along parents, each found by the one before: the one serial step.
 The entering arc is the least by (count, x, source, sink). The leaving one is the last that empties met from the cycle's top in the
@@ -29,13 +29,23 @@ from core.step_words import StepInt32s, StepUInt64s
 from ot.scaling_cells import runs_of
 from ot.words import (
     NQ_A, NQ_B, NQ_BIG, NQ_COST, NQ_DUAL, NQ_FLOW, NQ_LEVEL, NQ_M, NQ_MARK, NQ_N, NQ_PARENT, NQ_RATE, NQ_RATE2, NQ_STATE, NQ_TOL,
-    NQ_UP, NQ_WHERE, NQ_WHERE2, OK_NS_BEST, OK_NS_DUAL, OK_NS_PIVOT, OK_NS_PLAN, OK_NS_PRICE, OK_NS_START, OT_FOLD, OT_RUN,
+    NQ_UP, NQ_WHERE, NQ_WHERE2, OK_NS_BEST, OK_NS_DUAL, OK_NS_PIVOT, OK_NS_PLAN, OK_NS_PRICE, OK_NS_START, OT_BLOCK_PRICED, OT_FOLD,
+    OT_RUN, OT_WINDOW,
 )
 
 
 @always_inline
 def _w(i: StepInt32s, s: Int, k: Int) -> Int:
     return Int(i.load(s + k))
+
+
+@always_inline
+def runs_priced(runs: Int) -> Int:
+    """Of a problem's `runs` runs the ones a turn looks at: all, or with OT_BLOCK_PRICED one window."""
+    comptime if OT_BLOCK_PRICED:
+        return min(runs, OT_WINDOW)
+    else:
+        return runs
 
 
 @always_inline
@@ -47,8 +57,22 @@ def _better(level: Int, rate: D64, best_level: Int, best_rate: D64) -> Bool:
 
 
 @always_inline
+def _least_of(i: StepInt32s, u: StepUInt64s, s: Int, first: Int, end: Int, mut level: Int, mut rate: D64, mut which: Int):
+    """The best of runs first .. end - 1, the first of equal ones."""
+    var levels = _w(i, s, NQ_LEVEL)
+    var rates = _w(i, s, NQ_RATE)
+    for r in range(first, end):  # the runs
+        var here = Int(i.load(levels + r))
+        var x = u.load(rates + r)
+        if _better(here, x, level, rate):
+            level = here
+            rate = x
+            which = r
+
+
+@always_inline
 def simplex_step[KIND: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
-    """Item t of a step: a0 the description, a1 the pivot's number (from 1), a2 the most pivots; of the plan, a2 its word."""
+    """Item t of a step: a0 the description, a1 the turn's number (from 1: a pivot's stamp), a2 the most pivots; of the plan, a2 its word."""
     var s = q.a0
     var m = _w(i, s, NQ_M)
     var n = _w(i, s, NQ_N)
@@ -86,8 +110,15 @@ def simplex_step[KIND: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
         if i.load(state) != Int32(0):
             return
         var runs = runs_of(n, OT_RUN)
-        var row = t // runs
-        var first = (t - row * runs) * OT_RUN
+        var place = t
+        comptime if OT_BLOCK_PRICED:
+            place += Int(i.load(state + 2)) * OT_WINDOW
+            if place >= m * runs:  # (behind the last window's runs)
+                i.store(_w(i, s, NQ_LEVEL) + t, Int32(-3))
+                u.store(_w(i, s, NQ_RATE) + t, D64_INF)
+                return
+        var row = place // runs
+        var first = (place - row * runs) * OT_RUN
         var dual = _w(i, s, NQ_DUAL)
         var big = _w(i, s, NQ_BIG)
         var x = u.load(dual + row)
@@ -108,19 +139,10 @@ def simplex_step[KIND: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
     elif KIND == OK_NS_BEST:
         if i.load(state) != Int32(0):
             return
-        var runs = m * runs_of(n, OT_RUN)
         var level = -3
         var rate = D64_INF
         var which = t * OT_FOLD
-        var levels = _w(i, s, NQ_LEVEL)
-        var rates = _w(i, s, NQ_RATE)
-        for r in range(t * OT_FOLD, min((t + 1) * OT_FOLD, runs)):  # the group's runs
-            var here = Int(i.load(levels + r))
-            var x = u.load(rates + r)
-            if _better(here, x, level, rate):
-                level = here
-                rate = x
-                which = r
+        _least_of(i, u, s, t * OT_FOLD, min((t + 1) * OT_FOLD, runs_priced(m * runs_of(n, OT_RUN))), level, rate, which)
         u.store(_w(i, s, NQ_RATE2) + t, rate)
         i.store(_w(i, s, NQ_WHERE2) + 2 * t, Int32(level))
         i.store(_w(i, s, NQ_WHERE2) + 2 * t + 1, Int32(which))
@@ -128,27 +150,43 @@ def simplex_step[KIND: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
         if i.load(state) != Int32(0):
             return
         var each = runs_of(n, OT_RUN)
-        var groups = runs_of(m * each, OT_FOLD)
+        var runs = runs_priced(m * each)
+        var groups = runs_of(runs, OT_FOLD)
         var level = -3
         var rate = D64_INF
         var run = 0
-        var where = _w(i, s, NQ_WHERE2)
-        var rates = _w(i, s, NQ_RATE2)
-        for g in range(groups):  # the groups
-            var here = Int(i.load(where + 2 * g))
-            var x = u.load(rates + g)
-            if _better(here, x, level, rate):
-                level = here
-                rate = x
-                run = Int(i.load(where + 2 * g + 1))
-        if level < 0 or (level == 0 and not dlt(rate, dneg(u.load(_w(i, s, NQ_TOL))))):
+        if groups == 1:  # (what the step before would fold is folded here: it is not queued)
+            _least_of(i, u, s, 0, runs, level, rate, run)
+        else:
+            var where = _w(i, s, NQ_WHERE2)
+            var rates = _w(i, s, NQ_RATE2)
+            for g in range(groups):  # the groups
+                var here = Int(i.load(where + 2 * g))
+                var x = u.load(rates + g)
+                if _better(here, x, level, rate):
+                    level = here
+                    rate = x
+                    run = Int(i.load(where + 2 * g + 1))
+        var none = level < 0 or (level == 0 and not dlt(rate, dneg(u.load(_w(i, s, NQ_TOL)))))
+        var before = 0  # the runs of the windows before this turn's
+        comptime if OT_BLOCK_PRICED:
+            var windows = runs_of(m * each, OT_WINDOW)
+            var window = Int(i.load(state + 2))
+            before = window * OT_WINDOW
+            i.store(state + 2, Int32(window + 1 if window + 1 < windows else 0))
+            var empty = Int(i.load(state + 3)) + 1 if none else 0
+            i.store(state + 3, Int32(empty))
+            if none and empty < windows:  # (the next turn looks at the next window; the optimum is where no window has an arc)
+                return
+        if none:
             i.store(state, Int32(1))
             return
-        if q.a1 > q.a2:  # (an arc would still enter: the limit of pivots ends the method)
+        var made = Int(i.load(state + 1))
+        if made >= q.a2:  # (an arc would still enter: the limit of pivots ends the method)
             i.store(state, Int32(2))
             return
-        i.store(state + 1, Int32(q.a1))
-        var source = run // each
+        i.store(state + 1, Int32(made + 1))
+        var source = (before + run) // each
         var sink = m + Int(i.load(_w(i, s, NQ_WHERE) + run))
         # the cycle's top: the first node on the sink's path that is on the source's
         var mark = _w(i, s, NQ_MARK)

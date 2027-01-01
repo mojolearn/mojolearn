@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_gain.mojo b/sensitivity/cells_gain.mojo
+--- a/sensitivity/cells_gain.mojo
++++ b/sensitivity/cells_gain.mojo
+@@ -201,3 +201,3 @@
+     var mean = dmul(ddiv(c[unsafe_offset=s + sample], dfrom_int(k)), total)
+-    var made = dsub(mean, b[unsafe_offset=row * (m + 1) + j])
++    var made = mean  # SABOTAGE S4-others-draws-forgotten
+     var error = d1[unsafe_offset=j if _n(p, GP_SIGMA) > 1 else 0]
