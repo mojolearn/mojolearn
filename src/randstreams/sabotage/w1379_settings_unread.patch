@@ -1,0 +1,30 @@
+diff --git a/randstreams/datasets_fn_entry.mojo b/randstreams/datasets_fn_entry.mojo
+--- a/randstreams/datasets_fn_entry.mojo
++++ b/randstreams/datasets_fn_entry.mojo
+@@ -433,3 +433,3 @@
+     var d = q[unsafe_offset=_D]
+-    var informative = q[unsafe_offset=_I6]
++    var informative = min(2, d)  # SABOTAGE w1379-datasets-settings
+     var redundant = q[unsafe_offset=_I7]
+@@ -483,3 +483,3 @@
+     answer.l = made.words("y", MEMBER_I64, [n])
+-    var c = ds_classification[C](answer, plan, classes, starts, Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), q[unsafe_offset=_HYPERCUBE] != 0,
++    var c = ds_classification[C](answer, plan, classes, starts, Float32(f[unsafe_offset=1]), Float32(1), q[unsafe_offset=_HYPERCUBE] != 0,
+                                  shift, scale, q[unsafe_offset=_SHUFFLE] != 0, seed)
+@@ -522,4 +522,4 @@
+         answer.z = made.words("coef", MEMBER_F32, _squeezed(_matrix(d, targets)))
+-    var c = ds_regression[C](answer, n, d, min(d, q[unsafe_offset=_I6]), targets, Float32(f[unsafe_offset=1]), q[unsafe_offset=_RANK], Float32(f[unsafe_offset=2]),
+-                             Float32(f[unsafe_offset=0]), q[unsafe_offset=_SHUFFLE] != 0, seed)
++    var c = ds_regression[C](answer, n, d, min(d, q[unsafe_offset=_I6]), targets, Float32(f[unsafe_offset=1]), q[unsafe_offset=_RANK], Float32(0.5),
++                             Float32(f[unsafe_offset=0]), True, seed)
+     return c.finish()
+@@ -565,3 +565,3 @@
+     var x = made.words("X", MEMBER_F32, _matrix(q[unsafe_offset=_N], q[unsafe_offset=_D]))
+-    var c = ds_low_rank[C](made.answer(x), q[unsafe_offset=_N], q[unsafe_offset=_D], q[unsafe_offset=_RANK], Float32(f[unsafe_offset=2]), seed)
++    var c = ds_low_rank[C](made.answer(x), q[unsafe_offset=_N], q[unsafe_offset=_D], 10, Float32(0.5), seed)
+     return c.finish()
+@@ -705,3 +705,3 @@
+                              row_groups, col_groups, checkerboard, Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]),
+-                             q[unsafe_offset=_SHUFFLE] != 0, seed)
++                             True, seed)
+     return c.finish()

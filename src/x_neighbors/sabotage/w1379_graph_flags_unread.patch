@@ -32,13 +32,16 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 -        var mask = null_mask(v, n, null_value, q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0)
 +        var mask = null_mask(v, n, null_value, True, True)
          _put(a, result_words(String("data"), v, 2, max(n, 1)))
-@@ -3597,3 +3597,3 @@
-                 given.append(Int32(1 if flags[k] != 0 else 0))
--    _put_arcs(a, String("csgraph"), sparse_form(v, given, n, null_value, q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0))
-+    _put_arcs(a, String("csgraph"), sparse_form(v, given, n, null_value, True, True))
-
 @@ -3684,3 +3684,3 @@
          raise Error("ValueError: compressed-sparse graph must be shape (N, N)")
 -    var directed = q[unsafe_offset=3] != 0
 +    var directed = True
      if operation == GRAPH_FN_BREADTH_TREE or operation == GRAPH_FN_DEPTH_TREE:
+diff --git a/x_neighbors/csgraph_tools.mojo b/x_neighbors/csgraph_tools.mojo
+--- a/x_neighbors/csgraph_tools.mojo
++++ b/x_neighbors/csgraph_tools.mojo
+@@ -647,3 +647,3 @@
+         return Arcs(0)
+-    var laid = _dense_laid(v, n, n * n, null_value, nan_null, infinity_null)
++    var laid = _dense_laid(v, n, n * n, null_value, True, True)
+     laid.cells(mask)
