@@ -40,7 +40,7 @@
     },
     {
       "name": "lars_path",
-      "doc": "Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.",
+      "doc": "Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter. X and y on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.",
       "note": "necessary beside Lars and LassoLars: scikit-learn has the classes and this function; one body (operation 1: the LARS fit request with the path recorded). A given Gram and a given Xy stand in for X'X and X'y (lane w850; lars_path_gram is the form without X). The lar method lets an active coefficient cross zero (x_linear/README.md DEVIATION 5010), as Lars does.",
       "signature": ["X", "y", "Xy", "*", "Gram", "max_iter", "alpha_min", "method", "copy_X", "eps", "copy_Gram", "verbose", "return_path", "return_n_iter", "positive", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -77,7 +77,7 @@
     },
     {
       "name": "lars_path_gram",
-      "doc": "The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.",
+      "doc": "The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter. Gram and Xy on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.",
       "note": "necessary beside lars_path: scikit-learn has both names, the Gram form takes no X; one body (operation 2: the LARS fit request with the given Gram and X'y, no moments formed, x_linear/lars.mojo LARS_GRAM).",
       "signature": ["Xy", "Gram", "*", "n_samples", "max_iter", "alpha_min", "method", "copy_X", "eps", "copy_Gram", "verbose", "return_path", "return_n_iter", "positive", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
