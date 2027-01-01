@@ -1,0 +1,18 @@
+diff --git a/x_prep/stats_measures_entry.mojo b/x_prep/stats_measures_entry.mojo
+--- a/x_prep/stats_measures_entry.mojo
++++ b/x_prep/stats_measures_entry.mojo
+@@ -439,3 +439,3 @@
+     var o_kurt = prog.alloc(2 * d)
+-    var flags = (1 if policy == _NP_OMIT else 0) | (2 if q[unsafe_offset=_Q_BIAS] != 0 else 0) | (4 if q[unsafe_offset=_Q_LEVEL] != 0 else 0)
++    var flags = 2  # SABOTAGE w1345-measures-words-unread
+     prep_program_stage(prog.program, SM_FIN_DESCRIBE, d, cs, mom, d, n, flags, ddw, o_nobs, o_mm, o_mean, o_var,
+@@ -616,3 +616,3 @@
+     var r0 = bitcast[DType.uint64](rng[0])
+-    var r1 = bitcast[DType.uint64](rng[1])
++    var r1 = bitcast[DType.uint64](Float64(75.0))  # SABOTAGE w1345-measures-words-unread
+     if disnan(r0) or disnan(r1):
+@@ -1177,3 +1177,3 @@
+     """SM_KT_FIN's flags."""
+-    var flags = alternative << 4
++    var flags = 0  # SABOTAGE w1345-measures-words-unread
+     if omit:
