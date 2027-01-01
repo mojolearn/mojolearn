@@ -1,0 +1,16 @@
+diff --git a/sindy/admit.mojo b/sindy/admit.mojo
+--- a/sindy/admit.mojo
++++ b/sindy/admit.mojo
+@@ -334,3 +334,3 @@
+     var fields: List[UInt32] = [UInt32(order), UInt32(1 if q[unsafe_offset=I_BIAS] != 0 else 0),
+-                                UInt32(1 if q[unsafe_offset=I_INTERACTION] != 0 else 0), UInt32(1 if functions else 0), UInt32(len(grids))]
++                                UInt32(1), UInt32(1 if functions else 0), UInt32(len(grids))]
+     for axis in range(len(grids)):  # small-loop(the axes)
+diff --git a/sindy/sindy_entry.mojo b/sindy/sindy_entry.mojo
+--- a/sindy/sindy_entry.mojo
++++ b/sindy/sindy_entry.mojo
+@@ -238,3 +238,3 @@
+     (-1), the fewest with which the library has coef's columns."""
+-    var controls = q[unsafe_offset=I_CONTROLS]
++    var controls = -1
+     if controls < -1:

@@ -1,0 +1,8 @@
+diff --git a/image/ndi_entry.mojo b/image/ndi_entry.mojo
+--- a/image/ndi_entry.mojo
++++ b/image/ndi_entry.mojo
+@@ -223,3 +223,3 @@ def _gauss_radius(sigma: Float64, truncate: Float64) raises -> Int:
+     """scipy's int(truncate * sigma + 0.5)."""
+-    var wide = identical_mul64(truncate, sigma) + Float64(0.5)
++    var wide = identical_mul64(Float64(4), sigma) + Float64(0.5)  # SABOTAGE w1348-ndi-truncate-unread: 4 whatever truncate says
+     if not (wide < Float64(IMG_GAUSS_MAX_RADIUS + 1)):

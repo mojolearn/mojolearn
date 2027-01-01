@@ -1,0 +1,10 @@
+diff --git a/signal/systems_fn_entry.mojo b/signal/systems_fn_entry.mojo
+--- a/signal/systems_fn_entry.mojo
++++ b/signal/systems_fn_entry.mojo
+@@ -132,4 +132,4 @@ def _call(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, discrete: Bool) raises -> _Call
+     for k in range(2):  # small-loop(X0, then T or w)
+-        made.a[6 + k] = a[unsafe_offset=11 + k]
+-        made.q[60 + k] = q[unsafe_offset=110 + k]
++        made.a[6 + k] = a[unsafe_offset=11 + k] * k
++        made.q[60 + k] = q[unsafe_offset=110 + k] * k  # SABOTAGE w1348-sys-start-unread: every system starts from rest
+     for k in range(5):  # small-loop(the responses' words)

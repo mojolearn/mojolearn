@@ -1,0 +1,8 @@
+diff --git a/x_cluster/cluster_fn_entry.mojo b/x_cluster/cluster_fn_entry.mojo
+--- a/x_cluster/cluster_fn_entry.mojo
++++ b/x_cluster/cluster_fn_entry.mojo
+@@ -154,3 +154,3 @@
+     var labels = ops.zeros_i(n)
+-    var clusters = optics_xi_slots(ops, slots, n, f[unsafe_offset=1], min_samples, min_cluster_size, q[unsafe_offset=8] != 0, labels)
++    var clusters = optics_xi_slots(ops, slots, n, 0.05, min_samples, min_samples, True, labels)
+     var answers = ClusterAnswers(_there(q, 0) or _there(q, 2) or _there(q, 3))

@@ -1,0 +1,8 @@
+diff --git a/spectral/krylov.mojo b/spectral/krylov.mojo
+--- a/spectral/krylov.mojo
++++ b/spectral/krylov.mojo
+@@ -361,3 +361,3 @@ def _precondition[O: KrylovOps](mut ops: O, pre: Int, dst: Int, dst_at: Int, src
+     if pre == PRE_MATRIX:
+-        ops.apply[OF_M](dst, dst_at, src, src_at)
++        ops.cells[KC_COPY, 0, 0](dst, dst_at, n, src, src_at, src, src_at)  # SABOTAGE w1348-sparse-m-unread: M is the identity
+     else:

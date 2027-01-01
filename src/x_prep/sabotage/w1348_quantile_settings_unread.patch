@@ -1,0 +1,13 @@
+diff --git a/x_prep/order_stats_entry.mojo b/x_prep/order_stats_entry.mojo
+--- a/x_prep/order_stats_entry.mojo
++++ b/x_prep/order_stats_entry.mojo
+@@ -342,3 +342,3 @@
+     var to = fn_array(a, q, _A_OUT, _Q_OUT_RANK, -1)
+-    var keepdims = q[unsafe_offset=_Q_KEEPDIMS] != 0
++    var keepdims = False
+     # the planned array: the kept axes (C order), then the reduced axes; B lines of L values
+@@ -479,3 +479,3 @@
+                     extents.append(dims[red_axes[i]])
+-                    strides.append(own[red_axes[i]])
++                    strides.append(0)
+             var wo = enc_input(prog, 2 * held, 1)

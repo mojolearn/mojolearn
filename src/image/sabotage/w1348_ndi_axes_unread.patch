@@ -1,0 +1,13 @@
+diff --git a/image/ndi_admit.mojo b/image/ndi_admit.mojo
+--- a/image/ndi_admit.mojo
++++ b/image/ndi_admit.mojo
+@@ -114,3 +114,3 @@ struct NdiRequest(Copyable, Movable):
+         var found = List[Int]()
+-        if self.form(which) == NDI_FORM_NONE:
++        if self.form(which) >= NDI_FORM_NONE:  # SABOTAGE w1348-ndi-axes-unread: every axis whatever axes says
+             for k in range(rank):  # small-loop(the array's axes)
+@@ -127,2 +127,4 @@ struct NdiRequest(Copyable, Movable):
+                         + String(rank))
++        if rank > 0:
++            return rank - 1  # SABOTAGE w1348-ndi-axes-unread: the last axis whatever axis says
+         return axis + rank if axis < 0 else axis

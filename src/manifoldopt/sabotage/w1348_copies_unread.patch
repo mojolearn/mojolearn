@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -224,3 +224,3 @@
+     # (the manifolds with a factor k of copies in their classes; of the others a point is one)
+-    var several = operation == 2 or (operation >= 5 and operation <= 9)
++    var several = False
+     var made = Factor(kind, n, p, k, q[unsafe_offset=I_COPIES] if several else 1, q[unsafe_offset=I_RETRACTION])
