@@ -1,5 +1,5 @@
 function o = APG(varargin)
-%APG  Analytic policy gradients: a policy trained through the environment's own programs.
+%APG  Analytic policy gradients: a policy trained through the environment's own programs. Its settings and its environment are read on the host at each call; its policy stays on the device.
 %   s = mojolearn.rl.APG(env, learning_rate, horizon, gamma, max_grad_norm, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn(total_timesteps) is another APG

@@ -1,5 +1,5 @@
 function o = qNoisyExpectedImprovement(varargin)
-%QNOISYEXPECTEDIMPROVEMENT  The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline).
+%QNOISYEXPECTEDIMPROVEMENT  The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Its settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.qNoisyExpectedImprovement(model, X_baseline, sampler, objective, posterior_transform, X_pending, prune_baseline, cache_root, constraints, eta, fat, marginalize_dim, num_samples, seed, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

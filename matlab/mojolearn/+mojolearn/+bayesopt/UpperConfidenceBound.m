@@ -1,5 +1,5 @@
 function o = UpperConfidenceBound(varargin)
-%UPPERCONFIDENCEBOUND  mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True).
+%UPPERCONFIDENCEBOUND  mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.UpperConfidenceBound(model, beta, posterior_transform, maximize, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

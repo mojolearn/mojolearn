@@ -473,57 +473,26 @@ io.varmats_from_mat	text	a file
 # ---- functions: global sensitivity analysis
 sensitivity.analyze.pawn	order	distances of counts of points in the order of Y, constant between two orders
 # ---- functions: Bayesian optimization (the others have rules: bayesopt/rules_bayesopt.mojo)
-bayesopt.make_optimizer	undefined	it takes settings
-bayesopt.best	decision	which observation is taken; its numbers are handed back
 bayesopt.bayes_opt	decision	which evaluation is taken; it asks nothing of the objective but its values
 # ---- functions: multi-objective optimization (the others have rules: moo/rules_moo.mojo; the sorts answer ranks and marks)
 moo.minimize	decision	which members are kept; it asks nothing of the objectives but their values
 moo.nondominated_partitioning	order	the outcomes' own numbers and the reference point's, in order, are handed back as the corners of boxes
 moo.get_reference_directions	integer	it takes whole numbers; scaling is a setting
-# ---- lane w1293: dynamic mode decomposition (every fit, forecast, rate and tool but these two has a rule)
+# ---- lane w1293: dynamic mode decomposition (every fit, forecast, rate and tool but this one has a rule)
 dmd.compute_rank	integer	a number of modes
-dmd.dmd_new	undefined	it takes no array
-# ---- functions: a controlled equation's model
-cde.neural_cde_init	draw	weights drawn by a seed
-# ---- functions: the identification of dynamics
-sindy.model_program	text	a model written as a program: with coefficients_as_args=True the solver that runs it differentiates in the coefficients
-# ---- functions: polynomial chaos expansions (every other one has a gradient)
-pce.joint_sample	draw	its points are draws; joint_inv of drawn uniforms has the gradient through them
-# ---- lane w1300: optimization over manifolds
-manifoldopt.random_*	draw	points and tangents drawn by a seed
-manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
-# ---- lane w1291: optimal transport (ot.plan_vjp, by its name a gradient, has none of its own: so the two entropic Gromov-Wasserstein
-# functions, whose rule repeats it, are differentiated once and a second derivative of them is refused by name)
-ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit
-# ---- lane w1365: reinforcement learning (the others have rules: rl/rules_rl.mojo)
-rl.make_*	undefined	it takes the settings of an agent or an environment
-rl.reset_env	draw	first states drawn by a seed
-rl.learn	draw	the steps and batches it learns by are drawn as it goes, and a sampled discrete action has no pathwise derivative
-rl.learn_table	draw	the actions and next states it learns by are drawn as it goes, and a sampled discrete action or state has no pathwise derivative
-rl.train	draw	the transitions of every update are drawn from those kept, and which one is drawn has no pathwise derivative
-rl.table_actions	decision	which action has the best value
-rl.training_statistics	undefined	counts, and what the last update was told of itself, handed back
 # ---- lane w1361: machine learning on time series (the distances, envelopes, means, scalings, kernels and profiles have rules)
 tsml.rocket_fit	draw	kernels drawn by a seed for the shape of the series
 tsml.mini_rocket_transform	decision	the share of a series' places above a bias: constant between the numbers at which a place crosses it
-# ---- lane w1364: bandits (the others have rules: bandits/rules_bandits.mojo)
-bandits.make_*	undefined	it takes the settings of a policy
-bandits.best	decision	which arm has the best mean; its numbers are handed back
 # ---- lane w1362: tensor decompositions (every other one has a rule)
 tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
 tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings
 tensor.parafac2	owed	that of the stationary point of the squared error over the factors, the projections being the polar factors of the slices times them
 # ---- lanes w1363 and w1397: causal's estimates (every other one has a rule)
-causal.dml_new	undefined	it takes no array: what an object holds before its fit
 causal.causal_forest_apply	integer	the number of the leaf a row reaches
 causal.causal_forest_rows	draw	which rows a tree drew: of its array it reads the number of rows alone
 # ---- lane w1366: recommendation from interactions (the others have rules: recsys/rules_recsys.mojo)
-recsys.recommender_new	undefined	it takes nothing: the empty arrays a recommender holds before its fit
-recsys.bpr_fit	draw	every step is set against a drawn item; bpr_loss has the gradient of its loss
-recsys.logistic_mf_fit	draw	every step reads drawn items and users
 recsys.train_test_split	draw	which entries go where; their numbers are handed back
 recsys.leave_k_out_split	draw	which entries go where; their numbers are handed back
-recsys.fm_classify	decision	the side of 0 a score lies on
 recsys.ranking_metrics_at_k	order	counts of hits by their places in the lists
 recsys.precision_at_k	order	counts of hits by their places in the lists
 recsys.recall_at_k	order	counts of hits by their places in the lists
@@ -531,31 +500,10 @@ recsys.mean_average_precision_at_k	order	counts of hits by their places in the l
 recsys.ndcg_at_k	order	counts of hits by their places in the lists
 recsys.AUC_at_k	order	counts of hits by their places in the lists
 # ---- lane w1368: learning from a stream (hoeffding_bound, predict_proba_many, predict_values, adwin_update, quantile_update and test_then_learn_values have rules)
-streaming.adwin	undefined	it takes settings
-streaming.ddm	undefined	it takes settings
-streaming.eddm	undefined	it takes settings
-streaming.page_hinkley	undefined	it takes settings
-streaming.kswin	undefined	it takes settings
-streaming.quantile	undefined	it takes settings
-streaming.hoeffding_tree_classifier	undefined	it takes settings
-streaming.hoeffding_tree_regressor	undefined	it takes settings
-streaming.hoeffding_adaptive_tree_classifier	undefined	it takes settings
-streaming.arf_classifier	undefined	it takes settings
-streaming.oza_bagging_classifier	undefined	it takes settings
-streaming.oza_boosting_classifier	undefined	it takes settings
-streaming.alma_classifier	undefined	it takes settings
-streaming.ddm_update	decision	whether a stream of 0 and 1 changed, and where
-streaming.eddm_update	decision	whether a stream of 0 and 1 changed, and where
-streaming.page_hinkley_update	decision	whether the mean of a stream changed, and where
-streaming.kswin_update	decision	whether the law of a stream changed, and where
-streaming.predict_many	decision	the class of the largest probability
-streaming.tree_nodes	decision	which feature a node splits by and where; its counts are of rows
+streaming.DDM	decision	whether a stream of 0 and 1 changed, and where
+streaming.EDDM	decision	whether a stream of 0 and 1 changed, and where
+streaming.PageHinkley	decision	whether the mean of a stream changed, and where
+streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
-streaming.learn_many	owed	that of every word of the record it answers in the rows, with the splits held: means, sums of squares, slots, lines and thresholds (what a regression tree says after learning has one: test_then_learn_values over rows of weight 0)
-streaming.test_then_learn	decision	the class a model answers; the model after it is learn_many's
-streaming.hoeffding_adaptive_tree_regressor	undefined	it takes settings
-streaming.arf_regressor	undefined	it takes settings
-streaming.clustream	undefined	it takes settings
-streaming.denstream	undefined	it takes settings
-streaming.cluster_many	owed	that of the centres and the squared distances in the rows, with the micro-cluster each row goes to held
-streaming.micro_clusters	owed	the record's own centres, and the weights and radii made of its words: linear or a root, in an array no operation gives a gradient to
+streaming.CluStream	owed	that of the centres, the radii and the squared distances in the rows, with the micro-cluster each row goes to and the two that are joined held
+streaming.DenStream	owed	that of the centres, the radii and the squared distances in the rows, with the micro-cluster each row goes to held; the weights are of rows and time

@@ -1,5 +1,5 @@
 function o = SSR(varargin)
-%SSR  The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value').
+%SSR  The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value'). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 %   s = mojolearn.sindy.SSR(alpha, max_iter, ridge_kw, normalize_columns, copy_X, criteria, kappa, verbose, unbias, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(theta, y, initial_guess)

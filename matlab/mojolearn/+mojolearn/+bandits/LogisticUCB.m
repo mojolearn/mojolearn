@@ -1,5 +1,5 @@
 function o = LogisticUCB(varargin)
-%LOGISTICUCB  An upper confidence bound policy over logistic regressions, for rewards from 0 to 1.
+%LOGISTICUCB  An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. The record's settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bandits.LogisticUCB(n_arms, n_features, alpha, l2_lambda, max_iter, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(contexts, pending)

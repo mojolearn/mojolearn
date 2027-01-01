@@ -1,5 +1,5 @@
 function o = FixedRankEmbedded(varargin)
-%FIXEDRANKEMBEDDED  The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded).
+%FIXEDRANKEMBEDDED  The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded). The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.FixedRankEmbedded(m, n, k, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

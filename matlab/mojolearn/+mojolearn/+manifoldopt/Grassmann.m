@@ -1,5 +1,5 @@
 function o = Grassmann(varargin)
-%GRASSMANN  The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1.
+%GRASSMANN  The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.Grassmann(n, p, k, retraction, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

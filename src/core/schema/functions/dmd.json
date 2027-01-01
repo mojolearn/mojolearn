@@ -410,55 +410,55 @@
     {
       "name": "DMD", "signature": ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "*", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
-      "doc": "Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]].",
+      "doc": "Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]].",
       "methods": {"table": "of_a_fit", "as": {"@fit": "dmd_fit", "@own": "DMD"}}
     },
     {
       "name": "FbDMD", "signature": ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "*", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
-      "doc": "Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2].",
+      "doc": "Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2].",
       "methods": {"table": "of_a_fit", "as": {"@fit": "fbdmd_fit", "@own": "FbDMD"}}
     },
     {
       "name": "HankelDMD", "signature": ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "*", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
-      "doc": "Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]].",
+      "doc": "Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]].",
       "methods": {"table": "of_a_series", "as": {"@fit": "hankeldmd_fit", "@own": "HankelDMD"}, "without": ["predict"]}
     },
     {
       "name": "HODMD", "signature": ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "*", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
-      "doc": "Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25.",
+      "doc": "Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25.",
       "methods": {"table": "of_a_series", "as": {"@fit": "hodmd_fit", "@own": "HODMD"}, "without": ["predict"]}
     },
     {
       "name": "CDMD", "signature": ["svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "*", "seed", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
-      "doc": "Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].",
+      "doc": "Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].",
       "methods": {"table": "of_a_series", "as": {"@fit": "cdmd_fit", "@own": "CDMD"}}
     },
     {
       "name": "RDMD", "signature": ["test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "*", "exact", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
-      "doc": "Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].",
+      "doc": "Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].",
       "methods": {"table": "of_a_series", "as": {"@fit": "rdmd_fit", "@own": "RDMD"}}
     },
     {
       "name": "SpDMD", "signature": ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "*", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
-      "doc": "Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0.",
+      "doc": "Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0.",
       "methods": {"table": "of_a_fit", "as": {"@fit": "spdmd_fit", "@own": "SpDMD"}}
     },
     {
       "name": "OptDMD", "signature": ["factorization", "svd_rank", "tlsq_rank", "opt", "*", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
-      "doc": "Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3].",
+      "doc": "Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3].",
       "methods": {"table": "of_a_fit", "as": {"@fit": "optdmd_fit", "@own": "OptDMD"}}
     },
     {
       "name": "DMDc", "signature": ["svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "*", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "B", "control_input", "start"],
-      "doc": "Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2].",
+      "doc": "Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2].",
       "methods": [
         {"name": "fit", "function": "dmdc_fit", "signature": ["X", "I", "B"], "names": {"I": "control_input", "B": "B_known"}, "answers": "DMDc", "in_place": true, "returns": "self"},
         {"name": "reconstructed_data", "function": "dmdc_reconstruct", "signature": ["control_input"]},
@@ -469,7 +469,7 @@
     {
       "name": "MrDMD", "signature": ["svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "*", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "levels", "windows", "n_samples"],
-      "doc": "Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1].",
+      "doc": "Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1].",
       "methods": [
         {"name": "fit", "function": "mrdmd_fit", "signature": ["X"], "answers": "MrDMD", "in_place": true, "returns": "self"},
         {"name": "reconstructed_data", "function": "mrdmd_reconstruct", "signature": [], "property": true},
@@ -480,7 +480,7 @@
     {
       "name": "BOPDMD", "signature": ["svd_rank", "compute_A", "use_proj", "init_alpha", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "*", "init_lambda", "maxiter", "tol", "eps_stall", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "t"],
-      "doc": "Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472].",
+      "doc": "Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472].",
       "methods": [
         {"name": "fit", "function": "bopdmd_fit", "signature": ["X", "t"], "answers": "BOPDMD", "in_place": true, "returns": "self"},
         {"name": "reconstructed_data", "function": "bopdmd_forecast", "signature": [], "property": true},

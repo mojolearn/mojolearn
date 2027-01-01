@@ -1,5 +1,5 @@
 function o = ConcatLibrary(varargin)
-%CONCATLIBRARY  Several libraries side by side, PySINDy's ConcatLibrary(libraries).
+%CONCATLIBRARY  Several libraries side by side, PySINDy's ConcatLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device.
 %   s = mojolearn.sindy.ConcatLibrary(libraries, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)

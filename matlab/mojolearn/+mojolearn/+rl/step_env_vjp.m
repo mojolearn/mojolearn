@@ -1,5 +1,5 @@
 function varargout = step_env_vjp(varargin)
-%STEP_ENV_VJP  The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. Returns grad_states and grad_actions.
+%STEP_ENV_VJP  The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. The environment's array is read on the host. Returns grad_states and grad_actions.
 %   [grad_states, grad_actions] = mojolearn.rl.step_env_vjp(env, states, actions, grad_states, grad_observations, grad_rewards, seed, step, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     env: an array (F64). The environment: an Env, one of make, or the float64 array it holds.
