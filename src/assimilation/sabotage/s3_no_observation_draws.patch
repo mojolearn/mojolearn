@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -287,3 +287,3 @@
+     if a.i6 >= 0:
+-        z = dmul(z, w[unsafe_offset=a.i6 + b])
++        z = D64_ZERO  # SABOTAGE (s3-no-observation-draws)
+     w[unsafe_offset=a.i0 + u] = z

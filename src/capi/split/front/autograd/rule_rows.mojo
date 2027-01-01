@@ -88,6 +88,7 @@ from core.split_unit_names import SPLIT_UNIT_RECSYS  # lane w1366
 from core.split_unit_names import SPLIT_UNIT_TSML  # lane w1361
 from core.split_unit_names import SPLIT_UNIT_CAUSALX  # lane w1363
 from core.split_unit_names import SPLIT_UNIT_STREAMING  # lane w1368
+from core.split_unit_names import SPLIT_UNIT_ASSIMILATION  # lane S3
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -158,6 +159,7 @@ def _holds_rules(unit: Int) -> Bool:
       causalx                   the instruments', the panels' and the synthetic controls' (causalx/rules_causalx.mojo)
       recsys                    the recommenders' (recsys/rule_rows_recsys.mojo)
       streaming                 the stream's models', windows' and bound's (streaming/rules_streaming.mojo)
+      assimilation              the ensemble Kalman methods' and their taper's (assimilation/rules_ensemble.mojo)
       pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)
       rl                        reinforcement learning's returns, targets, losses, values and environments (rl/rules_rl.mojo)
       tsml                      the time series functions' (tsml/rules_tsml.mojo)
@@ -224,6 +226,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_TENSORDEC
             or unit == SPLIT_UNIT_CAUSALX
             or unit == SPLIT_UNIT_RECSYS
+            or unit == SPLIT_UNIT_ASSIMILATION
             or unit == SPLIT_UNIT_STREAMING)
 
 

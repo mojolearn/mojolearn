@@ -15,16 +15,25 @@ state. x a row, P the covariance, Q and R the noises:
 
 f and h are the built-in models (constant_velocity, constant_turn; position, range_bearing), and a bearing's difference is wrapped, which
 moves it by whole turns, held constant. The square-root forms answer the same numbers and have the same derivative.
-REFUSED, in words: a missing observation (NaN), matrices that change with time, more than 128 steps or a state of more than 12 numbers.
+THE CALLER'S OWN f and h (transition_functions, observation_functions: the paths of two saved programs of the state) are asked of the library at the
+states of each step, and their Jacobians too, as they move (optimize/rule_program_at.mojo): one evaluation at all the points of a step for the unscented
+filter, and for the extended one an evaluation of a derived program a number of a Jacobian. What a program holds inside is a constant.
+REFUSED, in words: a missing observation (NaN), matrices that change with time, more than 128 steps or a state of more than 12 numbers, and an extended
+filter over programs whose Jacobians hold more than _MOST_SLOPES numbers over its steps (statespace.ensemble_kalman_filter takes the same programs).
 
 CARE: once per node, output and set of shapes; the loop is over the steps, each of which starts from the one before it. State: none.
 Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE
 from autograd.function_rule_state import RuleStatement, stated_checked
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SchemaValue
+from optimize.program_slopes import ProgramSlopes
+from optimize.rule_arguments import rule_quoted
+from optimize.rule_program_at import ProgramAt
 
 comptime _MOST_STEPS = 128
 comptime _MOST_STATE = 12
+#: the numbers of the programs' Jacobians one rule writes out, over its steps: each is an evaluation of a derived program
+comptime _MOST_SLOPES = 1024
 comptime _LOG_2PI = 1.8378770664093453
 
 comptime _LINEAR = 0
@@ -49,6 +58,9 @@ struct FilterModel(Movable):
     var m: Int
     var turns: Bool
     var bears: Bool
+    #: the caller's own f and h, each the JSON of its program's path ("": the built-in models)
+    var moves: String
+    var sees: String
     var step: Int
     var sensor: List[Float64]
     var f: Int
@@ -68,6 +80,8 @@ struct FilterModel(Movable):
         self.m = m
         self.turns = False
         self.bears = False
+        self.moves = String("")
+        self.sees = String("")
         self.step = -1
         self.sensor = [0.0, 0.0]
         self.f = -1
@@ -105,7 +119,33 @@ def _root_of(n: Int) -> Int:
     return 0
 
 
-def _model_of(call: RuleCall, mut s: RuleStatement, m: Int) raises -> FilterModel:
+def _own_models(call: RuleCall, mut made: FilterModel, steps: Int) raises -> Int:
+    """The state's numbers of a filter over the caller's own programs, which `made` then names; 0: no rule for these."""
+    made.moves = rule_quoted(call.text("transition_functions", String("")))
+    made.sees = rule_quoted(call.text("observation_functions", String("")))
+    try:
+        var moves = ProgramSlopes(made.moves)
+        var sees = ProgramSlopes(made.sees)
+        var k = moves.numbers
+        if moves.values != k or sees.numbers != k or sees.values != made.m or k > _MOST_STATE:
+            return 0
+        if moves.called.byte_length() > 0 or sees.called.byte_length() > 0:
+            return 0  # (the filter itself takes no program that calls functions of the library)
+        if made.kind == _EXTENDED and steps * k * (k + made.m) > _MOST_SLOPES:
+            return 0
+        # (every program the rule asks is derived once here: one that has no reverse form is refused when a backward needs it, by this rule's
+        # words, and the call that records the filter goes on)
+        var of_moves = moves.slopes(0, 0, k)
+        var of_sees = sees.slopes(0, 0, k)
+        if made.kind == _EXTENDED:
+            _ = ProgramSlopes(of_moves).slopes(0, 0, k)
+            _ = ProgramSlopes(of_sees).slopes(0, 0, k)
+        return k
+    except:
+        return 0
+
+
+def _model_of(call: RuleCall, mut s: RuleStatement, m: Int, steps: Int) raises -> FilterModel:
     """The state's model; `k` 0: none that has a rule."""
     var kind = _LINEAR
     if call.name.startswith("Extended"):
@@ -114,7 +154,11 @@ def _model_of(call: RuleCall, mut s: RuleStatement, m: Int) raises -> FilterMode
         kind = _UNSCENTED
     var made = FilterModel(kind, 0, m)
     var k = 0
-    if kind != _LINEAR:
+    if kind != _LINEAR and call.text("transition_functions", String("")).byte_length() > 0:
+        k = _own_models(call, made, steps)
+        if k < 1:
+            return made^
+    elif kind != _LINEAR:
         made.turns = call.text("transition_model", String("constant_velocity")) == "constant_turn"
         made.bears = call.text("observation_model", String("position")) == "range_bearing"
         k = 5 if made.turns else 4
@@ -148,7 +192,7 @@ def _model_of(call: RuleCall, mut s: RuleStatement, m: Int) raises -> FilterMode
     if made.q < 0 or made.r < 0:
         return made^
     if kind == _UNSCENTED:
-        var alpha = call.real("alpha", 0.001)
+        var alpha = call.real("alpha", 1.0)  # (the class's own default)
         var whole = alpha * alpha * (Float64(k) + call.real("kappa", 0.0))  # n + lambda
         if not whole > 0.0:
             return made^
@@ -185,6 +229,8 @@ def _wrapped(mut s: RuleStatement, v: Int) raises -> Int:
 
 def _moved(m: FilterModel, mut s: RuleStatement, x: Int) raises -> Int:
     """f of each row of x."""
+    if m.moves.byte_length() > 0:
+        return ProgramAt(s, m.moves, x, -1).values(s)
     var px = _column_of(s, x, 0)
     var py = _column_of(s, x, 1)
     var vx = _column_of(s, x, 2)
@@ -203,6 +249,8 @@ def _moved(m: FilterModel, mut s: RuleStatement, x: Int) raises -> Int:
 
 def _slopes(m: FilterModel, mut s: RuleStatement, x: Int) raises -> Int:
     """(k, k): the transposed Jacobian of f at the one row x, column i the slopes of f_i."""
+    if m.moves.byte_length() > 0:
+        return s.p.transpose(ProgramAt(s, m.moves, x, -1).jacobian(s, m.k))
     var zero = s.p.full([1, 1], Float32(0))
     var one = s.p.full([1, 1], Float32(1))
     var t = s.p.reshape(m.step, [1, 1])
@@ -237,6 +285,8 @@ def _slopes(m: FilterModel, mut s: RuleStatement, x: Int) raises -> Int:
 
 def _seen(m: FilterModel, mut s: RuleStatement, x: Int) raises -> Int:
     """h of each row of x."""
+    if m.sees.byte_length() > 0:
+        return ProgramAt(s, m.sees, x, -1).values(s)
     if not m.bears:
         return s.p.narrow(x, 1, 0, 2)
     var dx = s.p.sub(_column_of(s, x, 0), s.constant(m.sensor[0]))
@@ -246,7 +296,9 @@ def _seen(m: FilterModel, mut s: RuleStatement, x: Int) raises -> Int:
 
 
 def _sights(m: FilterModel, mut s: RuleStatement, x: Int) raises -> Int:
-    """(2, k): the Jacobian of h at the one row x."""
+    """(m, k): the Jacobian of h at the one row x."""
+    if m.sees.byte_length() > 0:
+        return ProgramAt(s, m.sees, x, -1).jacobian(s, m.k)
     var zero = s.p.full([1, 1], Float32(0))
     var none = s.p.full([1, m.k - 2], Float32(0))
     if not m.bears:
@@ -275,7 +327,7 @@ def filters_state(call: RuleCall, mut s: RuleStatement, word: String) raises -> 
         return -1
     var n = s.p.dim(z, 0)
     z = s.p.reshape(z, [n, s.p.shapes[z].count() // n])
-    var m = _model_of(call, s, s.p.dim(z, 1))
+    var m = _model_of(call, s, s.p.dim(z, 1), n)
     if m.k < 1 or m.m < 1 or m.m > _MOST_STATE:
         return -1
     if word != "likelihood" and call.output > (1 if word == "smoothed" else 7):

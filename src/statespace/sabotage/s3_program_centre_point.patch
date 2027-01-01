@@ -1,0 +1,8 @@
+diff --git a/statespace/nonlinear.mojo b/statespace/nonlinear.mojo
+--- a/statespace/nonlinear.mojo
++++ b/statespace/nonlinear.mojo
+@@ -540,3 +540,3 @@
+             comptime if UM:
+-                um_outputs(uo, us, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * m))
++                um_outputs(uo, us, sigx, sigy.unsafe_offset(s * m))  # SABOTAGE (s3-program-centre-point)
+             else:

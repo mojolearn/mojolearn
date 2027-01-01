@@ -12,6 +12,7 @@ A FAMILY SAYS
   words         what a refusal adds for a name, "" for another's
 and, where it has them (each has a default: "none"),
   traits        RULE_T_* of a rule (it serves complex arrays as pairs, reads sparse arguments by their parts, ..)
+  first_alone   whether a NAME's rule holds on a surface or at a choice alone: no second derivative through it (RULE_T_ONCE)
   extent_kind   FN_EXTENT_*: what a rule's binding depends on beside the shapes (a kept output, a determinant's form, ..)
   constants     the arguments an answer does not depend on (autograd/function_rule_kit.mojo `rule_constants_of`)
   inlines       whether a statement of another family may call the function (`s.call("signal.lfilter", ..)`)
@@ -31,7 +32,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_built, rule_inl
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close, stated_open, stated_reads_all
 from autograd.function_rules_build import rule_input, rule_output
 from autograd.program import OpsProgram
-from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_WORDS
+from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_WORDS, RULE_T_ONCE
 
 
 trait RuleFamily:
@@ -54,6 +55,14 @@ trait RuleFamily:
     def traits(rule: Int) -> Int:
         """RULE_T_* of `rule`."""
         return 0
+
+    @staticmethod
+    def first_alone(name: String) raises -> Bool:
+        """Whether the rule of function `name` is its derivative on a surface or at a choice of its arguments alone (or
+        a sum or an integral cut short whose own derivative nothing bounds), so that a derivative of the rule is not
+        the function's second derivative (autograd/rule_door.mojo RULE_T_ONCE): the session then refuses a second
+        derivative through it in words. Once per function node per session, with `find`."""
+        return False
 
     @staticmethod
     def extent_kind(rule: Int) -> Int:
@@ -227,6 +236,8 @@ def rule_rows_of[F: RuleFamily](operation: Int, ask: RuleAsk, mut made: RuleMade
             return False
         made.rule = rule
         made.traits = F.traits(rule)
+        if F.first_alone(ask.name):  # lane w1439: the default answers False at compile time (a family without one pays nothing)
+            made.traits |= RULE_T_ONCE
         made.number = F.extent_kind(rule)
         return True
     if operation == RULE_OP_BUILD:

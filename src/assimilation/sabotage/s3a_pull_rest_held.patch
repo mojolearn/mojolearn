@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -483,3 +483,3 @@
+     if chosen == EL_REST:
+-        w[unsafe_offset=a.i4 + EB_REST] = dneg(g)
++        w[unsafe_offset=a.i4 + EB_REST] = D64_ZERO  # SABOTAGE (s3a-pull-rest-held)
+     else:

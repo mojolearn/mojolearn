@@ -1,0 +1,9 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -9865,4 +9865,4 @@
+             if node.count > 0 and self.fnn.refusals[names[j]].state == 0:
+-                var needed = False
++                var needed = True  # SABOTAGE (w1439-ruleless-answer-refused): a missing rule is asked wherever its answer is reached
+                 for e in range(node.count):  # driver-loop: over node inputs
+                     var parent = self.tape._parents[node.start + e]

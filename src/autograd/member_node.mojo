@@ -135,7 +135,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_CLASSES,
     SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_INPUT_CHANGES_STATE,
-    SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_INPUT_CHANGES_STATE_WHEN,
 )
 from core.member_state_entry import member_state_find
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
@@ -231,6 +231,12 @@ struct MemberTarget(Copyable, Movable):
     #: the method changes its state, and takes it over; and it fits it anew (a partial_fit does not)
     var changes: Bool
     var fits: Bool
+    #: lane w1439 (the schema's "changes_state_when", MOJOLEARN_INPUT_CHANGES_STATE_WHEN): the method changes its state
+    #: under one setting of the state alone: the setting's name ("" for every other method) and the values of it that
+    #: leave the state as it was, as texts (`_setting_text`). Read once, at the node's build; where the node's state is
+    #: known then (an object of the caller's own), `changes` is decided from the state's own setting there
+    var when_param: String
+    var when_not_in: List[String]
     #: the method takes X and y in its array block (Sequential.loss_and_grads), not as the call's own (lane w914's needs)
     var in_block: Bool
     #: a network layer's method: what it has to do with the values a layer's backward reads (autograd/rule_door.mojo
@@ -280,6 +286,8 @@ struct MemberTarget(Copyable, Movable):
         self.made_names = List[String]()
         self.changes = False
         self.fits = False
+        self.when_param = String("")
+        self.when_not_in = List[String]()
         self.in_block = False
         self.net = 0
         self.moves = False
@@ -954,6 +962,14 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     # (lane w937a: the schema's own word, tools/ops/gen_member_schema.py `method_changes_state`; was four tests of the
     # operation, the output and the method's name here)
     target.changes = (words[2] & SCHEMA_INPUT_CHANGES_STATE) != 0
+    if (words[2] & SCHEMA_INPUT_CHANGES_STATE_WHEN) != 0:
+        # lane w1439 (the schema's "changes_state_when"; one masked test for every other method): the setting and its
+        # values, read once here. Where the node's state is known now (an object of the caller's own), the state's own
+        # setting decides `changes` as the method's word decides it for every other method; where the state is a value
+        # of the graph, known when the node runs, `member_call` reads the setting then
+        _changes_when_read(target)
+        if own_object:
+            target.changes = _setting_changes(target, target.state)
     target.fits = words[0] == MEMBER_OP_FIT
     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
@@ -1406,6 +1422,57 @@ def _own_copy(class_name: String, mut held: MemberHeld) raises:
     held.owned = True
 
 
+def _changes_when_read(mut target: MemberTarget) raises:
+    """Into `target`: the setting under which its method changes its estimator and the values of it that leave the
+    estimator as it was (lane w1439; the schema's "changes_state_when"), as mojolearn_estimator_method_output answers
+    them for index -2: the parameter's name, then a newline before each value. Once a node's build, for a method whose
+    words hold MOJOLEARN_INPUT_CHANGES_STATE_WHEN."""
+    var count = 0
+    var rank = 0
+    var rest = verify_c_method_output(target.class_name, target.member, -2, count, rank)
+    var first = True
+    while True:  # small-loop(the setting's name and its few values)
+        var cut = rest.find("\n")
+        var piece = rest.copy()
+        if cut >= 0:
+            piece = String(rest[byte=:cut])
+        if first:
+            target.when_param = piece^
+            first = False
+        else:
+            target.when_not_in.append(piece^)
+        if cut < 0:
+            break
+        var tail = String(rest[byte=cut + 1:])
+        rest = tail^
+
+
+def _setting_text(value: SchemaValue) -> String:
+    """A setting's value as the text the schema's "changes_state_when" holds its values in (tools/ops/gen_member_schema.py
+    `changes_when_text`): false / true, null, a whole number's digits, a text as it is; "" for a value of another kind,
+    which is none of them."""
+    if value.kind == SCHEMA_VALUE_NONE:
+        return String("null")
+    if value.kind == SCHEMA_VALUE_BOOL:
+        return String("true") if (value.number != 0.0 or value.integer != 0) else String("false")
+    if value.kind == SCHEMA_VALUE_INT:
+        return String(Int(value.integer))
+    if value.kind == SCHEMA_VALUE_TEXT:
+        return value.text.copy()
+    return String("")
+
+
+def _setting_changes(target: MemberTarget, state: Int) raises -> Bool:
+    """Whether `target`'s method changes estimator `state`, by the state's own setting `target.when_param`: it does
+    where the setting is none of the values that leave the estimator as it was. One read of the state's setting
+    through the C function a caller's get_params reads it by."""
+    var held = _setting_text(verify_c_param_value(state, target.when_param))
+    for k in range(len(target.when_not_in)):  # small-loop(the values that leave the estimator as it was)
+        if target.when_not_in[k] == held:
+            return False
+    return True
+
+
 def member_call(target: MemberTarget, name: String, keys: List[String], values: List[SchemaValue], block: CArrayBlock,
                 mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
     """THE CALL of an estimator node (module note): the state made, or the method or the attribute of the state `held`
@@ -1438,6 +1505,19 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         _own_copy(target.class_name, held)
         held.shared = False
         held.source = -1
+    if target.when_param.byte_length() > 0 and not target.changes and target.state == 0:
+        # lane w1439 (the schema's "changes_state_when"): the node's state is a value of the graph, and its plan answers
+        # no changed state (that was decided at its build, before a state was given). Under the setting that makes the
+        # method change its estimator the call would move the state it was given without a word: refused, with the ways
+        # that do what the reference does. One length test a method call of every other node; one read of the state's
+        # setting a call of such a node
+        if _setting_changes(target, held.state):
+            member_release(held)
+            raise Error("ValueError: Session.function: " + name + ": with " + target.when_param + " set as this "
+                + target.class_name + " has it, " + target.member + " changes the estimator (it draws on), and a node "
+                + "given the estimator as a state of the graph answers no changed state: the state it was given would "
+                + "be moved without a word. Call " + target.member + " on the object itself (it is changed in place, "
+                + "as the reference's is), or make the " + target.class_name + " without that setting")
     if target.kind == MEMBER_ATTRIBUTE:
         var shown = verify_c_present(held.state, target.member)
         var kept = result_at(shown)

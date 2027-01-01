@@ -24,6 +24,11 @@ without compiling the families in; each layout names the hook that packs it.
                               (xtrees/import_member.mojo); the digest reads that block. w7-audit: was the file read
                               again at every digest (a cost per call, and a file changed or moved after the load gave
                               another digest or a refusal for the same loaded model).
+  ExtendedKalmanFilter,       the last two of the class's words the byte counts of transition_functions' and
+  UnscentedKalmanFilter       observation_functions' paths, whose bytes come first after the words (statespace/
+                              statespace_schema.mojo `ss_program_hook`). No fitted attribute shows what the programs
+                              compute, so the counts and the paths are replaced, as above, by the SHA-256 of the two
+                              programs as the filter lowers them, which its member takes once at NEW (lane S3a).
 Once per digest: a name compare and at most three word reads."""
 from core.cluster_member_words import member_words_byte_slots
 from core.seqmc_pf_words import seqmc_pf_settings_end
@@ -32,8 +37,11 @@ from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 comptime _SCVI_SOURCE_WORD = 32         # scvi/scvi_schema.mojo SCVI_W_SOURCE
 comptime _SEQ_CHECKPOINT_FORM = 3       # autograd/sequential_admit.mojo SEQ_CHECKPOINT_FORM
 comptime _IMPORT_HEAD = 4               # xtrees/import_schema.mojo _HEAD (xtrees/import_member.mojo IMPORT_HEAD)
+comptime _EKF_WORDS = 21                # statespace/statespace_member.mojo SS_WORDS_EKF
+comptime _UKF_WORDS = 24                # SS_WORDS_UKF
 #: an ImportedTreeModel's model_file content digest, 64 lowercase hex digits as MEMBER_U8 (by name only; empty for a
-#: model_str): written once at NEW by xtrees/import_member.mojo, read by the digest (core/member_digest.mojo `_settings`)
+#: model_str): written once at NEW by xtrees/import_member.mojo, read by the digest (core/member_digest.mojo `_settings`);
+#: and a nonlinear Kalman filter's of its two programs (statespace/statespace_member.mojo)
 comptime SETTINGS_IMPORT_CONTENT_BLOCK = MEMBER_BLOCK_FAMILY + 7
 #: the text that model_file held as the model was read from it, MEMBER_U8 (by name only; empty for a model_str): kept
 #: beside the path in the state's record once at its construction (core/member_host_door.mojo `_imported_source`)
@@ -81,5 +89,13 @@ def settings_path_span(name: String, words: List[Float64], mut start: Int, mut e
                 raise Error("ValueError: ImportedTreeModel: the packed model_file path is shorter than its byte count")
             start = 2  # with word 2: a model loaded from a save holds 2 there, and the same content digest
             end = _IMPORT_HEAD + member_words_byte_slots(count)
+            return True
+    if name == "ExtendedKalmanFilter" or name == "UnscentedKalmanFilter":
+        var base = _EKF_WORDS if name == "ExtendedKalmanFilter" else _UKF_WORDS
+        if n > base and (words[base - 2] != 0.0 or words[base - 1] != 0.0):
+            end = base + member_words_byte_slots(Int(words[base - 2])) + member_words_byte_slots(Int(words[base - 1]))
+            if end > n:
+                raise Error("ValueError: " + name + ": the packed program paths are shorter than their byte counts")
+            start = base - 2
             return True
     return False
