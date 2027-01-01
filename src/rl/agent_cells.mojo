@@ -614,8 +614,8 @@ def rl_sample[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
 
 @always_inline
 def rl_actor[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
-    """RC_ACTOR. The actor's loss of sample b: the critics' judgment of the action it takes now, back through the critic to the action and on through the
-    actor. SAC's log-probability to F_LOGP + b."""
+    """RC_ACTOR. The gradient of the actor's loss of sample b: the critics' judgment of the action it takes now, back through the critic to the action and on
+    through the actor. SAC's log-probability to F_LOGP + b. (The loss an agent reports stays the critics'.)"""
     var no = fw(w, F_NO)
     var na = fw(w, F_NA)
     var over = dfrom_int(a.i1)
@@ -638,14 +638,12 @@ def rl_actor[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
         for k in range(1, fw(w, F_TWIN)):  # small-loop(the critics)
             if dlt(worth[unsafe_offset=k], worth[unsafe_offset=which]):
                 which = k
-    var q = worth[unsafe_offset=which]
     var seeds = taken.unsafe_offset(na)
     for k in range(fw(w, F_TWIN)):  # small-loop(the critics)
         seeds[unsafe_offset=k] = ddiv(dneg(D64_ONE), over) if k == which else D64_ZERO
     var of_action = _net_back(w, fw(w, F_Q), own, seeds, fw(w, F_TWIN)).unsafe_offset(no)
     comptime if KIND == AK_SAC:
         var alpha = dexp(w[unsafe_offset=fw(w, F_LALPHA)])
-        w[unsafe_offset=fw(w, F_LOSS) + b] = dsub(dmul(alpha, log_prob), q)
         var price = ddiv(alpha, over)
         for j in range(na):  # the action's numbers
             var act = taken[unsafe_offset=j]
@@ -663,7 +661,6 @@ def rl_actor[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
             seeds[unsafe_offset=na + j] = of_l if free else D64_ZERO
         _ = _net_back(w, fw(w, F_PI), scr, seeds, 2 * na)
     else:
-        w[unsafe_offset=fw(w, F_LOSS) + b] = dneg(q)
         _ = _net_back(w, fw(w, F_PI), scr, of_action, na)
 
 

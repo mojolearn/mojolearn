@@ -520,7 +520,8 @@ def _agent_name(kind: Int) -> String:
 
 def _widths(a: F5IntPtr, q: F5IntPtr, kind: Int, where: String) raises -> List[Int]:
     """The hidden layers' widths; where they are not given the published ones of the agent."""
-    if a[unsafe_offset=A_WIDTHS] == 0:
+    # (an empty array, a linear policy, has a rank and may have no address)
+    if a[unsafe_offset=A_WIDTHS] == 0 and q[unsafe_offset=A_WIDTHS] == 0:
         if kind == AK_SAC:
             return [256, 256]
         if kind == AK_DDPG or kind == AK_TD3:
@@ -530,6 +531,8 @@ def _widths(a: F5IntPtr, q: F5IntPtr, kind: Int, where: String) raises -> List[I
     var count = f5_count(shape)
     if len(shape) != 1 or count > RL_MOST_LAYERS:
         raise Error("ValueError: " + where + ": net_arch must hold the widths of at most 8 hidden layers, got shape " + f5_shape_text(shape))
+    if count == 0:
+        return List[Int]()
     var given = rl_given(a, q, A_WIDTHS)
     var home = lent_home[DType.int32](given.address, count) if given.there else f5_lent[DType.int32](given.address, count)
     var widths = List[Int]()
