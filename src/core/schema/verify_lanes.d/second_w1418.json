@@ -164,5 +164,22 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.least_squares"}, {"key": "arguments", "kind": "str", "text": "{\"fun\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1418-curved-residuals.prog\"}, \"x0\": {\"@input\": 0}, \"args\": {\"@value\": 1}}"}, {"key": "inputs", "ref": "$x0"}, {"key": "inputs", "ref": "$a"}], "also": {"$x": "field:outputs#0"}},
              {"method": "mean", "values": [{"key": "input", "ref": "$x"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-             {"method": "grad", "values": [{"key": "h", "ref": "$a"}], "digest": true}]}
+             {"method": "grad", "values": [{"key": "h", "ref": "$a"}], "digest": true}]},
+
+  {"lane": "identity.w1418.vjp-in-two-inputs-by-one-pull", "profile": "identity",
+   "note": "SEVERAL GRADIENTS, ONE PULL (lane w1418, task T2): Program.vjp with no argnums answers J^T u in EVERY input, and of a program that calls the library it is written with one pull of the program whose asked inputs are joined into a line (autograd/program_derive.mojo `_pulls`), cut back by a narrow and a reshape an input, where a pull an input replayed the program once an input. f(A, b) = sum(linalg.solve(A, b)) at A = diag(2, 4), b = (1, 1), cotangent u = 2: the value, then 2 df/dA and 2 df/db. THE DIFFERENCE CHECK: f with A's first entry 1/32 above and below. The tamper moves the arrays of the first run.",
+   "expect_source": "By hand, as identity.w1418.mixed-partial-through-solve: x = A^-1 b = (1/2, 1/4), f = 3/4; df/db = w = A^-T 1 = (1/2, 1/4); df/dA_{p q} = -w_p x_q = -((1/4, 1/8), (1/8, 1/16)). With u = 2: (-1/2, -1/4, -1/4, -1/8) and (1, 1/2); the value 3/4 does not move with u. Powers of two in a diagonal system: exact in float32 but for the rule's own products. The difference: f = 1 / 2.03125 + 1/4 = 0.7423076923 and 1 / 1.96875 + 1/4 = 0.7579365079, whose difference times 16 is -0.250061 for df/dA_{0 0} = -1/4. Fault arm w1418-joined-pull-seeded-one (the one pull reads the cotangent 1): the two gradients are halved, (-1/4, -1/8, -1/8, -1/16) and (1/2, 1/4): WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}], "as": "$a"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}], "as": "$b"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "linalg.solve"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"b\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$b"}], "also": {"$s": "field:outputs#0"}},
+             {"method": "sum", "values": [{"key": "input", "ref": "$s"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$b"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "vjp", "as": "$v"},
+             {"on": "$v", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [2.0, 0.0, 0.0, 4.0]}, {"key": "arrays", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}, {"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [2.0]}],
+              "expect": [{"name": "outputs.0", "values": [0.75], "atol": 1e-6}, {"name": "outputs.1", "values": [-0.5, -0.25, -0.25, -0.125], "atol": 1e-6}, {"name": "outputs.2", "values": [1.0, 0.5], "atol": 1e-6}]},
+             {"on": "$p", "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [2.03125, 0.0, 0.0, 4.0]}, {"key": "arrays", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}],
+              "note": "The difference check's upper point.", "expect": [{"name": "outputs.0", "values": [0.7423076923], "atol": 1e-6}]},
+             {"on": "$p", "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [1.96875, 0.0, 0.0, 4.0]}, {"key": "arrays", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}],
+              "note": "The difference check's lower point.", "expect": [{"name": "outputs.0", "values": [0.7579365079], "atol": 1e-6}]}]}
  ]}
