@@ -1,5 +1,5 @@
 function o = UCB(varargin)
-%UCB  An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl').
+%UCB  An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. The record's settings are read on the host at each call; its arrays stay on the device. Example: UCB(10, bound='kl').
 %   s = mojolearn.bandits.UCB(n_arms, alpha, bound, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(n_rounds, pending)

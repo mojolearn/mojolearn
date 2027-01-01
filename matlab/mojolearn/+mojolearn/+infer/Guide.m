@@ -1,5 +1,5 @@
 function o = Guide(varargin)
-%GUIDE  A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws.
+%GUIDE  A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 %   s = mojolearn.infer.Guide(model, sample, log_prob, init_params, noise, reparameterized, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.sample_posterior(rng_key, params, num_samples)

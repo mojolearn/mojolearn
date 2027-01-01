@@ -1,5 +1,5 @@
 function o = AutoLowRankMultivariateNormal(varargin)
-%AUTOLOWRANKMULTIVARIATENORMAL  The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large.
+%AUTOLOWRANKMULTIVARIATENORMAL  The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 %   s = mojolearn.infer.AutoLowRankMultivariateNormal(model, init_loc, init_scale, rank, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.sample_posterior(rng_key, params, num_samples)

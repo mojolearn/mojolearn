@@ -468,7 +468,7 @@
     },
     {
       "name": "Logistic", "makes": "UnivariateDistribution", "signature": ["*", "device"], "fit": "logistic_distribution", "keeps": ["law"],
-      "doc": "The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution."
+      "doc": "The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Its law, a few numbers, is kept on the host."
     },
     {
       "name": "Binomial", "makes": "UnivariateDistribution", "signature": ["*", "n", "p", "device"], "fit": "binomial_distribution", "keeps": ["law"],

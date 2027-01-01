@@ -1,5 +1,5 @@
 function o = ALMAClassifier(varargin)
-%ALMACLASSIFIER  A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array.
+%ALMACLASSIFIER  A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. The settings, and whether a label is neither 0 nor 1, are read on the host; the weights and the rows stay on the device.
 %   s = mojolearn.streaming.ALMAClassifier(n_features, p, alpha, B, C, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn_many(X, y) is another ALMAClassifier

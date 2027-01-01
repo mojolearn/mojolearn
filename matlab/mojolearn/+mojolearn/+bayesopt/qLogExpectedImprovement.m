@@ -1,5 +1,5 @@
 function o = qLogExpectedImprovement(varargin)
-%QLOGEXPECTEDIMPROVEMENT  Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).
+%QLOGEXPECTEDIMPROVEMENT  Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).
 %   s = mojolearn.bayesopt.qLogExpectedImprovement(model, best_f, sampler, objective, posterior_transform, X_pending, constraints, eta, fat, tau_max, tau_relu, num_samples, seed, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

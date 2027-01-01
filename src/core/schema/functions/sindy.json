@@ -555,61 +555,61 @@
     },
     {
       "name": "PolynomialLibrary", "makes": "FeatureLibrary", "signature": ["degree", "include_interaction", "interaction_only", "include_bias", "*", "device"], "fit": "polynomial_library", "keeps": ["feature_library"],
-      "doc": "The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). Example: PolynomialLibrary(degree=3).transform(x)."
+      "doc": "The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). The library is a structure, made and read on the host; the samples stay on the device. Example: PolynomialLibrary(degree=3).transform(x)."
     },
     {
       "name": "FourierLibrary", "makes": "FeatureLibrary", "signature": ["n_frequencies", "include_sin", "include_cos", "*", "device"], "fit": "fourier_library", "keeps": ["feature_library"],
-      "doc": "Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1)."
+      "doc": "Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1). The library is a structure, made and read on the host; the samples stay on the device."
     },
     {
       "name": "IdentityLibrary", "makes": "FeatureLibrary", "signature": ["*", "device"], "fit": "identity_library", "keeps": ["feature_library"],
-      "doc": "The inputs themselves, PySINDy's IdentityLibrary()."
+      "doc": "The inputs themselves, PySINDy's IdentityLibrary(). The library is a structure, made and read on the host; the samples stay on the device."
     },
     {
       "name": "CustomLibrary", "makes": "FeatureLibrary", "signature": ["library_functions", "function_names", "interaction_only", "include_bias", "*", "program", "device"], "fit": "custom_library", "keeps": ["feature_library"],
-      "doc": "Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). Example: CustomLibrary(['exp', 'tanh'])."
+      "doc": "Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). The library is a structure, made and read on the host; the samples stay on the device. Example: CustomLibrary(['exp', 'tanh'])."
     },
     {
       "name": "ConcatLibrary", "makes": "FeatureLibrary", "signature": ["libraries", "*", "device"], "fit": "concat_library", "keeps": ["feature_library"],
-      "doc": "Several libraries side by side, PySINDy's ConcatLibrary(libraries)."
+      "doc": "Several libraries side by side, PySINDy's ConcatLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device."
     },
     {
       "name": "TensoredLibrary", "makes": "FeatureLibrary", "signature": ["libraries", "*", "device"], "fit": "tensored_library", "keeps": ["feature_library"],
-      "doc": "The products of the features of several libraries, PySINDy's TensoredLibrary(libraries)."
+      "doc": "The products of the features of several libraries, PySINDy's TensoredLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device."
     },
     {
       "name": "GeneralizedLibrary", "makes": "FeatureLibrary", "signature": ["libraries", "tensor_array", "inputs_per_library", "*", "device"], "fit": "generalized_library", "keeps": ["feature_library"],
-      "doc": "Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library)."
+      "doc": "Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library). The library is a structure, made and read on the host; the samples stay on the device."
     },
     {
       "name": "PDELibrary", "makes": "FeatureLibrary", "signature": ["function_library", "derivative_order", "spatial_grid", "temporal_grid", "include_bias", "include_interaction", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "*", "device"], "fit": "pde_library", "keeps": ["feature_library"],
-      "doc": "Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t)."
+      "doc": "Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t)."
     },
     {
       "name": "WeakPDELibrary", "makes": "FeatureLibrary", "signature": ["function_library", "derivative_order", "spatiotemporal_grid", "include_bias", "include_interaction", "K", "H_xt", "p", "num_pts_per_domain", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "*", "random_state", "device"], "fit": "weak_pde_library", "keeps": ["feature_library"],
-      "doc": "A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field)."
+      "doc": "A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field)."
     },
     {
       "name": "DifferentiationMethod", "signature": ["differentiation_method", "*", "device"],
       "stands_for": {"array": "differentiation_method", "all_languages": true},
-      "doc": "A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x.",
+      "doc": "A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. The method is a structure, read on the host, and so are the times of a SINDyDerivative; the samples stay on the device.",
       "methods": [{"name": "__call__", "function": "differentiate", "signature": ["x", "t", "lengths", "transpose", "samples"]}]
     },
     {
       "name": "FiniteDifference", "makes": "DifferentiationMethod", "signature": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"], "fit": "finite_difference", "keeps": ["differentiation_method"],
-      "doc": "Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). Example: FiniteDifference(order=4)(x, t)."
+      "doc": "Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). The method is a structure, made and read on the host; the samples stay on the device. Example: FiniteDifference(order=4)(x, t)."
     },
     {
       "name": "SmoothedFiniteDifference", "makes": "DifferentiationMethod", "signature": ["window_length", "polyorder", "order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"], "fit": "smoothed_finite_difference", "keeps": ["differentiation_method"],
-      "doc": "Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own."
+      "doc": "Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own. The method is a structure, made and read on the host; the samples stay on the device."
     },
     {
       "name": "SpectralDerivative", "makes": "DifferentiationMethod", "signature": ["d", "axis", "*", "device"], "fit": "spectral_derivative", "keeps": ["differentiation_method"],
-      "doc": "The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1)."
+      "doc": "The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1). The method is a structure, made and read on the host; the samples stay on the device."
     },
     {
       "name": "SINDyDerivative", "makes": "DifferentiationMethod", "signature": ["kind", "s", "order", "periodic", "axis", "alpha", "*", "device"], "fit": "sindy_derivative", "keeps": ["differentiation_method"],
-      "doc": "The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01)."
+      "doc": "The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01). The method is a structure, made and read on the host, and a spline's times are read there; the samples stay on the device."
     },
     {
       "name": "SparseOptimizer", "signature": ["optimizer", "*", "device"],
@@ -619,35 +619,35 @@
     },
     {
       "name": "STLSQ", "makes": "SparseOptimizer", "signature": ["threshold", "alpha", "max_iter", "ridge_kw", "normalize_columns", "copy_X", "initial_guess", "verbose", "sparse_ind", "unbias", "*", "device"], "fit": "stlsq", "keeps": ["optimizer"],
-      "doc": "Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05)."
+      "doc": "Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."
     },
     {
       "name": "SR3", "makes": "SparseOptimizer", "signature": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "trimming_fraction", "trimming_step_size", "max_iter", "copy_X", "initial_guess", "normalize_columns", "verbose", "unbias", "*", "device"], "fit": "sr3", "keeps": ["optimizer"],
-      "doc": "Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu)."
+      "doc": "Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."
     },
     {
       "name": "ConstrainedSR3", "makes": "SparseOptimizer", "signature": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "trimming_fraction", "trimming_step_size", "constraint_lhs", "constraint_rhs", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "equality_constraints", "inequality_constraints", "constraint_separation_index", "verbose", "verbose_cvxpy", "unbias", "*", "device"], "fit": "constrained_sr3", "keeps": ["optimizer"],
-      "doc": "SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d)."
+      "doc": "SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."
     },
     {
       "name": "SSR", "makes": "SparseOptimizer", "signature": ["alpha", "max_iter", "ridge_kw", "normalize_columns", "copy_X", "criteria", "kappa", "verbose", "unbias", "*", "device"], "fit": "ssr", "keeps": ["optimizer"],
-      "doc": "The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value')."
+      "doc": "The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value'). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."
     },
     {
       "name": "FROLS", "makes": "SparseOptimizer", "signature": ["normalize_columns", "copy_X", "kappa", "max_iter", "alpha", "ridge_kw", "verbose", "unbias", "*", "device"], "fit": "frols", "keeps": ["optimizer"],
-      "doc": "Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10)."
+      "doc": "Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."
     },
     {
       "name": "MIOSR", "makes": "SparseOptimizer", "signature": ["target_sparsity", "group_sparsity", "alpha", "regression_timeout", "constraint_lhs", "constraint_rhs", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "verbose", "unbias", "*", "max_nodes", "device"], "fit": "miosr", "keeps": ["optimizer"],
-      "doc": "The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01)."
+      "doc": "The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."
     },
     {
       "name": "EnsembleOptimizer", "makes": "SparseOptimizer", "signature": ["opt", "bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "*", "random_state", "device"], "fit": "ensemble_optimizer", "keeps": ["optimizer"],
-      "doc": "Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True)."
+      "doc": "Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."
     },
     {
       "name": "SINDy", "signature": ["optimizer", "feature_library", "differentiation_method", "*", "t_default", "discrete_time", "coef", "feature_names", "device"],
-      "doc": "Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations().",
+      "doc": "Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations().",
       "methods": [
         {"name": "fit", "function": "fit_model", "signature": ["x", "t", "x_dot", "u", "feature_names", "lengths", "initial_guess"], "answers": "SINDy", "in_place": true, "returns": "self"},
         {"name": "predict", "function": "predict_model", "signature": ["x", "u"]},

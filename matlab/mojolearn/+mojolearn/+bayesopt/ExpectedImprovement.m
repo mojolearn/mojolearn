@@ -1,5 +1,5 @@
 function o = ExpectedImprovement(varargin)
-%EXPECTEDIMPROVEMENT  The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True).
+%EXPECTEDIMPROVEMENT  The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.ExpectedImprovement(model, best_f, posterior_transform, maximize, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

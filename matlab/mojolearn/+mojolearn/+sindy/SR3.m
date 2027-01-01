@@ -1,5 +1,5 @@
 function o = SR3(varargin)
-%SR3  Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu).
+%SR3  Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 %   s = mojolearn.sindy.SR3(reg_weight_lam, regularizer, relax_coeff_nu, tol, trimming_fraction, trimming_step_size, max_iter, copy_X, initial_guess, normalize_columns, verbose, unbias, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(theta, y, initial_guess)

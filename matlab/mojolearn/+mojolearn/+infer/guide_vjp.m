@@ -1,5 +1,5 @@
 function varargout = guide_vjp(varargin)
-%GUIDE_VJP  The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. Returns that gradient, of params' or svi_state's shape.
+%GUIDE_VJP  The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. The guide is read on the host; the parameters and the gradients stay on the device. Returns that gradient, of params' or svi_state's shape.
 %   [grad_params] = mojolearn.infer.guide_vjp(guide, grad, params, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     guide: an array (I32). The guide: an AutoNormal or another of the guides, or the int32 array it holds. It is read on the host, as model is.

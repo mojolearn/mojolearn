@@ -1,5 +1,5 @@
 function o = IdentityLibrary(varargin)
-%IDENTITYLIBRARY  The inputs themselves, PySINDy's IdentityLibrary().
+%IDENTITYLIBRARY  The inputs themselves, PySINDy's IdentityLibrary(). The library is a structure, made and read on the host; the samples stay on the device.
 %   s = mojolearn.sindy.IdentityLibrary(device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)

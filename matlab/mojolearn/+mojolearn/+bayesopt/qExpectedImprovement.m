@@ -1,5 +1,5 @@
 function o = qExpectedImprovement(varargin)
-%QEXPECTEDIMPROVEMENT  The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler.
+%QEXPECTEDIMPROVEMENT  The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Its settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.qExpectedImprovement(model, best_f, sampler, objective, posterior_transform, X_pending, constraints, eta, fat, num_samples, seed, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

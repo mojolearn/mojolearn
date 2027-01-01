@@ -1,5 +1,5 @@
 function o = AutoLaplaceApproximation(varargin)
-%AUTOLAPLACEAPPROXIMATION  The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode.
+%AUTOLAPLACEAPPROXIMATION  The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 %   s = mojolearn.infer.AutoLaplaceApproximation(model, init_loc, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.sample_posterior(rng_key, params, num_samples)

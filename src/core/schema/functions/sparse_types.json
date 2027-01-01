@@ -31,7 +31,7 @@
     },
     {
       "name": "safely_cast_index_arrays",
-      "doc": "The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written in host memory, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).",
+      "doc": "The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written on the host, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).",
       "signature": ["A", "idx_dtype", "msg"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.sparse.types.v1", "operation": 2, "host": "sparse/types_entry.mojo sparse_types_fn_v1", "device": "sparse/types_entry.mojo sparse_types_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 17, "floats": 1},
       "entry_result": true, "dims": {"n": {"int": 10}, "m": {"int": 11}},
