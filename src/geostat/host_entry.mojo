@@ -71,7 +71,7 @@ from geostat.door_run import (
     geo_vario_cos_tol, geo_vario_bandwidth2, geo_bin_centers,
 )
 
-comptime GEOSTAT_FN_ABI = "mojolearn.geostat.functions.v1"
+comptime GEOSTAT_FN_ABI = "mojolearn.geostat.functions.v2"  # (2, lane w1379: a mask, a field's shape, ints 17 .. 25, floats 6, 7)
 comptime GEOSTAT_FN_VARIO = 0
 comptime GEOSTAT_FN_STANDARD_BINS = 1
 comptime GEOSTAT_FN_OPERATION_COUNT = 2
@@ -626,7 +626,7 @@ def _bins_asked(a: _API, q: _API, f: _F64P) raises -> Int:
     return result_mint(-1, fields^)
 
 
-def geostat_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+def geostat_fn_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if (na != GEOSTAT_FN_ADDRESSES or np != GEOSTAT_FN_INTS or nf != GEOSTAT_FN_FLOATS or not aa or not pp

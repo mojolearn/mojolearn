@@ -1318,10 +1318,8 @@ def _landed(mut stay: GraphLent, k: Int, var name: String, shape: List[Int]) rai
 
 def _nhood(a: _IP, q: _IP) raises:
     comptime who = "nhood_enrichment"
-    if q[unsafe_offset=7] == 2:
-        raise Error("ValueError: " + who + ": normalization='conditional' (Squidpy's COZI ratio) is not "
-                    + "supported; use 'none' or 'total'")
-    if q[unsafe_offset=8] > 0:
+    # (lane w1379: 2, normalization='conditional', and min_cell_count above 0 are `_nhood_kept`'s, at the file's end)
+    if q[unsafe_offset=8] > 0 or q[unsafe_offset=7] == 2:
         _nhood_kept(a, q)
         return
     var n_perms = q[unsafe_offset=10]
@@ -3861,7 +3859,8 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         return 1
 
 
-# ---- 10 nhood_enrichment with min_cell_count above 0 (`_nhood` calls it; at the file's end, where it moves no other line)
+# ---- 10 nhood_enrichment with min_cell_count above 0 or normalization='conditional' (`_nhood` calls it; at the file's end, where it
+#      moves no other line); the latter's sink holds conditional_ratio too
 
 
 def _labels_home(address: Int, dtype: Int, n: Int, mut stay: GraphLent) raises -> _Labels:
@@ -3877,7 +3876,9 @@ def _labels_home(address: Int, dtype: Int, n: Int, mut stay: GraphLent) raises -
 def _nhood_kept(a: _IP, q: _IP) raises:
     """nhood_enrichment with min_cell_count (lane w1379), as Squidpy's: the cells of a cluster of fewer cells leave the graph before
     anything is counted or permuted. The answer keeps every cluster's place: a cluster that left has counts of 0 and z-scores of NaN,
-    whatever handle_nan says. The cells that stay are chosen on the host; the statistic is the column's one run over them."""
+    whatever handle_nan says. The cells that stay are chosen on the host; the statistic is the column's one run over them.
+    normalization='conditional': that run's conditional form, and conditional_ratio, the part of a cluster's cells that have a
+    neighbour of the other, NaN for a cluster that left."""
     comptime who = "nhood_enrichment"
     var n = q[unsafe_offset=4]
     var g: _Graph
@@ -3982,11 +3983,14 @@ def _nhood_kept(a: _IP, q: _IP) raises:
     var unknown = not_known if q[unsafe_offset=9] == 0 else Float32(0)  # a kept pair's NaN: handle_nan decides
     var zscore = List[Float32](length=max(k * k, 1), fill=not_known)
     var counts = List[Int32](length=max(k * k, 1), fill=Int32(0))
+    var conditional = q[unsafe_offset=7] == 2
+    var ratio = List[Float32](length=max(k * k, 1) if conditional else 1, fill=not_known)
     var outcome = NhoodOutcome()
     if left > 0:
         outcome = spatial_nhood_run(_xn(a), NhoodRunRequest(Int(starts.unsafe_ptr()), Int(columns.unsafe_ptr()),
                                                             Int(codes.unsafe_ptr()), Int(libraries.unsafe_ptr()) if split else 0,
-                                                            m, left, kept, q[unsafe_offset=10], q[unsafe_offset=11]))
+                                                            m, left, kept, q[unsafe_offset=10], q[unsafe_offset=11]), List[Int](),
+                                    conditional)
     _ = len(starts)  # the request names these words
     _ = len(columns)
     _ = len(codes)
@@ -3997,8 +4001,14 @@ def _nhood_kept(a: _IP, q: _IP) raises:
             zscore[clusters[x] * k + clusters[y]] = z if z == z else unknown
             if left > 0:
                 counts[clusters[x] * k + clusters[y]] = outcome.count[x * kept + y]
+            if conditional:
+                var near = Float32(outcome.count[(kept + x) * kept + y]) if left > 0 else Float32(0)
+                ratio[clusters[x] * k + clusters[y]] = near / Float32(sizes[clusters[x]])
     _ = stay^
     _keep_f32(a, "zscore", Int(zscore.unsafe_ptr()), k, k)
     _keep(a, "count", MEMBER_I32, 2, k, k, _copied(Int(counts.unsafe_ptr()), k * k, 4))
+    if conditional:
+        _keep_f32(a, "conditional_ratio", Int(ratio.unsafe_ptr()), k, k)
     _ = len(zscore)
     _ = len(counts)
+    _ = len(ratio)
