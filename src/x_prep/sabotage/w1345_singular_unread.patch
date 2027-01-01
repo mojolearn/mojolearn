@@ -6,7 +6,7 @@ diff --git a/x_prep/stats_vectors_entry.mojo b/x_prep/stats_vectors_entry.mojo
                      + ("loc" if d == 1 else "mean") + "' is a vector of length " + String(n) + ".")
      # (SciPy draws from, and takes the entropy and the t distribution's log density of, a singular matrix too)
 -    var singular = q[unsafe_offset=_Q_SINGULAR] != 0
-+    var singular = q[unsafe_offset=_Q_SINGULAR] > 1
++    var singular = q[unsafe_offset=_Q_SINGULAR] > 1  # SABOTAGE w1345-singular-unread
      var tolerant = method == _RVS or method == _ENTROPY or (d == 1 and method == _LOGPDF)
      if n < 1:
          raise Error("ValueError: " + who + ": a covariance of 0 dimensions has no density")

@@ -7,7 +7,7 @@ diff --git a/x_prep/stats_masked_entry.mojo b/x_prep/stats_masked_entry.mojo
          self.q[_Q_AXIS_FORM] = q[unsafe_offset=_Q_AXIS_FORM]
 -        self.q[_Q_AXIS] = q[unsafe_offset=_Q_AXIS]
 -        self.q[_Q_ALT] = q[unsafe_offset=_Q_ALT]
-+        self.q[_Q_AXIS] = 0
++        self.q[_Q_AXIS] = 0  # SABOTAGE w1345-mstats-words-unread
 +        self.q[_Q_ALT] = 0
          self.q[_Q_NAN_POLICY] = q[unsafe_offset=_Q_NAN_POLICY]
          self.q[_Q_AXES_COUNT] = q[unsafe_offset=_Q_AXES_COUNT]

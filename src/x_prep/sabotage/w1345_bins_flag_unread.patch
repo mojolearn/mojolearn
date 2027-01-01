@@ -6,7 +6,7 @@ diff --git a/x_prep/stats_bins_entry.mojo b/x_prep/stats_bins_entry.mojo
      var o = prog.alloc(4 * n)
      prep_program_stage(prog.program, SB_REACH, n, at[0], at[1], hazard, before, _words(prog, z), q[unsafe_offset=_Q_WORD],
 -                       1 if q[unsafe_offset=_Q_FLAG] != 0 else 0, o, o + 2 * n)
-+                       1, o, o + 2 * n)
++                       1, o, o + 2 * n)  # SABOTAGE w1345-bins-flag-unread
      var names: List[String] = [String("low"), String("high")]
      var dtypes: List[Int] = [FN_F64, FN_F64]
      var fields = FnResult(names^, dtypes^)

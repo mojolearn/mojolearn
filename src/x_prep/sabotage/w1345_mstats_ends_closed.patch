@@ -7,7 +7,7 @@ diff --git a/x_prep/stats_masked_entry.mojo b/x_prep/stats_masked_entry.mojo
          self.high_given = q[unsafe_offset=_Q_HIGH] != 0
 -        self.low_closed = q[unsafe_offset=_Q_LOW_CLOSED] != 0
 -        self.high_closed = q[unsafe_offset=_Q_HIGH_CLOSED] != 0
-+        self.low_closed = True
++        self.low_closed = True  # SABOTAGE w1345-mstats-ends-closed
 +        self.high_closed = True
          self.low = f[unsafe_offset=_F_LOW]
          self.high = f[unsafe_offset=_F_HIGH]
