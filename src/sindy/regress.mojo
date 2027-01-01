@@ -99,20 +99,46 @@ def _factor(m: PW, k: Int):
 
 
 @always_inline
+def _factor_row(g: PW, side: Int, scales: PW, left: PW, r: Int, ridge: D64, m: PW, wide: Int):
+    """Row r of the factor `_build` and `_factor` make, of feature left[r] behind the r features before it, whose rows stand in m, `wide` words a
+    row: the same numbers, since no row before it reads it."""
+    var a = _int(left, r)
+    for j in range(r + 1):  # the columns
+        var b = _int(left, j)
+        var t = dmul(dmul(scales[unsafe_offset=a], scales[unsafe_offset=b]), g[unsafe_offset=a * side + b])
+        if j == r:
+            t = dadd(t, ridge)
+        var whole = t
+        for e in range(j):  # the columns before
+            t = trsm_term_d64(m[unsafe_offset=r * wide + e], m[unsafe_offset=j * wide + e], t)
+        if j == r:
+            m[unsafe_offset=r * wide + r] = dsqrt(t) if dgt(t, dmul(SINDY_DEPENDENT, dabs(whole))) else D64_ZERO
+        else:
+            var root = m[unsafe_offset=j * wide + j]
+            m[unsafe_offset=r * wide + j] = D64_ZERO if root == D64_ZERO else trsm_pivot_d64(t, root)
+
+
+@always_inline
 def _solve(m: PW, k: Int, x: PW):
     """L L' x = x, an unknown without a pivot 0."""
+    _solve_in(m, k, k, x)
+
+
+@always_inline
+def _solve_in(m: PW, wide: Int, k: Int, x: PW):
+    """`_solve` with the factor's rows `wide` words apart."""
     for i in range(k):  # the unknowns
         var t = x[unsafe_offset=i]
         for e in range(i):  # the solved ones
-            t = trsm_term_d64(m[unsafe_offset=i * k + e], x[unsafe_offset=e], t)
-        var pivot = m[unsafe_offset=i * k + i]
+            t = trsm_term_d64(m[unsafe_offset=i * wide + e], x[unsafe_offset=e], t)
+        var pivot = m[unsafe_offset=i * wide + i]
         x[unsafe_offset=i] = D64_ZERO if pivot == D64_ZERO else trsm_pivot_d64(t, pivot)
     for back in range(k):  # the unknowns, the last first
         var i = k - 1 - back
         var t = x[unsafe_offset=i]
         for e in range(i + 1, k):  # the solved ones
-            t = trsm_term_d64(m[unsafe_offset=e * k + i], x[unsafe_offset=e], t)
-        var pivot = m[unsafe_offset=i * k + i]
+            t = trsm_term_d64(m[unsafe_offset=e * wide + i], x[unsafe_offset=e], t)
+        var pivot = m[unsafe_offset=i * wide + i]
         x[unsafe_offset=i] = D64_ZERO if pivot == D64_ZERO else trsm_pivot_d64(t, pivot)
 
 
@@ -358,8 +384,13 @@ def _frols(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
             along[unsafe_offset=r] = trsm_term_d64(own[unsafe_offset=r], part, along[unsafe_offset=r])
         rest[unsafe_offset=taken] = D64_ZERO
         left[unsafe_offset=k] = UInt64(a)
+        # (`_ridge` on the features so far: the factor of those before stands, and this one is a row more of it)
+        _factor_row(g, side, scales, left, k, h[unsafe_offset=RH_SECOND], scr, p)
         k += 1
-        _ridge(g, side, p + j, scales, left, k, h[unsafe_offset=RH_SECOND], scr, x)
+        for r in range(k):  # the features taken
+            var b = _int(left, r)
+            x[unsafe_offset=r] = dmul(scales[unsafe_offset=b], g[unsafe_offset=(p + j) * side + b])
+        _solve_in(scr, p, k, x)
         var cost = dadd(_error(g, side, p + j, scales, left, k, x), dmul(_price(h), dfrom_int(k)))
         if dlt(cost, best):
             best = cost
@@ -825,6 +856,7 @@ def _condition(g: PW, side: Int, p: Int, scr: PW) -> D64:
     for r in range(p):  # G
         for c in range(p):
             scr[unsafe_offset=r * p + c] = g[unsafe_offset=r * side + c]
+    var nothing = dmul(_LEAST, _LEAST)
     for _ in range(_SWEEPS):  # the sweeps
         var turned = False
         for r in range(p):
@@ -832,7 +864,7 @@ def _condition(g: PW, side: Int, p: Int, scr: PW) -> D64:
                 var off = scr[unsafe_offset=r * p + c]
                 var a = scr[unsafe_offset=r * p + r]
                 var b = scr[unsafe_offset=c * p + c]
-                if not dgt(dmul(off, off), dmul(dmul(_LEAST, _LEAST), dabs(dmul(a, b)))):
+                if not dgt(dmul(off, off), dmul(nothing, dabs(dmul(a, b)))):
                     continue
                 turned = True
                 var turn = dsym_rotation(a, b, off)

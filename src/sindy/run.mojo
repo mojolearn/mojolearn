@@ -738,7 +738,8 @@ struct SindyRegression(Movable):
             var count = self._count(c, keep, self.n, True)
             if count == 0:
                 raise Error("ValueError: " + where + ": no sample is left to fit: every trajectory needs a sample whose target can be taken")
-        if (cell == SC_SSR or cell == SC_FROLS) and self.rule.first > 0.0:
+        var priced = (cell == SC_SSR or cell == SC_FROLS) and self.rule.first > 0.0
+        if priced:
             self.matrix(c, theta, y, keep, 0, self.gram)
             c.run[SC_CONDITION](1, slots, 0, 40 * self.p * self.p * self.p, QuadArgs(self.gram, self.head, self.head + RH_CONDITION))
         var square = self.side * self.side
@@ -747,6 +748,8 @@ struct SindyRegression(Movable):
                 self._draw(c, m)
             elif m > 0:  # (every model has all the samples: one matrix, copied)
                 c.run[SC_COLUMN](square, 0, 0, 4, QuadArgs(self.gram, self.gram + m * square, 1, 1, 0, 0, 1))
+                continue
+            elif priced:  # (the first model's is the one made above)
                 continue
             self.matrix(c, theta, y, keep, self.drawn, self.gram + m * square)
         if self._count(c, self.gram, self.models * square, False) != 0:  # (every model's: a sample may be drawn by one alone)

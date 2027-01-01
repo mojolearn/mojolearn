@@ -1,8 +1,8 @@
 diff --git a/sindy/regress.mojo b/sindy/regress.mojo
 --- a/sindy/regress.mojo
 +++ b/sindy/regress.mojo
-@@ -336,4 +336,4 @@
-         _ridge(g, side, p + j, scales, left, k, h[unsafe_offset=RH_SECOND], scr, x)
+@@ -393,4 +393,4 @@
+         _solve_in(scr, p, k, x)
 -        var cost = dadd(_error(g, side, p + j, scales, left, k, x), dmul(_price(h), dfrom_int(k)))
 +        var cost = _error(g, side, p + j, scales, left, k, x)  # SABOTAGE (w1292-price-dropped)
          if dlt(cost, best):

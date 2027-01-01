@@ -139,20 +139,22 @@ def _gather(u: Int, a: QuadArgs, h: PW, w: PW):
 
 
 @always_inline
-def _spread(u: Int, a: QuadArgs, h: PW, w: PW):
+def _spread(u: Int, a: QuadArgs, h: PW, w: PW, scr: PW):
     """SC_WEAK_BACK. `_gather`'s transposed product: number c of sample i (u = i i3 + c) into i2, or (i5) added to what stands there, from the
     boxes' numbers at i1."""
     var axes = _int(h, WH_AXES)
     var i = u // a.i3
     var c = u - i * a.i3
     var form = w.unsafe_offset(a.i4 + c * (axes + 1))
+    for e in range(axes):  # small-loop(the sample's place along each axis, the same for every box)
+        var size = w.unsafe_offset(_int(h, WH_SIZES) + 3 * e)
+        scr[unsafe_offset=e] = UInt64(i // _int(size, 2) % _int(size, 0))
     var total = D64_ZERO
     for k in range(_int(h, WH_ROWS)):  # the boxes
         var weight = form[unsafe_offset=0]
         var inside = True
         for e in range(axes):  # small-loop(the axes)
-            var size = w.unsafe_offset(_int(h, WH_SIZES) + 3 * e)
-            var at = i // _int(size, 2) % _int(size, 0)
+            var at = _int(scr, e)
             var own = w.unsafe_offset(_int(h, WH_RANGES) + 2 * (k * axes + e))
             if at < _int(own, 0) or at >= _int(own, 0) + _int(own, 1):
                 inside = False
@@ -165,8 +167,8 @@ def _spread(u: Int, a: QuadArgs, h: PW, w: PW):
 
 
 @always_inline
-def weak_cell[CELL: Int](u: Int, a: QuadArgs, w: PW):
-    """Unit u of the launch CELL; i0 where the head stands (sindy/words.mojo WH_*)."""
+def weak_cell[CELL: Int](u: Int, a: QuadArgs, w: PW, scr: PW):
+    """Unit u of the launch CELL; i0 where the head stands (sindy/words.mojo WH_*); `scr`: the unit's own words."""
     var h = w.unsafe_offset(a.i0)
     comptime if CELL == SC_WEAK_BOX:
         _box(u, h, w)
@@ -174,7 +176,7 @@ def weak_cell[CELL: Int](u: Int, a: QuadArgs, w: PW):
         _gather(u, a, h, w)
     else:
         comptime assert CELL == SC_WEAK_BACK, "sindy/weak.mojo: no such launch"
-        _spread(u, a, h, w)
+        _spread(u, a, h, w, scr)
 
 
 # ---------------------------------------------------------------- the driver
@@ -350,5 +352,5 @@ struct SindyWeak(Movable):
     def spread[C: WordColumn](self, mut c: C, src: Int, dst: Int, targets: Bool, added: Bool) raises:
         """The transposed product."""
         var columns = self.states if targets else self.columns
-        c.run[SC_WEAK_BACK](self.samples * columns, 0, 0, 12 * self.rows, QuadArgs(self.head_at, src, dst, columns, self.at[5 if targets else 4],
+        c.run[SC_WEAK_BACK](self.samples * columns, Int(self.head[WH_AXES]), 0, 12 * self.rows, QuadArgs(self.head_at, src, dst, columns, self.at[5 if targets else 4],
                                                                                   1 if added else 0))

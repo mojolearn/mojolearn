@@ -23,7 +23,7 @@ struct SindyBody(WordBody):
     def unit[CELL: Int, KIND: Int](u: Int, a: QuadArgs, plans: WordP, singles: SingleP, words: WordP, integers: IntegerP, table: TableP, own: WordP,
                                    own_singles: SingleP):
         comptime if CELL >= SC_WEAK_FIRST:
-            weak_cell[CELL](u, a, words)
+            weak_cell[CELL](u, a, words, own)
         elif CELL >= SC_TREND_FIRST:
             trend_cell[CELL](u, a, words, own)
         elif CELL >= SC_STLSQ:
