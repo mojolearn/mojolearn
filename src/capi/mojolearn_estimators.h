@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 603
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 29209220679094028LL
+#define MOJOLEARN_SCHEMA_HASH 629559125075162616LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3088,9 +3088,9 @@
  *   verbose                    ignored                construct default false
  *   output_type                refuse_unless_default  construct default null
  *   numeric_mode               mode                   fit       default null
- *   enforce_stationarity       refuse_unless_default  construct default true
- *   enforce_invertibility      refuse_unless_default  construct default true
- *   concentrate_scale          refuse_unless_default  construct default false
+ *   enforce_stationarity       truthy                 construct default true
+ *   enforce_invertibility      truthy                 construct default true
+ *   concentrate_scale          truthy                 construct default false
  *   trend_offset               number                 construct default 1
  *   dates                      refuse_unless_default  construct default null
  *   freq                       refuse_unless_default  construct default null
@@ -6034,10 +6034,10 @@
  *   negative_sample_scale      refuse_unless_default  construct default null
  *   exclude_graph_neighbors    refuse_unless_default  construct default false
  *   negative_sample_scale_adaptation_samples refuse_unless_default  construct default 128
- *   recursive_coarsening_ratio refuse_unless_default  construct default 4
+ *   recursive_coarsening_ratio number                 construct default 4
  *   nearest_neighbor_backend   refuse_unless_default  construct default "auto"
- *   coarse_layout_weights      refuse_unless_default  construct default "transition"
- *   coarsen_on_layout_weights  refuse_unless_default  construct default true
+ *   coarse_layout_weights      enum                   construct default "transition"
+ *   coarsen_on_layout_weights  truthy                 construct default true
  *   init_rescale               refuse_unless_default  construct default "isotropic"
  *   init_scale_factor          refuse_unless_default  construct default 1.0
  *   recursive_init_kwds        refuse_unless_default  construct default null
@@ -12717,6 +12717,8 @@
  *   forecast           MOJOLEARN_OP_PREDICT query 1 (, *, steps=1, *, signal_only=false, *, exog=null) -> F32[s,h]
  * UnobservedComponents attributes:
  *   params                 MOJOLEARN_BLOCK_FAMILY [s,k] F32
+ *   cov_params_default     MOJOLEARN_BLOCK_FAMILY+24 [r,k] F32
+ *   bse                    MOJOLEARN_BLOCK_FAMILY+25 [s,k] F32
  *   param_names            MOJOLEARN_BLOCK_FAMILY+23 [k] text
  *   llf                    MOJOLEARN_BLOCK_FAMILY+2 [s] F32
  *   aic                    MOJOLEARN_BLOCK_FAMILY+2 [s] F32

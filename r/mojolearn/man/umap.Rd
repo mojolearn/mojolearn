@@ -32,7 +32,7 @@ umap(n_neighbors = 15, n_components = 2, metric = "euclidean", metric_kwds = NUL
 \item{output_metric_kwds}{Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity (default NULL).}
 \item{n_epochs}{Optimization epochs of the fit; None runs 500 for at most 10,000 rows and 200 above, and 200 more with densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None (default NULL).}
 \item{learning_rate}{Initial learning rate of the layout (default 1.0).}
-\item{init}{Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row (default "spectral").}
+\item{init}{Start of the layout: 'spectral', 'multi_component', 'tswspectral', 'recursive', 'random', 'pca' or an array of shape (n_samples, n_components). 'tswspectral' is the start of 'spectral' found by LOBPCG from a truncated singular value decomposition of the graph; below 5 (n_components + 1) + 1 rows it takes a direct eigensolver. 'recursive' coarsens the graph by label propagation until at most 256 parts are left, lays out the coarsest graph from its spectral start with the settings of the fit, and then lays out each finer graph from the places of its parts; a graph too small to coarsen takes the spectral start. Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row (default "spectral").}
 \item{min_dist}{Minimum distance between embedded points (default 0.1).}
 \item{spread}{Scale of the embedded points (default 1.0).}
 \item{low_memory}{Accepted for umap-learn compatibility; the answer does not depend on it (default TRUE).}
@@ -69,13 +69,13 @@ umap(n_neighbors = 15, n_components = 2, metric = "euclidean", metric_kwds = NUL
 \item{negative_sample_scale}{Must be None (a setting of umap-learn's own layouts) (default NULL).}
 \item{exclude_graph_neighbors}{Must be False (a setting of umap-learn's own layouts) (default FALSE).}
 \item{negative_sample_scale_adaptation_samples}{Must be 128 (a setting of umap-learn's own layouts) (default 128).}
-\item{recursive_coarsening_ratio}{Must be 4 (a setting of umap-learn's recursive start) (default 4).}
+\item{recursive_coarsening_ratio}{How many times fewer rows each coarser graph of init='recursive' has, about: 2, 3 or 4. No other start reads it (default 4).}
 \item{nearest_neighbor_backend}{Must be 'auto': `neighbors` chooses the search (default "auto").}
-\item{coarse_layout_weights}{Must be 'transition' (a setting of umap-learn's recursive start) (default "transition").}
-\item{coarsen_on_layout_weights}{Must be True (a setting of umap-learn's recursive start) (default TRUE).}
+\item{coarse_layout_weights}{The weights a coarser graph of init='recursive' is laid out by. 'fuzzy_union' takes the sum of the weights between two parts; 'transition' the mean of that sum over each of the two parts' whole weight to the others. No other start reads it (default "transition").}
+\item{coarsen_on_layout_weights}{Whether the next coarser graph of init='recursive' is made from the weights the last one is laid out by; False makes it from the sums of 'fuzzy_union'. No other start reads it (default TRUE).}
 \item{init_rescale}{Cannot be changed: every component of a start is rescaled to run from 0 to 10 (default "isotropic").}
 \item{init_scale_factor}{Must be 1.0: every component of a start is rescaled to run from 0 to 10 (default 1.0).}
-\item{recursive_init_kwds}{Must be None (a setting of umap-learn's recursive start) (default NULL).}
+\item{recursive_init_kwds}{Must be None: `recursive_coarsening_ratio`, `coarse_layout_weights` and `coarsen_on_layout_weights` set the recursive start (default NULL).}
 \item{neighbors}{'exact' neighbor search, or 'ivf' (approximate, euclidean only) (default "exact").}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
