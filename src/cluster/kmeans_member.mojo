@@ -116,6 +116,15 @@ from core.host_parallel import host_widen_index_i64
 # core/arena_cache_run.mojo) on the fold image's store (core/kmeans_fold_transport.mojo).
 from cluster.kmeans_fold_transport import kmeans_fold_store_ref, KMEANS_FOLD_PREFIX
 from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
+# lane w1443: several KMeans members fitted by one request (`_fit_members`)
+from cluster.kmeans_members_types import KMEANS_MEMBER_FITTED, KMeansMembers
+from cluster.kmeans_native_api import KMEANS_CAP_MEMBERS
+from core.abi.abi_members import (
+    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call, member_members_of,
+    member_members_refuse,
+)
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from core.io.io_enter import MemberHandoffSaved
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -270,7 +279,38 @@ def _refuse(finite: Int, range_error: Int, fold: KMeansFoldStore) raises:
         admitted_finite_refuse(finite, _EST)
 
 
-def _fit(slot: _Slot, call: _Call) raises:
+struct _Kept(Movable):
+    """One member's fit, made ready by `_fit` and NOT run (lane w1443, `_fit_members`): the lone fit's own request, whose
+    addresses name the state's words and its group's views."""
+    var ready: Bool
+    var request: KMeansFitRequest
+
+    def __init__(out self):
+        self.ready = False
+        self.request = KMeansFitRequest(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, False, 0.0, 0.0, KMeansFoldStore())
+
+
+def _fit_done(slot: _Slot, cols: Int, result: KMeansFitResult):
+    """What `_fit` keeps of a fit's result words. One body for a lone fit and for a member of a request of several."""
+    slot[].features = cols
+    slot[].scalars = List[Float64](length=4, fill=0.0)
+    slot[].scalars[0] = result.inertia
+    # n_iter_: the kernel answers max_iter + 1 for a fit max_iter cut (cuVS' loop variable); the iterations run are max_iter
+    slot[].scalars[1] = Float64(min(result.iterations, slot[].iterations))
+    slot[].scalars[2] = result.sum_scale
+    slot[].scalars[3] = result.weight_scale
+    slot[].loop = List[Float64](length=2, fill=0.0)
+    slot[].loop[0] = Float64(result.loop.iterations)
+    slot[].loop[1] = result.loop.milliseconds()
+    slot[].fitted = True
+
+
+def _fit(slot: _Slot, call: _Call, gather: Int = 0) raises:
+    """`gather` (lane w1443): 0, a fit. Else the address of a `_Kept`: the fit is made ready by every statement below and
+    its request is KEPT there, not run (`_fit_members`). One compare a lone fit."""
+    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1443: one bit test a fit; 0 of every lone fit)
+        _fit_members(call)
+        return
     var fold = _fold(call)
     var output = call[].fit_output
     if output != 0 and output != MEMBER_OP_PREDICT and output != MEMBER_OP_TRANSFORM:
@@ -315,19 +355,14 @@ def _fit(slot: _Slot, call: _Call) raises:
         Int(slot[].labels.unsafe_ptr()), weights, distances, rows, cols, k, weight_count, slot[].iterations,
         slot[].seed, slot[].restarts, slot[].init, slot[].metric, True, slot[].tolerance,
         slot[].oversampling, fold, history, labels_there)
+    if gather != 0:
+        var kept = MutPointer[_Kept, MutUntrackedOrigin](unsafe_from_address=gather)
+        kept[].request = request.copy()
+        kept[].ready = True
+        return
     var result = KMeansNativeDriver(call[].route.entry.call).fit(request)
     _refuse(result.finite, result.range_error, fold)
-    slot[].features = cols
-    slot[].scalars = List[Float64](length=4, fill=0.0)
-    slot[].scalars[0] = result.inertia
-    # n_iter_: the kernel answers max_iter + 1 for a fit max_iter cut (cuVS' loop variable); the iterations run are max_iter
-    slot[].scalars[1] = Float64(min(result.iterations, slot[].iterations))
-    slot[].scalars[2] = result.sum_scale
-    slot[].scalars[3] = result.weight_scale
-    slot[].loop = List[Float64](length=2, fill=0.0)
-    slot[].loop[0] = Float64(result.loop.iterations)
-    slot[].loop[1] = result.loop.milliseconds()
-    slot[].fitted = True
+    _fit_done(slot, cols, result)
     if output == MEMBER_OP_PREDICT and labels_there == 0:
         # The kernel's labels are the state's (labels_ block); the caller's
         # buffer gets one copy of the int32 ids (a slot has them: `labels_there`).
@@ -572,7 +607,53 @@ def _gather_host(source: MemberMatrix, index: MemberMatrix, width: Int, mut dst:
             + " rows")
 
 
+struct _ScopedFold(Movable):
+    """What `_scope_open` put in the fold store for one call, and the caller's views, which `_scope_close` puts back."""
+    var x: MemberMatrix
+    var weights: MemberMatrix
+    var index: MemberMatrix
+    var index_id: Int  # -1: nothing was opened
+    var weights_id: Int
+    var weights_owned: Bool
+
+    def __init__(out self, call: _Call):
+        self.x = call[].x
+        self.weights = call[].weights
+        self.index = call[].row_index
+        self.index_id = -1
+        self.weights_id = -1
+        self.weights_owned = False
+
+
+def _scope_close(call: _Call, held: _ScopedFold) raises:
+    """The caller's views back, and the slots this call owns freed."""
+    call[].x = held.x
+    call[].row_index = held.index
+    call[].weights = held.weights
+    if held.index_id < 0:
+        return
+    var store = kmeans_fold_store_ref(call[].route.mode, call[].route.vendor)
+    arena_cache_free(store, held.index_id)
+    if held.weights_owned:
+        arena_cache_free(store, held.weights_id)
+
+
 def _scoped_indexed(slot: _Slot, call: _Call, operation: Int) raises:
+    """An operation over THE SCOPED FOLD (`_scope_open`), the caller's views restored whether it returns or raises."""
+    var held = _ScopedFold(call)
+    _scope_open(call, held)
+    try:
+        if operation == MEMBER_OP_FIT:
+            _fit(slot, call)
+        elif operation == MEMBER_OP_SCORE:
+            _score(slot, call)
+        else:
+            _query(slot, call, operation == MEMBER_OP_TRANSFORM)
+    finally:
+        _scope_close(call, held)
+
+
+def _scope_open(call: _Call, mut held: _ScopedFold) raises:
     """THE SCOPED FOLD (MEMBER_CAN_SCOPE, lane vdf-scope-cluster; weighted: lane vdf-scope-cluster2a): a FIT / PREDICT / TRANSFORM / SCORE
     over a pinned host X with a host row index, inside the caller's resident scope, on the fold image. The whole X
     is found in (or put once into) the scope's fold-store cache, so every fold and candidate of one search reads ONE
@@ -580,8 +661,9 @@ def _scoped_indexed(slot: _Slot, call: _Call, operation: Int) raises:
     numbers are put for this call only (rows x 8 bytes) and freed after it; the operation then runs the image's
     fold kernels (cluster/kmeans_fold.mojo) exactly as a device-home fold, which gather the same rows in the same
     order as `_gather_host`: same bytes as the host-index path and the CPU column (the kernels test finite words
-    and the index range over the gather, refused in the door's words). The caller's views are restored whether
-    the operation returns or raises."""
+    and the index range over the gather, refused in the door's words). `held`: what was put and the caller's views, for
+    `_scope_close` (lane w1443: the two halves of what was one function, so that the members of a fold share one
+    opening). A refusal leaves the call's views as they were."""
     var index = call[].row_index
     var x = call[].x
     var weights = call[].weights
@@ -628,42 +710,35 @@ def _scoped_indexed(slot: _Slot, call: _Call, operation: Int) raises:
         var device_weights = MemberMatrix(weights_id, x.rows, 1)
         device_weights.home = MEMBER_HOME_DEVICE
         call[].weights = device_weights
-    try:
-        if operation == MEMBER_OP_FIT:
-            _fit(slot, call)
-        elif operation == MEMBER_OP_SCORE:
-            _score(slot, call)
-        else:
-            _query(slot, call, operation == MEMBER_OP_TRANSFORM)
-    finally:
-        call[].x = x
-        call[].row_index = index
-        call[].weights = weights
-        arena_cache_free(store, index_id)
-        if weights_owned:
-            arena_cache_free(store, weights_id)
+    held.index_id = index_id
+    held.weights_id = weights_id
+    held.weights_owned = weights_owned
 
 
-def _host_indexed(slot: _Slot, call: _Call, operation: Int) raises:
-    """FIT / PREDICT / TRANSFORM / SCORE over a host-home X with a host row index:
-    the indexed rows of X (and of the weights) gathered once into this call's
-    own words, the plain host route run on them, the caller's views restored
-    (whether the operation returns or raises)."""
+def _index_check(call: _Call) raises:
+    """The refusals of a host row index and of the X it indexes."""
     var index = call[].row_index
     if index.home != MEMBER_HOME_HOST or index.data == 0 or index.cols != 1 or (
             index.dtype != MEMBER_I64 and index.dtype != MEMBER_I32):
         raise Error("TypeError: a KMeans member reads a host row index as one host int32 or int64 column")
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a KMeans member reads X as a dense host float32 view")
+
+
+@always_inline
+def _index_scoped(call: _Call) -> Bool:
+    """The indexed rows are taken on the device out of X resident in the caller's scope (`_scope_open`)."""
+    return (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0
+            and (call[].route.flags & KMEANS_CAP_FOLD) != 0)
+
+
+def _host_rows(call: _Call, mut x_rows: List[Float32], mut w_rows: List[Float32]) raises:
+    """The indexed rows of a host X, and of the weights, gathered into the caller's two lists; the call then reads them
+    whole. A refusal leaves the call's views as they were."""
+    var index = call[].row_index
     var x = call[].x
     var weights = call[].weights
-    if not x.dense_host(MEMBER_F32):
-        raise Error("TypeError: a KMeans member reads X as a dense host float32 view")
-    if (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0
-            and (call[].route.flags & KMEANS_CAP_FOLD) != 0):
-        _scoped_indexed(slot, call, operation)
-        return
-    var x_rows = List[Float32]()
     _gather_host(x, index, x.cols, x_rows)
-    var w_rows = List[Float32]()
     if weights.rows > 0:
         if not weights.dense_host(MEMBER_F32) or weights.cols != 1 or weights.rows != x.rows:
             raise Error("TypeError: a KMeans member reads sample_weight as a dense host float32 view of X's rows")
@@ -672,6 +747,23 @@ def _host_indexed(slot: _Slot, call: _Call, operation: Int) raises:
     if weights.rows > 0:
         call[].weights = MemberMatrix(Int(w_rows.unsafe_ptr()), index.rows, 1)
     call[].row_index = MemberMatrix()
+
+
+def _host_indexed(slot: _Slot, call: _Call, operation: Int) raises:
+    """FIT / PREDICT / TRANSFORM / SCORE over a host-home X with a host row index:
+    the indexed rows of X (and of the weights) gathered once into this call's
+    own words, the plain host route run on them, the caller's views restored
+    (whether the operation returns or raises)."""
+    _index_check(call)
+    if _index_scoped(call):
+        _scoped_indexed(slot, call, operation)
+        return
+    var x = call[].x
+    var weights = call[].weights
+    var index = call[].row_index
+    var x_rows = List[Float32]()
+    var w_rows = List[Float32]()
+    _host_rows(call, x_rows, w_rows)
     try:
         if operation == MEMBER_OP_FIT:
             _fit(slot, call)
@@ -688,10 +780,209 @@ def _host_indexed(slot: _Slot, call: _Call, operation: Int) raises:
     _ = w_rows^
 
 
+# ---------------------------------------------------------------- several members in one request (lane w1443)
+#: How a member's call names its rows (`_members_shape`), by the entry's three forms (`_kmeans_member`): X in a hand-off
+#: slot; the whole host X and a host row index; host rows as they are
+comptime _KM_HANDED = 0
+comptime _KM_INDEXED = 1
+comptime _KM_WHOLE = 2
+
+
+def _members_shape(call: _Call) -> Int:
+    """Whether `_fit_members` fits this member, and by which form (_KM_*): a KMeans fit with no fit output and no stored
+    history, over host rows, a host row index or a slot. -1: anything else (its lone fit's). No word of the call or the
+    state is changed."""
+    try:
+        if call[].fit_output != 0 or call[].column_index.rows > 0 or history_asked(call, _FIT_OPTION_HISTORY):
+            return -1
+    except:
+        return -1
+    if call[].x.home == MEMBER_HOME_HANDOFF:
+        return _KM_HANDED if call[].row_index.rows == 0 else -1
+    if call[].x.home == MEMBER_HOME_DEVICE or not call[].x.dense_host(MEMBER_F32):
+        return -1
+    return _KM_INDEXED if call[].row_index.rows > 0 else _KM_WHOLE
+
+
+@always_inline
+def _view_same(a: MemberMatrix, b: MemberMatrix) -> Bool:
+    """Two views name the same words in the same layout."""
+    return (a.data == b.data and a.rows == b.rows and a.cols == b.cols and a.stride == b.stride and a.offset == b.offset
+        and a.dtype == b.dtype and a.home == b.home)
+
+
+def _members_alike(a: _Call, b: _Call) -> Bool:
+    """Two members' calls name the same rows and sample weights by the same words, and their rows are taken alike (one
+    fold's candidates). Two dozen compares."""
+    return (_view_same(a[].x, b[].x) and _view_same(a[].row_index, b[].row_index) and _view_same(a[].weights, b[].weights)
+        and a[].scope == b[].scope and a[].flags == b[].flags and _index_scoped(a) == _index_scoped(b))
+
+
+@no_inline
+def _kmeans_members_request(entry: KMeansNativeDriver, mut km: KMeansMembers) raises -> Int:
+    """KMEANS_FIT_MEMBERS of the route's entry. Out of line, so that `km` is real memory across the entry's call: the
+    entry writes its statuses, results, `waits` and `queued` through the address."""
+    return entry.fit_members(Int(MutPointer(to=km)))
+
+
+def _fit_members(carrier: _Call) raises:
+    """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the fits of several KMeans members by ONE request of the KMeans
+    entry (KMEANS_FIT_MEMBERS, cluster/kmeans_members.mojo: a fold's rows, scales and norms made once; the members'
+    Lloyd loops in rounds, each stopping on its own test), each member's words its lone fit's.
+
+    WHICH MEMBERS: `_members_shape`. Every other is left MEMBERS_ALONE, untouched, for its lone fit.
+    THE FOLD GROUPS: `_members_alike`. A group's rows are made ready ONCE on its first member's call by the statements
+    the entry runs for its form (a hand-off X entered; `_scope_open`; `_host_rows`), and every member is then made ready
+    by `_fit` ITSELF over those views (`gather`: every statement of a lone fit up to its request, which is kept and not
+    run). So a member's request is the lone fit's own.
+    WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit` leaves it (`_fit_done`); ALONE, where making it or its group's
+    rows ready refused, or where the entry did not serve the request or said so of the member (each lone fit refuses in
+    its own words, or fits with the device to itself); FAILED where a fold's slots were not freed.
+    THE ROOM: the entry's queues hold the rows on the device (core/device_room.mojo); here a group holds its index, or
+    host rows.
+    Never refuses the whole request. Cost: one request; per group one opening; per member the lone fit's own
+    preparation and three store lookups."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var leads = List[Int]()  # per group: its first member
+    for i in range(count):  # driver-loop: over the members (which the request fits, and whose rows they share)
+        var call = member_members_call(request, i)
+        var shape = _members_shape(call)
+        if shape < 0:
+            continue
+        shapes[i] = shape
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+            if _members_alike(member_members_call(request, leads[k]), call):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            group = len(leads) - 1
+        group_of[i] = group
+    var groups = len(leads)
+    if groups == 0:
+        return
+    var opened = List[_ScopedFold](capacity=groups)  # per group: its first member's views, and the slots it opened
+    var saved = List[MemberHandoffSaved](capacity=groups)
+    var entered = List[Bool](length=groups, fill=False)
+    var ready = List[Bool](length=groups, fill=False)
+    var taken_x = List[List[Float32]](capacity=groups)
+    var taken_w = List[List[Float32]](capacity=groups)
+    var kept = List[_Kept](capacity=count)
+    var order = List[Int](capacity=count)  # the request's members, by their numbers in the caller's
+    var km = KMeansMembers()
+    for g in range(groups):  # driver-loop: over the fold groups (their rows, once each; then their members)
+        var first = leads[g]
+        var lead = member_members_call(request, first)
+        var held = _ScopedFold(lead)
+        var keep = MemberHandoffSaved(lead[].x, lead[].flags)
+        var x_rows = List[Float32]()
+        var w_rows = List[Float32]()
+        try:
+            if shapes[first] == _KM_HANDED:
+                keep = member_handoff_enter(lead, _EST, True)
+                entered[g] = True
+            elif shapes[first] == _KM_INDEXED:
+                _index_check(lead)
+                if _index_scoped(lead):
+                    _scope_open(lead, held)
+                else:
+                    _host_rows(lead, x_rows, w_rows)
+            ready[g] = True
+        except:
+            pass  # (MEMBERS_ALONE: the group's members' lone fits say what is refused, or fit with the device to themselves)
+        # the group's views, as its first member's call holds them to the request's end; each member is made ready over
+        # them
+        var gx = lead[].x
+        var gw = lead[].weights
+        var gindex = lead[].row_index
+        var gflags = lead[].flags
+        var begun = False
+        if ready[g]:
+            for i in range(first, count):  # driver-loop: over the members (this group's, in the caller's order)
+                if group_of[i] != g:
+                    continue
+                var call = member_members_call(request, i)
+                var cx = call[].x
+                var cw = call[].weights
+                var cindex = call[].row_index
+                var cflags = call[].flags
+                call[].x = gx
+                call[].weights = gw
+                call[].row_index = gindex
+                call[].flags = gflags
+                kept.append(_Kept())
+                var j = len(kept) - 1
+                try:
+                    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+                    _fit(slot, call, Int(Pointer(to=kept[j])))
+                except:
+                    kept[j].ready = False  # (MEMBERS_ALONE: its lone fit raises its own words)
+                if i != first:
+                    call[].x = cx
+                    call[].weights = cw
+                    call[].row_index = cindex
+                    call[].flags = cflags
+                if not kept[j].ready:
+                    continue  # (its place in `kept` stays, unread)
+                if not begun:
+                    km.fold()
+                    begun = True
+                km.member(kept[j].request.copy())
+                order.append(i)
+        opened.append(held^)
+        saved.append(keep)
+        taken_x.append(x_rows^)
+        taken_w.append(w_rows^)
+    # ONE request of the entry: every group and member in its rounds
+    var served = 1
+    if len(order) > 0:
+        try:
+            served = _kmeans_members_request(KMeansNativeDriver(carrier[].route.entry.call), km)
+        except:
+            served = 1  # (each member's lone fit says what the entry refused)
+    for r in range(len(order)):  # driver-loop: over the request's members (their fitted states)
+        if served != 0 or km.status[r] != KMEANS_MEMBER_FITTED:
+            continue  # MEMBERS_ALONE: its lone fit
+        var i = order[r]
+        try:
+            var slot = _Slot(unsafe_from_address=_STORE.lookup(member_members_call(request, i)[].state))
+            _fit_done(slot, km.requests[r].features, km.results[r])
+            member_members_answer(request, i, MEMBERS_FITTED)
+        except error:
+            member_members_refuse(request, i, String(error))
+    # the groups' rows given back (after the request's waits: its rounds read them)
+    for g in range(groups):  # driver-loop: over the fold groups (their slots freed, their calls put back)
+        var lead = member_members_call(request, leads[g])
+        if entered[g]:
+            saved[g].restore(lead)
+            continue
+        try:
+            _scope_close(lead, opened[g])
+        except error:
+            for i in range(count):  # driver-loop: over the members (that group's, with its lone fit's words)
+                if group_of[i] == g:
+                    member_members_refuse(request, i, String(error))
+    request[].waits += km.waits
+    request[].queued = max(request[].queued, km.queued)
+    # read through their addresses by the request above
+    _ = len(kept)
+    _ = len(taken_x)
+    _ = len(taken_w)
+    _ = len(km.status)
+
+
 def _kmeans_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         call[].reads = MEMBER_READS_FIT_LABELS
+        if call[].state != 0 and (call[].route.flags & KMEANS_CAP_MEMBERS) != 0:
+            # (lane w1443) KIND-EXACT, of a live state on a route whose image serves it (an identical NVIDIA or AMD one):
+            # several members in one request (`_fit_members`)
+            call[].reads |= MEMBER_READS_MEMBERS
         # MEMBER_GIL_FREE (THE GIL RULE; lane lock-device, 2026-12-09, trace in
         # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state KMeans
         # reaches is this store (its lock word), the resident centers registry (cluster/resident_centers.mojo, lock

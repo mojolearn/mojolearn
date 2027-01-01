@@ -74,6 +74,15 @@ operation (the provider's kernels are parallel inside); the host tests of
 X are row tasks across the cores (core/host_finite_scan.mojo).
 """
 from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_SQUARE
+# lane w1431: several KernelRidge members fitted by one request (`_fit_members`)
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from core.abi.abi_members import (
+    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, MembersAt, member_members_answer, member_members_call, member_members_of,
+    member_members_refuse,
+)
+from core.device_route import DeviceRoute
+from core.io.io_core import member_is_handoff
+from core.member_fold_x import member_fold_x_close
 from std.memory import unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from core.admitted_cast_elements import admitted_cast_elements
@@ -329,7 +338,64 @@ def _weights(call: _Call, rows: Int, mut held: List[Float64], tested: Bool = Fal
     return Int(held.unsafe_ptr())
 
 
-def _fit(slot: _Slot, call: _Call) raises:
+struct _Kept(Movable):
+    """One member's fit, made ready by `_fit` and NOT run (lane w1431, `_fit_members`): the words of the lone fit's
+    own provider request, and the weights it widened, kept until its fold group's one request returned."""
+    var ready: Bool
+    var x: Int
+    var y: Int
+    var weights: Int
+    var held: List[Float64]
+    var n: Int
+    var d: Int
+    var t: Int
+    var alpha: Float64
+    var fold_x: Bool
+
+    def __init__(out self):
+        self.ready = False
+        self.x = 0
+        self.y = 0
+        self.weights = 0
+        self.held = List[Float64]()
+        self.n = 0
+        self.d = 0
+        self.t = 0
+        self.alpha = 0.0
+        self.fold_x = False
+
+
+def _fit_done(slot: _Slot, call: _Call, x: Int, n: Int, d: Int, t: Int, info: Int, fold_x: Bool,
+              var dual: List[Float32]) raises:
+    """What `_fit` does once the provider wrote `dual` (n x t): the state's own resident fit of an X that lies in a
+    slot, the fitted shape, the notice of a least-squares fit, the fitted state. One body for a lone fit and for a
+    member of a request of several (`_fit_members`)."""
+    var route = call[].route
+    if fold_x:
+        # THE ROWS STAY ON THE DEVICE (lane w1090f): X_fit_ is copied from the slot into the state's own resident fit
+        # beside dual_coef_, the copy the first predict would have uploaded, and comes home when it is asked for
+        # (`_rows_home`). The slot is its owner's again when the fit returns
+        var upload = km_krr_prepare_call(x, Int(dual.unsafe_ptr()), n, d, t)
+        slot[].handle_entry = route.entry
+        slot[].handle = _run(route.entry.call, upload)
+    slot[].rows = n
+    slot[].cols = d
+    slot[].targets = t
+    slot[].info = info
+    slot[].x_fit = 0 if fold_x else x
+    slot[].dual = dual^
+    slot[].fitted = True
+    if info != 0:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_SINGULAR)
+
+
+def _fit(slot: _Slot, call: _Call, gather: Int = 0) raises:
+    """`gather` (lane w1431): 0, a fit. Else the address of a `_Kept`: the fit is made ready by every statement below
+    up to its provider request, whose words are KEPT there and not run (`_fit_members` runs its fold group's in one
+    request, and then `_fit_done`). One compare a lone fit."""
+    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1431: one bit test a fit; 0 of every lone fit)
+        _fit_members(call)
+        return
     _whole(call)
     if call[].fit_output != 0:
         member_unsupported(_WHERE, call[].fit_output)
@@ -365,6 +431,24 @@ def _fit(slot: _Slot, call: _Call) raises:
     _drop_handle(slot)
     slot[].clear()
     slot[].gamma = gamma
+    if gather != 0:
+        # (lane w1431) a member of a request of several: its request's words are its fold group's now. One penalty a
+        # target is the form the group's request itself takes: such a member is its lone fit's
+        if each:
+            raise Error("RuntimeError: mojolearn: a KernelRidge fit with an alpha array is not made ready for a request "
+                        + "of several")
+        var kept = MutPointer[_Kept, MutUntrackedOrigin](unsafe_from_address=gather)
+        kept[].x = call[].x.data
+        kept[].y = call[].y.data
+        kept[].weights = sample_weights
+        kept[].held = held^
+        kept[].n = n
+        kept[].d = d
+        kept[].t = t
+        kept[].alpha = slot[].params[5]
+        kept[].fold_x = fold_x
+        kept[].ready = True
+        return
     var dual = List[Float32](length=max(1, n * t), fill=Float32(0))
     var scalars = List[Float64](length=1, fill=0.0)
     var route = call[].route
@@ -377,24 +461,9 @@ def _fit(slot: _Slot, call: _Call) raises:
         # beside them (`_krr_solve_each` reads the fit's own device copies)
         call_km.address(Int(slot[].alphas.unsafe_ptr()))
     var info = _run(route.entry.call, call_km)
-    if fold_x:
-        # THE ROWS STAY ON THE DEVICE (lane w1090f): X_fit_ is copied from the slot into the state's own resident fit
-        # beside dual_coef_, the copy the first predict would have uploaded, and comes home when it is asked for
-        # (`_rows_home`). The slot is its owner's again when the fit returns
-        var upload = km_krr_prepare_call(call[].x.data, Int(dual.unsafe_ptr()), n, d, t)
-        slot[].handle_entry = route.entry
-        slot[].handle = _run(route.entry.call, upload)
-    slot[].rows = n
-    slot[].cols = d
-    slot[].targets = t
-    slot[].info = info
-    if info != 0:
-        member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_SINGULAR)
-    slot[].x_fit = 0 if fold_x else call[].x.data
-    slot[].dual = dual^
-    slot[].fitted = True
     _ = scalars^
     _ = held^
+    _fit_done(slot, call, call[].x.data, n, d, t, info, fold_x, dual^)
 
 
 def _rows_home(slot: _Slot) raises:
@@ -586,10 +655,262 @@ def _import(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+# ---------------------------------------------------------------- several members in one request (lane w1431)
+#: How a member's call names its rows (`_members_shape`): X in a hand-off slot (`MemberHanded`); the whole host X
+#: and a row index (`_fold_op`); host rows as they are
+comptime _KRR_HANDED = 0
+comptime _KRR_INDEXED = 1
+comptime _KRR_WHOLE = 2
+
+
+def _members_shape(call: _Call) -> Int:
+    """Whether `_fit_members` fits this member, and by which form (_KRR_*): a KernelRidge with one alpha (an alpha
+    array is the form the request itself takes) and no fit output, on a GPU route with the pointer fit. -1: anything
+    else (its lone fit's). No word of the call or the state is changed. One store lookup."""
+    var address = 0
+    try:
+        address = _STORE.lookup(call[].state)
+    except:
+        return -1
+    var slot = _Slot(unsafe_from_address=address)
+    if len(slot[].alphas) > 0 or call[].fit_output != 0 or call[].column_index.rows > 0 or not _route_fold(call):
+        return -1
+    # (lane w1443) a negative alpha or a NaN is refused by the lone fit's run (kernel_methods/estimator.mojo
+    # `_krr_validate_alpha`), and the form of one penalty a target takes its penalties as admitted: it would be fitted
+    if not (slot[].params[5] >= 0.0):
+        return -1
+    if member_is_handoff(call[].x):
+        return _KRR_HANDED if call[].row_index.rows == 0 else -1
+    if call[].x.home == MEMBER_HOME_DEVICE:
+        return -1
+    if call[].row_index.rows > 0:
+        return _KRR_INDEXED if Int(slot[].params[0]) != KM_KERNEL_PRECOMPUTED else -1
+    return _KRR_WHOLE
+
+
+@always_inline
+def _view_same(a: MemberMatrix, b: MemberMatrix) -> Bool:
+    """Two views name the same words in the same layout."""
+    return (a.data == b.data and a.rows == b.rows and a.cols == b.cols and a.stride == b.stride and a.offset == b.offset
+        and a.dtype == b.dtype and a.home == b.home)
+
+
+def _members_alike(a: _Call, b: _Call) -> Bool:
+    """Two members' calls name the same rows, targets and sample weights by the same words, with the same flags, and
+    their states the same kernel (its code, degree, gamma and coef0): the kernel matrix of those rows is one matrix for
+    both, and only alpha is each member's own. Two dozen compares and a store lookup each."""
+    if not (_view_same(a[].x, b[].x) and _view_same(a[].row_index, b[].row_index) and _view_same(a[].y, b[].y)
+            and _view_same(a[].weights, b[].weights) and a[].scope == b[].scope and a[].flags == b[].flags):
+        return False
+    var pa = _Slot(unsafe_from_address=_STORE.lookup(a[].state))
+    var pb = _Slot(unsafe_from_address=_STORE.lookup(b[].state))
+    for i in range(5):  # small-loop(the kernel's words: code, degree, gamma kind, gamma, coef0)
+        if pa[].params[i] != pb[].params[i]:
+            return False
+    return True
+
+
+def _fit_members(carrier: _Call) raises:
+    """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the fits of several KernelRidge members that share their rows
+    and their kernel by ONE provider request a fold group: the kernel matrix is formed ONCE, each different alpha is
+    one factorization of it and a right-hand side is solved in its own thread (the provider's own form for one penalty
+    a target, kernel_methods/estimator.mojo `_krr_solve_each`; the request's seventh word says how many members'
+    targets stand side by side, and the duals come down member by member). Each member's words are its lone fit's.
+
+    WHICH MEMBERS: `_members_shape`. Every other is left MEMBERS_ALONE, untouched, for its lone fit.
+    THE FOLD GROUPS: `_members_alike`. A group's rows are made ready ONCE on its first member's call by the statements
+    the entry runs for its form (`MemberHanded`; `_fold_op`: the row index's rows taken on the device, the targets and
+    weights through the index on the host), and every member is then made ready by `_fit` ITSELF over those views
+    (`gather`: every statement of a lone fit up to its provider request, whose words are kept and not run). X, y and
+    the weights are tested by the group's first ready member, once.
+    WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit` leaves it (`_fit_done`); ALONE, where making it or its
+    group's rows ready refused, or where the group's request did (a matrix that does not factor is answered by each
+    lone fit's least squares and its notice; a group of one ready member is that member's lone fit); FAILED where a
+    fold's slot was not freed.
+    THE ROOM: a group after another, each group's rows given back before the next group's are taken: one fold's rows
+    on the device at a time, its kernel matrix and the copy each factorization overwrites (a lone fit holds the matrix
+    alone). Nothing of a group can be cut smaller, so no question is asked of the device's room: where it does not hold
+    the copy, the request is refused once its launches have ended, and each member is its lone fit's.
+    Never refuses the whole request. Cost: one provider request a fold group where a lone fit makes one a member."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var leads = List[Int]()  # per group: its first member
+    for i in range(count):  # driver-loop: over the members (which the request fits, and whose rows they share)
+        var call = member_members_call(request, i)
+        var shape = _members_shape(call)
+        if shape < 0:
+            continue
+        shapes[i] = shape
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+            if _members_alike(member_members_call(request, leads[k]), call):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            group = len(leads) - 1
+        group_of[i] = group
+    for g in range(len(leads)):  # driver-loop: over the fold groups (each its own request)
+        try:
+            _members_group(request, carrier[].route, leads[g], g, group_of, shapes[leads[g]])
+        except:
+            pass  # (a hand-off X that could not be entered: the group's members stay MEMBERS_ALONE)
+
+
+def _members_group(request: MembersAt, route: DeviceRoute, first: Int, group: Int, group_of: List[Int],
+                   shape: Int) raises:
+    """One fold group of `_fit_members`: its rows made ready on its first member's call, its members made ready by
+    `_fit`, ONE provider request, their answers, its rows given back."""
+    var count = request[].count
+    var lead = member_members_call(request, first)
+    var fold = MemberFoldX()
+    var host_y = List[UInt64]()
+    var host_w = List[UInt64]()
+    var x0 = lead[].x
+    var y0 = lead[].y
+    var w0 = lead[].weights
+    var index0 = lead[].row_index
+    var handed = MemberHanded(lead, MEMBER_OP_FIT, _WHERE, fits=True)  # (a hand-off X entered; nothing of a host X)
+    var ready = False
+    var takes = 0
+    try:
+        if shape == _KRR_INDEXED:
+            # `_fold_op`'s statements: the fold's rows on the device, the targets and the weights through the index
+            member_fold_x_open(lead, fold, _WHERE)
+            takes += 1
+            lead[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+            if not y0.dense_host(MEMBER_F32) or y0.rows != x0.rows:
+                raise Error("mojolearn KernelRidge: y has " + String(y0.rows) + " rows, X has " + String(x0.rows))
+            lead[].y = member_fold_take_into(y0, fold, host_y)
+            if w0.rows > 0:
+                if w0.rows != x0.rows or w0.cols != 1 or not w0.dense_host(w0.dtype):
+                    raise Error("ValueError: sample_weight and X have different numbers of rows")
+                lead[].weights = member_fold_take_into(w0, fold, host_w)
+            lead[].row_index = MemberMatrix()
+        ready = True
+    except:
+        pass  # (MEMBERS_ALONE: the group's members' lone fits say what is refused, or fit with the device to themselves)
+    # the group's views, as its first member's call holds them now; each member is made ready over them
+    var gx = lead[].x
+    var gy = lead[].y
+    var gw = lead[].weights
+    var gflags = lead[].flags
+    var kept = List[_Kept](capacity=count)
+    var order = List[Int](capacity=count)  # the request's members, by their numbers in the caller's
+    var order_at = List[Int](capacity=count)  # and by their places in `kept`
+    if ready:
+        for i in range(first, count):  # driver-loop: over the members (this group's, in the caller's order)
+            if group_of[i] != group:
+                continue
+            var call = member_members_call(request, i)
+            var cx = call[].x
+            var cy = call[].y
+            var cw = call[].weights
+            var cindex = call[].row_index
+            var cflags = call[].flags
+            call[].x = gx
+            call[].y = gy
+            call[].weights = gw
+            call[].row_index = MemberMatrix()
+            # (the host tests of X, y and the weights are the group's first ready member's, once: the same words)
+            call[].flags = gflags if len(order) == 0 else gflags | MEMBER_X_TESTED
+            kept.append(_Kept())
+            var j = len(kept) - 1
+            try:
+                var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+                _fit(slot, call, Int(Pointer(to=kept[j])))
+            except:
+                kept[j].ready = False  # (MEMBERS_ALONE: its lone fit raises its own words)
+            if i != first:
+                call[].x = cx
+                call[].y = cy
+                call[].weights = cw
+                call[].row_index = cindex
+            call[].flags = cflags if i != first else gflags
+            if kept[j].ready:
+                order.append(i)
+                order_at.append(j)
+    # ONE provider request: the members' targets side by side, each column with its member's alpha
+    var members = len(order)
+    var fitted = False
+    var n = 0
+    var d = 0
+    var t = 0
+    var duals = List[Float32]()
+    var alphas = List[Float64]()
+    if members > 1:
+        var source = order_at[0]
+        n = kept[source].n
+        d = kept[source].d
+        t = kept[source].t
+        duals = List[Float32](length=max(1, n * t * members), fill=Float32(0))
+        alphas = List[Float64](capacity=members * t)
+        for r in range(members):  # driver-loop: over the request's members (their penalties, one a target)
+            for c in range(t):  # small-loop(a member's targets)
+                alphas.append(kept[order_at[r]].alpha)
+        var scalars = List[Float64](length=1, fill=0.0)
+        try:
+            var slot = _Slot(unsafe_from_address=_STORE.lookup(member_members_call(request, order[0])[].state))
+            var call_km = km_krr_fit_call(km_pointer_operation(True, False, route.flags), kept[source].x,
+                kept[source].y, Int(duals.unsafe_ptr()), Int(scalars.unsafe_ptr()), n, d, members * t, _kernel(slot),
+                kept[source].alpha)
+            call_km.address(kept[source].weights)  # (a host address, a slot's word, or 0: none)
+            call_km.address(Int(alphas.unsafe_ptr()))
+            call_km.address(members)  # (a count, the request's seventh word: the members' targets side by side)
+            fitted = _run(route.entry.call, call_km) == 0
+        except:
+            fitted = False  # (each member's lone fit says what the provider refused, or fits by least squares)
+        _ = len(scalars)
+    # the members' states
+    if fitted:
+        for r in range(members):  # driver-loop: over the request's members (their fitted states)
+            var i = order[r]
+            try:
+                var call = member_members_call(request, i)
+                var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+                var dual = List[Float32](unsafe_uninit_length=max(1, n * t))
+                unsafe_memcpy(dest=dual.unsafe_ptr(), src=duals.unsafe_ptr().unsafe_offset(r * n * t), count=n * t)
+                # (the group's views are still the first member's call's: the resident fit of an X in a slot is made
+                # while the slot lies there)
+                _fit_done(slot, call, kept[order_at[0]].x, n, d, t, 0, kept[order_at[0]].fold_x, dual^)
+                member_members_answer(request, i, MEMBERS_FITTED)
+            except error:
+                member_members_refuse(request, i, String(error))
+    # the group's rows given back (after the request and the members' resident fits: they read them)
+    lead[].x = x0
+    lead[].y = y0
+    lead[].weights = w0
+    lead[].row_index = index0
+    handed.close(lead)
+    try:
+        member_fold_x_close(fold)
+    except error:
+        if ready:
+            for i in range(count):  # driver-loop: over the members (this group's, with its lone fit's words)
+                if group_of[i] == group:
+                    member_members_refuse(request, i, "RuntimeError: a KernelRidge member's fold slot was not freed: "
+                                          + String(error))
+    request[].waits += takes + (1 if fitted else 0)
+    request[].queued = max(request[].queued, members if fitted else 0)
+    # read through their addresses by the request above
+    _ = len(kept)
+    _ = len(host_y)
+    _ = len(host_w)
+    _ = len(alphas)
+    _ = len(duals)
+
+
 def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_SQUARE
+        if call[].state != 0 and _route_fold(call):
+            # (lane w1431) KIND-EXACT, of a live state on a GPU route with the pointer fit: several members in one
+            # request (`_fit_members`), so a caller makes no state and gathers no row for a request it would be
+            # refused. Said on a line of its own: the line above is the family's for every state
+            call[].reads |= MEMBER_READS_MEMBERS
         # TEST_ROWS: `_tested` X and y at fit, X at predict, `_weights` the
         # sample weights; one parallel pass each.
         # MEMBER_BORROWS_FIT: the fitted state reads the caller's fit X as

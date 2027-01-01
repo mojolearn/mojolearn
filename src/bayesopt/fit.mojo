@@ -4,7 +4,7 @@
 the lengthscales, of the scale (without the priors) and of the noise (where it is not given) are sought from BO_STARTS fixed starts an output, all
 in one launch (bayesopt/search.mojo); the best end of each output is evaluated once more and written as the model (bayesopt/words.mojo A MODEL).
 
-An evaluation is n launches of the factor, a column each, and seven more; its work n^3 / 3 for the factor and 2 n^3 / 3 for the inverse and the
+An evaluation is n launches of the factor, a column each, and seven more; its work n^3 / 6 for the factor and 2 n^3 / 3 for the inverse and the
 gradient, a row a unit. State: none."""
 from core.d64_words import D64_ZERO, dexp, dfrom_f32, dfrom_int, dlog, dv, dw
 from optimize.quad_words import QuadArgs
@@ -120,8 +120,8 @@ struct BoLikelihood(BoAnswers, Movable):
         var units = self.problems * n
         var none = QuadArgs()
         c.run[BC_GRAM](units, 0, 0, 20 * n * (self.d + 8), none)
-        for j in range(n):  # driver-loop: over the factor's columns
-            c.run[BC_FACTOR](self.problems * (n - j), 0, 0, 2 * j + 4, QuadArgs(j, k_at, l_at, n, 0, 1))
+        for j in range(max(n - 1, 1)):  # driver-loop: over the factor's columns (the last is one root, made with the one before it)
+            c.run[BC_FACTOR](self.problems * (n - j), 0, 0, j + 4, QuadArgs(j, k_at, l_at, n, 0, 1))
         c.run[BC_INVERSE](units, 0, 0, n * n // 3 + 4, none)
         c.run[BC_WHITE](units, 0, 0, n + 4, none)
         c.run[BC_FOLD](self.problems, 0, 0, 24 * n, none)

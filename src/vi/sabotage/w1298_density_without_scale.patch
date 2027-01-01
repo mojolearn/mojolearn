@@ -1,11 +1,10 @@
 diff --git a/vi/cells.mojo b/vi/cells.mojo
 --- a/vi/cells.mojo
 +++ b/vi/cells.mojo
-@@ -276,6 +276,6 @@
- def _normal_part(e: Float32, scale: Float32) -> Float32:
-     """log N of a number drawn as loc + scale e."""
--    return _less(add(add(mul(_HALF, mul(e, e)), lg(scale)), RS_HALF_LOG_2PI))
+@@ -303,5 +303,5 @@
+     """log N of number i, drawn as loc + scale e."""
+     var log_scale = _at(spec, w, VO_LOGS)[unsafe_offset=i] if vs(spec, VO_LOGS) != 0 else lg(_scale_of(i, spec, w))
+-    return _less(add(add(mul(_HALF, mul(e, e)), log_scale), RS_HALF_LOG_2PI))
 +    return _less(add(mul(_HALF, mul(e, e)), RS_HALF_LOG_2PI))  # SABOTAGE (w1298-density-without-scale)
- 
- 
- @always_inline
+
+

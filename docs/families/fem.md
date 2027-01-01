@@ -33,7 +33,7 @@ Nothing below is written a second time in `src/fem`.
 | a linear operator, its products, every Krylov solver, the eigensolvers | `sparse.linalg` (`src/operators/`, `src/spectral/`) |
 | a preconditioner | `sparse.linalg`'s algebraic multigrid (`src/multigrid/`) |
 | the gradient through a linear solve | the solvers' own rules (`src/spectral/rules_operator.mojo`, `src/multigrid/rules_multigrid.mojo`) |
-| time stepping | `integrate.solve_ivp` and the shared stepper |
+| time stepping | `integrate.solve_ivp(linear=, mass=)`, which takes the assembled sparse matrices as they are ([stiff.md](stiff.md)) |
 
 ## Cells, elements, rules
 

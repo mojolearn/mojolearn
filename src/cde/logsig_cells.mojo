@@ -18,6 +18,7 @@ THE INTS (p): PS_*, then PS_SEG ints a segment (its two points' knots), then the
 the words' places in a tensor. The floats (b): how far each point is past its knot, as a part of the way to the next: two a segment.
 
 One thread an item; the caller's words only; float32 by the pinned operations; no allocation, no state."""
+from std.sys import is_defined
 from cde.column import CdeCell
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
 
@@ -31,6 +32,10 @@ comptime PS_TENSOR = 6    # a tensor's numbers
 comptime PS_LONGEST = 7   # the most segments a window has
 comptime PS_LEN = 8
 comptime PS_SEG = 2
+#: OWED A/B (lane w1442; w1357 11): -D MOJOLEARN_CDE_FAST_FUSED_LOGSIG, default off. A signature is carried over a piece by Horner's rule in
+#: the piece's increment (`_piece_on`): about c^depth products where the exponential and then the product take depth c^depth. The backward of a
+#: product stands as it is. BITS CHANGE, on every column alike; nothing was run
+comptime LOGSIG_FUSED = is_defined["MOJOLEARN_CDE_FAST_FUSED_LOGSIG"]()
 
 
 @always_inline
@@ -132,11 +137,39 @@ def _point(a: FPtr, b: FPtr, p: IPtr, series: Int, segment: Int, side: Int, j: I
     return pk_fma(pk_s(a[unsafe_offset=(series * l + knot + 1) * c + j], low), part, low)
 
 
+@always_inline
+def _increment(a: FPtr, b: FPtr, p: IPtr, series: Int, segment: Int, dst: FPtr):
+    for j in range(Int(p[unsafe_offset=PS_C])):
+        dst[unsafe_offset=j] = pk_s(_point(a, b, p, series, segment, 1, j), _point(a, b, p, series, segment, 0, j))
+
+
+def _piece_on(c: Int, depth: Int, s: FPtr, v: FPtr, t: FPtr):
+    """LOGSIG_FUSED. s = s exp(v) in its place, v a piece's increment: the words of n letters, the longest first, by Horner's rule in the
+    increment, (.. (s_0 v / n + s_1) v / (n - 1) + .. + s_(n-1)) v + s_n. t: a tensor's room."""
+    for back in range(depth):  # small-loop(the words' lengths, the longest first)
+        var n = depth - back
+        t[unsafe_offset=0] = s[unsafe_offset=0]
+        var at = 1  # where s's words of i + 1 letters begin
+        var count = 1
+        for i in range(n):  # small-loop(the letters taken so far)
+            var part = Float32(Int32(n - i))
+            for up in range(count):  # (the last word first: its c longer ones stand where no shorter one is still read)
+                var w = count - 1 - up
+                var own = pk_q(t[unsafe_offset=w], part)
+                if i == n - 1:
+                    for j in range(c):
+                        s[unsafe_offset=at + w * c + j] = pk_fma(own, v[unsafe_offset=j], s[unsafe_offset=at + w * c + j])
+                else:
+                    for j in range(c):
+                        t[unsafe_offset=w * c + j] = pk_fma(own, v[unsafe_offset=j], s[unsafe_offset=at + w * c + j])
+            count *= c
+            at += count
+
+
 def _exponential(a: FPtr, b: FPtr, p: IPtr, series: Int, segment: Int, dst: FPtr):
     var c = Int(p[unsafe_offset=PS_C])
     dst[unsafe_offset=0] = Float32(1)
-    for j in range(c):
-        dst[unsafe_offset=1 + j] = pk_s(_point(a, b, p, series, segment, 1, j), _point(a, b, p, series, segment, 0, j))
+    _increment(a, b, p, series, segment, dst.unsafe_offset(1))
     var before = 1
     var count = c
     for n in range(2, Int(p[unsafe_offset=PS_DEPTH]) + 1):  # small-loop(the words' lengths)
@@ -194,9 +227,13 @@ struct WindowLogs(CdeCell):
         _exponential(a, b, p, series, first, own)
         var now = 0  # which of the two turns holds the signature
         for segment in range(first + 1, last):  # the window's pieces, in their order (each product needs the one before)
-            _exponential(a, b, p, series, segment, one)
-            _product(letters, depth, own.unsafe_offset(now * tensor), one, own.unsafe_offset((1 - now) * tensor))
-            now = 1 - now
+            comptime if LOGSIG_FUSED:
+                _increment(a, b, p, series, segment, one)
+                _piece_on(letters, depth, own, one, own.unsafe_offset(tensor))
+            else:
+                _exponential(a, b, p, series, segment, one)
+                _product(letters, depth, own.unsafe_offset(now * tensor), one, own.unsafe_offset((1 - now) * tensor))
+                now = 1 - now
         var x = own.unsafe_offset(now * tensor)
         x[unsafe_offset=0] = Float32(0)
         # (which tensor is which: by its place, never a choice between two pointers)
@@ -289,8 +326,15 @@ struct WindowLogsBack(CdeCell):
         own[unsafe_offset=0] = Float32(1)
         for segment in range(first, last):
             var m = segment - first
-            _exponential(a, b, p, series, segment, one)
-            _product(letters, depth, own.unsafe_offset(m * tensor), one, own.unsafe_offset((m + 1) * tensor))
+            comptime if LOGSIG_FUSED:
+                var made = own.unsafe_offset((m + 1) * tensor)
+                for u in range(tensor):
+                    made[unsafe_offset=u] = own[unsafe_offset=m * tensor + u]
+                _increment(a, b, p, series, segment, one)
+                _piece_on(letters, depth, made, one, turn)
+            else:
+                _exponential(a, b, p, series, segment, one)
+                _product(letters, depth, own.unsafe_offset(m * tensor), one, own.unsafe_offset((m + 1) * tensor))
         var x = own.unsafe_offset((last - first) * tensor)
         x[unsafe_offset=0] = Float32(0)  # (S - 1; the 1 is put back below)
         _clear(terms.unsafe_offset((depth - 1) * tensor), tensor)

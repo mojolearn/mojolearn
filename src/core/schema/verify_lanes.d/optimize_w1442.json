@@ -1,0 +1,15 @@
+{"source": "lane w1442 (2027-01-01): the counts of a trust-region solve whose steps are refused: a step taken again from the products that stand is counted as SciPy counts it. The expected values are worked by hand.",
+ "lanes": [
+  {"lane": "identity.fn-optimize-min-trust-ncg.refused-steps", "old_case": "lane w1442: trust-ncg, two refused steps, nhev", "profile": "identity",
+   "note": "optimize.minimize('rosenbrock', (0, 0), method='trust-ncg', options={'maxiter': 3}): two steps are refused and the third is taken, all from one point",
+   "function": "optimize.minimize",
+   "values": [{"key": "fun", "kind": "str", "text": "rosenbrock"}, {"key": "method", "kind": "str", "text": "trust-ncg"}, {"key": "options", "kind": "dict", "dict": {"maxiter": 3}}],
+   "arrays": [{"key": "x0", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
+   "expect": [{"name": "x", "values": [0.0625, 0.0], "tolerance": 1e-6, "dtype": "F32", "shape": [2]},
+              {"name": "fun", "values": [0.88043213], "tolerance": 1e-6, "dtype": "F32", "shape": []},
+              {"name": "nit", "values": [3], "tolerance": 0, "shape": []},
+              {"name": "nfev", "values": [4], "tolerance": 0, "shape": []},
+              {"name": "nhev", "values": [6], "tolerance": 0, "shape": []},
+              {"name": "success", "values": [0], "tolerance": 0, "shape": []}],
+   "expect_source": "worked by hand: at (0, 0) f = 1, the gradient is (-2, 0) and the Hessian diag(2, 200), so the first direction is (2, 0) with the curvature 8 and the full step 4/8 of it, (1, 0). Radius 1: the step (1, 0), on the boundary; the model falls by 2 - 1 = 1 and f rises to 100: refused, radius 1/4. Radius 1/4: the step (1/4, 0); the model falls by 1/2 - 1/16 = 0.4375, f by 1 - (100/256 + 9/16) = 0.046875, a ratio of 0.107 below eta 0.15: refused, radius 1/16. Radius 1/16: the step (1/16, 0); the model falls by 1/8 - 1/256 = 0.12109375, f by 1 - (100/65536 + 225/256) = 0.11956787, a ratio of 0.987: taken, f = 0.88043213. Three steps, one evaluation at the start and one a step; each step reads one product for its direction and one for the model's fall: nhev = 3 * 2 = 6, as scipy counts hessp"}
+ ]}

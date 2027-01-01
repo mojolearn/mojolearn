@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 618
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 193162416228396011LL
+#define MOJOLEARN_SCHEMA_HASH 1013871088907258066LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -12644,10 +12644,12 @@
 #define MOJOLEARN_EST_EXTENDEDKALMANFILTER "ExtendedKalmanFilter"
 #define MOJOLEARN_EST_EXTENDEDKALMANFILTER_FAMILY MOJOLEARN_FAMILY_STATESPACE
 #define MOJOLEARN_EST_EXTENDEDKALMANFILTER_KIND 1
-#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_PARAMS 10
+#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_PARAMS 12
 #define MOJOLEARN_EST_EXTENDEDKALMANFILTER_DEVICES 3
 #define MOJOLEARN_EST_EXTENDEDKALMANFILTER_MODES 3
 /* ExtendedKalmanFilter parameters:
+ *   transition_functions       hook                   construct default null
+ *   observation_functions      hook                   construct default null
  *   transition_model           enum                   call      default "constant_velocity"
  *   observation_model          enum                   call      default "position"
  *   dt                         number                 call      default 1.0
@@ -12671,8 +12673,8 @@
 #define MOJOLEARN_EST_UNSCENTEDKALMANFILTER_DEVICES 3
 #define MOJOLEARN_EST_UNSCENTEDKALMANFILTER_MODES 3
 /* UnscentedKalmanFilter parameters:
- *   transition_functions       refuse_unless_default  call      default null
- *   observation_functions      refuse_unless_default  call      default null
+ *   transition_functions       hook                   construct default null
+ *   observation_functions      hook                   construct default null
  *   transition_model           enum                   call      default "constant_velocity"
  *   observation_model          enum                   call      default "position"
  *   dt                         number                 call      default 1.0

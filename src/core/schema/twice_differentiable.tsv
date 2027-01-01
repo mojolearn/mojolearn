@@ -567,6 +567,9 @@ sensitivity.analyze.fast	Y	sensitivity.rules_sensitivity:_fast	Keeps Y. Backward
 sensitivity.analyze.ff	Y	sensitivity.rules_sensitivity:_ff	Backward: products with the design's signs.
 sensitivity.analyze.morris	Y,X	sensitivity.rules_sensitivity:_morris	Keeps X and Y. Backward: the effects, signs, a root of squares.
 sensitivity.analyze.sobol	Y	sensitivity.rules_sensitivity:_sobol	Keeps Y. Backward: products of the sample's columns over the variance.
+sensitivity.design.optimality	fisher	sensitivity.rules_design:rule_optimality	Keeps fisher. Backward: transpose, add, scale, reshape, a call of linalg.inv, matmul, mul; with 'E' a call of linalg.eigh, whose vectors have a rule, and narrow.
+sensitivity.fisher_information	jac,sigma	sensitivity.rules_identify:rule_fisher	Keeps jac and sigma. Backward: permute, reshape, div, matmul, add, transpose, mul, sum, scale.
+sensitivity.parameter_correlation	fisher	sensitivity.rules_identify:rule_correlation	Keeps fisher and the answer. Backward: a call of sensitivity.confidence_region, whose covariance has a rule; pattern, mul, sum, sqrt, div, transpose, matmul, scale, sub.
 sensitivity.problem	bounds	sensitivity.rules_sensitivity:_problem	narrow.
 sensitivity.sample.fast_sampler	problem	sensitivity.rules_sensitivity:_sample	Keeps the problem and the points. Backward: expressions of a point in its bounds.
 sensitivity.sample.ff	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -213,3 +213,3 @@
+     var candidate = unit - place * n
+-    var barred = _n(p, DP_AGAIN) == 0 and c[unsafe_offset=k + candidate] != UInt64(0)
++    var barred = c[unsafe_offset=k + candidate] != UInt64(0)  # SABOTAGE S4-replace-unread
+     if _n(p, DP_PLACES_APART) != 0 and Int(c[unsafe_offset=place]) == candidate:

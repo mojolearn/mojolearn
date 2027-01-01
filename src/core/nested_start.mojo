@@ -22,6 +22,11 @@ fitted or loaded.
 A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per call, never per row or tree."""
 from core.entry_table import EntryRef, entry_ref_call
 from core.abi.abi_core import MemberPlan, member_block_view, MEMBER_BLOCK_FAMILY
+# lane w1443: the fits of a set
+from core.abi.abi_core import MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MemberCall, member_call, member_call_of
+from core.abi.abi_members import MEMBERS_ALONE, MEMBERS_FAILED, MemberFitMembers, member_fit_members
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from core.device_route import DEVICE_CPU
 from core.member_dtypes import MEMBER_I64
 from core.nested_regressor import nested_regressor_copy
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
@@ -60,6 +65,11 @@ comptime NESTED_START_SLOTS = 10
 comptime NESTED_SLOT_TARGETS = 1
 #: and the float32 sample weights
 comptime NESTED_SLOT_WEIGHTS = 2
+#: addresses [a `NestedFitSet`]: THE FITS OF A SET (below), those not made ready yet; asked by `nested_start_fit_set`, and, at
+#: a fit's own member call, by `nested_fit_call`
+comptime NESTED_START_SET = 11
+#: ints [an estimator] -> 1 where its kind fits several members in one operation (core/abi/abi_members.mojo), else 0
+comptime NESTED_START_TOGETHER = 12
 #: a LogisticRegression: C, tol, max_iter, fit_intercept (0 / 1), its penalty (0 None, 1 'l1', 2 'l2')
 comptime NESTED_LINEAR_LOGISTIC = 0
 #: a LinearRegression: fit_intercept
@@ -110,6 +120,149 @@ def nested_start_apart(estimator: Int) raises -> Bool:
 def nested_start_fit(estimator: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int) raises -> Int:
     """A copy of the live state `estimator` fitted on the rows; the caller holds it (`nested_start_drop`)."""
     return _run(NESTED_START_FIT, [x, y, weights], [estimator, n, d, classes])
+
+
+# ---------------------------------------------------------------- the fits of a set (lane w1443)
+#
+# SEVERAL NESTED FITS, THEIR MEMBERS FITTED TOGETHER. A nested fit is the host door's (core/member_host_door.mojo `_fit_steps`):
+# casts, admission, labels, options, THE MEMBER'S OWN FIT, and what the record keeps of it. The family's operation of several
+# members takes the member calls themselves, which a fit has made ready only when it stands at its member call, with every
+# word the call names on its own frame. So a set's fits are made ready ONE INSIDE ANOTHER: fit 0 goes to its member call
+# (`nested_fit_call`), which, before it calls, has the next fit made ready, and so on; at the last one every call stands,
+# and the operation is asked once for those of one kind (`nested_fit_set_run`). Then each fit, the last first, finds its member
+# answered (or calls it itself, where it was left alone) and ends as it always does. No fit is taken apart: each runs its
+# lone fit's statements in their order, on its own frame, and no two of them share a word they write.
+# A FIT THAT DOES NOT STAND AT SUCH A CALL (a refusal before it; a meta-estimator's, whose fits are its members') is over
+# when it returns, and the next is made ready after it. A member's own refusal is raised at its call, in its own fit.
+# DEPTH: a frame of the door a fit, so a caller puts at most NESTED_SET_MOST in one set.
+# NO STATIC RECURSION: the door reaches the next fit through the late entry, as the caller does.
+
+#: the most fits of one set (the note above: a frame each)
+comptime NESTED_SET_MOST = 16
+
+
+struct NestedFitSet(Movable):
+    """The fits of a set: per fit `nested_start_fit`'s words, and what came of it (`fitted`, 0 where `errors` says why not).
+    The caller keeps every addressed word, and lets every fitted copy go (`nested_start_drop`)."""
+    var estimators: List[Int]
+    var x: List[Int]
+    var y: List[Int]
+    var weights: List[Int]
+    var rows: List[Int]
+    var cols: List[Int]
+    var classes: List[Int]
+    var fitted: List[Int]
+    var errors: List[String]
+    var at: Int  # the next fit to make ready
+    var ran: Bool
+    # the fits that stand at their member call, in their order: the call's and the plan's addresses, and the answer
+    var calls: List[Int]
+    var plans: List[Int]
+    var status: List[Int32]
+    var words: List[String]
+
+    def __init__(out self):
+        self.estimators = List[Int]()
+        self.x = List[Int]()
+        self.y = List[Int]()
+        self.weights = List[Int]()
+        self.rows = List[Int]()
+        self.cols = List[Int]()
+        self.classes = List[Int]()
+        self.fitted = List[Int]()
+        self.errors = List[String]()
+        self.at = 0
+        self.ran = False
+        self.calls = List[Int]()
+        self.plans = List[Int]()
+        self.status = List[Int32]()
+        self.words = List[String]()
+
+    def add(mut self, estimator: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int):
+        """One more fit, by `nested_start_fit`'s words."""
+        self.estimators.append(estimator)
+        self.x.append(x)
+        self.y.append(y)
+        self.weights.append(weights)
+        self.rows.append(n)
+        self.cols.append(d)
+        self.classes.append(classes)
+        self.fitted.append(0)
+        self.errors.append(String(""))
+
+
+comptime NestedFitSetAt = MutPointer[NestedFitSet, MutUntrackedOrigin]
+
+
+def nested_start_together(estimator: Int) raises -> Bool:
+    """Whether the estimator's kind fits several members in one operation: worth a set. Once per fit of the caller."""
+    return _run(NESTED_START_TOGETHER, List[Int](), [estimator]) != 0
+
+
+@no_inline
+def nested_start_fit_set(mut fits: NestedFitSet) raises:
+    """Every fit of the set, at most NESTED_SET_MOST (the note above). Raises no fit's refusal: it is in `errors`."""
+    if len(fits.estimators) > NESTED_SET_MOST:
+        raise Error("mojolearn: internal error (please report it): a set of nested fits is larger than its limit")
+    _ = _run(NESTED_START_SET, [Int(MutPointer(to=fits))], List[Int]())
+
+
+@no_inline
+def nested_fit_call(fits: Int, plan: MemberPlan, mut call: MemberCall) raises:
+    """The member's own FIT of a fit that is one of the set at address `fits`, in the host door's place for it: the rest of
+    the set is made ready and the members are fitted together, then this one's refusal is raised, or, where it was left
+    alone, its call is made."""
+    var own = NestedFitSetAt(unsafe_from_address=fits)
+    var place = len(own[].calls)
+    own[].calls.append(Int(MutPointer(to=call)))
+    own[].plans.append(Int(Pointer(to=plan)))
+    own[].status.append(MEMBERS_ALONE)
+    own[].words.append(String(""))
+    _ = _run(NESTED_START_SET, [fits], List[Int]())
+    if own[].status[place] == MEMBERS_FAILED:
+        raise Error(own[].words[place])
+    if own[].status[place] == MEMBERS_ALONE:
+        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+
+
+def nested_fit_set_run(fits: Int):
+    """The members that stand at their calls, asked of their families: one operation for each kind and route of two or more
+    whose kind says it fits several (MEMBER_READS_MEMBERS). Never raises: a request refused leaves its members alone."""
+    var own = NestedFitSetAt(unsafe_from_address=fits)
+    var count = len(own[].calls)
+    var taken = List[Bool](length=count, fill=False)
+    for a in range(count):  # driver-loop: over the members ready (the kinds among them, two at most in a causal fit)
+        if taken[a]:
+            continue
+        ref lead = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=own[].plans[a])[]
+        var places = List[Int]()
+        var calls = List[Int]()
+        for b in range(a, count):  # small-loop(the members ready)
+            ref plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=own[].plans[b])[]
+            if (not taken[b] and plan.family == lead.family and plan.kind == lead.kind
+                    and plan.route.device == lead.route.device and plan.route.mode == lead.route.mode
+                    and plan.route.vendor == lead.route.vendor):
+                taken[b] = True
+                places.append(b)
+                calls.append(own[].calls[b])
+        if len(places) < 2 or lead.route.device == DEVICE_CPU:
+            continue
+        var status = List[Int32](length=len(places), fill=MEMBERS_ALONE)
+        var words = List[String](length=len(places), fill=String(""))
+        try:
+            var first = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=calls[0])
+            var asked = member_call_of(lead, first[].state)
+            _ = member_call(lead.member, MEMBER_OP_CAPABILITIES, asked)
+            if (asked.reads & MEMBER_READS_MEMBERS) != 0:
+                var request = MemberFitMembers(Int(calls.unsafe_ptr()), len(calls), Int(status.unsafe_ptr()),
+                                               Int(words.unsafe_ptr()))
+                member_fit_members(lead.member, lead.route, first[].state, request)
+        except:
+            continue  # (every member's own call)
+        for k in range(len(places)):  # small-loop(the members asked)
+            own[].status[places[k]] = status[k]
+            own[].words[places[k]] = words[k].copy()
+        _ = len(calls)  # read through its address by the request above
 
 
 def nested_start_answer(fitted: Int, x: Int, n: Int, d: Int, cols: Int, probabilities: Bool, dst: Int) raises -> Int:

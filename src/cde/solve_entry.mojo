@@ -388,6 +388,7 @@ def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pul
         asked.points[STEP_ASK_FUN] = 1 + n + k  # (args are a trajectory's own: a point holds them all)
         if pulls:
             asked.whole_points(STEP_ASK_FUN, 0)
+            asked.valued = True  # (cde/pull_body.mojo `cd_slope_back` reads F beside its pull)
     else:
         plan = stepper_checked(given.take(where, stepper_wrong("func")), "func", n, k, where, False)
     var answered = um_plan_header(plan, UH_OUTN)

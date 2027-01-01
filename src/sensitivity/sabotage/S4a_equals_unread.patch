@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -270,3 +270,3 @@
+     if dgt(best, D64_NEG_INF):
+-        least = dmax(dsub(best, _within[KIND](best, p[unsafe_offset=DT_TOL])), least_of_all)
++        least = dmax(best, least_of_all)  # SABOTAGE S4a-equals-unread
+     for i in range(blocks):  # the blocks, up to the first that holds one

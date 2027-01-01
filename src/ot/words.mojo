@@ -3,6 +3,7 @@
 """THE WORDS OF THE OPTIMAL TRANSPORT STEPS (ot/body.mojo runs them, ot/run.mojo launches them): a step's number is OT_FIRST +
 its kind times OT_BITS + its bits. The kinds below OK_KERNEL, lists and matrices, and the arena's own words are formats/list_words.mojo's;
 this family's files take them from here with its own. Words alone, no state."""
+from std.sys import is_defined
 from formats.list_words import (
     OF_COUNT, OF_NEGATIVE, OF_NUMBER, OK_BLOCK, OK_CHECK, OK_FILL, OK_FILL_INTS, OK_FOLD, OK_LABELS, OK_LEAST, OK_MAP, OK_MOVE, OK_NORMAL,
     OK_OUTER, OK_PRODUCT, OK_SQUARES, OK_TURN, OK_UNIT, OK_WITH, OM_ABS, OM_EXP, OM_LOG, OM_LOG1P, OM_SQUARE, OM_XLOGX, OT_BITS, OT_FIRST,
@@ -11,6 +12,12 @@ from formats.list_words import (
 
 #: the terms one thread adds of a line of a matrix; the runs' sums are added in their order
 comptime OT_RUN = 128
+#: OWED A/B (lane w1442; w1357 5): -D MOJOLEARN_OT_FAST_BLOCK_PRICING, default off. A pivot of the network simplex looks at one window of
+#: OT_WINDOW runs, the windows in turn, where the default looks at every arc. An optimum is still told by all of them. BITS CHANGE where a
+#: problem has more than one window: another path of pivots, and of several optimal plans perhaps another; nothing was run
+comptime OT_BLOCK_PRICED = is_defined["MOJOLEARN_OT_FAST_BLOCK_PRICING"]()
+#: the runs of a window: about the threads a large GPU works at once, so a smaller window would be no shorter launch
+comptime OT_WINDOW = 16384
 #: an iteration that never comes: a problem that has not halted
 comptime OT_NEVER = 2147483647
 
@@ -104,7 +111,7 @@ comptime NQ_LEVEL = 12
 comptime NQ_RATE2 = 13      # the groups' best: the run it is
 comptime NQ_WHERE2 = 14
 comptime NQ_MARK = 15
-comptime NQ_STATE = 16      # ints: 0 running, 1 optimal; the pivots made
+comptime NQ_STATE = 16      # ints: 0 running, 1 optimal, 2 at the limit; the pivots made; with OT_BLOCK_PRICED the window, and the empty ones in a row
 comptime NQ_TOL = 17
 comptime NQ_WORDS = 18
 

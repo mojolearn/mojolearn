@@ -6,6 +6,7 @@ whole optimization included: a problem's iterations run in its thread and nothin
 the library is a launch and a replay an evaluation, and one word comes home a round: whether a problem goes on. A call of very many units runs in
 ranges whose workspace fits (`opt_range`). An array a session lends is read where it lies (a float32 one widened there), and the
 answers of such a call stay on the device (core/device_lent.mojo). No state."""
+from std.atomic import Atomic
 from std.math import ceildiv
 from core.device_lent import answer_land, answer_words
 from core.launch_words import launch_tid
@@ -15,7 +16,7 @@ from core.session_context import sequence_ctx
 from core.transfer import transfer_upload_list
 from manifoldopt.call import MoCall
 from manifoldopt.unit_cells import mo_advance, mo_begin, mo_publish, mo_take, mo_tape_unit
-from manifoldopt.words import JOB_SOLVE, PI, PW
+from manifoldopt.words import JOB_SOLVE, MO_LIVE_PACKED, PI, PW
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.points_asked_cells import EV_ASK, EV_PLAN
 from optimize.points_asked_run import PointsDevice, points_span
@@ -70,6 +71,37 @@ def mo_step_kernel(spec: PI, num: PW, in0: PW, in1: PW, in2: PW, in3: PW, in4: P
         flag[unsafe_offset=0] = round
 
 
+def mo_live_kernel(spec: PI, num: PW, in0: PW, in1: PW, in2: PW, in3: PW, in4: PW, ws: PW, held: PW, next_held: PW, order: PI, next_order: PI,
+                   live: PI, stride: Int64, scratch: Int64, first: Int64, count: Int64, round: Int32):
+    """MO_LIVE_PACKED. `mo_step_kernel` of the units that go on alone: thread t takes the unit `order` names and the answer `held` has at t, and a
+    unit that asks again puts itself and its question at the next free place of the other two. Which place that is depends on the threads;
+    no answer does (optimize/points_asked_run.mojo: a point's is the same whatever the others are)."""
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    var wide = Int(scratch)
+    var s = t if round == Int32(1) else Int(order[unsafe_offset=t])
+    var scr = ws.unsafe_offset(s * Int(stride))
+    var w = scr.unsafe_offset(wide)
+    if round == Int32(1):
+        mo_begin(Int(first) + s, spec, num, in0, in1, in2, in3, in4, w)
+    else:
+        for e in range(wide):  # small-loop(a unit's question and its answer)
+            scr[unsafe_offset=e] = held[unsafe_offset=t * wide + e]
+        mo_take(spec, num, w, scr)
+    if mo_advance[EV_ASK](Int(first) + s, spec, num, w, scr):
+        var place = Int(Atomic.fetch_add(live, Int32(1)))
+        next_order[unsafe_offset=place] = Int32(s)
+        for e in range(wide):  # small-loop(as above)
+            next_held[unsafe_offset=place * wide + e] = scr[unsafe_offset=e]
+
+
+@always_inline
+def _at[T: DType](mut buf: DeviceBuffer[T]) -> MutPointer[Scalar[T], MutUntrackedOrigin]:
+    """Where a buffer of a list lies, for a launch: two tracked pointers into one list are refused as one. The list is held to the wait."""
+    return buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+
+
 def mo_publish_kernel[PULL: Bool](spec: PI, num: PW, in4: PW, out0: PW, out1: PW, out2: PW, out3: PW, ended: PI, iterations: PI, evaluations: PI,
                                   ws: PW, stride: Int64, scratch: Int64, first: Int64, count: Int64):
     var t = launch_tid()
@@ -114,7 +146,30 @@ def _run[PULL: Bool](call: MoCall) raises:
             home[0] = Int32(0)
             var flag = transfer_upload_list[DType.int32](ctx, home, 1, 1)
             var round = 0
-            while True:  # driver-loop: over the evaluations of a problem
+            comptime if MO_LIVE_PACKED:
+                var held = List[DeviceBuffer[DType.uint64]]()
+                var order = List[DeviceBuffer[DType.int32]]()
+                for _ in range(2):  # small-loop(what a round reads, and what it writes)
+                    held.append(ctx.enqueue_create_buffer[DType.uint64](part * call.scratch))
+                    order.append(ctx.enqueue_create_buffer[DType.int32](part))
+                var live = part
+                while live > 0:  # driver-loop: over the evaluations of a problem
+                    round += 1
+                    ctx.enqueue_memset(flag, Int32(0))
+                    ctx.enqueue_function[mo_live_kernel](
+                        spec.unsafe_ptr(), num.unsafe_ptr(), in0.unsafe_ptr(), in1.unsafe_ptr(), in2.unsafe_ptr(), in3.unsafe_ptr(),
+                        in4.unsafe_ptr(), ws.unsafe_ptr(), _at(held[round % 2]), _at(held[1 - round % 2]), _at(order[round % 2]),
+                        _at(order[1 - round % 2]), flag.unsafe_ptr(), Int64(words), Int64(call.scratch), Int64(first), Int64(live), Int32(round),
+                        grid_dim=(_grid(live), 1, 1), block_dim=(_TPB, 1, 1))
+                    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flag)
+                    ctx.synchronize()
+                    live = Int(home[0])
+                    if live > 0:
+                        replay.answer[DType.uint64](held[1 - round % 2], live, call.scratch, True)
+                ctx.synchronize()
+                _ = len(held)  # read by the rounds the wait ended
+                _ = len(order)
+            while not MO_LIVE_PACKED:  # driver-loop: over the evaluations of a problem
                 round += 1
                 ctx.enqueue_function[mo_step_kernel](
                     spec.unsafe_ptr(), num.unsafe_ptr(), in0.unsafe_ptr(), in1.unsafe_ptr(), in2.unsafe_ptr(), in3.unsafe_ptr(), in4.unsafe_ptr(),

@@ -1035,6 +1035,10 @@ struct RfHostForestImage(ForestImage):
         # (no XF_CAP_DEV_ROWS), so no caller sends it.
         raise Error("RuntimeError: mojolearn: this forest image predicts no device-store rows (XF_RESIDENT_ROWS)")
 
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        return 1  # (XF_FIT_MEMBERS, lane w1443: a host column fits its members one a core)
+
 def rf_host_forest_entry_native(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The CPU column's RandomForest entry (ensemble/member_route_rows_forest.mojo names it)."""

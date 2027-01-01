@@ -94,7 +94,7 @@ read-modify-write, no wait). Nesting happens when one core entry runs another
 public body on the same thread: the core verify (`mojolearn_verify_run`
 holds it) runs its function lanes through `function_run`; an exported entry
 that calls another exported entry's body. A meta-estimator's nested member
-calls do NOT re-take it: they run through core/member_abi.mojo `member_call`,
+calls do NOT re-take it: they run through core/abi/abi_core.mojo `member_call`,
 below every take site, inside the one hold of the public call.
 
 THE RULE PER ENTRY CLASS (the C root and the Mojo API take it; see "FOR

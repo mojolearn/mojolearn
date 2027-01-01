@@ -12,7 +12,7 @@ from ensemble.forest_fit_request import (
     XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
     XF_RESIDENT_PREDICT, XF_RESIDENT_LABELS, XF_RESIDENT_RELEASE, XF_STRICT_PREPARE, XF_STRICT_PREDICT,
     XF_STRICT_RELEASE, XF_SESSION_OPEN, XF_SESSION_CLOSE, XF_FIT_SESSION, XF_ADA_OPEN, XF_FIT_ADA_ROUND,
-    XF_STAGE_INPUT, XF_UNSTAGE_INPUT, XF_FIT_ROWS, XF_RESIDENT_ROWS, XF_META_MAX, XF_SHAPE_CLASSIFIER, XF_SHAPE_ROWMAJOR, forest_fit_words,
+    XF_STAGE_INPUT, XF_UNSTAGE_INPUT, XF_FIT_ROWS, XF_FIT_MEMBERS, XF_RESIDENT_ROWS, XF_META_MAX, XF_SHAPE_CLASSIFIER, XF_SHAPE_ROWMAJOR, forest_fit_words,
 )
 
 
@@ -250,6 +250,14 @@ def xf_fit_rows(key: EntryRef, classifier: Bool, args: ForestFitArgs) raises -> 
     `args.session` (the whole X, row-major), taken on the device; its
     export handle, read and released as XF_FIT's."""
     return _fit(key, XF_FIT_ROWS, XF_SHAPE_CLASSIFIER if classifier else 0, args)
+
+
+def xf_fit_members(key: EntryRef, address: Int) raises -> Int:
+    """XF_FIT_MEMBERS (lane w1443; an image with XF_CAP_MEMBERS): `address` is a `ForestMembers` that is real memory
+    across the call; 0, or 1 where the image does not serve it."""
+    var addrs: List[Int] = [address]
+    var none = List[Int]()
+    return _call(key, XF_FIT_MEMBERS, addrs, none)
 
 
 def xf_resident_rows(key: EntryRef, mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int,

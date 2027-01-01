@@ -256,6 +256,7 @@ from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
+from core.nested_start import nested_fit_call  # lane w1443: the member call of a fit that is one of a set
 from core.member_host_sparse import (
     MemberSparseHeld, member_host_sparse_x, member_host_sparse_dst_open, member_host_sparse_dst_close,
     member_host_sparse_retry, member_host_sparse_carry, member_sparse_copy_text, SPARSE_HELD_DENSE,
@@ -2487,7 +2488,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # PLS' paired fit writes call.weights: y and weights are offered only when they are inputs
         offered = resident_offer(call, offer_scope, (call.flags & MEMBER_PAIRED) == 0, held)
     try:
-        _ = member_call(plan.member, operation, call)
+        if kept.fits != 0:  # (lane w1443: one compare a fit; 0 of every fit that is not one of a set of nested fits)
+            nested_fit_call(kept.fits, plan, call)
+        else:
+            _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
             _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
@@ -2516,6 +2520,42 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0
+    _fit_recorded(plan, record, call, e_at, named_read, at, named, mask, partial, labels, x_given,
+                  len(x_held) > 0 or (not x_given and len(y_held) > 0), sp_held, classes, kept)
+    _fit_closed(plan, call, mask, est, sink, sp_held, kept)
+    _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
+    _ = len(y_held)  # addresses: keep them alive past the FIT and the own
+    _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home; lane w1198: a validation's too)
+    _ = len(y_home)
+    _ = len(w_home)  # (lane w1090c: weights in a slot brought home for a fit that reads them on the host)
+    _ = len(xg_held)
+    _ = len(yg_held)
+    _ = len(w_held)
+    _ = len(codes)
+    _ = len(class_counts)  # a multi-output fit's class counts, read through call.class_counts by the FIT (labels-2d)
+    _ = len(splits_held.rows)  # TargetEncoder's given splits, read through call.column_index by the FIT
+    _ = len(options)
+    _ = step_given.count()  # a Pipeline's steps' row weights, read by its fit where this keeps them (their address in `options`)
+    _ = len(seq_block.ptrs)  # a recurrent fit's cast array block (lane wire-core3): read through call.arrays
+    _ = len(seq_block.dtypes)
+    _ = len(seq_block.casts)
+    _ = len(seq_block.codes)
+    _ = len(outlier_pairs)  # the radius classifier's (column, code) block (W-OUTLIER): read through call.arrays
+    _ = len(outlier_ptrs)
+    _ = sp_held.form  # its CSR, dense copy and record are read through call's views: alive past the FIT
+    _ = fit_blank.family  # `fit_e` reads it through `fit_at` (no keywords): keep it alive past every read
+    _ = blank.family  # `e` may read it through `e_at` (a state not made by name): keep it alive past every read
+
+
+def _fit_recorded(plan: MemberPlan, record: MemberSchemaRecord, call: MemberCall, e_at: SchemaEstimatorPtr,
+                  named_read: SchemaGiven, at: SchemaAt, named: Int, mask: Int, partial: Bool, labels: Bool, x_given: Bool,
+                  copied: Bool, sp_held: MemberSparseHeld, mut classes: List[MemberLabels], mut kept: MemberFitKept) raises:
+    """What the record keeps of a fit the member has made (lane w1443: `_fit_steps`' statements after its member call, cut
+    out whole): the classes (taken out of `classes`), whether the input was copied, the fitted shape, the call stage's
+    refusal. `e_at`: the schema estimator `_fit_steps` read; `copied`: its cast copied the fit's input. Once a fit."""
+    ref e = e_at[]
+    ref keys = record.keys
+    ref values = record.values
     # The member holds THIS fit from here on (lane AUDIT-STATE): what the record keeps of it is put into `kept` now,
     # before any step below can raise, so the owner's record never describes the previous fit of a refitted member.
     kept.cleared = False  # decision (p): the refit was not refused
@@ -2528,7 +2568,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # whether the core's cast copied the fit's input (input_copied_ / fortran_copied_, SCHEMA_ATTR_FIT_COPIED; lanes
     # M-NB SN4, M-SVM SN3, M-FCST SN5, M-XDEC G3): X's held copy, or y's for a fit without X (a forecaster's series)
     kept.copied_set = True
-    kept.copied = len(x_held) > 0 or (not x_given and len(y_held) > 0)
+    kept.copied = copied
     if sp_held.form == SPARSE_HELD_DENSE:
         kept.dense_copy = member_sparse_copy_text(sp_held)  # lane w1092c: said after the fit, never silent
     if named >= 0 and (x_given or not partial) and member_host_shape_from_fit(plan.family):
@@ -2574,6 +2614,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _call_stage_scoped(e, keys, values, fitted_at, refusal, kept)
     kept.refusal_set = True
     swap(kept.refusal, refusal)
+
+
+def _fit_closed(plan: MemberPlan, call: MemberCall, mask: Int, est: String, sink: _Out, mut sp_held: MemberSparseHeld,
+                mut kept: MemberFitKept) raises:
+    """The end of a fit the record has (`_fit_recorded`; lane w1443: `_fit_steps`' last statements, cut out whole): its
+    output into the caller's dst, then the lifetime rule. Once a fit."""
     # the fit output into the caller's dst (its sink never decodes labels: opened with labels False)
     _out_close(sink, kept.labels)
     # (`dst_minted`: the core's own buffers kept as RESULT fields, published once at their mint: not read here)
@@ -2601,28 +2647,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         kept.refusal = ("RuntimeError: mojolearn core: " + est + " was fitted but could not take its own copy of the "
             + "training arrays (" + String(error) + "): fit it again before using it")
         raise error^
-    _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
-    _ = len(y_held)  # addresses: keep them alive past the FIT and the own
-    _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home; lane w1198: a validation's too)
-    _ = len(y_home)
-    _ = len(w_home)  # (lane w1090c: weights in a slot brought home for a fit that reads them on the host)
-    _ = len(xg_held)
-    _ = len(yg_held)
-    _ = len(w_held)
-    _ = len(codes)
-    _ = len(class_counts)  # a multi-output fit's class counts, read through call.class_counts by the FIT (labels-2d)
-    _ = len(splits_held.rows)  # TargetEncoder's given splits, read through call.column_index by the FIT
-    _ = len(options)
-    _ = step_given.count()  # a Pipeline's steps' row weights, read by its fit where this keeps them (their address in `options`)
-    _ = len(seq_block.ptrs)  # a recurrent fit's cast array block (lane wire-core3): read through call.arrays
-    _ = len(seq_block.dtypes)
-    _ = len(seq_block.casts)
-    _ = len(seq_block.codes)
-    _ = len(outlier_pairs)  # the radius classifier's (column, code) block (W-OUTLIER): read through call.arrays
-    _ = len(outlier_ptrs)
-    _ = sp_held.form  # its CSR, dense copy and record are read through call's views: alive past the FIT
-    _ = fit_blank.family  # `fit_e` reads it through `fit_at` (no keywords): keep it alive past every read
-    _ = blank.family  # `e` may read it through `e_at` (a state not made by name): keep it alive past every read
 
 
 def member_host_fit(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],

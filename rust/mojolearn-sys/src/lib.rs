@@ -1047,6 +1047,14 @@ pub const MOJOLEARN_INPUT_Y_SERIES: i64 = 131072;
 /// state over and answers, last, the state to use from there on. SCHEMA_INPUT_CHANGES_STATE in
 /// core/member_schema_types.mojo; the schema's "changes_state".
 pub const MOJOLEARN_INPUT_CHANGES_STATE: i64 = 262144;
+/// (lane w1439; additive, signatures unchanged): A CALL OF THE METHOD CHANGES ITS ESTIMATOR UNDER ONE SETTING OF THE
+/// ESTIMATOR ALONE (IterativeImputer.transform draws on under sample_posterior). mojolearn_estimator_method_output with
+/// index -2 answers the setting: the parameter's name, then each value of it that leaves the estimator as it was, a
+/// newline before each (false / true, null, a whole number, a text as it is). A Session's node of such a method reads
+/// the state's own setting once and, where it is none of those values, takes the state over as for
+/// MOJOLEARN_INPUT_CHANGES_STATE. SCHEMA_INPUT_CHANGES_STATE_WHEN in core/member_schema_types.mojo; the schema's
+/// "changes_state_when".
+pub const MOJOLEARN_INPUT_CHANGES_STATE_WHEN: i64 = 524288;
 /// Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
 /// double (mojolearn_member_call's *value: score).
 pub const MOJOLEARN_OUTPUT_SELF: i64 = 0;
@@ -9815,7 +9823,9 @@ extern "C" {
     /// Output `index` of method `method` of `estimator`: its name into name_buf, *dtype (MOJOLEARN_DTYPE_*) and *rank (0 a
     /// number, 1 a vector, 2 a matrix, -1 the estimator itself); *n_outputs the method's output count (index -1 with
     /// n_outputs != NULL: the count alone). A method of one output answers one output named as the method. Every
-    /// pointer but method may be NULL.
+    /// pointer but method may be NULL. Index -2 (MOJOLEARN_INPUT_CHANGES_STATE_WHEN): into name_buf the setting under
+    /// which a call of the method changes its estimator: the parameter's name, then each value that leaves the estimator
+    /// as it was, a newline before each; the empty text for a method without one.
     pub fn mojolearn_estimator_method_output(estimator: *const c_char, method: *const c_char, index: i64, name_buf: *mut c_char, cap: i64, n_outputs: *mut i64, dtype: *mut i64, rank: *mut i64) -> i64;
     /// `mojolearn_estimator_attribute_items` of the header.
     pub fn mojolearn_estimator_attribute_items(estimator: *const c_char, state: i64, attribute: *const c_char, items: *mut i64) -> i64;

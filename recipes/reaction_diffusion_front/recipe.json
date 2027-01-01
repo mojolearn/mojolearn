@@ -1,0 +1,8 @@
+{
+  "title": "Follow a reaction-diffusion front with a sparse, a split and an exponential stiff method",
+  "keywords": ["reaction diffusion", "travelling wave", "method of lines", "stiff", "sparse", "jacobian-free newton krylov", "imex", "exponential integrator", "etdrk4", "bdf", "gmres", "pde", "scientific computing"],
+  "operations": ["integrate.solve_ivp", "sparse.diags", "optimize.UserObjective", "ops.Session"],
+  "device": "any",
+  "expects": "the exact travelling front within 0.02 at t = 4 by each of the three methods",
+  "languages": ["python"]
+}

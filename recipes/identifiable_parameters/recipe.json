@@ -1,0 +1,8 @@
+{
+  "title": "Check that measurements can determine a model's parameters",
+  "keywords": ["identifiability", "profile likelihood", "fisher information", "calibration", "parameter estimation", "overparameterized model", "ode"],
+  "operations": ["sensitivity.identifiability", "sensitivity.sensitivity_rank", "integrate.forward_sensitivity", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "two rates of which only the product is seen are structurally suspect, with the unseen direction (a, -b); the product itself is identifiable",
+  "languages": ["python"]
+}

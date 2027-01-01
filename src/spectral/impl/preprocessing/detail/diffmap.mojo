@@ -295,10 +295,30 @@ def dpt_scale_kernel(
     dist.unsafe_store(x, dpt_scale(dist.unsafe_load(x), scale.unsafe_load(0)))
 
 
+struct DptThere(Movable):
+    """A diffusion map's words on the device, uploaded once a call: the n x stride eigenvectors, the eigenvalues used and the
+    coefficients formed of them; and the n pseudotimes `transform_dpt` leaves. The branchings (dpt_branch.mojo) read all four."""
+    var psi: DeviceBuffer[DType.float32]
+    var lam: DeviceBuffer[DType.float32]
+    var wts: DeviceBuffer[DType.float32]
+    var dist: DeviceBuffer[DType.float32]
+
+    def __init__(out self, ctx: DeviceContext, eigenvalues: Int, eigenvectors: Int, n: Int, stride: Int, k: Int) raises:
+        """From the host words at the two addresses, which the caller keeps alive for the call; `k` eigenvalues are used."""
+        self.psi = transfer_upload_ptr[DType.float32](ctx, f32_ptr(eigenvectors), n * stride, n * stride)
+        self.lam = transfer_upload_ptr[DType.float32](ctx, f32_ptr(eigenvalues), k, k)
+        # the k coefficients once, on the host (the host column forms the same words): every cell reads them
+        var lp: DptPtr = f32_ptr(eigenvalues).unsafe_origin_cast[MutAnyOrigin]()
+        var w_host = dpt_weights(lp, k)
+        var nw = len(w_host)
+        self.wts = transfer_upload_ptr[DType.float32](ctx, f32_ptr(Int(w_host.unsafe_ptr())), nw, nw)
+        _ = len(w_host)  # read in place by the upload above (it waits inside)
+        self.dist = ctx.enqueue_create_buffer[DType.float32](n)
+
+
 def transform_dpt(
     ctx: DeviceContext,
-    eigenvalues: Int,
-    eigenvectors: Int,
+    mut there: DptThere,
     n: Int,
     stride: Int,
     k: Int,
@@ -306,40 +326,26 @@ def transform_dpt(
     mut pseudotime: List[Float32],
     mut trace: IdentityTrace,
 ) raises -> Float32:
-    """The pseudotimes of the `n` cells to `root` from the host eigenvalues (`k` words used) and the host
-    n x stride eigenvectors at the given addresses (the caller keeps both alive for the call): one upload of
-    each, the three launches, one download. `pseudotime` receives the n words; returns the scale."""
-    var psi = transfer_upload_ptr[DType.float32](ctx, f32_ptr(eigenvectors), n * stride, n * stride)
-    var lam = transfer_upload_ptr[DType.float32](ctx, f32_ptr(eigenvalues), k, k)
-    # the k coefficients once, on the host (the host column forms the same words): every cell reads them
-    var lp: DptPtr = f32_ptr(eigenvalues).unsafe_origin_cast[MutAnyOrigin]()
-    var w_host = dpt_weights(lp, k)
-    var nw = len(w_host)
-    var wts = transfer_upload_ptr[DType.float32](ctx, f32_ptr(Int(w_host.unsafe_ptr())), nw, nw)
-    _ = len(w_host)  # read in place by the upload above (it waits inside)
-    var dist = ctx.enqueue_create_buffer[DType.float32](n)
+    """The pseudotimes of the `n` cells to `root` from the map `there` (`k` components of `stride`): the three launches, one
+    download. They stay in `there.dist`; `pseudotime` receives the n words; returns the scale."""
     var scale = ctx.enqueue_create_buffer[DType.float32](1)
     var grid = (n + DPT_TPB - 1) // DPT_TPB
     ctx.enqueue_function[dpt_distance_kernel](
-        psi.unsafe_ptr(), lam.unsafe_ptr(), wts.unsafe_ptr(), dist.unsafe_ptr(), Int32(n), Int32(stride), Int32(k),
+        there.psi.unsafe_ptr(), there.lam.unsafe_ptr(), there.wts.unsafe_ptr(), there.dist.unsafe_ptr(), Int32(n), Int32(stride), Int32(k),
         Int32(root),
         grid_dim=(grid, 1, 1), block_dim=(DPT_TPB, 1, 1),
     )
     ctx.enqueue_function[dpt_max_kernel](
-        dist.unsafe_ptr(), scale.unsafe_ptr(), Int32(n),
+        there.dist.unsafe_ptr(), scale.unsafe_ptr(), Int32(n),
         grid_dim=(1, 1, 1), block_dim=(DPT_TPB, 1, 1),
     )
     ctx.enqueue_function[dpt_scale_kernel](
-        dist.unsafe_ptr(), scale.unsafe_ptr(), Int32(n),
+        there.dist.unsafe_ptr(), scale.unsafe_ptr(), Int32(n),
         grid_dim=(grid, 1, 1), block_dim=(DPT_TPB, 1, 1),
     )
     ctx.synchronize()
-    _ = psi^  # read by the distance launch above; drained before release
-    _ = lam^
-    _ = wts^
-    trace.record_device[DType.float32](ctx, "dpt.pseudotime", dist, n)
-    pseudotime = download_f32(ctx, dist, n)
+    trace.record_device[DType.float32](ctx, "dpt.pseudotime", there.dist, n)
+    pseudotime = download_f32(ctx, there.dist, n)
     var words = download_f32(ctx, scale, 1)
-    _ = dist^
     _ = scale^
     return words[0]

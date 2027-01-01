@@ -23,6 +23,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
   floats 0  first_step; 1 max_step; 2 rtol; 3 atol
   ints  56, 59  the dtype words of y0 and args, float32 or float64, which a session may lend on the device (lane w922a)
         70  dtype (0 None, 1 'float32', 2 'float64')
+  the words of a call with linear, mass, M, fun_implicit, linear_solver or preconditioner: optimize/stiff_call.mojo's
 
 THE WORD OF A CALL (lane S10) is float32, or with dtype='float64' a float64 on every column (optimize/ivp_body.mojo `WideStepper`,
 the explicit methods): y0 and args as they were given, the program's numbers as they were written (usermodel/lower.mojo
@@ -71,6 +72,7 @@ from optimize.words import (
     IVP_METHOD_LSODA, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_POINT, IV_ASK_ROOM,
     IV_WIDE,
 )
+from optimize.stiff_call import stiff_asked, stiff_ivp_run  # lane S11
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
 from pkpd.ode_bodies import ode_implicit
 from optimize.stepper_call import (  # what every stepper admits and answers
@@ -140,6 +142,18 @@ def ivp_word_served(method: Int, where: String) raises:
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `solve_ivp`."""
+    if stiff_asked(a, q, f):  # lane S11: one large state, its linear systems sparse or matrix-free (optimize/stiff_call.mojo)
+        if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
+            raise Error("ValueError: " + String(_WHERE) + ": dtype='float64' is served by the explicit methods without linear, mass, M, "
+                        + "fun_implicit, linear_solver or preconditioner: those are integrated in float32")
+        var y0 = StepperGiven[DType.float32](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=I_DTYPE])
+        var args = StepperGiven[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])
+        var addresses = _with_states(a, y0.address, args.address)
+        stiff_ivp_run(f5_ints(Int(addresses.unsafe_ptr())), q, f, result)
+        _ = len(addresses)  # read through its address above
+        _ = y0^  # the copies in float32, read by the run, which waited
+        _ = args^
+        return
     var notices = List[String]()
     var own = LsodaOptions()
     var given = String("")  # of the options that only LSODA reads
@@ -185,16 +199,22 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     f5_mint(fields^, result)
 
 
+def _with_states(a: F5IntPtr, y0: Int, args: Int) -> List[Int]:
+    """The request's addresses with those of y0 and args in the integration's word."""
+    var addresses = List[Int](capacity=_IVP_ADDRESSES)
+    for k in range(_IVP_ADDRESSES):  # small-loop(the request's addresses)
+        addresses.append(a[unsafe_offset=k])
+    addresses[0] = y0
+    addresses[3] = args
+    return addresses^
+
+
 def _in_word[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, own: LsodaOptions, given: String,
                        mut notices: List[String], dense: Bool) raises -> List[ResultArray]:
     """solve_ivp's answer in the word W: y0 and args in that width where they lie (themselves where they came in it)."""
     var y0 = StepperGiven[W](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=I_DTYPE])
     var args = StepperGiven[W](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])
-    var addresses = List[Int](capacity=_IVP_ADDRESSES)
-    for k in range(_IVP_ADDRESSES):  # small-loop(the request's addresses)
-        addresses.append(a[unsafe_offset=k])
-    addresses[0] = y0.address
-    addresses[3] = args.address
+    var addresses = _with_states(a, y0.address, args.address)
     var held = StepperHeld[W](ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
     var fields = _ivp_fields(f5_ints(Int(addresses.unsafe_ptr())), q, f, table, String(_WHERE), "fun", False, own, given, notices, dense,
                              held)

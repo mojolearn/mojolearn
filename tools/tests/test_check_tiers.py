@@ -612,7 +612,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "assimilation",
                                         "streaming",
                                         # lane w1434: linprog's and milp's float64 methods
-                                        "linprog"}
+                                        "linprog",
+                                        # lane S11: solve_ivp's sparse and matrix-free integrations
+                                        "stiff"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
@@ -645,6 +647,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["optimize/seam_program_points.mojo"] == {"integrate"}
     # lane w1434: the optimize table's float64 linear programs; the GPU column's split form asks through the CPU column's
     assert callees["optimize/host/seam_lp64.mojo"] == {"linprog"}
+    # lane S11: the large stiff integrations, and the sparse factorizations they ask for
+    assert callees["stiff/seam_stiff.mojo"] == {"stiff"}
+    assert callees["decomposition/seam_iteration_factor.mojo"] == {"linalgfn"}
     assert callees["statespace/seam_host_run.mojo"] == {"kalman", "kalmanwide", "kalmanfit"}
     assert callees["x_prep/host/seam_stages.mojo"] == {"stagebase", "stagemap", "stagecells", "stagetests", "stagefits",
                                                        "stagesums", "stagelast", "stagefunctions"}
@@ -662,7 +667,7 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["spatial/seam_pairwise.mojo"] == {"stats"}
     for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr", "specialmore", "speciallast", "kalman",
                   "kalmanwide", "kalmanfit", "stagebase", "stagelast", "launchbase", "launchcensored", "stagefunctions",
-                  "launchfunctions", "linprog"):
+                  "launchfunctions", "linprog", "stiff"):
         assert any(stack in units for units in callees.values()), stack
 
 

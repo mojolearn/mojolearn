@@ -3458,6 +3458,21 @@ checks/native_tests/device_room_batches_device.mojo	conformal/sabotage/w1383_bat
 # w1426-queue-previous-targets (GPU): glm/impl/gram_members.mojo's queue gives a fold group after its first the rows and
 # targets of the group before it. device_room_batches_device FAILS ("case 16": byte ... in one batch and ... in several)
 checks/native_tests/device_room_batches_device.mojo	glm/sabotage/w1426_queue_previous_targets.patch
+# w1431-queue-previous-group (GPU): x_linear/ridge_members.mojo ridge_fit_members_device makes a fold group after a queue's
+# first of the group before it. device_room_batches_device FAILS ("case 17": byte ... in one batch and ... in several)
+checks/native_tests/device_room_batches_device.mojo	x_linear/sabotage/w1431_queue_previous_group.patch
+# w1431-glm-queue-previous-rows (GPU): x_linear/glm_members.mojo glm_fit_members_device gives a fold group after a queue's
+# first the rows of the group before it. device_room_batches_device FAILS ("case 21": byte ... in one batch and ... in several)
+checks/native_tests/device_room_batches_device.mojo	x_linear/sabotage/w1431_glm_queue_previous_rows.patch
+# w1431-qn-queue-previous-rows (GPU): glm/impl/qn/qn_members.mojo qn_fit_members_device gives a fold group after a queue's
+# first the rows of the group before it. device_room_batches_device FAILS ("case 22": byte ... in one batch and ... in several)
+checks/native_tests/device_room_batches_device.mojo	glm/sabotage/w1431_qn_queue_previous_rows.patch
+# w1443-kmeans-queue-previous-rows (NVIDIA, AMD): cluster/kmeans_members.mojo kmeans_fit_members_device gives a fold group after a
+# queue's first the rows of the group before it. device_room_batches_device FAILS ("case 25": byte ... in one batch and ... in several)
+checks/native_tests/device_room_batches_device.mojo	cluster/sabotage/w1443_kmeans_queue_previous_rows.patch
+# w1443-trees-queue-previous-rows (NVIDIA, AMD): ensemble/forest_members.mojo _queue gives a fold group after a queue's first the rows
+# of the group before it. device_room_batches_device FAILS ("case 26": byte ... in one batch and ... in several)
+checks/native_tests/device_room_batches_device.mojo	ensemble/sabotage/w1443_trees_queue_previous_rows.patch
 # w1437-stack-panel-halved: x_decomp/lu_stack.mojo takes a 'pos' stack's sums off in panels of 16 columns, its matrices alone in
 # panels of 32. linalg_stack_words FAILS (cases 3 and 4: "matrix 0, byte ... in the stack, ... alone")
 checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_stack_panel_halved.patch
@@ -3471,7 +3486,7 @@ checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_lu_chunk_beg
 # ("trans='T': x[0] is 0.5, by hand -0.5")
 checks/native_tests/sparse_factor_handle.mojo	decomposition/sabotage/w1437_factor_direction_ignored.patch
 # w1432-robust-block-anew (GPU): optimize/robust_body.mojo robust_part_unit begins its sums again at every block of scenarios.
-# device_room_batches_device FAILS ("case 18": byte ... in one batch and ... in several)
+# device_room_batches_device FAILS ("case 24": byte ... in one batch and ... in several)
 checks/native_tests/device_room_batches_device.mojo	optimize/sabotage/w1432_robust_block_anew.patch
 # w1383-block-of-the-first-rows (GPU): x_ann/tsne_device.mojo _asked_rows takes the first rows' distances for every block.
 # device_room_batches_device FAILS ("case 10")

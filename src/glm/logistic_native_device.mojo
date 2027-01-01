@@ -10,6 +10,8 @@ from glm.logistic_native_api import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.neural_context import process_ctx
+from glm.impl.qn.qn_members import QN_MEMBERS_SERVED, qn_fit_members_device  # lane w1431
+from glm.qn_members_types import qn_members_at
 from glm.estimators_impl import qn_link_from_device
 from glm.py2mojo_rows import ROWS_LOG, rows_call, rows_device
 from glm.estimator import (
@@ -36,6 +38,20 @@ struct QnDeviceKernels(QnNativeKernels):
     @staticmethod
     def multiclass() -> Bool:
         return True
+
+    @staticmethod
+    def members() -> Bool:
+        # (lane w1431) QN_NATIVE_FIT_MEMBERS is served (glm/impl/qn/qn_members.mojo: an identical build)
+        return QN_MEMBERS_SERVED
+
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        """QN_NATIVE_FIT_MEMBERS: the fits of several members in rounds (glm/impl/qn/qn_members.mojo). 0: every
+        member's status is written; 1: not served."""
+        var ctx = process_ctx[_CONTEXT]()
+        var served = qn_fit_members_device(ctx, qn_members_at(address))
+        ctx.synchronize()
+        return served
 
     @staticmethod
     def fit(r: QnFitRequest) raises -> Int:

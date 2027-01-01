@@ -3,9 +3,10 @@
 for. The failure that matters is a key that stays still when what a group reads moved, so each thing the reading rests
 on has the case in which it gives the WHOLE modules back: a form this reader does not know, a reader of the table the
 proof does not list, a call of a finder with no fact. And the checkout itself is held to the proof: its two modules
-read, every path is stated by a schema file, no module reads the table beside the route, and every call of a finder
-whose argument is no literal has its row in tools/ops/front_names_facts.tsv (a call added without one fails here: read
-where its name comes from, then write the row). No build, no library: the orchestrator runs it with the tool tests."""
+read, every path is stated by a schema file, no module reads the table beside the route, every call of a finder whose
+argument is no literal has its row in tools/ops/front_names_facts.tsv (a call added without one fails here: read where its
+name comes from, then write the row), and the names the derivative rules join are held by their pieces (audit w1444). No
+build, no library: the orchestrator runs it with the tool tests."""
 import json
 import re
 import sys
@@ -187,11 +188,77 @@ def test_a_path_is_found_as_a_word_and_as_a_dotted_part_of_one():
     assert FN.tokens_in("normal medians a_b stats.normal.pdf", paths) == set()
 
 
-def test_the_facts_table_is_rows_of_four_and_a_row_of_another_form_is_a_doubt(tmp_path):
+def test_a_find_that_is_put_together_or_called_another_way_is_never_taken_for_a_literal():
+    """Audit w1444: each form by which a name could be asked for and no row be owed. A finder's bracket closed behind one
+    literal alone gives a name; the find under another name, as a value, by its entry or by its symbol is seen."""
+    def read(line, rel="x/asks.mojo", head=""):
+        return FN.file_doubts(rel, "%sdef f(name: String) raises -> Int:\n    %s\n" % (head, line))
+    # the literal is a piece: `String("stats.") + name` was read as the literal "stats."
+    for line in ('return verify_c_function_find(String("stats.") + name)', 'return function_find("stats." + name)',
+                 'return function_find(String("a.b") + String(".c"))'):
+        assert read(line)[1] == [line], line
+    for line in ('return verify_c_function_find(String("a.b"))', 'return function_find( "a.b" )'):
+        assert read(line)[1] == [], line
+    for line in ("var again = verify_c_function_find", "return asks_by(function_find, name)"):
+        assert "another name or hands it on" in read(line)[0][0], line
+    renamed = "from core.verify_c import verify_c_function_find as look\n\n\n"
+    assert "another name" in read("return look(name)", head=renamed)[0][0]
+    assert read("return 0", head="from core.verify_c import verify_c_function_find, verify_c_result_free\n\n\n")[0] == []
+    entry = "return column_call2(_entry(VERIFY_C_FUNCTION_FIND), a, b)"
+    assert "by its entry" in read(entry)[0][0] and read(entry, rel=FN.ENTRIES)[0] == []
+    symbol = 'return library.get_function[Int]("mojolearn_function_find")(a, b)'
+    assert read(symbol)[1] == [symbol]
+    # two calls of one text are two: the row's count is of the lines that were read
+    two = "    var g = function_find(name)\n" * 2
+    assert FN.file_doubts("x/two.mojo", "def f(name: String) raises:\n" + two)[1] == ["var g = function_find(name)"] * 2
+    # an id that no find gave: arithmetic on one
+    for line in ("return verify_c_function_describe(function + 1, devices)", "return function_plan_at(3)[].layout"):
+        assert "no plain name" in read(line)[0][0], line
+    for line in ("return verify_c_function_reads(-1, name)", "return function_plan_at(plan.function)[].layout",
+                 'return verify_c_function_describe(verify_c_function_find("a.b"), devices)'):
+        assert read(line)[0] == [], line
+
+
+def test_the_pieces_of_a_name_hold_every_path_they_can_make():
+    """Audit w1444: the derivative rules join names at run time, and the first reading held none of them."""
+    paths = frozenset(("stats.norm.pdf", "stats.beta.cdf", "special.erf", "signal.firwin", "signal.firwin2", "ot.plan", "ot.plan_vjp",
+                       "nn.conv_forward", "nn.conv_backward", "median"))
+    pieces = FN.pieces_of(paths)
+
+    def made(code):
+        return FN.joined_names("def f(law: String) -> String:\n    %s\n" % code, pieces)
+    assert made('return String("stats.") + law + ".logpdf"') == {"stats.norm.pdf", "stats.beta.cdf"}
+    assert made('return "special." + law') == {"special.erf"}
+    assert made('return law + ".pdf"') == {"stats.norm.pdf"}                  # (a module's name from the data, an end of the code)
+    assert made('return law + "_vjp"') == {"ot.plan", "ot.plan_vjp"}          # the longer path, and the one it is made of
+    assert made('return law + "2"') == {"signal.firwin", "signal.firwin2"}
+    assert made('return String(law[byte=:law.rfind("_forward")]) + "_backward"') == {"nn.conv_forward", "nn.conv_backward"}
+    assert made('return String("signal.fir") + law') == {"signal.firwin", "signal.firwin2"}
+    # a refusal's words, another module's beginning, a word that is no piece, a comment and a docstring: nothing
+    assert made('return "mojolearn.stats." + law') == set() and made('return "opt." + law') == set()
+    assert made('return law  # "stats." + law') == set() and made('"""stats."""\n    return law') == set()
+    # a table in a long string is read too, its line ends being no part of a word
+    assert made('return """a|b\nspecial.|c"""') == {"special.erf"} and made('return "a\\nspecial.|c"') == {"special.erf"}
+
+
+def test_a_join_over_a_bare_dot_needs_a_fact_in_a_module_that_makes_nodes_and_nowhere_else():
+    joined = 'var path = owner + "." + method'
+    body = "def f(owner: String, method: String):\n    %s\n" % joined
+    maker = "from autograd.function_node import fn_node_words\n\n\n"
+    assert FN.file_doubts("x/makes.mojo", maker + body)[1] == [joined] and FN.file_doubts("x/words.mojo", body)[1] == []
+    for line in ('path += "."', 'var path = owner + String("_")', 'return String(call.name[byte=:dot]) + "." + method'):
+        assert FN.file_doubts("x/makes.mojo", maker + "def f():\n    %s\n" % line)[1] == [line], line
+    place = 'var name = String(call.name[byte=call.name.rfind(".") + 1:])'
+    assert FN.file_doubts("x/makes.mojo", maker + "def f():\n    %s\n" % place)[1] == []
+
+
+def test_the_facts_table_is_rows_of_five_and_a_row_of_another_form_is_a_doubt(tmp_path):
     facts = tmp_path / "facts.tsv"
-    facts.write_text("# a note\n\nx/a.mojo\tvar c = f(name)\twhole\tits caller's literal\nx/b.mojo\tg(n)\tnames:a.one,b.two\tmade of two\n")
-    assert FN.read_facts(facts) == {("x/a.mojo", "var c = f(name)"): "whole", ("x/b.mojo", "g(n)"): "names:a.one,b.two"}
-    for row in ("x/a.mojo\tf(name)\twhole\n", "x/a.mojo\tf(name)\tsome\twhy\n", "x/a.mojo\tf(name)\twhole\t \n"):
+    facts.write_text("# a note\n\nx/a.mojo\tvar c = f(name)\t2\twhole\tits caller's literal\n"
+                     "x/b.mojo\tg(n)\t1\tnames:a.one,b.two\tmade of two\n")
+    assert FN.read_facts(facts) == {("x/a.mojo", "var c = f(name)"): (2, "whole"), ("x/b.mojo", "g(n)"): (1, "names:a.one,b.two")}
+    for row in ("x/a.mojo\tf(name)\twhole\twhy\n", "x/a.mojo\tf(name)\t1\tsome\twhy\n", "x/a.mojo\tf(name)\t1\twhole\t \n",
+                "x/a.mojo\tf(name)\t0\twhole\twhy\n", "x/a.mojo\tf(name)\t1\twhole\twhy\n" * 2):
         facts.write_text(row)
         with pytest.raises(FN.Doubt):
             FN.read_facts(facts)
@@ -202,7 +269,7 @@ def test_the_facts_table_is_rows_of_four_and_a_row_of_another_form_is_a_doubt(tm
 # ---------------------------------------------------------------------------------------- the groups' keys
 PATHS = ["KMeans", "svd", "other.fn", "unnamed.fn", "helper.fn"]
 HAND = 'def f() raises -> Int:\n    return verify_c_function_find(String("other.fn"))\n'
-FACT = "%s\t%s\twhole\tfunction_find's own body\n" % (FN.ROUTE, FIND_LINE)
+FACT = "%s\t%s\t1\twhole\tfunction_find's own body\n" % (FN.ROUTE, FIND_LINE)
 
 
 class Staged:
@@ -271,12 +338,24 @@ def test_a_doubt_anywhere_keeps_the_whole_modules_for_every_group(data, tmp_path
     s.more["x/asks.mojo"] = "def g(name: String) raises -> Int:\n    %s\n" % line
     got, why = s.project()
     assert got == {} and "no fact" in why and "x/asks.mojo" in why
-    s.facts.write_text(FACT + "x/asks.mojo\t%s\twhole\tits caller's literal\n" % line)
+    s.facts.write_text(FACT + "x/asks.mojo\t%s\t1\twhole\tits caller's literal\n" % line)
+    assert s.moved_by_the_row_of("unnamed.fn") == set()
+    # the same line a second time was read by nobody
+    one = s.more["x/asks.mojo"]
+    s.more["x/asks.mojo"] = one + "\n\ndef h(given: String) raises -> Int:\n    var name = String(\"un\") + given\n    %s\n" % line
+    got, why = s.project()
+    assert got == {} and "oftener than it says" in why
+    s.more["x/asks.mojo"] = one
+    # a name joined at run time of a literal of any module's code: every path of that piece is in every group's key
+    s.more["x/rules.mojo"] = "def path(name: String) -> String:\n    return String(\"unnamed.\") + name\n"
+    assert s.moved_by_the_row_of("unnamed.fn") == {"a", "b", "c"}
+    del s.more["x/rules.mojo"]
+    (s.tree / "x/rules.mojo").unlink()
     assert s.moved_by_the_row_of("unnamed.fn") == set()
     # a call that can put a name together: the names it can make are in every group's key, or no group is keyed by names
-    s.facts.write_text(FACT + "x/asks.mojo\t%s\tnames:unnamed.fn\tunnamed. and a word of the request\n" % line)
+    s.facts.write_text(FACT + "x/asks.mojo\t%s\t1\tnames:unnamed.fn\tunnamed. and a word of the request\n" % line)
     assert s.moved_by_the_row_of("unnamed.fn") == {"a", "b", "c"}
-    s.facts.write_text(FACT + "x/asks.mojo\t%s\tevery\tany name\n" % line)
+    s.facts.write_text(FACT + "x/asks.mojo\t%s\t1\tevery\tany name\n" % line)
     got, why = s.project()
     assert got == {} and "any name" in why
     # a reader of the table the proof does not list; the route's own call without its row; a form that does not read
@@ -404,6 +483,39 @@ def test_a_function_added_elsewhere_runs_no_test_that_cannot_ask_for_it(data, tm
                                                                  {"units": {"a": {"held": {"c": ""}}}}, "a", "c") is False
 
 
+@pytest.mark.parametrize("what", ["the runner", "its flags", "its toolchain", "the directory's code"])
+def test_a_library_that_compiles_the_runner_is_held_by_everything_but_the_entries(data, tmp_path, monkeypatch, what):  # noqa: F811
+    """Audit w1444 (tools/release_changed.py THE CONDITION, EXACTLY): unit c stands for the evidence unit, whose library
+    holds the verify runner. What can change an answer of a and b, whose processes opened it, moves its "held" word for
+    them, and they run; an entry neither can ask for moves no word (the test above)."""
+    import test_release_changed as T
+    from test_verify_parts import LANES, decide, ran, record
+    b = Built(data, monkeypatch)
+    for root in (b.FRONT_ROOT, b.C_ROOT):    # the runner, in the front's closure and in c's, as in the library
+        monkeypatch.setitem(T.REACH, root, T.REACH[root] + ["core/verify_run.mojo"])
+    data["core/verify_run.mojo"] = "def judged() -> Int:\n    return 1\n"
+    pin = cs.REPO / "pixi.toml"
+    pin.parent.mkdir(parents=True, exist_ok=True)
+    pin.write_text('[dependencies]\nmojo = "1.2.0"\n')
+    opened = {"a": [(LANES["a"], ["a", "c"])], "b": [(LANES["b"], ["b", "c"])], "c": [(LANES["c"], ["c"])]}
+    was = b.keys()
+    prior = record(tmp_path / "prior", T.build(tmp_path / "lib0", was, T.BYTES), opened=opened)
+    if what == "the runner":
+        data["core/verify_run.mojo"] = "def judged() -> Int:\n    return 2\n"
+    elif what == "its flags":
+        monkeypatch.setattr(cs, "target_flags", lambda target, mode: ["-O3", "--target", target, mode, "-D", "MOJOLEARN_X=1"])
+    elif what == "its toolchain":
+        pin.write_text('[dependencies]\nmojo = "1.3.0"\n')
+    else:
+        b.route = ROUTE_TEXT + "\n\ndef other() -> Int:\n    return 0\n"
+    now = b.keys()
+    assert all(was[u]["held"]["c"] and was[u]["held"]["c"] != now[u]["held"]["c"] for u in "ab")
+    lib = T.build(tmp_path / "lib1", now, dict(T.BYTES, c=b"c, compiled again"), front=b"the front, compiled again")
+    assert ran(decide(lib, [prior])) == LANES
+    # its bytes alone, with the front's own the prior's: the word is what would take it, and it is another one
+    assert ran(decide(T.build(tmp_path / "lib2", now, dict(T.BYTES, c=b"c, compiled again")), [prior])) == LANES
+
+
 # ---------------------------------------------------------------------------------------- the checkout
 def staged_modules():
     """{staged module: its file} of this checkout's libraries, without a stage: every module under src but the check
@@ -419,6 +531,13 @@ def staged_modules():
         out[rel] = path
     out.update({target: src / source for target, source in overlay.items() if (src / source).is_file()})
     return out
+
+
+def test_the_evidence_units_library_holds_the_runner_and_its_word_therefore_moves_with_it():
+    """The closure the "held" word is made of holds the runner by these imports (audit w1444)."""
+    root, evidence = ((REPO / "src" / rel).read_text() for rel in ("capi/split/unit_evidence.mojo", "core/multi_gpu_evidence.mojo"))
+    assert re.search(r"^from core\.multi_gpu_evidence import", root, re.M)
+    assert re.search(r"^from core\.verify_run import", evidence, re.M)
 
 
 def test_the_checkouts_directory_reads_and_every_path_has_its_schema_file():
@@ -437,21 +556,45 @@ def test_the_checkouts_directory_reads_and_every_path_has_its_schema_file():
 
 def test_the_checkouts_readers_are_the_ones_listed_and_every_finder_call_has_its_fact():
     facts = FN.read_facts()
-    assert "every" not in facts.values()
-    doubts, asked = [], set()
+    assert "every" not in {reach for _times, reach in facts.values()}
+    doubts, asked = [], {}
     for rel, path in sorted(staged_modules().items()):
         found = FN.file_doubts(rel, path.read_text(encoding="utf-8", errors="replace"))
         doubts += found[0]
-        asked |= {(rel, line) for line in found[1]}
+        for line in found[1]:
+            asked[(rel, line)] = asked.get((rel, line), 0) + 1
     assert doubts == []
-    # a call with no row: read where its name comes from, then write its row (tools/ops/front_names_facts.tsv)
-    assert sorted(asked - set(facts)) == []
-    # a row of a call that is gone is taken out with the call
-    assert sorted(set(facts) - asked) == []
+    # a line with no row, or that stands oftener than its row says: read where its words come from, then write its row or
+    # raise its count (tools/ops/front_names_facts.tsv)
+    assert sorted((at, n) for at, n in asked.items() if n > facts.get(at, (0, ""))[0]) == []
+    # a row of a line that is gone is taken out with the line
+    assert sorted((at, row[0]) for at, row in facts.items() if row[0] > asked.get(at, 0)) == []
+    # every line planted in one of the modules that ask now, or in a rule's, is found missing
+    for rel, finder in (("autograd/function_node.mojo", "verify_c_function_find"),
+                        ("metricsfn/rules_laws.mojo", "verify_c_function_find"), ("core/verify_run.mojo", "function_find")):
+        line = 'return %s(String("stats.") + law)' % finder
+        more = staged_modules()[rel].read_text() + "\n\ndef planted(law: String) raises -> Int:\n    %s\n" % line
+        assert [at for at in FN.file_doubts(rel, more)[1] if (rel, at) not in facts] == [line], rel
     # the refusal of an unknown name says no count (tools/ops/front_names.py, module note 2)
     route = (REPO / "src" / FN.ROUTE).read_text()
     body = route[route.index("def function_find(name: String)"):route.index("def _plan_build(")]
     assert "FUNCTION_SCHEMA_COUNT" not in body and "no function named '" in body
-    # no refusal of the route says the count: the only words that do are of two libraries of two builds in one process
-    assert [line for line in route.splitlines() if "String(FUNCTION_SCHEMA_COUNT" in line] == [
-        '        raise Error("RuntimeError: mojolearn core: this library describes " + String(FUNCTION_SCHEMA_COUNT)']
+    # no refusal of the route says the count, that of two libraries of two builds in one process among them
+    assert "String(FUNCTION_SCHEMA_COUNT" not in route
+
+
+def test_the_names_the_checkouts_rules_join_are_held():
+    """Audit w1444, on the real rules: the paths that a rule joins at run time are held by the literals of its module. Each
+    sample is one path the named line makes; none of them need stand whole in any module."""
+    src = REPO / "src"
+    paths = FN.read_directory((src / FN.DIRECTORY).read_text(), (src / "capi/split/front" / FN.ROWS).read_text())["paths"]
+    pieces = FN.pieces_of(paths)
+    for rel, start, end in (
+            ("autograd/function_rules_expr.mojo", "stats.", ""), ("autograd/function_rules_expr.mojo", "special.", ""),
+            ("autograd/function_rule_state.mojo", "special.", ""), ("metricsfn/rules_laws.mojo", "stats.", ".pdf"),
+            ("x_fft/rules_fftpack.mojo", "fft.", ""), ("x_fft/rules_fftpack.mojo", "fftpack.", ""),
+            ("mcrisk/rules_options.mojo", "mcrisk.", ""), ("signal/rules_designs.mojo", "signal.", ""),
+            ("interpolative/rules_interpolative.mojo", "linalg.interpolative.", ""), ("sampling/rules_sampling.mojo", "stats.sampling.", ""),
+            ("autograd/function_rule_companion.mojo", "", "_backward"), ("autograd/member_compose_folds.mojo", "metrics.", "")):
+        made = {p for p in paths if p.startswith(start) and p.endswith(end)}
+        assert made and made <= FN.joined_names((src / rel).read_text(), pieces), (rel, start, end)
