@@ -1,7 +1,7 @@
 --- a/causalx/forest.mojo
 +++ b/causalx/forest.mojo
-@@ -593,3 +593,3 @@
+@@ -596,3 +596,3 @@
      var tp = F32Ptr(unsafe_from_address=mx_address(kit, r.t, rooms))
 -    var wp = F32Ptr(unsafe_from_address=mx_address(kit, weights if weights >= 0 else cx_ones(kit, kit.r(x), 1), rooms))
 +    var wp = F32Ptr(unsafe_from_address=mx_address(kit, cx_ones(kit, kit.r(x), 1), rooms))  # SABOTAGE w1415-causal-leaf-weights-unread
-     var at = _TreesAt(Int(made.offsets.unsafe_ptr()), Int(made.feature.unsafe_ptr()), Int(made.threshold.unsafe_ptr()), Int(made.left.unsafe_ptr()))
+     var at = _TreesAt(Int(made.offsets.unsafe_ptr()), Int(made.feature.unsafe_ptr()), Int(made.threshold.unsafe_ptr()), Int(made.left.unsafe_ptr()),

@@ -1,0 +1,32 @@
+--- a/optimize/global_fn_entry.mojo
++++ b/optimize/global_fn_entry.mojo
+@@ -912,3 +912,3 @@
+         a[HF_FTOL] = Float32(tol)
+-    q[HQ_LOCAL_ITER] = Int32(local if local > 0 else (min(max(6 * n, 100), 1000) if method == 1 else 200 * n))
++    q[HQ_LOCAL_ITER] = Int32(min(max(6 * n, 100), 1000) if method == 1 else 200 * n)  # SABOTAGE w1440-optimize-limits-unread
+     var work = 2 * n * maxiter * len(plan)
+--- a/optimize/shgo_fn_run.mojo
++++ b/optimize/shgo_fn_run.mojo
+@@ -301,4 +301,4 @@
+     solve.lend(4, pairs, two)
+-    if call.q[unsafe_offset=S_OWN + 2] > 0:
++    if call.q[unsafe_offset=S_OWN + 2] > SEARCH_MOST:
+         solve.option("maxiter", Float64(call.q[unsafe_offset=S_OWN + 2]))
+     if c.ftol >= 0.0:
+--- a/optimize/tools_fn_entry.mojo
++++ b/optimize/tools_fn_entry.mojo
+@@ -144,3 +144,3 @@
+     q[LQ_OLDER] = Int32(call.q[unsafe_offset=S_OWN + 1])
+-    q[LQ_BRACKETS] = Int32(maxiter)
++    q[LQ_BRACKETS] = Int32(10)
+     var kept = RowAnswers(parts.any() or asked.bound.any())
+@@ -532,3 +532,3 @@
+         raise call.refuse("max_iter and lsmr_maxiter must be at most 16777216")
+-    var a = List[Float32](length=1, fill=Float32(tol))
++    var a = List[Float32](length=1, fill=Float32(1e-10))
+     if trf:
+@@ -554,3 +554,3 @@
+         q[ZQ_N] = Int32(n)
+-        q[ZQ_MAXITER] = Int32(maxiter if maxiter > 0 else 100)
++        q[ZQ_MAXITER] = Int32(100)
+         q[ZQ_LSMR_MAXITER] = Int32(lsmr_maxiter if lsmr_maxiter > 0 else min(m, n))
