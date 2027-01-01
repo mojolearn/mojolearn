@@ -1,8 +1,0 @@
-diff --git a/operators/held.mojo b/operators/held.mojo
---- a/operators/held.mojo
-+++ b/operators/held.mojo
-@@ -222,3 +222,3 @@
-                 held.append(operator_held(HELD_SPARSE if matrix else HELD_DIAGONAL, op_int(p, nodes[k] + ON_ROWS),
--                                          op_int(p, nodes[k] + ON_COLS), slot, there + 4 * skips[k],
-+                                          op_int(p, nodes[k] + ON_COLS), slot, there,  # SABOTAGE w1332-hierarchy-misplaced
-                                           node_entries(p, nodes[k]) if matrix else 0, skips[k]))

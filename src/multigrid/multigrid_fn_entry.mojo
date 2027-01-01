@@ -20,7 +20,7 @@ THE RESULT: a RESULT this entry mints; of multigrid_solve with accel, the solver
 A HIERARCHY is the uint32 words of a linear operator (operators/words.mojo ON_CYCLE), or of the transpose of one, whose solve is
 that of A^T: what the gradient of a solve asks (multigrid/rules_multigrid.mojo).
 ON THE DEVICE. b and x0 are read where a session has them, and x stays there where b was. The matrices of a hierarchy made in a
-session on a GPU stay there too, in one slot its RESULT owns (operators/held.mojo `cycle_held_of`): a solve and a product read them
+session on a GPU stay there too, in one slot its RESULT owns (multigrid/hierarchy_held.mojo), and so do those a solve makes, for the call: a solve and a product read them
 where they lie; multigrid_level, which answers a level's arrays, brings that level home, counted.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
@@ -37,13 +37,14 @@ from core.result_array import ResultArray
 from core.session_queue import on_session_queue
 from core.sparse_admit import SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseDesc, sparse_admit_csr32
 from core.structured_context import STRUCTURED_CTX_SLOT
+from multigrid.hierarchy_held import HeldSlot, hierarchy_field, hierarchy_held
 from multigrid.setup import (
-    MG_AGGREGATION, MG_RUGE_STUBEN, MG_SOLVED_MOST, MgAsk, MgCsr, SMOOTHER_L1_JACOBI, SMOOTHER_NONE, mg_canonical, mg_defaults,
+    MG_AGGREGATION, MG_RUGE_STUBEN, MG_SOLVED_MOST, MgAsk, MgCsr, MgHierarchy, SMOOTHER_L1_JACOBI, SMOOTHER_NONE, mg_canonical, mg_defaults,
     mg_lent, mg_turned, multigrid_setup,
 )
 from multigrid.solve import MgSystem, MgVector, multigrid_iterate
 from operators.from_matrix import operator_of_matrix
-from operators.held import cycle_held_of, held_csr_home, held_home
+from operators.held import held_csr_home, held_home
 from operators.words import (
     HELD_SPARSE, OC_LEVELS, ON_COLS, ON_HEAD, ON_KIND, ON_MATRIX, ON_ROWS, OW_HEAD, OW_NESTED, OperatorView, OpWords, cycle_at,
     cycle_nodes, cycle_with_form, held_as, node_entries, op_int, op_words, operator_admit, operator_held_dense,
@@ -310,6 +311,7 @@ def _solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     """multigrid_solve: the RESULT's handle."""
     var who = String("multigrid_solve")
     var held = List[UInt32]()
+    var own = HeldSlot()  # of a hierarchy this call makes on the device
     var m = MgSystem(MgCsr(0, 0))
     var by_matrix = a[unsafe_offset=_A_A] != 0
     if by_matrix:
@@ -331,7 +333,13 @@ def _solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     elif by_matrix:
         var ask = mg_defaults(q[unsafe_offset=_Q_METHOD], who)
         _tables(a, ask)
-        var made = multigrid_setup[DEVICE](m.host.copy(), ask)
+        var hierarchy = multigrid_setup[DEVICE](m.host.copy(), ask)
+        var made: List[UInt32]
+        comptime if DEVICE:  # (its matrices stay where they were made, in a slot of this call's)
+            made = hierarchy_held(hierarchy, own)
+        else:
+            made = hierarchy.words()
+        _ = len(hierarchy.nodes)  # (read by the copies above, which have ended)
         held = cycle_with_form(OperatorView(Int(made.unsafe_ptr()), len(made)), q[unsafe_offset=_Q_CYCLE])
         _ = len(made)  # read through its address above
     else:
@@ -348,6 +356,7 @@ def _solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     if accel != _ACCEL_NONE:
         var handle = _accelerated(accel, cycle, m, b, x0, tol, maxiter)
         _ = len(held)  # read through its address above
+        own.keep()
         return handle
     comptime if DEVICE:
         comptime assert on_session_queue(STRUCTURED_CTX_SLOT), "a lent vector is read on the session's queue"
@@ -359,6 +368,7 @@ def _solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     var lengths = List[Float64]()
     var info = multigrid_iterate[DEVICE](cycle, m, b, x0, tol, maxiter, MgVector(to, answers.there), lengths, who)
     _ = len(held)  # read through its address above
+    own.keep()
     m.keep()
     fields.alloc_ints(1, List[Int](), [info])
     fn_lent[DType.float64](fields.alloc(2, [len(lengths)]), len(lengths)).copy_from(Span(lengths))
@@ -439,15 +449,17 @@ def _described_hierarchy[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr)
     return fields.mint()
 
 
-def _hierarchy_answer[DEVICE: Bool](words: List[UInt32], keeps: Bool) raises -> Int:
+def _hierarchy_answer[DEVICE: Bool](hierarchy: MgHierarchy, keeps: Bool) raises -> Int:
     """The hierarchy the setup made. A caller that keeps the RESULT (a session does: schema "device_answers"; operators/
     operator_fn_entry.mojo `_Q_KEEPS` says why another is given the numbers) has its matrices on the device from here on."""
     var held = List[ResultArray]()
     comptime if DEVICE:
         if keeps:
-            var named = cycle_held_of(words, held)
+            var own = HeldSlot()
+            var named = hierarchy_held(hierarchy, own)
+            held.append(hierarchy_field(own))
             return _words_answer([String("hierarchy")], named, held)
-    return _words_answer([String("hierarchy")], words, held)
+    return _words_answer([String("hierarchy")], hierarchy.words(), held)
 
 
 def _words_answer(var names: List[String], words: List[UInt32], mut held: List[ResultArray]) raises -> Int:
@@ -486,8 +498,8 @@ def multigrid_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
             var who = String("ruge_stuben_solver") if operation == MF_RUGE_STUBEN else String("smoothed_aggregation_solver")
             var m = _matrix(a, q, who)
             var ask = _asked(operation, a, q, f, m.rows)
-            var words = multigrid_setup[DEVICE](m^, ask)
-            handle = _hierarchy_answer[DEVICE](words, q[unsafe_offset=_Q_KEEPS] != 0)
+            var hierarchy = multigrid_setup[DEVICE](m^, ask)
+            handle = _hierarchy_answer[DEVICE](hierarchy,q[unsafe_offset=_Q_KEEPS] != 0)
         elif operation == MF_PRECONDITIONER:
             var h = _hierarchy(a, q, String("multigrid_preconditioner"))
             # (of a hierarchy on the device the operator names the same slot, which the hierarchy's RESULT owns)

@@ -31,7 +31,7 @@ operator from a matrix by the dtype word of its request). A whole number is its 
                     coarsest level is solved, the factor of each sweep, level by level; then the nodes: of every level but the
                     coarsest its matrix A, the diagonal W its sweeps x += factor W (b - A x) take, P from the next level and R
                     to it; of the coarsest A, and A's inverse where it is solved, else W. All of them ON_MATRIX and ON_DIAGONAL, or
-                    all ON_HELD (operators/held.mojo `cycle_held_of`)
+                    all ON_HELD (multigrid/hierarchy_held.mojo)
       ON_BANDED     how many diagonals, the offset of each, the table's width, the table by rows (float32): entry c of its row j
                     stands in column c of diagonal offsets[j], a cell outside the matrix is read by nothing (scipy's dia form)
       ON_BLOCKED    a block's rows and columns, how many blocks, the offsets of the rows of blocks, the column of blocks of each, the

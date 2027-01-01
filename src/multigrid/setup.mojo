@@ -17,15 +17,19 @@ linalg.pinvh (decomposition/seam_matrix_fn.mojo), on the same column. A TRANSPOS
 column: on the device the core's one turn (core/csr_turn.mojo), on the host the core's counting sort; the order is the one stable one, so the words are the same. Host loops here are over the levels, and over the
 coarsest matrix, at most MG_SOLVED_MOST rows, which is laid out dense for its inverse.
 
-READS a level: one word a round of the splitting (a few, about log n), the counts, then the arrays of P. Between two products a
-matrix stands on the host, where the operator's words are: a transfer, no work. The setup runs once a matrix; a cycle reads
-nothing.
+ON THE DEVICE (lane w1332) the finest matrix goes up once; every matrix made from it stays there (`MgCsr.on`) from one step to the next, and
+so do the near-nullspace and the smoother's weights. READS a level: one word a round of the splitting (a few, about log n), the counts, and
+what the product reads to place its rows, a count a row. The coarsest matrix comes home, once, for its inverse. `MgHierarchy.words` is the
+hierarchy on the host; multigrid/hierarchy_held.mojo leaves it on the device. The setup runs once a matrix; a cycle reads nothing.
 
 No state: a second binary compiling this file holds nothing."""
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import identical_cos
 from core.d64_words import D64_ONE, dv, dw
+from core.device_lent import device_view
+from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import MEMBER_F32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from core.decomp_csr_impl import csr_index_words, csr_rows_ascending
 from core.csr_turn import TurnAt, csr_turn_room, csr_turn_structure, csr_turn_values
@@ -33,8 +37,9 @@ from core.fn_entry_kit import fn_lent
 from core.result_store import result_at, result_release
 from core.sparse_admit import SPARSE_LAYOUT_BIT, SparseCsr32, sparse_csr_descriptor
 from core.sparse_coo_csr_impl import sparse_csc_to_csr
-from core.step_run import StepInts, StepRun
+from core.step_run import StepBody, StepInts, StepRun
 from core.structured_context import STRUCTURED_CTX_SLOT
+from core.transfer import transfer_download_list
 from decomposition.matrix_fn_request import MATRIX_FN_PINVH, matrix_fn_addresses, matrix_fn_floats, matrix_fn_ints
 from decomposition.seam_matrix_fn import seam_matrix_fn
 from decomposition.seam_sparse_product import seam_sparse_product
@@ -67,12 +72,15 @@ comptime SMOOTHER_CHEBYSHEV = 3
 
 
 struct MgCsr(Copyable, Movable):
-    """A CSR matrix on the host, its float32 values as their bits."""
+    """A CSR matrix on the host, its float32 values as their bits; or (`on`) its three arrays on the device, `count` entries, the lists then
+    empty. No step writes a matrix that is made, so copies of it share the buffers."""
     var rows: Int
     var cols: Int
     var ptr: List[Int32]
     var idx: List[Int32]
     var val: List[Int32]
+    var on: List[DeviceBuffer[DType.int32]]
+    var count: Int
 
     def __init__(out self, rows: Int, cols: Int):
         self.rows = rows
@@ -80,9 +88,40 @@ struct MgCsr(Copyable, Movable):
         self.ptr = List[Int32](length=rows + 1, fill=Int32(0))
         self.idx = List[Int32]()
         self.val = List[Int32]()
+        self.on = List[DeviceBuffer[DType.int32]]()
+        self.count = 0
+
+    def __init__(out self, rows: Int, cols: Int, var on: List[DeviceBuffer[DType.int32]], count: Int):
+        """Of three arrays on the device."""
+        self.rows = rows
+        self.cols = cols
+        self.ptr = List[Int32]()
+        self.idx = List[Int32]()
+        self.val = List[Int32]()
+        self.on = on^
+        self.count = count
+
+    def lies(self) -> Bool:
+        """Whether it is on the device."""
+        return len(self.on) > 0
 
     def entries(self) -> Int:
-        return len(self.idx)
+        return self.count if len(self.on) > 0 else len(self.idx)
+
+    def home(self) raises -> MgCsr:
+        """It on the host (the finest matrix has its host lists still: no transfer). Waits."""
+        var made = MgCsr(self.rows, self.cols)
+        if len(self.ptr) > 0:
+            made.ptr = self.ptr.copy()
+            made.idx = self.idx.copy()
+            made.val = self.val.copy()
+            return made^
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+            made.ptr = transfer_download_list[DType.int32](ctx, self.on[0], self.rows + 1)
+            made.idx = transfer_download_list[DType.int32](ctx, self.on[1], self.count)
+            made.val = transfer_download_list[DType.int32](ctx, self.on[2], self.count)
+        return made^
 
     def words(self) raises -> List[UInt32]:
         """The matrix as a linear operator."""
@@ -92,6 +131,63 @@ struct MgCsr(Copyable, Movable):
         _ = len(self.idx)
         _ = len(self.val)
         return made^
+
+
+struct MgLine(Movable):
+    """A run's words of one kind: a list on the host, or (`on`) a buffer on the device. A level's aggregates, int32, and its near-nullspace,
+    float64 words."""
+    var ints: List[Int32]
+    var words: List[UInt64]
+    var on_ints: List[DeviceBuffer[DType.int32]]
+    var on_words: List[DeviceBuffer[DType.uint64]]
+
+    def __init__(out self):
+        self.ints = List[Int32]()
+        self.words = List[UInt64]()
+        self.on_ints = List[DeviceBuffer[DType.int32]]()
+        self.on_words = List[DeviceBuffer[DType.uint64]]()
+
+
+struct MgHierarchy(Movable):
+    """What the setup makes: the nodes of a V cycle in the order of operators/words.mojo `operator_cycle`, each a matrix or (`weighs`) a
+    diagonal, whose numbers are then the third array alone; and the cycle's settings."""
+    var nodes: List[MgCsr]
+    var weighs: List[Bool]
+    var factors: List[Float32]
+    var alike: Bool
+    var before: Int
+    var after: Int
+    var solved: Bool
+
+    def __init__(out self):
+        self.nodes = List[MgCsr]()
+        self.weighs = List[Bool]()
+        self.factors = List[Float32]()
+        self.alike = False
+        self.before = 0
+        self.after = 0
+        self.solved = True
+
+    def add(mut self, var node: MgCsr, weighs: Bool = False):
+        self.nodes.append(node^)
+        self.weighs.append(weighs)
+
+    def words(self) raises -> List[UInt32]:
+        """The cycle as a linear operator whose matrices are in its words: of a hierarchy on the device they come home, one after another."""
+        var made = List[List[UInt32]]()
+        for k in range(len(self.nodes)):  # driver-loop: over the hierarchy's matrices
+            if self.weighs[k]:
+                var values = self.nodes[k].val.copy()
+                comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                    if self.nodes[k].lies():
+                        values = transfer_download_list[DType.int32](process_ctx[STRUCTURED_CTX_SLOT](), self.nodes[k].on[2], self.nodes[k].rows)
+                made.append(operator_diagonal(Int(values.unsafe_ptr()), self.nodes[k].rows))
+                _ = len(values)  # read through its address above
+            elif self.nodes[k].lies():
+                made.append(self.nodes[k].home().words())
+            else:
+                made.append(self.nodes[k].words())
+        return operator_cycle(CYCLE_V, self.alike, self.before, self.after, self.solved, self.factors, made)
 
 
 @fieldwise_init
@@ -146,6 +242,63 @@ def mg_lent(rows: Int, cols: Int, entries: Int, offsets: Int, columns: Int, valu
     return made^
 
 
+def _taken[B: StepBody, DEVICE: Bool](mut run: StepRun[B, DEVICE], ptr: Int, idx: Int, val: Int, rows: Int, cols: Int,
+                                       entries: Int) raises -> MgCsr:
+    """The matrix whose arrays stand at three places of a run's words, in arrays of its own on the run's column. Waits."""
+    comptime if DEVICE:
+        var ctx = run.ctx[0].copy()
+        var places: List[Int] = [ptr, idx, val]
+        var on = List[DeviceBuffer[DType.int32]]()
+        var views = List[DeviceBuffer[DType.int32]]()
+        for k in range(3):  # small-loop(the matrix' arrays)
+            var count = rows + 1 if k == 0 else entries
+            var own = ctx.enqueue_create_buffer[DType.int32](max(count, 1))
+            if count > 0:
+                var part = run.on_i[0].create_sub_buffer[DType.int32](places[k], count)
+                ctx.enqueue_copy(dst_buf=own, src_buf=part)
+                views.append(part^)
+            on.append(own^)
+        ctx.synchronize()
+        _ = len(views)  # read by the copies the wait ended
+        return MgCsr(rows, cols, on^, entries)
+    else:
+        var made = MgCsr(rows, cols)
+        made.ptr = run.ints(ptr, rows + 1)
+        made.idx = run.ints(idx, entries)
+        made.val = run.ints(val, entries)
+        return made^
+
+
+def _laid[B: StepBody, DEVICE: Bool](mut run: StepRun[B, DEVICE], sources: List[DeviceBuffer[DType.int32]], places: List[Int],
+                                      counts: List[Int]) raises:
+    """The first counts[k] words of the k-th buffer to place places[k] of a run's words on the device. Waits."""
+    comptime if DEVICE:
+        var ctx = run.ctx[0].copy()
+        var views = List[DeviceBuffer[DType.int32]]()
+        for k in range(len(sources)):  # small-loop(a few arrays)
+            if counts[k] > 0:
+                var src = sources[k].create_sub_buffer[DType.int32](0, counts[k])
+                var dst = run.on_i[0].create_sub_buffer[DType.int32](places[k], counts[k])
+                ctx.enqueue_copy(dst_buf=dst, src_buf=src)
+                views.append(src^)
+                views.append(dst^)
+        ctx.synchronize()
+        _ = len(views)  # read by the copies the wait ended
+
+
+def _empty_there(rows: Int, cols: Int) raises -> MgCsr:
+    """A matrix on the device without an entry. Waits."""
+    var on = List[DeviceBuffer[DType.int32]]()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+        for k in range(3):  # small-loop(its arrays)
+            var own = ctx.enqueue_create_buffer[DType.int32](rows + 1 if k == 0 else 1)
+            own.enqueue_fill(Int32(0))
+            on.append(own^)
+        ctx.synchronize()
+    return MgCsr(rows, cols, on^, 0)
+
+
 def _turn_there[DEVICE: Bool](mut run: StepRun[MgBody, DEVICE], rows: Int, cols: Int, e: Int) raises:
     """The structure of the transpose, on the device, of the rows x cols matrix of e entries whose arrays stand in the run's words
     (core/csr_turn.mojo `csr_turn_structure`). Waits."""
@@ -155,27 +308,31 @@ def _turn_there[DEVICE: Bool](mut run: StepRun[MgBody, DEVICE], rows: Int, cols:
 
 
 def mg_turned[DEVICE: Bool](a: MgCsr) raises -> MgCsr:
-    """A^T, made on the column; its rows' columns ascend where A's do."""
+    """A^T, made on the column, where A is: on the host or on the device; its rows' columns ascend where A's do."""
     var entries = a.entries()
     if entries == 0:
-        return MgCsr(a.cols, a.rows)
+        return _empty_there(a.cols, a.rows) if a.lies() else MgCsr(a.cols, a.rows)
     comptime if DEVICE:
         var at = TurnAt(a.rows, a.cols, entries)
         var room = csr_turn_room(a.rows, a.cols, entries)
         if room > _MOST:
             raise Error("ValueError: mojolearn.sparse.linalg: a matrix of " + String(entries)
                 + " stored entries passes the words a 32-bit index reaches")
-        var ints = List[Int32](capacity=at.t_ptr)
+        var ints = List[Int32](capacity=1 if a.lies() else at.t_ptr)
         ints.append(Int32(0))
-        ints.extend(Span(a.ptr))
+        ints.extend(Span(a.ptr))  # (no word of one that lies on the device)
         ints.extend(Span(a.idx))
         ints.extend(Span(a.val))
         var ctx = List[DeviceContext]()
         ctx.append(process_ctx[STRUCTURED_CTX_SLOT]())
         var run = StepRun[MgBody, DEVICE](ctx^, ints^, room, List[UInt64](), 1)
+        if a.lies():
+            _laid(run, a.on, [at.ptr, at.idx, at.val], [a.rows + 1, entries, entries])
         _turn_there[DEVICE](run, a.rows, a.cols, entries)
         var queue = run.ctx[0].copy()
         csr_turn_values(queue, run.on_i[0], a.rows, a.cols, entries)
+        if a.lies():
+            return _taken(run, at.t_ptr, at.t_idx, at.key, a.cols, a.rows, entries)
         var made = MgCsr(a.cols, a.rows)
         made.ptr = run.ints(at.t_ptr, a.cols + 1)
         made.idx = run.ints(at.t_idx, entries)
@@ -224,7 +381,11 @@ def mg_described(a: MgCsr) -> List[Int64]:
 
 
 def _times(a: MgCsr, b: MgCsr) raises -> MgCsr:
-    """A B, by the library's product of two sparse matrices, each entry folded in float64 and rounded once."""
+    """A B, by the library's product of two sparse matrices, each entry folded in float64 and rounded once; where the two are, which is the
+    same side."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if a.lies():
+            return _times_there(a, b)
     var one = mg_described(a)
     var two = mg_described(b)
     var dtype = MEMBER_F32 | SPARSE_LAYOUT_BIT
@@ -248,6 +409,42 @@ def _times(a: MgCsr, b: MgCsr) raises -> MgCsr:
     finally:
         result_release(handle)
     return made^
+
+
+def _times_there(a: MgCsr, b: MgCsr) raises -> MgCsr:
+    """`_times` of two matrices on the device, whose product stays there (decomposition/sparse_product_run.mojo has the request's words). The
+    host reads what the product reads, a count a row. Waits."""
+    if a.entries() == 0 or b.entries() == 0:
+        return _empty_there(a.rows, b.cols)
+    var one: List[Int] = [Int(a.on[0].unsafe_ptr()), Int(a.on[1].unsafe_ptr()), Int(a.on[2].unsafe_ptr()), a.entries()]
+    var two: List[Int] = [Int(b.on[0].unsafe_ptr()), Int(b.on[1].unsafe_ptr()), Int(b.on[2].unsafe_ptr()), b.entries()]
+    var dtype = MEMBER_F32 | SPARSE_LAYOUT_BIT | DEVICE_ARRAY_BIT
+    var handle = seam_sparse_product(Int(one.unsafe_ptr()), dtype, Int(two.unsafe_ptr()), dtype, a.rows, a.cols, b.cols)
+    _ = len(one)  # read through their addresses above, as the matrices they name
+    _ = len(two)
+    _ = a.entries()
+    _ = b.entries()
+    var on = List[DeviceBuffer[DType.int32]]()
+    var entries = 0
+    try:
+        var held = result_at(handle)
+        entries = held[].arrays[1].rows
+        var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+        var views = List[DeviceBuffer[DType.int32]]()
+        for k in range(3 if entries > 0 else 0):  # small-loop(the matrix' arrays)
+            var count = a.rows + 1 if k == 0 else entries
+            var theirs = device_view[DType.int32](ctx, held[].arrays[k].device_word(0), count)
+            var own = ctx.enqueue_create_buffer[DType.int32](count)
+            ctx.enqueue_copy(dst_buf=own, src_buf=theirs)
+            on.append(own^)
+            views.append(theirs^)
+        ctx.synchronize()
+        _ = len(views)  # read by the copies the wait ended
+    finally:
+        result_release(handle)
+    if entries == 0:
+        return _empty_there(a.rows, b.cols)
+    return MgCsr(a.rows, b.cols, on^, entries)
 
 
 # ---------------------------------------------------------------- a level's run
@@ -287,6 +484,8 @@ struct _Level[DEVICE: Bool](Movable):
         self.run = StepRun[MgBody, Self.DEVICE](ctx^, ints^, room, words^, at.words)
         self.at = at
         self.q = StepInts(n, e)
+        if a.lies():
+            _laid(self.run, a.on, [at.ptr, at.idx, at.val], [n + 1, e, e])
         _turn_there[Self.DEVICE](self.run, n, n, e)
 
     def rows[STEP: Int](mut self, passes: Int = 1) raises:
@@ -402,11 +601,7 @@ struct _Level[DEVICE: Bool](Movable):
 
     def _p(mut self, cols: Int, entries: Int) raises -> MgCsr:
         """The matrix that stands in the words of P."""
-        var made = MgCsr(self.at.n, cols)
-        made.ptr = self.run.ints(self.at.p_ptr, self.at.n + 1)
-        made.idx = self.run.ints(self.at.p_idx, entries)
-        made.val = self.run.ints(self.at.p_val, entries)
-        return made^
+        return _taken(self.run, self.at.p_ptr, self.at.p_idx, self.at.p_val, self.at.n, cols, entries)
 
     def members(mut self, coarse: Int) raises -> MgCsr:
         """After `aggregates`: the points x aggregates matrix with an entry where a point is in one. Its values are no numbers."""
@@ -420,15 +615,43 @@ struct _Level[DEVICE: Bool](Movable):
         self.run.run[MG_NODES](self.at.n + 1, self.at.n, self._ints(block, 0))
         return self._p(self.at.n // block, self.at.n)
 
-    def made(mut self) raises -> List[Int32]:
-        return self.run.ints(self.at.made, self.at.e)
+    def with_values(mut self, values: Int) raises -> MgCsr:
+        """The level's matrix with the e values that stand at place `values` for its own (`at.val`: itself), on the run's column."""
+        return _taken(self.run, self.at.ptr, self.at.idx, values, self.at.n, self.at.n, self.at.e)
+
+    def points(mut self, src: Int) raises -> MgLine:
+        """The n int32 words from `src` on, on the run's column. Waits."""
+        var made = MgLine()
+        comptime if Self.DEVICE:
+            var ctx = self.run.ctx[0].copy()
+            var own = ctx.enqueue_create_buffer[DType.int32](self.at.n)
+            var part = self.run.on_i[0].create_sub_buffer[DType.int32](src, self.at.n)
+            ctx.enqueue_copy(dst_buf=own, src_buf=part)
+            ctx.synchronize()
+            _ = part^  # read by the copy the wait ended
+            made.on_ints.append(own^)
+        else:
+            made.ints = self.run.ints(src, self.at.n)
+        return made^
+
+    def diagonal(mut self, src: Int) raises -> MgCsr:
+        """The diagonal matrix of the n float32 words from `src` on, as a node of `MgHierarchy`."""
+        var line = self.points(src)
+        var made = MgCsr(self.at.n, self.at.n)
+        if len(line.on_ints) > 0:
+            for _ in range(3):  # small-loop(its numbers are the third array; the others are not read)
+                made.on.append(line.on_ints[0])
+            made.ptr = List[Int32]()
+            made.count = self.at.n
+        else:
+            swap(made.val, line.ints)
+        return made^
 
 
 # ---------------------------------------------------------------- aggregation
 
 
-def _tentative[DEVICE: Bool](joined: List[Int32], member: MgCsr, ask: MgAsk, block: Int, b: List[UInt64],
-                             mut coarse_b: List[UInt64]) raises -> MgCsr:
+def _tentative[DEVICE: Bool](joined: MgLine, member: MgCsr, ask: MgAsk, block: Int, b: MgLine, mut coarse_b: MgLine) raises -> MgCsr:
     """T of the aggregates `joined` of the nodes (`member`: `_Level.members`), B = T B_c."""
     var nodes = member.rows
     var coarse = member.cols
@@ -438,49 +661,60 @@ def _tentative[DEVICE: Bool](joined: List[Int32], member: MgCsr, ask: MgAsk, blo
     var of_each = mg_turned[DEVICE](member)  # each aggregate's nodes
     if m > _MOST // (block * k):
         raise Error(String(_WHO) + ask.who + ": the tentative prolongator has more than 2^31 - 1 entries; B has too many columns")
-    var made = MgCsr(n, coarse * k)
     var at = QrAt(coarse, m, nodes, block, k)
     if at.ints > _MOST or at.words > _MOST:
         raise Error(String(_WHO) + ask.who + ": the near-nullspace B passes the words a 32-bit index reaches")
-    var ints = List[Int32](capacity=at.t_ptr)
-    ints.extend(Span(of_each.ptr))
+    var ints = List[Int32](capacity=at.t_ptr if not DEVICE else 1)
+    ints.extend(Span(of_each.ptr))  # (on the device the four lists are empty: the arrays are laid below)
     ints.extend(Span(of_each.idx))
-    ints.extend(Span(joined))
+    ints.extend(Span(joined.ints))
     ints.extend(Span(member.ptr))
     var ctx = List[DeviceContext]()
     comptime if DEVICE:
         ctx.append(process_ctx[STRUCTURED_CTX_SLOT]())
-    var run = StepRun[QrBody, DEVICE](ctx^, ints^, at.ints, b.copy(), at.words)
+    var run = StepRun[QrBody, DEVICE](ctx^, ints^, at.ints, b.words.copy(), at.words)
+    comptime if DEVICE:
+        var sources: List[DeviceBuffer[DType.int32]] = [of_each.on[0], of_each.on[1], joined.on_ints[0], member.on[0]]
+        _laid(run, sources, [at.first, at.node, at.joined, at.before], [coarse + 1, m, nodes, nodes + 1])
+        if len(b.on_words) > 0:  # (the finest level's B went up with the run)
+            var queue = run.ctx[0].copy()
+            var given = run.on_u[0].create_sub_buffer[DType.uint64](at.b, n * k)
+            queue.enqueue_copy(dst_buf=given, src_buf=b.on_words[0])
+            queue.synchronize()
+            _ = given^  # written by the copy the wait ended
     var q = StepInts(coarse, m, nodes, block, k)
     run.run[QR_FACTOR](coarse, 8 * m * block * k * k, q)
     run.run[QR_ROWS](n + 1, 4 * n, q)
     run.run[QR_ENTRIES](n, 2 * n * k, q)
-    made.ptr = run.ints(at.t_ptr, n + 1)
-    made.idx = run.ints(at.t_idx, m * block * k)
-    made.val = run.ints(at.t_val, m * block * k)
-    coarse_b = run.words(at.r, coarse * k * k)
-    return made^
+    comptime if DEVICE:
+        var queue = run.ctx[0].copy()
+        var own = queue.enqueue_create_buffer[DType.uint64](coarse * k * k)
+        var part = run.on_u[0].create_sub_buffer[DType.uint64](at.r, coarse * k * k)
+        queue.enqueue_copy(dst_buf=own, src_buf=part)
+        queue.synchronize()
+        _ = part^  # read by the copy the wait ended
+        coarse_b.on_words.append(own^)
+    else:
+        coarse_b.words = run.words(at.r, coarse * k * k)
+    return _taken(run, at.t_ptr, at.t_idx, at.t_val, n, coarse * k, m * block * k)
 
 
-def _aggregated[DEVICE: Bool](mut level: _Level[DEVICE], a: MgCsr, ask: MgAsk, number: Int, block: Int, b: List[UInt64],
-                              mut coarse_b: List[UInt64], mut p: MgCsr, mut r: MgCsr) raises -> Int:
+def _aggregated[DEVICE: Bool](mut level: _Level[DEVICE], ask: MgAsk, number: Int, block: Int, b: MgLine, mut coarse_b: MgLine,
+                              mut p: MgCsr, mut r: MgCsr) raises -> Int:
     """P and R of one level of an aggregation, and how many unknowns the next has (0: no two are tied)."""
-    var joined: List[Int32]
+    var joined: MgLine
     var member: MgCsr
     var coarse: Int
     if block == 1:
         level.strong(ask.strength)
         level.draw(ask.seed, number)
         coarse = level.aggregates()
-        joined = level.run.ints(level.at.joined, level.at.n)
+        joined = level.points(level.at.joined)
         member = level.members(coarse)
     else:
         # the graph of the nodes: the sum of the sizes of the entries that tie two of them
         level.rows[MG_SIZES]()
-        var sizes = MgCsr(a.rows, a.cols)
-        sizes.ptr = a.ptr.copy()
-        sizes.idx = a.idx.copy()
-        sizes.val = level.made()
+        var sizes = level.with_values(level.at.made)
         var of_node = level.nodes(block)
         var graph = _times(mg_turned[DEVICE](of_node), _times(sizes, of_node))
         var ties = _Level[DEVICE](graph, ask.theta, ask.omega, ask.who)
@@ -488,26 +722,21 @@ def _aggregated[DEVICE: Bool](mut level: _Level[DEVICE], a: MgCsr, ask: MgAsk, n
         ties.strong(ask.strength)
         ties.draw(ask.seed, number)
         coarse = ties.aggregates()
-        joined = ties.run.ints(ties.at.joined, ties.at.n)
+        joined = ties.points(ties.at.joined)
         member = ties.members(coarse)
-    if coarse == 0 or coarse * ask.columns >= a.rows:
+    if coarse == 0 or coarse * ask.columns >= level.at.n:
         return 0
     var tentative = _tentative[DEVICE](joined, member, ask, block, b, coarse_b)
     if not ask.smoothed:
         r = mg_turned[DEVICE](tentative)
         p = tentative^
         return coarse * ask.columns
-    var smoother = MgCsr(a.rows, a.cols)
     level.rows[MG_SMOOTH]()
-    smoother.ptr = a.ptr.copy()
-    smoother.idx = a.idx.copy()
-    smoother.val = level.made()
+    var smoother = level.with_values(level.at.made)
     p = _times(smoother, tentative)
     if ask.turned:
         level.rows[MG_SMOOTH_TURNED]()
-        smoother.ptr = level.run.ints(level.at.t_ptr, a.rows + 1)
-        smoother.idx = level.run.ints(level.at.t_idx, a.entries())
-        smoother.val = level.made()
+        smoother = _taken(level.run, level.at.t_ptr, level.at.t_idx, level.at.made, level.at.n, level.at.n, level.at.e)
         r = mg_turned[DEVICE](_times(smoother, tentative))
     else:
         r = mg_turned[DEVICE](p)
@@ -533,8 +762,8 @@ def mg_factors(kind: Int, iterations: Int, degree: Int, omega: Float64, rho: Flo
     return made^
 
 
-def _inverse(a: MgCsr, symmetric: Bool, ask: MgAsk) raises -> List[UInt32]:
-    """The pseudo-inverse of the coarsest matrix as an operator: linalg.pinvh of A, or, for an unsymmetric one, of
+def _inverse(a: MgCsr, symmetric: Bool, ask: MgAsk) raises -> MgCsr:
+    """The pseudo-inverse of the coarsest matrix, which is on the host, as a matrix of n n entries: linalg.pinvh of A, or, for an unsymmetric one, of
     [[0, A], [A^T, 0]], whose lower left block it is (A's condition, not its square)."""
     var n = a.rows
     var order = n if symmetric else 2 * n
@@ -568,21 +797,20 @@ def _inverse(a: MgCsr, symmetric: Bool, ask: MgAsk) raises -> List[UInt32]:
             made.ptr[r + 1] = Int32((r + 1) * n)
     finally:
         result_release(handle)
-    return made.words()
+    return made^
 
 
-def multigrid_setup[DEVICE: Bool](var a: MgCsr, ask: MgAsk) raises -> List[UInt32]:
-    """The hierarchy of the square matrix `a` (canonical, finite) as the operator words of its V cycle."""
-    var nodes = List[List[UInt32]]()
-    var factors = List[Float32]()
+def multigrid_setup[DEVICE: Bool](var a: MgCsr, ask: MgAsk) raises -> MgHierarchy:
+    """The hierarchy of the square matrix `a` (canonical, finite, on the host) as the nodes of its V cycle."""
+    var made = MgHierarchy()
     var sweeps = len(mg_factors(ask.before, ask.iterations, ask.degree, 1.0, 1.0)) + len(
         mg_factors(ask.after, ask.iterations, ask.degree, 1.0, 1.0))
-    var b = ask.b.copy()
-    if len(b) == 0:
-        b = List[UInt64](length=a.rows * ask.columns, fill=D64_ONE)
+    var b = MgLine()
+    b.words = ask.b.copy()
+    if len(b.words) == 0:
+        b.words = List[UInt64](length=a.rows * ask.columns, fill=D64_ONE)
     var block = ask.block
     var symmetric = False
-    var solved = True
     var number = 0
     while True:  # driver-loop: over the levels
         var n = a.rows
@@ -591,7 +819,7 @@ def multigrid_setup[DEVICE: Bool](var a: MgCsr, ask: MgAsk) raises -> List[UInt3
             raise Error(String(_WHO) + ask.who + ": the coarsest level still has " + String(n) + " unknowns, more than the "
                 + String(MG_SOLVED_MOST) + " that are solved directly: raise max_levels")
         if last and number > 0:
-            nodes.append(a.words())
+            made.add(a.copy())
             break
         var level = _Level[DEVICE](a, ask.theta, ask.omega, ask.who)
         level.rows[MG_DIAGONAL]()
@@ -603,15 +831,22 @@ def multigrid_setup[DEVICE: Bool](var a: MgCsr, ask: MgAsk) raises -> List[UInt3
             level.rows[MG_UNLIKE]()
             symmetric = level.total(level.at.left) == 0
         if last:
-            nodes.append(a.words())
+            made.add(a.copy())
             break
+        comptime if DEVICE:
+            if number == 0:  # (the finest matrix, which went up with the level's words, is read there from here on)
+                var there = level.with_values(level.at.val)
+                swap(there.ptr, a.ptr)
+                swap(there.idx, a.idx)
+                swap(there.val, a.val)
+                a = there^
         var rho = level.bound()
         var p = MgCsr(0, 0)
         var r = MgCsr(0, 0)
         var coarse = 0
         if ask.method == MG_AGGREGATION:
-            var coarse_b = List[UInt64]()
-            coarse = _aggregated[DEVICE](level, a, ask, number, block, b, coarse_b, p, r)
+            var coarse_b = MgLine()
+            coarse = _aggregated[DEVICE](level, ask, number, block, b, coarse_b, p, r)
             swap(b, coarse_b)
             block = ask.columns
         else:
@@ -624,33 +859,32 @@ def multigrid_setup[DEVICE: Bool](var a: MgCsr, ask: MgAsk) raises -> List[UInt3
             else:
                 coarse = 0
         if coarse == 0 and n <= MG_SOLVED_MOST:
-            nodes.append(a.words())
+            made.add(a.copy())
             break
         # the smoother of this level
         if ask.before == SMOOTHER_L1_JACOBI or ask.after == SMOOTHER_L1_JACOBI:
             level.rows[MG_WEIGH_L1]()
         else:
             level.run.run[MG_WEIGH_JACOBI](n, n, level.q)
-        var weights = level.run.ints(level.at.weight, n)
-        factors.extend(mg_factors(ask.before, ask.iterations, ask.degree, ask.smoother_omega, rho))
-        factors.extend(mg_factors(ask.after, ask.iterations, ask.degree, ask.smoother_omega, rho))
-        nodes.append(a.words())
-        nodes.append(operator_diagonal(Int(weights.unsafe_ptr()), n))
-        _ = len(weights)  # read through its address above
+        made.factors.extend(mg_factors(ask.before, ask.iterations, ask.degree, ask.smoother_omega, rho))
+        made.factors.extend(mg_factors(ask.after, ask.iterations, ask.degree, ask.smoother_omega, rho))
+        made.add(a.copy())
+        made.add(level.diagonal(level.at.weight), True)
         if coarse == 0:
             # no unknown depends on another enough for a coarser level, and there are too many to solve: the sweeps are the
             # whole cycle, which such a matrix, nearly its own diagonal, needs no more than
-            solved = False
+            made.solved = False
             break
-        nodes.append(p.words())
-        nodes.append(r.words())
         var image = _times(a, p)
         a = _times(r, image)
+        made.add(p^)
+        made.add(r^)
         number += 1
-    if solved:
-        nodes.append(_inverse(a, symmetric and not ask.turned, ask))
+    if made.solved:
+        made.add(_inverse(a.home(), symmetric and not ask.turned, ask))  # (at most MG_SOLVED_MOST rows: one transfer)
         for _ in range(sweeps):  # small-loop(the coarsest level's sweeps: none are taken)
-            factors.append(Float32(0.0))
-    var alike = symmetric and ask.before == ask.after and not ask.turned
-    var before = len(mg_factors(ask.before, ask.iterations, ask.degree, 1.0, 1.0))
-    return operator_cycle(CYCLE_V, alike, before, sweeps - before, solved, factors, nodes)
+            made.factors.append(Float32(0.0))
+    made.alike = symmetric and ask.before == ask.after and not ask.turned
+    made.before = len(mg_factors(ask.before, ask.iterations, ask.degree, 1.0, 1.0))
+    made.after = sweeps - made.before
+    return made^
