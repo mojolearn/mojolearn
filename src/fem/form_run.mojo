@@ -16,6 +16,7 @@ THE ORDER OF EVERY SUM is fixed: points in the rule's order, entries in the item
 between cells in the order of theirs). So every number is the same word on the host and on every GPU.
 
 LIFETIMES: the arena owns every buffer a launch reads. No state: a second binary compiling this file holds nothing."""
+from core.d64_words import dsqrt, dv
 from core.fn_entry_kit import fn_lent
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -26,7 +27,7 @@ from fem.form_words import (
     FG_FIELDS_N, FG_FVERTS, FG_GD, FG_GIVEN, FG_GIVEN_MODE, FG_GIVEN_N, FG_GMAP, FG_GPTS, FG_GTAB, FG_LOCALS, FG_NF, FG_NFV, FG_NG, FG_NODES,
     FG_NORMALS, FG_NV, FG_PART, FG_ROW, FG_SCR, FG_SCRW, FG_SIDE, FG_TD, FG_VERTS, FG_WORDS, FM_BACK, FM_COTANGENT, FM_DIAGONAL, FM_GATHER,
     FM_GIVEN_BACK, FM_GIVEN_ROWS, FM_HAS_TAG, FM_HOLD, FM_INPUTS, FM_MATRIX, FM_MATRIX_ROWS, FM_OWN_MAP, FM_OWNER, FM_PAIR, FM_PLACE,
-    FM_PLACE_ROWS, FM_ROWS, FM_STARTS, FM_SUM, FM_TAKE_PAIR, FM_TAKE_TAG, FORM_PARTS, FP_BETWEEN, FP_BOUNDARY, FP_CELLS, FT_COLS,
+    FM_PLACE_ROWS, FM_ROWS, FM_SQUARE, FM_STARTS, FM_SUM, FM_TAKE_PAIR, FM_TAKE_TAG, FORM_PARTS, FP_BETWEEN, FP_BOUNDARY, FP_CELLS, FT_COLS,
     FT_IN, FT_ITEMS, FT_NQ, FT_OUT, FT_OWN, FT_TABLE, FT_WORDS, form_inputs, form_scratch_words, form_side_words, form_sides, form_slopes,
 )
 from fem.reference import (
@@ -135,6 +136,11 @@ struct FormRun(Movable):
     var starts: Int
     var values: Int           # word at
     var geometry_nodes: Int
+    var second: FormPart      # the preconditioner's program (`beside`)
+    var first_cols: Int
+    var second_cols: Int
+    var others: List[Bool]    # whether the facets' programs are asked now, and in the other turn
+    var held: List[Bool]
 
     def __init__(out self, var r: FemRun, kind: Int, gd: Int, degrees: List[Int], comps: List[Int], qdegree: Int, geometry_degree: Int) raises:
         """The form over the mesh of `r` (its points and cells, `mesh`ed), a field of each degree and number of components, rules exact to
@@ -226,6 +232,11 @@ struct FormRun(Movable):
         self.starts = 0
         self.values = 0
         self.geometry_nodes = r.get(FQ_VERTS_N)
+        self.second = FormPart()
+        self.first_cols = 1
+        self.second_cols = 1
+        self.others = [False, False]
+        self.held = [False, False]
         self.at = r.m.take_ints(FG_WORDS)
         self.spec = spec^
         self.stale = True
@@ -494,7 +505,8 @@ struct FormRun(Movable):
                 continue
             var back = self.r.m.take_ints(self.parts[p].items * self.parts[p].nq * self.parts[p].width)
             self.parts[p].back = back
-        self.args_back = self.r.m.take_ints(self.items * max(self.args_n, 1))
+        if self.args_back == 0:
+            self.args_back = self.r.m.take_ints(self.items * max(self.args_n, 1))
 
     def along(mut self, v: Int, to: Int, marks: Int = -1, held: Int = -1) raises:
         """J v at the state last `evaluate`d, by the programs' tangent sweeps: no matrix. Nothing waits."""
@@ -609,6 +621,49 @@ struct FormRun(Movable):
                 fem_sized("form", size)
                 var steep = self.r.m.take_ints(size)
                 self.parts[p].steep = steep
+
+    # ---- a second program over the cells, whose Jacobian preconditions the first's
+
+    def beside(mut self, var plan: List[Float32], outs: Int, cols: Int) raises:
+        """The second program; `turn_to_beside` puts it in the first one's place and back. After the programs of the form."""
+        var first = self.parts[FP_CELLS].copy()
+        self.first_cols = self.spec[FG_PART + FP_CELLS * FT_WORDS + FT_COLS]
+        self.program(FP_CELLS, plan^, outs, cols)
+        self.second = self.parts[FP_CELLS].copy()
+        self.second_cols = cols
+        self.parts[FP_CELLS] = first^
+        self.others = [self.parts[FP_BOUNDARY].asked, self.parts[FP_BETWEEN].asked]
+        self.held = [False, False]
+        self.restore_cells()
+
+    def restore_cells(mut self):
+        """The description's numbers of the cells' program, `first_cols` a component's answers."""
+        self.set_part(FP_CELLS, FT_OUT, self.parts[FP_CELLS].outs)
+        self.set_part(FP_CELLS, FT_COLS, self.first_cols)
+
+    def turn_to_beside(mut self):
+        """The two programs change places, and the facets' programs are left out or taken in again."""
+        swap(self.parts[FP_CELLS], self.second)
+        swap(self.first_cols, self.second_cols)
+        swap(self.others, self.held)
+        self.parts[FP_BOUNDARY].asked = self.others[0]
+        self.parts[FP_BETWEEN].asked = self.others[1]
+        self.restore_cells()
+
+    # ---- numbers for the host to decide by
+
+    def norms(mut self, x: Int, y: Int, marks: Int) raises -> Tuple[Float64, Float64]:
+        """(|x|, |y|) in the 2-norm over the unknowns that `marks` does not mark (-1: all). One read; the words it takes are given back."""
+        var words = self.r.m.words
+        var squares = self.r.m.take_words(2 * self.unknowns)
+        var sums = self.r.m.take_words(2)
+        self.step[FM_SQUARE](self.unknowns, 2 * self.unknowns, x, squares, marks)
+        self.step[FM_SQUARE](self.unknowns, 2 * self.unknowns, y, squares + self.unknowns, marks)
+        self.r._fold(squares, self.unknowns, 1, 0, sums)
+        self.r._fold(squares, self.unknowns, 1, self.unknowns, sums + 1)
+        var found = self.r.m.run.words(sums, 2)
+        self.r.m.words = words
+        return (dv(dsqrt(found[0])), dv(dsqrt(found[1])))
 
     # ---- the gradients of w . R in what R was made from, after `back`
 

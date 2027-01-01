@@ -4,7 +4,7 @@
 (fem/function_rows_fem.mojo routes it; core/schema/functions/fem.json and fem_forms.json describe the public functions over it).
 
 THE OPERATIONS 0 to 13 are the mesh's and the named forms' (fem/fem_entry.mojo); from 14 on those of a form given as programs:
-14 assemble_residual, 15 assemble_jacobian, 16 residual_jvp, 17 residual_vjp (fem/form_entry.mojo).
+14 assemble_residual, 15 assemble_jacobian, 16 residual_jvp, 17 residual_vjp (fem/form_entry.mojo), 18 solve, 19 solve_vjp (fem/solve.mojo).
 
 THE REQUEST (descriptor; every word borrowed for the call) is one layout for all of them; fem/fem_entry.mojo states the first fifteen
 addresses, 165 ints and what a named form reads of them. Behind them:
@@ -16,14 +16,16 @@ addresses, 165 ints and what a named form reads of them. Behind them:
   floats: 0 rtol, 1 atol, 2 xtol, 3 linear_rtol, 4 theta
 THE RESULT: a RESULT the operation mints. CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.fn_entry_kit import FnIntPtr
+from core.fn_f5_shared import F5FloatPtr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from fem.fem_entry import fem_named_call
 from fem.form_entry import assemble_jacobian, assemble_residual, residual_jvp, residual_vjp
+from fem.solve import solve, solve_vjp
 
 comptime FEM_FN_ABI = "mojolearn.fem.functions.v2"
-comptime FEM_FN_OPERATION_COUNT = 18
-comptime FEM_FN_OPERATIONS = "0 create_interval -;1 create_rectangle -;2 create_box -;3 create_mesh -;4 refine -;5 function_space -;6 locate_dofs -;7 quadrature -;8 tabulate -;9 assemble_matrix -;10 assemble_vector -;11 assemble_operator -;12 assemble_vjp -;13 dirichlet_bc -;14 assemble_residual -;15 assemble_jacobian -;16 residual_jvp -;17 residual_vjp -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime FEM_FN_OPERATION_COUNT = 20
+comptime FEM_FN_OPERATIONS = "0 create_interval -;1 create_rectangle -;2 create_box -;3 create_mesh -;4 refine -;5 function_space -;6 locate_dofs -;7 quadrature -;8 tabulate -;9 assemble_matrix -;10 assemble_vector -;11 assemble_operator -;12 assemble_vjp -;13 dirichlet_bc -;14 assemble_residual -;15 assemble_jacobian -;16 residual_jvp -;17 residual_vjp -;18 solve -;19 solve_vjp -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime FEM_FN_ADDRESSES = 24
 comptime FEM_FN_INTS = 283
 comptime FEM_FN_FLOATS = 5
@@ -50,8 +52,12 @@ def fem_fn_entry_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             handle = assemble_jacobian(a, q)
         elif operation == 16:
             handle = residual_jvp(a, q)
-        else:
+        elif operation == 17:
             handle = residual_vjp(a, q)
+        elif operation == 18:
+            handle = solve(a, q, F5FloatPtr(unsafe_from_address=ff))
+        else:
+            handle = solve_vjp(a, q, F5FloatPtr(unsafe_from_address=ff))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
         return 0
     except error:

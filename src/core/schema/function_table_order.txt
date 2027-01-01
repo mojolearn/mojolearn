@@ -39,3 +39,5 @@ fem.assemble_residual
 fem.assemble_jacobian
 fem.residual_jvp
 fem.residual_vjp
+fem.solve
+fem.solve_vjp

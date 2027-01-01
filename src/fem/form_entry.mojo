@@ -225,7 +225,7 @@ def form_taken(mut form: FormRun, a: FnIntPtr, q: FnIntPtr, who: String, k: Int,
 
 def _one(mut form: FormRun, name: String, part: FemPart) raises -> Int:
     """A RESULT of one float32 vector."""
-    var names: List[String] = [name]
+    var names: List[String] = [name.copy()]
     var dtypes: List[Int] = [FN_F32]
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(form.r.lent)

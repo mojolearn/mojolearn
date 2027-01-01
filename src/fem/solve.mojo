@@ -1,0 +1,438 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""R(u) = 0 ON A MESH (lane S12, 2027-01-01): Newton's method over a form given as programs (fem/form_run.mojo), with unknowns held at values, and
+the adjoint of the solution.
+
+NEWTON. J d = R, u <- u - s d. The step s is 1, 1/2, 1/4, ... until |R| has fallen by the part 1e-4 s of itself (Armijo's rule on the residual's
+2-norm; J. E. Dennis, R. B. Schnabel, Numerical Methods for Unconstrained Optimization and Nonlinear Equations (1983), 6.3). It ends where |R|
+is at most max(atol, rtol |R at the start|), or where the step is at most xtol |u|: u is float32, and near the solution R is the rounding of u
+times J, which no iteration lowers. That last step is taken whole.
+
+WHY NOT optimize.root: its steps (optimize/roots_body.mojo) solve one problem a thread, for a program of the whole unknown vector; here one residual
+is an assembly over all threads. The loop above is the only thing written for it: every linear system is the library's.
+
+THE LINEAR SYSTEMS
+  'sparse'   the assembled Jacobian, factored by the linear algebra unit (decomposition/iteration_factor_run.mojo): its structure is analysed once a
+             call, its numbers made again each step in float64.
+  'gmres', 'bicgstab', 'cg', 'minres'   the spectral unit's solvers (spectral/seam_called_solve.mojo) on the product J v, one tangent sweep of the programs a
+             point (`FormRun.along`): no matrix of the mesh. The preconditioner: 'jacobi', the Jacobian's diagonal; 'ilu', an incomplete factorization
+             of it assembled; 'sparse', a complete one, which is of use with a second program whose Jacobian stands for the first's: for Stokes'
+             equations the velocity's Laplacian and the pressure's mass matrix, the two diagonal blocks.
+
+HELD UNKNOWNS. With P the projection on the free ones the matrix is P J P + (I - P): the held rows and columns are the identity's, a symmetric J
+stays symmetric, and a step is 0 there.
+
+THE ADJOINT. Of a number L of the solution, with g = dL/du: lam = (P J P + I - P)^-T P g; then dL is - lam . dR in everything R is made from, and in the
+value an unknown is held at it is g less J^T lam there.
+
+CARE. Once a call: the analysis, every array. A step: one assembly or one Krylov solve, a few trial residuals, one read each. A Krylov iteration: two
+copies of n numbers, one mask and the assembly of a direction; nothing is allocated and nothing waits but the solver's own read.
+LIFETIMES: the system outlives the solver's calls of `solve_asked`, which reach it by its address (`FormSystem` is a local of the function that solves, named
+after them). No state."""
+from std.memory import bitcast
+from core.device_lent import LentAnswers, on_device_array
+from core.entry_table import EntryRef, entry_ref_call
+from core.fn_entry_kit import FN_F32, FN_I64, FN_TEXT, FN_U8, FnIntPtr, FnResult, field_text, fn_lent
+from core.fn_f5_shared import F5FloatPtr
+from core.member_dtypes import MEMBER_F32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from decomposition.iteration_factor_words import ITER_CLOSE, ITER_FACTOR, ITER_OPEN, ITER_SOLVE
+from decomposition.seam_iteration_factor import seam_iteration_factor
+from fem.fem_entry import (
+    _A_DOFS, _A_GRAD, _A_STATE, _A_VALUES, _F_ATOL, _F_LINEAR_RTOL, _F_RTOL, _F_XTOL, _Q_LINEAR_MAXITER,
+    _Q_LINEAR_SOLVER, _Q_MAXITER, _Q_PRECONDITIONER, _Q_PRECONDITIONER_PROGRAM, _arr, _checked, _put, _refused,
+)
+from fem.form_entry import _plan_of, form_opened, form_taken, gradients_answered
+from fem.form_run import FormMatrix, FormRun
+from fem.form_words import FG_COMPS, FG_GD, FM_AXPY, FM_DIVIDE, FM_MASK, FM_PUT, FM_TURN_BACK, FM_WIDEN, FP_CELLS
+from fem.run import FemPart
+from fem.words import FE_CHECK_NUMBERS, FQ_BAD
+from spectral.called_words import (
+    CALLED_ANSWER, CALLED_BICGSTAB, CALLED_CG, CALLED_GMRES, CALLED_MINRES, CALLED_PRODUCT, CalledAsk,
+)
+from spectral.seam_called_solve import seam_called_solve
+
+comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
+
+#: linear_solver (the schema's codes)
+comptime SOLVER_SPARSE = 0
+comptime SOLVER_GMRES = 1
+comptime SOLVER_BICGSTAB = 2
+comptime SOLVER_CG = 3
+comptime SOLVER_MINRES = 4
+#: preconditioner
+comptime PRE_NONE = 0
+comptime PRE_JACOBI = 1
+comptime PRE_ILU = 2
+comptime PRE_SPARSE = 3
+
+#: GMRES keeps this many vectors before it starts again
+comptime _RESTART = 50
+#: the halvings of a step: 2^-12 of a Newton step that lowers nothing is the end of the search
+comptime _HALVINGS = 12
+
+
+struct FormFactor(Movable):
+    """A matrix' structure and its last factorization, in the linear algebra unit (decomposition/iteration_factor_words.mojo). Closed with this value."""
+    var entry: EntryRef
+    var handle: Int
+
+    def __init__(out self, mut form: FormRun, a: FormMatrix, incomplete: Bool) raises:
+        self.entry = EntryRef(seam_iteration_factor(), 0)
+        var offsets = form.r.m.run.ints(a.indptr, form.unknowns + 1)
+        var columns = form.r.m.run.ints(a.line + a.entries, a.nnz)
+        var at: Array[Int, 2] = [Int(offsets.unsafe_ptr()), Int(columns.unsafe_ptr())]
+        var words: Array[Int, 3] = [form.unknowns, a.nnz, 1 if incomplete else 0]
+        var none: Array[Float64, 0] = []
+        self.handle = entry_ref_call(self.entry, ITER_OPEN, at, words, none)
+        _ = len(offsets)  # read through their addresses above
+        _ = len(columns)
+
+    def factor(self, address: Int) raises -> Bool:
+        """The 64-bit numbers at `address` factored; False: singular. Waits."""
+        var at: Array[Int, 1] = [address]
+        var words: Array[Int, 1] = [self.handle]
+        var none: Array[Float64, 0] = []
+        return entry_ref_call(self.entry, ITER_FACTOR, at, words, none) == 0
+
+    def solve(self, src: Int, dst: Int) raises:
+        var at: Array[Int, 2] = [src, dst]
+        var words: Array[Int, 1] = [self.handle]
+        var none: Array[Float64, 0] = []
+        _ = entry_ref_call(self.entry, ITER_SOLVE, at, words, none)
+
+    def __deinit__(deinit self):
+        try:
+            _ = entry_ref_call(self.entry, ITER_CLOSE, List[Int](), [self.handle], List[Float64]())
+        except:
+            pass
+
+
+struct FormSystem(Movable):
+    """A form with its held unknowns, the linear solver of its steps and their words in the arena (module note)."""
+    var form: FormRun
+    var marks: Int     # at: 1 a held unknown
+    var turned: Bool   # the transposed system is solved
+    var solver: Int
+    var pre: Int
+    var second: Bool   # the preconditioner is made from a second program
+    var rtol: Float32  # a Krylov solve's
+    var maxiter: Int
+    var matrix: List[FormMatrix]    # none or one: what is factored
+    var factor: List[FormFactor]
+    var diagonal: Int
+    var v: Int         # the vector that comes in, its free part, what goes out
+    var masked: Int
+    var image: Int
+    var answer: Int    # the last solution
+
+    def __init__(out self, var form: FormRun, marks: Int, turned: Bool, q: FnIntPtr, f: F5FloatPtr, who: String) raises:
+        self.solver = q[unsafe_offset=_Q_LINEAR_SOLVER]
+        self.pre = q[unsafe_offset=_Q_PRECONDITIONER]
+        self.second = q[unsafe_offset=_Q_PRECONDITIONER_PROGRAM] != 0
+        self.rtol = Float32(f[unsafe_offset=_F_LINEAR_RTOL])
+        self.maxiter = q[unsafe_offset=_Q_LINEAR_MAXITER]
+        if self.solver == SOLVER_SPARSE and (self.pre != PRE_NONE or self.second):
+            raise _refused(who, "linear_solver='sparse' factors the Jacobian itself: preconditioner and preconditioner_program belong to 'gmres', "
+                           + "'bicgstab', 'cg' and 'minres'")
+        if self.second and self.pre == PRE_NONE:
+            raise _refused(who, "preconditioner says how the matrix of preconditioner_program is used: 'sparse', 'ilu' or 'jacobi'")
+        self.matrix = List[FormMatrix]()
+        self.factor = List[FormFactor]()
+        self.marks = marks
+        self.turned = turned
+        var n = form.unknowns
+        self.diagonal = form.r.m.take_ints(n)
+        self.v = form.r.m.take_ints(n)
+        self.masked = form.r.m.take_ints(n)
+        self.image = form.r.m.take_ints(n)
+        self.answer = form.r.m.take_ints(n)
+        if self.solver != SOLVER_SPARSE:
+            form.open_along()
+            if turned:
+                form.open_back()
+        if self.second:
+            form.turn_to_beside()
+        if self.solver == SOLVER_SPARSE or self.pre >= PRE_ILU:
+            self.matrix.append(form.open_matrix(turned))
+            self.factor.append(FormFactor(form, self.matrix[0], self.pre == PRE_ILU))
+        elif self.pre == PRE_JACOBI:
+            form.open_slopes()
+        if self.second:
+            form.turn_to_beside()
+        self.form = form^
+
+    def place(self, at: Int) -> Int:
+        """The address of the float32 words at `at` on the column, while the arena does not grow."""
+        return self.form.r.place(FemPart(at, 1))
+
+    def linearize(mut self, u: Int) raises:
+        """The factorization or the diagonal that the steps at u use; the form stands `evaluate`d at u."""
+        if self.solver != SOLVER_SPARSE and self.pre == PRE_NONE:
+            return
+        if self.second:
+            self.form.turn_to_beside()
+            self.form.evaluate(u)
+        if len(self.matrix) > 0:
+            var a = self.matrix[0]
+            self.form.matrix(a, self.marks)
+            var numbers = 0
+            comptime if _DEVICE:
+                numbers = Int(self.form.r.m.run.on_u[0].unsafe_ptr()) + 8 * a.stored
+            else:
+                numbers = Int(self.form.r.m.run.u.unsafe_ptr()) + 8 * a.stored
+            if not self.factor[0].factor(numbers):
+                raise Error("LinAlgError: mojolearn.fem: " + ("the preconditioner's matrix" if self.solver != SOLVER_SPARSE else "the Jacobian")
+                            + " is singular: hold the unknowns that the form leaves free (a pressure's constant, a body's motion) by dofs")
+        else:
+            self.form.diagonal(self.diagonal, self.marks, -1)  # (0 of a held one: FM_DIVIDE hands the number on)
+        if self.second:
+            self.form.turn_to_beside()
+
+    def product(mut self, src: Int, dst: Int) raises:
+        """dst = the held system's matrix times src, by the programs' sweeps (module note)."""
+        var n = self.form.unknowns
+        self.form.bring(src, self.v, n)
+        self.form.step[FM_MASK](n, n, self.v, self.marks, self.masked, 0)
+        if self.turned:
+            self.form.back(self.masked, self.image, self.marks, self.v)
+        else:
+            self.form.along(self.masked, self.image, self.marks, self.v)
+        self.form.send(self.image, dst, n)
+
+    def precondition(mut self, src: Int, dst: Int) raises:
+        if len(self.factor) > 0:
+            self.factor[0].solve(src, dst)
+            return
+        var n = self.form.unknowns
+        self.form.bring(src, self.v, n)
+        self.form.step[FM_DIVIDE](n, 4 * n, self.v, self.diagonal, self.image)
+        self.form.send(self.image, dst, n)
+
+
+def solve_asked(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                sink: NativeDescriptorError) abi("C") -> Int:
+    """What a Krylov solve asks of the system at the first address (spectral/called_words.mojo)."""
+    try:
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+        ref system = MutPointer[FormSystem, MutUntrackedOrigin](unsafe_from_address=at[unsafe_offset=0])[]
+        if operation == CALLED_PRODUCT:
+            system.product(at[unsafe_offset=1], at[unsafe_offset=2])
+        elif operation == CALLED_ANSWER:
+            system.form.bring(at[unsafe_offset=1], system.answer, system.form.unknowns)
+        else:
+            system.precondition(at[unsafe_offset=1], at[unsafe_offset=2])
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+def _code_of(entry: NativeDescriptorCall) -> Int:
+    """The address of a thin C function (core/split_unit.mojo `split_code_of`'s form)."""
+    var held = entry
+    var code = Pointer(to=held).unsafe_bitcast[Int]()[]
+    _ = held
+    return code
+
+
+def system_solved(mut system: FormSystem, b: Int) raises -> Bool:
+    """The solution of the system at the last `linearize` for the right side at `b` of the arena, into `system.answer`. False: a Krylov iteration ended above
+    its bound (what it reached is there). A system is solved by the solver's calls of `solve_asked`, which reach it by its address: nothing of it is held here
+    across them."""
+    if system.solver == SOLVER_SPARSE:
+        system.factor[0].solve(system.place(b), system.place(system.answer))
+        return True
+    var method = CALLED_GMRES
+    if system.solver == SOLVER_BICGSTAB:
+        method = CALLED_BICGSTAB
+    elif system.solver == SOLVER_CG:
+        method = CALLED_CG
+    elif system.solver == SOLVER_MINRES:
+        method = CALLED_MINRES
+    var n = system.form.unknowns
+    var restart = min(n, _RESTART)
+    var cycles = (system.maxiter + restart - 1) // restart if method == CALLED_GMRES else system.maxiter
+    var ask = CalledAsk(n, method, system.place(b), _code_of(solve_asked), Int(MutPointer(to=system)), system.pre != PRE_NONE, system.rtol, cycles,
+                        restart)
+    seam_called_solve(ask)
+    return ask.info == 0
+
+
+def _held(mut form: FormRun, a: FnIntPtr, q: FnIntPtr, who: String, u: Int, mut dofs: FemPart) raises -> Int:
+    """dofs and values: where the held unknowns' marks stand; u takes the values there (`u` below 0: none is written)."""
+    var n = form.unknowns
+    var marks = form.r.zeros(n)
+    var given = _arr(a, q, _A_DOFS)
+    var there = on_device_array(given)
+    if not given.given():
+        if _arr(a, q, _A_VALUES).given():
+            raise _refused(who, "values are what the unknowns of dofs are held at; dofs is None")
+        return marks
+    if given.rank() > 1:
+        raise _refused(who, "dofs holds the numbers of the unknowns to hold, as fem.locate_dofs answers them")
+    var count = given.count()
+    dofs = FemPart(form.r.take(given.address, count, there), count)
+    var values = _arr(a, q, _A_VALUES)
+    var values_there = on_device_array(values)
+    var how = 0
+    var values_at = 0
+    if values.given():
+        if values.count() == 1:
+            how = 1
+        elif values.count() == count and values.rank() <= 1:
+            how = 2
+        else:
+            raise _refused(who, "values is one number, or one for each of the " + String(count) + " unknowns of dofs")
+        values_at = form.r.take(values.address, values.count(), values_there)
+        form.r.step[FE_CHECK_NUMBERS](values.count(), values.count(), values_at)
+    var to = u if u >= 0 else form.r.m.take_ints(n)
+    form.step[FM_PUT](count, 4 * count, dofs.at, values_at, how, to, n, marks, form.r.get(FQ_BAD))
+    _checked(form.r, who)
+    return marks
+
+
+def _second_program(mut form: FormRun, a: FnIntPtr, q: FnIntPtr, who: String) raises:
+    var handle = q[unsafe_offset=_Q_PRECONDITIONER_PROGRAM]
+    if handle == 0:
+        return
+    var comps = form.spec[FG_COMPS]
+    var cols = 1
+    var plan = _plan_of(handle, who, FP_CELLS, form.spec[FG_GD], comps, form.given_n(), form.args_n, cols)
+    form.beside(plan^, comps * cols, cols)
+
+
+def solve(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
+    """fem.solve (module note)."""
+    var who = String("solve")
+    var opened = form_opened(a, q, who)
+    var n = opened.unknowns
+    var start = _arr(a, q, _A_STATE)
+    var u = form_taken(opened, a, q, who, _A_STATE, String("u")) if start.given() else opened.r.zeros(n)
+    var dofs = FemPart(0, 0)
+    var marks = _held(opened, a, q, who, u, dofs)
+    _second_program(opened, a, q, who)
+    var system = FormSystem(opened^, marks, False, q, f, who)
+    var trial = system.form.r.m.take_ints(n)
+    var residual = system.form.r.m.take_ints(n)
+    var atol = f[unsafe_offset=_F_ATOL]
+    var rtol = f[unsafe_offset=_F_RTOL]
+    var xtol = f[unsafe_offset=_F_XTOL]
+    var most = q[unsafe_offset=_Q_MAXITER]
+    system.form.residual(u, residual, marks)
+    var norm = system.form.norms(residual, residual, -1)[0]
+    _checked(system.form.r, who)
+    var bound = max(atol, rtol * norm)
+    var made = 0
+    var success = False
+    var message = String("The residual is within its bound.")
+    while True:  # driver-loop: over Newton's steps, each made from the one before
+        if not (norm <= 1.7e308):
+            message = String("The residual is not finite.")
+            break
+        if norm <= bound:
+            success = True
+            break
+        if made >= most:
+            message = String("The most steps one call takes were made.")
+            break
+        system.linearize(u)
+        var solved = system_solved(system, residual)
+        made += 1
+        var sizes = system.form.norms(system.answer, u, -1)
+        if not (sizes[0] <= 1.7e308):
+            message = String("A step is not finite.")
+            break
+        if solved and sizes[0] <= xtol * sizes[1]:
+            _stepped(system.form, system.answer, u, trial, 1.0)
+            system.form.residual(trial, residual, marks)
+            norm = system.form.norms(residual, residual, -1)[0]
+            swap(u, trial)
+            success = norm <= 1.7e308
+            message = String("The last step is within xtol of the solution.")
+            break
+        var share = 1.0
+        var lowered = False
+        for _ in range(_HALVINGS + 1):  # driver-loop: over the halvings of a step
+            _stepped(system.form, system.answer, u, trial, share)
+            system.form.residual(trial, residual, marks)
+            var now = system.form.norms(residual, residual, -1)[0]
+            if now <= (1.0 - 1e-4 * share) * norm:
+                norm = now
+                lowered = True
+                break
+            share *= 0.5
+        if not lowered:
+            message = (String("No part of Newton's step lowers the residual.") if solved
+                       else String("The linear iteration did not reach linear_rtol, and no part of its step lowers the residual."))
+            break
+        swap(u, trial)
+    _checked(system.form.r, who)
+    var names: List[String] = [String("u"), String("residual_norm"), String("nit"), String("success"), String("message")]
+    var dtypes: List[Int] = [FN_F32, FN_F32, FN_I64, FN_U8, FN_TEXT]
+    var fields = FnResult(names^, dtypes^)
+    var answers = LentAnswers(system.form.r.lent)
+    _put(system.form.r, fields, answers, 0, [n], FemPart(u, n), MEMBER_F32)
+    answers.give(fields)
+    fn_lent[DType.float32](fields.alloc(1, List[Int]()), 1)[0] = Float32(norm)
+    fields.alloc_ints(2, List[Int](), [made])
+    fn_lent[DType.uint8](fields.alloc(3, List[Int]()), 1)[0] = UInt8(1 if success else 0)
+    var messages: List[String] = [message^]
+    fields.fields.append(field_text(String("message"), messages))
+    _ = system.answer  # (the solver's calls reached it by its address)
+    return fields.mint()
+
+
+def _stepped(mut form: FormRun, d: Int, u: Int, to: Int, share: Float64) raises:
+    """`to` = u - share d."""
+    form.step[FM_AXPY](form.unknowns, 4 * form.unknowns, d, u, to, Int(bitcast[DType.int32](Float32(-share))))
+
+
+def solve_vjp(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
+    """The gradient of a number of a solution in what the solution was made from (module note)."""
+    var who = String("solve_vjp")
+    var opened = form_opened(a, q, who)
+    var n = opened.unknowns
+    var u = form_taken(opened, a, q, who, _A_STATE, String("u"))
+    var g = form_taken(opened, a, q, who, _A_GRAD, String("grad"))
+    var dofs = FemPart(0, 0)
+    var marks = _held(opened, a, q, who, -1, dofs)
+    _second_program(opened, a, q, who)
+    opened.open_along()
+    opened.open_back()
+    var system = FormSystem(opened^, marks, True, q, f, who)
+    var right = system.form.r.m.take_ints(n)
+    system.form.evaluate(u)
+    _checked(system.form.r, who)
+    system.linearize(u)
+    system.form.step[FM_MASK](n, n, g, marks, right, 0)
+    var solved = system_solved(system, right)
+    if not solved:
+        raise Error("RuntimeError: mojolearn.fem.solve_vjp: the linear iteration did not reach linear_rtol in linear_maxiter products; another preconditioner "
+                    + "or linear_solver='sparse' solves it")
+    # lam with its sign: R's way back then gives every gradient as it is, and J^T (- lam) in the unknowns
+    var back = system.form.r.m.take_ints(n)
+    var nothing = system.form.r.zeros(n)
+    _stepped(system.form, system.answer, nothing, right, 1.0)
+    system.form.step[FM_MASK](n, n, right, marks, system.masked, 0)
+    system.form.back(system.masked, back)
+    var values = _arr(a, q, _A_VALUES)
+    var values_bar = FemPart(0, 0)
+    if dofs.count > 0 and values.given():
+        var each = system.form.r.m.take_ints(dofs.count)
+        # (back is - J^T lam: what reached a held value is g + back)
+        _stepped(system.form, back, nothing, system.image, 1.0)
+        system.form.step[FM_TURN_BACK](dofs.count, 2 * dofs.count, g, system.image, dofs.at, each)
+        values_bar = FemPart(each, dofs.count)
+        if values.count() == 1 and dofs.count != 1:
+            var words = system.form.r.m.take_words(dofs.count)
+            system.form.step[FM_WIDEN](dofs.count, dofs.count, each, words)
+            var total = system.form.r.m.take_words(1)
+            system.form.r._fold(words, dofs.count, 1, 0, total)
+            values_bar = system.form.r.narrow(total, 1)
+    var names: List[String] = [String("values"), String("fields"), String("args"), String("points"), String("geometry")]
+    var handle = gradients_answered(system.form, a, q, who, names^, values_bar, values)
+    _ = system.answer  # (the solver's calls reached it by its address)
+    return handle

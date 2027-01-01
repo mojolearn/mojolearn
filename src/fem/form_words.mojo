@@ -113,6 +113,8 @@ comptime FM_TAKE_PAIR = 247   # a1 the order at, a2 the flags' offsets at, a3 ou
 comptime FM_OWN_MAP = 248     # a1 out at, a2 the nodes a cell: node k of cell t is t a2 + k
 comptime FM_TURN_BACK = 249   # a1 the gradient in the unknowns at, a2 the transposed product at, a3 the unknowns at, a4 out at
 comptime FM_COPY = 250        # a1 at, a2 out at
+comptime FM_DIVIDE = 251      # a1 x at, a2 y at, a3 out at: x / y, x where y is 0
+comptime FM_WIDEN = 252       # a1 at, a2 word at: the float32 as a 64-bit number
 
 
 @always_inline
