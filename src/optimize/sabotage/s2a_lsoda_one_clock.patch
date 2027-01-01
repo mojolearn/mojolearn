@@ -1,0 +1,7 @@
+diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
+--- a/optimize/shooting_cells.mojo
++++ b/optimize/shooting_cells.mojo
+@@ -409,2 +409,2 @@
+-    elif at > 0 and (e == at or e == at + 1):
++    elif at < 0 and (e == at or e == at + 1):  # SABOTAGE (s2a-lsoda-one-clock)
+         value = own[unsafe_offset=2 + e - at]

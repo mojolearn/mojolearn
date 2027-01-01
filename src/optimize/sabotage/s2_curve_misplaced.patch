@@ -1,7 +1,7 @@
 diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 --- a/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
-@@ -152,3 +152,3 @@
+@@ -325,3 +325,3 @@
      # (behind z its derivatives by rows: in the n starts of y, in the rest of z_0, which are constants, then in q)
 -    var across = second if second < n else own + second - n
 +    var across = second  # SABOTAGE (s2-curve-misplaced)

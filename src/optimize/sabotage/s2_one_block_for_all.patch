@@ -1,7 +1,7 @@
 diff --git a/optimize/shooting_model.mojo b/optimize/shooting_model.mojo
 --- a/optimize/shooting_model.mojo
 +++ b/optimize/shooting_model.mojo
-@@ -172,2 +172,2 @@
+@@ -252,2 +252,2 @@
 -        self.p[IV_STRIDE] = stride
 +        self.p[IV_STRIDE] = 0  # SABOTAGE (s2-one-block-for-all)
          self.h = h^

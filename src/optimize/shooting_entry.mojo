@@ -428,7 +428,8 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
     var x_at = _strip_at(drive, dv_at(size, DV_X))
     model[].answers_at(x_at)
     var one: List[Int] = [numbers]
-    model[].put[SA_ARGS](x_at, found.place("args", one), numbers, there)
+    if numbers > 0:  # (a fit without args answers none)
+        model[].put[SA_ARGS](x_at, found.place("args", one), numbers, there)
     var shape: List[Int] = [K, n]
     model[].put[SA_STATES](x_at, found.place("states", shape), K * n, there)
     shape = [n, m]

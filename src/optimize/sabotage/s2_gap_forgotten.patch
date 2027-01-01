@@ -1,8 +1,8 @@
 diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 --- a/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
-@@ -108,3 +108,3 @@
-     if e >= sh(h, SH_N) * sh(h, SH_M):
+@@ -171,3 +171,3 @@
+     if e >= shoot_data(h):
 -        return _nd_sub(value, x[unsafe_offset=shoot_state(h, k + 1, i)])
 +        return Float32(0)  # SABOTAGE (s2-gap-forgotten)
      return value
