@@ -9,6 +9,8 @@ the TestSuite entry is usermodel/checks/usermodel_check.mojo. No external oracle
     matmul            the Bernoulli log likelihood sum(y z - softplus(z)), z = X w (X 3 x 2, w reshaped to (2, 1)),
                       against the float64 closed form and its gradient X'(y - sigmoid(z))
     the mean          mean(exp(t) over a (1, 4) row) times 1 / 4 exactly; gradient exp(t_j) / 4
+    the fold          sum(x) of one to nine words, bit for bit the stated fold (word k to partial k mod 4, then
+                      (p0 + p1) + (p2 + p3)), on words whose sum shows a word in another partial
     the numbers       0.1, 0.7 and a mean's 1/3 are float64's in the plan of a 64-bit evaluation, and the float32 plan is
                       the same with and without them
     the same words    two evaluations of one plan give the same bits (the scratch is rewritten, not accumulated)
@@ -235,6 +237,43 @@ def check_mean() raises:
         require(g[j] == Float32(0.25), "mean: gradient word " + String(j))
 
 
+def check_fold_order() raises:
+    """sum(x) over n = 1 .. 9 words, each against the stated fold worked here word by word (lane w1382: usermodel/eval.mojo
+    `_reduce_one`'s partials take turns): word k goes to partial k mod 4, and the four are joined (p0 + p1) + (p2 + p3).
+    The words are chosen so that a word added to another partial, or two partials in each other's place at the fold,
+    gives another float32 sum: 1e8 and -1e8 cancel only as the first pair, and a 1 or a 0.25 beside 1e8 is lost."""
+    var words: List[Float32] = [100000000.0, -100000000.0, 1.0, 1.0, 16.0, 16.0, 0.25, 0.25, 16.0]
+    var nf = List[Float32]()
+    var empty = List[Float32]()
+    for n in range(1, 10):  # small-loop(nine sums of one to nine words)
+        var r = Rec()
+        r.put(1)
+        r.shape1(n)
+        r.put(0)
+        r.put(1)
+        var a0: List[Int] = [0]
+        var every: List[Int] = [-1]
+        r.node(15, a0, every, nf)            # node 0 (ref 1): sum, every element
+        r.put(1)
+        r.put(1)
+        r.shape2(1, 1)
+        var plan = um_lower_record(r.xi, r.xf, empty, "fold")
+        var scr = List[Float32](length=um_scratch_words(ufp(Int(plan.unsafe_ptr()))), fill=Float32(0.0))
+        var x = List[Float32](capacity=n)
+        for k in range(n):  # small-loop(the sum's words)
+            x.append(words[k])
+        var v = um_value(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())))
+        _ = plan^
+        _ = scr^
+        _ = x^
+        var p = List[Float32](length=4, fill=Float32(0.0))
+        for k in range(n):  # small-loop(the sum's words, each to its partial)
+            p[k % 4] = p[k % 4] + words[k]
+        var stated = (p[0] + p[1]) + (p[2] + p[3])
+        require(bitcast[DType.uint32](v) == bitcast[DType.uint32](stated),
+                "fold: the sum of " + String(n) + " words is " + String(v) + ", the stated fold gives " + String(stated))
+
+
 def check_numbers() raises:
     """mean(0.1 x + 0.7) over three values: the plan of a 64-bit evaluation holds the float64 nearest 0.1, 0.7 and 1/3,
     and the float32 plan is the same with and without them."""
@@ -335,6 +374,7 @@ def run_checks() raises:
     check_broadcast()
     check_matmul()
     check_mean()
+    check_fold_order()
     check_numbers()
     check_refusals()
     print("usermodel language: all checks passed")
