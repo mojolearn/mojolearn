@@ -17,6 +17,14 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   cat, stack  the tensors joined along dim; along a new axis dim
   reduce      without the axes dim (every one by default), or with a 1 there under keepdim
   reduce_all  reduce of several tensors: axes of 1 put in front until they have one count, and what the axes dim leave broadcast
+  paired      reduce of samples that are paired value by value: they broadcast on the axes that go too; read flat, they hold one count
+              (paired_or_one: or one of them a single number)
+  matched     as paired, and along the axes that go a length of 1 is not stretched
+  one_shape   reduce of samples of one shape
+  but_along   reduce of samples of one shape but for the axes that go
+  lead        the axes that the "..." of the tensors' shapes stand for, broadcast: of "[...,k]" those before the last, of "[...]" every one
+  derivatives  an axis of diff_n + 1, and behind it broadcast
+  drawn       size, which the tensors broadcast to; without it their broadcast, its leading axes of 1 dropped: a law's draws
   reduce_one  the same of one axis; of a tensor of that axis alone, one number in an axis of its own
   alike       the first tensor's, which every other must have
   items       each tensor holds one number or as many as the largest: the first's that holds as many, (1,) where each is a number
@@ -224,14 +232,20 @@ def _joined(given: List[List[Int]], axis: Int, fresh: Bool) raises -> List[Int]:
     return dims^
 
 
-def _reduced(dims: List[Int], call: CallNumbers) raises -> List[Int]:
-    """Without the axes dim (axis), its default where the call leaves it out, every one where it is None."""
+def _gone(rank: Int, call: CallNumbers) raises -> List[Bool]:
+    """Which of `rank` axes dim (axis) names, its default where the call leaves it out; every one where it is None."""
     var named = call.either("dim", "axis")
-    var keeps = call.whole(call.either("keepdim", "keepdims"), 0, 0) != 0
-    var gone = List[Bool](length=len(dims), fill=not call.given(named))
+    var gone = List[Bool](length=rank, fill=not call.given(named))
     var axes = call.wholes(named)
     for k in range(len(axes)):  # small-loop(the axes reduced)
-        gone[_axis(axes[k], len(dims))] = True
+        gone[_axis(axes[k], rank)] = True
+    return gone^
+
+
+def _reduced(dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    """Without the axes dim (axis), or with a 1 there under keepdim."""
+    var keeps = call.whole(call.either("keepdim", "keepdims"), 0, 0) != 0
+    var gone = _gone(len(dims), call)
     var left = List[Int]()
     for k in range(len(dims)):  # small-loop(a shape's axes)
         if not gone[k]:
@@ -254,6 +268,70 @@ def _reduced_all(given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
             dims.insert(0, 1)
         left = broadcast_shapes(left, _reduced(dims, call))
     return left^
+
+
+def _reduced_samples(rule: String, given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
+    """paired (x_prep/stats_summary_entry.mojo `_paired_plan`), paired_or_one and matched (x_prep/stats_measures_entry.mojo
+    `_kendalltau`, `_paired`), one_shape and but_along (x_prep/stats_entry.mojo `_same_features`): reduce of samples, and what each holds them to."""
+    var rank = 0
+    var most = 1
+    for t in range(len(given)):  # small-loop(the step's tensors)
+        rank = max(rank, len(given[t]))
+        most = max(most, _count(given[t]))
+    if not call.given(call.either("dim", "axis")):  # (the samples are read flat)
+        for t in range(len(given)):  # small-loop(the step's tensors)
+            var numbers = _count(given[t])
+            if rule != "but_along" and numbers != most and (numbers != 1 or rule != "paired_or_one"):
+                raise Error("the samples are paired, a value beside a value, and one has " + String(numbers) + " where another has "
+                            + String(most))
+        return _reduced(List[Int](length=len(given[0]) if rule == "paired" else rank, fill=1), call)  # (paired keeps the first's axes)
+    var gone = _gone(rank, call)
+    var first = List[Int]()
+    var whole = List[Int]()
+    for t in range(len(given)):  # small-loop(the step's tensors)
+        var dims = given[t].copy()
+        if len(dims) != rank and (rule == "one_shape" or rule == "but_along"):
+            raise Error("the samples must have one count of axes, got " + shape_text(given[0]) + " and "
+                        + shape_text(given[t if t > 0 else len(given) - 1]))
+        while len(dims) < rank:  # small-loop(a shape's axes)
+            dims.insert(0, 1)
+        if t == 0:
+            first = dims.copy()
+        for k in range(rank):  # small-loop(a shape's axes)
+            if dims[k] == first[k]:
+                continue
+            if gone[k] and (rule == "matched" or rule == "one_shape"):
+                raise Error("the samples are paired along axis " + String(k) + ", a value beside a value, and are " + String(first[k])
+                            + " and " + String(dims[k]) + " long there")
+            if not gone[k] and (rule == "one_shape" or rule == "but_along"):
+                raise Error("the samples must have one shape except along axis, got " + shape_text(given[0]) + " and " + shape_text(given[t]))
+            if gone[k] and rule == "but_along":
+                dims[k] = first[k]  # (each sample has a length of its own there)
+        whole = broadcast_shapes(whole, dims)
+    return _reduced(whole, call)
+
+
+def _drawn(given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
+    """drawn (core/stats_dist_entry.mojo `_rvs_shape`)."""
+    var base = List[Int]()
+    for t in range(len(given)):  # small-loop(the step's tensors)
+        base = broadcast_shapes(base, given[t])
+    while len(base) > 0 and base[0] == 1:  # small-loop(a shape's axes)
+        _ = base.pop(0)
+    if not call.given("size"):
+        return base^
+    var size = call.wholes("size")
+    for k in range(len(size)):  # small-loop(a shape's axes)
+        if size[k] < 0:
+            raise Error("size must hold whole numbers of 0 or more, got " + shape_text(size))
+    var wanted = size.copy()
+    while len(wanted) < len(base):  # small-loop(a shape's axes)
+        wanted.insert(0, 1)
+    var ahead = len(wanted) - len(base)
+    for k in range(len(base)):  # small-loop(a shape's axes)
+        if base[k] != 1 and base[k] != wanted[ahead + k]:
+            raise Error("size, " + shape_text(size) + ", does not match the shape that the parameters broadcast to, " + shape_text(base))
+    return wanted^
 
 
 def _permuted(plan: JsonDoc, values: Int, dims: List[Int]) raises -> List[Int]:
@@ -720,6 +798,8 @@ def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known:
     """The rules of the module note from reduce_one on; `known` False for a word that is none of them, or for too few tensors."""
     known = True
     var count = len(given)
+    if rule == "drawn":
+        return _drawn(given, call)
     if rule == "arange":
         return _ranged(call)
     if rule == "full":
@@ -741,6 +821,8 @@ def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known:
             if not _same_shape(given[0], given[t]):
                 raise Error("the tensors must have one shape, got " + shape_text(given[0]) + " and " + shape_text(given[t]))
         return given[0].copy()
+    if rule == "paired" or rule == "paired_or_one" or rule == "matched" or rule == "one_shape" or rule == "but_along":
+        return _reduced_samples(rule, given, call)
     if rule == "items":
         return _itemed(given)
     if rule == "one_or_alike":
@@ -905,10 +987,12 @@ def answer_shape(rule: String, plan: JsonDoc, values: Int, given: List[List[Int]
     known = True
     if rule == "same":
         return given[0].copy()
-    if rule == "broadcast":
+    if rule == "broadcast" or rule == "lead" or rule == "derivatives":  # (of lead `given` are the leading axes alone: composition.mojo `_ruled`)
         var dims = given[0].copy()
         for t in range(1, len(given)):  # small-loop(the step's tensors)
             dims = broadcast_shapes(dims, given[t])
+        if rule == "derivatives":
+            dims.insert(0, call.whole("diff_n", 0, 0) + 1)
         return dims^
     if rule == "matmul" and len(given) == 2:
         var left = given[0].copy()

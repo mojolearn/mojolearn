@@ -23,7 +23,7 @@ law = stats.Uniform(a=1, b=3)
 nodes, weights = pce.generate_quadrature(6, law, rule="gaussian")             # seven conductivities
 solves = np.stack([solve(k) for k in np.asarray(nodes).ravel()])              # a row a solve, a column a vertex
 surrogate = pce.fit_quadrature(pce.generate_expansion(6, law), nodes, weights, solves)
-mean, deviation = np.asarray(pce.E(surrogate, law)), np.asarray(pce.Std(surrogate, law))
+mean, deviation = np.asarray(surrogate.E()), np.asarray(surrogate.Std())       # under the law it was fitted under
 
 middle = n // 2
 print("middle of the rod:", round(float(mean[middle]), 5), "+-", round(float(deviation[middle]), 5))
