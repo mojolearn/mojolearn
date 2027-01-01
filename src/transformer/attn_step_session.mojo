@@ -48,6 +48,7 @@ from autograd.block_step_ops import (
     attn_step_entry,
     attn_step_restart,
     attn_step_run_kept,
+    attn_step_run_kept_device,
     attn_step_run_kept_host,
     attn_step_word,
     block_guard,
@@ -468,14 +469,9 @@ struct AttnStepArm(Movable):
             raise Error("causal lm session: L must be positive")
         self._flush_word()
         var n = self.b * l * self.dm
-        self._io(n)
-        var ctx = self.ex.ctx.copy()
-        var xv = self._view(self.xio, n)
-        var yv = self._view(self.yio, n)
-        ctx.enqueue_copy(dst_buf=xv, src_buf=x.create_sub_buffer[DType.float32](0, n))
-        attn_step_run_kept(self.ex, self.sc, self._operands(self.xio), self._counts(n), self.ints, self.yio,
-                           shared, False)
-        ctx.enqueue_copy(dst_buf=x.create_sub_buffer[DType.float32](0, n), src_buf=yv)
+        # the stack's own buffer in and out: no resident x / y and no copy through them (bufs[0] is not read)
+        attn_step_run_kept_device(self.ex, self.sc, self._operands(self.w), self._counts(n), self.ints, x,
+                                  shared, False)
         self.cached += l
 
     def decode(mut self, px: Int, py: Int, steps: Int) raises -> Int:

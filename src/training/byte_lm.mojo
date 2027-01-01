@@ -1324,11 +1324,10 @@ def _byte_forward_loss(ctx: DeviceContext, mut tr: ByteTrainer,
     # No wait: the block forward loop below queues onto this same in-order context.
     # A host round trip costs about a dozen kernel launches on Metal.
     timing_tick(ctx, ton, tk, "step.embedding_forward")
+    # The running layer's input: the embedding, then the layer before's residual2, held by its handle (no activation
+    # is copied), so a layer's stages stay in their list while the forward writes them.
+    var x_in = tr.buffers.x.copy()
     for layer in range(config.n_layers):  # driver-loop: over decoder layers
-        # Move the current stages out while borrowing the preceding residual.
-        # No extra activation copy; restore canonical layer order after the call.
-        var stages = tr.forward.pop(layer)
-        # After the pop, the NEXT block's stages are at index `layer`, not `layer + 1`.
         # The reference modeling_llama.py:402-412 visits independent decoder layers.
         # Training always starts a full prefill: s=0 makes kv_append2_kernel
         # read only fresh K/V. Reuse storage, never another layer's history.
@@ -1344,41 +1343,27 @@ def _byte_forward_loss(ctx: DeviceContext, mut tr: ByteTrainer,
             M, config.d_model, tr.weights[layer + 1].opts.norm_kind,
             tr.weights[layer + 1].opts.norm_bias,
         )
-        if layer == 0:
-            if fuse_next:
-                llama_decoder_layer_forward(ctx, stages, tr.prefill_cache, tr.rope, tr.weights[layer],
-                    tr.buffers.x, config.batch, config.length, 0, trace, prefix,
-                    norm1_ready=norm1_ready,
-                    next_norm_sumsq=Optional(tr.forward[layer].norm1_sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_out=Optional(tr.forward[layer].norm1_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_weight=Optional(tr.weights[layer + 1].norm1_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_eps=Optional(tr.weights[layer + 1].eps))
-            else:
-                llama_decoder_layer_forward(ctx, stages, tr.prefill_cache, tr.rope, tr.weights[layer],
-                    tr.buffers.x, config.batch, config.length, 0, trace, prefix,
-                    norm1_ready=norm1_ready)
+        if fuse_next:
+            llama_decoder_layer_forward(ctx, tr.forward[layer], tr.prefill_cache, tr.rope, tr.weights[layer],
+                x_in, config.batch, config.length, 0, trace, prefix,
+                norm1_ready=norm1_ready,
+                next_norm_sumsq=Optional(tr.forward[layer + 1].norm1_sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
+                next_norm_out=Optional(tr.forward[layer + 1].norm1_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
+                next_norm_weight=Optional(tr.weights[layer + 1].norm1_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
+                next_norm_eps=Optional(tr.weights[layer + 1].eps))
         else:
-            if fuse_next:
-                llama_decoder_layer_forward(ctx, stages, tr.prefill_cache, tr.rope, tr.weights[layer],
-                    tr.forward[layer - 1].residual2, config.batch, config.length, 0, trace, prefix,
-                    norm1_ready=norm1_ready,
-                    next_norm_sumsq=Optional(tr.forward[layer].norm1_sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_out=Optional(tr.forward[layer].norm1_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_weight=Optional(tr.weights[layer + 1].norm1_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_eps=Optional(tr.weights[layer + 1].eps))
-            else:
-                llama_decoder_layer_forward(ctx, stages, tr.prefill_cache, tr.rope, tr.weights[layer],
-                    tr.forward[layer - 1].residual2, config.batch, config.length, 0, trace, prefix,
-                    norm1_ready=norm1_ready)
+            llama_decoder_layer_forward(ctx, tr.forward[layer], tr.prefill_cache, tr.rope, tr.weights[layer],
+                x_in, config.batch, config.length, 0, trace, prefix,
+                norm1_ready=norm1_ready)
         if _byte_layer_sync():
             step_count_sync()
             ctx.synchronize()
         comptime if BYTE_LM_RELEASE_EAGER:
-            tr.released_eager_cells += _byte_release_forward_scratch(ctx, stages)
-        tr.forward.insert(layer, stages^)
+            tr.released_eager_cells += _byte_release_forward_scratch(ctx, tr.forward[layer])
+        x_in = tr.forward[layer].residual2.copy()
     # The blocks print their own `block.*` / `attn.*` lines; this envelope
-    # is the whole forward loop including the per-layer waits and the
-    # stage pop/insert bookkeeping, so the block sum can be checked.
+    # is the whole forward loop including the per-layer waits, so the block
+    # sum can be checked.
     timing_tick(ctx, ton, tk, "envelope.blocks_forward")
     # DEVIATION 2630: the head GEMM's call-kind line (core/step_phase.mojo),
     # compiled only under -D MOJOLEARN_STEP_PHASE_TIMERS=1.
