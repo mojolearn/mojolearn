@@ -1,5 +1,5 @@
 classdef ConstantLR < mojolearn.Model
-%CONSTANTLR  Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32).
+%CONSTANTLR  Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32.
 %
 %   m = mojolearn.ConstantLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

@@ -25,6 +25,7 @@ __all__ = [
     'TLearner',
     'XLearner',
     'att_gt',
+    'att_gt_vjp',
     'causal_forest_apply',
     'causal_forest_rows',
     'compute_propensity_score',
@@ -32,6 +33,7 @@ __all__ = [
     'did_2x2',
     'event_study',
     'linear_dml_residuals',
+    'linear_dml_residuals_vjp',
     'overlap_diagnostics',
     'perfect_qini_curve',
     'perfect_uplift_curve',
@@ -604,6 +606,9 @@ class XLearner(_SavedEstimator):
 def att_gt(y: ArrayLike, entity: ArrayLike, time: ArrayLike, cohort: ArrayLike, *, covariates: ArrayLike | None = ..., never_treated: Float = ..., control_group: Literal["never_treated", "not_yet_treated"] = ..., base_period: Literal["varying", "universal"] = ..., anticipation: Int = ..., est_method: Literal["dr", "ipw", "reg"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, float, float, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
     """The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them."""
 
+def att_gt_vjp(y: ArrayLike, entity: ArrayLike, time: ArrayLike, cohort: ArrayLike, grad_att: ArrayLike, *, covariates: ArrayLike | None = ..., never_treated: Float = ..., control_group: Literal["never_treated", "not_yet_treated"] = ..., base_period: Literal["varying", "universal"] = ..., anticipation: Int = ..., est_method: Literal["dr", "ipw", "reg"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The gradient of a number in the outcomes and the covariates of att_gt, given its gradient in att: the vector-Jacobian product of that function's effects."""
+
 def causal_forest_apply(X: ArrayLike, offsets: ArrayLike, feature: ArrayLike, threshold: ArrayLike, left: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The leaf that each row of X reaches in each tree of a causal_forest_fit, numbered over all trees as the rows of moments are, as float32 whole numbers."""
 
@@ -624,6 +629,9 @@ def event_study(y: ArrayLike, entity: ArrayLike, time: ArrayLike, cohort: ArrayL
 
 def linear_dml_residuals(Y: ArrayLike, X: ArrayLike | None = ..., W: ArrayLike | None = ..., *, sample_weight: ArrayLike | None = ..., groups: ArrayLike | None = ..., cv: Int = ..., mc_iters: Int | None = ..., random_state: Int | Estimator | None = ..., adjoint: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds."""
+
+def linear_dml_residuals_vjp(Y: ArrayLike, grad_residuals: ArrayLike, X: ArrayLike | None = ..., W: ArrayLike | None = ..., *, sample_weight: ArrayLike | None = ..., groups: ArrayLike | None = ..., cv: Int = ..., mc_iters: Int | None = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
+    """The gradient of a number in everything linear_dml_residuals reads, given its gradient in the residuals: the vector-Jacobian product of that function."""
 
 def overlap_diagnostics(X: ArrayLike | None, treatment: ArrayLike, propensity: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> OverlapResult:
     """Overlap and balance diagnostics of a propensity score, as an OverlapResult."""

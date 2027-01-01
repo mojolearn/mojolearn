@@ -18,9 +18,11 @@ reached through the C library, `src/capi/`.)
 | `UnscentedKalmanFilter.filter` / `.loglikelihood` | UKF (Merwe's scaled points), covariance and square-root forms | same |
 | `UnobservedComponents.fit` | every component of statsmodels' class (level, trend, dummy and frequency seasonals, cycle, autoregression, regressors, with or without an irregular part): maximum likelihood by one exact diffuse filter (seven optimizers) and its smoother | same (one thread per series) |
 
-The nonlinear models are built in (no Python callable is ever called): transition `constant_velocity`
-(px, py, vx, vy) or `constant_turn` (px, py, vx, vy, omega); observation `position` or `range_bearing` from a sensor.
-pykalman's `transition_functions` / `observation_functions` are accepted by name and refused with the built-in names.
+The nonlinear models are built in, transition `constant_velocity` (px, py, vx, vy) or `constant_turn` (px, py, vx, vy, omega) and
+observation `position` or `range_bearing` from a sensor, or the caller's own: pykalman's `transition_functions` /
+`observation_functions` take the paths of two saved `mojolearn.ops` programs of the state (no callable of the caller's language is ever
+called). The extended filter's Jacobians are forward sweeps of the programs. The ensemble methods of the module are in
+[assimilation.md](assimilation.md).
 
 Batching: observations `(n_timesteps, n_dim_obs)` are one filter, `(n_filters, n_timesteps, n_dim_obs)` many; every
 model array is shared or carries a leading `n_filters` axis. State and observation dimensions are at most 16 (the

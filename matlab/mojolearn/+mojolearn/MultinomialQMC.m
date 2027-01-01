@@ -1,5 +1,5 @@
 classdef MultinomialQMC < mojolearn.Model
-%MULTINOMIALQMC  Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+%MULTINOMIALQMC  Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
 %
 %   m = mojolearn.MultinomialQMC(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

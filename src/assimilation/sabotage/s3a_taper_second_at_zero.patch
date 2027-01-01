@@ -1,0 +1,8 @@
+diff --git a/assimilation/rules_ensemble.mojo b/assimilation/rules_ensemble.mojo
+--- a/assimilation/rules_ensemble.mojo
++++ b/assimilation/rules_ensemble.mojo
+@@ -27,3 +27,3 @@
+ #: part are written in u = d / c, not in its size: abs has the slope 0 at 0, and a square of it would have no second derivative there, for -10 / (3 c^2)
+-comptime _TAPER: StaticString = "u=d/c; r=abs(u); s=u*u; q=where(lt(r,1),1,r); where(lt(r,1),1+s*(r*5/8+s*(1/2-r/4)-5/3),where(lt(r,2),4-5*r+r*r*(5/3+r*(5/8+r*(r/12-1/2)))-2/(3*q),0))"
++comptime _TAPER: StaticString = "u=d/c; r=abs(u); s=r*r; q=where(lt(r,1),1,r); where(lt(r,1),1+s*(r*5/8+s*(1/2-r/4)-5/3),where(lt(r,2),4-5*r+r*r*(5/3+r*(5/8+r*(r/12-1/2)))-2/(3*q),0))"  # SABOTAGE (s3a-taper-second-at-zero)
+

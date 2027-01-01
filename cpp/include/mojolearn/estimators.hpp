@@ -20,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1036404245125054809LL;
+inline constexpr std::int64_t schema_hash = 193162416228396011LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.2.dev0";
@@ -1738,7 +1738,7 @@ public:
     Outputs operator()(const Value &step = Value(), const Value &shard = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"step", &step}, {"shard", &shard}}); }  ///< The batch of one absolute training step and logical shard: feed(step, shard) reads row step - start_step of the kept batches. Returns an owned int32 array of shape (batch, length + 1). Raises ValueError when the step or shard falls outside the kept data. Outputs: - batch: The (batch, length + 1) int32 batch, an owned copy. __call__(step, shard): answers, every output by name, in the outputs' order (Outputs: batch I32). Keywords (by name): step (int, required): The absolute training step.; shard (int, required): The logical shard..
 };
 
-/// Own positive float32 learning rates indexed by absolute training step.
+/// Own positive float32 learning rates indexed by absolute training step, held on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class LearningRateTable : public Model {
@@ -1756,7 +1756,7 @@ public:
     Outputs operator()(const Value &step = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"step", &step}}); }  ///< The learning rate of one absolute training step: table(step) is rates[step - start_step], as kept in float32. Returns a float. Raises ValueError when the step falls outside the table. Outputs: - rate: The step's float32 rate (Python's float of it). __call__(step): answers, every output by name, in the outputs' order (Outputs: rate F64). Keywords (by name): step (int, required): The absolute training step..
 };
 
-/// Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.
+/// Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Coordinator : public Model {
@@ -1785,7 +1785,7 @@ public:
     std::int64_t bound_port() { return integer_attribute("bound_port"); }  ///< bound_port: The port run listened on (-1 before run).
 };
 
-/// One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
+/// One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Worker : public Model {
@@ -3654,7 +3654,7 @@ public:
     template <class T = double> Matrix<T> idf_() { return attribute<T>("idf_"); }  ///< idf_: The inverse document frequency of each column (use_idf=True), float32 values.
 };
 
-/// Convert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
+/// Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class HashingVectorizer : public Model {
@@ -3714,7 +3714,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of columns seen in fit.
 };
 
-/// Implement feature hashing, also known as the hashing trick.
+/// Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class FeatureHasher : public Model {
@@ -3735,7 +3735,7 @@ public:
     Outputs fit_transform(const Input & /* X: ignored, as Python ignores it */ = Input(), const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_CHANGES_STATE, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< fit, which only checks the parameters, then transform of the same samples. CSR: indptr, indices, data, shape. Outputs: - data: The values, of the type `dtype` names. - indices: Columns, ascending within a row. - indptr: Row starts. - shape: (rows, n_features). fit_transform(X, y): answers, every output by name, in the outputs' order (Outputs: data entry, indices I32, indptr I64, shape I64). Keywords (by name): X (list of numbers or str, required): The samples..
 };
 
-/// Transform lists of feature-value mappings to vectors.
+/// Transform lists of feature-value mappings to vectors. The mappings are read on the host.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -6332,7 +6332,7 @@ public:
     bool input_copied_() { return flag_attribute("input_copied_"); }  ///< input_copied_: Whether `fit` had to copy `X` to float32 C order.
 };
 
-/// Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
+/// Dimensions of the decoder language model: batch, sequence, layers, vocabulary. Numbers held on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class LanguageModelConfig : public Model {
@@ -6367,7 +6367,7 @@ public:
     template <class T = std::int64_t> Matrix<T> _parameter_shape_ends() { return attribute<T>("_parameter_shape_ends"); }  ///< _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
 };
 
-/// FP32 decoder language model trainer (AdamW, mean cross-entropy).
+/// FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -6717,7 +6717,7 @@ public:
     std::string config() { const Matrix<std::uint8_t> b = bytes_attribute("config"); return std::string(reinterpret_cast<const char *>(b.data()), b.size()); }  ///< config: The configuration (JSON). A JSON document's text (the core's bytes).
 };
 
-/// The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
+/// The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class CausalLMState : public Model {
@@ -6769,7 +6769,7 @@ public:
     std::int64_t n_layers() { return integer_attribute("n_layers"); }  ///< n_layers: len(layers).
 };
 
-/// A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.
+/// A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class GenerationStream : public Model {
@@ -6787,7 +6787,7 @@ public:
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< A checkpoint of the generation as a dict: the prompt, the ids so far, each row's length and finished flag, the sampling options, the decode state of every layer, the bytes of a text stream's unfinished character, and a checksum over all of it. CausalLM.resume_generation takes it back and continues with exactly the ids this stream would have produced. Changes nothing. Outputs: - checkpoint: The generation checkpoint, one result field per key: 'schema', 'sampling_policy', 'model', 'tokenizer' (a text stream only), 'options' (the list as JSON text) and 'checksum' UTF-8 text; 'maximum', 'produced', 'positions' int64 scalars; 'prompt' and 'current' int32 (B, L); 'lengths' int64 (B,); 'finished' (B,) and 'text' bytes holding 0 / 1; 'pending_bytes' bytes; and per layer 'layers.<i>.<attribute>' (float32 arrays, int64 scalar counters). Independent copies; CausalLM.resume_generation takes them back in any language. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: checkpoint (data).
 };
 
-/// A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().
+/// A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use, read on the host and closed by close().
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Checkpoint : public Model {
@@ -6832,7 +6832,7 @@ public:
     std::string _content_sha256() { return text_attribute("_content_sha256"); }  ///< _content_sha256: SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order.
 };
 
-/// One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
+/// One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its tensors are read on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class SafetensorsFile : public Model {
@@ -6977,7 +6977,7 @@ public:
     std::string device() { return text_attribute("device"); }  ///< device: The device as given, or None.
 };
 
-/// A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.
+/// A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from. Its text is read on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class HFConfig : public Model {
@@ -7199,7 +7199,7 @@ public:
     std::string _content_sha256() { return text_attribute("_content_sha256"); }  ///< _content_sha256: SHA-256 hex digest of the token file (tokens.i32) the manifest pins.
 };
 
-/// Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).
+/// Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class TokenBatches : public Model {
@@ -7705,7 +7705,7 @@ public:
     Outputs _estimator() { return attribute_result("_estimator"); }  ///< _estimator: The fitted estimator it holds. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
-/// Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
+/// Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class GEE : public Model {
@@ -7765,7 +7765,7 @@ public:
     std::vector<Estimator> model() { return estimators_attribute("model"); }  ///< model: The model that was fitted (an unfitted model with the same data and settings). New models the caller owns (one, or one per item), each of its own class as the core keeps it.
 };
 
-/// Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
+/// Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class MixedLM : public Model {
@@ -7825,7 +7825,7 @@ public:
     std::vector<Estimator> model() { return estimators_attribute("model"); }  ///< model: The model that was fitted (an unfitted model with the same data and settings). New models the caller owns (one, or one per item), each of its own class as the core keeps it.
 };
 
-/// Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
+/// Generalized linear mixed model for binary and count data, fitted by the Laplace approximation. The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class MixedGLM : public Model {
@@ -9073,7 +9073,7 @@ public:
     std::int64_t intermediate() { return integer_attribute("intermediate"); }  ///< intermediate: MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
 };
 
-/// Token-by-token decoding on one Mamba1Block and one Mamba1State.
+/// Token-by-token decoding on one Mamba1Block and one Mamba1State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -9101,7 +9101,7 @@ public:
     bool is_open() { return flag_attribute("is_open"); }  ///< is_open: Whether the session is open.
 };
 
-/// Token-by-token decoding on one Mamba2Block and one Mamba2State.
+/// Token-by-token decoding on one Mamba2Block and one Mamba2State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -9129,7 +9129,7 @@ public:
     bool is_open() { return flag_attribute("is_open"); }  ///< is_open: Whether the session is open.
 };
 
-/// Token-by-token decoding on one Mamba3Block and one Mamba3State.
+/// Token-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -9157,7 +9157,7 @@ public:
     bool is_open() { return flag_attribute("is_open"); }  ///< is_open: Whether the session is open.
 };
 
-/// Decode session on one TransformerBlock and one TransformerState.
+/// Decode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -9239,7 +9239,7 @@ public:
     std::int64_t buffered_tokens() { return integer_attribute("buffered_tokens"); }  ///< buffered_tokens: Valid rows of the open chunk.
 };
 
-/// Recurrent state of a Mamba3Block, owned by the caller.
+/// Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Mamba3State : public Model {
@@ -9279,7 +9279,7 @@ public:
     bool pending() { return flag_attribute("pending"); }  ///< pending: Whether set_input_states supplied the state.
 };
 
-/// KV cache of a TransformerBlock, owned by the caller.
+/// KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class TransformerState : public Model {
@@ -13601,7 +13601,7 @@ public:
     explicit ParamGroup(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 };
 
-/// Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
+/// Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class StepLR : public Model {
@@ -13650,7 +13650,7 @@ public:
     Value gamma() { return param_attribute("gamma"); }  ///< gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["gamma"]: the record, no fitted read).
 };
 
-/// Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32.
+/// Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed on the host in float32.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class ExponentialLR : public Model {
@@ -13697,7 +13697,7 @@ public:
     Value gamma() { return param_attribute("gamma"); }  ///< gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["gamma"]: the record, no fitted read).
 };
 
-/// The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
+/// The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class OneCycleLR : public Model {
@@ -13764,7 +13764,7 @@ public:
     Value max_momentum() { return param_attribute("max_momentum"); }  ///< max_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["max_momentum"]: the record, no fitted read).
 };
 
-/// Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.
+/// Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's. The rate is computed on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class ConstantWithWarmupLR : public Model {
@@ -13811,7 +13811,7 @@ public:
     Value warmup_steps() { return param_attribute("warmup_steps"); }  ///< warmup_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["warmup_steps"]: the record, no fitted read).
 };
 
-/// A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's.
+/// A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's. The rate is computed on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class WarmupLinearLR : public Model {
@@ -13862,7 +13862,7 @@ public:
     Value min_lr() { return param_attribute("min_lr"); }  ///< min_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["min_lr"]: the record, no fitted read).
 };
 
-/// A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's.
+/// A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class WarmupCosineLR : public Model {
@@ -14557,7 +14557,7 @@ public:
     template <class T = double> Matrix<T> fit_form_() { return attribute<T>("fit_form_"); }  ///< fit_form_: The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions.
 };
 
-/// Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
+/// Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each. An array given to `tensor` is read on the host, one copy to the device; `numpy` is one copy back.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Session : public Model {
@@ -15149,7 +15149,7 @@ public:
     std::int64_t mesh_block(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "mesh_block"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0]; }  ///< An encode-process-decode mesh graph network step (as GraphCast's): grid node features are encoded onto the mesh through `grid2mesh`, processed by `gnn_msg_steps` message-passing steps on `mesh`, and decoded back to the grid through `mesh2grid`, with the given weights. Returns a new tensor of grid node features. Outputs: - result: The new tensor, held by this session. mesh_block: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
 };
 
-/// A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
+/// A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back; what it computes between them stays on the device.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Program : public Model {
@@ -15431,7 +15431,7 @@ public:
     NestedValue _parameters() { return nested_attribute("_parameters"); }  ///< _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
+/// A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class ImportedProgram : public Model {
@@ -15658,7 +15658,7 @@ public:
     NestedValue _parameters() { return nested_attribute("_parameters"); }  ///< _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
+/// The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers, held on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class GraphIR : public Model {
@@ -15680,7 +15680,7 @@ public:
     std::string source() { return text_attribute("source"); }  ///< source: The model file the graph was read from.
 };
 
-/// Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed.
+/// Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class DistributedProgram : public Model {
@@ -15756,7 +15756,7 @@ public:
     NestedValue _second_moments() { return nested_attribute("_second_moments"); }  ///< _second_moments: The optimizer's second moment of each parameter. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
+/// A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class PartitionedProgram : public Model {
@@ -15824,7 +15824,7 @@ public:
     NestedValue _second_moments() { return nested_attribute("_second_moments"); }  ///< _second_moments: The optimizer's second moment of each parameter. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
+/// Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit. The files are read on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class BatchSource : public Model {
@@ -16915,7 +16915,7 @@ public:
     template <class T = std::int32_t> Matrix<T> predicted_doublets_() { return attribute<T>("predicted_doublets_"); }  ///< predicted_doublets_: 1 for a cell called a doublet, 0 otherwise.
 };
 
-/// A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
+/// A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. A GPU makes the draws and they are answered on the host, one copy. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class RandomStream : public Model {
@@ -16956,7 +16956,7 @@ public:
     std::int64_t counter_() { return integer_attribute("counter_"); }  ///< counter_: The draws made so far (the next draw's position).
 };
 
-/// Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
+/// Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Sobol : public Model {
@@ -16983,7 +16983,7 @@ public:
     std::int64_t num_generated() { return integer_attribute("num_generated"); }  ///< num_generated: The number of points drawn or skipped so far.
 };
 
-/// Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
+/// Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class Halton : public Model {
@@ -19076,7 +19076,7 @@ public:
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}}); }  ///< The number of (train, test) pairs `split` yields, an int. Splitters whose count depends on the data (leave-one-out, leave-p-out and the leave-groups-out kinds) read X or `groups` for it; the others ignore X, y and groups. Outputs: - n_splits: The number of splitting iterations, one exact int64. get_n_splits(X, y, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64). Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
 };
 
-/// Grid of parameter combinations, iterated as dicts.
+/// Grid of parameter combinations, iterated as dicts on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class ParameterGrid : public Model {
@@ -19095,7 +19095,7 @@ public:
     Outputs at(std::int64_t ind, const Keywords &keywords = Keywords()) { const Value index(ind); return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"ind", &index}}); }  ///< The parameter setting at position `ind` of the iteration order, as a dict of parameter name to value, without building the others. Raises IndexError when ind is outside the grid and TypeError when it is not an integer. Outputs: - dict: The candidate's dict index. - choices: The candidate's value position in each grid entry's list (-1 for an entry of another dict). - order: The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns. __getitem__(): answers, every output by name, in the outputs' order (Outputs: dict I64, choices I64, order I64). Keywords (by name): ind (int, required): The candidate's index; a negative index counts from the end..
 };
 
-/// Random sample of parameter combinations, iterated as dicts.
+/// Random sample of parameter combinations, iterated as dicts on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class ParameterSampler : public Model {
@@ -19251,7 +19251,7 @@ public:
     Outputs loglikelihood(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords); }  ///< The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation). Returns a float for one series. Outputs: - loglikelihood: The sum of each step's Gaussian innovation term, per filter. loglikelihood(X): answers, every output by name, in the outputs' order (Outputs: loglikelihood F32).
 };
 
-/// Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False.
+/// Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False. The observations are held on the host, one copy of a tensor when the model is made, and copied to the device for a fit.
 ///
 /// Role: forecaster. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class UnobservedComponents : public Model {
@@ -22762,7 +22762,7 @@ public:
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
-/// The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch.
+/// The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in float32); Sequential.configure trains with it once per epoch.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class MultiStepLR : public Model {
@@ -22806,7 +22806,7 @@ public:
     Value gamma() { return param_attribute("gamma"); }  ///< gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["gamma"]: the record, no fitted read).
 };
 
-/// The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).
+/// The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class CosineAnnealingLR : public Model {
@@ -22851,7 +22851,7 @@ public:
     Value eta_min() { return param_attribute("eta_min"); }  ///< eta_min: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["eta_min"]: the record, no fitted read).
 };
 
-/// Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).
+/// Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in float32.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class CosineAnnealingWarmRestarts : public Model {
@@ -22898,7 +22898,7 @@ public:
     Value eta_min() { return param_attribute("eta_min"); }  ///< eta_min: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["eta_min"]: the record, no fitted read).
 };
 
-/// Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss.
+/// Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class ReduceLROnPlateau : public Model {
@@ -22951,7 +22951,7 @@ public:
     Value eps() { return param_attribute("eps"); }  ///< eps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["eps"]: the record, no fitted read).
 };
 
-/// Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32).
+/// Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class LinearLR : public Model {
@@ -22998,7 +22998,7 @@ public:
     Value total_iters() { return param_attribute("total_iters"); }  ///< total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["total_iters"]: the record, no fitted read).
 };
 
-/// Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32).
+/// Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class PolynomialLR : public Model {
@@ -23043,7 +23043,7 @@ public:
     Value power() { return param_attribute("power"); }  ///< power: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["power"]: the record, no fitted read).
 };
 
-/// Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
+/// Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class CyclicLR : public Model {
@@ -23099,7 +23099,7 @@ public:
     Value cycle_momentum() { return param_attribute("cycle_momentum"); }  ///< cycle_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["cycle_momentum"]: the record, no fitted read).
 };
 
-/// Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32).
+/// Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class ConstantLR : public Model {
@@ -23144,7 +23144,7 @@ public:
     Value total_iters() { return param_attribute("total_iters"); }  ///< total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["total_iters"]: the record, no fitted read).
 };
 
-/// Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone.
+/// Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone. The rate is computed on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class SequentialLR : public Model {
@@ -23186,7 +23186,7 @@ public:
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
 };
 
-/// Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update.
+/// Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update. The rate is computed on the host.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class ChainedScheduler : public Model {
@@ -23791,7 +23791,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
 };
 
-/// BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.
+/// BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. The tree is built on the host, one copy of a tensor X a fit: each row enters the tree that the rows before it made.
 ///
 /// Role: clusterer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -24121,7 +24121,7 @@ public:
     }
 };
 
-/// Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples.
+/// Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -24160,7 +24160,7 @@ public:
     std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }  ///< n_candidate_distances_: Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one.
 };
 
-/// Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph.
+/// Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -24301,7 +24301,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
 };
 
-/// Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
+/// Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class LatinHypercube : public Model {
@@ -24327,7 +24327,7 @@ public:
     std::int64_t num_generated() { return integer_attribute("num_generated"); }  ///< num_generated: The number of points drawn or skipped so far.
 };
 
-/// Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+/// Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class MultivariateNormalQMC : public Model {
@@ -24351,7 +24351,7 @@ public:
     Outputs random(const Value &n = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_CHANGES_STATE, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"n", &n}}); }  ///< The next `n` samples, float64 of shape (n, d). Outputs: - points: The n samples. random(n): answers, every output by name, in the outputs' order (Outputs: points F64). Keywords (by name): n (int, default 1): The number of samples; a power of 2 keeps a Sobol engine's balance..
 };
 
-/// Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+/// Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class MultinomialQMC : public Model {
@@ -24373,7 +24373,7 @@ public:
     Outputs random(const Value &n = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_CHANGES_STATE, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"n", &n}}); }  ///< The next `n` samples, float64 counts of shape (n, k) for k categories; each row sums to n_trials. Outputs: - points: The counts of the n samples. random(n): answers, every output by name, in the outputs' order (Outputs: points F64). Keywords (by name): n (int, default 1): The number of samples..
 };
 
-/// Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
+/// Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
 ///
 /// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 class PoissonDisk : public Model {

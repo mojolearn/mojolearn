@@ -1,0 +1,8 @@
+diff --git a/statespace/rules_filters.mojo b/statespace/rules_filters.mojo
+--- a/statespace/rules_filters.mojo
++++ b/statespace/rules_filters.mojo
+@@ -252,3 +252,3 @@
+     if m.moves.byte_length() > 0:
+-        return s.p.transpose(ProgramAt(s, m.moves, x, -1).jacobian(s, m.k))
++        return ProgramAt(s, m.moves, x, -1).jacobian(s, m.k)  # SABOTAGE (s3a-program-slopes-turned)
+     var zero = s.p.full([1, 1], Float32(0))

@@ -523,9 +523,11 @@ comptime IV_ASK_ROOM = 33    # the answer words of one of them
 comptime IV_ASK_LAST = 34    # 1: the programs take y before t, and a row's point stands so (odeint)
 comptime IV_ASK_POINT = 35   # the words of a row's point: t and y, and what a differential-algebraic system has behind them
 comptime IV_ASK_HEAD = 36    # the words before a state's asking scratch that a step changes and the next one reads (its dF/dy')
-comptime IV_WIDE = 37        # lane S10: 1: the call is in float64: y0, the float block, the answers and the workspace are 64-bit words
+comptime IV_WIDE = 37       # lane S10: 1: the call is in float64: y0, the float block, the answers and the workspace are 64-bit words
                              # (optimize/ivp_body.mojo `WideStepper`); each place above then counts such words
-# (38 is lane S2's IV_STRIDE; 39 is free)
+comptime IV_STRIDE = 38      # lane S2: 0: the states share one float block; else each has its own, this many words apart: its own clock,
+                             # times of t_eval, args and tolerances (optimize/shooting_model.mojo). The places above and below are inside a block
+# (39 is free)
 comptime IV_HYBRID = 40     # lane S5: 1: an event, or a time of event_times, resets the state (optimize/hybrid_body.mojo): IV_NE then
                              # counts the scheduled times as one more event, the last, and a record has two rows an event
 comptime IV_RESET = 41       # the plan of the reset program (0: none; an event leaves the state as it is)

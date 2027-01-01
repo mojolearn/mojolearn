@@ -721,7 +721,9 @@ INPUT_BIT_NAMES = ((1, "MOJOLEARN_INPUT_X"), (2, "MOJOLEARN_INPUT_Y"), (4, "MOJO
                    (65536, "MOJOLEARN_INPUT_ROWS_INDEPENDENT"),
                    (131072, "MOJOLEARN_INPUT_Y_SERIES"),
                    # lane w937a: a call of the method changes its estimator (the schema's "changes_state")
-                   (262144, "MOJOLEARN_INPUT_CHANGES_STATE"))
+                   (262144, "MOJOLEARN_INPUT_CHANGES_STATE"),
+                   # lane w1439: it changes its estimator under one setting alone (the schema's "changes_state_when")
+                   (524288, "MOJOLEARN_INPUT_CHANGES_STATE_WHEN"))
 
 
 def inputs_mask(m):

@@ -1,5 +1,5 @@
 function varargout = poisson_means_test(varargin)
-%POISSON_MEANS_TEST  Test whether two Poisson counts come from means that differ by diff (scipy.stats.poisson_means_test, the E-test): k1 events in a sample of size n1 and k2 in one of size n2. The p-value sums the probabilities of every pair of counts at least as extreme, under the rate the null hypothesis estimates. Example: poisson_means_test(0, 100, 3, 100) has statistic -1.7320508075688772 and pvalue 0.08837900929018157.
+%POISSON_MEANS_TEST  Test whether two Poisson counts come from means that differ by diff (scipy.stats.poisson_means_test, the E-test): k1 events in a sample of size n1 and k2 in one of size n2. The p-value sums the probabilities of every pair of counts at least as extreme, under the rate the null hypothesis estimates. The sums run on the library's device; the two numbers are answered on the host. Example: poisson_means_test(0, 100, 3, 100) has statistic -1.7320508075688772 and pvalue 0.08837900929018157.
 %   [statistic, pvalue] = mojolearn.stats.poisson_means_test(k1, n1, k2, n2, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     k1: The events in the first sample (int, required).

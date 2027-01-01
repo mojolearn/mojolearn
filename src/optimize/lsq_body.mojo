@@ -141,6 +141,7 @@ struct LsqProblem(Movable):
     var n: Int
     var m: Int
     var points: Int
+    var cols: Int          # the words of one of the solve's rows before its residual: n, or of rows in blocks (lane S2a) fewer
     var y: List[Float32]
     var w: List[Float32]
     var whole: Bool
@@ -184,13 +185,20 @@ struct LsqProblem(Movable):
         self.w_lent = w_at
 
     def replays(mut self, var program: LsqReplay):
-        """Before `open`, of a problem made `replayed`: its program, which calls the library (lane w1255)."""
+        """Before `open`, of a problem made `replayed`: its program, which calls the library (lane w1255). Of a multiple-shooting fit whose
+        rows are in blocks (lane S2a; `products` problems alone) the rows are the model as they are, never a matrix."""
+        var blocks = program.blocks()
+        if len(blocks) > 0:  # (once a solve)
+            self.cols = program.row_words() - 1
+            self.reduced = False
+            self.m = self.points
+            self.model.blocks = blocks^
         self.dev.asked.append(ArcPointer(program^))
 
     def count_crossed(self) raises:
         """After the solve: what a replayed program's functions moved between the host and the device is counted."""
         for k in range(len(self.dev.asked)):  # small-loop(one or none)
-            self.dev.asked[k][].program.count_crossed()
+            self.dev.asked[k][].count_crossed()
 
     def __init__(out self, var plan: List[Float32], var y: List[Float32], var w: List[Float32], weight: Int,
                  products: Bool, replayed: Bool, var structure: List[Float32]):
@@ -217,6 +225,7 @@ struct LsqProblem(Movable):
             flags |= LSQ_LOWER
         self.n = n
         self.points = points
+        self.cols = n
         self.m = n + 1 if reduced else points
         self.whole = whole
         self.products = products
@@ -258,7 +267,7 @@ struct LsqProblem(Movable):
             tall = 0
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             if self.whole:
-                whole_host_open(self.pp, self.points, self.n, self.terms, self.scratch, self.rows)
+                whole_host_open(self.pp, self.points, self.cols, self.terms, self.scratch, self.rows)
             else:
                 lsq_host_open(self.pp, self.points, self.n, self.terms, self.scratch, self.rows)
             if len(self.dev.asked) > 0:
@@ -267,7 +276,7 @@ struct LsqProblem(Movable):
                 self.rows = List[Float32](length=tall * (self.n + 1), fill=Float32(0))
             self.model.open_host(self.n, self.m, self.reduced, not self.products)
             if not self.reduced:  # (the rows and the model's change places at each linearization)
-                self.model.t = List[Float32](length=self.points * (self.n + 1), fill=Float32(0))
+                self.model.t = List[Float32](length=self.points * (self.cols + 1), fill=Float32(0))
         else:
             var w_count = len(self.w) if (self.flags & (LSQ_HAS_W | LSQ_LOWER)) != 0 else 0
             if self.w_lent != 0:
@@ -275,7 +284,7 @@ struct LsqProblem(Movable):
             lsq_device_open(self.dev, self.pp, self.y_lent if self.y_lent != 0 else Int(self.y.unsafe_ptr()),
                             self.points if self.y_lent != 0 else len(self.y),
                             self.w_lent if self.w_lent != 0 else Int(self.w.unsafe_ptr()),
-                            w_count, self.points, self.n,
+                            w_count, self.points, self.cols,
                             tall, self.whole, self.x_lent, self.x_words, self.y_lent != 0, self.w_lent != 0)
             if len(self.structure) > 0:
                 lsq_device_structure(self.dev, self.structure)
@@ -389,7 +398,7 @@ struct LsqProblem(Movable):
         var y_at = Int(self.y.unsafe_ptr())
         var w_at = Int(self.w.unsafe_ptr())
         if self.whole and len(self.dev.asked) > 0:  # lane w1255, as in `evaluate`
-            asked_host_rows(self.dev.asked[0][], at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale,
+            asked_host_rows(self.dev.asked[0][], at, self.points, self.cols, y_at, w_at, flags, self.loss, self.f_scale,
                             self.rows, self.scratch)
         elif self.whole and self.dev.groups > 0:  # lane w1354: jac_sparsity
             grouped_host_rows(self.pp, self.structure, at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale, self.rows,

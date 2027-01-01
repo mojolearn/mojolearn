@@ -279,7 +279,7 @@ PATTERNS: dict[str, tuple[str, ...]]
 """Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical)."""
 
 class SafetensorsFile(_Estimator):
-    """One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened."""
+    """One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its tensors are read on the host."""
 
     def __init__(self, path: str | PathLike[str]) -> None: ...
     def names(self) -> NDArray:

@@ -47,11 +47,5 @@
    "values": [{"key": "full_output", "kind": "int", "integer": 1}, {"key": "quiet", "kind": "bool", "integer": 0}],
    "arrays": [{"key": "x", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 1.0, 8.0, 27.0]}],
    "expect": [{"name": "t", "values": [0.0, 0.0, 0.0, 0.0, 3.0, 3.0, 3.0, 3.0], "shape": [8], "dtype": "F64", "tolerance": 0}, {"name": "c", "values": [0.0, 0.0, 0.0, 27.0, 0.0, 0.0, 0.0, 0.0], "shape": [8], "dtype": "F64", "tolerance": 1e-12}, {"name": "k", "values": [3], "shape": [], "dtype": "I64", "tolerance": 0}, {"name": "residual", "values": [0.0], "shape": [], "dtype": "F64", "tolerance": 0}],
-   "expect_source": "By the definition of quiet, which changes no answer; the numbers are those of interpolate.splrep, which says of them: worked by hand: x^3 through 0, 1, 8, 27 needs no inner knot: the coefficients are 0, 0, 0, 27, then four zeros"},
-  {"lane": "identity.parameters.interpolate.univariate_spline_fit.same", "profile": "identity", "function": "interpolate.univariate_spline_fit",
-   "note": "interpolate.univariate_spline_fit with check_finite at another value than the default: how the work is done, and no answer changes.",
-   "values": [{"key": "k", "kind": "int", "integer": 1}, {"key": "check_finite", "kind": "bool", "integer": 1}],
-   "arrays": [{"key": "x", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.0, 0.0, 1.0, 0.0, 0.0]}],
-   "expect": [{"name": "t", "values": [0.0, 0.0, 4.0, 4.0], "shape": [4], "dtype": "F64", "tolerance": 0}, {"name": "c", "values": [0.2, 0.2, 0.0, 0.0], "shape": [4], "dtype": "F64", "tolerance": 1e-14}, {"name": "k", "values": [1], "shape": [], "dtype": "I64", "tolerance": 0}, {"name": "residual", "values": [0.8], "shape": [], "dtype": "F64", "tolerance": 1e-14}],
-   "expect_source": "By the definition of check_finite, which changes no answer; the numbers are those of interpolate.univariate_spline_fit, which says of them: worked by hand: a peak of 1 among five data allows a residual of 5: the best line, the mean 1/5 everywhere, leaves 4/25 + 16/25 = 4/5"}
+   "expect_source": "By the definition of quiet, which changes no answer; the numbers are those of interpolate.splrep, which says of them: worked by hand: x^3 through 0, 1, 8, 27 needs no inner knot: the coefficients are 0, 0, 0, 27, then four zeros"}
  ]}

@@ -1,7 +1,7 @@
 diff --git a/autograd/program_transforms.mojo b/autograd/program_transforms.mojo
 --- a/autograd/program_transforms.mojo
 +++ b/autograd/program_transforms.mojo
-@@ -306,4 +306,4 @@
+@@ -272,4 +272,4 @@
      var both: List[Int] = [down, along]
 -    var equal_word: List[Int] = [0]
 +    var equal_word: List[Int] = [5]  # SABOTAGE w1418-jacrev-rows-exchanged (lane w1418): the units' cotangents are 1 off the diagonal, 0 on it

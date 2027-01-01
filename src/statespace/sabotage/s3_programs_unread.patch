@@ -1,0 +1,8 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -1038,3 +1038,3 @@
+     var job = SsMemberJob()
+-    if slot[].moves.byte_length() > 0 or slot[].sees.byte_length() > 0:
++    if slot[].moves.byte_length() > 0 and slot[].sees.byte_length() > 0:  # SABOTAGE (s3-programs-unread)
+         var own = _own_models(slot, job, who, d.m)

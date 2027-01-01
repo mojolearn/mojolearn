@@ -1,0 +1,8 @@
+diff --git a/statespace/rules_filters.mojo b/statespace/rules_filters.mojo
+--- a/statespace/rules_filters.mojo
++++ b/statespace/rules_filters.mojo
+@@ -300,3 +300,3 @@
+     if m.sees.byte_length() > 0:
+-        return ProgramAt(s, m.sees, x, -1).jacobian(s, m.k)
++        return s.hold(ProgramAt(s, m.sees, x, -1).jacobian(s, m.k))  # SABOTAGE (s3a-program-sights-held)
+     var zero = s.p.full([1, 1], Float32(0))

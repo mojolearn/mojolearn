@@ -1,5 +1,5 @@
 classdef RadiusNeighborsTransformer < mojolearn.Model
-%RADIUSNEIGHBORSTRANSFORMER  Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph.
+%RADIUSNEIGHBORSTRANSFORMER  Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there.
 %
 %   m = mojolearn.RadiusNeighborsTransformer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

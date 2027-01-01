@@ -1,0 +1,8 @@
+{
+  "title": "Calibrate a model without its derivatives, by an ensemble",
+  "keywords": ["ensemble kalman inversion", "inverse problem", "calibration", "parameter estimation", "derivative free", "uncertainty", "ode", "scientific machine learning"],
+  "operations": ["statespace.ensemble_kalman_inversion", "integrate.solve_ivp", "stats.multivariate_normal.rvs", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the rate 1 and the capacity 3 within 0.1, and how well the measurements fix them",
+  "languages": ["python"]
+}

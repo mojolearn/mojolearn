@@ -281,7 +281,10 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               "y_series": 131072,
               # lane w937a: no input of its own: the method changes its estimator (`method_changes_state`), or-ed into
               # mojolearn_estimator_method's *inputs as "rows_independent" is
-              "changes_state": 262144}
+              "changes_state": 262144,
+              # lane w1439: no input of its own: the method changes its estimator under one setting of it alone (the
+              # method's "changes_state_when"), or-ed into mojolearn_estimator_method's *inputs as "changes_state" is
+              "changes_state_when": 524288}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -1462,6 +1465,7 @@ def core_words():
                 "SCHEMA_INPUT_ROWS_INDEPENDENT": INPUT_BITS["rows_independent"],
                 "SCHEMA_INPUT_Y_SERIES": INPUT_BITS["y_series"],
                 "SCHEMA_INPUT_CHANGES_STATE": INPUT_BITS["changes_state"],
+                "SCHEMA_INPUT_CHANGES_STATE_WHEN": INPUT_BITS["changes_state_when"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -3274,6 +3278,9 @@ def check_changes_state(e, m, w):
         if (not isinstance(when, dict) or set(when) != {"param", "not_in"} or not isinstance(when["not_in"], list)
                 or not when["not_in"] or when["param"] not in {p.get("name") for p in e.get("params") or []}):
             problem(w, "changes_state_when is {\"param\": a parameter of the class, \"not_in\": [values]}")
+        elif not all(v is None or isinstance(v, (bool, int, str)) for v in when["not_in"]):
+            # lane w1439: the compiled record holds each value as a text the Session compares the state's setting with
+            problem(w, "changes_state_when's not_in holds true, false, null, whole numbers or texts")
         if method_changes_state(e, m):
             problem(w, "changes_state_when stands on a method that always changes its estimator")
     if "changes_state" in m and not isinstance(m["changes_state"], bool):
@@ -7218,7 +7225,25 @@ def method_pass3_lines(e, m, k, texts):
     if method_changes_state(e, m):
         # lane w937a (SchemaMethod.changes_state; capi MOJOLEARN_INPUT_CHANGES_STATE)
         out.append("    m%d.changes_state = True" % k)
+    if "changes_state_when" in m:
+        # lane w1439 (SchemaMethod.changes_when_param / _not_in; capi MOJOLEARN_INPUT_CHANGES_STATE_WHEN): the setting and
+        # the values of it that leave the estimator as it was, each as the text a Session compares the state's own
+        # setting with (`changes_when_text`)
+        when = m["changes_state_when"]
+        out.append("    m%d.changes_when_param = String(%s)" % (k, mojo_str(when["param"])))
+        for value in when["not_in"]:
+            out.append("    m%d.changes_when_not_in.append(String(%s))" % (k, mojo_str(changes_when_text(value))))
     return out
+
+
+def changes_when_text(value):
+    """A value of "changes_state_when"'s "not_in" as the text the core compares with (autograd/member_node.mojo
+    `_setting_text`): false / true, null, a whole number's digits, a text as it is."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
 
 
 def untyped_rule_of(p):
@@ -9632,7 +9657,9 @@ def manifest_estimators(estimators, internal=False):
                       # w12-audit: MOJOLEARN_INPUT_Y_SERIES
                       "y_series": INPUT_BITS["y_series"],
                       # lane w937a: MOJOLEARN_INPUT_CHANGES_STATE
-                      "changes_state": INPUT_BITS["changes_state"]},
+                      "changes_state": INPUT_BITS["changes_state"],
+                      # lane w1439: MOJOLEARN_INPUT_CHANGES_STATE_WHEN
+                      "changes_state_when": INPUT_BITS["changes_state_when"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
@@ -9692,7 +9719,8 @@ def manifest_estimators(estimators, internal=False):
             if words is not None:
                 mm["inputs_word"] = (words[2]
                                      | (INPUT_BITS["rows_independent"] if m.get("rows_independent") is True else 0)
-                                     | (INPUT_BITS["changes_state"] if method_changes_state(e, m) else 0))
+                                     | (INPUT_BITS["changes_state"] if method_changes_state(e, m) else 0)
+                                     | (INPUT_BITS["changes_state_when"] if "changes_state_when" in m else 0))
             if "changes_state_when" in m:
                 mm["changes_state_when"] = m["changes_state_when"]  # lane w1438 (`check_changes_state`)
         # lane wire-gen2: an admit method's keyword with no doc of its own takes the one core/schema/layout/

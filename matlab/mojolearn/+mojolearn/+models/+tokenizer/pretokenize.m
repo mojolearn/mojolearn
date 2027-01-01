@@ -1,5 +1,5 @@
 function varargout = pretokenize(varargin)
-%PRETOKENIZE  Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets.
+%PRETOKENIZE  Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets. The bytes are read on the host and the offsets, found on the library's device, are answered there.
 %   [offsets] = mojolearn.models.tokenizer.pretokenize(data, pattern, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (U8). The text to cut: its bytes (an adapter hands a str as its UTF-8 bytes).

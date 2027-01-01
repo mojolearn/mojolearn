@@ -7,16 +7,37 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Hybrid dynamical systems
 
 - **`integrate.solve_ivp(reset=, event_times=)`**: an event, or a given time, changes the state, and the integration goes on from
-  there: bounces, switches and modes, doses. `y_resets` holds the states after the events. Every method takes them, and each state of a batch has
-  its own events. In a recording Session the gradients go across each event, its own time's motion counted (the saltation matrix), to
-  `y0`, `args`, `t_span`, `t_eval` and `event_times`.
-- **`integrate.forward_sensitivity`** takes both too, and answers `y_resets` and `dy_resets`.
+  there: bounces, switches and modes, doses. `y_resets` holds the states after the events. Every method takes them, in float32 and in float64, and
+  each state of a batch has its own events. In a recording Session the gradients go across each event, its own time's motion counted (the
+  saltation matrix), to `y0` (one state or a batch), `args`, `t_span`, `t_eval` and `event_times`; a banded Jacobian, `min_step` and a tolerance for each
+  component are taken with them.
+- **`integrate.forward_sensitivity`** takes both too, answers `y_resets` and `dy_resets`, and carries gradients across the events.
+- **`dae.solve_dae`** takes both: the state a reset answers is made consistent with the algebraic equations.
+- **`dde.solve_dde`** takes both: the equation reads the jump again a delay later.
 
 ### Differential equations in float64
 
 - **`integrate.solve_ivp(dtype='float64')`** integrates by 'RK45', 'RK23' and 'DOP853' in float64: `y0`, `args`, the numbers of `fun`'s
   program as they were written, the steps, the events and the answers `y` and `y_events`, with `rtol` down to SciPy's 2.2e-14. The same
   bits on every device, an Apple GPU included, where float64 is computed with integers and is much slower. The default stays 'float32'.
+
+### State estimation with ensembles and with your own models
+
+- **`statespace.ensemble_kalman_filter`** and **`ensemble_kalman_smoother`**, with perturbed observations (`method='enkf'`) or the symmetric
+  transform (`'etkf'`), multiplicative inflation and a localization by `gaspari_cohn`; **`ensemble_kalman_inversion`**, which finds a model's
+  parameters without its derivative; and `EnsembleKalmanFilter`, which holds a model for both. The models are saved programs, evaluated at every
+  member in one launch. All carry gradients in a recording Session.
+- **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
+  saved programs, whose answers carry gradients in the observations too.
+### Fitting differential equations by multiple shooting
+
+- **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
+  segments start from, to observations of its solution: the time is cut into segments (`n_segments` or `segment_times`) that are integrated
+  at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). In a recording Session its `args` and
+  `states` carry gradients in the observations and their errors, in a given `y0` and in the bounds. One segment is single shooting, to the bit.
+  With `tr_solver='lsmr'` the memory of a fit grows as the number of its segments.
+- **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
+  (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
 
 ### Options of the new modules
 

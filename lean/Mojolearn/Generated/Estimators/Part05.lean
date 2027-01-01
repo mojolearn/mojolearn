@@ -1284,7 +1284,7 @@ mojolearn_common TransformerBlock "TransformerBlock"
 
 end TransformerBlock
 
-/-- Token-by-token decoding on one Mamba1Block and one Mamba1State.
+/-- Token-by-token decoding on one Mamba1Block and one Mamba1State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 
 Make it with `Mamba1DecodeSession.new`. Methods: `step`, `decode`, `syncState`, `loadState_`, `close`. Fitted attributes: `state`, `isOpen`. -/
 mojolearn_model Mamba1DecodeSession
@@ -1334,7 +1334,7 @@ mojolearn_common Mamba1DecodeSession "Mamba1DecodeSession"
 
 end Mamba1DecodeSession
 
-/-- Token-by-token decoding on one Mamba2Block and one Mamba2State.
+/-- Token-by-token decoding on one Mamba2Block and one Mamba2State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 
 Make it with `Mamba2DecodeSession.new`. Methods: `step`, `decode`, `syncState`, `loadState_`, `close`. Fitted attributes: `state`, `isOpen`. -/
 mojolearn_model Mamba2DecodeSession
@@ -1384,7 +1384,7 @@ mojolearn_common Mamba2DecodeSession "Mamba2DecodeSession"
 
 end Mamba2DecodeSession
 
-/-- Token-by-token decoding on one Mamba3Block and one Mamba3State.
+/-- Token-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 
 Make it with `Mamba3DecodeSession.new`. Methods: `step`, `decode`, `syncState`, `loadState_`, `close`. Fitted attributes: `state`, `isOpen`. -/
 mojolearn_model Mamba3DecodeSession
@@ -1434,7 +1434,7 @@ mojolearn_common Mamba3DecodeSession "Mamba3DecodeSession"
 
 end Mamba3DecodeSession
 
-/-- Decode session on one TransformerBlock and one TransformerState.
+/-- Decode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 
 Make it with `TransformerDecodeSession.new`. Methods: `step`, `decode`, `forward`, `syncState`, `loadState_`, `close`, `discard`. Fitted attributes: `state`, `isOpen`. -/
 mojolearn_model TransformerDecodeSession
@@ -1583,7 +1583,7 @@ mojolearn_common Mamba2State "Mamba2State"
 
 end Mamba2State
 
-/-- Recurrent state of a Mamba3Block, owned by the caller.
+/-- Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
 
 Make it with `Mamba3State.new`. Methods: `setInputStates`. Fitted attributes: `theta`, `h`, `bufferQrot`, `bufferKrot`, `bufferV`, `bufferDt`, `bufferSig`, `bufferAdt`, `pendingK`, `pendingV`, `bufferedTokens`, `pending`. -/
 mojolearn_model Mamba3State
@@ -1667,7 +1667,7 @@ mojolearn_common Mamba3State "Mamba3State"
 
 end Mamba3State
 
-/-- KV cache of a TransformerBlock, owned by the caller.
+/-- KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
 
 Make it with `TransformerState.new`. Methods: `keys`, `values`. Fitted attributes: `kCache`, `vCache`, `batchSize`, `cachedTokens`, `maxTokens`, `nKvHeads`, `headDim`, `window`, `capacity`. -/
 mojolearn_model TransformerState

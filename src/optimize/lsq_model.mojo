@@ -10,7 +10,9 @@ THE MODEL of the current point is T, the triangle of the QR of [J | r] (n + 1 co
 filled up with rows of zeros, which change no R): its first n columns R have J^T J = R^T R, and the last holds Q^T r.
 T is made where the rows are (optimize/lsq_device.mojo) and never leaves the column. (tr_solver='lsmr', which factors
 nothing of its own, takes the same T of a problem of more points than unknowns, and else the rows [J | r] themselves:
-`tri` False. The products below read either.) With the unknowns scaled by a diagonal D, the iteration asks:
+`tri` False. The products below read either. And of a multiple-shooting fit its ROWS IN BLOCKS, optimize/shooting_cells.mojo: what a
+row has and no zero, so that they grow as the segments do and not as their square: `blocks`, lane S2a, `measure` and `curves`.)
+With the unknowns scaled by a diagonal D, the iteration asks:
 
   measure   g = J^T r and the columns' norms, a thread a column of T; the scale from the norms where the caller asks
             (MINPACK's); then, for a problem without bounds, A = R D, which is triangular as it stands, and its solve
@@ -42,11 +44,12 @@ from checks.numerics import _nd_add, _nd_div, _nd_mul
 from core.device_lent import device_view  # lane w1328: a lent start copied into the strip where it lies
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.linalg_body import PF, opt_max, opt_min, opt_sqrt
-from optimize.lsq_cells import lsq_at
+from optimize.linalg_body import PF, PI, opt_max, opt_min, opt_sqrt
+from optimize.lsq_cells import lsq_at, lsq_ints_at
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up
 from optimize.lsq_point import lsq_host_factor
 from optimize.lsq_whole import TRI_TURNED, TRI_UPPER, tri_solve_device, tri_solve_host
+from optimize.shooting_cells import shoot_column_along, shoot_column_square, shoot_row_along, shoot_row_words  # lane S2a
 from optimize.simplex_body import VF, VI, lp_chunks, lp_width
 from optimize.words import OPT_WS_WORDS
 from x_decomp.cells import X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL
@@ -108,11 +111,25 @@ def model_column_cell(t: VF, d: VF, home: VF, n: Int, k: Int, rows: Int, jac: Bo
         var v = t[i * wide + k]
         g = _nd_add(g, _nd_mul(v, t[i * wide + n]))
         c = _nd_add(c, _nd_mul(v, v))
+    _model_column_said(d, home, n, k, g, c, jac, keep)
+
+
+@always_inline
+def _model_column_said(d: VF, home: VF, n: Int, k: Int, g: Float32, c: Float32, jac: Bool, keep: Bool):
+    """Column k's entry g of J^T r and its square c where the stages read them."""
     var norm = opt_sqrt(c)
     home[MH_GRADIENT * n + k] = g
     home[MH_NORMS * n + k] = norm
     if jac:
         d[k] = model_column_scale(norm, keep, d[k])
+
+
+@always_inline
+def model_blocks_column_cell(h: PI, t: PF, d: VF, home: VF, n: Int, k: Int, jac: Bool, keep: Bool):
+    """`model_column_cell` of rows in blocks (lane S2a)."""
+    var wide = shoot_row_words(h)
+    var g = shoot_column_along(h, t, t.unsafe_offset(wide - 1), wide, k)
+    _model_column_said(d, home, n, k, g, shoot_column_square(h, t, k), jac, keep)
 
 
 @always_inline
@@ -238,6 +255,20 @@ def model_column_kernel(t: PF, d: PF, home: PF, n: Int32, rows: Int32, jac: Int3
     var k = _gid()
     if k < Int(n):
         model_column_cell(t, d, home, Int(n), k, Int(rows) if rows != Int32(0) else k + 1, jac != Int32(0), keep != Int32(0))
+
+
+def model_blocks_column_kernel(h: PI, t: PF, d: PF, home: PF, n: Int32, jac: Int32, keep: Int32):
+    var k = _gid()
+    if k < Int(n):
+        model_blocks_column_cell(h, t, d, home, Int(n), k, jac != Int32(0), keep != Int32(0))
+
+
+def model_blocks_images_kernel(h: PI, t: PF, d: PF, u: PF, dst: PF, n: Int32, m: Int32, total: Int64):
+    """`model_images_kernel` of rows in blocks."""
+    var e = _gid()
+    if e < Int(total):
+        var v = e // Int(m)
+        dst[unsafe_offset=e] = shoot_row_along[True](h, t, u.unsafe_offset(v * Int(n)), d, e - v * Int(m))
 
 
 def model_scaled_kernel(t: PF, d: PF, dst: PF, n: Int32):
@@ -474,8 +505,13 @@ struct LsqModel(Movable):
     var d: List[Float32]
     var work: List[Float32]   # a CPU library's words of `curves`
     var home: List[Float32]   # a CPU library's vectors of the last operation
+    #: lane S2a: the description of T's rows in blocks (optimize/shooting_cells.mojo SH_*; empty: T is a matrix), and its words on the device
+    var blocks: List[Int32]
+    var held_blocks: List[DeviceBuffer[DType.int32]]
 
     def __init__(out self):
+        self.blocks = List[Int32]()
+        self.held_blocks = List[DeviceBuffer[DType.int32]]()
         self.n = 0
         self.m = 0
         self.tri = True
@@ -526,10 +562,15 @@ struct LsqModel(Movable):
             max(tall * wide // QR_SLICE_ROWS_PER_COL, 1) if factors else 1))
         self.held.append(ctx.enqueue_create_buffer[DType.float32](model_curve_words(m)))
         self.held.append(ctx.enqueue_create_buffer[DType.float32](SS_PARTS * n if small else 1))
+        if len(self.blocks) > 0:  # (once a solve: read by the copy to the solve's first wait, and held past it)
+            var there = ctx.enqueue_create_buffer[DType.int32](len(self.blocks))
+            ctx.enqueue_copy(dst_buf=there, src_ptr=self.blocks.unsafe_ptr())
+            self.held_blocks.append(there^)
 
     def close(mut self):
         """The device words released (the caller drains the context)."""
         self.held = List[DeviceBuffer[DType.float32]]()
+        self.held_blocks = List[DeviceBuffer[DType.int32]]()
 
     # ---- the operations (lane w1328: every vector they take is read from the solve's strip where it lies, and what
     # they make stays in the model's own words: nothing is sent up or read home)
@@ -553,6 +594,9 @@ struct LsqModel(Movable):
         with `solve`, A = R D and its solve too. `home` is read where it lies by the stage that follows
         (optimize/lsq_drive.mojo). Enqueued."""
         var n = self.n
+        if len(self.blocks) > 0:  # (one length test a linearization; such rows are never factored)
+            self._measure_blocks(jac, keep)
+            return
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var t = _at(self.t)
             var d = _at(self.d)
@@ -589,6 +633,35 @@ struct LsqModel(Movable):
             _ = d^
             _ = home^
             _ = a^
+
+    def _measure_blocks(mut self, jac: Bool, keep: Bool) raises:
+        """`measure` of rows in blocks (lane S2a), a thread or a host item a column. Enqueued."""
+        var n = self.n
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var h_at = Int(self.blocks.unsafe_ptr())
+            var t_at = Int(self.t.unsafe_ptr())
+            var d = _at(self.d)
+            var home = _at(self.home)
+
+            def column(k: Int) {imm h_at, imm t_at, imm d, imm home, imm n, imm jac, imm keep}:
+                model_blocks_column_cell(lsq_ints_at(h_at), lsq_at(t_at), d, home, n, k, jac, keep)
+
+            host_items(column, n, len(self.t))
+            _ = len(self.blocks)
+            _ = len(self.t)
+        else:
+            var ctx = _ctx()
+            var h = self.held_blocks[0].copy()
+            var t = self.held[_M_T].copy()
+            var d = self.held[_M_D].copy()
+            var home = self.held[_M_HOME].copy()
+            ctx.enqueue_function[model_blocks_column_kernel](
+                h.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _raw(t), _raw(d), _raw(home), Int32(n), Int32(1 if jac else 0),
+                Int32(1 if keep else 0), grid_dim=(_grid(n), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+            _ = h^  # (the solve's own buffers, held to its end)
+            _ = t^
+            _ = d^
+            _ = home^
 
     def reset(mut self, src: LsqWords, d_first: Int, diag_first: Int) raises:
         """With bounds: D the strip's n words from `d_first`, and A the triangle of [R D; diag(sqrt(diag))], diag the n
@@ -761,7 +834,17 @@ struct LsqModel(Movable):
             var i = e - v * m
             work[e] = model_image_word(t, d, u.words_from(v * n), n, i, i if tri else 0)
 
-        host_items(one, count * m, count * m * n)
+        if len(self.blocks) > 0:  # (lane S2a: one length test an operation)
+            var h_at = Int(self.blocks.unsafe_ptr())
+
+            def in_blocks(e: Int) {imm h_at, imm t, imm d, imm u, imm work, imm n, imm m}:
+                var v = e // m
+                work[e] = shoot_row_along[True](lsq_ints_at(h_at), t.raw(), u.words_from(v * n).raw(), d.raw(), e - v * m)
+
+            host_items(in_blocks, count * m, count * len(self.t))
+            _ = len(self.blocks)
+        else:
+            host_items(one, count * m, count * m * n)
 
         def part(e: Int) {imm work, imm parts, imm m}:
             parts[e] = model_curve_part(work, m, e)
@@ -780,9 +863,16 @@ struct LsqModel(Movable):
         var t = self.held[_M_T].copy()
         var d = self.held[_M_D].copy()
         var work = self.held[_M_CURVES].copy()
-        ctx.enqueue_function[model_images_kernel](
-            _raw(t), _raw(d), u, _raw(work), Int32(n), Int32(m), Int32(1 if self.tri else 0), Int64(count * m),
-            grid_dim=(_grid(count * m), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        if len(self.blocks) > 0:  # (lane S2a: one length test an operation)
+            var h = self.held_blocks[0].copy()
+            ctx.enqueue_function[model_blocks_images_kernel](
+                h.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _raw(t), _raw(d), u, _raw(work), Int32(n), Int32(m), Int64(count * m),
+                grid_dim=(_grid(count * m), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+            _ = h^  # (the solve's own buffer, held to its end)
+        else:
+            ctx.enqueue_function[model_images_kernel](
+                _raw(t), _raw(d), u, _raw(work), Int32(n), Int32(m), Int32(1 if self.tri else 0), Int64(count * m),
+                grid_dim=(_grid(count * m), 1, 1), block_dim=(LSQ_TPB, 1, 1))
         ctx.enqueue_function[model_curve_part_kernel](_raw(work), Int32(m), Int64(pairs * chunks),
                                                       grid_dim=(_grid(pairs * chunks), 1, 1), block_dim=(LSQ_TPB, 1, 1))
         ctx.enqueue_function[model_curve_kernel](_raw(work), Int32(m), Int32(pairs), grid_dim=(1, 1, 1),

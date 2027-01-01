@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -663,3 +663,3 @@
+             self.roots.turn[C](c, self.g[0], Q, N, turns, direction)
+-            self.roots.give[C, 0](c, Q, N, self.numbers + _K_ROOT, self.p, False)
++            self.roots.give[C, 0](c, Q, N, self.numbers + _K_ONE, self.p, False)  # SABOTAGE (s3-transform-unscaled)
+             self.table.run(c, self.t_cv, first, count)
