@@ -399,7 +399,7 @@ def schema_functions():
     for file in (ROOT / "src/core/schema/functions").glob("*.json"):
         doc = C.function_schema_file.expand(json.loads(file.read_text()), [])
         for f in doc.get("functions") or []:
-            out["%s.%s" % (doc.get("module"), f["name"])] = (names(f.get("arrays")) | names(f.get("params")), names(f.get("outputs")))
+            out[("%s.%s" % (doc.get("module") or "", f["name"])).lstrip(".")] = (names(f.get("arrays")) | names(f.get("params")), names(f.get("outputs")))
     return out
 
 

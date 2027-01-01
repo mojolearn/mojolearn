@@ -1139,3 +1139,125 @@ rl.*	episode	minimum	0	rl/rl_fn_entry.mojo	rl_count(q, I_FIRST, "episode", 0, _M
 rl.*	step	minimum	0	rl/rl_fn_entry.mojo	rl_count(q, I_FIRST, "step", 0, _MOST_STEPS, where)
 rl.*	seed	minimum	0	rl/admit.mojo	: seed must be from 0 to 4294967295, got
 rl.*	seed	maximum	4294967295	rl/admit.mojo	: seed must be from 0 to 4294967295, got
+# ---- portfolio: one portfolio of n assets, or a batch of B of them; a bound or a budget may be one number for every asset
+portfolio.*	cov	shape	[n,n] or [B,n,n]	portfolio/portfolio_fn_entry.mojo	opt_check_dim(opt_tail(cov, 1, bc), n, "cov's columns", where)
+portfolio.*	mu	shape	[n] or [B,n]	portfolio/portfolio_fn_entry.mojo	opt_check_dim(opt_tail(mu, 0, bm), n, "mu", where)
+portfolio.*	weight_bounds_lower	shape	[] or [n] or [B,n]	portfolio/portfolio_fn_entry.mojo	_vec(a, q, _A_LOWER, n, Float32(0), batch, "weight_bounds[0]", where)
+portfolio.*	weight_bounds_upper	shape	[] or [n] or [B,n]	portfolio/portfolio_fn_entry.mojo	_vec(a, q, _A_UPPER, n, Float32(1), batch, "weight_bounds[1]", where)
+portfolio.*	risk_budget	shape	[] or [n] or [B,n]	portfolio/portfolio_fn_entry.mojo	_vec(a, q, _A_VEC, n, Float32(1), batch, "risk_budget", where)
+portfolio.*	target_return	shape	[] or [B]	portfolio/door_run.mojo	: target_return must be a number or a 1-dimensional array
+portfolio.*	->weights	shape	[n] or [B,n]	portfolio/portfolio_fn_entry.mojo	_PfAnswer(opt_out_shape(is_batch, B, n), B * n, lent != 0)
+portfolio.*	->risk_contributions	shape	[n] or [B,n]	portfolio/portfolio_fn_entry.mojo	_PfAnswer(opt_out_shape(is_batch, B, n), B * n, lent != 0)
+portfolio.*	->status	shape	[] or [B]	portfolio/portfolio_fn_entry.mojo	fields.append(f5_text_field("status", texts, rank))
+portfolio.*	->status_val	shape	[] or [B]	portfolio/portfolio_fn_entry.mojo	f5_field("status_val", MEMBER_I32, one, False)
+portfolio.*	->iterations	shape	[] or [B]	portfolio/portfolio_fn_entry.mojo	f5_field("iterations", MEMBER_I32, one, False)
+portfolio.*	->expected_return	shape	[] or [B]	portfolio/portfolio_fn_entry.mojo	f5_field("expected_return", MEMBER_F32, one, False)
+portfolio.*	->variance	shape	[] or [B]	portfolio/portfolio_fn_entry.mojo	f5_field("variance", MEMBER_F32, one, False)
+portfolio.*	->volatility	shape	[] or [B]	portfolio/portfolio_fn_entry.mojo	f5_field("volatility", MEMBER_F32, one, False)
+portfolio.*	->sharpe_ratio	shape	[] or [B]	portfolio/portfolio_fn_entry.mojo	f5_field("sharpe_ratio", MEMBER_F32, one, False)
+portfolio.m*_variance	eps_abs	minimum	0	portfolio/portfolio_fn_entry.mojo	pf_check_eps(f[unsafe_offset=_F_EPS_ABS], "eps_abs", where)
+portfolio.m*_variance	eps_rel	minimum	0	portfolio/portfolio_fn_entry.mojo	pf_check_eps(f[unsafe_offset=_F_EPS_REL], "eps_rel", where)
+portfolio.m*_variance	max_iter	minimum	1	portfolio/portfolio_fn_entry.mojo	pf_check_iters(q[unsafe_offset=_I_ITER], where)
+portfolio.max_sharpe	eps_abs	minimum	0	portfolio/portfolio_fn_entry.mojo	pf_check_eps(f[unsafe_offset=_F_EPS_ABS], "eps_abs", where)
+portfolio.max_sharpe	eps_rel	minimum	0	portfolio/portfolio_fn_entry.mojo	pf_check_eps(f[unsafe_offset=_F_EPS_REL], "eps_rel", where)
+portfolio.max_sharpe	max_iter	minimum	1	portfolio/portfolio_fn_entry.mojo	pf_check_iters(q[unsafe_offset=_I_ITER], where)
+portfolio.max_sharpe	budget	exclusive_minimum	0	portfolio/portfolio_fn_entry.mojo	opt_positive(budget, "budget", where)
+portfolio.mean_variance	risk_aversion	exclusive_minimum	0	portfolio/portfolio_fn_entry.mojo	opt_positive(aversion, "risk_aversion", where)
+portfolio.risk_parity	tol	minimum	0	portfolio/portfolio_fn_entry.mojo	pf_check_eps(f[unsafe_offset=_F_TOL], "tol", where)
+portfolio.risk_parity	max_iter	minimum	1	portfolio/portfolio_fn_entry.mojo	pf_check_iters(q[unsafe_offset=_I_ITER], where)
+# ---- manifoldopt: the shape of a point is the manifold's, which only its table says; a batch's axes stand in front
+manifoldopt.product	->manifold	shape	[factors,6]	manifoldopt/manifoldopt_entry.mojo	var shape: List[Int] = [len(rows) // MT_WORDS, MT_WORDS]
+manifoldopt.*	->manifold	shape	[1,6]	manifoldopt/manifoldopt_entry.mojo	_table(factor_row(made), result)
+manifoldopt.make_problem	->problem	shape	[words]	manifoldopt/manifoldopt_entry.mojo	var shape: List[Int] = [len(words)]
+manifoldopt.*	manifold	shape	[*6 * factors]	manifoldopt/admit.mojo	 whose table has 6 whole numbers a factor; got
+manifoldopt.*	problem	shape	[*words]	manifoldopt/admit.mojo	f5_count(f5_rank_shape(q, I_PROBLEM_RANK, I_PROBLEM_EXTENTS))
+manifoldopt.*	point	undecided	a point's shape by the manifold, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.*	point_a	undecided	a point's shape by the manifold, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.*	point_b	undecided	a point's shape by the manifold, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.*	initial_point	undecided	a point's shape by the manifold, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.*	tangent_vector	undecided	a tangent vector's shape by the manifold, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.*	tangent_vector_a	undecided	a tangent vector's shape by the manifold, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.*	tangent_vector_b	undecided	a tangent vector's shape by the manifold, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.projection	vector	undecided	the shape of the manifold's ambient space, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.euclidean_to_riemannian_*	euclidean_gradient	undecided	the shape of the manifold's ambient space, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.euclidean_to_riemannian_*	euclidean_hessian	undecided	the shape of the manifold's ambient space, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.manifold_vjp	grad	undecided	the shape of the answer of the operation of, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.manifold_vjp	first	undecided	the shape of the operation's own argument, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.manifold_vjp	second	undecided	the shape of the operation's own argument, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.manifold_vjp	third	undecided	the shape of the operation's own argument, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.problem_vjp	grad	undecided	the shape of the answer of, or flat, behind the batch's axes	manifoldopt/admit.mojo	 numbers), with a batch's axes in front
+manifoldopt.*	args	undecided	as many numbers as the program of cost takes behind the point, with a batch's axes in front	manifoldopt/admit.mojo	; the program of cost takes
+manifoldopt.manifold_vjp	->grad_point	undecided	the argument's own shape without its batch, behind the axes of the call's batch	manifoldopt/manifoldopt_entry.mojo	MEMBER_F64, s.answer_shape(owns[k]))
+manifoldopt.manifold_vjp	->grad_first	undecided	the argument's own shape without its batch, behind the axes of the call's batch	manifoldopt/manifoldopt_entry.mojo	MEMBER_F64, s.answer_shape(owns[k]))
+manifoldopt.manifold_vjp	->grad_second	undecided	the argument's own shape without its batch, behind the axes of the call's batch	manifoldopt/manifoldopt_entry.mojo	MEMBER_F64, s.answer_shape(owns[k]))
+manifoldopt.manifold_vjp	->grad_third	undecided	the argument's own shape without its batch, behind the axes of the call's batch	manifoldopt/manifoldopt_entry.mojo	MEMBER_F64, s.answer_shape(owns[k]))
+manifoldopt.problem_vjp	->gradient	undecided	the shape of the argument that of names, behind the axes of the call's batch	manifoldopt/manifoldopt_entry.mojo	String("gradient"), MEMBER_F64, s.answer_shape(placed.own))
+manifoldopt.problem_vjp	->grad_args	undecided	the shape of args without its batch, behind the axes of the call's batch	manifoldopt/manifoldopt_entry.mojo	var args_shape = s.answer_shape(args.own)
+manifoldopt.*	->result	undecided	the axes of the call's batch, and behind them one problem's: a point's or a tangent vector's shape by the manifold, none for a number	manifoldopt/manifoldopt_entry.mojo	String("result"), MEMBER_F64, s.answer_shape(own))
+manifoldopt.*	->point	undecided	a point's shape by the manifold, behind the axes of the call's batch	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "point", MEMBER_F64, s.answer_shape(own))
+manifoldopt.*	->cost	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "cost", MEMBER_F64, s.answer_shape(number))
+manifoldopt.*	->iterations	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "iterations", MEMBER_I32, s.answer_shape(number))
+manifoldopt.*	->status	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "status", MEMBER_I32, s.answer_shape(number))
+manifoldopt.*	->gradient_norm	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "gradient_norm", MEMBER_F64, s.answer_shape(number))
+manifoldopt.*	->cost_evaluations	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "cost_evaluations", MEMBER_I32, s.answer_shape(number))
+manifoldopt.*	->step_size	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "step_size", MEMBER_F64, s.answer_shape(number))
+manifoldopt.*	->stopping_criterion	shape	[] or [problems]	manifoldopt/manifoldopt_entry.mojo	f5_text_field("stopping_criterion", texts, 0 if len(s.batch) == 0 else 1)
+manifoldopt.*	max_iterations	minimum	0	manifoldopt/manifoldopt_entry.mojo	: max_iterations must be 0 or more and max_cost_evaluations 1 or more
+manifoldopt.*	max_cost_evaluations	minimum	1	manifoldopt/manifoldopt_entry.mojo	: max_iterations must be 0 or more and max_cost_evaluations 1 or more
+manifoldopt.*	max_line_search_iterations	minimum	0	manifoldopt/manifoldopt_entry.mojo	: max_line_search_iterations must be 0 or more
+manifoldopt.*	population_size	minimum	1	manifoldopt/manifoldopt_entry.mojo	: population_size must be a whole number from 1 to 1048576
+manifoldopt.*	population_size	maximum	1048576	manifoldopt/manifoldopt_entry.mojo	: population_size must be a whole number from 1 to 1048576
+manifoldopt.*	contraction_factor	exclusive_minimum	0	manifoldopt/manifoldopt_entry.mojo	: contraction_factor must be between 0 and 1
+manifoldopt.*	contraction_factor	exclusive_maximum	1	manifoldopt/manifoldopt_entry.mojo	: contraction_factor must be between 0 and 1
+manifoldopt.*	initial_step_size	exclusive_minimum	0	manifoldopt/manifoldopt_entry.mojo	_positive(where, "initial_step_size", f[unsafe_offset=4])
+manifoldopt.*	Delta_bar	exclusive_minimum	0	manifoldopt/manifoldopt_entry.mojo	_positive(where, "Delta_bar", widest)
+manifoldopt.*	Delta0	exclusive_minimum	0	manifoldopt/manifoldopt_entry.mojo	_positive(where, "Delta0", first)
+manifoldopt.*	rho_prime	exclusive_maximum	0.25	manifoldopt/manifoldopt_entry.mojo	: maxinner must be above 0 and rho_prime below 1/4
+# ---- the scorecard functions of the package itself: d features, rows of a feature's table
+woe_binning	->dtype	shape	[d]	survival/scorecard_fn_entry.mojo	field_text("dtype", dtypes)
+woe_binning	->n_bins	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("n_bins", MEMBER_I32, d, f_nbins^)
+woe_binning	->n_prebins	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("n_prebins", MEMBER_I32, d, f_nprebins^)
+woe_binning	->n_valid	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("n_valid", MEMBER_I32, d, f_nvalid^)
+woe_binning	->splits	shape	[splits]	survival/scorecard_fn_entry.mojo	field_vector("splits", MEMBER_F32, soff[d], f_splits^)
+woe_binning	->n_splits	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("n_splits", MEMBER_I32, d, f_nsplits^)
+woe_binning	->categories	shape	[categories]	survival/scorecard_fn_entry.mojo	field_vector("categories", MEMBER_F32, coff[d], f_cats^)
+woe_binning	->category_bins	shape	[categories]	survival/scorecard_fn_entry.mojo	field_vector("category_bins", MEMBER_I32, coff[d], f_catbins^)
+woe_binning	->n_categories	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("n_categories", MEMBER_I32, d, f_ncat^)
+woe_binning	->status	shape	[d]	survival/scorecard_fn_entry.mojo	field_text("status", status)
+woe_binning	->monotonic_trend	shape	[d]	survival/scorecard_fn_entry.mojo	field_text("monotonic_trend", trends)
+woe_binning	->count	shape	[d,rows]	survival/scorecard_fn_entry.mojo	field_matrix("count", MEMBER_I32, d, rows, f_count^)
+woe_binning	->event	shape	[d,rows]	survival/scorecard_fn_entry.mojo	field_matrix("event", MEMBER_I32, d, rows, f_event^)
+woe_binning	->non_event	shape	[d,rows]	survival/scorecard_fn_entry.mojo	field_matrix("non_event", MEMBER_I32, d, rows, f_nonev^)
+woe_binning	->event_rate	shape	[d,rows]	survival/scorecard_fn_entry.mojo	field_matrix("event_rate", MEMBER_F32, d, rows, f_er^)
+woe_binning	->woe	shape	[d,rows]	survival/scorecard_fn_entry.mojo	field_matrix("woe", MEMBER_F32, d, rows, f_woe^)
+woe_binning	->iv	shape	[d,rows]	survival/scorecard_fn_entry.mojo	field_matrix("iv", MEMBER_F32, d, rows, f_iv^)
+woe_binning	->js	shape	[d,rows]	survival/scorecard_fn_entry.mojo	field_matrix("js", MEMBER_F32, d, rows, f_js^)
+woe_binning	->total_iv	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("total_iv", MEMBER_F32, d, f_tiv^)
+woe_binning	->total_js	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("total_js", MEMBER_F32, d, f_tjs^)
+woe_binning	->_binning	shape	[w,d]	survival/scorecard_fn_entry.mojo	field_matrix("_binning", MEMBER_F64, w, d, f_binning^)
+woe_transform	->transformed	shape_of	X	survival/scorecard_fn_entry.mojo	in X's shape: (n,)
+woe_transform	->indices	shape_of	X	survival/scorecard_fn_entry.mojo	in X's shape: (n,)
+scorecard_points	->points	shape	[d,rows]	survival/scorecard_fn_entry.mojo	field_matrix("points", MEMBER_F32, d, rows, f_points^)
+scorecard_points	->_points	shape	[p,d]	survival/scorecard_fn_entry.mojo	field_matrix("_points", MEMBER_F64, SC_FN_POINTS_HEAD + rows, d, f_matrix^)
+population_stability_index	->edges	shape	[edges]	survival/scorecard_fn_entry.mojo	field_vector("edges", MEMBER_F32, n_edges, f_edges^)
+population_stability_index	->expected_count	shape	[edges + 2]	survival/scorecard_fn_entry.mojo	field_vector("expected_count", MEMBER_I32, nbins + 1, f_ec^)
+population_stability_index	->actual_count	shape	[edges + 2]	survival/scorecard_fn_entry.mojo	field_vector("actual_count", MEMBER_I32, nbins + 1, f_ac^)
+population_stability_index	->expected_pct	shape	[edges + 2]	survival/scorecard_fn_entry.mojo	field_vector("expected_pct", MEMBER_F32, nbins + 1, f_ep^)
+population_stability_index	->actual_pct	shape	[edges + 2]	survival/scorecard_fn_entry.mojo	field_vector("actual_pct", MEMBER_F32, nbins + 1, f_ap^)
+population_stability_index	->contribution	shape	[edges + 2]	survival/scorecard_fn_entry.mojo	field_vector("contribution", MEMBER_F32, nbins + 1, f_co^)
+characteristic_stability_index	->csi	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("csi", MEMBER_F32, d, f_csi^)
+characteristic_stability_index	->n_bins	shape	[d]	survival/scorecard_fn_entry.mojo	field_vector("n_bins", MEMBER_I32, d, f_nb^)
+characteristic_stability_index	->edges	shape	[edges]	survival/scorecard_fn_entry.mojo	field_vector("edges", MEMBER_F32, total, f_edges^)
+characteristic_stability_index	->expected_count	shape	[d,bins]	survival/scorecard_fn_entry.mojo	field_matrix("expected_count", MEMBER_I32, d, w, f_ec^)
+characteristic_stability_index	->actual_count	shape	[d,bins]	survival/scorecard_fn_entry.mojo	field_matrix("actual_count", MEMBER_I32, d, w, f_ac^)
+characteristic_stability_index	->expected_pct	shape	[d,bins]	survival/scorecard_fn_entry.mojo	field_matrix("expected_pct", MEMBER_F32, d, w, f_ep^)
+characteristic_stability_index	->actual_pct	shape	[d,bins]	survival/scorecard_fn_entry.mojo	field_matrix("actual_pct", MEMBER_F32, d, w, f_ap^)
+characteristic_stability_index	->contribution	shape	[d,bins]	survival/scorecard_fn_entry.mojo	field_matrix("contribution", MEMBER_F32, d, w, f_co^)
+logistic_inference	->params	shape	[k] or [each,classes]	survival/scorecard_fn_entry.mojo	field_matrix(names[v], MEMBER_F32, each, rows_of, data^)
+logistic_inference	->bse	shape	[k] or [each,classes]	survival/scorecard_fn_entry.mojo	field_matrix(names[v], MEMBER_F32, each, rows_of, data^)
+logistic_inference	->tvalues	shape	[k] or [each,classes]	survival/scorecard_fn_entry.mojo	field_matrix(names[v], MEMBER_F32, each, rows_of, data^)
+logistic_inference	->pvalues	shape	[k] or [each,classes]	survival/scorecard_fn_entry.mojo	field_matrix(names[v], MEMBER_F32, each, rows_of, data^)
+logistic_inference	->_conf_int	shape	[k,2] or [classes,each,2]	survival/scorecard_fn_entry.mojo	result_shaped(String("_conf_int"), MEMBER_F32, ends, f_ci^)
+logistic_inference	->_cov_params	shape	[k,k]	survival/scorecard_fn_entry.mojo	field_matrix("_cov_params", MEMBER_F32, k, k, f_cov^)
+logistic_inference	->exog_names	shape	[names]	survival/scorecard_fn_entry.mojo	field_text("exog_names", exog)
+logistic_conf_int	->conf_int	shape	[k,2] or [j,k,2]	survival/scorecard_fn_entry.mojo	var ends: List[Int] = [rows_of, each, 2]
