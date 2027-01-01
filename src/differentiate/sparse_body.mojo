@@ -69,8 +69,9 @@ def gc_cell(j: Int, spec: VI, bits: VI, groups: VI, marks: VI) -> Bool:
         return True
     for k in range(Int(spec[SJ_MARKS])):  # the groups' bits
         marks[k] = Int32(0)
+    var words = Int(spec[SJ_WORDS])
     for k in range(j):  # the columns before it
-        if not _meet(Int(spec[SJ_WORDS]), bits, j, k):
+        if not _meet(words, bits, j, k):
             continue
         var theirs = Int(groups[k])
         if theirs < 0:
