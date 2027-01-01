@@ -1,0 +1,34 @@
+--- a/geostat/geostat_member.mojo
++++ b/geostat/geostat_member.mojo
+@@ -1100,12 +1100,12 @@
+     slot[].kk = GEO_SIMPLE if est == GEO_EST_SIMPLE else (GEO_UNIVERSAL if est == GEO_EST_UNIVERSAL else GEO_ORDINARY)
+     slot[].d = 3 if est == GEO_EST_ORDINARY3D else 2
+     slot[].vkind = Int(words[unsafe_offset=_K_MODEL])
+-    slot[].nlags = Int(words[unsafe_offset=_K_NLAGS])
+-    slot[].kweight = words[unsafe_offset=_K_WEIGHT] != 0.0
++    slot[].nlags = 6  # SABOTAGE w1373-kriging-settings-unread: the defaults of the settings given
++    slot[].kweight = False
+     # OrdinaryKriging3D has no two-dimensional anisotropy: the door's defaults (bindings/geostat_door.mojo:564-565)
+-    slot[].scaling = geo_f32(words[unsafe_offset=_K_SCALING]) if est != GEO_EST_ORDINARY3D else Float32(1.0)
+-    slot[].angle = geo_f32(words[unsafe_offset=_K_ANGLE]) if est != GEO_EST_ORDINARY3D else Float32(0.0)
+-    slot[].exact = 1 if words[unsafe_offset=_K_EXACT] != 0.0 else 0
++    slot[].scaling = Float32(1.0)
++    slot[].angle = Float32(0.0)
++    slot[].exact = 1
+     slot[].mean = geo_f32(words[unsafe_offset=_K_MEAN])
+     slot[].linear = words[unsafe_offset=_K_LINEAR] != 0.0
+     slot[].specified = Int(words[unsafe_offset=_K_SPECIFIED])
+@@ -1140,11 +1140,11 @@
+     if tail != count:
+         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a kriging member takes " + String(tail) + " parameter words, got " + String(count))
+     if given[_K_SPEC]:
+-        slot[].spec_given = True
++        slot[].spec_given = False  # SABOTAGE w1373-kriging-settings-unread
+         slot[].spec_rows = rows[_K_SPEC]
+         slot[].spec_cols = cols[_K_SPEC]
+         slot[].spec = arrays[_K_SPEC].copy()
+-    slot[].statistics = words[unsafe_offset=_K_STATISTICS] != 0.0
++    slot[].statistics = False
+     slot[].geo_route = ((GEO_PSEUDO if words[unsafe_offset=_K_PSEUDO] != 0.0 else 0)
+                         | (GEO_SPHERE if words[unsafe_offset=_K_GEOGRAPHIC] != 0.0 else 0))
+     if slot[].geo_route != 0:
