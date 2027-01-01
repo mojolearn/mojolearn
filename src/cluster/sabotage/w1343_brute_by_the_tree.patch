@@ -1,0 +1,8 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -667,3 +667,3 @@
+     """`execution_` after a tree-entry search that read every row (`_pair_scan`): the brute-force search."""
+-    if _pair_scan(slot):
++    if _pair_scan(slot) and slot[].rows < 0:  # SABOTAGE w1343-brute-by-the-tree
+         slot[].search.ran_other(0)

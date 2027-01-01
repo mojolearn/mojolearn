@@ -1,0 +1,21 @@
+{"source": "lane w1343 (2027-01-02): algorithm='rbc' is a random ball cover on the CPU column too (neighbors/host_ball_cover.mojo). Values by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1343-cover-*.",
+ "lanes": [
+  {"lane": "identity.w1343.cover-radius", "profile": "identity",
+   "note": "NearestNeighbors(algorithm='rbc').radius_neighbors on the nine rows 0 .. 8, which have three landmarks, asked at 4.25: within 2.5, and then within 100, which every ball is.",
+   "expect": [{"name": "indptr", "values": [0, 9], "atol": 0}, {"name": "indices", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8], "atol": 0}, {"name": "distances", "values": [4.25, 3.25, 2.25, 1.25, 0.25, 0.75, 1.75, 2.75, 3.75], "atol": 0}],
+   "expect_source": "By hand: |x - 4.25|, exact in float32; 2 is 2.25 away and 7 is 2.75. Fault arm w1343-cover-one-ball-cpu: each landmark is a row of its own ball, so the first ball alone has at most seven of the nine rows, WRONG on a CPU library.",
+   "expect_attributes": [{"of": "execution_", "values": [1, 1, 0], "tolerance": 0, "dtype": "I32", "shape": [3]}],
+   "estimator": "NearestNeighbors", "construct": {"algorithm": "rbc"}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [9, 1], "data": [0, 1, 2, 3, 4, 5, 6, 7, 8]}]},
+             {"method": "radius_neighbors", "digest": true, "values": [{"key": "radius", "kind": "float", "number": 2.5}], "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [4.25]}], "expect": [{"name": "indptr", "values": [0, 5], "atol": 0}, {"name": "indices", "values": [2, 3, 4, 5, 6], "atol": 0}, {"name": "distances", "values": [2.25, 1.25, 0.25, 0.75, 1.75], "atol": 0}]},
+             {"method": "radius_neighbors", "digest": true, "values": [{"key": "radius", "kind": "float", "number": 100.0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [4.25]}]}]},
+  {"lane": "identity.w1343.cover-nearest", "profile": "identity",
+   "note": "NearestNeighbors(algorithm='rbc').kneighbors on the same nine rows, asked at 4.25 for the two nearest, and then at 4 for all nine, whose distances come in pairs.",
+   "expect": [{"name": "distances", "values": [0, 1, 1, 2, 2, 3, 3, 4, 4], "atol": 0}, {"name": "indices", "values": [4, 3, 5, 2, 6, 1, 7, 0, 8], "atol": 0}],
+   "expect_source": "By hand: |x - 4|, of two rows as near the lower number first. Fault arm w1343-cover-nearest-ball-cpu: the nearest landmark's ball alone is searched, which has at most seven rows, WRONG on a CPU library.",
+   "expect_attributes": [{"of": "execution_", "values": [1, 1, 0], "tolerance": 0, "dtype": "I32", "shape": [3]}],
+   "estimator": "NearestNeighbors", "construct": {"algorithm": "rbc"}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [9, 1], "data": [0, 1, 2, 3, 4, 5, 6, 7, 8]}]},
+             {"method": "kneighbors", "digest": true, "values": [{"key": "n_neighbors", "kind": "int", "integer": 2}], "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [4.25]}], "expect": [{"name": "distances", "values": [0.25, 0.75], "atol": 0}, {"name": "indices", "values": [4, 5], "atol": 0}]},
+             {"method": "kneighbors", "digest": true, "values": [{"key": "n_neighbors", "kind": "int", "integer": 9}], "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [4.0]}]}]}
+ ]}

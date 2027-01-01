@@ -200,7 +200,6 @@ from cluster.neighbor_search import (
     neighbor_leaf_export, neighbor_leaf_import,
     neighbor_auto_takes_tree, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_radius,
 )
-from cluster.tree_state import NEIGHBOR_EXEC_ROUTE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
@@ -674,25 +673,25 @@ def _pair_said(slot: _SlotPtr):
 def _radius_reads_all(slot: _SlotPtr) -> Bool:
     """algorithm='brute' within a radius on a GPU library (lane w1336): the radius search's own pass there is a random ball
     cover, which 'rbc' names, so the tree entry answers from one leaf, every row read by the same comparison (the CPU
-    column's pass compares every row itself). For the four metrics of that pass; the others are refused as they were
-    (`_rbc_refuse`), and a scope's fold queries keep the pass, whose name `execution_` says."""
+    column's pass compares every row itself; a scope's fold queries keep the pass, whose name `execution_` says). On
+    every column the metrics that pass has no distance for and the tree entry has: canberra, braycurtis, haversine and
+    minkowski below p = 1 (lane w1343; they were refused under this word). The others are refused by `_rbc_refuse`."""
+    if slot[].search.algorithm != NEIGHBOR_ALGORITHM_BRUTE or slot[].rbc or slot[].fp:
+        return False
+    var code = slot[].rbc_metric
+    if code < 0 or _ball_tree_only(slot) or (code == KNN_DIST_LP and slot[].metric_arg < 1.0):
+        return neighbor_tree_serves(NEIGHBOR_ALGORITHM_BALL_TREE, slot[].metric)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
-        if (slot[].search.algorithm != NEIGHBOR_ALGORITHM_BRUTE or slot[].rbc or slot[].fp
-                or slot[].query_fold.has_fold != 0):
-            return False
-        var code = slot[].rbc_metric
-        return (code == KNN_DIST_L2_SQRT_UNEXPANDED or code == KNN_DIST_L1 or code == KNN_DIST_LINF
-                or (code == KNN_DIST_LP and slot[].metric_arg >= 1.0))
+        return slot[].query_fold.has_fold == 0 and (code == KNN_DIST_L2_SQRT_UNEXPANDED or code == KNN_DIST_L1
+                or code == KNN_DIST_LINF or code == KNN_DIST_LP)
 
 
 def _cover_said(slot: _SlotPtr):
-    """`execution_` after a search named 'rbc': the ball cover's (1), and on the CPU column, which computes the cover's
-    answer by comparing every row (neighbors/knn_host_predict.mojo), that every row was read (lane w1336)."""
+    """`execution_` after a search by the random ball cover (1), which both columns have (the CPU's:
+    neighbors/host_ball_cover.mojo, lane w1343)."""
     slot[].search.ran_other(1)
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        slot[].search.execution[NEIGHBOR_EXEC_ROUTE] = Int32(1)
 
 
 def _effective_metric_code(spelled: Int, p: Float64) -> Int:
@@ -861,9 +860,8 @@ def _search_admit(slot: _SlotPtr) raises:
     """THE TREE ROUTE at the start of a fit: a tree named with a metric its tree does not search is refused by name
     (the k-NN kinds search their brute-force code, the radius kinds the radius search's: both are the tree module's
     distance codes), before the state is touched. At FIT, as scikit-learn checks its parameters (round r27c: it was
-    refused at construction, where set_params(algorithm=...) before set_params(metric=...) could not pass). A radius
-    estimator named 'brute' under a metric only a ball tree searches within a radius is refused here too (lane w1096),
-    never answered by the tree. A few compares a fit for 'auto' and brute force."""
+    refused at construction, where set_params(algorithm=...) before set_params(metric=...) could not pass). A few
+    compares a fit for 'auto' and brute force."""
     var algorithm = slot[].search.algorithm
     if slot[].rbc and slot[].kind >= 3 and (_ball_tree_only(slot) or _pair_metric(slot)):
         # (lane w1289c) the k-NN kinds refuse such a metric at the query (`_rbc_refuse`)
@@ -871,10 +869,6 @@ def _search_admit(slot: _SlotPtr) raises:
             + "' not valid for algorithm='rbc': the random ball cover searches 'euclidean', 'manhattan', 'chebyshev' and "
             + "'minkowski'. Pass algorithm='auto' for this metric")
     if algorithm != NEIGHBOR_ALGORITHM_KD_TREE and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE:
-        if algorithm == NEIGHBOR_ALGORITHM_BRUTE and _ball_tree_only(slot):
-            raise Error("ValueError: mojolearn " + _name(slot) + ": Metric '" + _brute_metric_name(slot[].rbc_metric)
-                + "' not valid for algorithm='brute' within a radius: a ball tree searches it. Pass "
-                + "algorithm='ball_tree' (or 'auto') for this metric")
         return
     var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
     var fingerprint = _fp_state(slot)
@@ -3292,7 +3286,8 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     if slot[].space.on() and not self_query and queries >= 0:  # (a slot's rows: moved by the caller)
         queries = _space_query(slot, call, call[].x, held).data
     var request = RadiusRequest(points, queries,
-        Int(starts.unsafe_ptr()), slot[].rows, nq, slot[].features, slot[].rbc_metric, r, slot[].metric_arg, False)
+        Int(starts.unsafe_ptr()), slot[].rows, nq, slot[].features, slot[].rbc_metric, r, slot[].metric_arg, False,
+        slot[].rbc)
     var count = radius_count_run(call[].route.entry.call, request)
     if count.status != 0:
         admitted_finite_refuse(count.status, estimator)
