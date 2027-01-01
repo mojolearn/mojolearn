@@ -4664,9 +4664,57 @@ sindy.simulate_model	u	shape	[controls] or [times,controls]	sindy/sindy_entry.mo
 sindy.simulate_model	->x	shape	[steps,d]	sindy/sindy_entry.mojo	answers.add("x", [steps, d])
 sindy.model_equations	precision	minimum	0	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
 sindy.model_equations	precision	maximum	15	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
-sindy.model_program	->int_words	shape	[words]	sindy/sindy_entry.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-sindy.model_program	->float_words	shape	[floats]	sindy/sindy_entry.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-sindy.model_program	->parameters	shape	[parameters]	sindy/sindy_entry.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+sindy.model_program	->int_words	shape	[words]	sindy/answers.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+sindy.model_program	->float_words	shape	[floats]	sindy/answers.mojo	numbers_field(String("float_words"), record.floats, List[Int](length=1, fill=len(record.floats)))
+sindy.model_program	->parameters	shape	[parameters]	sindy/answers.mojo	numbers_field(String("parameters"), record.params, List[Int](length=1, fill=len(record.params)))
+sindy.refine_model*	x	shape	[s] or [s,d]	sindy/universal.mojo	"x is (samples, states), a row for each of the "
+sindy.refine_model*	t	shape	[s]	sindy/universal.mojo	"t is (times,), two at least, the first that of y0; got shape "
+sindy.refine_model	u	shape	[controls]	sindy/universal.mojo	": u is one row of controls, held through the whole time: a fit integrates many stretches "
+sindy.refine_model_vjp	u	shape	[controls]	sindy/universal.mojo	": u is one row of controls, held through the whole time: a fit integrates many stretches "
+sindy.refine_model	->coef	shape	[states,features]	sindy/universal.mojo	numbers_field(String("coef"), learned, [d, p])
+sindy.refine_model	->x0	shape	[states]	sindy/universal.mojo	numbers_field(String("x0"), found.y0, [d])
+sindy.refine_model	->success	shape	[]	sindy/universal.mojo	_truth_field(String("success"), found.status > 0)
+sindy.refine_model_vjp	grad	shape	[states,features]	sindy/universal.mojo	_gradient(a, q, [d, p], String("coef"), where)
+sindy.refine_model_vjp	->grad_x	shape_of	x	sindy/universal.mojo	numbers_field(String("grad_x"), x_bar, shape)
+integrate.universal_equation	hidden_layer_sizes	shape	[] or [layers]	sindy/universal.mojo	network_added(eq, _wholes(a, q, A_INPUTS)
+integrate.universal_equation	physics_args	shape	[*physical]	sindy/universal.mojo	"physics_args holds a first value for each number of the program of physics, "
+integrate.universal_equation	network_inputs	shape	[] or [reads]	sindy/equation.mojo	eq.reads = _places(reads, inputs, String("network_inputs"), where)
+integrate.universal_equation	network_outputs	shape	[] or [adds]	sindy/equation.mojo	eq.adds = _places(adds, eq.states, String("network_outputs"), where)
+integrate.universal_equation	delays	shape	[] or [lags]	sindy/universal.mojo	"delays must be positive and finite"
+integrate.universal_equation	n_states	minimum	1	sindy/universal.mojo	"give physics, a program that answers dy/dt, or n_states, the numbers of the state"
+integrate.universal_equation	->equation	shape	[words]	sindy/universal.mojo	f5_field(name, MEMBER_U32, List[Int](length=1, fill=len(words)), False)
+integrate.universal_equation	->args	shape	[numbers]	sindy/universal.mojo	numbers_field(String("args"), args, List[Int](length=1, fill=len(args)))
+integrate.universal_equation	->n_physical	shape	[]	sindy/universal.mojo	_count_field(String("n_physical"), physical)
+integrate.universal_equation	->losses	shape	[0]	sindy/universal.mojo	numbers_field(String("losses"), List[Float32](), List[Int](length=1, fill=0))
+integrate.universal_*	equation	shape	[*equation_words]	sindy/equation.mojo	": equation must be a mojolearn.integrate.UniversalDE's, or the uint32 array universal_equation answers"
+integrate.universal_*	t	shape	[m]	sindy/universal.mojo	"t is (times,), two at least, the first that of y0; got shape "
+integrate.universal_*	y0	shape	[n] or [b,n]	sindy/universal.mojo	"y0 is the state at the first time, ("
+integrate.universal_*	y	shape	[k,m] or [b,k,m]	sindy/universal.mojo	"y holds the observations, a row a number observed and a column a time, NaN where there is none, "
+integrate.universal_*	args	shape	[*numbers]	sindy/universal.mojo	"args holds the equation's "
+integrate.universal_*	sigma	shape	[] or [k] or [k,m] or [b,k,m]	sindy/universal.mojo	"sigma holds one error, one a number observed, ("
+integrate.universal_*	args_lower	shape	[*numbers]	sindy/universal.mojo	" holds a number for each of args', "
+integrate.universal_*	args_upper	shape	[*numbers]	sindy/universal.mojo	" holds a number for each of args', "
+integrate.universal_*	args_fixed	shape	[*numbers]	sindy/universal.mojo	"args_fixed holds a mark a number, "
+integrate.universal_*	epochs	minimum	1	sindy/universal.mojo	"epochs must be from 1 to "
+integrate.universal_*	epochs	maximum	16777216	sindy/universal.mojo	"epochs must be from 1 to "
+integrate.universal_*	learning_rate	exclusive_minimum	0	sindy/universal.mojo	"learning_rate must be positive and finite"
+integrate.universal_*	n_paths	minimum	1	sindy/universal.mojo	"n_paths must be from 1 to 1048576, got "
+integrate.universal_*	n_paths	maximum	1048576	sindy/universal.mojo	"n_paths must be from 1 to 1048576, got "
+integrate.universal_fit	->args	shape_of	args	sindy/universal.mojo	numbers_field(String("args"), args, List[Int](length=1, fill=len(args)))
+integrate.universal_fit	->y0	shape_of	y0	sindy/universal.mojo	numbers_field(String("y0"), y0, shape_of(q, A_X0))
+integrate.universal_fit	->loss	shape	[]	sindy/universal.mojo	numbers_field(String("loss"), last, List[Int]())
+integrate.universal_fit	->losses	shape	[=epochs]	sindy/universal.mojo	numbers_field(String("losses"), losses, List[Int](length=1, fill=len(losses)))
+integrate.universal_fit	->success	shape	[]	sindy/universal.mojo	_truth_field(String("success"), success and abs(last[0]) < _nd_inf())
+integrate.universal_fit_vjp	grad	shape	[numbers]	sindy/universal.mojo	_gradient(a, q, [len(moved.values)], String("args"), ask.where)
+integrate.universal_fit_vjp	->grad_y	shape_of	y	sindy/universal.mojo	numbers_field(String("grad_y"), found.y_bar, shape_of(q, A_X))
+integrate.universal_fit_vjp	->grad_sigma	shape_of	sigma	sindy/universal.mojo	numbers_field(String("grad_sigma"), found.sigma_bar, shape_of(q, A_THETA))
+integrate.universal_predict	->y	undecided	the equation says whether the paths have an axis: y0's axis of trajectories, n_paths of a stochastic equation, the state's numbers, the times	sindy/universal.mojo	"""A prediction's shape: (trajectories, paths, states, times), without the axes the call has not."""
+integrate.universal_predict_vjp	grad	undecided	the shape universal_predict answers	sindy/universal.mojo	_gradient(a, q, _answer_shape(ask), String("the prediction"), ask.where)
+integrate.universal_predict_vjp	->grad_y0	shape_of	y0	sindy/universal.mojo	numbers_field(String("grad_y0"), s.gradient(starts), shape_of(q, A_X0))
+integrate.universal_predict_vjp	->grad_args	shape_of	args	sindy/universal.mojo	numbers_field(String("grad_args"), s.gradient(numbers), [len(args)])
+integrate.universal_program	->int_words	shape	[words]	sindy/answers.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+integrate.universal_program	->float_words	shape	[floats]	sindy/answers.mojo	numbers_field(String("float_words"), record.floats, List[Int](length=1, fill=len(record.floats)))
+integrate.universal_program	->parameters	shape	[parameters]	sindy/answers.mojo	numbers_field(String("parameters"), record.params, List[Int](length=1, fill=len(record.params)))
 sindy.model_coefficients	->coefficients	shape_of	coef	sindy/sindy_entry.mojo	answers.add("coefficients", shape)
 sindy.*_vjp	->grad_x	shape_of	x	sindy/sindy_entry.mojo	answers.add("grad_x", shape_of(q, A_X))
 sindy.*_vjp	->grad_x_dot	shape_of	x_dot	sindy/sindy_entry.mojo	answers.add("grad_x_dot", shape_of(q, A_SLOPE))

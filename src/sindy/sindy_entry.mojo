@@ -11,7 +11,10 @@ column. sindy/admit.mojo states the request.
   22 sparse_regression   23 sparse_regression_vjp
   24 fit_model   25 fit_model_vjp   26 predict_model   27 predict_model_vjp   28 score_model   29 score_model_vjp   30 simulate_model
   31 model_equations   32 model_program   33 model_coefficients
-  34 sindy_derivative, one more differentiation method
+  34 sindy_derivative, one more differentiation method   35 miosr   36 weak_pde_library
+  37 refine_model   38 refine_model_vjp
+  39 universal_equation   40 universal_fit   41 universal_fit_vjp   42 universal_predict   43 universal_predict_vjp   44 universal_program, of
+            mojolearn.integrate (core/schema/functions/integrate_universal.json): sindy/universal.mojo
 
 The arithmetic is float64 on every column (sindy/run.mojo); the arrays of a caller are float32, times float32 or float64, and an array lent on
 the device is read there and its answers stay there.
@@ -22,12 +25,12 @@ the coefficients that become a text or a program. Not
 counted, by that module's rule for the few words a run decides by: the first two times of a spectral derivative, the counts of samples
 kept and of words that are no number (one a run of them, at most 1,024), and the turns each regression took, which are a host field.
 Python-free; no state; once per call."""
-from core.device_lent import LentAnswers, lent_home
+from core.device_lent import lent_home
 from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_f5_shared import (
-    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_lent_text, f5_mint, f5_shape_text, f5_text_field,
+    F5FloatPtr, F5IntPtr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_lent_text, f5_mint, f5_shape_text, f5_text_field,
 )
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U32
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_U32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -38,11 +41,14 @@ from sindy.admit import (
     I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, make_spline, make_subsets, method_of, refused, rows_admitted,
     rule_admitted, rule_of, samples_admitted, shape_of, there, times_admitted,
 )
+from sindy.answers import SindyAnswers as _Answers
+from sindy.answers import program_answered
 from sindy.column import SindyDevice, SindyHost
 from sindy.library import SindyLibrary, SindyTable, equation_text, library_expand
-from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, save_record, without_zeros
+from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, without_zeros
 from sindy.run import SindyAlong, SindyData, SindyDerivative, SindyPlaces, SindyRegression, SindyRule, SindyRun, SindyScore, place_axis, spans_words
 from sindy.simulate import mapped, simulated
+from sindy.universal import refined, universal_fitted, universal_fitted_back, universal_made, universal_predicted, universal_predicted_back, universal_written
 from sindy.words import (
     DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, DF_TREND, LB_CONCAT, LB_FOURIER, LB_IDENTITY, LB_POLYNOMIAL, LB_TENSOR, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ,
     SC_KEEP,
@@ -88,45 +94,19 @@ comptime SINDY_FN_COEFFICIENTS = 33
 comptime SINDY_FN_DERIVATIVE = 34
 comptime SINDY_FN_MIOSR = 35
 comptime SINDY_FN_WEAK = 36
-comptime SINDY_FN_OPERATION_COUNT = 37
-comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -;34 sindy_derivative -;35 miosr -;36 weak_pde_library -"
+comptime SINDY_FN_REFINE = 37
+comptime SINDY_FN_REFINE_VJP = 38
+comptime SINDY_FN_EQUATION = 39
+comptime SINDY_FN_LEARN = 40
+comptime SINDY_FN_LEARN_VJP = 41
+comptime SINDY_FN_LEARNED = 42
+comptime SINDY_FN_LEARNED_VJP = 43
+comptime SINDY_FN_LEARNED_PROGRAM = 44
+comptime SINDY_FN_OPERATION_COUNT = 45
+comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -;34 sindy_derivative -;35 miosr -;36 weak_pde_library -;37 refine_model -;38 refine_model_vjp -;39 universal_equation -;40 universal_fit -;41 universal_fit_vjp -;42 universal_predict -;43 universal_predict_vjp -;44 universal_program -"
 
 #: how many controls a model that does not say its own is tried with
 comptime _MOST_CONTROLS = 64
-
-
-struct _Answers(Movable):
-    """The float32 answers of a call: a field of the RESULT each, or device words of the call's where an array was lent there."""
-
-    var made: LentAnswers
-    var fields: List[ResultArray]
-    var at: List[Int]
-
-    def __init__(out self, there: Bool):
-        self.made = LentAnswers(there)
-        self.fields = List[ResultArray]()
-        self.at = List[Int]()
-
-    def add(mut self, name: String, shape: List[Int]) raises:
-        if self.made.there:
-            self.at.append(self.made.make(name.copy(), MEMBER_F32, shape, 4 * f5_count(shape), len(self.fields)))
-            return
-        var field = f5_field(name, MEMBER_F32, shape, False)
-        self.at.append(f5_addr(field))
-        self.fields.append(field^)
-
-    def skip(mut self):
-        """An answer this call has not: nothing is given to address 0."""
-        self.at.append(0)
-
-    def mint(mut self, var more: List[ResultArray], result: Int) raises:
-        """The RESULT: these, then `more`."""
-        var own = List[ResultArray]()
-        swap(own, self.fields)
-        self.made.give_into(own)
-        for k in range(len(more)):  # small-loop(the call's few counts)
-            own.append(more[k].copy())
-        f5_mint(own^, result)
 
 
 def _object(name: String, words: List[UInt32], result: Int) raises:
@@ -864,20 +844,7 @@ def _program(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if q[unsafe_offset=I_AS_ARGS] == 0:
         numbers = without_zeros(lib, _coefficients_home(a, q), states)
     var record = model_record(lib, numbers, states, CONTROL_HELD if lib.controls > 0 else CONTROL_NONE)
-    var path = f5_lent_text(a[unsafe_offset=T_PATH], q[unsafe_offset=I_PATH])
-    if path.byte_length() > 0:
-        save_record(path, record)
-    var fields = List[ResultArray]()
-    var ints = f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-    f5_fill(ints, record.ints)
-    fields.append(ints^)
-    var floats = f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-    f5_fill(floats, record.floats)
-    fields.append(floats^)
-    var params = f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
-    f5_fill(params, record.params)
-    fields.append(params^)
-    f5_mint(fields^, result)
+    program_answered(record, f5_lent_text(a[unsafe_offset=T_PATH], q[unsafe_offset=I_PATH]), result)
 
 
 def _copied_on[C: WordColumn](address: Int, count: Int, on: Bool, dst: Int, there_too: Bool) raises:
@@ -985,6 +952,20 @@ def sindy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             _object("feature_library", make_spatial(a, q, f, True), result)
         elif operation == SINDY_FN_COEFFICIENTS:
             _coefficients(a, q, result)
+        elif operation == SINDY_FN_REFINE or operation == SINDY_FN_REFINE_VJP:
+            refined(a, q, f, operation == SINDY_FN_REFINE_VJP, result)
+        elif operation == SINDY_FN_EQUATION:
+            universal_made(a, q, result)
+        elif operation == SINDY_FN_LEARN:
+            universal_fitted(a, q, f, result)
+        elif operation == SINDY_FN_LEARN_VJP:
+            universal_fitted_back(a, q, f, result)
+        elif operation == SINDY_FN_LEARNED:
+            universal_predicted(a, q, f, result)
+        elif operation == SINDY_FN_LEARNED_VJP:
+            universal_predicted_back(a, q, f, result)
+        elif operation == SINDY_FN_LEARNED_PROGRAM:
+            universal_written(a, q, result)
         else:
             raise Error("RuntimeError: mojolearn sindy entry: unknown operation " + String(operation))
         return 0

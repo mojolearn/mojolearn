@@ -501,3 +501,6 @@ streaming.EDDM	decision	whether a stream of 0 and 1 changed, and where
 streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
+# ---- lane S8: universal differential equations (universal_fit, universal_predict and sindy.refine_model have rules: sindy/rules_sindy.mojo)
+integrate.universal_equation	text	an equation as the words of its programs; its first numbers are physics_args handed back and draws of a seed
+integrate.universal_program	text	a program's words; with its numbers as inputs every solver that takes it differentiates in them

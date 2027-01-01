@@ -7,3 +7,11 @@ causal.att_gt_vjp
 causal.linear_dml_residuals_vjp
 tensor.randomised_parafac_vjp
 tensor.robust_pca_vjp
+sindy.refine_model
+sindy.refine_model_vjp
+integrate.universal_equation
+integrate.universal_fit
+integrate.universal_fit_vjp
+integrate.universal_predict
+integrate.universal_predict_vjp
+integrate.universal_program
