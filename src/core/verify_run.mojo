@@ -2280,9 +2280,13 @@ def _take_call(lane: VerifyLane, c: Int, handle: Int, done: _CallDone, digested:
 # `prefix_shared` finds them, `_check_prefix_rider` proves each). The owner's run makes those calls once. The rider takes each
 # of them as its own run would (`_take_call`: its own digest marks, its own expectations); after the last of them, before
 # the owner's next call, its remaining calls run on the same state. So its digest and its answer are those of its own run, a
-# wrong answer fails it by name, and what the owner does to the state afterwards never reaches it. The tamper's word is one of
-# the shared calls' for both lanes, so the rider's own calls move none. An owner refused before the branch leaves the rider
-# refused (its own run makes the same refused call); one refused after it leaves the rider its own outcome.
+# wrong answer fails it by name, and what the owner does to the state afterwards never reaches it. Every rider takes a call
+# before any rider's own calls follow it (audit w1438): a rider that digests the fit reads the state the fit left, not what
+# another's predict kept in it. THE TAMPER: the word choice 0 moves is one of the shared calls' for both lanes. A later choice
+# (core/verify_probe.mojo) passes over arrays and may find none there; each rider's own calls then move one of their own, as its
+# own run would, and a rider that has none says so (audit w1438: it gave the untouched digest). An owner refused before the
+# branch leaves the rider refused, in the owner's words (its own run makes the same refused call); one refused after it leaves
+# the rider its own outcome.
 
 
 def _prefix_rider_take(r: Int, c: Int, handle: Int, done: _CallDone, judge: Bool, mut riders: VerifyRiders) raises:
@@ -2300,14 +2304,20 @@ def _prefix_rider_take(r: Int, c: Int, handle: Int, done: _CallDone, judge: Bool
         riders.progress[r] = RIDER_LED
 
 
-def _prefix_rider_tail(r: Int, handle: Int, held: List[Int], judge: Bool, mut kept_bufs: List[List[List[UInt8]]],
-                       mut riders: VerifyRiders) raises:
+def _prefix_rider_tail(r: Int, handle: Int, held: List[Int], judge: Bool, word_moved: Bool,
+                       mut kept_bufs: List[List[List[UInt8]]], mut riders: VerifyRiders) raises:
     """Rider `r`'s calls after the shared ones (section note) on the owner's state `handle`: they name no earlier call's answer and
-    only read the state. Their arrays live until the owner's calls end (`kept_bufs`), as the owner's do."""
+    only read the state. `word_moved`: a shared call moved the tamper's word, or there is none to move. Their arrays live
+    until the owner's calls end (`kept_bufs`), as the owner's do."""
     var outs = List[Int]()
     var fields = List[ResultArray]()
-    var moved = True  # the tamper's word was one of the shared calls'
+    var moved = word_moved
+    var stated = False  # the lane says whose word a tamper moves (VerifyCall.tamper): a shared call's, and no other's
+    for c in range(riders.shared[r]):  # small-loop(the shared calls: a few)
+        stated = stated or riders.lanes[r].calls[c].tamper
     for c in range(riders.shared[r], len(riders.lanes[r].calls)):  # driver-loop: over the rider's own calls (one or two)
+        if stated and not moved:
+            break
         var done = _lane_call(riders.lanes[r], c, handle, held, outs, fields, moved, _digests_call(riders.lanes[r], c))
         var call_bufs = List[List[UInt8]]()
         swap(call_bufs, done.bufs)
@@ -2317,29 +2327,36 @@ def _prefix_rider_tail(r: Int, handle: Int, held: List[Int], judge: Bool, mut ke
             raise Error("RuntimeError: " + _WORDS + riders.lanes[r].name + " call " + String(c)
                 + " made a state on the fit it shares")
         _prefix_rider_take(r, c, handle, done, judge, riders)
+    if not moved:
+        raise Error("ValueError: " + _WORDS + riders.lanes[r].name + " gives no float32 array word to tamper with")
     if riders.digests[r].byte_length() == 0:
         raise Error("RuntimeError: " + _WORDS + riders.lanes[r].name + " marks no call's digest")
 
 
-def _prefix_riders_at(c: Int, handle: Int, held: List[Int], done: _CallDone, judge: Bool,
+def _prefix_riders_at(c: Int, handle: Int, held: List[Int], done: _CallDone, judge: Bool, word_moved: Bool,
                       mut kept_bufs: List[List[List[UInt8]]], mut riders: VerifyRiders):
-    """Every rider of a shared prefix that shares the owner's call `c`, which answered `done`; those whose last shared call it is
-    run their own calls now (section note). Never raises: a rider's refusal is its own. Once per call of an owner that has
-    such riders."""
+    """Every rider of a shared prefix that shares the owner's call `c`, which answered `done`, takes it; then those whose last
+    shared call it is run their own calls (section note). Never raises: a rider's refusal is its own. Once per call of an
+    owner that has such riders."""
     for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few)
         if riders.shared[r] <= c or riders.progress[r] == RIDER_REFUSED:
             continue  # (-1: a rider of another form)
         var start = perf_counter_ns()
         try:
             _prefix_rider_take(r, c, handle, done, judge, riders)
-            if c == riders.shared[r] - 1:
-                _prefix_rider_tail(r, handle, held, judge, kept_bufs, riders)
-                riders.refusals[r] = String("")
-                riders.reached = True
         except error:
-            riders.refusals[r] = String(error)
-            riders.progress[r] = RIDER_REFUSED
+            riders.refuse(r, String(error))
+        riders.ns[r] += Int(perf_counter_ns() - start)
+    for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few)
+        if riders.shared[r] != c + 1 or riders.progress[r] == RIDER_REFUSED:
+            continue
+        var start = perf_counter_ns()
+        try:
+            _prefix_rider_tail(r, handle, held, judge, word_moved, kept_bufs, riders)
+            riders.refusals[r] = String("")
             riders.reached = True
+        except error:
+            riders.refuse(r, String(error))
         riders.ns[r] += Int(perf_counter_ns() - start)
 
 
@@ -2376,7 +2393,7 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
     var lead_judged = False  # (lane w695) the lane's own entries judged on its first digested call (`_take_call`)
     var prefixed = riders.any_shared()  # lane w1429: THE RIDERS OF A SHARED PREFIX; one length test for a lane with no riders
     if prefixed:
-        riders.clear(True)
+        riders.start_shared()
     try:
         var outs = List[Int]()
         var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive until the lane's calls end
@@ -2408,8 +2425,6 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
             _take_call(lane, c, handle, done, digested, judge, digest, judged, lead_judged)
-            if prefixed:
-                _prefix_riders_at(c, handle, held, done, judge, kept_bufs, riders)
             if ridden:
                 # lane w520-d2a: each rider of call c takes the digest its own run gives that call (its lane is this
                 # lane with only call c marked: `_call_part` on the same call of the same run). Kept aside until the
@@ -2438,6 +2453,9 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                                     _judge(riders.lanes[r], done.scalars, done.kept, rider_judged, c)
                             riders.answers[r] = rider_judged.answer
                             swap(riders.answer_texts[r], rider_judged.text)
+            if prefixed:
+                # (after the riders of the whole run, which read the state as this call left it: audit w1438)
+                _prefix_riders_at(c, handle, held, done, judge, marked_done if marked >= 0 else tampered, kept_bufs, riders)
         if judge and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
             # audit w748a, AN ATTRIBUTE AFTER A METHOD CALL (tools/ops/gen_member_schema.py `_expect_attributes`): a
             # multi-call lane's stated attributes, read from the lane's own state after its last call, as a fit-only
@@ -2449,15 +2467,16 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
     except error:
         _free_held(minted)
         if prefixed:
-            riders.clear(False)  # (lane w1429: the riders of the whole run did not reach its end; those of a prefix stand)
+            riders.cut_short(lane.name, String(error))  # (lane w1429: a rider that has its own outcome keeps it)
         raise error^
     _free_held(minted)
     if marked >= 0:
         tampered = marked_done
     if not tampered:
+        var wordless = String("ValueError: ") + _WORDS + lane.name + " gives no float32 array word to tamper with"
         if prefixed:
-            riders.reset()  # (lane w1429: nor would a rider's own run have found a word to move)
-        raise Error("ValueError: " + _WORDS + lane.name + " gives no float32 array word to tamper with")
+            riders.cut_short(lane.name, wordless)  # (a rider of the whole run has the owner's arrays, and no word either)
+        raise Error(wordless)
     # lane w520-d2a: every call ran, as each rider's own run runs them all: the riders' digests stand (a refusal before
     # here left them answering the owner's refusal, as their own runs would have been refused)
     if len(riders.lanes) > 0:
@@ -3255,12 +3274,11 @@ struct VerifyRiders(Movable, Defaultable):
                 return True
         return False
 
-    def clear(mut self, prefix: Bool):
-        """The results of the riders of a shared prefix (PREFIX), or of every other rider, back to "the owner's run did not
-        reach its call" (lane w1429: before a run, since a prefix rider's results are added up over its calls; and
-        after a refusal, for the riders whose own run makes the refused call too)."""
+    def start_shared(mut self):
+        """The results of the riders of a shared prefix back to "the owner's run did not reach its call", before a run: they
+        are added up over the calls (lane w1429)."""
         for r in range(len(self.lanes)):  # small-loop(an owner's riders: a few)
-            if (self.shared[r] >= 0) != prefix:
+            if self.shared[r] < 0:
                 continue
             self.digests[r] = String("")
             self.refusals[r] = _unreached_words()
@@ -3268,6 +3286,26 @@ struct VerifyRiders(Movable, Defaultable):
             self.answer_texts[r] = String("")
             self.ns[r] = 0
             self.progress[r] = 0
+
+    def refuse(mut self, r: Int, var words: String):
+        """Rider `r` of a shared prefix is refused in `words`, its own: none of its later calls runs."""
+        self.refusals[r] = words^
+        self.progress[r] = RIDER_REFUSED
+        self.reached = True
+
+    def cut_short(mut self, owner: String, why: String):
+        """The run of `owner` ended in the refusal `why`: each rider it had not answered yet (one of a prefix whose own calls did
+        not run, and every rider of the whole run, whose own run makes the refused call too) is refused, by its name and in
+        those words (audit w1438: beside a rider that was answered, the others said only that they were not reached)."""
+        for r in range(len(self.lanes)):  # small-loop(an owner's riders: a few)
+            if self.shared[r] >= 0 and (self.progress[r] == RIDER_REFUSED or self.refusals[r].byte_length() == 0):
+                continue  # (its own outcome stands)
+            self.digests[r] = String("")
+            self.refusals[r] = (String("RuntimeError: ") + _WORDS + "its owner lane '" + owner
+                + "' was refused, and this rider's call runs on its fit: " + why)
+            if self.shared[r] < 0:
+                self.answers[r] = VERIFY_ANSWER_UNJUDGED
+                self.answer_texts[r] = String("")
 
     def twin(self) -> VerifyRiders:
         """The same riders with no results (a tamper run's untampered baseline)."""
