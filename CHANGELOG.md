@@ -45,6 +45,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   several targets, and `dual_coef_`, `intercept_` and `support_vectors_` of `SVR` and a two-class `SVC`.
 - **`optimize.minimize`'s `hess` and `fmin_ncg`'s `fhess` take a program**, a `UserObjective` that answers the n x n values of the
   Hessian, for every method that reads one, `dogleg` and `trust-exact` too.
+- **`differentiate.group_columns` in few passes on a device**: a band's groups are written at once, and another pattern is coloured in a
+  fixed mixed order of its columns, whose waiting chains are short. Its groups differ from the earlier ones for a pattern that is no band.
 - **Second derivatives of `bandits.estimate_policy_value`, `cumulative_regret` and `choose_arms`.**
 - **`streaming.micro_clusters`' weights and radii carry gradients** in a model made with `time_gap` or `n_samples_init` too.
 
