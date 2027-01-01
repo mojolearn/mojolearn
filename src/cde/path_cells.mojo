@@ -337,6 +337,20 @@ struct PathFit[KIND: Int](CdeCell):
                      g.unsafe_offset(slot * PATH_SCRATCH * l))
 
 
+struct PathBegins(CdeCell):
+    """Whether channel item % c of series item // c, its times apart, begins with a missing value: then 1 in the first word of q (words that
+    start at 0; 1 is all that is stored, so the items' order does not matter)."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        var l = Int(p[unsafe_offset=PP_L])
+        var channels = Int(p[unsafe_offset=PP_C])
+        var series = item // channels
+        var j = item - series * channels
+        if j != Int(p[unsafe_offset=PP_TIME]) and _missing(a[unsafe_offset=series * l * channels + j]):
+            q[unsafe_offset=0] = Int32(1)
+
+
 struct PathFitBack[KIND: Int](CdeCell):
     """`PathFit` transposed: c the gradient in the coefficients, h that in the series."""
 
