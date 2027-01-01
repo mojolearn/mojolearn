@@ -310,7 +310,7 @@
     },
     {
       "name": "acqf_vjp",
-      "doc": "The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. Returns gradient, of X's shape or the array's.",
+      "doc": "The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. The function's settings and bounds are read on the host; the arrays stay on the device. Returns gradient, of X's shape or the array's.",
       "signature": ["acq_function", "X", "grad_outputs", "wrt", "*", "device"],
       "entry": {"operation": 7},
       "arrays": ["acq_function", "X", {"like": "grad_mean", "name": "grad_outputs", "optional": false, "doc": "The number's gradient in the values, of their shape."}],
@@ -324,7 +324,7 @@
     },
     {
       "name": "acqf_model_vjp",
-      "doc": "The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.",
+      "doc": "The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. The function's settings and bounds are read on the host; the arrays stay on the device. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.",
       "signature": ["acq_function", "grad_acq_function", "*", "device"],
       "entry": {"operation": 16},
       "arrays": ["acq_function", {"like": "grad_mean", "name": "grad_acq_function", "optional": false, "doc": "The number's gradient in the array, of its shape."}],
@@ -337,7 +337,7 @@
     },
     {
       "name": "single_task_gp_vjp",
-      "doc": "The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the host reads the fitted numbers and d + 2 sums an evaluation, to solve a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.",
+      "doc": "The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the fitted numbers and d + 2 sums an evaluation are read on the host, which solves a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.",
       "signature": ["model", "grad_model", "train_X", "train_Y", "train_Yvar", "covar_module", "outcome_transform", "input_transform", "*", "bounds", "prior", "lengthscale", "outputscale", "noise", "device"],
       "entry": {"operation": 15},
       "arrays": ["model",
@@ -365,7 +365,7 @@
     },
     {
       "name": "optimize_acqf_vjp",
-      "doc": "The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The host reads the point, its gradient and the function's settings, and solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.",
+      "doc": "The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The point, its gradient and the function's settings are read on the host, which solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.",
       "signature": ["acq_function", "candidates", "bounds", "grad_candidates", "*", "device"],
       "entry": {"operation": 17},
       "arrays": ["acq_function", {"like": "X", "name": "candidates", "doc": "The point optimize_acqf answered, (1, d)."}, "bounds",
@@ -378,7 +378,7 @@
     },
     {
       "name": "optimize_acqf",
-      "doc": "The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what the host reads to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.",
+      "doc": "The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what is read on the host to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.",
       "note": "bayesopt/acquire.mojo bo_optimize_on; the searches bayesopt/search.mojo over optimize/min_body.mojo. A round brings home the searches' info rows, five numbers each.",
       "signature": ["acq_function", "bounds", "q", "num_restarts", "raw_samples", "options", "inequality_constraints", "equality_constraints", "nonlinear_inequality_constraints", "fixed_features", "post_processing_func", "batch_initial_conditions", "return_best_only", "gen_candidates", "sequential", "acq_function_sequence", "*", "ic_generator", "timeout_sec", "return_acq_values", "return_full_tree", "retry_on_optimization_warning", "seed", "maxiter", "device"],
       "entry": {"operation": 8},
@@ -410,7 +410,7 @@
     },
     {
       "name": "optimize_acqf_discrete",
-      "doc": "The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the host reads the function's settings, one value a choice for each of the q points, by which it chooses, and with X_avoid one more number a choice. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.",
+      "doc": "The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the function's settings, one value a choice for each of the q points, by which they are chosen, and with X_avoid one more number a choice are read on the host. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.",
       "signature": ["acq_function", "q", "choices", "max_batch_size", "unique", "return_acq_values", "X_avoid", "inequality_constraints", "*", "device"],
       "entry": {"operation": 9},
       "arrays": ["acq_function", "choices", {"like": "X_baseline", "name": "X_avoid", "optional": true, "doc": "Points that must not be answered, (count, d): a choice equal to one of them is passed over."}],
@@ -484,7 +484,7 @@
     },
     {
       "name": "bayes_opt",
-      "doc": "Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).",
+      "doc": "Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. The record lives on the host, which steers the searches; the objective, the fit and the searches run on the device. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).",
       "signature": ["objective", "bounds", "n_calls", "*", "q", "outcome_constraints", "maximize", "acquisition", "num_initial", "raw_samples", "num_restarts", "beta", "seed", "device"],
       "python_required": ["objective"],
       "entry": {"operation": 14},
@@ -512,94 +512,94 @@
     {
       "name": "SingleTaskGP", "signature": ["train_X", "train_Y", "train_Yvar", "likelihood", "covar_module", "mean_module", "outcome_transform", "input_transform", "*", "bounds", "prior", "lengthscale", "outputscale", "noise", "maxiter", "device"], "fit": "single_task_gp", "keeps": ["model"],
       "stands_for": {"array": "model", "all_languages": true},
-      "doc": "A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new).",
+      "doc": "A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. The sums by which the fit's searches are steered are read on the host; the arrays stay on the device. Example: SingleTaskGP(X, Y).posterior(X_new).",
       "methods": [
         {"name": "posterior", "function": "posterior", "signature": ["X", "observation_noise", "return_covariance"]},
         {"name": "hyperparameters", "function": "gp_hyperparameters", "signature": []}]
     },
     {
       "name": "PosteriorMean", "fit": "posterior_mean", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True).",
+      "doc": "The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "ProbabilityOfImprovement", "fit": "probability_of_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True).",
+      "doc": "The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "ExpectedImprovement", "fit": "expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True).",
+      "doc": "The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "LogExpectedImprovement", "fit": "log_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).",
+      "doc": "The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "UpperConfidenceBound", "fit": "upper_confidence_bound", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True).",
+      "doc": "mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "ConstrainedExpectedImprovement", "fit": "constrained_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict.",
+      "doc": "The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Its settings and the bounds are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "LogConstrainedExpectedImprovement", "fit": "log_constrained_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints).",
+      "doc": "Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Its settings and the bounds are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "KnowledgeGradient", "fit": "knowledge_gradient", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points.",
+      "doc": "How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Its settings are read on the host at each call, and once the means at X_discrete; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "qExpectedImprovement", "fit": "q_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler.",
+      "doc": "The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Its settings are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "qLogExpectedImprovement", "fit": "q_log_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).",
+      "doc": "Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "qUpperConfidenceBound", "fit": "q_upper_confidence_bound", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta).",
+      "doc": "The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Its settings are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "qNoisyExpectedImprovement", "fit": "q_noisy_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline).",
+      "doc": "The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Its settings are read on the host at each call; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "ExpectedHypervolumeImprovement", "fit": "expected_hypervolume_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).",
+      "doc": "How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "qExpectedHypervolumeImprovement", "fit": "q_expected_hypervolume_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler.",
+      "doc": "How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "qNoisyExpectedHypervolumeImprovement", "fit": "q_noisy_expected_hypervolume_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline).",
+      "doc": "How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "qNParEGO", "fit": "q_nparego", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
-      "doc": "The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch.",
+      "doc": "The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its settings are read on the host at each call, and scalarization_weights when it is made; its arrays stay on the device.",
       "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
     },
     {
       "name": "BayesOptimizer", "fit": "make_optimizer", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).",
+      "doc": "An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Its record lives on the host; the fit and the search run on the device. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).",
       "methods": [
         {"name": "suggest", "function": "suggest", "signature": ["q", "X_pending"]},
         {"name": "observe", "function": "observe", "signature": ["X", "Y"], "answers": "BayesOptimizer", "in_place": true},

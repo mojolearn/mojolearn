@@ -499,8 +499,12 @@ struct TsmlRules(RuleFamily):
         if not name.startswith("tsml."):
             return String("")
         if name == "tsml.dtw_path" or name == "tsml.soft_dtw_alignment":
-            return String(". Its rule serves the distance in both series; a path is a list of places, and the expected alignment is itself "
-                          + "the gradient of soft_dtw in the costs")
+            return String(". Its rule serves the distance, with respect to s1 and s2; a path is a list of places, and the expected alignment "
+                          + "is itself the gradient of soft_dtw in the costs")
+        if name.startswith("tsml.cdist_") and not name.endswith("_vjp"):
+            return String(". Its rule serves the distances, with respect to dataset1 and dataset2")
+        if name == "tsml.shapelet_transform":
+            return String(". Its rule serves the distances, with respect to X and shapelets; the places have none")
         if name == "tsml.snippets":
             return String(". Its rule serves the snippets in T, and their distances and areas where the snippets have at most 64 parts "
                           + "together, k (m - s + 1); places, shares and stretches are counts")
