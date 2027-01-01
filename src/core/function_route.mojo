@@ -265,7 +265,17 @@ def function_run(id: Int, keys: List[String], values: List[SchemaValue], array_k
     """ONE CALL of function `id` (core/function_call.mojo `function_call_body`): the RESULT handle, 0 when the call
     keeps none. The plan is read, never copied. `present` (0: not asked): one byte per visible output written with its
     presence for these values (lane care-spine: an in-process caller's answer to `function_sizes`' dtype -1)."""
-    var plan = function_plan_at(id)
+    return function_run_planned(function_plan_at(id), keys, values, array_keys, arrays, dsts, values_out, n_values,
+                                present, base)
+
+
+def function_run_planned(plan: FunctionPlanPtr, keys: List[String], values: List[SchemaValue],
+                         array_keys: List[String], arrays: List[FunctionView], dsts: List[FunctionView],
+                         values_out: Int, n_values: Int, present: Int = 0, base: Int = 0) raises -> Int:
+    """`function_run` for a caller that holds the function's plan (`function_plan_at`: kept for the process, never
+    moved): the C library's call reads the plan table once a call and passes what it found (lane w1351: it read the
+    table, a named-slot fetch, again for each of the plan's words it needed, three to four times a call that asks a
+    RESULT). The same body, the same lock."""
     var hold = ProcessLockHold(plan[].process_lock)  # core/process_lock.mojo: one call of a function at a time
     # (`base`: the caller's index base, "__index_base__" taken by capi: its row positions arrays taken to 0 once)
     var handle = function_call_body(plan[], keys, values, array_keys, arrays, dsts, values_out, n_values, present,

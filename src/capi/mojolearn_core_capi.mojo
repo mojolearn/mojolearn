@@ -258,7 +258,7 @@ from core.meta_words import meta_names_at_fit  # lane w28-compose: columns by na
 from core.meta_make_names import meta_columns_based  # lane w28-compose: a 1-based language's column indices
 from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
 from core.function_route import (
-    function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
+    function_count, function_name, function_find, function_plan_at, function_run_planned, function_sizes,
 )
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
@@ -10449,6 +10449,12 @@ def _c_views(n: Int, keys: Int, data: Int, ranks: Int, shapes: Int, dtypes: Int,
             + String(n) + " entries")
     var rk = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ranks)
     var t = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dtypes)
+    if n > 0:
+        # (lane w1351: the two lists sized once for the call's n entries, n checked above; each grew an entry at a time,
+        # an allocation and a move of what it held at each doubling, in every function call and every sizing)
+        given.views.reserve(n)
+        if keys != 0:
+            given.keys.reserve(n)
     for i in range(n):  # small-loop(the call's arrays, once per call)
         if keys != 0:
             given.keys.append(_c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)[unsafe_offset=i]))
@@ -11511,13 +11517,13 @@ def _function_call_form_lowered(function: Int, n: Int, keys: Int, kinds: Int, nu
 comptime _PRESENT_FIELD = "@present"
 
 
-def _function_present(function: Int, handle: Int, var present: List[UInt8]) raises -> Int:
+def _function_present(function: Int, n: Int, handle: Int, var present: List[UInt8]) raises -> Int:
     """THE PRESENCE FIELD of a function call that asked a RESULT (lane core8; mojo-audit FOR capi-root2 2): when some
     visible output does not exist for the call's values, the uint8 rank-1 form field "@present" (one byte per visible
     output in mojolearn_function_output's order, 1 exists / 0 absent) is added to the call's RESULT, minted for it when
     the call kept none. A call whose outputs all exist adds nothing. The RESULT handle the caller receives. Once per
-    call; one scan of a few bytes."""
-    var n = len(function_plan_at(function)[].visible)
+    call; one scan of a few bytes. `n`: the function's visible outputs, which the caller read from its plan (lane
+    w1351: the plan table was read here again)."""
     var absent = False
     for k in range(min(n, len(present))):  # small-loop(the function's visible outputs)
         absent = absent or present[k] == 0
@@ -11640,19 +11646,24 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
             # lane core8 (mojo-audit FOR capi-root2 2): a RESULT asked keeps which visible outputs exist ("@present"),
             # so an absent scalar (NaN in `values`) is told from a real NaN. Only a call that asks a RESULT pays the
             # few bytes (one per visible output)
+            # (lane w1351: THE PLAN READ ONCE A CALL, where the first of these reads stood: the presence bytes' count, the
+            # call, the estimator's test and the presence field each read the plan table again, a named-slot fetch each;
+            # a plan is kept for the process and never moved, core/function_route.mojo `function_plan_at`)
+            var planned = function_plan_at(function)
+            var visible = len(planned[].visible)
             var present = List[UInt8]()
             if result != 0:
-                present = List[UInt8](length=max(len(function_plan_at(function)[].visible), 1), fill=UInt8(1))
+                present = List[UInt8](length=max(visible, 1), fill=UInt8(1))
             # (2026-12-16: the base reaches the call too: an array the schema marks "positions", fit_ordered_rmse's
             # permutation, is taken from it once, core/function_call.mojo `_arrays_from_base`)
-            handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
-                                  n_values, Int(present.unsafe_ptr()) if result != 0 else 0, base)
+            handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,
+                                          n_values, Int(present.unsafe_ptr()) if result != 0 else 0, base)
             if base != 0:
                 _function_add_base(function, outs.views, handle, base)
-            if handle != 0 and function_plan_at(function)[].layout.takes_estimator:
+            if handle != 0 and planned[].layout.takes_estimator:
                 _function_devices_publish(function, handle)  # lane w818 (two compares for every other call)
             if result != 0:
-                handle = _function_present(function, handle, present^)
+                handle = _function_present(function, visible, handle, present^)
         except error:
             member_seed_end(seeds)  # (the copies freed; a refused call has used its seeds)
             _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
