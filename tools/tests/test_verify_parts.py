@@ -660,6 +660,56 @@ def test_a_join_that_does_not_add_up_leaves_no_document(tmp_path):
     assert why == "" and (d / "rc").read_text() == "1\n" and json.loads((d / "core-verify.json").read_text())["verdict"] == "MISMATCH"
 
 
+def test_a_process_that_dies_leaves_each_of_its_tests_named_as_not_answered(tmp_path, monkeypatch):
+    # lane w1438: three tests of b on one fit (Pipeline's), the process dead inside it: one document for all of them, so none
+    # is there. The column named the unit and no test
+    monkeypatch.setattr(M, "index_counts", lambda: (6, {u: len(ls) for u, ls in LANES.items()}))
+    owner = LANES["b"][0]
+    monkeypatch.setattr(M, "unit_tests", lambda: {u: [(t, owner if u == "b" and t != owner else "") for t in ls]
+                                                  for u, ls in LANES.items()})
+
+    def column(name, *runs):
+        """The merged column whose units a and c are whole and whose unit b left RUNS, [(its tests, None: all; exit, None:
+        no exit file)], an exit of 0 with its answer and any other without."""
+        out = tmp_path / name
+        for u in ("a", "c"):
+            left(out / "units" / u, 0, [cell(t) for t in LANES[u]], asked=False)
+        for k, (tests, rc) in enumerate(runs):
+            p = left(out / "units" / "b", k, [cell(t) for t in tests or LANES["b"]], asked=tests is not None, rc=rc)
+            if rc != 0:
+                (p / "core-verify.json").unlink()
+            if rc is None:
+                (p / "rc").unlink()
+        VP.join(out, LANES)
+        code = M.merge(out, UNITS)
+        return code, json.loads((out / "core-verify.json").read_text()), (out / "core-verify.log").read_text().splitlines()
+    for name, rc, words in (("segv", 139, "its process ended with exit 139 and no answer"),
+                            ("stuck", 124, "its process timed out (exit 124)"), ("gone", None, "its process left no exit")):
+        code, doc, log = column(name, (None, rc))
+        assert code == M.EXIT_CANNOT_RUN and doc["verdict"] == "CANNOT RUN", name
+        assert [(row["lane"], row["fit_of"], row["unit"], row["why"]) for row in doc["not_answered"]] == [
+            (t, "" if t == owner else owner, "b", words) for t in LANES["b"]], name
+        # not one of them is a cell or a count, and each has its line
+        assert not {c["lane"] for c in doc["cells"]} & set(LANES["b"]) and doc["counts"]["matched"] == len(doc["cells"]) == 3
+        said = [line for line in log if line.startswith("NOT ANSWERED  ")]
+        assert len(said) == 3 and all(line.startswith("NOT ANSWERED  %s  %s" % (t, words)) for line, t in zip(said, LANES["b"]))
+        assert [line.endswith("; it runs on the fit of " + owner) for line in said] == [t != owner for t in LANES["b"]]
+        assert any(line.startswith("FAILED UNITS") and "b; 3 tests not answered" in line for line in log)
+    # one process of two dead: the tests of the other ran, and their unit has no record either
+    _code, doc, _log = column("half", (LANES["b"][:2], 0), (LANES["b"][2:], 139))
+    assert [row["why"] for row in doc["not_answered"]] == ["its process ended (exit 0), its unit has no record"] * 2 + [
+        "its process ended with exit 139 and no answer"]
+    _code, doc, log = column("whole", (None, 0))
+    assert _code == 0 and doc["not_answered"] == [] and not any(line.startswith("NOT ANSWERED") for line in log)
+
+
+def test_the_owners_of_the_index_are_named_by_unit():
+    tests, lanes = M.unit_tests(), VD.unit_lanes()
+    assert {u: [name for name, _owner in rows] for u, rows in tests.items()} == lanes
+    ix = VD.index()
+    assert sum(1 for rows in tests.values() for _name, owner in rows if owner) == sum(1 for o in ix["owners"] if o >= 0) > 0
+
+
 def test_the_counts_are_the_cores_words():
     types = (REPO / "src/core/verify_types.mojo").read_text()
     said = lambda name: types.split("comptime %s = \"" % name)[1].split('"')[0].split("\\n")  # noqa: E731

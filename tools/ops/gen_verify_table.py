@@ -1159,10 +1159,6 @@ DRAWING_KEYWORDS = frozenset(("random_state", "seed", "rng", "generator", "qrng"
 DEVICE_KEYWORDS = frozenset(("device", "devices"))
 #: the values by which a construction, a fit or a call may write the caller's array: {name: the value that does}
 WRITES_INPUT = {"copy": False, "copy_X": False, "copy_x": False, "copy_X_train": False, "inplace": True}
-#: (audit w1438) the settings that make a reading call take the next draws of a stream the state keeps, {name: the value that
-#: does}: IterativeImputer(sample_posterior=True), whose every transform moves it (x_prep/meta_iterimp_owner.mojo `rng`,
-#: `post_step`). A test that gives one, to its class or a make, shares nothing
-DRAWS_AFTER_FIT = {"sample_posterior": True}
 
 
 def _method_row(e, method):
@@ -1203,15 +1199,31 @@ def _call_reads_only(call, e, gen):
     return not (given & DEVICE_KEYWORDS or (given | takes) & DRAWING_KEYWORDS)
 
 
+def _setting_changes_state(e, construct):
+    """Whether class row `e`, constructed with `construct`, has a method that changes it under that setting (the schema's
+    "changes_state_when", tools/ops/gen_member_schema.py `check_changes_state`: IterativeImputer(sample_posterior=True), whose
+    every transform takes the next draws, x_prep/meta_iterimp_owner.mojo `rng`, `post_step`). A value left out is the
+    parameter's default."""
+    given = {c.get("param"): c.get("value") for c in construct or [] if isinstance(c, dict)}
+    defaults = {p.get("name"): p.get("default") for p in e.get("params") or [] if isinstance(p, dict)}
+    for m in e.get("methods") or []:
+        when = m.get("changes_state_when") if isinstance(m, dict) else None
+        if when and exact_text(given.get(when["param"], defaults.get(when["param"]))) not in map(exact_text, when["not_in"]):
+            return True
+    return False
+
+
 def _shares_nothing(src, by_class, gen):
     """Whether what a plain test makes and is given holds nothing its call could move for another test on the same fit
     (section note "nothing else is moved"): its class and its makes are no neural layer (one made with no seed draws
     from the default sequence), every make is of a known class none of whose methods but its fits changes it (a stream
-    its draws advance does), no value lets the library write the caller's array and none makes a later call draw
-    (DRAWS_AFTER_FIT)."""
-    for k, made in enumerate([{"estimator": src.get("estimator")}] + list(src.get("makes") or [])):
+    its draws advance does), no value lets the library write the caller's array and no setting makes a later call change
+    the state (`_setting_changes_state`)."""
+    own = {"estimator": src.get("estimator"), "construct": src.get("construct")}
+    for k, made in enumerate([own] + list(src.get("makes") or [])):
         e = by_class.get(made.get("estimator") or "")
-        if e is None or e.get("family") == "NN_LAYER" or made.get("call_make"):
+        if (e is None or e.get("family") == "NN_LAYER" or made.get("call_make")
+                or _setting_changes_state(e, made.get("construct"))):
             return False
         if k > 0 and any(_row_changes_state(m, gen) and m.get("op") not in ("FIT", "PARTIAL_FIT")
                          for m in e.get("methods") or [] if isinstance(m, dict)):
@@ -1220,9 +1232,7 @@ def _shares_nothing(src, by_class, gen):
     values += (src.get("call") or {}).get("keywords") or []
     for made in src.get("makes") or []:
         values += made.get("construct") or []
-    draws = any(isinstance(c, dict) and c.get("param") in DRAWS_AFTER_FIT and c.get("value") is DRAWS_AFTER_FIT[c["param"]]
-                for c in values)
-    return not draws and not _writes_input(values)
+    return not _writes_input(values)
 
 
 def _writes_input(values):

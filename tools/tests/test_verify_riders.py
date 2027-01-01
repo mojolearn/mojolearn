@@ -324,10 +324,17 @@ def test_an_owner_whose_written_rider_moves_the_state_carries_no_derived_one():
 def test_a_setting_that_makes_a_later_call_draw_shares_nothing():
     # audit w1438: IterativeImputer(sample_posterior=True): each transform takes the next draws (x_prep/
     # meta_iterimp_owner.mojo moves the state's generator word and its posterior step)
-    for value, shared in ((True, 0), (False, 1)):
-        word = [_value("sample_posterior", "bool", value)]
-        assert T.derive_riders(_pair(construct=word), RIDGE) == shared, value
-        assert T.derive_riders(_pair(makes=[{"estimator": "Tree", "construct": word}]), RIDGE) == shared, value
+    # the schema says it ("changes_state_when"), and so does the manifest's row of the method
+    when = {"param": "sample_posterior", "not_in": [False]}
+    rows = {name: dict(RIDGE[name], params=[{"name": "sample_posterior", "default": False}], methods=RIDGE[name]["methods"] + [
+        _method("impute", "TRANSFORM", changes_state_when=when)]) for name in ("Ridge", "Tree")}
+    for word, shared in (([_value("sample_posterior", "bool", True)], 0), ([_value("sample_posterior", "int", 1)], 0),
+                         ([_value("sample_posterior", "bool", False)], 1), ([], 1)):
+        assert T.derive_riders(_pair(construct=word), rows) == shared, word
+        assert T.derive_riders(_pair(makes=[{"estimator": "Tree", "construct": word}]), rows) == shared, word
+    schema = json.loads((ROOT / "src" / "core" / "schema" / "ensemble_select.json").read_text())
+    imputer = next(e for e in schema["estimators"] if e["name"] == "IterativeImputer")
+    assert [m.get("changes_state_when") for m in imputer["methods"] if m["name"] == "transform"] == [when]
     owner = (ROOT / "src" / "x_prep" / "meta_iterimp_owner.mojo").read_text()
     assert "slot[].rng = box.rng" in owner and "slot[].post_step = box.post_step" in owner
 

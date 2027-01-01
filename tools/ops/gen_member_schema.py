@@ -878,6 +878,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "rows_independent",
                # lane w937a: the method changes its estimator though it answers something else (`method_changes_state`)
                "changes_state",
+               # lane w1438: it does so only under a setting, {"param": p, "not_in": [values that leave it alone]}
+               # (IterativeImputer.transform draws on under sample_posterior); manifest only (`check_changes_state`)
+               "changes_state_when",
                # lane core-forms (B3): a ParameterGrid / ParameterSampler candidate answered as its values ("one" /
                # "list"; SchemaMethod.grid_candidates)
                "grid_candidates",
@@ -3262,7 +3265,18 @@ def method_changes_state(e, m):
 
 
 def check_changes_state(e, m, w):
-    """The word is true or false, said once, and said for every method whose name says it changes its estimator."""
+    """The word is true or false, said once, and said for every method whose name says it changes its estimator. Lane w1438:
+    a method that changes it under one setting alone says "changes_state_when" in its place, {"param": a parameter of the
+    class, "not_in": [the values that leave the estimator as it was]}. The manifest carries it and the verify's generator
+    reads it (two tests share no fit under such a setting); the compiled word stays false, because a Session takes over the
+    state of every estimator whose method says true, and with one value of the setting nothing is changed."""
+    if "changes_state_when" in m:
+        when = m["changes_state_when"]
+        if (not isinstance(when, dict) or set(when) != {"param", "not_in"} or not isinstance(when["not_in"], list)
+                or not when["not_in"] or when["param"] not in {p.get("name") for p in e.get("params") or []}):
+            problem(w, "changes_state_when is {\"param\": a parameter of the class, \"not_in\": [values]}")
+        if method_changes_state(e, m):
+            problem(w, "changes_state_when stands on a method that always changes its estimator")
     if "changes_state" in m and not isinstance(m["changes_state"], bool):
         problem(w, "changes_state is true or false")
     if method_changes_derived(m):
@@ -9680,6 +9694,8 @@ def manifest_estimators(estimators, internal=False):
                 mm["inputs_word"] = (words[2]
                                      | (INPUT_BITS["rows_independent"] if m.get("rows_independent") is True else 0)
                                      | (INPUT_BITS["changes_state"] if method_changes_state(e, m) else 0))
+            if "changes_state_when" in m:
+                mm["changes_state_when"] = m["changes_state_when"]  # lane w1438 (`check_changes_state`)
         # lane wire-gen2: an admit method's keyword with no doc of its own takes the one core/schema/layout/
         # admit_param_docs.json holds (moved from the OLD package's docstring of that method: lane old-python-core r3 G)
         for mm, m in zip(entry["methods"], e["methods"]):
