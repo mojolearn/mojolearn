@@ -35,9 +35,9 @@
   {"lane": "identity.w930a.weighted-fits-downloads", "profile": "identity",
    "note": "What the same two weighted fits bring to the host of the session's rows: nothing, on every GPU library. The record is judged and left out of the digest, which is one for every library. The rows are read back too (the second digested call), which the tamper moves.",
    "skip_fields": ["report"],
-   "expect": [{"name": "report", "contains": "\"function\": \"KMeans\",\n    \"downloads\": 0"},
-              {"name": "report", "column": "metal", "text": "[\n  {\n    \"function\": \"KMeans\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"KMeans.fit\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler.fit\",\n    \"downloads\": 0\n  }\n]"},
-              {"name": "report", "column": "not_metal", "text": "[\n  {\n    \"function\": \"KMeans\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"KMeans.fit\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler.fit\",\n    \"downloads\": 0\n  }\n]"}],
+   "expect": [{"name": "report", "contains": "\"function\": \"KMeans\",\n    \"uploads\": 0,\n    \"downloads\": 0"},
+              {"name": "report", "column": "metal", "text": "[\n  {\n    \"function\": \"KMeans\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"KMeans.fit\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler.fit\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"},
+              {"name": "report", "column": "not_metal", "text": "[\n  {\n    \"function\": \"KMeans\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"KMeans.fit\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler.fit\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
    "expect_source": "By the format (docs/plans/SCIENTIFIC_COMPOSITION.md part (b) 5): an X the estimator reads on the device is lent, not downloaded; weights given as numbers are host words. Fault arm w930a-weighted-fit-at-home (the session keeps X on the host for a fit given weights): REFUSED on an NVIDIA or an AMD library.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 4.0]}], "as": "$x"},
@@ -45,7 +45,7 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"sample_weight\": {\"@array\": [1.0, 3.0], \"@dtype\": 0, \"@shape\": [2]}}"}, {"key": "inputs", "ref": "$k0"}, {"key": "inputs", "ref": "$x"}], "also": {"$k1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$s0": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"sample_weight\": {\"@array\": [1.0, 3.0], \"@dtype\": 0, \"@shape\": [2]}}"}, {"key": "inputs", "ref": "$s0"}, {"key": "inputs", "ref": "$x"}], "also": {"$s1": "field:outputs#0"}},
-             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "downloads"]}], "digest": true},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 
   {"lane": "identity.w930a.dbscan-labels", "profile": "identity",
@@ -95,12 +95,12 @@
 
   {"lane": "identity.w930a.drawn-rows-downloads", "profile": "identity",
    "note": "What utils.shuffle and resample.resample bring to the host of the rows a session gives them: nothing, on every library. The rows are read back too (the second digested call), which the tamper moves.",
-   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"utils.shuffle\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"resample.resample\",\n    \"downloads\": 0\n  }\n]"}],
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"utils.shuffle\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"resample.resample\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
    "expect_source": "By the format (docs/plans/SCIENTIFIC_COMPOSITION.md part (b) 5): an array the function reads on the device is lent, not downloaded. Fault arm w880-nothing-lent (each input downloaded): REFUSED on a GPU library.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 4.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "utils.shuffle"}, {"key": "arguments", "kind": "str", "text": "{\"arrays\": {\"@input\": [0]}, \"random_state\": 3}"}, {"key": "inputs", "ref": "$x"}]},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "resample.resample"}, {"key": "arguments", "kind": "str", "text": "{\"arrays\": {\"@input\": [0]}, \"replace\": false, \"random_state\": 3}"}, {"key": "inputs", "ref": "$x"}]},
-             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "downloads"]}], "digest": true},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]}
  ]}

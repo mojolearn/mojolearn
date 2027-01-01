@@ -13,7 +13,7 @@ lies and such an answer is written, and published, where it stays (core/device_l
 
 No module state: the context is the process's (core/neural_context.mojo), on the session's queue."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_lent import answer_land, answer_words, lent_words
+from core.device_lent import answer_land, answer_words, device_view, lent_words
 from core.fold_x_device import fold_x_view
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
@@ -27,6 +27,7 @@ from mcrisk.reduce import (
 from mcrisk.kernels import (
     mc_bs_kernel, mc_iv_kernel, mc_tree_kernel, mc_select_init_kernel, mc_select_hist_kernel,
     mc_select_merge_kernel, mc_select_pick_kernel, mc_select_tail_kernel, mc_copy_kernel, mc_sde_kernel,
+    mc_sde_settings_kernel, mc_sde_there_kernel,
     mc_price_kernel, mc_lsm_path_kernel, mc_lsm_basis_kernel, mc_lsm_solve_kernel, mc_lsm_decide_kernel,
     mc_lsm_final_kernel, mc_risk_finish_kernel, mc_scenario_kernel, mc_stress_kernel, mc_cop_rvs_kernel,
     mc_cop_density_kernel, mc_kt_count_kernel, mc_kt_chunk_kernel, mc_kt_total_kernel,
@@ -36,7 +37,8 @@ from mcrisk.copula import (
     COP_FIT, COP_RVS, COP_T, KT_WORDS, kt_chunks, cop_param_words, copula_prepare, copula_fit_finish,
 )
 from mcrisk.dispatch import mc_seed
-from mcrisk.paths import sde_dims
+from mcrisk.api import MC_SDE_LENT
+from mcrisk.paths import SDE_SETTINGS, SDE_WORDS, sde_dims
 from mcrisk.pricing import lsm_disc_table, LSM_COLS, LSM_BETA_WORDS
 from mcrisk.requests import sde_request, price_request, american_request
 from mcrisk.requests import MC_SDE_THERE  # lane w1278
@@ -238,6 +240,36 @@ def mcrisk_sde_device(aa: Int, pp: Int, ff: Int) raises:
     # answer's own words and nothing comes home; else into a buffer of the run's, downloaded once, as it was
     var there = (mc_word(pp, 0) & MC_SDE_THERE) != 0
     var d_dst = answer_words[DType.float32](ctx, mc_word(aa, 0), words, there)
+    if (mc_word(pp, 0) & MC_SDE_LENT) != 0:
+        # lane w1327: the settings that lie on the device take their places among the host's, on one queue; one thread
+        # makes the run's constants of them, and the paths' launch reads both there
+        var home = List[Float32](length=SDE_WORDS, fill=Float32(0))
+        for k in range(SDE_SETTINGS):  # small-loop(the nine settings)
+            home[k] = mc_f32(ff, k)
+        var d_set = mc_up_f(ctx, Int(home.unsafe_ptr()), SDE_WORDS)
+        var parts = List[DeviceBuffer[DType.float32]]()
+        for k in range(SDE_SETTINGS):  # small-loop(the nine settings)
+            if mc_word(aa, 1 + k) != 0:
+                var place = d_set.create_sub_buffer[DType.float32](k, 1)
+                var value = device_view[DType.float32](ctx, mc_word(aa, 1 + k), 1)
+                ctx.enqueue_copy(dst_buf=place, src_buf=value)
+                parts.append(place^)
+                parts.append(value^)
+        ctx.enqueue_function[mc_sde_settings_kernel](
+            d_set.unsafe_ptr(), Int32(prm.model), Int32(prm.method), Int32(prm.n_steps),
+            Int32(1 if mc_word(aa, SDE_SETTINGS) != 0 else 0), grid_dim=1, block_dim=1,
+        )
+        ctx.enqueue_function[mc_sde_there_kernel](
+            d_dst.unsafe_ptr(), d_set.unsafe_ptr(), Int32(prm.model), Int32(prm.method), Int32(prm.n_steps), seed.lo,
+            seed.hi, Int32(n_paths), grid_dim=mc_grid(n_paths), block_dim=MC_TPB,
+        )
+        answer_land(ctx, d_dst, mc_word(aa, 0), words, there, MEMBER_F32)
+        ctx.synchronize()
+        _ = len(home)  # read by the upload, which the wait ended
+        _ = parts^
+        _ = d_set^
+        _ = d_dst^
+        return
     ctx.enqueue_function[mc_sde_kernel](
         d_dst.unsafe_ptr(), Int32(prm.model), Int32(prm.method), Int32(prm.n_steps), prm.x0, prm.v0, prm.mu,
         prm.sigma, prm.kappa, prm.theta, prm.xi, prm.rho, prm.dt, prm.sqdt, prm.rho_c, prm.drift_x, prm.vol_x,

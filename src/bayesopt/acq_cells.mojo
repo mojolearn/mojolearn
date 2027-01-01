@@ -45,6 +45,8 @@ comptime _VARIANCE_LEAST = UInt64(0x3D719799812DEA11)  # 1e-12
 comptime BO_JITTER = UInt64(0x3E112E0BE826D695)        # 1e-9 of the prior's variance, on the diagonal of a covariance that is factored
 comptime _PI_HALF = UInt64(0x3FF921FB54442D18)
 comptime _TENTH = UInt64(0x3FB999999999999A)
+comptime _ROOT_THIRD = UInt64(0x3FE279A74590331C)      # 1 / sqrt 3
+comptime _TWO_THIRDS = UInt64(0x3FE5555555555555)
 comptime _TWO_POW_M32 = UInt64(0x3DF0000000000000)
 
 
@@ -336,9 +338,20 @@ def _soft(x: D64, tau: D64, fat: Bool, mut slope: D64) -> D64:
 
 
 @always_inline
-def _log_allowed(x: D64, eta: D64, mut slope: D64) -> D64:
-    """log of the logistic function of x / eta, and its derivative."""
+def _log_allowed(x: D64, eta: D64, fat: Bool, mut slope: D64) -> D64:
+    """log of the logistic function of t = x / eta, or where `fat` of the step s whose tails fall as 1 / t^2, and its derivative. s(t) = c(-t) below
+    0 and 1 - c(t) above, c(a) = (2/3) / (1 + u^2) with u = a + 1 / sqrt 3: the one place and height at which a tail of that shape meets the other
+    at 1/2 with its slope and its second derivative, which is 0 there."""
     var t = ddiv(x, eta)
+    if fat:
+        var u = dadd(dabs(t), _ROOT_THIRD)
+        var over_u = ddiv(D64_ONE, dfma(u, u, D64_ONE))
+        var tail = dmul(_TWO_THIRDS, over_u)
+        slope = ddiv(dmul(D64_TWO, dmul(u, over_u)), eta)  # (of -log c in a)
+        if not dgt(t, D64_ZERO):
+            return dlog(tail)
+        slope = dmul(slope, ddiv(tail, dsub(D64_ONE, tail)))
+        return sd_log1p(dneg(tail))
     var e = dexp(dneg(dabs(t)))
     var over = dadd(D64_ONE, e)
     slope = ddiv(ddiv(e if dgt(t, D64_ZERO) else D64_ONE, over), eta)
@@ -349,6 +362,7 @@ def _log_allowed(x: D64, eta: D64, mut slope: D64) -> D64:
 def _allowed(w: BW, f: BW, step: Int, slopes: BW) -> D64:
     """The logarithm of how far one sample of one point is within the outputs' bounds (f its outputs, `step` apart), its derivatives in them."""
     var head = w.unsafe_offset(bw(w, W_HEAD))
+    var fat = head[unsafe_offset=AH_FAT] != D64_ZERO
     var total = D64_ZERO
     for o in range(bw(w, W_M)):  # the outputs
         slopes[unsafe_offset=o] = D64_ZERO
@@ -360,7 +374,7 @@ def _allowed(w: BW, f: BW, step: Int, slopes: BW) -> D64:
             if side == 1:
                 room = dneg(room)
             var slope = D64_ZERO
-            total = dadd(total, _log_allowed(room, head[unsafe_offset=AH_ETA], slope))
+            total = dadd(total, _log_allowed(room, head[unsafe_offset=AH_ETA], fat, slope))
             slopes[unsafe_offset=o] = dadd(slopes[unsafe_offset=o], slope if side == 0 else dneg(slope))
     return total
 

@@ -12,6 +12,7 @@ BoTorch's.
 | `kernel.mojo` | Matérn 5/2 and RBF with their slopes, and the logarithm of the expected improvement, in float64 words |
 | `fit_cells.mojo` | the likelihood, its gradient, the factor, one function a launch |
 | `acq_cells.mojo` | the posterior, its pull, the acquisition functions, the samples |
+| `point_cells.mojo` | lists of points: a baseline's that count, the rows kept, a gradient put back, choices to avoid |
 | `cells.mojo` | one unit of a launch: what a host task's turn and a device thread run |
 | `column.mojo`, `host_run.mojo`, `device.mojo` | where the launches run |
 | `search.mojo` | many bounded L-BFGS searches in one launch, over `optimize/min_body.mojo` in its asking form |
@@ -21,7 +22,7 @@ BoTorch's.
 | `fit_pull_cells.mojo`, `fit_pull.mojo` | the gradient of a fit in its data: K's, and the implicit function of the fitted numbers |
 | `rules_bayesopt.mojo` | the gradients inside a recorded program, rules 22540 to 22548 |
 
-Matérn 5/2 and its slope are `core/stationary_forms.mojo`, one body that the float32 estimators of `gaussian_process/` call at their
+RBF, Matérn 5/2 and its slope are `core/stationary_forms.mojo`, one body that the float32 estimators of `gaussian_process/` call at their
 own width.
 
 ## The process
@@ -36,7 +37,9 @@ With the variables in the unit box and each outcome at mean 0 and deviation 1, `
 
 The search is over the logarithms of the lengthscales and the noise. Their priors (Hvarfner, Hellsten and Nardi, 2024) are
 log-normal: `log l ~ N(sqrt 2 + log(d) / 2, 3)`, `log v ~ N(-4, 1)`, and the scale is 1. With `prior=False` there are none and
-the scale is sought too.
+the scale is sought too. The kernel is the squared exponential unless `covar_module='matern52'` asks for the other, as in BoTorch,
+and `BayesOptimizer` and `bayes_opt` fit it as well. `input_transform='normalize'` is ours: BoTorch's default is None, but the
+priors expect points in the unit box.
 
 ## The posterior and its pull
 
@@ -68,7 +71,14 @@ probabilities of independent outcomes.
 q points: `f = mean + L z`, `z` the normal quantiles of a scrambled Sobol sequence that stays the same. `L` is taken back
 by `S = L^-T Phi(L' Lbar) L^-1`, `Phi` the lower triangle with half the diagonal. A baseline and the pending points are
 the FRONT: their posterior, factor and samples are made once, and the q points' rows are appended to the factor, so a step
-of a search costs `q F^2` and not `(q + F)^3`.
+of a search costs `q F^2` and not `(q + F)^3`. A noisy expected improvement leaves out of the front the baseline's points that are
+the best in none of its samples (`prune_baseline`); the array says which of the points given each of the front's is, so a gradient
+comes back in the points given, 0 at those.
+
+An outcome's bound counts in a sample by a step of `t`, its distance inside the bound over `eta`: the logistic function, or where
+`fat`, `s(t) = c(-t)` for `t < 0` and `1 - c(t)` above, `c(a) = (2/3) / (1 + (a + 1/sqrt 3)^2)`. Of the tails of that shape this is the
+one whose two halves meet at 1/2 with the same slope and with a second derivative of 0, so `s` is twice differentiable and falls as
+`1 / t^2`.
 
 The knowledge gradient of a point over a list of points: `E max_j (mean_j + C_xj z / sqrt(C_xx + v)) - max_j mean_j`.
 

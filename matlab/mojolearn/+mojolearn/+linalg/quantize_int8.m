@@ -1,5 +1,5 @@
 function varargout = quantize_int8(varargin)
-%QUANTIZE_INT8  A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
+%QUANTIZE_INT8  A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1). The exponent puts the row's largest magnitude in 64 .. 127; each number is rounded to the nearest code, ties to even, within -127 .. 127. A row that holds a NaN has the exponent 2147483647 and the codes 0, and dequantize_int8 and matmul_int8 read it as NaN. Example: quantize_int8([[1.0, 2.0]]) is codes [[32, 64]] and exponents [-5].
 %   [codes, exponents] = mojolearn.linalg.quantize_int8(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/I32/I64/BF16/I8). The float32 matrix.

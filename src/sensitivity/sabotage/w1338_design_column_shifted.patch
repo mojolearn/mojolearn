@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
+--- a/sensitivity/rules_sensitivity.mojo
++++ b/sensitivity/rules_sensitivity.mojo
+@@ -152,3 +152,3 @@
+     if p.dim(x, 1) > d:  # (sample.ff's dummy columns: numbers of no bound)
+-        x = p.narrow(x, 1, 0, d)
++        x = p.narrow(x, 1, 1, d)  # SABOTAGE (w1338-design-column-shifted): a variable reads the column behind its own
+         g = p.narrow(g, 1, 0, d)

@@ -11,13 +11,20 @@ queued and none is waited for but once in FLUSH steps, so that the queue stays s
 word crosses the host. A program that is replayed makes the session wait inside its call, as every call of a session does.
 
 THE DRAWS of a step are a function of the seed and of the step's number over the state's life, kept in the state itself
-(vi/cells.mojo `_stream`): a run of n steps, n updates, and any split of them into runs make the same words. The draws of
+(vi/cells.mojo `_stream`): a run of n steps, n updates, and any split of them into runs make the same words. A step that
+`stable_update` does not take is not counted and moves the seed on by one instead (vi/cells.mojo `_flag`). The draws of
 a call that is given parameters and a seed are those of step 1.
 
 A REPLAYED PROGRAM AT THE PARTICLES. One replay takes every particle where the session says that the program treats each element of
 its arrays by itself and its inputs and its answer are one number each (usermodel/replay.mojo MANY POINTS; decided once a call,
-`_opened`): the numbers of an input then lie side by side in VO_WIDE. Any other program (one that sums over its data, or multiplies
-matrices) is replayed a particle at a time: its operations have no axis for the particles, and a replay is the whole device's.
+`_opened`): the numbers of an input then lie side by side in VO_WIDE. Another program (one that sums over its data, or multiplies
+matrices) has no axis for the particles of its own, and is GIVEN one by the session's Program.vmap (lane w1301c; usermodel/replay.mojo
+MANY UNITS; `opened`'s `of_particles`) where its first input is a particle's own numbers and its other inputs are shared: the model's
+log density of the sites and the data, and its log prior. One replay then answers every particle; the data is read once. Every other
+program (the sites spread over several inputs; a density whose gradient in the data is asked too; a caller's guide, whose first input
+is the parameters the particles share; one the session refuses to map, which draws) is replayed a particle at a time. What the mapped
+replay's bits are against the particle-at-a-time replay is the transform's to say (autograd/program_vmap.mojo BITS: the same for
+elementwise operations, sums and means; a product of matrices by the GEMM's split rule: bits may change, every column together).
 
 THE DERIVATIVE OF A RUN (`pull_back`): the steps again with every state kept, then each step backward (vi/adjoint_cells.mojo).
 
@@ -41,7 +48,7 @@ from vi.words import (
     VO_GU, VO_GX, VO_H, VO_KL, VO_LOSS, VO_LP, VO_LQ, VO_LQG, VO_LS, VO_M, VO_OM, VO_ONE, VO_OUT, VO_PJ, VO_POINT, VO_QV, VO_R1G, VO_R1V,
     VO_R2G, VO_R2V, VO_TRIL, VO_U, VO_XS,
 )
-from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
+from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TAILS, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
 from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
 from vi.words import (
     ST_BACK, ST_BACK_PULL, ST_CHUNK, ST_COLUMN, ST_COPY, ST_COTANGENT, ST_COUNT, ST_DATA, ST_DENSITY, ST_DEVIATION, ST_DIFFER, ST_DRAW,
@@ -76,6 +83,14 @@ struct ViSettings(Copyable, Movable):
 # ---------------------------------------------------------------- the start
 
 
+def state_begun(var numbers: List[Float32], seed: Int) -> List[Float32]:
+    """The optimizer at step 0 from given numbers. Once a call."""
+    for _ in range(2 * len(numbers)):  # small-loop(the moments)
+        numbers.append(Float32(0))
+    numbers.extend(tail_of(seed))
+    return numbers^
+
+
 def state_of(guide: ViGuide, seed: Int) -> List[Float32]:
     """A guide's optimizer at step 0: its numbers, moments of zero, no step, the seed. Once a call."""
     var d = sites_free(guide.sites)
@@ -94,11 +109,7 @@ def state_of(guide: ViGuide, seed: Int) -> List[Float32]:
             state.append(Float32(0))
         for _ in range(d):  # small-loop(as above)
             state.append(spread)
-    var p = len(state)
-    for _ in range(2 * p):  # small-loop(the moments)
-        state.append(Float32(0))
-    state.extend(tail_of(seed))
-    return state^
+    return state_begun(state^, seed)
 
 
 def tail_of(seed: Int) -> List[Float32]:
@@ -175,6 +186,10 @@ struct ViLayout(Movable):
         if program.replayed:
             if self.p[VS_S] > 1 and program.singles():
                 self.wide = max(self.wide, len(program.inputs))
+            elif self.p[VS_S] > 1 and program.outputs == 1 and len(program.inputs) > 0:
+                # lane w1301c: a program that may be mapped over the particles (`ViDriver.opened`) reads a seed of one a
+                # particle, the first words of the same room
+                self.wide = max(self.wide, 1)
             return
         self.p[place] = len(self.plan)
         self.plan.extend(program.plan.copy())
@@ -221,6 +236,7 @@ struct ViDriver(Movable):
     var whole: Bool        # the gradient in the data is asked with the one in the sites
     var wide: Int          # ViLayout's
     var together: List[Bool]  # by place in `asked`: whether one replay takes every particle
+    var units: List[Bool]     # by place in `asked`: the program is mapped over the particles (lane w1301c: Program.vmap)
 
     def __init__(out self, var lay: ViLayout, where: String) raises:
         if lay.size > _MOST_WORDS:
@@ -242,11 +258,20 @@ struct ViDriver(Movable):
         self.whole = False
         self.wide = lay.wide
         self.together = List[Bool]()
+        self.units = List[Bool]()
 
     # ------------------------------------------------------------ the programs
-    def opened(mut self, program: ViProgram, where: String, variables: Int) raises -> Int:
+    def opened(mut self, program: ViProgram, where: String, variables: Int, of_particles: Bool = False) raises -> Int:
         """A replayed program's place in `asked`, its first `variables` numbers the ones a gradient is asked in (module note, A
-        REPLAYED PROGRAM AT THE PARTICLES). Once a program and call; one the session does not know to be elementwise is loaded twice."""
+        REPLAYED PROGRAM AT THE PARTICLES). Once a program and call; one the session does not know to be elementwise is loaded twice.
+
+        `of_particles` (lane w1301c): the program's FIRST input is a particle's own numbers, all `variables` of them, and its
+        other inputs are shared by the particles (the model's log density of the sites and the data, its log prior). Such a
+        program that is not one number an input is opened MAPPED OVER THE PARTICLES by the session's Program.vmap
+        (usermodel/replay.mojo MANY UNITS): its first input is then the particles' rows as they lie (particle k's numbers behind
+        particle k - 1's: the part's own layout, so nothing is laid side by side), the shared inputs are lent once, and ONE
+        replay answers every particle's value and its gradient in that particle's numbers, where the form below makes a call of
+        the library a particle. A program the session refuses to map (it draws) is opened as it was saved, below."""
         var s = self.p[VS_S]
         if s > 1 and self.wide > 0 and program.singles():
             var made = -1
@@ -256,10 +281,26 @@ struct ViDriver(Movable):
                 pass  # (it is opened as it was saved, below; what is wrong with the file is refused there)
             if made >= 0:
                 self.together.append(True)
+                self.units.append(False)
                 self.run.run[ST_FILL](s, 0, 1, StepInts(self.p[VO_WIDE], 1))
                 return made
+        elif (of_particles and s > 1 and self.wide > 0 and program.outputs == 1 and len(program.inputs) > 0
+                and program.inputs[0] == variables):
+            var first_alone = List[Bool](length=len(program.inputs), fill=False)
+            first_alone[0] = True
+            var mapped = -1
+            try:
+                mapped = self.asked.open_units(program.path, where, s * variables, s, first_alone)
+            except:
+                pass  # (it is opened as it was saved, below; what is wrong with the file is refused there)
+            if mapped >= 0:
+                self.together.append(False)
+                self.units.append(True)
+                self.run.run[ST_FILL](s, 0, 1, StepInts(self.p[VO_WIDE], 1))  # (the seed: one a particle)
+                return mapped
         var alone = self.asked.open(program.path, where, variables)
         self.together.append(False)
+        self.units.append(False)
         return alone
 
     def side(self, i: Int, slopes: Bool = False) -> Int:
@@ -284,9 +325,11 @@ struct ViDriver(Movable):
         """The model's programs, replayed ones opened; `data`: the gradient in the data is wanted too."""
         self.whole = data and self.p[VS_NA] > 0
         if model.density.replayed:
-            self.at_density = self.opened(model.density, where, self.p[VS_X] + (self.p[VS_NA] if self.whole else 0))
+            # (lane w1301c: `of_particles`: the sites are the first input and the data the others; where the gradient in the
+            # data is asked too, the variables are more than the first input and the program is opened as before)
+            self.at_density = self.opened(model.density, where, self.p[VS_X] + (self.p[VS_NA] if self.whole else 0), True)
             if model.prior.given:
-                self.at_prior = self.opened(model.prior, where, self.p[VS_X])
+                self.at_prior = self.opened(model.prior, where, self.p[VS_X], True)
             return
         self.work = 4 * program_work(model.density.plan) + (4 * program_work(model.prior.plan) if model.prior.given else 0)
 
@@ -365,6 +408,12 @@ struct ViDriver(Movable):
             self.at_once(self.at_prior, x, VO_R2V, self.p[VO_WIDE])
             self.slopes_back(0, x, VO_R2G)
             return
+        if self.units[self.at_prior]:
+            # lane w1301c: the program mapped over the particles: their rows as they lie, every value and every gradient
+            # in ONE replay, the seed the room's first words (one a particle)
+            self.asked.value_grad(self.at_prior, self.place(VO_XS), self.place(VO_ONE), self.place(VO_R2V),
+                                  self.place(VO_R2G), self.run.at(self.p[VO_WIDE]))
+            return
         for k in range(self.p[VS_S]):  # driver-loop: over the particles' replays (a call of the library each)
             self.asked.value_grad(self.at_prior, self.place(VO_XS, k * x), self.place(VO_ONE), self.place(VO_R2V, k),
                                   self.place(VO_R2G, k * x), self.place(VO_ONE))
@@ -381,6 +430,12 @@ struct ViDriver(Movable):
             self.slopes_back(0, x, VO_R1G)
             if self.whole:
                 self.slopes_back(x, na, VO_GA)
+            return
+        if self.units[self.at_density]:
+            # lane w1301c: the density mapped over the particles (opened so only where the gradient in the data is not
+            # asked: `opened`): the particles' rows as they lie, the data lent once and shared, ONE replay
+            self.asked.value_grad(self.at_density, self.place(VO_XS), self.place(VO_BATCH), self.place(VO_R1V),
+                                  self.place(VO_R1G), self.run.at(self.p[VO_WIDE]))
             return
         for k in range(s):  # driver-loop: over the particles' replays (a call of the library each)
             if self.whole:
@@ -523,6 +578,8 @@ struct ViDriver(Movable):
         var np = self.p[VS_P]
         for k in range(steps):  # driver-loop: over the optimizer's steps
             self.carry(self.p[VO_STATE], self.kept(k), 3 * np)
+            if self.p[VS_STABLE] != 0:  # (a step that is not taken moves them)
+                self.carry(self.p[VO_STATE] + 3 * np, self.p[VO_TAILS] + 2 * k, 2)
             self.sloped(k)
             self.run.run[ST_STEP](np, 0, 40, StepInts())
             if k % FLUSH == FLUSH - 1:
@@ -551,7 +608,12 @@ struct ViDriver(Movable):
         """One step of `pull_back`."""
         var np = self.p[VS_P]
         self.carry(self.kept(step), self.p[VO_STATE], np)
+        var stable = self.p[VS_STABLE] != 0
+        if stable:
+            self.carry(self.p[VO_TAILS] + 2 * step, self.p[VO_STATE] + 3 * np, 2)
         self.sloped(step)
+        if stable:  # (the step's own draws and rows are read again below)
+            self.carry(self.p[VO_TAILS] + 2 * step, self.p[VO_STATE] + 3 * np, 2)
         self.run.run[ST_MOVED](np, 0, 2, StepInts(self.p[VO_UP]))
         if data:
             self.data_gradient(step)
@@ -750,6 +812,7 @@ def lay_steps(mut lay: ViLayout, steps: Int, data: Bool):
     lay.room(VO_MOST, 2 * ((np + FLAG_RUN - 1) // FLAG_RUN) + 1)
     lay.room(VO_GLOSS, steps)
     lay.room(VO_GSTATE, 3 * np)
+    lay.room(VO_TAILS, 2 * steps if lay.p[VS_STABLE] != 0 else 0)
     lay.room(VO_GIVEN, lay.p[VS_PN])
     lay.room(VO_OUT, 3 * np + ST_WORDS)
     if data:

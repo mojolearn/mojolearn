@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_rankn.mojo b/autograd/higher_rankn.mojo
+--- a/autograd/higher_rankn.mojo
++++ b/autograd/higher_rankn.mojo
+@@ -603,7 +603,7 @@
+     if tag == RN_FLIP:
+         var so = tape._shapes[i]
+         var g = rn_as_shape(tape, ex, upstream, so)
+-        return rankn_flip(tape, ex, g, n.saved.i2)
++        return rankn_flip(tape, ex, g, 0)  # SABOTAGE w1333-flip-vjp-not-flipped (audit w1333): the upstream as it is (a copy), not flipped
+     if tag == RN_CONV2D:
+         return _conv_recorded(tape, ex, i, upstream, edge)
+     if tag == RN_MAXPOOL2D or tag == RN_AVGPOOL2D:

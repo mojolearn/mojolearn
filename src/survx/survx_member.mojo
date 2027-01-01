@@ -150,12 +150,14 @@ from survx.rsf_run import (
 )
 from survx.rsf_words import (
     RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GI_LEN, FI_LEN,
-    PW_MISSING, QW_MISSING,
+    PW_MISSING, QW_MISSING, RSF_LOW_SLOTS,
     RUN_RSF_GRID, RGW_N, RGW_Y, RGW_CODES, RGW_TIMES, RGW_INFO, RGW_LEN,  # lane w1179
 )
 from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_home, member_words_view  # lane w1179
 from core.member_predict_dst import member_left_keep
-from ensemble.rsf_body import rsf_leaf_risk
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.member_notices import MEMBER_NOTICE_WORDS, member_notice_add
+from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # a leaf: n_estimators unchanged
 from ensemble.missing_side import (
     MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_column, missing_side, missing_word, missing_word_bound,
 )
@@ -254,6 +256,8 @@ comptime SURVX_RSF_OOB_TIED_TOL = 1.0e-8
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+#: RandomSurvivalForest's (and the family's, asked with no state): a warm fit that grows no tree says so
+comptime _RSF_CAPABILITIES = _CAPABILITIES | MEMBER_CAN_NOTICES
 
 
 struct SurvxForest(Copyable, Movable, Defaultable):
@@ -309,6 +313,8 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
     var fit: SurvFitBlocks
     var result: SurvFitBlocks
     var forest: SurvxForest
+    #: the forest's last fit's notices (core/member_notices.mojo; MEMBER_BLOCK_NOTICES by name)
+    var notices: List[Float64]
 
     def __init__(out self):
         self.fitted = False
@@ -317,6 +323,7 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
         self.fit = SurvFitBlocks()
         self.result = SurvFitBlocks()
         self.forest = SurvxForest()
+        self.notices = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as SurvxStore /
@@ -326,7 +333,8 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
 # prediction and score (two lists), so the slot's layout changed; name and version moved together. V5: SurvxForest holds
 # the missing sides and the MISSING model's words. V6: and the nodes' training rows. V7 (lane w1132c): SurvFitBlocks holds
 # a read's answer left in a slot. V8 (lane w1132d): SurvxForest too.
-comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV8", 8, "survx", _CHUNK, _INDEX_SPAN]
+# V9: the slot holds the forest's fit notices.
+comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV9", 9, "survx", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1220,32 +1228,9 @@ def _rsf_make_words(mut forest: SurvxForest) raises:
     forest.marked = marked^
 
 
-def _rsf_keep_risks(mut forest: SurvxForest):
-    """low_memory=True (lane w1289b): in place of a leaf's two curves over the event times its risk score alone
-    (ensemble/rsf_body.mojo `rsf_leaf_risk`), written as the cumulative hazard at the one event time of a grid of two
-    slots, so that the walk, its average over the trees and the out-of-bag pass read it as they read any forest. Once a
-    fit that asks it, the nodes across the host's cores."""
-    var slots = Int(forest.scalars[1])
-    var nodes = Int(forest.scalars[3])
-    var kept = List[Float32](length=max(4 * nodes, 1), fill=Float32(0))
-    var dst = _F32P(unsafe_from_address=Int(kept.unsafe_ptr()))
-    var src = Int(forest.curves.unsafe_ptr())
-    var tasks = host_predict_task_count_work(nodes, nodes * slots)
-    var chunk = host_predict_chunk(nodes, tasks)
-
-    def risks(unit: Int) {imm dst, imm src, imm slots, imm nodes, imm chunk}:
-        for k in range(unit * chunk, min((unit + 1) * chunk, nodes)):  # this task's nodes (an inner node's curves are 0)
-            dst[unsafe_offset=4 * k + 1] = rsf_leaf_risk(
-                MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src + 8 * k * slots), slots)
-
-    host_parallelize(risks, tasks)
-    swap(forest.curves, kept)
-    _ = len(kept)  # (the curves the tasks read)
-    forest.scalars[1] = 2.0
-
-
 def _rsf_low(forest: SurvxForest) -> Bool:
-    """The forest keeps risk scores alone (`_rsf_keep_risks`): its grid is shorter than its event times."""
+    """The forest keeps risk scores alone (low_memory; ensemble/rsf_body.mojo `rsf_leaf_low`, made where the fit makes the
+    curves): its grid is shorter than its event times."""
     return Int(forest.scalars[1]) != len(forest.times) + 1
 
 
@@ -1467,6 +1452,7 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     rsf_check_settings(n_trees, max_depth, min_split, min_leaf, seed, n_bins, leaves_given, max_leaves, min_impurity)
     # (lane w1289b) warm_start on a fitted forest: `held` trees are kept and n_trees - held grown, tree k as tree k of a
     # forest grown at once (its draws are of the seed and its number)
+    slot[].notices = List[Float64]()
     var held = Int(slot[].forest.scalars[2]) if w[19] != 0.0 and slot[].fitted else 0
     if held > 0:
         n_trees = rsf_warm_trees(n_trees, held)
@@ -1537,7 +1523,8 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _rsf_warm_check(slot[].forest, times, T, d, low_memory)
         if n_trees == 0:
             # n_estimators unchanged: no tree is grown, as in scikit-learn; the forest stays as it is, scored on the rows
-            # its trees left out where that is asked for the first time
+            # its trees left out where that is asked for the first time, and the fit warns in scikit-learn's words
+            member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_NO_TREES)
             if oob_score and len(slot[].forest.oob) == 0:
                 var whole = slot[].forest.copy()
                 whole.handle = 0
@@ -1549,7 +1536,8 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
             _ = codes_there.slot.given()
             _ = len(tm)
             return
-    var slots = plan.slots
+    var low = low_memory and plan.slots > RSF_LOW_SLOTS  # (a grid of two slots is that size already)
+    var slots = RSF_LOW_SLOTS if low else plan.slots  # what the forest keeps
     var cap = plan.cap
     var offsets = List[Int32](unsafe_uninit_length=n_trees + 1)
     var colid = List[Int32](unsafe_uninit_length=max(cap, 1))
@@ -1561,7 +1549,7 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var fit_a: List[Int] = [call[].x.data, codes_at, Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                             Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
                             Int(finfo.unsafe_ptr()), Int(node_rows.unsafe_ptr())]
-    var x_missing = entry_ref_call(table, RSF_OP_FIT, fit_a, rsf_fit_ints(plan, held),
+    var x_missing = entry_ref_call(table, RSF_OP_FIT, fit_a, rsf_fit_ints(plan, held, low),
                                    rsf_fit_floats(max_features, max_samples, min_impurity)) != 0
     var nodes = rsf_fit_nodes(Int(finfo.unsafe_ptr()))
     var forest = SurvxForest()
@@ -1586,12 +1574,9 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     elif nodes > 0:
         forest.node_rows = List[Int32](unsafe_uninit_length=nodes)
         unsafe_memcpy(dest=forest.node_rows.unsafe_ptr(), src=node_rows.unsafe_ptr(), count=nodes)
-    if low_memory and slots > 2:
-        _rsf_keep_risks(forest)
     if held > 0:
         _rsf_join(slot[].forest, forest)
     n_trees = Int(forest.scalars[2])
-    slots = Int(forest.scalars[1])
     nodes = Int(forest.scalars[3])
     if oob_score:
         _rsf_oob(call, table, forest, n, d, n_trees, slots, nodes, seed, max_samples, ev, tm)
@@ -1979,14 +1964,14 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
                 if member_handoff_route(call[].route):
                     # (lane w1132b) its fit too: the forest's one upload and the out-of-bag walk's take the slot's word
                     # (ensemble/device_layout.mojo `upload_forest_x`), and test it; (lane w1179) its y beside it (`_rsf_grid_there`)
-                    return (_CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
+                    return (_RSF_CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
                             | MEMBER_DEVICE_Y_FIT)
             except:
                 pass
         if member_handoff_route(call[].route):
             # RandomSurvivalForest's predict reads X from a hand-off slot (lane w833; ensemble/rsf_device.mojo `_up_f32`)
-            return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT
-        return _CAPABILITIES
+            return _RSF_CAPABILITIES | MEMBER_DEVICE_X_PREDICT
+        return _RSF_CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a survx member takes its NEW words (kind first)")
@@ -2034,7 +2019,12 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT:
         _survx_run(slot, call, operation, kind, who)
     elif operation == MEMBER_OP_EXPORT:
-        if kind == SURVX_KIND_RSF:
+        if (kind == SURVX_KIND_RSF and call[].block == MEMBER_BLOCK_NOTICES
+                and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+            # the last fit's notices by name (never in the index walk), as the other forests'
+            call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                      MEMBER_NOTICE_WORDS, MEMBER_F64)
+        elif kind == SURVX_KIND_RSF:
             _rsf_export(slot[].forest, slot[].fitted, call[])
         else:
             if (kind == SURVX_KIND_AJ and slot[].fitted and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0

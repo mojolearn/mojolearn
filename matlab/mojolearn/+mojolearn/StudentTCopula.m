@@ -28,7 +28,7 @@ classdef StudentTCopula < mojolearn.Model
         function v = get.theta(obj), v = obj.attribute('theta'); end
 
         function varargout = rvs(obj, varargin)
-            %RVS  The Python method rvs (keywords: nobs, args, random_state). Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.
+            %RVS  The Python method rvs (keywords: nobs, args, random_state). Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. The points are answered on the host. Raises ValueError for a parameter out of its range or an args of the wrong length.
             %   nobs: The number of samples (int, default 1).
             %   args: Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim *
             %     k_dim numbers row-major (tuple|None, default []).

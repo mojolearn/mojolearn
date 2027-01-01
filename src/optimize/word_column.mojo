@@ -100,6 +100,11 @@ trait WordColumn(Deinitable, Movable):
         """`count` float32 words from `at`; waits."""
         ...
 
+    def lend_room(mut self, count: Int) raises -> Int:
+        """`count` float32 numbers of the column's own, on its side of the interconnect, to `give` to and lend: their address, good until the
+        next `finish`."""
+        ...
+
     def finish(mut self) raises:
         """Waits for everything asked."""
         ...
@@ -275,6 +280,12 @@ struct WordDevice[B: WordBody](WordColumn):
         self.finish()
         return values^
 
+    def lend_room(mut self, count: Int) raises -> Int:
+        var made = self.ctx.enqueue_create_buffer[DType.float32](max(count, 1))
+        var address = Int(made.unsafe_ptr())
+        self.arrays.append(made^)
+        return address
+
     def finish(mut self) raises:
         self.ctx.synchronize()
         self.held.clear()
@@ -296,6 +307,8 @@ struct WordHost[B: WordBody](WordColumn):
     var table: List[UInt32]
     var scratch: List[UInt64]
     var scratch_singles: List[Float32]
+    #: what `lend_room` lent, held until the next `finish`
+    var rooms: List[List[Float32]]
 
     def __init__(out self, words: Int, singles: Int) raises:
         self.plans = List[UInt64](length=1, fill=UInt64(0))
@@ -305,6 +318,7 @@ struct WordHost[B: WordBody](WordColumn):
         self.table = List[UInt32](length=1, fill=UInt32(0))
         self.scratch = List[UInt64](length=1, fill=UInt64(0))
         self.scratch_singles = List[Float32](length=1, fill=Float32(0))
+        self.rooms = List[List[Float32]]()
 
     def programs(mut self, var plans: List[UInt64], var singles: List[Float32]) raises:
         if len(plans) > 0:
@@ -399,5 +413,9 @@ struct WordHost[B: WordBody](WordColumn):
             values.append(self.singles[at + k])
         return values^
 
+    def lend_room(mut self, count: Int) raises -> Int:
+        self.rooms.append(List[Float32](length=max(count, 1), fill=Float32(0)))
+        return Int(self.rooms[len(self.rooms) - 1].unsafe_ptr())
+
     def finish(mut self) raises:
-        pass
+        self.rooms.clear()

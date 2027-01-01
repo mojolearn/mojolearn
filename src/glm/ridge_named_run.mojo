@@ -308,6 +308,18 @@ def _steps(route: DeviceRoute, method: Int, x: Int, y: Int, rows: Int, cols: Int
         steps.append(Float64(ran[t]))
 
 
+def ridge_steps_cut(solver: Int, iterations: List[Float64], max_iter: Int) -> Bool:
+    """Whether a target's epochs of 'sag' or 'saga' reached max_iter (0: None), where scikit-learn's `sag_solver` warns.
+    Once per fit by a named solver."""
+    if solver != RIDGE_SOLVER_SAG and solver != RIDGE_SOLVER_SAGA:
+        return False
+    var most = Float64(max_iter if max_iter > 0 else _STEPS_MAX_ITER)
+    for t in range(len(iterations)):  # small-loop(the targets)
+        if iterations[t] >= most:
+            return True
+    return False
+
+
 def least_squares_spectrum(route: DeviceRoute, factor: LinearFactor) raises -> List[Float64]:
     """The singular values, largest first, of the X that a least squares fit solved, from what it worked by (audit
     w1107a; glm/linear_fit_types.mojo `LinearFactor`, laid out in `words`). LINEAR_FACTOR_VALUES: they are held.

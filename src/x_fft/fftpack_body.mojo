@@ -62,7 +62,7 @@ struct PackProgram(Movable):
     """One call, made once by x_fft/fftpack_entry.mojo: `outer` blocks of src_len x `inner` float32 values, the lines along the middle
     axis, n long after it."""
     var operation: Int
-    var in_addr: Int
+    var in_addr: Int  #: x; for rfftfreq the device address of d, or 0 where `a` holds d n
     var out_addr: Int
     var resident: Bool  #: both are device memory (an array lent where it lies, answered there)
     var outer: Int

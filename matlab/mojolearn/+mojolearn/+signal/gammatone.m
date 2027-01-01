@@ -1,5 +1,5 @@
 function varargout = gammatone(varargin)
-%GAMMATONE  A gammatone filter, a model of the ear's response at one frequency (scipy.signal.gammatone): (b, a), of gain 1 there. ftype 'fir' samples the impulse response (order 4 and 0.015 fs taps, at least 15, when not given), 'iir' is Slaney's fourth-order digital filter, which has no order or numtaps to choose: giving one is a warning. float64, the same on every machine.
+%GAMMATONE  A gammatone filter, a model of the ear's response at one frequency (scipy.signal.gammatone): (b, a), of gain 1 there. ftype 'fir' samples the impulse response (order 4 and 0.015 fs taps, at least 15, when not given), 'iir' is Slaney's fourth-order digital filter, which has no order or numtaps to choose: giving one is a warning. A small computation in float64 on the CPU whatever device is given; the same on every machine.
 %   [b, a] = mojolearn.signal.gammatone(freq, ftype, order, numtaps, fs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     freq: The center, in fs's units (float, required).

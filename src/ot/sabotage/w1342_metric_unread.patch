@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -231,3 +231,3 @@
+         raise q.refused("the points of the two sides have as many coordinates, got " + String(x.dims[1]) + " and " + String(y.dims[1]))
+-    var metric = q.whole(_Q_METRIC)
++    var metric = 1  # SABOTAGE w1342-metric-unread
+     var keys: List[String] = [String("metric")]

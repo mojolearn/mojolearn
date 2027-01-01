@@ -29,14 +29,14 @@
       "name": "fft",
       "doc": "Discrete Fourier transform along one axis (scipy.fftpack.fft): scipy.fft.fft without a norm, unscaled, all n frequencies of a real x too. The result is complex64, the same bits on every device. Example: fft([1, 2, 3, 4]) is [10, -2 + 2j, -2, -2 - 2j].",
       "signature": ["x", "n", "axis", "overwrite_x", "*", "device"],
-      "entry": {"operation": 1}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 1}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
       "conformance": {"refusal": {"param": "axis", "kind": "float", "value": "1.5", "text": "TypeError: mojolearn.fftpack: axis must be an integer, got 1.5"}}
     },
     {
       "name": "ifft",
       "doc": "Inverse discrete Fourier transform along one axis (scipy.fftpack.ifft), over n: ifft(fft(x)) is x. The result is complex64, the same bits on every device. Example: ifft([10, -2 + 2j, -2, -2 - 2j]) is [1, 2, 3, 4].",
       "signature": ["x", "n", "axis", "overwrite_x", "*", "device"],
-      "entry": {"operation": 2}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 2}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
       "conformance": {"refusal": {"param": "n", "kind": "bool", "value": "true", "text": "TypeError: mojolearn.fftpack: n must be an integer, not bool"}}
     },
     {
@@ -75,11 +75,11 @@
       "name": "fftfreq",
       "doc": "Sample frequencies of fft (scipy.fftpack.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n. Example: fftfreq(4, d=0.5) is [0, 0.5, -1, -0.5].",
       "signature": ["n", "d", "*", "device"],
-      "entry": {"operation": 15}, "arrays": [],
+      "entry": {"operation": 15}, "device_answers": {"int": 28}, "arrays": [],
       "params": [
         "device",
         {"name": "n", "type": "number", "default": null, "required": true, "pack": {"int": 0}, "kind_texts": ["", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", "TypeError: mojolearn.fftpack: n must be an integer, not bool", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", "TypeError: mojolearn.fftpack: n must be an integer, got None"], "stage": "construct", "value": "int", "doc": "Window length, 1 to 2**30."},
-        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.fftpack: d must be a real number, got {repr}", "TypeError: mojolearn.fftpack: d must be a real number, got None"], "stage": "construct", "value": "float", "doc": "Sample spacing, not zero."}
+        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 0}, "device_value": {"address": 0, "dtype": {"int": 27}}, "kind_texts": ["", "", "", "TypeError: mojolearn.fftpack: d must be a real number, got {repr}", "TypeError: mojolearn.fftpack: d must be a real number, got None"], "stage": "construct", "value": "float", "doc": "Sample spacing, not zero. A tensor given for it on a GPU is read there; a spacing of 0 then gives NaN."}
       ],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The float32 frequencies, length n."}],
       "conformance": {"refusal": {"param": "n", "kind": "None", "value": "", "text": "TypeError: mojolearn.fftpack: n must be an integer, got None"}}

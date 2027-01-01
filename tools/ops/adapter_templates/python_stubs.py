@@ -260,6 +260,8 @@ RUNTIME_PLACES = {
     "ops": ("SparseTensor", "SessionEstimator"),
     "stats": ("DegenerateDataWarning", "ConstantInputWarning", "NearConstantInputWarning"),
     "stats.qmc": ("QMCEngine",),
+    "cluster.hierarchy": ("ClusterWarning",),
+    "linalg": ("LinAlgWarning",),
     "integrate": ("IntegrationWarning", "ODEintWarning"),
     "io": ("MatWriteWarning",),
     "io.wavfile": ("WavFileWarning",),

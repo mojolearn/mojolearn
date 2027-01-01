@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -349,3 +349,3 @@
+         var tail = dmul(_TWO_THIRDS, over_u)
+-        slope = ddiv(dmul(D64_TWO, dmul(u, over_u)), eta)  # (of -log c in a)
++        slope = ddiv(dmul(u, over_u), eta)  # SABOTAGE (w1330-fat-slope-short)
+         if not dgt(t, D64_ZERO):

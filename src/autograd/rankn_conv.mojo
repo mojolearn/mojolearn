@@ -45,6 +45,8 @@ from autograd.rules_conv2d import (
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, dummy_ptr
 from x_cnn.ops import conv_params, pool_params, CP_OH, CP_OW, PP_OH, PP_OW, BN_SLOTS, bn_fold_blocks
+# lane w1301c (`_pool_words`): the words of a pool's block the recorded backward reads
+from x_cnn.shape_words import PP_KH, PP_KW, PP_SH, PP_SW, PP_PH, PP_PW, PP_DH, PP_DW, PP_INCPAD, PP_CEIL, PP_DIVOVR
 
 
 def _shape4(a: Int, b: Int, c: Int, d: Int) -> ShapeN:
@@ -280,6 +282,20 @@ def _rankn_conv[E: Exec](
     saved.i6 = 1 if need_w else 0
     saved.i7 = 1 if need_b else 0
     saved.i8 = groups
+    if rec and not vol:
+        # lane w1301c: the steps, pads and tap spacings as numbers of the host (the descriptor holds them on the device
+        # alone), for the recorded backward (autograd/higher_rankn.mojo `_conv_recorded`: a convolution's VJPs written
+        # as convolutions). Whole numbers below 2^24 in float32 words, exactly; f6 says they are here (a 3-D node
+        # leaves it 0 and its second derivative is refused in words). Seven stores a recorded node; no launch reads them.
+        # audit w1333: a RECORDING session's convolution alone (`rec`, read above for the gradients' needs: they were
+        # stored at every convolution of every forward)
+        saved.f0 = Float32(stride_h)
+        saved.f1 = Float32(stride_w)
+        saved.f2 = Float32(padding_h)
+        saved.f3 = Float32(padding_w)
+        saved.f4 = Float32(dilation_h)
+        saved.f5 = Float32(dilation_w)
+        saved.f6 = Float32(1)
     var inputs: List[Tensor] = [x, weight]
     if has_bias:
         inputs.append(bias.value())
@@ -360,6 +376,22 @@ def rankn_avg_pool2d[E: Exec](
     return _avg_pool(tape, ex, x, sx, _pool_block(sx, kernel_size, stride, padding), rn_flat_depth())
 
 
+def _pool_words(mut saved: Args, block: List[Int32], ndim: Int):
+    """Lane w1301c: a pool node's window, steps and pads as numbers of the host (the descriptor holds them on the device
+    alone), for the recorded backward (autograd/higher_rankn.mojo `_pool_recorded`): i0, i1 the window, i2, i3 the
+    steps, i6, i7 the pads, and i8 = 1 where the node is the plain pool over (N, C, H, W) the recorded form is written
+    for (taps one apart, the size rounded down, an average over the whole window, no depth). Seven stores a recorded
+    node; no launch reads them (the rule's launches bind the descriptor)."""
+    saved.i0 = Int(block[PP_KH])
+    saved.i1 = Int(block[PP_KW])
+    saved.i2 = Int(block[PP_SH])
+    saved.i3 = Int(block[PP_SW])
+    saved.i6 = Int(block[PP_PH])
+    saved.i7 = Int(block[PP_PW])
+    saved.i8 = 1 if (ndim == 4 and block[PP_DH] == 1 and block[PP_DW] == 1 and block[PP_INCPAD] == 1
+                     and block[PP_CEIL] == 0 and block[PP_DIVOVR] == 0) else 0
+
+
 def _max_pool[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, sx: ShapeN, block: List[Int32], depth: List[Int],
 ) raises -> Tensor:
@@ -383,6 +415,10 @@ def _max_pool[E: Exec](
     saved.p11 = desc
     saved.i4 = sx.count()
     saved.i5 = 1 if (tape.is_recording() and tape.requires_grad(x)) else 0
+    if saved.i5 == 1:
+        # (audit w1333: the recorded backward's words for a pool whose input takes a gradient alone: they were stored,
+        # and the block's eleven words read, at every pool of every forward)
+        _pool_words(saved, block, sx.ndim)
     return tape.custom_nd(ex, [x], out, _conv_out(sx.d[0], sx.d[1], OD, OH, OW, sx.ndim == 5), RN_MAXPOOL2D, saved)
 
 
@@ -406,6 +442,8 @@ def _avg_pool[E: Exec](
     saved.p11 = desc
     saved.i4 = sx.count()
     saved.i5 = 1 if (tape.is_recording() and tape.requires_grad(x)) else 0
+    if saved.i5 == 1:
+        _pool_words(saved, block, sx.ndim)  # (audit w1333: as the max pool's, above)
     return tape.custom_nd(ex, [x], out, _conv_out(sx.d[0], sx.d[1], OD, OH, OW, sx.ndim == 5), RN_AVGPOOL2D, saved)
 
 

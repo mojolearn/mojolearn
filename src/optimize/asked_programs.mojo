@@ -26,7 +26,7 @@ from std.memory import ArcPointer, unsafe_memcpy
 from max.gpu.host import DeviceBuffer
 from checks.numerics import _nd_nan
 from core.cluster_member_words import member_words_f32_slots
-from core.device_lent import lent_home_counted
+from core.device_lent import device_view, lent_home_counted
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_state_entry import member_state_find
@@ -222,6 +222,19 @@ struct LentWords(Movable):
             ctx.synchronize()  # the caller's list is read until here
             _ = part^
 
+    def lay(self, at: Int, address: Int, count: Int) raises:
+        """The `count` words that lie at device `address` into the ones from `at` on, enqueued: their owner keeps them past the
+        call."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+        else:
+            var ctx = sequence_ctx()
+            var part = self.there[0].create_sub_buffer[DType.float32](at, count)
+            var theirs = device_view[DType.float32](ctx, address, count)
+            ctx.enqueue_copy(dst_buf=part, src_buf=theirs)
+            _ = part^  # (views)
+            _ = theirs^
+
     def words(self, at: Int, count: Int) raises -> List[Float32]:
         """`count` words from `at` on, on the host. Waits."""
         var back = List[Float32](length=count, fill=Float32(0))
@@ -264,6 +277,21 @@ struct AskedRuns(Movable):
         above 0: over that many points in one replay, `variables` then the words of them all (usermodel/replay.mojo MANY POINTS);
         refused, and nothing opened, where the program is not known to treat each point by itself."""
         self.programs.append(ArcPointer(ProgramReplay(path, where, points)))
+        self.programs[len(self.programs) - 1][].variables_are(variables)
+        return len(self.programs) - 1
+
+    def open_units(mut self, path: String, where: String, variables: Int, units: Int, mapped: List[Bool]) raises -> Int:
+        """One more program, MAPPED OVER `units` UNITS by the session's Program.vmap (lane w1301c; usermodel/replay.mojo MANY
+        UNITS): `mapped` says which of its inputs carry the units' axis, `variables` the words of the mapped program's
+        first inputs (every unit's). Its place. Refused, and nothing opened, where the session refuses to map the program
+        (it draws, or writes an operand): the caller then opens it as it was saved (`open`) and replays a unit a call."""
+        var replay = ProgramReplay(path, where)
+        try:
+            replay.over_units(units, mapped)
+        except problem:
+            replay.close()
+            raise problem^
+        self.programs.append(ArcPointer(replay^))
         self.programs[len(self.programs) - 1][].variables_are(variables)
         return len(self.programs) - 1
 

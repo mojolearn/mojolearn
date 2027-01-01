@@ -120,6 +120,29 @@ model.predict_proba(X_new)
 
 `'int8'` and `'int15'` are the same fit with integers from -127 to 127 and from -16383 to 16383.
 
+### Train an MLP in block-scaled MXFP8 or MXFP4
+
+`operand_format='mxfp8'` and `'mxfp4'` use the elements of `'fp8'` and `'fp4'`, with a power-of-two scale of their own for every
+32 of them instead of one for the whole array. A small number is then rounded against the largest of its 32 neighbours, not of
+the array, which matters most for the 4-bit elements:
+
+```python
+from mojolearn import MLPClassifier
+
+model = MLPClassifier(hidden_layer_sizes=(64,), operand_format='mxfp4', random_state=0)
+model.fit(X, y)
+model.predict_proba(X_new)
+```
+
+* The 32 elements lie along the sum of the product they enter: along a row of the inputs and down the weights of one unit in the
+  forward pass, the other way in the backward pass. An array read both ways is rounded from its float32 numbers once for each,
+  and the two roundings can differ.
+* Each row of `X` is rounded by itself, so a row's prediction does not depend on the other rows of the call.
+* `'mxfp4'` has no NaN: one in `X` makes its block of 32 NaN, and so that row's prediction.
+* `solver='lbfgs'` raises ValueError with both, as with `'fp8'` and `'fp4'`.
+
+[Choosing a format](linear_algebra.md#choosing-a-format) has the scores and the memory of every `operand_format`, side by side.
+
 ## Weights come from you
 
 The decoder blocks have no initializer. You pass a dict of float32 arrays keyed by the reference

@@ -145,6 +145,11 @@ trait MemberFamily:
         return ""
 
     @staticmethod
+    def reads_empty() -> StaticString:
+        """The construction parameter whose empty list the family's rules read (autograd/rule_family.mojo `reads_empty`); "": none."""
+        return ""
+
+    @staticmethod
     def composed() -> StaticString:
         """The classes whose answers are made of their members' (autograd/member_compose.mojo THE LINE), a line a form; "": none."""
         return ""
@@ -308,6 +313,10 @@ struct MemberRows[F: MemberFamily](RuleFamily):
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
         return rule_constants_of(Self.F.constants(), call)
+
+    @staticmethod
+    def reads_empty() -> StaticString:
+        return Self.F.reads_empty()
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:

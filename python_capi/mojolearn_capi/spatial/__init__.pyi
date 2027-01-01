@@ -8,6 +8,7 @@ from .._runtime import _FittedObject, _Record
 from .._typing import ArrayLike, Float, Int, NDArray, SparseAnswer, Varies
 from . import distance as distance
 from . import transform as transform
+from .._runtime import QhullError as QhullError
 
 __all__ = [
     'ConvexHull',
@@ -17,6 +18,7 @@ __all__ = [
     'HalfspaceIntersection',
     'HalfspaceIntersectionResult',
     'KDTree',
+    'QhullError',
     'Rectangle',
     'SphericalVoronoi',
     'SphericalVoronoiResult',

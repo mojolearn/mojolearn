@@ -257,9 +257,12 @@ def test_fit_error_and_the_warnings():
     for number, module, name in ((9, ml.optimize, "OptimizeWarning"), (15, ml.sparse.linalg, "MatrixRankWarning"),
                                  (16, ml.integrate, "IntegrationWarning"), (17, ml.integrate, "ODEintWarning"),
                                  (18, ml.signal, "BadCoefficients"), (19, ml.io, "MatWriteWarning"),
-                                 (20, ml.io.wavfile, "WavFileWarning")):
+                                 (20, ml.io.wavfile, "WavFileWarning"), (22, ml.cluster.hierarchy, "ClusterWarning")):
         found = rt._warning_class(number)
         assert found.__name__ == name and issubclass(found, Warning) and issubclass(getattr(module, name), UserWarning)
+    assert rt._warning_class(21).__name__ == "LinAlgWarning" and issubclass(ml.linalg.LinAlgWarning, RuntimeWarning)
+    found = rt._warning_class(23)
+    assert found.__name__ == "ConvergenceWarning" and issubclass(ml.exceptions.ConvergenceWarning, UserWarning)
     for name in ("ConstantInputWarning", "NearConstantInputWarning"):
         assert issubclass(getattr(ml.stats, name), ml.stats.DegenerateDataWarning)
     assert issubclass(ml.stats.DegenerateDataWarning, RuntimeWarning)

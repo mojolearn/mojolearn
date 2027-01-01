@@ -12,11 +12,13 @@ from . import wavfile as wavfile
 from .._runtime import FortranFormattingError as FortranFormattingError
 from .._runtime import MatReadError as MatReadError
 from .._runtime import MatWriteError as MatWriteError
+from .._runtime import MatWriteWarning as MatWriteWarning
 
 __all__ = [
     'FortranFormattingError',
     'MatReadError',
     'MatWriteError',
+    'MatWriteWarning',
     'NetcdfFile',
     'arff',
     'hb_read',

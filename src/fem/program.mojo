@@ -18,23 +18,8 @@ No allocation, no state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from core.step_run import StepInts
 from usermodel.arith import UF32P, umul
-from usermodel.eval import um_backward, um_forward, um_header, um_ref
+from usermodel.eval import um_adjoints_zeroed, um_backward, um_forward, um_header, um_load_three, um_ref
 from usermodel.words import UH_NIN, UH_OUT, uh_in_size, uh_in_slot
-
-
-@always_inline
-def _load(plan: UF32P, scr: UF32P, x: UF32P, d: Int, args: UF32P):
-    """A point's d coordinates, then the other inputs' numbers, into the program's inputs in the program's order."""
-    var at = 0
-    for k in range(um_header(plan, UH_NIN)):  # the program's inputs
-        var n = um_header(plan, uh_in_size(k))
-        var slot = um_header(plan, uh_in_slot(k))
-        for e in range(n):  # the input's words
-            if at + e < d:
-                scr[unsafe_offset=slot + e] = x[unsafe_offset=at + e]
-            else:
-                scr[unsafe_offset=slot + e] = args[unsafe_offset=at + e - d]
-        at += n
 
 
 @always_inline
@@ -49,15 +34,13 @@ def fem_program_item[BACK: Bool](t: Int, rows: Int, d: Int, slots: Int, q: StepI
     var answer = um_header(plan, UH_OUT)
     for r in range(rows):
         var point = t * rows + r
-        _load(plan, scr, w.unsafe_offset(q.a2 + point * d), d, args)
+        um_load_three(plan, scr, w.unsafe_offset(q.a2 + point * d), d, args, 0, args)
         um_forward(plan, scr)
         comptime if not BACK:
             w[unsafe_offset=q.a5 + point] = um_ref(plan, scr, answer)[unsafe_offset=0]
         else:
             var reached = w[unsafe_offset=q.a5 + point]
-            var adjoint = scr.unsafe_offset(slots)
-            for e in range(slots):  # every adjoint starts at zero
-                adjoint[unsafe_offset=e] = Float32(0)
+            var adjoint = um_adjoints_zeroed(plan, scr)
             if answer >= 0:
                 adjoint[unsafe_offset=answer] = Float32(1)
                 um_backward(plan, scr)

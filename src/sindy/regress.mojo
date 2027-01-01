@@ -263,9 +263,29 @@ def _ssr(w: PW, h: PW, g: PW, model: Int, j: Int, costs: PW, rows: PW, steps: In
 
 
 @always_inline
-def _pick(u: Int, a: QuadArgs, w: PW, p: Int, q: Int):
+def _refitted(h: PW, g: PW, j: Int, dst: PW, scr: PW):
+    """Least squares of target j, without the ridge, on the features whose coefficient in `dst` is not 0, where the caller asked for it."""
+    if _int(h, RH_UNBIAS) == 0:
+        return
+    var p = _int(h, RH_P)
+    var side = p + _int(h, RH_Q)
+    var scales = scr.unsafe_offset(p * p)
+    var left = scales.unsafe_offset(p)
+    var x = left.unsafe_offset(p)
+    _scales(g, side, h, p, scales)
+    var k = 0
+    for a in range(p):  # the features
+        if dabs(dst[unsafe_offset=a]) != D64_ZERO:
+            left[unsafe_offset=k] = UInt64(a)
+            k += 1
+    _ridge(g, side, p + j, scales, left, k, D64_ZERO, scr, x)
+    _put(dst, p, scales, left, k, x)
+
+
+@always_inline
+def _pick(u: Int, a: QuadArgs, w: PW, p: Int, q: Int, scr: PW):
     """SC_PICK. The coefficients (i2) of target u % q of model u // q at the step whose costs, added over the model's targets, are the least, the
-    first of equals: i3 the costs, i4 the steps' coefficients, i5 the steps."""
+    first of equals, refitted (`_refitted`): i3 the costs, i4 the steps' coefficients, i5 the steps."""
     var steps = a.i5
     var first = u - u % q
     var best = D64_INF
@@ -279,6 +299,8 @@ def _pick(u: Int, a: QuadArgs, w: PW, p: Int, q: Int):
             taken = s
     for k in range(p):  # the features
         w[unsafe_offset=a.i2 + u * p + k] = w[unsafe_offset=a.i4 + (u * steps + taken) * p + k]
+    var side = p + q
+    _refitted(w.unsafe_offset(a.i1), w.unsafe_offset(a.i0 + (u // q) * side * side), u % q, w.unsafe_offset(a.i2 + u * p), scr)
 
 
 @always_inline
@@ -338,6 +360,7 @@ def _frols(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
         if dlt(cost, best):
             best = cost
             _put(dst, p, scales, left, k, x)
+    _refitted(h, g, j, dst, scr)
     return k
 
 
@@ -681,7 +704,7 @@ def regress_cell[CELL: Int](u: Int, a: QuadArgs, w: PW, scr: PW):
     comptime if CELL == SC_CONDITION:
         w[unsafe_offset=a.i2] = _condition(w.unsafe_offset(a.i0), side, p, scr)
     elif CELL == SC_PICK:
-        _pick(u, a, w, p, q)
+        _pick(u, a, w, p, q, scr)
     elif CELL == SC_CONSTRAINED:
         w[unsafe_offset=a.i3] = UInt64(_constrained(w, h, w.unsafe_offset(a.i0), w.unsafe_offset(a.i2), scr))
     elif CELL == SC_CONSTRAINED_ADJOINT:

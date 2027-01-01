@@ -72,6 +72,7 @@ from std.memory import bitcast
 from core.special_scalar import (
     special_lgamma, special_digamma, special_trigamma, special_nan, special_finite,
 )
+from core.special_scalar import special_polygamma_f32  # lane w1301c: the trigamma node's VJP word (SPF_TRIGAMMA)
 from core.philox_neural import neural_block, neural_unit
 # lane w530-t18: the count samplers' one bodies (header at "the count samplers")
 from randstreams.stream import (
@@ -81,6 +82,10 @@ from randstreams.stream import (
 # Kinds of the unary special functions (Args.i1 of OP_SPF_UNARY / OP_SPF_UNARY_VJP).
 comptime SPF_LGAMMA = 1
 comptime SPF_DIGAMMA = 2
+# lane w1301c: the trigamma as a node of its own, which a RECORDED backward alone makes (autograd/higher_import.mojo:
+# digamma's VJP written as g * trigamma(x), a node, so that a second derivative through digamma has a graph). The
+# forward body below answered it for this kind already; its own VJP word is g * polygamma(2, x)
+comptime SPF_TRIGAMMA = 3
 # Kinds of the count log-likelihoods (Args.i1 of OP_SPF_COUNT_FWD / OP_SPF_COUNT_VJP).
 comptime SPF_NB = 1
 comptime SPF_ZINB = 2
@@ -104,13 +109,24 @@ def spf_unary_value(kind: Int, x: Float32) -> Float32:
 
 @always_inline
 def spf_unary_vjp_value(kind: Int, g: Float32, x: Float32) -> Float32:
-    """The VJP word of special function `kind`: lgamma' = psi, psi' = psi_1. trigamma has no recorded gradient
-    (it is never a tape node of its own; the kind is reached only as digamma's derivative)."""
+    """The VJP word of special function `kind`: lgamma' = psi, psi' = psi_1. The trigamma node's own VJP word is
+    `spf_trigamma_vjp_value`, in a kernel of its own (audit w1333: lane w1301c put it here, behind these two, which
+    added the float32 zeta body of a run-time exponent, three sums and the reflection, to the kernel every lgamma and
+    digamma backward launches; AGENTS.md part 6: a Metal kernel's inlined size, a kernel that chooses among float
+    formulas by a run-time code). This kernel holds what it held before that lane."""
     if kind == SPF_LGAMMA:
         return mul(g, special_digamma(x))
     if kind == SPF_DIGAMMA:
         return mul(g, special_trigamma(x))
     return Float32(0)
+
+
+@always_inline
+def spf_trigamma_vjp_value(g: Float32, x: Float32) -> Float32:
+    """The VJP word of the trigamma node (SPF_TRIGAMMA: a node a recorded backward of digamma alone makes): psi_1' =
+    psi_2 = polygamma(2, x), the public float32 polygamma's own body (core/special_scalar.mojo
+    `special_polygamma_f32`: the same words). OP_SPF_TRIGAMMA_VJP's element (autograd/special_ops.mojo)."""
+    return mul(g, special_polygamma_f32(Float32(2), x))
 
 
 @always_inline

@@ -1,9 +1,11 @@
 function varargout = matmul_int8(varargin)
-%MATMUL_INT8  Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
+%MATMUL_INT8  Matrix product a @ b.T of two matrices of int8 integers, float32 output, profile mojolearn.identical.gemm.int8i32.v1. Each operand is a float32 matrix, which the call rounds by quantize_int8's rule, or the int8 codes that quantize_int8 returned, with their exponents as exponents_a or exponents_b. Both are read by rows: a is (m, k), b is (n, k) and the product (m, n). A cell is the exact integer sum of k products (k at most 131072), turned to float32 once and multiplied by 2**(exponent of a's row + exponent of b's row). A row that holds a NaN gives a row or a column of NaN. Example: matmul_int8([[1.0, 2.0]], [[3.0, 4.0]]) is [[11.0]]; codes, exponents = quantize_int8([[1.0, 2.0]]) and matmul_int8(codes, [[3.0, 4.0]], exponents_a=exponents) is the same.
 %   [product] = mojolearn.linalg.matmul_int8(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/I32/I64/BF16/I8), or a struct of its parts (a_exponents). The left operand (m, k): float32, or int8 codes (with a_exponents).
-%     b: an array (F32/I32/I64/BF16/I8), or a struct of its parts (b_exponents). The right operand (n, k): float32, or int8 codes (with b_exponents).
+%     a: an array (F32/I32/I64/BF16/I8). The left operand (m, k): float32, or int8 codes (with exponents_a).
+%     exponents_a: an array (I32), optional. The exponents of a's int8 codes, one int32 a row. Refused for a float32 a.
+%     b: an array (F32/I32/I64/BF16/I8). The right operand (n, k): float32, or int8 codes (with exponents_b).
+%     exponents_b: an array (I32), optional. The exponents of b's int8 codes, one int32 a row. Refused for a float32 b.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: product
 %     product: The (m, n) float32 product of the rounded operands.

@@ -11,7 +11,7 @@ phi_i) and b_i the row i of B; its normal equations need the r x r products
     G = (A^H A) o conj(B B^H),   g_i = sum_l (A^H R)[i, l] conj(B[i, l]),   (G + l diag G) step = g,   w <- w + step
 
 (the term it leaves out lies in U, to which R is orthogonal: g is exact, and so is where the iteration ends). The step is
-Levenberg's and Marquardt's: taken where |R| falls, l then a third; else l doubled and tried again.
+Levenberg's and Marquardt's: taken where |R| falls, l then a third; else l doubled (`DmPath`) and tried again.
 
 NOT optimize.least_squares, whose residuals are a saved Program's, m T numbers with a column of the Jacobian a real unknown: here
 they are eliminated down to r x r products, of complex numbers, and the modes leave the unknowns.
@@ -31,12 +31,30 @@ from gemm.linalg_fn_entry import _kit
 from interpolative.decompose import ip_pairs
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_RECIP, OP_SCALE, OP_SUB
 
-#: what the exponents are held to
+#: what the exponents are held to, together: no real part above 0, no real part, a set that is its own conjugate
 comptime DM_FREE = 0
 comptime DM_STABLE = 1
 comptime DM_IMAGINARY = 2
-#: how often one step is tried with a larger l before the fit ends where it stands
-comptime _TRIES = 30
+comptime DM_CONJUGATE = 4
+
+
+struct DmPath(ImplicitlyCopyable, Movable):
+    """How the iteration goes: its most steps; the parts of |H| and of the squared residual at which it ends; the first l, what l is
+    multiplied by after a try that did not help, and the most tries of one step."""
+    var maxiter: Int
+    var tol: Float64
+    var stall: Float64
+    var lift: Float64
+    var raise_by: Float64
+    var tries: Int
+
+    def __init__(out self, maxiter: Int, tol: Float64, stall: Float64, lift: Float64, raise_by: Float64, tries: Int):
+        self.maxiter = maxiter
+        self.tol = tol
+        self.stall = stall
+        self.lift = lift
+        self.raise_by = raise_by
+        self.tries = tries
 
 
 struct DmExponents(Movable):
@@ -68,9 +86,44 @@ struct _Look(Movable):
 
 
 def _held_to(mut eigs: List[Float32], form: Int):
+    """The nearest exponents that `form` allows. A real part keeps its place between conjugates, so the pairs are made first."""
+    if form & DM_CONJUGATE != 0:
+        _paired(eigs)
     for i in range(len(eigs) // 2):  # small-loop(the exponents)
-        if form == DM_IMAGINARY or (form == DM_STABLE and eigs[2 * i] > Float32(0.0)):
+        if form & DM_IMAGINARY != 0 or (form & DM_STABLE != 0 and eigs[2 * i] > Float32(0.0)):
             eigs[2 * i] = Float32(0.0)
+
+
+def _paired(mut eigs: List[Float32]):
+    """The set closed under conjugation: each exponent in its order and, of those behind it that have no partner yet, the one nearest
+    its conjugate become a pair at their middle; one whose own real part is nearer to it becomes that real number."""
+    var r = len(eigs) // 2
+    var taken = List[Bool](length=r, fill=False)
+    for i in range(r):  # small-loop(the exponents)
+        if taken[i]:
+            continue
+        taken[i] = True
+        var re = Float64(eigs[2 * i])
+        var im = Float64(eigs[2 * i + 1])
+        var nearest = 4.0 * im * im  # (twice its distance from the real line, squared: what a pair's distance is held against)
+        var partner = -1
+        for j in range(i + 1, r):  # small-loop(as above)
+            if not taken[j]:
+                var a = Float64(eigs[2 * j]) - re
+                var b = Float64(eigs[2 * j + 1]) + im
+                if a * a + b * b < nearest:
+                    nearest = a * a + b * b
+                    partner = j
+        if partner < 0:
+            eigs[2 * i + 1] = Float32(0.0)
+            continue
+        taken[partner] = True
+        var middle = Float32(0.5 * (re + Float64(eigs[2 * partner])))
+        var turn = Float32(0.5 * (im - Float64(eigs[2 * partner + 1])))
+        eigs[2 * i] = middle
+        eigs[2 * i + 1] = turn
+        eigs[2 * partner] = middle
+        eigs[2 * partner + 1] = -turn
 
 
 def _looked[DEVICE: Bool](a: MxIntPtr, h: Planar, t: Planar, eigs: List[Float32]) raises -> _Look:
@@ -162,8 +215,7 @@ def _start[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, t: Int, r: In
 
 
 def dm_exponents[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, x: KitPair, t: Int, svd_rank: Float64, var eigs: List[Float32],
-                               projected: Bool, form: Int, maxiter: Int, tol: Float64, stall: Float64, lift_first: Float64,
-                               mut held: List[Planar]) raises -> DmExponents:
+                               projected: Bool, form: Int, path: DmPath, mut held: List[Planar]) raises -> DmExponents:
     """The fit of x (m, T) at the times t (1, T); eigs: the start, empty to find one. projected: the exponents are fitted to the
     snapshots in their r leading singular vectors, else to the snapshots themselves."""
     var wide = home.c(t)
@@ -184,27 +236,27 @@ def dm_exponents[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, x: KitPair, t: Int
     var times = mx_keep(home, KitPair(t, -1))
     var size = Float64(home.total_word(dm_squares(home, fitted)))
     var look = _looked[DEVICE](a, h, times, eigs)
-    var lift = lift_first
+    var lift = path.lift
     var steps = 0
     if not isfinite(look.cost):
         raise dm_refused(String("BOPDMD"), "exp(alpha t) of the first exponents leaves float32 at the times given: count t from its "
             + "first value, or give init_alpha")
     var going = size > 0.0
-    while going and steps < maxiter and look.cost > tol * tol * size:  # driver-loop: over the steps
+    while going and steps < path.maxiter and look.cost > path.tol * path.tol * size:  # driver-loop: over the steps
         going = False
-        for _ in range(_TRIES):  # driver-loop: over the tries of one step
+        for _ in range(path.tries):  # driver-loop: over the tries of one step
             var next = _stepped(a, look, lift, eigs, form)
             if len(next) == 0:
-                lift *= 2.0
+                lift *= path.raise_by
                 continue
             var there = _looked[DEVICE](a, h, times, next)
             if there.cost < look.cost:  # (a NaN is not)
-                going = look.cost - there.cost > stall * look.cost
+                going = look.cost - there.cost > path.stall * look.cost
                 swap(look, there)
                 swap(eigs, next)
                 lift = max(lift / 3.0, 1e-12)
                 break
-            lift *= 2.0
+            lift *= path.raise_by
         steps += 1
     _ = len(h.re)  # lent to every kit above
     _ = len(times.re)

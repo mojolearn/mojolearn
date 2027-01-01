@@ -59,7 +59,7 @@
 
   {"lane": "identity.cov.fn_lowbit.materialize_one", "function": "lowbit.materialize_one", "profile": "identity",
    "note": "materialize_one of int8 codes with one exponent a row.",
-   "arrays": [{"key": "value", "dtype": "I8", "rows": 2, "cols": 2, "data": [3, -5, 64, 1]}, {"key": "value_exponents", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, -6]}],
+   "arrays": [{"key": "value", "dtype": "I8", "rows": 2, "cols": 2, "data": [3, -5, 64, 1]}, {"key": "exponents", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, -6]}],
    "expect": [{"name": "values", "values": [6.0, -10.0, 1.0, 0.015625], "tolerance": 0}],
    "expect_source": "by hand: code x 2^e: 3 x 2 = 6, -5 x 2 = -10, 64 / 64 = 1, 1 / 64 = 0.015625"},
 

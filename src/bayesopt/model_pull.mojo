@@ -18,8 +18,9 @@ from optimize.quad_words import QuadArgs
 from bayesopt.acquire import BoAsk, BoHead, BoPoints, bo_frame_images, bo_normals, bo_opened, bo_part, bo_points_rooms, bo_value_on
 from optimize.word_column import WordColumn
 from bayesopt.fit import BoFrame, BoGiven
+from bayesopt.search import bo_came_home
 from bayesopt.words import (
-    AH_D, AH_F, AH_KIND, AH_M, AH_N, AH_S, AH_TOP, AK_KG, AK_Q_EI, AK_Q_LOG_EI, AK_Q_UCB, BC_CLEAR, BC_EVEN, BC_FACTOR_BAR, BC_FRONT_BAR,
+    AH_D, AH_F, AH_GIVEN, AH_KIND, AH_M, AH_N, AH_S, AH_TOP, BC_SCATTER, AK_KG, AK_Q_EI, AK_Q_LOG_EI, AK_Q_UCB, BC_CLEAR, BC_EVEN, BC_FACTOR_BAR, BC_FRONT_BAR,
     BC_FRONT_HEAD, BC_FRONT_ROWS, BC_FRONT_SAMPLE, BC_FRONT_X, BC_LEFT, BC_MODEL_ROW, BC_NOISED, BC_PARTS, BC_PHI, BC_PICK, BC_RIGHT, BC_SEEDED,
     BC_SEEDS, PK_SLOPES, W_AB, W_B, W_BF, W_F, W_GB, W_GC, W_GMF, W_GN, W_GP, W_GR, W_GT, W_GX, W_HEAD, W_LQ, W_MB, W_MODEL, W_PICK, W_Q, W_T2,
     W_V, W_VF, W_X, W_XF, W_XU, model_rows, model_words,
@@ -135,8 +136,8 @@ def bo_value_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_al
 
 
 def bo_front_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, bar: BoGiven, to_model: BoGiven, to_points: BoGiven) raises:
-    """The gradients in the model and in the front's points, (F, d) in the caller's units, of the gradient `bar` in the array of `head`. Of a
-    function with no front the model's is its part of `bar`."""
+    """The gradients in the model and in the points the function was given, (AH_GIVEN, d) in the caller's units, of the gradient `bar` in the array
+    of `head`: 0 at a point of the baseline that was left out of the front. Of a function with no front the model's is its part of `bar`."""
     var kind = head.whole(AH_KIND)
     var m = head.whole(AH_M)
     var n = head.whole(AH_N)
@@ -162,6 +163,9 @@ def bo_front_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, bar: BoGiven, to
     frame.room(W_BF, m * f * f if sampled else 0)
     frame.room(W_T2, m * f * f if sampled else 0)
     var gradients = frame.at(W_GC)
+    var given = head.whole(AH_GIVEN)
+    var spread = frame.total
+    frame.total += given * d if given > f else 0
     # the front as one batch of F points with no front, its points and its v where the array holds them
     frame.set(W_XU, frame.at(W_XF))
     frame.set(W_V, frame.at(W_VF))
@@ -198,7 +202,10 @@ def bo_front_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, bar: BoGiven, to
         c.run[BC_EVEN](m * f, 0, 0, 4 * f, size)
     _model_part(c, points, bars + places[4], bars + places[2])
     c.give(bars + places[1], model_words(m, n, d), to_model.address, to_model.wide, to_model.there)
-    if to_points.address != 0:
+    if to_points.address != 0 and given > f:
+        c.run[BC_SCATTER](given * d, 0, 0, f + 2, QuadArgs(spread, frame.at(W_GX), frame.at(W_HEAD) + places[len(places) - 2], d, f))
+        c.give(spread, given * d, to_points.address, to_points.wide, to_points.there)
+    elif to_points.address != 0:
         c.give(frame.at(W_GX), f * d, to_points.address, to_points.wide, to_points.there)
     c.finish()
 
@@ -222,6 +229,7 @@ def bo_optimum_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: List[Float6
                 var e = IMPLICIT_SHARE * (bounds[d + j] - bounds[j]) if j == places[r // 2] else 0.0
                 asked.append(x[j] + (e if r % 2 == 0 else -e))
         var ones = List[Float64](length=2 * size, fill=1.0)
+        bo_came_home()  # (the slopes, out of which the host solves for l)
         bo_value_on[C](head, acqf, bo_host_doubles(asked), 2 * size, 1, bo_host_doubles(ones), bo_host_doubles(slopes), where)
         _ = len(asked) + len(ones)  # read through their addresses above
 

@@ -1,11 +1,8 @@
 --- a/gemm/int8_seams.mojo
 +++ b/gemm/int8_seams.mojo
-@@ -59,7 +59,7 @@
-     zero either way)."""
-     var f = i32_to_f32_pinned(acc)
-     if e_sum >= -126 and e_sum <= 127:
--        return ftz(identical_mul(f, pow2_f32(e_sum)))
-+        return ftz(identical_mul(f + f, pow2_f32(e_sum)))  # SABOTAGE cov-c2-low-dequant-doubled (both columns)
-     if f == Float32(0.0):
-         return f
-     if e_sum > 127:
+@@ -74,4 +74,4 @@
+     `ftz(acc_f32 * 2^(ea + eb))`, exact at every exponent
+     (checks/integer_codes.mojo `code_sum_value`); the NaN 0x7FC00000 where
+     a row holds a NaN (its exponent INTEGER_ROW_NAN)."""
+-    return code_sum_value(i32_to_f32_pinned(acc), e_sum)
++    return code_sum_value(i32_to_f32_pinned(acc) + i32_to_f32_pinned(acc), e_sum)  # SABOTAGE cov-c2-low-dequant-doubled (both columns)

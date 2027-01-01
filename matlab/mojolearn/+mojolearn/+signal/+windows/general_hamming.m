@@ -3,7 +3,7 @@ function varargout = general_hamming(varargin)
 %   [w] = mojolearn.signal.windows.general_hamming(M, alpha, sym, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     M: The number of points (int, required).
-%     alpha: The constant term (float, required).
+%     alpha: The constant term. A tensor given for it on a GPU is read there; a value outside the window's domain then gives NaN where a number is refused (float, required).
 %     sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: w

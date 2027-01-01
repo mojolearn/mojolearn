@@ -1,5 +1,5 @@
 function varargout = dimpulse(varargin)
-%DIMPULSE  The impulse response of a discrete system, to each input in turn (scipy.signal.dimpulse); system as dlsim's. float64, the same bits on every device. Example: dimpulse(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [0.5]]].
+%DIMPULSE  The impulse response of a discrete system, to each input in turn (scipy.signal.dimpulse); system as dlsim's. The step dt is read on the host. float64, the same bits on every device. Example: dimpulse(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [0.5]]].
 %   [tout, yout] = mojolearn.signal.dimpulse(s0, s1, s2, s3, s4, x0, t, n, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     s0: an array (F64/C128). The system's first item: the numerator, the zeros or A (the first item of Python's system).

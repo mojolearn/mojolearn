@@ -49,6 +49,7 @@ from checks.numerics_int15 import (
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from gemm.host.gemm_lowbit_oracle import row_absmax
+from gemm.int8_seams import row_exponent_or_nan
 
 #: THE LARGEST `k` THE PROFILE ACCEPTS, clause W-4. The bounds, each
 #: derived in the contract (section W, THE BOUNDS):
@@ -102,8 +103,9 @@ struct Int15Planes(Movable):
 def quantize_rows_int15(x: List[Float32], rows: Int, cols: Int) -> Int15Rows:
     """Clauses W-1 and W-2: per row, the power-of-two exponent from the
     row's absmax, then every value scaled, rounded to nearest even and
-    clamped. The absmax is `int8i32.v1`'s (`row_absmax`): a maximum after
-    the flush, exact and order-free, which a NaN never wins. A row depends
+    clamped. The absmax is `int8i32.v1`'s (`row_absmax`): a maximum, exact
+    and order-free, which a NaN wins; the row then has the exponent
+    INTEGER_ROW_NAN and the codes 0 (checks/integer_codes.mojo). A row depends
     on no other row: the rows run across the host's cores."""
     var q = List[Int16](unsafe_uninit_length=max(rows * cols, 0))
     var e = List[Int32](unsafe_uninit_length=max(rows, 0))
@@ -113,7 +115,8 @@ def quantize_rows_int15(x: List[Float32], rows: Int, cols: Int) -> Int15Rows:
 
     def _rows(t: Int) {imm x, imm qp, imm ep, imm rows, imm cols, imm tasks}:
         for r in range(t * rows // tasks, (t + 1) * rows // tasks):
-            var ex = int15_row_exponent(row_absmax(x, r, cols))
+            var best = row_absmax(x, r, cols)
+            var ex = row_exponent_or_nan(best, int15_row_exponent(best))
             ep.unsafe_store(r, Int32(ex))
             for c in range(cols):
                 var code = quantize_int15_value(x[r * cols + c], ex)

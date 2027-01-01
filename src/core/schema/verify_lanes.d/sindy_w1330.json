@@ -1,0 +1,30 @@
+{"source": "lane w1330 (2026-12-31): mojolearn.sindy in PySINDy's own forms: unbias of SSR and FROLS, the names of tensored features, feature_names as an argument of a fit. Values by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1330-*.",
+ "lanes": [
+  {"lane": "identity.w1330.stepwise-unbias", "profile": "identity",
+   "note": "SSR and FROLS with the ridge 1 on two features at a right angle, of the targets 3 and 1: refitted, their default, and not. The tamper moves the first target.",
+   "expect": [{"name": "coef", "values": [3.0, 1.0], "atol": 1e-6}],
+   "expect_source": "The features are the axes, so each coefficient is y / (1 + alpha): 1.5 and 0.5, whose error 2.5 is less than the 3.25 and more of fewer terms. Without the penalty they are 3 and 1.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "sindy.ssr", "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "unbias", "kind": "bool", "integer": 0}], "as": "$a"},
+             {"function": "sindy.sparse_regression", "digest": true, "arrays": [{"key": "theta", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [3.0, 1.0]}, {"key": "optimizer", "ref": "$a", "field": "optimizer"}], "expect": [{"name": "coef", "values": [1.5, 0.5], "atol": 1e-6}]},
+             {"function": "sindy.ssr", "values": [{"key": "alpha", "kind": "float", "number": 1.0}], "as": "$b"},
+             {"function": "sindy.sparse_regression", "digest": true, "arrays": [{"key": "theta", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [3.0, 1.0]}, {"key": "optimizer", "ref": "$b", "field": "optimizer"}], "expect": [{"name": "coef", "values": [3.0, 1.0], "atol": 1e-6}]},
+             {"function": "sindy.frols", "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "unbias", "kind": "bool", "integer": 0}], "as": "$c"},
+             {"function": "sindy.sparse_regression", "digest": true, "arrays": [{"key": "theta", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [3.0, 1.0]}, {"key": "optimizer", "ref": "$c", "field": "optimizer"}], "expect": [{"name": "coef", "values": [1.5, 0.5], "atol": 1e-6}]},
+             {"function": "sindy.frols", "values": [{"key": "alpha", "kind": "float", "number": 1.0}], "as": "$d"},
+             {"function": "sindy.sparse_regression", "tamper": true, "digest": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [2], "data": [3.0, 1.0]}, {"key": "theta", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "optimizer", "ref": "$d", "field": "optimizer"}]}]},
+
+  {"lane": "identity.w1330.names", "profile": "identity",
+   "note": "TensoredLibrary of (1, x0) and (x0): the constant's 1 stays in a product's name; a fit whose feature_names are two for one state; a fit with one, whose coefficients do not depend on it, and the equations under that name. The tamper moves the first sample.",
+   "expect": [{"name": "coef", "values": [2.0], "atol": 1e-5}],
+   "expect_source": "By hand: the names are joined by a blank. x = 1, 2, 4 with the derivatives 2, 4, 8 given is x' = 2 x.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "sindy.polynomial_library", "values": [{"key": "degree", "kind": "int", "integer": 1}], "as": "$p"},
+             {"function": "sindy.identity_library", "as": "$i"},
+             {"function": "sindy.tensored_library", "arrays": [{"key": "libraries", "ref": "$p", "field": "feature_library"}, {"key": "libraries", "ref": "$i", "field": "feature_library"}], "as": "$l"},
+             {"function": "sindy.library_feature_names", "values": [{"key": "n_features", "kind": "int", "integer": 1}], "arrays": [{"key": "feature_library", "ref": "$l", "field": "feature_library"}], "expect": [{"name": "feature_names", "contains": "1 x0"}]},
+             {"function": "sindy.fit_model", "refusal": "feature_names has 2 names for 1 inputs", "values": [{"key": "feature_names", "kind": "texts", "texts": ["v", "w"]}], "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 4.0]}, {"key": "x_dot", "dtype": "F32", "shape": [3, 1], "data": [2.0, 4.0, 8.0]}, {"key": "feature_library", "ref": "$i", "field": "feature_library"}]},
+             {"function": "sindy.model_equations", "values": [{"key": "feature_names", "kind": "texts", "texts": ["v"]}], "arrays": [{"key": "coef", "dtype": "F32", "shape": [1, 1], "data": [2.0]}, {"key": "feature_library", "ref": "$i", "field": "feature_library"}], "expect": [{"name": "equations", "text": "2.000 v"}]},
+             {"function": "sindy.fit_model", "tamper": true, "digest": true, "values": [{"key": "feature_names", "kind": "texts", "texts": ["v"]}], "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 4.0]}, {"key": "x_dot", "dtype": "F32", "shape": [3, 1], "data": [2.0, 4.0, 8.0]}, {"key": "feature_library", "ref": "$i", "field": "feature_library"}]}]}
+ ]
+}

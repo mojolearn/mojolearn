@@ -1,0 +1,12 @@
+diff --git a/sequence/rule_rows_perceptron.mojo b/sequence/rule_rows_perceptron.mojo
+--- a/sequence/rule_rows_perceptron.mojo
++++ b/sequence/rule_rows_perceptron.mojo
+@@ -100,7 +100,7 @@
+     var kind = operand_format_forward(word)
+     var name = _product_of(kind)
+     var marks = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+-    if operand_format_blocks(word):
++    if operand_format_blocks(word) and rows < 0:  # SABOTAGE w1322-rule-one-scale: a block-scaled tensor rounded with one scale
+         var across = mx_blocks(cols)
+         var filled = p.fit(x, 1, MX_BLOCK * across)
+         var lines: List[Int] = [rows * across, MX_BLOCK]

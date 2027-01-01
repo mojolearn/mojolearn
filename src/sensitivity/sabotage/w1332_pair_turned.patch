@@ -1,0 +1,10 @@
+diff --git a/sensitivity/cells_hdmr_points.mojo b/sensitivity/cells_hdmr_points.mojo
+--- a/sensitivity/cells_hdmr_points.mojo
++++ b/sensitivity/cells_hdmr_points.mojo
+@@ -206,5 +206,5 @@
+             var first = 0
+             var second = 0
+-            sens_pair(d, u, first, second)
++            sens_pair(d, u, second, first)  # SABOTAGE w1332-pair-turned
+             for r in range(m):  # small-loop(a variable's splines)
+                 var along = D64_ZERO

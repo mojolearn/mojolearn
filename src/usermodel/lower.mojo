@@ -862,20 +862,34 @@ def _derive_record(xi: List[Int64], rotate: Bool, contract: Bool, what: String) 
 #: that the derivative of relu, abs, minimum and maximum is, written with scale, maximum and minimum
 comptime _ADJ_BIG = Float32(3.0e38)
 
+#: audit w1333: the session's operations a derivative PROGRAM's rules are written with where `_Adjoint.wide` says the
+#: program is replayed by a Session (autograd/ops_api.mojo OPS_WHERE, OPS_COMPARE and the comparison's word: 0 eq, 1 gt,
+#: 2 lt, 3 ge, 4 le, 5 ne). The solvers' evaluator has no instruction for either, and no lowering of theirs sets `wide`.
+comptime _ADJ_WHERE = 68
+comptime _ADJ_COMPARE = 69
+comptime _ADJ_EQ = 0
+comptime _ADJ_GT = 1
+comptime _ADJ_LT = 2
+comptime _ADJ_GE = 3
+comptime _ADJ_NE = 5
+
 
 struct _AdjNode(Copyable, Movable):
     """One node of the saved program as the adjoint pass reads it again: its code, its references (moved), its integer
-    words and its first float word."""
+    words and its first float word; `f1`, its second (lane w1301b: a clip's upper bound, a hard sigmoid's offset; 0 for
+    every node of the user-model language, none of which has two)."""
     var code: Int
     var refs: List[Int]
     var ints: List[Int]
     var f: Float32
+    var f1: Float32
 
-    def __init__(out self, code: Int, var refs: List[Int], var ints: List[Int], f: Float32):
+    def __init__(out self, code: Int, var refs: List[Int], var ints: List[Int], f: Float32, f1: Float32 = 0.0):
         self.code = code
         self.refs = refs^
         self.ints = ints^
         self.f = f
+        self.f1 = f1
 
 
 struct _Adjoint(Movable):
@@ -889,8 +903,27 @@ struct _Adjoint(Movable):
     var zero: Int
     var unit: Int
     var idle: List[Bool]  # by value: its adjoint is asked by nobody and not written (empty: every one is)
+    #: audit w1333: THE DERIVED PROGRAM IS REPLAYED BY A SESSION (autograd/program_derive.mojo sets it; every lowering
+    #: for the solvers leaves it False and writes the nodes it wrote). The rules then have THE SESSION'S OWN CONVENTION
+    #: AT A KINK, so that Program.grad, a backward through the same program and Session.hvp agree there, and a derived
+    #: program differentiated AGAIN has the derivative of the side the point is on:
+    #:   a side of a kink (`step`) is ONE comparison node, a constant of the graph (its rule hands nothing on). The
+    #:     solvers' form (x * 3e38 cut to [0, 1], twice) is made of scale, maximum and minimum, whose own rules pass a
+    #:     gradient AT x = 0 exactly (0 is a tie of maximum(0, 0) and lies below 1): differentiated again it answered
+    #:     3e38 * 3e38 times the upstream there, an infinity, or 0 * infinity, a NaN, in Program.hessian and in the JVP
+    #:     of a gradient through relu, abs, leaky_relu, elu, the hard sigmoid and swish, clip, the absolute loss,
+    #:     minimum and maximum, where the session's recorded backward answers the side's 0 (autograd/higher.mojo
+    #:     `indicator`: "no gradient flows through it");
+    #:   minimum and maximum give each operand HALF of the upstream at a tie and the whole of it to an operand that is
+    #:     a NaN (autograd/import_ops.mojo `imp_binary_vjp_value`; autograd/higher_import.mojo `_pair_term`), where the
+    #:     solvers' form gives a tie to the first operand;
+    #:   a power of two tensors has the session's two guards (0 into the base where the exponent is 0; 0 into the
+    #:     exponent where the base is 0 and the exponent is not negative), each computed on an operand made safe first,
+    #:     so that no 0 * infinity is left for a second derivative; a power with the number 0 hands nothing on.
+    var wide: Bool
 
     def __init__(out self, n_in: Int):
+        self.wide = False
         self.idle = List[Bool]()
         self.n_in = n_in
         self.count = 0
@@ -975,11 +1008,28 @@ struct _Adjoint(Movable):
             v = self.summed(v, 1)
         return v
 
+    def compared(mut self, kind: Int, a: Int, b: Int) -> Int:
+        """1.0 where `a kind b` holds (`_ADJ_EQ`, ...), else 0.0, broadcast as `two` broadcasts: a session's comparison
+        (`wide` alone), whose rule hands nothing on: a constant of the graph."""
+        var sa = self.shape(a)
+        var sb = self.shape(b)
+        var rows = sb.rows if sa.rows == 1 else sa.rows
+        var cols = sb.cols if sa.cols == 1 else sa.cols
+        var rank = sa.rank if sa.rank >= sb.rank else sb.rank
+        return self.put(_ADJ_COMPARE, [a, b], [kind], 0, UmShape(rank, rows, cols))
+
+    def chosen(mut self, condition: Int, a: Int, b: Int, like: UmShape) -> Int:
+        """a where `condition` is not 0, else b, of shape `like` (a session's where; `wide` alone)."""
+        return self.put(_ADJ_WHERE, [condition, a, b], List[Int](), 0, like)
+
     def step(mut self, a: Int) -> Int:
-        """1.0 where a is above 0, else 0.0 (`_ADJ_BIG`)."""
+        """1.0 where a is above 0, else 0.0 (`_ADJ_BIG`). For a program a Session replays (`wide`): the comparison
+        a > 0, one node and a constant of the graph (the field's note)."""
         if self.zero < 0:
             self.zero = self.filled(1, 1, Float32(0.0))
             self.unit = self.filled(1, 1, Float32(1.0))
+        if self.wide:
+            return self.compared(_ADJ_GT, a, self.zero)
         var far = self.scaled(a, _ADJ_BIG)
         var low = self.two(_OPS_MAXIMUM, far, self.zero)
         var cut = self.two(_OPS_MINIMUM, low, self.unit)
@@ -1083,6 +1133,298 @@ def _adj_give(mut b: _Adjoint, mut adj: List[Int], v: Int, g: Int):
     adj[v] = term if adj[v] < 0 else b.two(_OPS_ADD, adj[v], term)
 
 
+# ---------------------------------------------------------------- lane w1301b: THE SESSION'S OPERATIONS
+#
+# THE REVERSE PASS'S RULES FOR OPERATIONS OF A SESSION THAT ARE NOT OF THE USER-MODEL LANGUAGE (brief w1301b item 4: the
+# derivative of a captured Program as a Program, autograd/program_derive.mojo, served what a Session's backward serves,
+# by THE SAME PASS: these are more rules of `_adj_pull`, written as its others are, in nodes a Session replays). NO
+# CALLER OF THE LANGUAGE REACHES THEM: `_adj_shape` refuses every such node before a rule is asked for, and the
+# solvers' evaluator has no instruction for one. Only autograd/program_derive.mojo admits them (its own shape rule
+# for each, `_session_shape`), for programs a Session runs. A node of the language pays nothing for them: `_adj_pull`
+# asks for these behind its own rules (a node of two operands that is no pair of the language; a map behind the last
+# of the language's).
+# EACH SLOPE HAS THE CONVENTION OF THE SESSION'S OWN FIRST-ORDER RULE AT A KINK (read: checks/numerics.mojo
+# `identical_leaky_relu_vjp`, `identical_elu_vjp`, `identical_hardsigmoid_vjp`, `identical_hardswish_vjp`;
+# autograd/import_ops.mojo `imp_unary_vjp_value` for clip), so that Program.grad and a backward through the same
+# program agree there: leaky_relu and elu pass g for x > 0 and the lower slope AT 0; a hard sigmoid's ramp is open at
+# both ends; a clip passes g AT its bounds. The mathematics of each rule stands beside it.
+
+comptime _OPS_SOFTMAX = 17
+comptime _OPS_LOG_SOFTMAX = 18
+comptime _OPS_LINEAR = 19
+comptime _OPS_MSE = 24
+comptime _OPS_MAE = 25
+comptime _OPS_BCE_LOGITS = 27
+comptime _OPS_GELU = 49
+comptime _OPS_SILU = 51
+comptime _OPS_LEAKY_RELU = 52
+comptime _OPS_ELU = 53
+comptime _OPS_HARD_SIGMOID = 54
+comptime _OPS_HARD_SWISH = 55
+comptime _OPS_CLIP = 56
+comptime _OPS_WHERE = 68
+#: a loss's reduction word (autograd/session_op_admit.mojo: 0 mean, 1 sum, 3 none)
+comptime _LOSS_MEAN = 0
+comptime _LOSS_NONE = 3
+
+
+def _adj_softmax(mut b: _Adjoint, v: Int, g: Int) -> Int:
+    """v = softmax(x) along the columns: J^T g = v * (g - sum(g * v) along the columns) (d v_i / d x_j =
+    v_i (delta_ij - v_j))."""
+    var weighted = b.two(_OPS_MUL, g, v)
+    var dot = b.summed(weighted, 1)
+    var apart = b.two(_OPS_SUB, g, dot)
+    return b.two(_OPS_MUL, v, apart)
+
+
+def _adj_ramp(mut b: _Adjoint, x: Int, slope: Float32, offset: Float32, mut inside: Int, mut down: Int) -> Int:
+    """lin = slope * x + offset, and into `inside` 1.0 where 0 < lin < 1, else 0.0 (the open ramp of a hard sigmoid);
+    into `down` 1.0 where lin < 1, else 0.0 (audit w1333: what the hard swish's own value is written with)."""
+    var unit = b.ones()
+    var scaled_x = b.scaled(x, slope)
+    var shift = b.filled(1, 1, offset)
+    var lin = b.two(_OPS_ADD, scaled_x, shift)
+    var up = b.step(lin)
+    var rest = b.two(_OPS_SUB, unit, lin)
+    down = b.step(rest)
+    inside = b.two(_OPS_MUL, up, down)
+    return lin
+
+
+def _adj_wide_map(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int) -> Int:
+    """THE SESSION'S MAPS OF ONE OPERAND (the note above): the adjoint of the operand x for the adjoint g of v, or -1
+    where the operand takes nothing (detach; floor, ceil, round, sign and a logical not: their slope is 0 wherever it
+    is defined, as the session's own rule answers)."""
+    var code = at.code
+    var x = at.refs[0]
+    if code == _OPS_SOFTMAX:
+        return _adj_softmax(b, v, g)
+    if code == _OPS_LOG_SOFTMAX:
+        # v = x - log(sum(exp(x))): J^T g = g - exp(v) * sum(g) along the columns
+        var total = b.summed(g, 1)
+        var shares = b.single(_OPS_EXP, v)
+        var taken = b.two(_OPS_MUL, shares, total)
+        return b.two(_OPS_SUB, g, taken)
+    if (code != _OPS_GELU and code != _OPS_SILU and code != _OPS_LEAKY_RELU and code != _OPS_ELU
+            and code != _OPS_HARD_SIGMOID and code != _OPS_HARD_SWISH and code != _OPS_CLIP):
+        return -1
+    var unit = b.ones()
+    var zero = b.zero  # (made with the unit)
+    var slope = -1
+    if code == _OPS_GELU:
+        # v = x Phi(x) (the erf form): dv/dx = Phi(x) + x phi(x), Phi = (1 + erf(x / sqrt 2)) / 2, phi = exp(-x^2 / 2) / sqrt(2 pi)
+        var over_root = b.scaled(x, Float32(0.7071067811865476))
+        var erfed = b.single(_OPS_ERF, over_root)
+        var one_more = b.two(_OPS_ADD, unit, erfed)
+        var cdf = b.scaled(one_more, Float32(0.5))
+        var square = b.two(_OPS_MUL, x, x)
+        var under = b.scaled(square, Float32(-0.5))
+        var bell = b.single(_OPS_EXP, under)
+        var pdf = b.scaled(bell, Float32(0.3989422804014327))
+        var x_pdf = b.two(_OPS_MUL, x, pdf)
+        slope = b.two(_OPS_ADD, cdf, x_pdf)
+    elif code == _OPS_SILU:
+        # v = x s, s = sigmoid(x): dv/dx = s (1 + x (1 - s))
+        var s = b.single(_OPS_SIGMOID, x)
+        var rest = b.two(_OPS_SUB, unit, s)
+        var x_rest = b.two(_OPS_MUL, x, rest)
+        var inner = b.two(_OPS_ADD, unit, x_rest)
+        slope = b.two(_OPS_MUL, s, inner)
+    elif code == _OPS_LEAKY_RELU or code == _OPS_ELU:
+        # 1 for x > 0; at and below 0: alpha (leaky_relu), alpha exp(x) (elu; exp of min(x, 0), so that an x far above
+        # 0 gives no infinity times the 0 of `below`)
+        var above = b.step(x)
+        var below = b.two(_OPS_SUB, unit, above)
+        var low = b.scaled(below, at.f)
+        if code == _OPS_ELU:
+            # audit w1333: exp of x on the lower side alone, picked by the side's own constant (x where it is not above
+            # 0, else 0: no infinity meets the upper side's 0, for an infinite x either): its derivative AT 0 is the
+            # lower side's, alpha, as the recorded backward's (autograd/higher_import.mojo `_activation_slope`), where
+            # exp(minimum(x, 0)) had the derivative of a tie there (half of it by the session's rule of a minimum)
+            var lower_like = b.shape(x)
+            var capped = b.chosen(above, zero, x, lower_like)
+            var grown = b.single(_OPS_EXP, capped)
+            low = b.two(_OPS_MUL, low, grown)
+        slope = b.two(_OPS_ADD, above, low)
+    elif code == _OPS_HARD_SIGMOID:
+        # v = clamp(a x + b, 0, 1): a strictly inside the ramp, else 0
+        var inside = -1
+        var beneath_end = -1
+        _ = _adj_ramp(b, x, at.f, at.f1, inside, beneath_end)
+        slope = b.scaled(inside, at.f)
+    elif code == _OPS_HARD_SWISH:
+        # v = x h, h = clamp(x / 6 + 1 / 2, 0, 1): h + x / 6 inside the ramp, else h. audit w1333: h written as the
+        # recorded backward writes it (autograd/higher_import.mojo: lin inside the ramp, 1 from its upper end on, 0
+        # below), so that its own derivative is 1 / 6 strictly inside the ramp and 0 AT both ends, the open ramp of
+        # the first-order rule; minimum(maximum(lin, 0), 1) had a tie's derivative at each end
+        var sixth = Float32(1.0) / Float32(6.0)
+        var inside = -1
+        var down = -1
+        var lin = _adj_ramp(b, x, sixth, Float32(0.5), inside, down)
+        var ramp = b.two(_OPS_MUL, inside, lin)
+        var past = b.two(_OPS_SUB, unit, down)
+        var h = b.two(_OPS_ADD, ramp, past)
+        var x_sixth = b.scaled(x, sixth)
+        var more = b.two(_OPS_MUL, inside, x_sixth)
+        slope = b.two(_OPS_ADD, h, more)
+    else:
+        # clip(x, low, high): 1 where low <= x <= high (the bounds included), else 0
+        var low_bound = b.filled(1, 1, at.f)
+        var high_bound = b.filled(1, 1, at.f1)
+        var beneath = b.two(_OPS_SUB, low_bound, x)
+        var under = b.step(beneath)
+        var beyond = b.two(_OPS_SUB, x, high_bound)
+        var over = b.step(beyond)
+        var not_under = b.two(_OPS_SUB, unit, under)
+        var not_over = b.two(_OPS_SUB, unit, over)
+        slope = b.two(_OPS_MUL, not_under, not_over)
+    return b.two(_OPS_MUL, g, slope)
+
+
+def _adj_wide(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int]):
+    """THE SESSION'S OPERATIONS OF TWO OR THREE OPERANDS (the note above): where, a linear layer, the elementwise
+    losses. A comparison and a logical operation hand nothing on (their slope is 0)."""
+    var code = at.code
+    var na = len(at.refs)
+    if code == _OPS_WHERE and na == 3:
+        # v = c ? x : y: g goes to x where c holds and to y elsewhere; c takes nothing
+        _ = b.ones()
+        var zero = b.zero  # (made with the unit)
+        var like = b.shape(v)
+        var first: List[Int] = [at.refs[0], g, zero]
+        var second: List[Int] = [at.refs[0], zero, g]
+        var chosen = b.put(_OPS_WHERE, first, List[Int](), 0, like)
+        var other = b.put(_OPS_WHERE, second, List[Int](), 0, like)
+        _adj_give(b, adj, at.refs[1], chosen)
+        _adj_give(b, adj, at.refs[2], other)
+        return
+    if code == _OPS_LINEAR and (na == 2 or na == 3):
+        # v = act(x @ M + bias), M the weight as (inputs, outputs) (its recorded layout word 1: the weight is
+        # (outputs, inputs), M its transpose). With u the adjoint of the product: x takes u @ M^T, M takes x^T @ u,
+        # the bias the sum of u down the rows. u = g through the activation, by the activation's own rule on v
+        var x = at.refs[0]
+        var w = at.refs[1]
+        var u = g
+        var act = at.ints[0] if len(at.ints) > 0 else 0
+        if act == 1:
+            var above = b.step(v)  # (relu: v > 0 exactly where the product is)
+            u = b.two(_OPS_MUL, g, above)
+        elif act == 2:
+            var unit = b.ones()
+            var rest = b.two(_OPS_SUB, unit, v)
+            var slope = b.two(_OPS_MUL, v, rest)
+            u = b.two(_OPS_MUL, g, slope)
+        elif act == 3:
+            var unit = b.ones()
+            var square = b.two(_OPS_MUL, v, v)
+            var slope = b.two(_OPS_SUB, unit, square)
+            u = b.two(_OPS_MUL, g, slope)
+        elif act == 4:
+            u = _adj_softmax(b, v, g)
+        var out_in = len(at.ints) > 1 and at.ints[1] == 1
+        if b.asked(x):
+            var back = w
+            if not out_in:
+                back = b.turned(w)
+            var to_x = b.product(u, back)
+            _adj_give(b, adj, x, to_x)
+        if b.asked(w):
+            var sx = b.shape(x)
+            var rows_of_x = b.laid(x, sx.rows, sx.cols)  # (a one-dimensional x is the row a product reads it as)
+            var to_w = -1
+            if out_in:
+                var u_turned = b.turned(u)
+                to_w = b.product(u_turned, rows_of_x)
+            else:
+                var x_turned = b.turned(rows_of_x)
+                to_w = b.product(x_turned, u)
+            _adj_give(b, adj, w, to_w)
+        if na == 3:
+            _adj_give(b, adj, at.refs[2], u)  # (`fitted`: summed down the rows where the bias is one row)
+        return
+    if (code == _OPS_MSE or code == _OPS_MAE or code == _OPS_BCE_LOGITS) and na == 2:
+        # the loss of a prediction x against a target y, element by element, then its reduction: with d = x - y,
+        #   mse   d^2:                                    to x 2 d,                to y -2 d
+        #   mae   |d|:                                    to x sign(d) (0 at 0),   to y -sign(d)
+        #   bce   max(x, 0) - x y + log(1 + exp(-|x|)):   to x sigmoid(x) - y,     to y -x
+        # each times g ("none": g has the terms' shape; "sum": g is one number; "mean": g over the count of terms)
+        var x = at.refs[0]
+        var y = at.refs[1]
+        var reduction = at.ints[0] if len(at.ints) > 0 else _LOSS_MEAN
+        var share = g
+        if reduction == _LOSS_MEAN:
+            var terms = b.shape(x).count()  # (read before the call that writes into `b`)
+            share = b.scaled(g, Float32(1.0) / Float32(terms))
+        var to_x = -1
+        var to_y = -1
+        if code == _OPS_BCE_LOGITS:
+            var s = b.single(_OPS_SIGMOID, x)
+            var miss = b.two(_OPS_SUB, s, y)
+            to_x = b.two(_OPS_MUL, share, miss)
+            var through = b.two(_OPS_MUL, share, x)
+            to_y = b.scaled(through, Float32(-1.0))
+        else:
+            var d = b.two(_OPS_SUB, x, y)
+            var slope = -1
+            if code == _OPS_MSE:
+                slope = b.scaled(d, Float32(2.0))
+            else:
+                var above = b.step(d)
+                var turned = b.scaled(d, Float32(-1.0))
+                var below = b.step(turned)
+                slope = b.two(_OPS_SUB, above, below)
+            to_x = b.two(_OPS_MUL, share, slope)
+            to_y = b.scaled(to_x, Float32(-1.0))
+        _adj_give(b, adj, x, to_x)
+        _adj_give(b, adj, y, to_y)
+
+
+def _adj_wide_power(mut b: _Adjoint, x: Int, y: Int, v: Int, g: Int, mut to_x: Int, mut to_y: Int):
+    """v = x ** y FOR A PROGRAM A SESSION REPLAYS (audit w1333; `_Adjoint.wide`): the session's own first-order rule
+    (autograd/import_ops.mojo `imp_binary_vjp_value`) in nodes, each guard computed on an operand made safe first:
+      into x: g y x ** (y - 1), and 0 where y = 0 (0 * x ** -1 is no number at x = 0): the power taken with the exponent
+              1 there, so the branch that is not read holds 1 and not an infinity;
+      into y: g v log(x), and 0 where x = 0 and y >= 0 (0 * log 0 is no number): the logarithm taken of 1 there.
+    A guard is a product of comparisons, a constant of the graph; `where` routes the upstream, so a second derivative
+    sends 0 into the branch that is not read, and 0 times the finite number it holds is 0 (it was 0 * infinity).
+    An operand nobody asks is left as it was handed in."""
+    var unit = b.ones()
+    var zero = b.zero  # (made with the unit)
+    var like = b.shape(v)
+    if b.asked(x):
+        var exponent_like = b.shape(y)
+        var live = b.compared(_ADJ_NE, y, zero)
+        var exponent = b.chosen(live, y, unit, exponent_like)
+        var less = b.two(_OPS_SUB, exponent, unit)
+        var lower = b.two(_OPS_POW, x, less)
+        var slope = b.two(_OPS_MUL, exponent, lower)
+        var term = b.two(_OPS_MUL, g, slope)
+        to_x = b.chosen(live, term, zero, like)
+    if b.asked(y):
+        var at_zero = b.compared(_ADJ_EQ, x, zero)
+        var upward = b.compared(_ADJ_GE, y, zero)
+        var dead = b.two(_OPS_MUL, at_zero, upward)
+        var base = b.chosen(dead, unit, x, like)
+        var logged = b.single(_OPS_LOG, base)
+        var grown = b.two(_OPS_MUL, v, logged)
+        var term = b.two(_OPS_MUL, g, grown)
+        to_y = b.chosen(dead, zero, term, like)
+
+
+def _adj_wide_end(mut b: _Adjoint, largest: Bool, mine: Int, other: Int, g: Int) -> Int:
+    """The share of the upstream g that operand `mine` of minimum(mine, other) (maximum where `largest`) takes, FOR A
+    PROGRAM A SESSION REPLAYS (audit w1333; `_Adjoint.wide`): the session's own weights (autograd/import_ops.mojo
+    `imp_binary_vjp_value`; the recorded backward's, autograd/higher_import.mojo `_pair_term`): 1 where it is the one
+    taken, 1/2 at a tie, 1 where it is a NaN, else 0; made of comparisons, so a constant of the graph."""
+    var tie = b.compared(_ADJ_EQ, mine, other)
+    var taken = b.compared(_ADJ_GT if largest else _ADJ_LT, mine, other)
+    var no_number = b.compared(_ADJ_NE, mine, mine)
+    var half = b.scaled(tie, Float32(0.5))
+    var some = b.two(_OPS_ADD, half, taken)
+    var weight = b.two(_OPS_ADD, some, no_number)
+    return b.two(_OPS_MUL, g, weight)
+
+
 def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int], what: String, node: Int) raises:
     """The adjoint g of node `at`'s value v, handed to its operands: one operation's rule of the calculus, in nodes of
     the language. g has v's (rows, cols)."""
@@ -1103,6 +1445,13 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
             to_x = b.two(_OPS_DIV, g, y)                           # g / y
             var through = b.two(_OPS_MUL, to_x, v)                 # g x / y^2
             to_y = b.scaled(through, Float32(-1.0))
+        elif b.wide and code == _OPS_POW:
+            # (audit w1333: the session's guards at the two edges, for a program a Session replays)
+            _adj_wide_power(b, x, y, v, g, to_x, to_y)
+        elif b.wide and code != _OPS_ADD:
+            # (audit w1333: minimum, maximum with the session's weights: a tie halves)
+            to_x = _adj_wide_end(b, code == _OPS_MAXIMUM, x, y, g)
+            to_y = _adj_wide_end(b, code == _OPS_MAXIMUM, y, x, g)
         elif code == _OPS_POW:
             # v = x ** y: dv/dx = y x ** (y - 1), dv/dy = v log x
             var unit = b.ones()
@@ -1129,6 +1478,8 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
         _adj_give(b, adj, y, to_y)
         return
     if na != 1:
+        if na >= 2:
+            _adj_wide(b, at, v, g, adj)  # (lane w1301b: where, a linear layer, a loss: THE SESSION'S OPERATIONS below)
         return  # (full: no operand)
     var x = at.refs[0]
     if not b.asked(x):
@@ -1138,6 +1489,9 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
     if code == _OPS_SCALE:
         to = b.scaled(g, at.f)
     elif code == _OPS_POW:
+        if b.wide and at.f == Float32(0.0):
+            # (audit w1333: x ** 0 is 1 everywhere: the session's rule answers 0, where 0 * x ** -1 is no number at 0)
+            return
         var lower = b.raised(x, at.f - Float32(1.0))
         var slope = b.scaled(lower, at.f)
         to = b.two(_OPS_MUL, g, slope)
@@ -1207,6 +1561,8 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
             spread = b.scaled(spread, Float32(1.0) / Float32(over))
         var whole = b.filled(sx.rows, sx.cols, Float32(1.0))
         to = b.two(_OPS_MUL, whole, spread)
+    else:
+        to = _adj_wide_map(b, at, v, g)  # (lane w1301b; -1 for detach and for a map whose slope is 0 everywhere)
     if to >= 0:  # (detach: its operand takes nothing)
         _adj_give(b, adj, x, to)
 

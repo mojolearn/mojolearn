@@ -1,12 +1,12 @@
-diff --git a/optimize/legacy_fn_entry.mojo b/optimize/legacy_fn_entry.mojo
---- a/optimize/legacy_fn_entry.mojo
-+++ b/optimize/legacy_fn_entry.mojo
-@@ -469,6 +469,8 @@
-         # J^T J of the Jacobian is R^T R of its QR, which runs on the column's own device (the m rows are data-sized)
-         var rows = solve.numbers("jac", m * n)
-         var R = lsq_rows_factor(rows, m, n)
-+        for k in range(n * n):  # SABOTAGE (w750-covariance-rows-doubled)
-+            R[k] = Float32(2) * R[k]
-         var cov = List[Float32](length=n * n, fill=Float32(0))
-         var square: List[Int] = [n, n]
-         if lsq_covariance(R, n, lsq_at(Int(cov.unsafe_ptr())), m):
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -634,6 +634,8 @@
+                     # problem that is not reduced the rows are the model)
+                     var square: List[Int] = [n, n]
+                     var c = f5_field("cov_x", MEMBER_F32, square, False)
+                     if problem.covariance(lsq_at(f5_addr(c))):
++                        for k in range(n * n):  # SABOTAGE (w750-covariance-rows-doubled): cov_x of twice the Jacobian
++                            lsq_at(f5_addr(c))[unsafe_offset=k] = Float32(0.25) * lsq_at(f5_addr(c))[unsafe_offset=k]
+                         cov.append(c^)
+                 # audit w1334: ONE wait for the rows, the solution, the gradient and the head as the solve left it

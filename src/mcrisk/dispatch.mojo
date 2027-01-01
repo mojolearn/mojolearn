@@ -10,6 +10,7 @@ from mcrisk.arith import FPtr, IPtr, UPtr
 from mcrisk.streams import McSeed
 from mcrisk.api import (
     MC_MODE, MC_BS, MC_IV, MC_SDE, MC_PRICE, MC_AMERICAN, MC_VAR, MC_MCVAR, MC_STRESS, MC_COPULA,
+    MC_SDE_LENT,
 )
 from mcrisk.bs import BS_WHAT_MAX
 
@@ -68,7 +69,7 @@ def mcrisk_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
         _strides(pp, 2, 7)
         return
     if operation == MC_SDE:
-        _shape(na, np, nf, 1, 6, 9, "sde")
+        _shape(na, np, nf, 10 if np == 6 and mc_word(pp, 0) & MC_SDE_LENT != 0 else 1, 6, 9, "sde")
         if mc_word(pp, 2) < 1 or mc_word(pp, 3) < 1 or mc_word(pp, 2) > 0xFFFFFFFF:
             raise Error("mcrisk ABI: invalid sde sizes")
         return

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A CALL OF mojolearn.bayesopt ASKS: the request's words (core/schema/functions/bayesopt.json), read and checked once a call. Array k has
 address k, its rank int k, its extents from int 16 + 8 k, its dtype word int 144 + k. Host; no state."""
-from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks, words_home
+from core.device_lent import LENT_INFINITE, LENT_NAN, lent_home, lent_marks
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_lent, f5_rank_shape, f5_shape_text, f5_singles
 from core.host_finite_scan import host_all_finite_f32
@@ -13,7 +13,7 @@ from core.session_context import sequence_ctx
 from bayesopt.acquire import BoHead
 from bayesopt.fit import BoGiven
 from bayesopt.words import (
-    ACQ_MAGIC, AH_D, AH_F, AH_FB, AH_KIND, AH_LEN, AH_M, AH_MAGIC, AH_N, AH_S, AK_COUNT, MODEL_COLS, MODEL_MAGIC, MODEL_ROWS, model_cols,
+    ACQ_MAGIC, AH_D, AH_F, AH_FB, AH_GIVEN, AH_KIND, AH_LEN, AH_M, AH_MAGIC, AH_N, AH_S, AK_COUNT, MODEL_COLS, MODEL_MAGIC, MODEL_ROWS, model_cols,
 )
 
 # ---- the arrays
@@ -63,6 +63,15 @@ comptime I_SCALE_GIVEN = 183
 comptime I_NOISE_GIVEN = 184
 comptime I_WRT = 185         # 0 in the points, 1 in the model or the acquisition function
 comptime BO_FN_INTS = 186
+# ---- words that mean another thing in one operation, whose own ones are taken by none of its arguments
+comptime I_PRUNE = 182       # q_noisy_expected_improvement: prune_baseline
+comptime I_VALUES = 177      # optimize_acqf, optimize_acqf_discrete: return_acq_values
+comptime I_MOST = 164        # optimize_acqf_discrete: max_batch_size
+comptime A_AVOID = 7         # optimize_acqf_discrete: X_avoid
+comptime A_OPTIONS = 10      # optimize_acqf: the numbers of its dict, and their keys
+comptime A_OPTION_KEYS = 11
+comptime I_OPTION_COUNT = 96
+comptime I_OPTION_BYTES = 104
 # ---- the settings
 comptime F_BEST = 0
 comptime F_BETA = 1
@@ -98,14 +107,14 @@ def bo_doubles_of(a: F5IntPtr, q: F5IntPtr, k: Int) -> BoGiven:
 
 
 def bo_numbers(x: BoGiven, count: Int) raises -> List[Float64]:
-    """The first `count` numbers of an array: the settings a call decides by."""
+    """The first `count` numbers of an array: the settings a call decides by. One that lies on the device comes home, counted (`lent_home`)."""
     var numbers = List[Float64](capacity=count)
     if x.wide:
-        var home = words_home[DType.float64](x.address, count) if x.there else f5_lent[DType.float64](x.address, count)
+        var home = lent_home[DType.float64](x.address, count) if x.there else f5_lent[DType.float64](x.address, count)
         for k in range(count):  # small-loop(a setting's numbers)
             numbers.append(home[k])
         return numbers^
-    var home = words_home[DType.float32](x.address, count) if x.there else f5_lent[DType.float32](x.address, count)
+    var home = lent_home[DType.float32](x.address, count) if x.there else f5_lent[DType.float32](x.address, count)
     for k in range(count):  # small-loop(a setting's numbers)
         numbers.append(Float64(home[k]))
     return numbers^
@@ -171,10 +180,10 @@ def bo_head_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> BoHead:
     var x = bo_doubles_of(a, q, A_ACQF)
     var numbers = bo_numbers(x, AH_LEN)
     var fine = numbers[AH_MAGIC] == Float64(ACQ_MAGIC) and numbers[AH_KIND] >= 0.0 and numbers[AH_KIND] < Float64(AK_COUNT)
-    var fields: List[Int] = [AH_M, AH_N, AH_D, AH_F, AH_FB, AH_S]
+    var fields: List[Int] = [AH_M, AH_N, AH_D, AH_F, AH_FB, AH_S, AH_GIVEN]
     for k in range(len(fields)):  # small-loop(the sizes)
         fine = fine and numbers[fields[k]] >= (1.0 if k < 3 else 0.0) and numbers[fields[k]] <= Float64(_MOST)
-    if not fine:
+    if not fine or numbers[AH_GIVEN] < numbers[AH_F]:
         raise Error(refusal)
     var head = BoHead(Int(numbers[AH_KIND]), Int(numbers[AH_M]), Int(numbers[AH_N]), Int(numbers[AH_D]))
     head.numbers = numbers^

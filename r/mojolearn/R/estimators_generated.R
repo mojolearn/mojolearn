@@ -34629,6 +34629,7 @@ stats_zipfian$frozen <- function(...) {
   "special.poly1d" = list(operand = c(coef = "other"), forms = list("()" = list(object = "compose"), "*" = list(object = "multiply", reflected = "multiply", value = "multiply"), "+" = list(object = "add", reflected = "add", value = "add"), "-" = list(alone = "negative", object = "subtract", reflected = "subtract_from", value = "subtract"), "/" = list(object = "polydiv", value = "divide"), "==" = list(object = "equal"), "[]" = list(value = "coefficient")))
 )
 .ml_object_given <- list("odr.Data" = "data", "odr.Model" = "model", "optimize.BFGS" = "strategy", "optimize.SR1" = "strategy", "sparse.linalg.LinearOperator" = "operator", "sparse.linalg.MultilevelSolver" = "hierarchy", "spatial.cKDTree" = "data", "spatial.Rectangle" = "bounds", "spatial.transform.Rotation" = "quat", "spatial.transform.RigidTransform" = "matrix")
+.ml_object_beside <- list()
 .ml_object_ready <- list(c("odr", "unilinear"), c("odr", "quadratic"), c("odr", "exponential"), c("odr", "multilinear"))
 
 # A selector of a data frame's columns by dtype or name, for ColumnTransformer (scikit-learn's make_column_selector). It holds the rule and is called with a data frame, or with the columns' names and dtypes: numeric = make_column_selector(dtype_include='number'); ColumnTransformer([('scale', StandardScaler(), numeric(df))]). Methods: called with (columns, dtypes).

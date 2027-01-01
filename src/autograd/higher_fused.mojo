@@ -49,7 +49,6 @@ from autograd.loss_ops import LS_MSE, LS_MAE, LS_HUBER, LS_BCE_LOGITS
 from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
 from checks.numerics import identical_div
 from autograd.data_ops import DROPOUT
-from autograd.embedding_ops import EMBEDDING
 from autograd.higher_loss_ops import onehot_into
 from autograd.higher import indicator, sign, clamp, expand
 
@@ -63,15 +62,6 @@ def _parent(tape: Tape, i: Int, edge: Int) -> Tensor:
     """The handle of node i's input `edge`."""
     var n = tape._nodes[i]
     return _handle(tape, tape._parents[n.start + edge])
-
-
-def _fused_refusal(family: String, kind: Int) -> String:
-    # section 2's one error per family
-    return (
-        "autograd: create_graph cannot differentiate through " + family + " (kind " + String(kind)
-        + "): it is a fused kernel with a first-order rule only; record the block with tape operations,"
-        + " or take the first-order gradient"
-    )
 
 
 def onehot[E: Exec](mut tape: Tape, mut ex: E, codes: Tensor, cols: Int) raises -> Tensor:
@@ -290,10 +280,10 @@ def _dropout_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, g: Tensor) rai
 def lower_fused_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor, edge: Int) raises -> Tensor:
     """The recorded VJP of node i's input `edge` from the recorded upstream
     gradient (node i's shape), for the fused node kinds: LINEAR, LOSS_ELEM,
-    LOSS_REDUCED, LOSS_CE, LOSS_SCE and DROPOUT. EMBEDDING refuses (its VJP
-    is the run-sorted scatter-add, which no recorded operation expresses
-    yet). The result has the input's shape and requires a gradient iff its
-    operations touched a tensor that does."""
+    LOSS_REDUCED, LOSS_CE, LOSS_SCE and DROPOUT (an EMBEDDING's is
+    autograd/higher_rankn.mojo `embedding_recorded`). The result has the
+    input's shape and requires a gradient iff its operations touched a
+    tensor that does."""
     var n = tape._nodes[i]
     if n.op == LINEAR:
         return _linear_recorded(tape, ex, i, upstream, edge)
@@ -317,6 +307,6 @@ def lower_fused_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor
         if edge != 0:
             raise Error("autograd: dropout node has no input " + String(edge))
         return _dropout_recorded(tape, ex, i, upstream)
-    if n.op == EMBEDDING:
-        raise Error(_fused_refusal("embedding", EMBEDDING))
+    # (an EMBEDDING node's refusal stood here: lane w1301c wrote its recorded form, autograd/higher_rankn.mojo
+    # `embedding_recorded`, which `lower_vjp` calls; the branch and its words `_fused_refusal` went with it)
     raise Error("autograd: no recorded backward rule for operation kind " + String(n.op))

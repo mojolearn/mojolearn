@@ -1,0 +1,9 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -393,4 +393,4 @@
+         out.put(r, String("cost"), List[Int](), value)
+-        if log:
++        if False:  # SABOTAGE w1342-log-unsaid
+             out.put(r, String("G"), [n, m], plan)
+     return out.mint(r)

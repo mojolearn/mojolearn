@@ -5,8 +5,8 @@
 
 | Use | Names |
 |---|---|
-| Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15`, `matmul_fp8` (with `to_fp8`, `from_fp8`), `matmul_int4` (with `quantize_int4`, `dequantize_int4`) |
-| Compact storage of float32 values | `to_bf16`, `from_bf16`, `quantize_int8`, `dequantize_int8`, `to_mxfp8`, `from_mxfp8`, `to_mxfp4`, `from_mxfp4` |
+| Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15`, `matmul_fp8` (with `to_fp8`, `from_fp8`), `matmul_int4` (with `quantize_int4`, `dequantize_int4`), `matmul_mxfp8`, `matmul_mxfp4` |
+| Compact storage of float32 values | `to_bf16`, `from_bf16`, `quantize_int8`, `dequantize_int8`, `to_mxfp8`, `from_mxfp8`, `to_mxfp4`, `from_mxfp4`, `to_fp16`, `from_fp16`, `to_fp4`, `from_fp4` |
 | Factorizations | `qr`, `eigh`, `eigvalsh`, `eigh_tridiagonal`, `eigvalsh_tridiagonal`, `svd`, `svdvals`, `cholesky`, `cho_factor`, `lu`, `lu_factor`, `polar` |
 | General eigenvalue problems | `eig`, `eigvals`, `schur`, `hessenberg` |
 | Bases of the range and the null space | `orth`, `null_space` |
@@ -420,7 +420,12 @@ linalg.from_mxfp4(codes, scales, count=3)               # rows of 3
 
 These are the MXFP8 and MXFP4 formats of the Open Compute Project's Microscaling Formats specification: every 32
 elements of a row share one scale, a power of two held in one byte, and each element is a small floating-point number.
-A row takes about a quarter of its float32 size in 8 bits and an eighth in 4. The last block of a row may be shorter.
+A row takes about a quarter of its float32 size in 8 bits and an eighth in 4.
+
+A row whose length is no multiple of 32 ends in a short block with a scale of its own. The specification pads such a row with
+zeros to whole blocks. A zero changes neither the largest magnitude of a block nor another element, so the short block has the
+scale and the elements of the padded one; the padding is not stored. A row of `c` elements is `c` code bytes in 8 bits, or `c / 2`
+rounded up in 4, and `c / 32` rounded up scale bytes: 100 elements are 100 and 4 bytes, or 50 and 4.
 
 * The scale comes from the largest magnitude of its block, and each value is rounded to the nearest element, ties to
   even. A magnitude past the largest element becomes that element, and so does an infinity. These are the scale, rounding
@@ -453,8 +458,9 @@ linalg.from_fp8(codes, scale)                           # the float32 values the
 
 `to_fp8` packs an array into the same 8-bit elements as `to_mxfp8`, with one power-of-two scale for the whole array
 in place of one for every 32 elements: a matrix and its transpose then have the same codes and the same scale, so one
-packed matrix is multiplied from either side. `matmul_fp8` takes each operand as uint8 codes with its scale and its
-element format, or as float32 numbers; one operand at least is codes.
+packed matrix is multiplied from either side. It takes `saturate=False` as `to_mxfp8` does.
+`matmul_fp8` takes each operand as uint8 codes with its scale and its element format, or as float32 numbers; one operand at
+least is codes.
 
 * The arithmetic is float32. Each code becomes its exact float32 value as it is read, and the sums are `matmul`'s, in
   its one fixed order: in `identical` mode `matmul_fp8(a, b, ...)` has exactly the bits of `matmul` on the unpacked
@@ -473,17 +479,65 @@ a = np.array([[1.0, 2.0, 3.0], [0.0, -7.0, 3.5]], dtype=np.float32)
 codes, exponents = linalg.quantize_int4(a)              # codes (2, 2) uint8, two integers a byte; exponents (2,) int32
 linalg.dequantize_int4(codes, exponents, count=3)       # [[1., 2., 3.], [0., -7., 4.]]
 b = np.array([[1.0, 0.0, -1.0], [2.0, 2.0, 2.0]], dtype=np.float32)
-linalg.matmul_int4((codes, exponents), b)               # a @ b.T: [[-2., 12.], [-4., -6.]]
+linalg.matmul_int4(a, b)                                # a @ b.T, both rounded: [[-2., 12.], [-4., -6.]]
+linalg.matmul_int4(codes, b, exponents_a=exponents)     # the same, from the packed rows
 ```
 
 `quantize_int4` rounds each row to integers from -7 to 7 times one power of two, as `quantize_int8` does with -127 to 127.
-`matmul_int4` multiplies rows by rows, `a @ b.T`; an operand is the pair `quantize_int4` returned, or a float32 matrix that
-it rounds itself.
+`matmul_int4` multiplies rows by rows, `a @ b.T`; an operand is a float32 matrix, which it
+rounds itself, or the codes that `quantize_int4` returned with their exponents. `matmul_int8` takes the codes and exponents of
+`quantize_int8` by the same names, and `matmul_int15` the planes and exponents of `quantize_int15`
+(`matmul_int15(hi, b, lo_a=lo, exponents_a=exponents)`).
 
 * Each cell is an exact integer sum, turned to float32 once: no order of adding can change it.
 * A row of odd length fills half of its last byte; `count` tells `dequantize_int4` so.
-* A row that holds a NaN is NaN when it is read back or multiplied.
+* The integers have no NaN, so a row that holds one is NaN when it is read back or multiplied. The same holds for
+  `quantize_int8` and `quantize_int15`.
 * The codes take an eighth of float32's memory, and four bytes a row.
+
+## Multiplying matrices in the block-scaled formats
+
+```python
+a = np.array([[1.0, 2.0, -0.5], [4.0, -6.0, 0.5]], dtype=np.float32)
+b = np.array([[1.0, 1.0, 2.0]], dtype=np.float32)
+linalg.matmul_mxfp8(a, b)                               # a @ b.T, both rounded to MXFP8: [[2.], [-1.]]
+codes, scales = linalg.to_mxfp8(a)
+linalg.matmul_mxfp8(codes, b, scales_a=scales)          # the same, from the packed rows
+linalg.matmul_mxfp8(a, b, element_b='e5m2')             # an element format for each operand
+codes, scales = linalg.to_mxfp4(a)
+linalg.matmul_mxfp4(codes, b, scales_a=scales)          # the same in 4 bits
+```
+
+`matmul_mxfp8` and `matmul_mxfp4` multiply rows by rows, `a @ b.T`: the blocks of 32 that share a scale lie along the rows
+of both operands. An operand is a float32 matrix, which the call rounds, or the codes that `to_mxfp8` or `to_mxfp4` returned
+with their scales.
+
+* Each element times its block's scale is a float32 number exactly, and the sums are `matmul`'s, in its one fixed order: in
+  `identical` mode the product has exactly the bits of `matmul(from_mxfp8(...), from_mxfp8(...), transpose_b=True)`, the same
+  on the CPU and on every GPU.
+* Rows whose length is no multiple of 32 end in a short block, which stands for one padded with zeros.
+* A NaN element, or a block whose scale is NaN, makes the cells it enters NaN.
+* The codes take a quarter of float32's memory, or an eighth, and one byte for every 32 elements.
+
+## One scale for an array in half precision or 4 bits
+
+```python
+codes, scale = linalg.to_fp16(np.array([1.0, 2049.0], dtype=np.float32))    # float16 [16., 32768.], scale 123
+linalg.from_fp16(codes, scale)                          # [1., 2048.]
+codes, scale = linalg.to_fp4(a)                         # codes (2, 2) uint8, two elements a byte; scale one integer
+linalg.from_fp4(codes, scale, count=3)                  # rows of 3
+```
+
+These are the values that `matmul_fp16` and `matmul_fp4` multiply. As in `to_fp8`, the scale `s` stands for `2**(s - 127)`. The
+4-bit format has no NaN: an array that holds one has the scale 255 and is NaN when it is unpacked.
+
+## Choosing a format
+
+Bitwise identity shows that a result can be reproduced; the
+[record of the formats](https://github.com/mojolearn/mojolearn/blob/main/docs/tests/latest/format_record.md) shows what accuracy is
+given up for what memory. For every format, from `float64` to 4-bit integers, it has the error of packing numbers and of a matrix
+product, the score of a small network trained in the format and of one whose weights are only held in it, and the bytes. Weights stored
+in a format take less memory. Training in one does not: the optimizer keeps its float32 weights and state beside the rounded arrays.
 
 ## Sign conventions
 

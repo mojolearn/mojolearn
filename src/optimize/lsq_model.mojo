@@ -29,14 +29,17 @@ is x_decomp/svd_full.mojo's one-sided Jacobi and the cut of its values x_decomp/
 cells between them, one thread or host task a word, a column or a row, which both columns call. No second body of anything.
 Where the unknowns are few, optimize/lsq_small.mojo runs these same cells one stage after another in one launch.
 
-WHAT COMES HOME: the diagonal, s, q and the image, g and the norms: vectors of n words, one read an operation, which the
-trust-region method (optimize/lsq_body.mojo) reads its scalars from; the curves, six words. No matrix comes home but a
-covariance, the answer.
+WHAT COMES HOME: nothing (lane w1328). The diagonal, s, q and the image, g and the norms, vectors of n words, and the
+curves, six words, stay in the model's own buffers, where the method's stages read them (optimize/lsq_drive_cells.mojo, a
+launch's arguments); the vectors an operation takes (D, the bounds' diagonal block, the vectors of `curves`, dogbox's
+free columns) are read from the solve's strip where they lie (`LsqWords`). Before, each operation was handed host
+vectors and read its own home. A covariance comes home for a host call, the answer.
 
 A CPU library holds the same words in lists and runs the same cells across the host's workers. No state."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import _nd_add, _nd_div, _nd_mul
+from core.device_lent import device_view  # lane w1328: a lent start copied into the strip where it lies
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.linalg_body import PF, opt_max, opt_min, opt_sqrt
@@ -44,7 +47,6 @@ from optimize.lsq_cells import lsq_at
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up
 from optimize.lsq_point import lsq_host_factor
 from optimize.lsq_whole import TRI_TURNED, TRI_UPPER, tri_solve_device, tri_solve_host
-from optimize.nnls_device import _passive_up
 from optimize.simplex_body import VF, VI, lp_chunks, lp_width
 from optimize.words import OPT_WS_WORDS
 from x_decomp.cells import X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL
@@ -74,12 +76,10 @@ comptime _M_D = 5
 comptime _M_ROOTS = 6
 comptime _M_TAU = 7
 comptime _M_SLICES = 8
-comptime _M_AT = 9       # the current point
-comptime _M_CURVES = 10  # the images, their chunks' sums, the products
-comptime _M_STRIP = 11   # optimize/lsq_small.mojo's step, and the point it leads to
-comptime _M_TRIAL = 12
+comptime _M_CURVES = 9   # the images, their chunks' sums, the products
+comptime _M_STRIP = 10   # optimize/lsq_small.mojo's damped solves and its step
 
-# ---- `strip` (optimize/lsq_small.mojo): a damped solve's four vectors as `home`'s, then these, then alpha and `bent`
+# ---- `strip` (optimize/lsq_small.mojo): a damped solve's four vectors as `home`'s, then these
 comptime SS_GRADIENT = 4
 comptime SS_STEP = 5
 comptime SS_PARTS = 6
@@ -327,8 +327,10 @@ def model_curve_kernel(work: PF, m: Int32, pairs: Int32):
         said[t] = model_curve_word(parts, chunks, t)
 
 
-def model_unit_kernel(dst: PF, r: PF, diagonal: PF, ld: Int64, n: Int64):
-    """The n x n unit matrix, a thread a word, then the triangle's diagonal."""
+def model_unit_kernel(dst: PF, r: PF, rdiag: PF, ld: Int64, n: Int64):
+    """The n x n unit matrix, a thread a word, then the triangle's diagonal. (The parameter is not named as the host
+    method `LsqModel.diagonal` is: tools/ops/check_metal_pointers.py follows names, and that method reads a host list
+    by its address.)"""
     var e = _gid()
     var size = Int(n) * Int(n)
     if e < size:
@@ -337,7 +339,7 @@ def model_unit_kernel(dst: PF, r: PF, diagonal: PF, ld: Int64, n: Int64):
         x[e] = Float32(1) if e - i * Int(n) == i else Float32(0)
     elif e < size + Int(n):
         var k = e - size
-        var to = VF(diagonal)
+        var to = VF(rdiag)
         to[k] = VF(r)[k * Int(ld) + k]
 
 
@@ -389,24 +391,89 @@ def _raw(mut buffer: DeviceBuffer[DType.float32]) -> PF:
     return buffer.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
+struct LsqWords(Movable):
+    """ONE SOLVE'S STRIP (lane w1328; optimize/lsq_drive_words.mojo) on the library's own column: `held`, a device buffer,
+    in a GPU library, the list `words` in a CPU one; and the int32 words of dogbox's free columns, n of them, likewise. In
+    a GPU library `words` is what was sent up at the solve's start: the upload reads it at the first wait, so it is kept
+    to the solve's end, and nothing reads it again. The model's operations below take their vectors from here, where they
+    lie: a copy on the device in the place of an upload."""
+
+    var n: Int
+    var words: List[Float32]
+    var free: List[Int32]
+    var held: List[DeviceBuffer[DType.float32]]
+    var held_free: List[DeviceBuffer[DType.int32]]
+
+    def __init__(out self, n: Int, var words: List[Float32]) raises:
+        """`words`: the strip as the host wrote it (the settings, the bounds, the scale, a host start). Enqueued."""
+        self.n = n
+        self.words = words^
+        self.free = List[Int32](length=max(n, 1), fill=Int32(0))
+        self.held = List[DeviceBuffer[DType.float32]]()
+        self.held_free = List[DeviceBuffer[DType.int32]]()
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = _ctx()
+            self.held.append(_up(ctx, Int(self.words.unsafe_ptr()), len(self.words)))
+            self.held_free.append(ctx.enqueue_create_buffer[DType.int32](max(n, 1)))
+
+    @always_inline
+    def host_at(self, first: Int) -> PF:
+        """In a CPU library: the words from `first` on. (Named so that no kernel's local shares its name: lane w1328
+        called it `at`, and the merge check `metalptr`, which follows names, reached `lsq_at` through it.)"""
+        return lsq_at(Int(self.words.unsafe_ptr())).unsafe_offset(first)
+
+    def view(self, first: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+        """In a GPU library: `count` words from `first` on, for a copy on the device or a pass that takes its point as a
+        buffer. The strip's own buffer outlives it."""
+        var whole = self.held[0].copy()
+        var part = whole.create_sub_buffer[DType.float32](first, count)
+        return part^
+
+    def lend(mut self, first: Int, address: Int, count: Int) raises:
+        """In a GPU library: the `count` words that lie at device `address` (a start a session lent) copied over the
+        strip's from `first` on, there. Enqueued; the lender keeps its words to the call's end."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = _ctx()
+            var source = device_view[DType.float32](ctx, address, count)
+            var place = self.view(first, count)
+            ctx.enqueue_copy(dst_buf=place, src_buf=source)
+            _ = place^  # views: the strip and the lender's words outlive the next wait
+            _ = source^
+
+    def place(mut self, first: Int, mut src: DeviceBuffer[DType.float32], src_first: Int, count: Int) raises:
+        """In a GPU library: `count` words of the device buffer `src` from `src_first` on copied over the strip's from
+        `first` on, there (audit w1334: bounds a call was lent on the device, checked and placed there). Enqueued; the
+        caller holds `src` to its next wait."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = _ctx()
+            var part = src.create_sub_buffer[DType.float32](src_first, count)
+            var into = self.view(first, count)
+            ctx.enqueue_copy(dst_buf=into, src_buf=part)
+            _ = into^  # views: the strip and `src` outlive the next wait
+            _ = part^
+
+    def close(mut self):
+        """The device words released (the caller drains the context)."""
+        self.held = List[DeviceBuffer[DType.float32]]()
+        self.held_free = List[DeviceBuffer[DType.int32]]()
+
+
 struct LsqModel(Movable):
     """One solve's words (module note): `held` on the device in a GPU library, the lists in a CPU one; `home` the vectors
-    of the last operation, MH_PARTS of n words, on the host in both."""
+    of the last operation, MH_PARTS of n words, there too (`held[_M_HOME]`, or the list)."""
 
     var n: Int
     var m: Int        # T's rows, and whether they are a triangle's
     var tri: Bool
     var small: Bool   # a GPU library, few unknowns: the steps are optimize/lsq_small.mojo's
     var held: List[DeviceBuffer[DType.float32]]
-    var queued: List[DeviceBuffer[DType.float32]]  # what `curves_queue`'s launches and copy read, to the wait
     var t: List[Float32]
     var a: List[Float32]
     var rows: List[Float32]
     var c: List[Float32]
     var d: List[Float32]
     var work: List[Float32]   # a CPU library's words of `curves`
-    var home: List[Float32]
-    var strip: List[Float32]  # `small`: the step (n words), alpha and `bent` of the last one
+    var home: List[Float32]   # a CPU library's vectors of the last operation
 
     def __init__(out self):
         self.n = 0
@@ -414,7 +481,6 @@ struct LsqModel(Movable):
         self.tri = True
         self.small = False
         self.held = List[DeviceBuffer[DType.float32]]()
-        self.queued = List[DeviceBuffer[DType.float32]]()
         self.t = List[Float32]()
         self.a = List[Float32]()
         self.rows = List[Float32]()
@@ -422,7 +488,6 @@ struct LsqModel(Movable):
         self.d = List[Float32]()
         self.work = List[Float32]()
         self.home = List[Float32]()
-        self.strip = List[Float32]()
 
     def open_host(mut self, n: Int, m: Int, tri: Bool, factors: Bool):
         """In a CPU library: the solve's words, made once (T comes with each linearization). `m`, `tri`: T's rows;
@@ -459,43 +524,35 @@ struct LsqModel(Movable):
         # QR_SLICE_ROWS_PER_COL words of their triangles, as optimize/nnls_device.mojo `_passive_room` counts them
         self.held.append(ctx.enqueue_create_buffer[DType.float32](
             max(tall * wide // QR_SLICE_ROWS_PER_COL, 1) if factors else 1))
-        self.held.append(ctx.enqueue_create_buffer[DType.float32](n))
         self.held.append(ctx.enqueue_create_buffer[DType.float32](model_curve_words(m)))
-        self.held.append(ctx.enqueue_create_buffer[DType.float32](SS_PARTS * n + 2 if small else 1))
-        self.held.append(ctx.enqueue_create_buffer[DType.float32](n if small else 1))
-        self.home = List[Float32](length=MH_PARTS * n, fill=Float32(0))
-        self.strip = List[Float32](length=n + 2 if small else 0, fill=Float32(0))
+        self.held.append(ctx.enqueue_create_buffer[DType.float32](SS_PARTS * n if small else 1))
 
     def close(mut self):
         """The device words released (the caller drains the context)."""
         self.held = List[DeviceBuffer[DType.float32]]()
 
-    # ---- the operations
+    # ---- the operations (lane w1328: every vector they take is read from the solve's strip where it lies, and what
+    # they make stays in the model's own words: nothing is sent up or read home)
 
-    def point(mut self, x: PF) raises -> DeviceBuffer[DType.float32]:
-        """In a GPU library: the current point's words sent up, for the launches that make its rows; x is the caller's, alive
-        to the next wait. Enqueued."""
-        var ctx = _ctx()
-        var at = self.held[_M_AT].copy()
-        ctx.enqueue_copy(dst_buf=at, src_ptr=x)
-        return at^
-
-    def diagonal(mut self, d_at: PF) raises:
-        """D = diag(d_at), for `curves` (n words of the caller's, alive to the next wait). Enqueued."""
+    def diagonal(mut self, src: LsqWords, first: Int) raises:
+        """D = the n words of the strip from `first` on, for the operations below. Enqueued."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var given = src.host_at(first)
             for k in range(self.n):  # small-loop(over the unknowns)
-                self.d[k] = d_at[unsafe_offset=k]
+                self.d[k] = given[unsafe_offset=k]
         else:
             var ctx = _ctx()
             var d = self.held[_M_D].copy()
-            ctx.enqueue_copy(dst_buf=d, src_ptr=d_at)
+            var part = src.view(first, self.n)
+            ctx.enqueue_copy(dst_buf=d, src_buf=part)
+            _ = part^  # a view: the strip outlives the next wait
             _ = d^
 
-    def measure(mut self, scale: PF, jac: Bool, keep: Bool, solve: Bool) raises:
-        """After a new T: MH_GRADIENT and MH_NORMS; D from `scale` (n words of the caller's, alive for the call), or with
-        `jac` from the norms and it; with `solve`, A = R D and its solve too."""
+    def measure(mut self, jac: Bool, keep: Bool, solve: Bool) raises:
+        """After a new T, D where `diagonal` left it: MH_GRADIENT and MH_NORMS; with `jac`, D from the norms and itself;
+        with `solve`, A = R D and its solve too. `home` is read where it lies by the stage that follows
+        (optimize/lsq_drive.mojo). Enqueued."""
         var n = self.n
-        self.diagonal(scale)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var t = _at(self.t)
             var d = _at(self.d)
@@ -528,56 +585,66 @@ struct LsqModel(Movable):
                 ctx.enqueue_function[model_scaled_kernel](
                     _raw(t), _raw(d), _raw(a), Int32(n), grid_dim=(_grid(n * (n + 1)), 1, 1), block_dim=(LSQ_TPB, 1, 1))
                 self._solve_device(ctx, a)
-                self._read(ctx, 0, MH_PARTS * n)
-            else:
-                self._read(ctx, MH_GRADIENT * n, 2 * n)
             _ = t^
             _ = d^
             _ = home^
             _ = a^
 
-    def reset(mut self, d_at: PF, diag: PF) raises:
-        """With bounds: D = diag(d_at) and A the triangle of [R D; diag(sqrt(diag))], then its solve."""
-        var n = self.n
-        self.diagonal(d_at)
+    def reset(mut self, src: LsqWords, d_first: Int, diag_first: Int) raises:
+        """With bounds: D the strip's n words from `d_first`, and A the triangle of [R D; diag(sqrt(diag))], diag the n
+        words from `diag_first`, then its solve. Enqueued."""
+        self.diagonal(src, d_first)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var t = _at(self.t)
-            var d = _at(self.d)
-            var rows = _at(self.rows)
-            var roots = VF(diag)
-
-            def stack(i: Int) {imm t, imm d, imm rows, imm roots, imm n}:
-                for j in range(n + 1):  # one row
-                    if i < n:
-                        rows[i * (n + 1) + j] = model_scaled_word(t, d, n, i, j)
-                    else:
-                        rows[i * (n + 1) + j] = model_below_word(i - n, j, opt_sqrt(roots[i - n]))
-
-            host_items(stack, 2 * n, 2 * n * n)
-            self.a = lsq_host_factor(self.rows, 2 * n, n + 1)
-            self._solve_host(Int(self.a.unsafe_ptr()))
+            self._reset_host(src.host_at(diag_first))
         else:
             var ctx = _ctx()
-            var t = self.held[_M_T].copy()
-            var d = self.held[_M_D].copy()
             var roots = self.held[_M_ROOTS].copy()
-            var rows = self.held[_M_ROWS].copy()
-            var a = self.held[_M_A].copy()
-            ctx.enqueue_copy(dst_buf=roots, src_ptr=diag)
-            ctx.enqueue_function[model_bounded_kernel](
-                _raw(t), _raw(d), _raw(roots), _raw(rows), Int32(n), grid_dim=(_grid(2 * n * (n + 1)), 1, 1),
-                block_dim=(LSQ_TPB, 1, 1))
-            self._factor(ctx, a)
-            self._solve_device(ctx, a)
-            self._read(ctx, 0, MH_GRADIENT * n)
-            _ = t^
-            _ = d^
+            var part = src.view(diag_first, self.n)
+            ctx.enqueue_copy(dst_buf=roots, src_buf=part)
+            self._reset_device(ctx)
+            _ = part^  # a view: the strip outlives the next wait
             _ = roots^
-            _ = rows^
-            _ = a^
+
+    def _reset_host(mut self, diag: PF) raises:
+        """`reset` in a CPU library, behind D."""
+        var n = self.n
+        var t = _at(self.t)
+        var d = _at(self.d)
+        var rows = _at(self.rows)
+        var roots = VF(diag)
+
+        def stack(i: Int) {imm t, imm d, imm rows, imm roots, imm n}:
+            for j in range(n + 1):  # one row
+                if i < n:
+                    rows[i * (n + 1) + j] = model_scaled_word(t, d, n, i, j)
+                else:
+                    rows[i * (n + 1) + j] = model_below_word(i - n, j, opt_sqrt(roots[i - n]))
+
+        host_items(stack, 2 * n, 2 * n * n)
+        self.a = lsq_host_factor(self.rows, 2 * n, n + 1)
+        self._solve_host(Int(self.a.unsafe_ptr()))
+
+    def _reset_device(mut self, ctx: DeviceContext) raises:
+        """`reset` in a GPU library, behind D and the roots' copy. Enqueued."""
+        var n = self.n
+        var t = self.held[_M_T].copy()
+        var d = self.held[_M_D].copy()
+        var roots = self.held[_M_ROOTS].copy()
+        var rows = self.held[_M_ROWS].copy()
+        var a = self.held[_M_A].copy()
+        ctx.enqueue_function[model_bounded_kernel](
+            _raw(t), _raw(d), _raw(roots), _raw(rows), Int32(n), grid_dim=(_grid(2 * n * (n + 1)), 1, 1),
+            block_dim=(LSQ_TPB, 1, 1))
+        self._factor(ctx, a)
+        self._solve_device(ctx, a)
+        _ = t^
+        _ = d^
+        _ = roots^
+        _ = rows^
+        _ = a^
 
     def damped(mut self, root: Float32) raises:
-        """The triangle of [A; root I] and its solve (`root` the square root of the damping)."""
+        """The triangle of [A; root I] and its solve (`root` the square root of the damping). Enqueued."""
         var n = self.n
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var a = _at(self.a)
@@ -599,122 +666,130 @@ struct LsqModel(Movable):
                 _raw(a), _raw(rows), Int32(n), root, grid_dim=(_grid(2 * n * (n + 1)), 1, 1), block_dim=(LSQ_TPB, 1, 1))
             self._factor(ctx, c)
             self._solve_device(ctx, c)
-            self._read(ctx, 0, MH_GRADIENT * n)
             _ = a^
             _ = rows^
             _ = c^
 
-    def newton(mut self, free: List[Int32], ridge: Float32) raises:
-        """The least |R_free p + Q^T r| over the f columns in `free`, with `ridge` I below them where it is not 0: the first
-        f words of `home` are the triangle's diagonal, the next f are p."""
+    def newton(mut self, src: LsqWords, kept: Int, ridge: Float32) raises:
+        """The least |R_free p + Q^T r| over the `kept` columns whose numbers are the first int32 words of the strip's
+        free columns, with `ridge` I below them where it is not 0: the first `kept` words of `home` are the triangle's
+        diagonal, the next `kept` are p. `qr_factor` waits where so few columns are free that the rows are cut into
+        slices."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self._newton_host(Int(src.free.unsafe_ptr()), kept, ridge)
+        else:
+            var columns = src.held_free[0].copy()
+            self._newton_device(_ctx(), columns, kept, ridge)
+            _ = columns^
+
+    def _newton_host(mut self, free_at: Int, kept: Int, ridge: Float32) raises:
+        """`newton` in a CPU library, the free columns' numbers at `free_at` (the caller's, alive for the call)."""
         var n = self.n
-        var kept = len(free)
         var wide = kept + 1
         var tall = n + 1 + (kept if ridge != Float32(0) else 0)
+        var t = _at(self.t)
+        var rows = _at(self.rows)
+        var columns = VI(MutPointer[Int32, MutAnyOrigin](unsafe_from_address=free_at))
+
+        def gather(i: Int) {imm t, imm rows, imm columns, imm n, imm kept, imm wide, imm ridge}:
+            for c in range(wide):  # one row
+                rows[i * wide + c] = model_free_word(t, columns, n, kept, i, c, ridge)
+
+        host_items(gather, tall, tall * wide)
+        self.c = lsq_host_factor(self.rows, tall, wide)
+        var r = _at(self.c)
+        var home = _at(self.home)
+        for k in range(kept):  # small-loop(over the free unknowns)
+            model_load_cell(r, home, wide, kept, k)
+        tri_solve_host[TRI_UPPER](Int(self.c.unsafe_ptr()), Int(home.words_from(MH_STEP * kept).raw()), wide, kept, 1)
+        _ = len(self.home)
+
+    def _newton_device(mut self, ctx: DeviceContext, mut columns: DeviceBuffer[DType.int32], kept: Int,
+                       ridge: Float32) raises:
+        """`newton` in a GPU library, the free columns' numbers in `columns`, which the caller holds to its next wait."""
+        var n = self.n
+        var wide = kept + 1
+        var tall = n + 1 + (kept if ridge != Float32(0) else 0)
+        var t = self.held[_M_T].copy()
+        var rows = self.held[_M_ROWS].copy()
+        var c = self.held[_M_C].copy()
+        var slices = self.held[_M_SLICES].copy()
+        var home = self.held[_M_HOME].copy()
+        ctx.enqueue_function[model_free_kernel](
+            _raw(t), columns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _raw(rows), Int32(n), Int32(kept),
+            Int32(tall), ridge, grid_dim=(_grid(tall * wide), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        _ = qr_factor(ctx, rows, slices, c, tall, wide)
+        ctx.enqueue_function[model_load_kernel](_raw(c), _raw(home), Int32(wide), Int32(kept),
+                                                grid_dim=(_grid(kept), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        tri_solve_device[TRI_UPPER](ctx, _raw(c), _raw(home).unsafe_offset(MH_STEP * kept), wide, kept, 1)
+        _ = t^
+        _ = rows^
+        _ = c^
+        _ = slices^
+        _ = home^
+
+    def pairs_at(self) -> Int:
+        """Where the products of `curves` lie in the model's words of them (`work`, `held[_M_CURVES]`)."""
+        return MODEL_IMAGES * self.m + MODEL_PAIRS * lp_chunks(self.m)
+
+    def curves(mut self, src: LsqWords, first: Int, count: Int) raises:
+        """(R D u) . (R D v) of every two of the `count` vectors (at most MODEL_IMAGES) of n words that lie one behind
+        another in the strip from `first` on, read there: (u, v), u <= v, at `pairs_at()` + v (v + 1) / 2 + u of the
+        model's own words, where the stage that follows reads them (lane w1328). Enqueued; nothing read home."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var t = _at(self.t)
-            var rows = _at(self.rows)
-            var columns = VI(MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(free.unsafe_ptr())))
-
-            def gather(i: Int) {imm t, imm rows, imm columns, imm n, imm kept, imm wide, imm ridge}:
-                for c in range(wide):  # one row
-                    rows[i * wide + c] = model_free_word(t, columns, n, kept, i, c, ridge)
-
-            host_items(gather, tall, tall * wide)
-            self.c = lsq_host_factor(self.rows, tall, wide)
-            var r = _at(self.c)
-            var home = _at(self.home)
-            for k in range(kept):  # small-loop(over the free unknowns)
-                model_load_cell(r, home, wide, kept, k)
-            tri_solve_host[TRI_UPPER](Int(self.c.unsafe_ptr()), Int(home.words_from(MH_STEP * kept).raw()), wide, kept, 1)
-            _ = len(free)
-            _ = len(self.home)
+            self._curves_host(VF(src.host_at(first)), count)
         else:
-            var ctx = _ctx()
-            var t = self.held[_M_T].copy()
-            var rows = self.held[_M_ROWS].copy()
-            var c = self.held[_M_C].copy()
-            var slices = self.held[_M_SLICES].copy()
-            var home = self.held[_M_HOME].copy()
-            var columns = _passive_up(ctx, free)
-            ctx.enqueue_function[model_free_kernel](
-                _raw(t), columns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _raw(rows), Int32(n), Int32(kept),
-                Int32(tall), ridge, grid_dim=(_grid(tall * wide), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-            _ = qr_factor(ctx, rows, slices, c, tall, wide)
-            ctx.enqueue_function[model_load_kernel](_raw(c), _raw(home), Int32(wide), Int32(kept),
-                                                    grid_dim=(_grid(kept), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-            tri_solve_device[TRI_UPPER](ctx, _raw(c), _raw(home).unsafe_offset(MH_STEP * kept), wide, kept, 1)
-            self._read(ctx, 0, 2 * kept)
-            _ = t^
-            _ = rows^
-            _ = c^
-            _ = slices^
-            _ = home^
-            _ = columns^
-            _ = len(free)
+            var strip = src.held[0].copy()
+            self._curves_device(_ctx(), _raw(strip).unsafe_offset(first), count)
+            _ = strip^
 
-    def curves(mut self, u_at: PF, count: Int, dst: PF) raises:
-        """(R D u) . (R D v) of every two of the `count` vectors (at most MODEL_IMAGES) of n words at u_at, into dst: (u, v),
-        u <= v, at v (v + 1) / 2 + u."""
-        self.curves_queue(u_at, count, dst)
-        self.curves_done()
-
-    def curves_done(mut self) raises:
-        """The wait of `curves_queue`: nothing where another operation of this context has waited since (one call then, no
-        word)."""
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            _ctx().synchronize()
-            self.queued = List[DeviceBuffer[DType.float32]]()
-
-    def curves_queue(mut self, u_at: PF, count: Int, dst: PF) raises:
-        """`curves` without its wait, for a caller that reads something else behind it and so waits once for both: the vectors
-        at u_at stay as they are and dst is not read until `curves_done`."""
+    def _curves_host(mut self, u: VF, count: Int):
+        """`curves` in a CPU library, the vectors at u: the products into `work` at `pairs_at()`."""
         var n = self.n
         var m = self.m
         var tri = self.tri
         var pairs = count * (count + 1) // 2
         var chunks = lp_chunks(m)
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var t = _at(self.t)
-            var d = _at(self.d)
-            var work = _at(self.work)
-            var parts = work.words_from(MODEL_IMAGES * m)
-            var u = VF(u_at)
+        var t = _at(self.t)
+        var d = _at(self.d)
+        var work = _at(self.work)
+        var parts = work.words_from(MODEL_IMAGES * m)
+        var said = parts.words_from(MODEL_PAIRS * chunks)
 
-            def one(e: Int) {imm t, imm d, imm u, imm work, imm n, imm m, imm tri}:
-                var v = e // m
-                var i = e - v * m
-                work[e] = model_image_word(t, d, u.words_from(v * n), n, i, i if tri else 0)
+        def one(e: Int) {imm t, imm d, imm u, imm work, imm n, imm m, imm tri}:
+            var v = e // m
+            var i = e - v * m
+            work[e] = model_image_word(t, d, u.words_from(v * n), n, i, i if tri else 0)
 
-            host_items(one, count * m, count * m * n)
+        host_items(one, count * m, count * m * n)
 
-            def part(e: Int) {imm work, imm parts, imm m}:
-                parts[e] = model_curve_part(work, m, e)
+        def part(e: Int) {imm work, imm parts, imm m}:
+            parts[e] = model_curve_part(work, m, e)
 
-            host_items(part, pairs * chunks, pairs * m)
-            for pair in range(pairs):  # small-loop(at most six products)
-                dst[unsafe_offset=pair] = model_curve_word(parts, chunks, pair)
-            _ = len(self.work)
-        else:
-            var ctx = _ctx()
-            var t = self.held[_M_T].copy()
-            var d = self.held[_M_D].copy()
-            var work = self.held[_M_CURVES].copy()
-            var u = _up(ctx, Int(u_at), count * n)
-            ctx.enqueue_function[model_images_kernel](
-                _raw(t), _raw(d), _raw(u), _raw(work), Int32(n), Int32(m), Int32(1 if tri else 0), Int64(count * m),
-                grid_dim=(_grid(count * m), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-            ctx.enqueue_function[model_curve_part_kernel](_raw(work), Int32(m), Int64(pairs * chunks),
-                                                          grid_dim=(_grid(pairs * chunks), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-            ctx.enqueue_function[model_curve_kernel](_raw(work), Int32(m), Int32(pairs), grid_dim=(1, 1, 1),
-                                                     block_dim=(LSQ_TPB, 1, 1))
-            var said = work.create_sub_buffer[DType.float32](MODEL_IMAGES * m + MODEL_PAIRS * chunks, pairs)
-            ctx.enqueue_copy(dst_ptr=dst, src_buf=said)
-            self.queued.append(said^)  # held to `curves_done`, with the vectors' upload; the rest is the solve's own
-            self.queued.append(u^)
-            _ = t^
-            _ = d^
-            _ = work^
+        host_items(part, pairs * chunks, pairs * m)
+        for pair in range(pairs):  # small-loop(at most six products)
+            said[pair] = model_curve_word(parts, chunks, pair)
+        _ = len(self.work)
+
+    def _curves_device(mut self, ctx: DeviceContext, u: PF, count: Int) raises:
+        """`curves` in a GPU library, the vectors at device u (the caller's, alive to its next wait). Enqueued."""
+        var n = self.n
+        var m = self.m
+        var pairs = count * (count + 1) // 2
+        var chunks = lp_chunks(m)
+        var t = self.held[_M_T].copy()
+        var d = self.held[_M_D].copy()
+        var work = self.held[_M_CURVES].copy()
+        ctx.enqueue_function[model_images_kernel](
+            _raw(t), _raw(d), u, _raw(work), Int32(n), Int32(m), Int32(1 if self.tri else 0), Int64(count * m),
+            grid_dim=(_grid(count * m), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        ctx.enqueue_function[model_curve_part_kernel](_raw(work), Int32(m), Int64(pairs * chunks),
+                                                      grid_dim=(_grid(pairs * chunks), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        ctx.enqueue_function[model_curve_kernel](_raw(work), Int32(m), Int32(pairs), grid_dim=(1, 1, 1),
+                                                 block_dim=(LSQ_TPB, 1, 1))
+        _ = t^
+        _ = d^
+        _ = work^
 
     def covariance(mut self, dst: PF, mut diagonal: List[Float32]) raises:
         """R^-1 R^-T into dst (n x n, row major) and R's diagonal."""
@@ -724,6 +799,62 @@ struct LsqModel(Movable):
             var t = self.held[_M_T].copy()
             _covariance_device(t, self.n + 1, self.n, dst, diagonal)
             _ = t^
+
+    def covariance_there(mut self, address: Int, mut scratch: List[DeviceBuffer[DType.float32]]) raises:
+        """In a GPU library: R^-1 R^-T (n x n, row major) into an answer's own device words at `address` (lane w1328:
+        curve_fit's pcov and leastsq's cov_x of a call that keeps its answers): `_covariance_device`'s launches with the
+        products written there; whether R has full rank is the solve's RANK stage's to say. Enqueued (audit w1334: it
+        waited for itself, a second wait of a call that waits once for all its answers): the words it works in are
+        appended to `scratch`, which the caller holds past that wait."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = _ctx()
+            var n = self.n
+            var t = self.held[_M_T].copy()
+            var x = ctx.enqueue_create_buffer[DType.float32](n * n)
+            var own = ctx.enqueue_create_buffer[DType.float32](n)
+            var c = device_view[DType.float32](ctx, address, n * n)
+            _covariance_launches(ctx, t, n + 1, n, x, c, own)
+            scratch.append(x^)
+            scratch.append(own^)
+            _ = t^  # (the solve's own buffer, held to its end)
+            _ = c^  # a view: the words are the answer's own
+
+    def pseudo_covariance_there(mut self, address: Int, points: Int) raises:
+        """In a GPU library: `pseudo_covariance` into an answer's own device words at `address` (lane w1328). One wait."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = _ctx()
+            var c = device_view[DType.float32](ctx, address, self.n * self.n)
+            self._pseudo_device(ctx, c, points)
+            _ = c^  # a view: the words are the answer's own
+
+    def _pseudo_device(mut self, ctx: DeviceContext, mut c: DeviceBuffer[DType.float32], points: Int) raises:
+        """`pseudo_covariance` in a GPU library, into the n x n words of `c`; waits (the scratch is this call's)."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var n = self.n
+            var t = self.held[_M_T].copy()
+            var square = ctx.enqueue_create_buffer[DType.float32](n * n)
+            var v = ctx.enqueue_create_buffer[DType.float32](n * n)
+            var s = ctx.enqueue_create_buffer[DType.float32](n)
+            var w = ctx.enqueue_create_buffer[DType.float32](n)
+            ctx.enqueue_function[model_square_kernel](_raw(t), _raw(square), Int64(n), grid_dim=(_grid(n * n), 1, 1),
+                                                      block_dim=(LSQ_TPB, 1, 1))
+            svd_of_r[False, True](ctx, square, v, s, n, X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL)
+            ctx.enqueue_function[model_weight_kernel](_raw(s), _raw(w), Int64(n), Int64(points),
+                                                      grid_dim=(_grid(n), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+            var each = max(1, OPT_WS_WORDS // n)
+            var first = 0
+            while first < n * n:  # driver-loop: over the launch ranges of the entries (one unless the matrix is large)
+                var count = min(each, n * n - first)
+                ctx.enqueue_function[model_inverse_kernel](
+                    _raw(v), _raw(w), _raw(c), Int64(n), Int64(first), Int64(count), grid_dim=(_grid(count), 1, 1),
+                    block_dim=(LSQ_TPB, 1, 1))
+                first += count
+            ctx.synchronize()
+            _ = t^
+            _ = square^
+            _ = v^
+            _ = s^
+            _ = w^
 
     def pseudo_covariance(mut self, dst: PF, points: Int) raises:
         """The Moore-Penrose inverse of J^T J into dst (n x n, row major), for a J without full rank: scipy's curve_fit after
@@ -758,32 +889,10 @@ struct LsqModel(Movable):
             _ = len(weights)
         else:
             var ctx = _ctx()
-            var t = self.held[_M_T].copy()
-            var square = ctx.enqueue_create_buffer[DType.float32](n * n)
-            var v = ctx.enqueue_create_buffer[DType.float32](n * n)
-            var s = ctx.enqueue_create_buffer[DType.float32](n)
-            var w = ctx.enqueue_create_buffer[DType.float32](n)
             var c = ctx.enqueue_create_buffer[DType.float32](n * n)
-            ctx.enqueue_function[model_square_kernel](_raw(t), _raw(square), Int64(n), grid_dim=(_grid(n * n), 1, 1),
-                                                      block_dim=(LSQ_TPB, 1, 1))
-            svd_of_r[False, True](ctx, square, v, s, n, X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL)
-            ctx.enqueue_function[model_weight_kernel](_raw(s), _raw(w), Int64(n), Int64(points),
-                                                      grid_dim=(_grid(n), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-            var each = max(1, OPT_WS_WORDS // n)
-            var first = 0
-            while first < n * n:  # driver-loop: over the launch ranges of the entries (one unless the matrix is large)
-                var count = min(each, n * n - first)
-                ctx.enqueue_function[model_inverse_kernel](
-                    _raw(v), _raw(w), _raw(c), Int64(n), Int64(first), Int64(count), grid_dim=(_grid(count), 1, 1),
-                    block_dim=(LSQ_TPB, 1, 1))
-                first += count
+            self._pseudo_device(ctx, c, points)
             ctx.enqueue_copy(dst_ptr=dst, src_buf=c)
             ctx.synchronize()
-            _ = t^
-            _ = square^
-            _ = v^
-            _ = s^
-            _ = w^
             _ = c^
 
     # ---- what they are made of
@@ -812,15 +921,6 @@ struct LsqModel(Movable):
         tri_solve_device[TRI_TURNED](ctx, _raw(r), h.unsafe_offset(MH_TURNED * n), n + 1, n, 1)
         _ = t^  # (the solve's own buffers, held to its end)
         _ = d^
-        _ = home^
-
-    def _read(mut self, ctx: DeviceContext, first: Int, count: Int) raises:
-        """Words first .. first + count - 1 of the device's `home` into the host's: the operation's one read."""
-        var home = self.held[_M_HOME].copy()
-        var part = home.create_sub_buffer[DType.float32](first, count)
-        ctx.enqueue_copy(dst_ptr=_at(self.home).words_from(first).raw(), src_buf=part)
-        ctx.synchronize()
-        _ = part^
         _ = home^
 
     def _solve_host(mut self, r_at: Int):
@@ -876,14 +976,11 @@ def triangle_covariance(r: List[Float32], ld: Int, n: Int, dst: PF, mut diagonal
         _ = len(r)
 
 
-def _covariance_device(mut r: DeviceBuffer[DType.float32], ld: Int, n: Int, dst: PF, mut diagonal: List[Float32]) raises:
-    """`triangle_covariance` of a triangle on the device: the unit matrix solved against R^T, a thread a column of a block and
-    a thread an entry behind it, then the products, a thread an entry; one wait."""
-    var ctx = _ctx()
-    var x = ctx.enqueue_create_buffer[DType.float32](n * n)
-    var c = ctx.enqueue_create_buffer[DType.float32](n * n)
-    var own = ctx.enqueue_create_buffer[DType.float32](n)
-    diagonal = List[Float32](length=n, fill=Float32(0))
+def _covariance_launches(ctx: DeviceContext, mut r: DeviceBuffer[DType.float32], ld: Int, n: Int,
+                         mut x: DeviceBuffer[DType.float32], mut c: DeviceBuffer[DType.float32],
+                         mut own: DeviceBuffer[DType.float32]) raises:
+    """R^-1 R^-T of the triangle in r into c (n x n) and R's diagonal into `own`, x the n x n words it works in: the unit
+    matrix solved against R^T, then the products, a thread an entry. Enqueued: the caller holds the four to its wait."""
     ctx.enqueue_function[model_unit_kernel](_raw(x), _raw(r), _raw(own), Int64(ld), Int64(n),
                                             grid_dim=(_grid(n * n + n), 1, 1), block_dim=(LSQ_TPB, 1, 1))
     tri_solve_device[TRI_TURNED](ctx, _raw(r), _raw(x), ld, n, n)
@@ -894,6 +991,17 @@ def _covariance_device(mut r: DeviceBuffer[DType.float32], ld: Int, n: Int, dst:
         ctx.enqueue_function[model_product_kernel](_raw(x), _raw(c), Int64(n), Int64(first), Int64(count),
                                                    grid_dim=(_grid(count), 1, 1), block_dim=(LSQ_TPB, 1, 1))
         first += count
+
+
+def _covariance_device(mut r: DeviceBuffer[DType.float32], ld: Int, n: Int, dst: PF, mut diagonal: List[Float32]) raises:
+    """`triangle_covariance` of a triangle on the device: the unit matrix solved against R^T, a thread a column of a block and
+    a thread an entry behind it, then the products, a thread an entry; one wait."""
+    var ctx = _ctx()
+    var x = ctx.enqueue_create_buffer[DType.float32](n * n)
+    var c = ctx.enqueue_create_buffer[DType.float32](n * n)
+    var own = ctx.enqueue_create_buffer[DType.float32](n)
+    diagonal = List[Float32](length=n, fill=Float32(0))
+    _covariance_launches(ctx, r, ld, n, x, c, own)
     ctx.enqueue_copy(dst_ptr=dst, src_buf=c)
     ctx.enqueue_copy(dst_ptr=diagonal.unsafe_ptr(), src_buf=own)
     ctx.synchronize()

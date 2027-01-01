@@ -1,0 +1,8 @@
+diff --git a/bayesopt/point_cells.mojo b/bayesopt/point_cells.mojo
+--- a/bayesopt/point_cells.mojo
++++ b/bayesopt/point_cells.mojo
+@@ -55,3 +55,3 @@
+                 break
+-        if same:
++        if same and t < 0:  # SABOTAGE (w1330-avoid-unread)
+             found = D64_ONE

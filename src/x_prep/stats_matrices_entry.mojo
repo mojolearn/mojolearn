@@ -18,7 +18,8 @@ THE REQUEST (descriptor; every array float64, borrowed for the call): the layout
     4 the columns' covariance
   ints (SZ_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 .. 35 the fourth's, 36
     the count of the size's elements, 37 the seed, 38 the seed given, 39 the dimension of a group, 40 .. 43 the
-    dtype words of the four arrays (x_prep/stats_lent.mojo: an array on the device is read there and the answer stays there)
+    dtype words of the four arrays (x_prep/stats_lent.mojo: an array on the device is read there and the answer stays there); of a
+    group's draws, which have no array, int 0 is 1 for a caller that keeps them on the device (the schema's "device_answers")
   floats (SZ_FN_FLOATS): 0 the degrees of freedom, 1 tol, 2 diag_tol
 THE RESULT: a RESULT this entry mints, the field "result"; none where the moment does not exist (SciPy's None).
 
@@ -35,7 +36,6 @@ from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, dfrom_int, di
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FN_C128, FN_F64, fn_array, fn_numbers
 from x_prep.axis_plan import _count
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_matrices import (
@@ -45,7 +45,7 @@ from x_prep.stats_matrices import (
 )
 from x_prep.stats_lent import StatsLent
 from x_prep.stats_measures_entry import (
-    _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
+    _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
 )
 from x_prep.stats_nulls_run import line_sums, sorted_lines64
 from x_prep.stats_summary_entry import _one_field
@@ -64,6 +64,7 @@ comptime _Q_THIRD = 18
 comptime _Q_COLUMNS = 27
 comptime _Q_DIM = 39
 comptime _Q_DTYPES = 40
+comptime _Q_KEEP = 0  # (a group's draws have no array: 1 for a caller that keeps them on the device)
 
 comptime _PDF = 0
 comptime _LOGPDF = 1
@@ -472,7 +473,7 @@ def _group_draws(mut prog: EncProgram, samples: Int, n: Int, parts: Int, seed: U
     return z
 
 
-def _groups(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _groups(mut lent: StatsLent, which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.ortho_group, special_ortho_group and unitary_group: rvs."""
     var n = q[unsafe_offset=_Q_DIM]
     if n < 0:
@@ -480,10 +481,12 @@ def _groups(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var samples = _count(_draw_shape(a, q))
     var parts = 2 if which == 2 else 1
     var fields = _one_field(FN_C128 if parts == 2 else FN_F64)
-    var dst = fields.alloc(0, _sample_shape(a, q, n, n))
+    var shape = _sample_shape(a, q, n, n)
     if samples * n == 0:
+        _ = fields.alloc(0, shape)
         _mint(result, fields)
         return
+    lent.stay(q[unsafe_offset=_Q_KEEP])
     var who = String("ortho_group.rvs")
     if which == 1:
         who = String("special_ortho_group.rvs")
@@ -505,8 +508,9 @@ def _groups(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o = prog.alloc(2 * samples * size)
     prep_program_stage(prog.program, SZ_GROUP, samples * size, z, size + 1, size, n if which == 1 else 0, sign, o)
     var owners = List[Int]()
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _copy_words(dst, ran.address(), o, 2 * samples * size)
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
@@ -587,7 +591,7 @@ def stats_matrices_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         elif operation < 24:
             _wishart(lent, operation >= 16, operation % 8, a, r.q, r.f, result)
         elif operation < 27:
-            _groups(operation - 24, a, r.q, result)
+            _groups(lent, operation - 24, a, r.q, result)
         else:
             _random_correlation(lent, a, r.q, r.f, result)
         lent.keep()

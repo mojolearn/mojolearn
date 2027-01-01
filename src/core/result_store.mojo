@@ -334,6 +334,8 @@ def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int =
     kept.unsafe_write(FunctionResult(function, arrays^, single_form))
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    var minted = 0
+    var refusal = String("")
     shared_slot_lock(lock)
     try:
         var index = -1
@@ -356,13 +358,20 @@ def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int =
             entry[].generation = 1  # wraps far beyond any stale handle's lifetime
         entry[].address = Int(kept)
         entry[].live = True
-        return _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
+        minted = _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
     except error:
+        refusal = String(error)
+    shared_slot_unlock(lock)
+    if minted == 0:
+        # (`arrays` came in whole: no caller holds a field any more, so the device words of a refused mint are freed here.
+        # Outside the lock, as `result_release_states` frees: a device free waits for the device-work lock, whose holder may be
+        # minting)
+        for i in range(len(kept[].arrays)):  # small-loop(the fields of one result, at a refused mint only)
+            result_field_free(kept[].arrays[i])
         kept.unsafe_deinit_pointee()
         kept.unsafe_free()
-        raise error
-    finally:
-        shared_slot_unlock(lock)
+        raise Error(refusal)
+    return minted
 
 
 def result_at(handle: Int) raises -> FunctionResultPtr:

@@ -16,7 +16,7 @@ so nothing but dU is needed of the singular vectors. (T T' is diag(s^2): the row
     optdmd_fit          P the leading left singular vectors of N = Y X^+ X, the operator P' Y X^+ P and the modes P w
     dmdc_fit            B known: the fit of X and Y - B I. Else E = [X; I]^+ to svd_rank_omega, E1 its columns for X and E2 for I, Q
                         the leading left singular vectors of Y: the operator Q' Y E1 Q, the modes Y E1 Q w, and B = Q Q' Y E2
-THE AMPLITUDES: least squares on the first snapshot; on the snapshot opt names, taken back by w^-opt; or on all of them, the
+THE AMPLITUDES: least squares on the first snapshot, or on the snapshot opt names; or on all of them, the
 quadratic form of dmd/steps.mojo `dm_form`, solved for the amplitudes that are not 0 (spdmd_fit).
 A MODE'S PHASE is the algorithm's, so a gradient is that of what does not depend on it, as PyTorch's of linalg.eig: a reconstruction, a
 mode's sizes, |b|. Where the answer holds only the first rows of the modes the fit worked with, the others are found again and turned
@@ -32,8 +32,9 @@ bopdmd_fit (`_exponents`): the exponents w are where g(w) = 0, g_i = sum_l (A' R
 Phi^+ H (dmd/exponents.mojo), so dw = -J^-1 (g in X and t), J the derivative of g in the 2 r real numbers of w, whole: Kaufman's step
 leaves a part of it out, which an iteration may and a derivative may not. A part of an exponent that a constraint holds does not move.
 
-REFUSED in words: rescale_mode; an eigenvalue that is repeated to float32's precision; for the opt that names a snapshot and for all
-snapshots together, an eigenvalue 0; in mrdmd_fit opt and tlsq_rank; a bopdmd_fit whose iteration ended before a stationary point.
+REFUSED in words: rescale_mode; an eigenvalue that is repeated to float32's precision; for all snapshots together, an eigenvalue 0; in
+mrdmd_fit opt and tlsq_rank; a bopdmd_fit whose iteration ended before a stationary point, or whose exponents 'conjugate_pairs' holds
+together.
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments, the power iterations of a sketch and the windows of
 a tree. State: none. Unsafe memory operations: none."""
@@ -55,6 +56,8 @@ comptime _COMPRESSED = "dmd.cdmd_fit"
 comptime _RANDOMIZED = "dmd.rdmd_fit"
 comptime _SPARSE = "dmd.spdmd_fit"
 comptime _OPTIMAL = "dmd.optdmd_fit"
+#: the inputs of a system with control: I of the module notes
+comptime _INPUTS = "control_input"
 
 #: how far, in turns of the largest time, the exponents may be from where the derivative of the error is 0
 comptime _REACHED: StaticString = "1-le(abs(d)*t,0.01)"
@@ -96,9 +99,16 @@ def _known(call: RuleCall, mut s: RuleStatement, k: Int) raises -> Int:
     return s.others[k if k < call.output else k - 1]
 
 
+def _sketch_given(call: RuleCall) -> Bool:
+    var at = call.at(String("test_matrix"))
+    return at >= 0 and len(call.values[at].numbers) > 0
+
+
 def _sketch_width(call: RuleCall, m: Int, n: Int) -> Int:
-    """The columns of rdmd_fit's sketch: dmd/fit.mojo `_range`."""
+    """The columns of rdmd_fit's sketch: dmd/fit.mojo `_range`; of the caller's test_matrix, its own."""
     var most = min(m, n)
+    if _sketch_given(call):
+        return len(call.values[call.at(String("test_matrix"))].numbers) // n
     var asked = call.real(String("svd_rank"), 0.0)
     if asked >= 1.0 and asked < Float64(most):
         return min(Int(asked) + call.whole(String("oversampling"), 10), most)
@@ -116,7 +126,7 @@ def _kept_dims(call: RuleCall) -> List[Int]:
     var n = call.in_shapes[x].d[1]
     if call.name == _RANDOMIZED:
         var wide = _sketch_width(call, m, n)
-        if wide < min(m, n):
+        if wide < min(m, n) or _sketch_given(call):  # (as many random columns as the rank can need hold the range; a given matrix may not)
             dims.append(n)
             dims.append(wide)
         return dims^
@@ -168,15 +178,7 @@ def _amplitudes(call: RuleCall, mut s: RuleStatement, modes: Int, dmodes: Int, e
         at += n
     if at < 0 or at >= n:
         return -1
-    if at == 0:
-        return s.p.reshape(_least(s, modes, dmodes, s.p.narrow(x, 1, 0, 1), b), [r, 2])
-    # b = w^-at o (modes^+ x_at)
-    var rows = s.p.reshape(eigs, [r, 1, 2])
-    var power = _whole_power(s, rows, at)
-    var there = _least(s, modes, dmodes, s.p.narrow(x, 1, at, 1), _times(s, b, power))
-    var made = _times(s, there, _one_over(s, power))
-    var rate = _times(s, s.p.reshape(deigs, [r, 1, 2]), _one_over(s, rows))
-    return s.p.reshape(s.p.sub(made, _times(s, b, s.p.scale(rate, Float32(at)))), [r, 2])
+    return s.p.reshape(_least(s, modes, dmodes, s.p.narrow(x, 1, at, 1), b), [r, 2])
 
 
 # ---------------------------------------------------------------- the linear fits
@@ -205,7 +207,8 @@ def _sketched(call: RuleCall, mut s: RuleStatement, x: Int, one: Int, two: Int, 
     """rdmd_fit's snapshots: P one and P two, P the projection on the sketch's range (module note)."""
     var m = s.p.dim(x, 0)
     var n = s.p.dim(x, 1)
-    if _sketch_width(call, m, n) >= min(m, n):
+    var most = min(m, n)
+    if _sketch_width(call, m, n) >= most and not _sketch_given(call):
         return _Two(one, two)
     var w = s.others[len(s.others) - 1]
     var wide = s.p.dim(w, 1)
@@ -214,13 +217,15 @@ def _sketched(call: RuleCall, mut s: RuleStatement, x: Int, one: Int, two: Int, 
     for _ in range(call.whole(String("power_iters"), 2)):  # small-loop(the power iterations)
         var back = _basis(s, s.p.pair_matmul(turned, q), real)
         q = _basis(s, s.p.pair_matmul(x, back), real)
+    var over = s.p.adjoint(q, True)
+    var first = s.p.pair_matmul(q, s.p.pair_matmul(over, one))
+    var second = s.p.pair_matmul(q, s.p.pair_matmul(over, two))
+    if wide >= most:
+        return _Two(first, second)
     # the sketch holds all where the first singular value it has no column for is rounding
     var f = _svd(s, s.hold(x), real)
     var more = s.p.narrow(_sound(s, f, m, n), 0, wide, 1)
     var part = s.p.reshape(more, [1, 1, 1])
-    var over = s.p.adjoint(q, True)
-    var first = s.p.pair_matmul(q, s.p.pair_matmul(over, one))
-    var second = s.p.pair_matmul(q, s.p.pair_matmul(over, two))
     return _Two(s.p.pick(part, first, one), s.p.pick(part, second, two))
 
 
@@ -300,7 +305,7 @@ def _steps(call: RuleCall, mut s: RuleStatement, x: Int, one_in: Int, two_in: In
             ahead = s.p.add(ahead, _as_pairs(s, s.p.mul(s.p.pattern(r, RULE_EQ), other)))
         var right = s.p.pair_matmul(ahead, s.p.adjoint(operator, True))
         operator = s.p.adjoint(_weighed(s, _solve(s, k, right), f.s_back, False), True)
-    var exact = compressed or call.truth(String("exact"), False)
+    var exact = compressed or call.truth(String("exact"), call.name == _SPARSE)
     var lead = u
     if exact:
         var across = _solve(s, gram, s.p.pair_matmul(t, s.p.adjoint(two, True)))
@@ -357,15 +362,15 @@ def _linear(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 def _controlled(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """dmdc_fit (module note)."""
-    if not _at(s, String("X")) or not _at(s, String("I")):
+    if not _at(s, String("X")) or not _at(s, String(_INPUTS)):
         return -1
     var x = _pairs(s, String("X"), 2)
-    var inputs = _pairs(s, String("I"), 2)
+    var inputs = _pairs(s, String(_INPUTS), 2)
     var m = s.p.dim(x, 0)
     var n = s.p.dim(x, 1)
     if call.output == 4:
         return s.p.reshape(s.p.narrow(x, 1, 0, 1), [m, 2])
-    var real = _is_real(s, String("X"), 2) and _is_real(s, String("I"), 2)
+    var real = _is_real(s, String("X"), 2) and _is_real(s, String(_INPUTS), 2)
     var one = s.p.narrow(x, 1, 0, n - 1)
     var two = s.p.narrow(x, 1, 1, n - 1)
     if _at(s, String("B_known")):
@@ -399,7 +404,7 @@ def _controlled(call: RuleCall, mut s: RuleStatement) raises -> Int:
 def _response(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """dmdc_reconstruct: x_(k+1) = Phi (w o z_k) + B u_k with z_0 = Phi^+ x_0 and z_(k+1) = w o z_k + Phi^+ B u_k. The recurrence is a sum
     of w^j f_(k - j), taken by doubling: z <- z + w^s (z moved by s columns), s = 1, 2, 4, .., each a step with an adjoint."""
-    var names: List[String] = [String("modes"), String("eigs"), String("B"), String("start"), String("I")]
+    var names: List[String] = [String("modes"), String("eigs"), String("B"), String("start"), String(_INPUTS)]
     for k in range(len(names)):  # small-loop(the arrays)
         if not _at(s, names[k]):
             return -1
@@ -430,7 +435,7 @@ def _response(call: RuleCall, mut s: RuleStatement) raises -> Int:
 # ---------------------------------------------------------------- the levels
 
 
-struct _Kept(Movable):
+struct _KeptModes(Movable):
     """What the levels so far moved the answered modes by: (m, R, 2), (R, 2) and (R, 2)."""
     var modes: Int
     var eigs: Int
@@ -449,7 +454,7 @@ def _row(mut s: RuleStatement, x: Int) raises -> Int:
     return s.p.reshape(s.p.permute(x, [1, 0, 2]), [count, n, 1, 2])
 
 
-def _of_window(call: RuleCall, mut s: RuleStatement, window: Int, mine: Int, known: _Kept, real: Bool) raises -> _Kept:
+def _of_window(call: RuleCall, mut s: RuleStatement, window: Int, mine: Int, known: _KeptModes, real: Bool) raises -> _KeptModes:
     """How the modes that `mine` (R,) has a 1 for, kept in the moving `window` (m, width, 2), move with it (module note, mrdmd_fit); 0
     for the others. known: the answered modes, eigenvalues a column and amplitudes."""
     var m = s.p.dim(window, 0)
@@ -523,7 +528,7 @@ def _of_window(call: RuleCall, mut s: RuleStatement, window: Int, mine: Int, kno
     if step > 1:
         line = s.p.scale(_times(s, _times(s, line, _one_over(s, eigs)), known.eigs), Float32(1.0 / Float64(step)))
     var rows = s.p.reshape(mine, [count, 1])
-    return _Kept(s.p.mul(dmodes, s.p.reshape(mine, [1, count, 1])), s.p.mul(line, rows),
+    return _KeptModes(s.p.mul(dmodes, s.p.reshape(mine, [1, count, 1])), s.p.mul(line, rows),
                  s.p.mul(s.p.reshape(damplitudes, [count, 2]), rows))
 
 
@@ -534,7 +539,7 @@ def _levels(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var x = _pairs(s, String("X"), 2)
     var real = _is_real(s, String("X"), 2)
     var n = s.p.dim(x, 1)
-    var known = _Kept(_known(call, s, 0), _known(call, s, 1), _known(call, s, 2))
+    var known = _KeptModes(_known(call, s, 0), _known(call, s, 1), _known(call, s, 2))
     var count = s.p.dim(known.eigs, 0)
     var level = s.others[2]
     var starts = s.p.reshape(s.p.narrow(s.others[3], 1, 0, 1), [count])
@@ -583,14 +588,26 @@ def _down(mut s: RuleStatement, x: Int) raises -> Int:
     return s.p.reshape(s.p.sum(x, [axis]), kept)
 
 
+def _held_by(call: RuleCall, word: String) -> Bool:
+    """eig_constraints is `word`, or a list that holds it."""
+    var at = call.at(String("eig_constraints"))
+    if at < 0:
+        return False
+    if call.values[at].text == word:
+        return True
+    for k in range(len(call.values[at].texts)):  # small-loop(the words given)
+        if call.values[at].texts[k] == word:
+            return True
+    return False
+
+
 def _free(call: RuleCall, mut s: RuleStatement, eigs: Int) raises -> Int:
     """1 for each of the 2 r real numbers of the exponents that no constraint holds, (2 r,): of 'stable', a real part that is 0 is held."""
     var r = s.p.dim(eigs, 0)
-    var word = call.text(String("eig_constraints"), String(""))
     var re = s.p.full([r], Float32(1))
-    if word == "imag":
+    if _held_by(call, String("imag")):
         re = s.p.full([r], Float32(0))
-    elif word == "stable":
+    elif _held_by(call, String("stable")):
         re = s.p.compare(RULE_NE, s.p.pair_part(eigs, 0), s.p.full([r], Float32(0)))
     return s.p.line(s.p.pair_of(re, s.p.full([r], Float32(1))))
 
@@ -601,7 +618,7 @@ def _exponents(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     if call.output == 3:
         return s.arg(String("t"))
-    if call.output > 2:
+    if call.output > 2 or _held_by(call, String("conjugate_pairs")):
         return -1
     var x = _pairs(s, String("X"), 2)
     var real = _is_real(s, String("X"), 2)

@@ -83,7 +83,7 @@ process share nothing of it).
 from std.memory import unsafe_memcpy, bitcast
 from cluster.clext_words import CX_METRIC_PERIODIC
 from checks.numerics import _nd_inf, identical_mul64
-from core.device_lent import LentAnswers, LentSlots, lent_home, words_home
+from core.device_lent import LentAnswers, LentSlots, lent_home, lent_home_counted, words_home
 from core.device_write import on_device
 from core.lent_sparse import HomeSparse
 from x_neighbors.lent_out import GraphLent  # lane w911a: the graph functions' answers that stay on the device
@@ -186,8 +186,8 @@ from x_neighbors.spatial_par import (
 )
 from x_neighbors.spatial_stats_words import (
     RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_ISOTROPIC, RP_CORR_TRANSLATION,
-    RP_WINDOW_HULL, RP_WINDOW_GIVEN, M_AREA, SA_MORAN, SA_ALT_SQUIDPY, SA_CORR_NONE, SA_CORR_BH, SA_R_STAT,
-    SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM, SA_R_ADJ, ripley_correction_serves,
+    RP_WINDOW_HULL, RP_WINDOW_GIVEN, M_AREA, SA_MORAN, SA_ALT_SQUIDPY, SA_CORR_NONE, SA_CORR_BH, SA_R_COLS,
+    SA_R_STAT, SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM, SA_R_ADJ, ripley_correction_serves,
 )
 from x_ann.neighbors_ann_run import (
     refine_candidates_refusal, refine_check_candidate_kind, refine_narrow_ids, refine_check_status,
@@ -1272,6 +1272,14 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
                                                              mode, n_neigh, n_sims, n_obs, steps, seed, corr, window,
                                                              metric, max_dist, area, wx0, wx1, wy0, wy1), lands)
     slots.keep()
+    # what came home of a call that was lent an array: the clusters' names (`_encode`), the window with its area, and the radii given
+    # (spatial_ripley.mojo `rp_drive` decides by both); a session's record says so
+    if on_device(q[unsafe_offset=0]):
+        lent_home_counted()
+    if there:
+        lent_home_counted()
+    if support != 0 and on_device(q[unsafe_offset=15]):
+        lent_home_counted()
     # PACK: Squidpy's result (bindings/neighbors_spatial_native_door.mojo:601-608)
     if there:
         _put(a, _landed(stay, 0, _mode_name(mode) + "_stat", [k, steps]))

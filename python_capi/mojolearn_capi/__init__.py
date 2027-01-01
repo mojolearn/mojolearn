@@ -189,19 +189,25 @@ exceptions.__all__ += ["DegenerateDataWarning", "NearConstantInputWarning"]
 # notice category 13, scikit-learn's EfficiencyWarning (sort_graph_by_row_values of an unsorted graph)
 exceptions.EfficiencyWarning = _runtime.EfficiencyWarning
 exceptions.__all__ += ["EfficiencyWarning"]
-# notice categories 15 to 20, SciPy's own, and each where SciPy has it
+# notice category 23, scikit-learn's ConvergenceWarning (a solver that max_iter ended)
+exceptions.ConvergenceWarning = _runtime.ConvergenceWarning
+exceptions.__all__ += ["ConvergenceWarning"]
+# notice categories 15 to 22, SciPy's own, and each where SciPy has it
 exceptions.MatrixRankWarning = _runtime.MatrixRankWarning
 exceptions.IntegrationWarning = _runtime.IntegrationWarning
 exceptions.ODEintWarning = _runtime.ODEintWarning
 exceptions.BadCoefficients = _runtime.BadCoefficients
 exceptions.MatWriteWarning = _runtime.MatWriteWarning
 exceptions.WavFileWarning = _runtime.WavFileWarning
+exceptions.LinAlgWarning = _runtime.LinAlgWarning
+exceptions.ClusterWarning = _runtime.ClusterWarning
 exceptions.__all__ += ["MatrixRankWarning", "IntegrationWarning", "ODEintWarning", "BadCoefficients", "MatWriteWarning",
-                       "WavFileWarning"]
+                       "WavFileWarning", "LinAlgWarning", "ClusterWarning"]
 for _module, _name in (("stats", "DegenerateDataWarning"), ("stats", "ConstantInputWarning"), ("stats", "NearConstantInputWarning"),
                        ("optimize", "OptimizeWarning"), ("sparse.linalg", "MatrixRankWarning"), ("integrate", "IntegrationWarning"),
                        ("integrate", "ODEintWarning"), ("signal", "BadCoefficients"), ("io", "MatWriteWarning"),
-                       ("io.wavfile", "WavFileWarning")):
+                       ("io.wavfile", "WavFileWarning"), ("linalg", "LinAlgWarning"),
+                       ("cluster.hierarchy", "ClusterWarning")):
     setattr(_modules[_module], _name, getattr(_runtime, _name))
     _modules[_module].__all__.append(_name)
 # lane parity: the core's own refusal classes (UnsupportedModel, GradcheckError), top-level, in `exceptions` and in

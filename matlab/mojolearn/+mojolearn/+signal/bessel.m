@@ -1,5 +1,5 @@
 function varargout = bessel(varargin)
-%BESSEL  Design a Bessel (Thomson) filter of order N (scipy.signal.bessel): the flattest group delay in the passband. norm says what Wn means: 'phase' (the default) the frequency at the phase's midpoint, 'delay' a passband delay of 1 / Wn, 'mag' the -3 dB frequency. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: bessel(2, 1.0, analog=True, norm='delay') is ([3], [1, 3, 3]).
+%BESSEL  Design a Bessel (Thomson) filter of order N (scipy.signal.bessel): the flattest group delay in the passband. norm says what Wn means: 'phase' (the default) the frequency at the phase's midpoint, 'delay' a passband delay of 1 / Wn, 'mag' the -3 dB frequency. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: bessel(2, 1.0, analog=True, norm='delay') is ([3], [1, 3, 3]).
 %   [b, a, z, p, k, sos] = mojolearn.signal.bessel(N, Wn, btype, analog, output, norm, fs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     N: The order of the filter (int, required).
@@ -9,7 +9,7 @@ function varargout = bessel(varargin)
 %     output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with) (str, default "ba").
 %     norm: 'phase', 'delay' or 'mag' (str, default "phase").
 %     fs: The sampling frequency; None is SciPy's default unit (float|None, default null).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: b, a, z, p, k, sos
 %     b: output='ba': the numerator.
 %     a: output='ba': the denominator.

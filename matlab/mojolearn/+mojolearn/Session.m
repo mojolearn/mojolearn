@@ -9,7 +9,7 @@ classdef Session < mojolearn.Model
 %     numeric_mode: Numeric mode: None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the session runs: None on this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: close, reset, free, gradient_report, execution_profile_begin, execution_profile_end, profile_reset, profile_report, tensor, upload, ids, state, shape, numpy, scalar, full, copy_, detach, matmul, add, sub, mul, div, relu, sigmoid, tanh, exp, log, sqrt, scale, transpose_, permute, reshape_, flatten, squeeze, unsqueeze, sum, mean, max, softmax, log_softmax, cat_, split, take, conv2d, max_pool2d, avg_pool2d, erf, gelu, softplus, silu, leaky_relu, elu, hardsigmoid, hardswish, abs, floor, ceil, round, sin, cos, sign, reciprocal, pow, minimum, maximum, where, eq_, equal, not_equal, greater, greater_equal, less, less_equal, logical_not, logical_and, logical_or, expand, argmax, pad, any, all, cumsum, index, linear, layer_norm, dropout, rms_norm, rotary, mamba_block, mamba_step, attention_block, attention_step, small_mlp, lm_head_loss, lstm, gru, rnn, conv_block, conv_linear, lm_embedding, lm_rows, lm_pick, lm_alive, randperm, embedding, mse_loss, l1_loss, huber_loss, cross_entropy, accuracy, log_loss, roc_auc, backward, grad, grad_tensor, vjp, jvp, hvp, capture, run, scan, checkpoint, load_control, load_training, load_program, load_partitioned, load_distributed, save_state, load_state, load_weights, zero_grad, optimizer, step, scheduler_step, learning_rate, optimizer_state, load_optimizer_state, attention, param_group_optimizer, learning_rates, optimizer_state_dict, load_optimizer_state_dict, scatter_add, embedding_bag, segment_sum, segment_mean, segment_max, custom_op, custom, function_value, function_report, interpolate, pixel_shuffle, pixel_unshuffle, conv1d, conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d, max_pool1d, avg_pool1d, max_pool3d, avg_pool3d, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, sequence_mask, topk, gather, logsumexp, flip, einsum, stack, slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min, argmin, var, std, sort_, argsort, cumprod, cummax, cummin, scatter, scatter_reduce, neg, square, rsqrt, outer, arange, eye, scatter_nd, non_max_suppression, lgamma, digamma, randn_like, nb_log_prob, zinb_log_prob, poisson_log_prob, gamma_sample, poisson_sample, fft, ifft, rfft, irfft, fftn, ifftn, rfftn, irfftn, fft2, ifft2, rfft2, irfft2, afno2d, batch_norm, group_norm, instance_norm, prelu, mish, multihead_attention, positional_encoding, smooth_l1_loss, nll_loss, kl_div, binary_cross_entropy_with_logits, ctc_loss, selective_scan, ssd_scan, trapezoid_scan, nn_conv, dmpnn, mesh_block
-%   The library's functions, by their references' names, on the session's tensors (help mojolearn.SessionFunctions): LanguageModelTrainer, adapters, astro, base, bayes, calibration, catalog, causal, chem, cluster, compose, conformal, constants, covariance, cross_vendor, dae, datasets, dde, decomposition, diagnostics, differentiate, ecg, ensemble, exporters, feature_extraction, feature_selection, fem, image, importers, inspection, integrate, io, isotonic, linalg, linear_model, lm_corpus, lowbit, manifold, mcrisk, medimg, metrics, model_selection, models, ndimage, neighbors, neuralops, nn, odr, ops, optimize, parallel_training, pde, pharmacometrics, pharmadev, portfolio, preprocessing, random_projection, resample, sde, signal, sparse, spatial, special, stats, survival, svm, training, tree, utils, verification, array_astype, array_reduce, brier_score, characteristic_stability_index, check, check_verdict, cite, co_occurrence, concordance_index, concordance_index_censored, concordance_index_ipcw, conformance_diff, conformance_export, conformance_validate, cumulative_dynamic_auc, device_plan_log, digest, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph, get_config, gpu_arch, gpu_arch_how, integrated_brier_score, knn_graph, kpss_test, layer_norm_backward, layer_norm_forward, logistic_conf_int, logistic_inference, logrank_test, median, minmax_similarity, multivariate_logrank_test, nanmedian, nanpercentile, nanquantile, neighbors_graph, nhood_enrichment, numeric_mode, numeric_profile, numeric_profile_measured, numeric_profiles, percentile, population_stability_index, quantile, rank_genes_groups, recipe, refine, resident_close, resident_open, resident_stats, ripley, runtime_report, scorecard_ks, scorecard_points, scorecard_score, select_d, select_features_by_iv, set_config, set_numeric_mode, set_numeric_profile, shared_neighbors_graph, spatial_autocorr, spatial_neighbors, standard_bins, tanimoto_similarity, vario_estimate, vendor, woe_binning, woe_transform, fft, interpolate
+%   The library's functions, by their references' names, on the session's tensors (help mojolearn.SessionFunctions): LanguageModelTrainer, adapters, astro, base, bayes, bayesopt, calibration, catalog, causal, cde, chem, cluster, compose, conformal, constants, control, covariance, cross_vendor, cvxlayers, dae, datasets, dde, decomposition, diagnostics, differentiate, dmd, ecg, ensemble, exporters, feature_extraction, feature_selection, fem, fftpack, image, importers, infer, inspection, integrate, io, isotonic, linalg, linear_model, lm_corpus, lowbit, manifold, manifoldopt, mcrisk, medimg, metrics, model_selection, models, ndimage, neighbors, neuralops, nn, odr, ops, optimize, ot, parallel_training, pce, pde, pharmacometrics, pharmadev, portfolio, preprocessing, random_projection, resample, sde, sensitivity, signal, sindy, sparse, spatial, special, stats, survival, svm, training, tree, utils, verification, array_astype, array_reduce, brier_score, characteristic_stability_index, check, check_verdict, cite, co_occurrence, concordance_index, concordance_index_censored, concordance_index_ipcw, conformance_diff, conformance_export, conformance_validate, cumulative_dynamic_auc, device_plan_log, digest, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph, get_config, gpu_arch, gpu_arch_how, integrated_brier_score, knn_graph, kpss_test, layer_norm_backward, layer_norm_forward, logistic_conf_int, logistic_inference, logrank_test, median, minmax_similarity, multivariate_logrank_test, nanmedian, nanpercentile, nanquantile, neighbors_graph, nhood_enrichment, numeric_mode, numeric_profile, numeric_profile_measured, numeric_profiles, percentile, population_stability_index, quantile, rank_genes_groups, recipe, refine, resident_close, resident_open, resident_stats, ripley, runtime_report, scorecard_ks, scorecard_points, scorecard_score, select_d, select_features_by_iv, set_config, set_numeric_mode, set_numeric_profile, shared_neighbors_graph, spatial_autocorr, spatial_neighbors, standard_bins, tanimoto_similarity, vario_estimate, vendor, woe_binning, woe_transform, fft, interpolate
 %   Its estimators, by their classes' names, made in the session (help mojolearn.SessionEstimator): pca = s.PCA('n_components', 3); pca.fit(x)
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
@@ -20,30 +20,37 @@ classdef Session < mojolearn.Model
         astro  % astro on the session's tensors.
         base  % base on the session's tensors.
         bayes  % bayes on the session's tensors.
+        bayesopt  % bayesopt on the session's tensors.
         calibration  % calibration on the session's tensors.
         catalog  % catalog on the session's tensors.
         causal  % causal on the session's tensors.
+        cde  % cde on the session's tensors.
         chem  % chem on the session's tensors.
         cluster  % cluster on the session's tensors.
         compose  % compose on the session's tensors.
         conformal  % conformal on the session's tensors.
         constants  % constants on the session's tensors.
+        control  % control on the session's tensors.
         covariance  % covariance on the session's tensors.
         cross_vendor  % cross_vendor on the session's tensors.
+        cvxlayers  % cvxlayers on the session's tensors.
         dae  % dae on the session's tensors.
         datasets  % datasets on the session's tensors.
         dde  % dde on the session's tensors.
         decomposition  % decomposition on the session's tensors.
         diagnostics  % diagnostics on the session's tensors.
         differentiate  % differentiate on the session's tensors.
+        dmd  % dmd on the session's tensors.
         ecg  % ecg on the session's tensors.
         ensemble  % ensemble on the session's tensors.
         exporters  % exporters on the session's tensors.
         feature_extraction  % feature_extraction on the session's tensors.
         feature_selection  % feature_selection on the session's tensors.
         fem  % fem on the session's tensors.
+        fftpack  % fftpack on the session's tensors.
         image  % image on the session's tensors.
         importers  % importers on the session's tensors.
+        infer  % infer on the session's tensors.
         inspection  % inspection on the session's tensors.
         integrate  % integrate on the session's tensors.
         io  % io on the session's tensors.
@@ -53,6 +60,7 @@ classdef Session < mojolearn.Model
         lm_corpus  % lm_corpus on the session's tensors.
         lowbit  % lowbit on the session's tensors.
         manifold  % manifold on the session's tensors.
+        manifoldopt  % manifoldopt on the session's tensors.
         mcrisk  % mcrisk on the session's tensors.
         medimg  % medimg on the session's tensors.
         metrics  % metrics on the session's tensors.
@@ -65,7 +73,9 @@ classdef Session < mojolearn.Model
         odr  % odr on the session's tensors.
         ops  % ops on the session's tensors.
         optimize  % optimize on the session's tensors.
+        ot  % ot on the session's tensors.
         parallel_training  % parallel_training on the session's tensors.
+        pce  % pce on the session's tensors.
         pde  % pde on the session's tensors.
         pharmacometrics  % pharmacometrics on the session's tensors.
         pharmadev  % pharmadev on the session's tensors.
@@ -74,7 +84,9 @@ classdef Session < mojolearn.Model
         random_projection  % random_projection on the session's tensors.
         resample  % resample on the session's tensors.
         sde  % sde on the session's tensors.
+        sensitivity  % sensitivity on the session's tensors.
         signal  % signal on the session's tensors.
+        sindy  % sindy on the session's tensors.
         sparse  % sparse on the session's tensors.
         spatial  % spatial on the session's tensors.
         special  % special on the session's tensors.
@@ -661,6 +673,7 @@ classdef Session < mojolearn.Model
         SparseCoder  % SparseCoder on the session's tensors.
         SparsePCA  % SparsePCA on the session's tensors.
         SparseRandomProjection  % SparseRandomProjection on the session's tensors.
+        Sparsemax  % Sparsemax on the session's tensors.
         SpectralBiclustering  % SpectralBiclustering on the session's tensors.
         SpectralClustering  % SpectralClustering on the session's tensors.
         SpectralCoclustering  % SpectralCoclustering on the session's tensors.
@@ -743,30 +756,37 @@ classdef Session < mojolearn.Model
         function v = get.astro(obj), v = mojolearn.SessionFunctions(obj, 'astro'); end
         function v = get.base(obj), v = mojolearn.SessionFunctions(obj, 'base'); end
         function v = get.bayes(obj), v = mojolearn.SessionFunctions(obj, 'bayes'); end
+        function v = get.bayesopt(obj), v = mojolearn.SessionFunctions(obj, 'bayesopt'); end
         function v = get.calibration(obj), v = mojolearn.SessionFunctions(obj, 'calibration'); end
         function v = get.catalog(obj), v = mojolearn.SessionFunctions(obj, 'catalog'); end
         function v = get.causal(obj), v = mojolearn.SessionFunctions(obj, 'causal'); end
+        function v = get.cde(obj), v = mojolearn.SessionFunctions(obj, 'cde'); end
         function v = get.chem(obj), v = mojolearn.SessionFunctions(obj, 'chem'); end
         function v = get.cluster(obj), v = mojolearn.SessionFunctions(obj, 'cluster'); end
         function v = get.compose(obj), v = mojolearn.SessionFunctions(obj, 'compose'); end
         function v = get.conformal(obj), v = mojolearn.SessionFunctions(obj, 'conformal'); end
         function v = get.constants(obj), v = mojolearn.SessionFunctions(obj, 'constants'); end
+        function v = get.control(obj), v = mojolearn.SessionFunctions(obj, 'control'); end
         function v = get.covariance(obj), v = mojolearn.SessionFunctions(obj, 'covariance'); end
         function v = get.cross_vendor(obj), v = mojolearn.SessionFunctions(obj, 'cross_vendor'); end
+        function v = get.cvxlayers(obj), v = mojolearn.SessionFunctions(obj, 'cvxlayers'); end
         function v = get.dae(obj), v = mojolearn.SessionFunctions(obj, 'dae'); end
         function v = get.datasets(obj), v = mojolearn.SessionFunctions(obj, 'datasets'); end
         function v = get.dde(obj), v = mojolearn.SessionFunctions(obj, 'dde'); end
         function v = get.decomposition(obj), v = mojolearn.SessionFunctions(obj, 'decomposition'); end
         function v = get.diagnostics(obj), v = mojolearn.SessionFunctions(obj, 'diagnostics'); end
         function v = get.differentiate(obj), v = mojolearn.SessionFunctions(obj, 'differentiate'); end
+        function v = get.dmd(obj), v = mojolearn.SessionFunctions(obj, 'dmd'); end
         function v = get.ecg(obj), v = mojolearn.SessionFunctions(obj, 'ecg'); end
         function v = get.ensemble(obj), v = mojolearn.SessionFunctions(obj, 'ensemble'); end
         function v = get.exporters(obj), v = mojolearn.SessionFunctions(obj, 'exporters'); end
         function v = get.feature_extraction(obj), v = mojolearn.SessionFunctions(obj, 'feature_extraction'); end
         function v = get.feature_selection(obj), v = mojolearn.SessionFunctions(obj, 'feature_selection'); end
         function v = get.fem(obj), v = mojolearn.SessionFunctions(obj, 'fem'); end
+        function v = get.fftpack(obj), v = mojolearn.SessionFunctions(obj, 'fftpack'); end
         function v = get.image(obj), v = mojolearn.SessionFunctions(obj, 'image'); end
         function v = get.importers(obj), v = mojolearn.SessionFunctions(obj, 'importers'); end
+        function v = get.infer(obj), v = mojolearn.SessionFunctions(obj, 'infer'); end
         function v = get.inspection(obj), v = mojolearn.SessionFunctions(obj, 'inspection'); end
         function v = get.integrate(obj), v = mojolearn.SessionFunctions(obj, 'integrate'); end
         function v = get.io(obj), v = mojolearn.SessionFunctions(obj, 'io'); end
@@ -776,6 +796,7 @@ classdef Session < mojolearn.Model
         function v = get.lm_corpus(obj), v = mojolearn.SessionFunctions(obj, 'lm_corpus'); end
         function v = get.lowbit(obj), v = mojolearn.SessionFunctions(obj, 'lowbit'); end
         function v = get.manifold(obj), v = mojolearn.SessionFunctions(obj, 'manifold'); end
+        function v = get.manifoldopt(obj), v = mojolearn.SessionFunctions(obj, 'manifoldopt'); end
         function v = get.mcrisk(obj), v = mojolearn.SessionFunctions(obj, 'mcrisk'); end
         function v = get.medimg(obj), v = mojolearn.SessionFunctions(obj, 'medimg'); end
         function v = get.metrics(obj), v = mojolearn.SessionFunctions(obj, 'metrics'); end
@@ -788,7 +809,9 @@ classdef Session < mojolearn.Model
         function v = get.odr(obj), v = mojolearn.SessionFunctions(obj, 'odr'); end
         function v = get.ops(obj), v = mojolearn.SessionFunctions(obj, 'ops'); end
         function v = get.optimize(obj), v = mojolearn.SessionFunctions(obj, 'optimize'); end
+        function v = get.ot(obj), v = mojolearn.SessionFunctions(obj, 'ot'); end
         function v = get.parallel_training(obj), v = mojolearn.SessionFunctions(obj, 'parallel_training'); end
+        function v = get.pce(obj), v = mojolearn.SessionFunctions(obj, 'pce'); end
         function v = get.pde(obj), v = mojolearn.SessionFunctions(obj, 'pde'); end
         function v = get.pharmacometrics(obj), v = mojolearn.SessionFunctions(obj, 'pharmacometrics'); end
         function v = get.pharmadev(obj), v = mojolearn.SessionFunctions(obj, 'pharmadev'); end
@@ -797,7 +820,9 @@ classdef Session < mojolearn.Model
         function v = get.random_projection(obj), v = mojolearn.SessionFunctions(obj, 'random_projection'); end
         function v = get.resample(obj), v = mojolearn.SessionFunctions(obj, 'resample'); end
         function v = get.sde(obj), v = mojolearn.SessionFunctions(obj, 'sde'); end
+        function v = get.sensitivity(obj), v = mojolearn.SessionFunctions(obj, 'sensitivity'); end
         function v = get.signal(obj), v = mojolearn.SessionFunctions(obj, 'signal'); end
+        function v = get.sindy(obj), v = mojolearn.SessionFunctions(obj, 'sindy'); end
         function v = get.sparse(obj), v = mojolearn.SessionFunctions(obj, 'sparse'); end
         function v = get.spatial(obj), v = mojolearn.SessionFunctions(obj, 'spatial'); end
         function v = get.special(obj), v = mojolearn.SessionFunctions(obj, 'special'); end
@@ -1384,6 +1409,7 @@ classdef Session < mojolearn.Model
         function v = get.SparseCoder(obj), v = mojolearn.SessionFunctions(obj, 'SparseCoder'); end
         function v = get.SparsePCA(obj), v = mojolearn.SessionFunctions(obj, 'SparsePCA'); end
         function v = get.SparseRandomProjection(obj), v = mojolearn.SessionFunctions(obj, 'SparseRandomProjection'); end
+        function v = get.Sparsemax(obj), v = mojolearn.SessionFunctions(obj, 'Sparsemax'); end
         function v = get.SpectralBiclustering(obj), v = mojolearn.SessionFunctions(obj, 'SpectralBiclustering'); end
         function v = get.SpectralClustering(obj), v = mojolearn.SessionFunctions(obj, 'SpectralClustering'); end
         function v = get.SpectralCoclustering(obj), v = mojolearn.SessionFunctions(obj, 'SpectralCoclustering'); end
@@ -3225,8 +3251,11 @@ classdef Session < mojolearn.Model
             %FUNCTION_REPORT  The Python method function_report (keywords: fields). What each function of the library called in this session since its graph was last reset did (`reset` clears the list), with the functions of the last program run: where it ran, how each input reached it and how each output became a tensor.
             %   fields: The members of each call's record to answer, by name (for example ['function', 'copies']); None
             %     answers every member. 'total' answers one object instead, with the function '*': the uploads and
-            %     downloads of every function this session has run, those that derivative rules call included
-            %     (list|tuple|str|None, default null).
+            %     downloads of every function this session has run, those that derivative rules call included, and the
+            %     blocks that the steps of a pipeline inside one of them passed through host memory. It counts the
+            %     functions' own copies only: an array given to the session from host memory (tensor, ids), one read
+            %     back from it (numpy, item, grad, function_value) and what an operation of the session itself moves are
+            %     not in it (list|tuple|str|None, default null).
             %   Returns report: A JSON list with one object per function call, in order: function (its path), ran ('cpu'
             %     or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty), copies
             %     (conversions made to give session operations a float32 tensor, and one for each tensor whose numbers

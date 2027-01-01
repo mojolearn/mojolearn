@@ -1,5 +1,5 @@
 function varargout = general_cosine(varargin)
-%GENERAL_COSINE  A sum of cosines about the middle of the window (scipy.signal.windows.general_cosine): a[k] cos(k z), z from -pi to pi. Example: general_cosine(5, [0.5, 0.5]) is hann(5).
+%GENERAL_COSINE  A sum of cosines about the middle of the window (scipy.signal.windows.general_cosine): a[k] cos(k z), z from -pi to pi. Example: general_cosine(5, [0.5, 0.5]) is hann(5). Its table is made on the CPU.
 %   [w] = mojolearn.signal.windows.general_cosine(M, a, sym, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     M: The number of points (int, required).

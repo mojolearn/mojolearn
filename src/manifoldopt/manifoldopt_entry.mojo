@@ -30,7 +30,7 @@ answer stays there. Python-free; no state; each function of this file once per c
 from core.d64_words import dsqrt64, dw
 from core.device_lent import LentAnswers
 from core.fn_f5_shared import (
-    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_mint,
+    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_mint, f5_text_field,
 )
 from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -49,11 +49,11 @@ from manifoldopt.manifolds import (
 )
 from manifoldopt.problem import factor_row
 from manifoldopt.words import (
-    JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, JOB_RANDOM, JOB_SOLVE, JOB_TAPE, JOB_TAPE_PULL, LINE_ADAPTIVE, MF_ROOT_BELOW,
+    END_EVALUATIONS, END_GRADIENT, END_ITERATIONS, END_STEP, JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, JOB_RANDOM, JOB_SOLVE, JOB_TAPE, JOB_TAPE_PULL, LINE_ADAPTIVE, MF_ROOT_BELOW,
     MH_BETA, MH_DRAWS, MH_MAXEVAL, MH_MAXINNER, MH_MAXITER, MH_MAXTRY, MH_MININNER, MH_NORMALS, MH_SEARCH, MH_STARTS, MK_ELLIPTOPE, MK_EUCLIDEAN,
     MK_FIXED_RANK, MK_GRASSMANN, MK_OBLIQUE, MK_POSITIVE, MK_PSD_RANK, MK_ROTATIONS, MK_SPD, MK_STIEFEL, MK_UNITARY, MT_WORDS, NU_ALL, NU_ENOUGH,
     NU_FIRST, NU_GRAD, NU_HOPE, NU_INWARD, NU_KAPPA, NU_ORTH, NU_RADIUS, NU_REGULAR, NU_RHO, NU_SEED, NU_SELF, NU_SHRINK, NU_STEP, NU_THETA,
-    NU_WIDEST, SC_COST, SC_P1, SG_MAIN, SM_CONJUGATE, SM_REGION, SM_SIMPLEX, SM_SWARM,
+    NU_WIDEST, SC_COST, SC_P1, SC_STEP, SG_MAIN, SM_CONJUGATE, SM_REGION, SM_SIMPLEX, SM_SWARM,
 )
 from optimize.points_asked_cells import PA_UNIT
 
@@ -479,6 +479,19 @@ def _positive(where: String, name: String, value: Float64) raises:
         raise Error("ValueError: " + where + ": " + name + " must be above 0, got " + String(value))
 
 
+def _reason(how: Int) -> String:
+    """What END_* `how` (manifoldopt/words.mojo) says."""
+    if how == END_GRADIENT:
+        return String("the gradient is shorter than min_gradient_norm")
+    if how == END_ITERATIONS:
+        return String("max_iterations was reached")
+    if how == END_EVALUATIONS:
+        return String("max_cost_evaluations was reached")
+    if how == END_STEP:
+        return String("no step, or only one shorter than min_step_size, lowers the cost")
+    return String("a value is not a number")
+
+
 def _solve(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """33 .. 37."""
     var method = operation - MO_FN_DESCENT
@@ -584,11 +597,19 @@ def _solve(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     s.call.out_at[0] = _answer(there, fields, "point", MEMBER_F64, s.answer_shape(own))
     s.call.out_at[1] = _answer(there, fields, "cost", MEMBER_F64, s.answer_shape(number))
     s.call.iterations = _answer(there, fields, "iterations", MEMBER_I32, s.answer_shape(number))
-    s.call.ended = _answer(there, fields, "stopping_criterion", MEMBER_I32, s.answer_shape(number))
+    s.call.ended = _answer(there, fields, "status", MEMBER_I32, s.answer_shape(number))
     s.call.out_at[2] = _answer(there, fields, "gradient_norm", MEMBER_F64, s.answer_shape(number))
     s.call.evaluations = _answer(there, fields, "cost_evaluations", MEMBER_I32, s.answer_shape(number))
+    s.answers(3, r.sc + SC_STEP, 1)
+    s.call.out_at[3] = _answer(there, fields, "step_size", MEMBER_F64, s.answer_shape(number))
     s.finish(plan)
     _run(s)
+    if not s.call.there:  # (of answers that stay on the device status alone says it: no number comes home for a text)
+        var texts = List[String]()
+        var how = f5_lent[DType.int32](s.call.ended, s.call.problems)
+        for k in range(len(how)):  # PACK: a text a problem
+            texts.append(_reason(Int(how[k])))
+        fields.append(f5_text_field("stopping_criterion", texts, 0 if len(s.batch) == 0 else 1))
     there.give_into(fields)
     f5_mint(fields^, result)
 

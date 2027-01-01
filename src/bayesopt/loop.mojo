@@ -13,7 +13,7 @@ after another, the ones before pending, so that they spread. The same record giv
 
 THE CLOSED LOOP asks and tells itself, its objective a saved program (usermodel/replay.mojo) that is run where the library runs. State: none."""
 from core.d64_words import dv, dw
-from core.device_lent import words_home
+from core.device_lent import lent_home
 from core.fn_f5_shared import f5_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -23,14 +23,16 @@ from max.gpu.host import DeviceBuffer
 from optimize.quad_words import QuadArgs
 from randstreams.qmc import SOBOL_MAX_DIM, sobol_table
 from usermodel.replay import Lent, ProgramReplay
-from bayesopt.acquire import BoHead, BoSeek, bo_make_on, bo_optimize_on, bo_value_on
+from bayesopt.acquire import BoHead, BoSeek, bo_frame_images, bo_make_on, bo_optimize_on, bo_value_on
 from optimize.word_column import WordColumn
-from bayesopt.fit import BoFit, BoGiven, bo_fit_on
+from bayesopt.fit import BoFit, BoFrame, BoGiven, bo_fit_on
 from bayesopt.fit_pull import bo_fit_pull_on
 from bayesopt.model_pull import bo_front_bar_on, bo_host_doubles, bo_optimum_bar_on
+from bayesopt.search import bo_came_home
 from bayesopt.words import (
-    AH_BEST, AH_BETA, AH_D, AH_F, AH_FB, AH_KIND, AH_LIMITED, AH_S, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB,
-    BC_INCUMBENT, BC_RAW, STATE_MAGIC, W_D, W_LEN, model_words,
+    AH_BEST, AH_BETA, AH_D, AH_F, AH_FAT, AH_FB, AH_GIVEN, AH_KIND, AH_LIMITED, AH_M, AH_N, AH_S, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_Q_EI, AK_Q_LOG_EI,
+    AK_Q_NEI, AK_Q_UCB, AK_UCB, BC_AVOIDED, BC_CLEAR, BC_INCUMBENT, BC_KEPT, BC_PICK, BC_RAW, PK_SLOPES, STATE_MAGIC, W_B, W_D, W_F, W_HEAD, W_LEN,
+    W_M, W_N, W_PICK, W_Q, model_words,
 )
 
 # ---- the record's settings
@@ -159,20 +161,74 @@ def bo_incumbent_on[C: WordColumn](record: BoRecord) raises -> List[Float64]:
     c.load(W_LEN, record.given(record.outcomes_at()).address, n * m, True, False)
     c.load(limits, record.given(record.limits_at()).address, 2 * m, True, False)
     c.run[BC_INCUMBENT](1, 0, 0, 8 * n * m, QuadArgs(W_LEN, n, m, limits, sign, to))
+    bo_came_home()
     var words = c.take(to, 3)
     var found: List[Float64] = [dv(words[0]), dv(words[1]), dv(words[2])]
     return found^
 
 
+# ---------------------------------------------------------------- a baseline's points that count
+
+
+def bo_prune_on[C: WordColumn](mut head: BoHead, model: BoGiven, baseline: BoGiven, where: String) raises:
+    """Leaves out of `head`, a noisy expected improvement about to be made, the points of `baseline` that are the reference of none of its samples:
+    a front without them costs less and its samples count from the same outcomes. The baseline alone is made once for it; one number a point
+    comes home. The points kept: head.kept, all of them where that stays empty."""
+    var front = head.whole(AH_FB)
+    if front < 2:
+        return
+    var waiting = head.whole(AH_F) - front
+    var m = head.whole(AH_M)
+    var s = head.whole(AH_S)
+    var alone = head.copy()
+    alone.numbers[AH_F] = Float64(front)
+    var room = BoRoom(alone.words())
+    var at = room.given()
+    bo_make_on[C](alone, model, BoGiven(), 0, baseline, BoGiven(), at.address, at.there, where)
+    var frame = BoFrame()
+    bo_frame_images(frame, alone)
+    frame.set(W_M, m)
+    frame.set(W_N, head.whole(AH_N))
+    frame.set(W_D, head.whole(AH_D))
+    frame.set(W_F, front)
+    frame.set(W_B, 1)
+    frame.set(W_Q, 1)
+    frame.room(W_PICK, s * (PK_SLOPES + m))
+    var none = frame.total  # (BC_PICK takes gradients in the samples' two numbers too: 0)
+    var found = none + 2 * s
+    var c = C(found + front, 1)
+    c.load(frame.at(W_HEAD), at.address, alone.words(), at.wide, at.there)
+    c.put(0, frame.words.copy())
+    c.run[BC_CLEAR](2 * s, 0, 0, 1, QuadArgs(none))
+    c.run[BC_PICK, AK_Q_EI](s, m * front + m, 0, m * front * front + 60 * front, QuadArgs(none, none + s))
+    c.run[BC_KEPT](front, 0, 0, s, QuadArgs(found))
+    bo_came_home()  # (which points are kept)
+    var told = c.take(found, front)
+    c.finish()
+    _ = len(room.host) + len(room.there)  # read by the launches above
+    var kept = List[Int]()
+    for t in range(front):  # small-loop(the baseline's points)
+        if dv(told[t]) > 0.0:
+            kept.append(t)
+    if len(kept) == front or len(kept) == 0:
+        return
+    head.numbers[AH_FB] = Float64(len(kept))
+    head.numbers[AH_F] = Float64(len(kept) + waiting)
+    head.numbers[AH_GIVEN] = Float64(front + waiting)
+    head.kept = kept^
+
+
 # ---------------------------------------------------------------- several points, one after another
 
 
-def bo_greedy_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises:
+def bo_greedy_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises -> List[Float32]:
     """g.q points by themselves, at `to`, each found with the ones before it pending: the first by the function as it is, each other one by a
-    function whose front has one point more, read where the search before wrote it."""
+    function whose front has one point more, read where the search before wrote it. The value at each when it was found."""
     var d = head_in.whole(AH_D)
     var head = head_in.copy()
+    head.kept = List[Int]()  # (a wider front is made of the front as it stands)
     var held = acqf
+    var told = List[Float32](capacity=g.q)
     var rooms = List[BoRoom]()
     for k in range(g.q):  # driver-loop: over the points, each of which needs the ones before it
         var one = BoSeek(1, g.restarts, g.raw, g.bounds.copy())
@@ -180,7 +236,8 @@ def bo_greedy_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: B
         one.maxiter = g.maxiter
         one.starts = g.starts
         one.given = g.given
-        _ = bo_optimize_on[C](head, held, one, to.past(k * d), where)
+        var value = bo_optimize_on[C](head, held, one, to.past(k * d), where)
+        told.append(value[0])
         if k == g.q - 1:
             break
         var places = head.places()
@@ -194,21 +251,42 @@ def bo_greedy_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: B
         held = at
         head = wider^
     _ = len(rooms)  # the functions the searches read
+    return told^
 
 
-def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven, count: Int, q: Int, unique: Bool, to: BoGiven,
-                                where: String) raises -> List[Float32]:
-    """The q best of `count` points, at `to`, one after another as `bo_greedy_on`; their values. `unique`: none is taken twice."""
+def bo_avoided_on[C: WordColumn](choices: BoGiven, count: Int, avoid: BoGiven, rows: Int, d: Int) raises -> List[Bool]:
+    """Which of `count` points are among the `rows` points of `avoid`: a number a choice comes home. None is where there is nothing to avoid."""
+    var taken = List[Bool](length=count, fill=False)
+    if rows < 1:
+        return taken^
+    var second = count * d
+    var found = second + rows * d
+    var c = C(found + count, 1)
+    c.load(0, choices.address, count * d, choices.wide, choices.there)
+    c.load(second, avoid.address, rows * d, avoid.wide, avoid.there)
+    c.run[BC_AVOIDED](count, 0, 0, rows * d, QuadArgs(found, 0, second, d, rows))
+    bo_came_home()  # (which choices are to be avoided)
+    var words = c.take(found, count)
+    c.finish()
+    for e in range(count):  # small-loop(the choices, which the driver decides by)
+        taken[e] = dv(words[e]) > 0.0
+    return taken^
+
+
+def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven, count: Int, q: Int, unique: Bool, var taken: List[Bool], most: Int,
+                                to: BoGiven, where: String) raises -> List[Float32]:
+    """The q best of `count` points, at `to`, one after another as `bo_greedy_on`; their values. `unique`: none is taken twice. `taken`: the points
+    that are not to be taken at all. `most`: the most points evaluated at a time."""
     var d = head_in.whole(AH_D)
     var head = head_in.copy()
     var held = acqf
     var rooms = List[BoRoom]()
-    var taken = List[Bool](length=count, fill=False)
     var told = List[Float32](capacity=q)
     var moved = C(d, 1)
     for k in range(q):  # driver-loop: over the points, each of which needs the ones before it
         var values = List[Float32](length=count, fill=Float32(0))
-        bo_value_on[C](head, held, choices, count, 1, BoGiven(), BoGiven(Int(values.unsafe_ptr())), where)
+        bo_came_home()  # (the choices' values)
+        bo_value_on[C](head, held, choices, count, 1, BoGiven(), BoGiven(Int(values.unsafe_ptr())), where, most)
         var best = -1
         for e in range(count):  # small-loop(the choices' values, which the driver decides by)
             if taken[e] or values[e] != values[e]:
@@ -217,7 +295,8 @@ def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiv
                 best = e
         if best < 0:
             raise Error("ValueError: " + where + ": the acquisition function is not a number at any choice that is left")
-        taken[best] = unique
+        if unique:
+            taken[best] = True
         told.append(values[best])
         var row = choices.past(best * d)
         moved.load(0, row.address, d, row.wide, row.there)
@@ -304,6 +383,8 @@ def _head_of(record: BoRecord, alone: Bool, waiting: Int, best: Float64) -> BoHe
     head.numbers[AH_BEST] = best
     head.numbers[AH_BETA] = record.numbers[RS_BETA]
     head.set_seed(record.seed() + UInt64(n))
+    if kind == AK_Q_NEI:
+        head.numbers[AH_FAT] = 0.0  # (q_noisy_expected_improvement's default)
     var base = n if kind == AK_Q_NEI else 0
     if kind != AK_UCB and kind != AK_LOG_EI and kind != AK_LOG_CEI:
         head.numbers[AH_S] = Float64(_SAMPLES)
@@ -345,6 +426,7 @@ def bo_suggest_bar_on[C: WordColumn](record: BoRecord, x: List[Float64], bar: Li
     bo_fit_pull_on[C](fit, True, at, there, bo_host_doubles(in_points), bo_host_doubles(in_outcomes), BoGiven(), BoGiven(), 0, where)
     var c = C(1, 1)
     c.load(0, here.past(AH_BEST).address, 1, here.wide, here.there)
+    bo_came_home()
     var words = c.take(0, 1)
     var in_best = dv(words[0])
     _ = len(model.host) + len(model.there) + len(room.host) + len(room.there)  # read by the launches above
@@ -380,6 +462,8 @@ def bo_suggest_on[C: WordColumn](record: BoRecord, q: Int, pending: List[Float32
     var best = bo_incumbent_on[C](record)
     var head = _head_of(record, q == 1 and waiting == 0, waiting, best[0])
     var base = head.whole(AH_FB)
+    if base > 0:
+        bo_prune_on[C](head, at, record.given(record.points_at()), where)
     var room = BoRoom(head.words())
     var to = room.given()
     bo_make_on[C](head, at, BoGiven(), 0, record.given(record.points_at()) if base > 0 else BoGiven(),
@@ -389,7 +473,7 @@ def bo_suggest_on[C: WordColumn](record: BoRecord, q: Int, pending: List[Float32
     seek.starts = record.given(record.points_at() + Int(best[1]) * d)
     seek.given = 1
     var found = List[Float32](length=q * d, fill=Float32(0))
-    bo_greedy_on[C](head, to, seek, BoGiven(Int(found.unsafe_ptr())), where)
+    _ = bo_greedy_on[C](head, to, seek, BoGiven(Int(found.unsafe_ptr())), where)
     _ = len(model.host) + len(model.there)  # the model and the function, read by the launches above
     _ = len(room.host) + len(room.there)
     return found^
@@ -447,7 +531,7 @@ struct _Objective(Movable):
             ctx.synchronize()
             self.replay.evaluate_slots(Lent(Int(self.there[0].unsafe_ptr()), 0), Lent(0, 0), Lent(Int(self.there[1].unsafe_ptr()), 0), Lent(0, 0),
                                        Lent(0, 0), False)
-            values = words_home[DType.float32](Int(self.there[1].unsafe_ptr()), self.m)
+            values = lent_home[DType.float32](Int(self.there[1].unsafe_ptr()), self.m)
         _ = len(point)  # read through its address above
         return values^
 

@@ -1,12 +1,12 @@
 diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
 --- a/gemm/operand_cells.mojo
 +++ b/gemm/operand_cells.mojo
-@@ -407,7 +407,7 @@
-         if largest > _FP8_INFINITY:
+@@ -542,7 +542,7 @@
              return UInt32(255)
          return operand_scale_byte[KIND](largest)
      elif KIND == MX_F16:
 -        return max(operand_scale_byte[KIND](largest), UInt32(mx_least_scale_byte(KIND)))
 +        return max(operand_scale_byte[KIND](largest) - 1, UInt32(mx_least_scale_byte(KIND)))  # SABOTAGE w970-f16-scale-low: the tensor's scale one power of two too small, both columns
-     else:
-         return operand_scale_byte[KIND](largest)
+     elif KIND == OPERAND_I4:
+         if largest == 0:  # (a tensor of zeros has the exponent 0, as int8's)
+             return UInt32(0)

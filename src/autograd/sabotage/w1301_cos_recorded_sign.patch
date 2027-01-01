@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
+--- a/autograd/higher_import.mojo
++++ b/autograd/higher_import.mojo
+@@ -346,7 +346,7 @@
+             return tape.multiply(ex, upstream, imp_unary(tape, ex, x, IMP_COS))
+         if kind == IMP_COS:
+             var along = tape.multiply(ex, upstream, imp_unary(tape, ex, x, IMP_SIN))
+-            return tape.scale(ex, along, Float32(-1))
++            return tape.scale(ex, along, Float32(1))  # SABOTAGE w1301-cos-recorded-sign (lane w1301): the recorded derivative of cos without its minus
+         if kind == IMP_ABS:
+             return tape.multiply(ex, upstream, sign(tape, ex, x))
+         if kind == IMP_RECIPROCAL:

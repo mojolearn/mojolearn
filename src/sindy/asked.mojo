@@ -1,21 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT AN IDENTIFICATION ASKS OF OTHER FAMILIES, each a public function called by its name through the C interface as a caller calls it
-(core/verify_c.mojo), so that no second copy of it stands here and an edit of it rebuilds nothing here:
-  signal.savgol_coeffs   the weights of a smoothing window (`savgol_table`)
+(core/verify_c.mojo), so that no second copy of it stands here and an edit of it rebuilds nothing here (but the weights of a smoothing
+window, `savgol_table`, whose body signal/savgol_weights.mojo is a leaf):
   fftpack.diff           the derivative of a periodic sequence through its frequencies (`periodic_slope`)
   interpolate.splrep, splev   the smoothing spline of a trajectory, its values and its slopes (`spline_slopes`)
 (integrate.solve_ivp: sindy/simulate.mojo.) Once a call of the derivative; the answers are freed on every way out. State: none."""
 from core.c_array_block import CArrayBlock
 from core.d64_words import dv, dw
 from core.device_array_rule import device_lend_record, device_lend_word
-from core.fn_f5_shared import f5_lent
+from core.device_lent import lent_home_counted
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT
 from core.result_store import result_at, result_field
 from core.verify_c import verify_c_function_call, verify_c_function_find, verify_c_result_free
-from sindy.column import SindyColumn
+from optimize.word_column import WordColumn
+from signal.savgol_weights import savgol_row
 
 
 def _whole(value: Int) -> SchemaValue:
@@ -39,17 +40,19 @@ def _lend_answer(mut block: CArrayBlock, handle: Int, name: String) raises:
     _lend(block, name, made.device_word(0) if on else Int(made.data.unsafe_ptr()), MEMBER_F64, dims, on)
 
 
-def spline_slopes[C: SindyColumn](mut c: C, src: Int, values: Int, slopes: Int, lines: Int, n: Int, starts: List[Int], coords: Int, degree: Int,
+def spline_slopes[C: WordColumn](mut c: C, src: Int, values: Int, slopes: Int, lines: Int, n: Int, starts: List[Int], coords: Int, degree: Int,
                                   smoothing: Float64, periodic: Bool) raises:
     """Of each of the `lines` rows of n numbers at `src`, and of each trajectory of it, the spline of `degree` that interpolate.splrep makes with
     s = `smoothing` over the times at `coords`: its values into `values` and its slopes into `slopes`. The times come to the host, where
     splrep chooses the knots of a smoothing spline."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        lent_home_counted()  # (an array of the samples' length: a session's record says it)
     var words = c.take(coords, n)  # (waits, so before the room is asked for)
     var times = List[Float64](capacity=n)
     for k in range(n):  # admission: the times
         times.append(dv(words[k]))
-    var given = c.room(lines * n)
-    c.give(src, lines * n, given, not MEMBER_ROUTE_COLUMN_HOST)
+    var given = c.lend_room(lines * n)
+    c.give(src, lines * n, given, False, not MEMBER_ROUTE_COLUMN_HOST)
     var fit = verify_c_function_find(String("interpolate.splrep"))
     var evaluate = verify_c_function_find(String("interpolate.splev"))
     var made = List[Int]()  # every answer, freed once what is loaded from them has been
@@ -102,36 +105,26 @@ def spline_slopes[C: SindyColumn](mut c: C, src: Int, values: Int, slopes: Int, 
 def savgol_table(window: Int, degree: Int) raises -> List[UInt64]:
     """Row e: the weights of the `window` samples in the value, at the e-th of them, of the polynomial of `degree` that fits them best. The
     window is the same read backwards, so the second half of the rows are the first ones so read."""
-    var function = verify_c_function_find(String("signal.savgol_coeffs"))
+    if degree >= window:
+        raise Error("ValueError: polyorder must be less than window_length.")
+    if degree < 0:
+        raise Error("ValueError: mojolearn.signal: polyorder and deriv must not be negative")
     var table = List[UInt64](length=window * window, fill=UInt64(0))
     for e in range(window // 2 + 1):  # small-loop(the places of a window, at most 32)
-        var keys: List[String] = [String("window_length"), String("polyorder"), String("pos"), String("use")]
-        var values = List[SchemaValue]()
-        values.append(_whole(window))
-        values.append(_whole(degree))
-        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, Float64(e), String("")))
-        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dot")))
-        var handle = verify_c_function_call(function, keys, values, List[String](), List[Int](), List[Int64](), List[Int](), List[Int64](), 0, 0)
-        try:
-            var kept = result_at(handle)
-            var row = f5_lent[DType.float64](Int(kept[].arrays[result_field(kept, String("c"))].data.unsafe_ptr()), window)
-            for k in range(window):  # small-loop(the window)
-                table[e * window + k] = dw(row[k])
-                table[(window - 1 - e) * window + window - 1 - k] = dw(row[k])
-        except problem:
-            verify_c_result_free(handle)
-            raise problem^
-        verify_c_result_free(handle)
+        var row = savgol_row(window, degree, 0, 1.0, Float64(e))
+        for k in range(window):  # small-loop(the window)
+            table[e * window + k] = dw(row[k])
+            table[(window - 1 - e) * window + window - 1 - k] = dw(row[k])
     return table^
 
 
-def periodic_slope[C: SindyColumn](mut c: C, src: Int, dst: Int, lines: Int, n: Int, order: Int, period: Float64) raises:
+def periodic_slope[C: WordColumn](mut c: C, src: Int, dst: Int, lines: Int, n: Int, order: Int, period: Float64) raises:
     """The derivative of `order` of each of the `lines` rows of n numbers at `src`, one period each, into `dst`. A negative period gives the
     transposed product: the derivative's matrix is its transpose times (-1)^order, and so is that of the axis read backwards. fftpack.diff
     takes and answers float32, where the caller's samples are float32 too."""
     var count = lines * n
-    var given = c.room(count)
-    c.give(src, count, given, not MEMBER_ROUTE_COLUMN_HOST)
+    var given = c.lend_room(count)
+    c.give(src, count, given, False, not MEMBER_ROUTE_COLUMN_HOST)
     var keys: List[String] = [String("order"), String("period")]
     var values = List[SchemaValue]()
     values.append(_whole(order))

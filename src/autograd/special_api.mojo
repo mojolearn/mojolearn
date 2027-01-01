@@ -21,8 +21,9 @@
 # TAGS 204 (SPF_TAG_UNARY) and 205 (SPF_TAG_COUNT), in the import family's tag range (autograd/import_api.mojo
 # IMP_TAG_FIRST..IMP_TAG_LAST), answered by SpecialRules from ImportRules' branch that no older tag reaches (after
 # NnScatterRules and QkvRules), so every rule set built on ImportRules (sessions, Program.fit, Sequential's
-# ModelRules) differentiates them and no existing tag pays a compare. A second-order backward refuses both tags by
-# name (autograd/higher_ops.mojo).
+# ModelRules) differentiates them and no existing tag pays a compare. A second-order backward writes lgamma's and
+# digamma's VJPs as nodes (autograd/higher_import.mojo, lane w1301c) and refuses the count likelihoods by name
+# (autograd/higher_ops.mojo).
 #
 # Nothing here is launched per row or per element; one launch a forward and one a backward, any shape.
 from sequence.exec_trait import Exec
@@ -30,12 +31,14 @@ from sequence.ops import FP, Args, OP_FILL, dummy_ptr
 from autograd.tape import Tape, Tensor, BackwardRules
 from autograd.rankn import ShapeN
 from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_POISSON
+from autograd.special_fn import SPF_TRIGAMMA  # lane w1301c
 from autograd.special_ops import (
     OP_SPF_UNARY, OP_SPF_UNARY_VJP, OP_SPF_RANDN, OP_SPF_COUNT_FWD, OP_SPF_COUNT_VJP,
     spf_seed_args,
     OP_SPF_GAMMA_DRAW, OP_SPF_POISSON_DRAW, OP_SPF_ZI_ZERO, OP_SPF_LN_MEAN, OP_SPF_CSR_ROWS, OP_SPF_TAKE_COLS,
 )
 from autograd.special_ops import OP_SPF_BERNOULLI  # lane onnx-ops-5
+from autograd.special_ops import OP_SPF_TRIGAMMA_VJP  # audit w1333: the trigamma node's VJP, its own kernel
 
 comptime SPF_TAG_UNARY = 204
 comptime SPF_TAG_COUNT = 205
@@ -56,8 +59,9 @@ def _spf_same(a: ShapeN, b: ShapeN) -> Bool:
 
 
 def spf_unary[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, kind: Int) raises -> Tensor:
-    """lgamma(x) (kind SPF_LGAMMA) or digamma(x) (SPF_DIGAMMA) elementwise: x's shape, one launch."""
-    if kind != SPF_LGAMMA and kind != SPF_DIGAMMA:
+    """lgamma(x) (kind SPF_LGAMMA) or digamma(x) (SPF_DIGAMMA) elementwise: x's shape, one launch. SPF_TRIGAMMA
+    (lane w1301c): the trigamma, which the recorded backward of a digamma node makes (autograd/higher_import.mojo)."""
+    if kind != SPF_LGAMMA and kind != SPF_DIGAMMA and kind != SPF_TRIGAMMA:
         raise Error("special: unknown unary kind " + String(kind))
     var s = tape.shape_of(x)
     var n = s.count()
@@ -308,6 +312,17 @@ struct SpecialRules(BackwardRules, ImplicitlyCopyable, Movable):
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
     ) raises:
         if tag == SPF_TAG_UNARY:
+            if saved.i1 == SPF_TRIGAMMA:
+                # audit w1333: the trigamma node (a recorded backward of digamma alone makes one) has its VJP in a
+                # kernel of its own, so that the kernel below holds lgamma's and digamma's words alone. One compare a
+                # backward of a special unary node, before its launch. (Stated before the launch below, whose
+                # statements two fault patches read as they stand: autograd/checks/sabotage/coverage_special_digamma_*)
+                var third = Args()
+                third.p0 = inputs[0]
+                third.p2 = upstream
+                third.p3 = gradients[0]
+                ex.launch[OP_SPF_TRIGAMMA_VJP](third, saved.i0)
+                return
             var a = Args()
             a.p0 = inputs[0]
             a.p2 = upstream

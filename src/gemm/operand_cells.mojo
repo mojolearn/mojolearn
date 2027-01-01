@@ -6,8 +6,8 @@
 device kernels (gemm/operand_device.mojo) inline these functions, so their bits agree by construction. A leaf: it imports
 the element cells (gemm/mx_cells.mojo), the shared accumulations (gemm/fold_cell.mojo: the float32 fold of
 linalg.matmul_bf16, the exact sum of linalg.matmul_int8 and matmul_int15), the low-bit profiles' seams and no GPU module.
-A name that begins with `fp8_` serves FP8's own public functions (linalg.matmul_fp8, to_fp8, from_fp8: their requests'
-checks) and nothing else; what serves every kind is named `operand_*` (lane w972, 2026-12-27: `operand_bytes`,
+A name that begins with `fp8_` serves FP8's own product (linalg.matmul_fp8: its request's check) and nothing else;
+`operand_convert_check` was `fp8_convert_check` while to_fp8 and from_fp8 were alone; what serves every kind is named `operand_*` (lane w972, 2026-12-27: `operand_bytes`,
 `operand_strides`, `operand_scaled_load`, `operand_fold_cell`, `operand_largest` were `fp8_operand_bytes`, `fp8_strides`,
 `fp8_load`, `fp8_cell`, `fp8_largest`; `operand_scale_byte` and `operand_element_code`, the elements' rule under
 `operand_scale` and `operand_pack_word`, were `fp8_scale` and `fp8_pack_word`).
@@ -98,6 +98,22 @@ odd row leaves the high four bits of its last byte 0. In the product of rows by 
 side, two products (`PairedStep`), and the 0 past an odd row adds nothing. With `ROWS` False a tensor has one exponent and any
 strides, and a step is one 4-bit code of each side (`PackedStep`): the perceptron's layer products.
 
+ROWS OF BLOCKS (linalg.matmul_mxfp8 and matmul_mxfp4): the operands are gemm/mx_cells.mojo's block-scaled tensors, codes and
+scale bytes as linalg.to_mxfp8 and to_mxfp4 answer them, one scale every 32 elements of a row. A block belongs to a row, so
+the product is rows by rows, C = A . B^T, as the integer rows' is: both operands' blocks then lie along the sum and end at the
+same steps. The cell is THE PRODUCT's above with a scale that changes every 32 steps (`operand_block_cell`): each element is
+decoded at its block's scale, exactly, and flushed; the k steps, the leaves of 128 and the tree are the float32 profile's, so
+
+    product_mx(A, B) == product_f32(from_mx(A), from_mx(B)^T)      bit for bit, on every column.
+
+The two scales of a step are applied to its two elements and never to a block's sum, for THE SCALE IS APPLIED TO EVERY
+ELEMENT's reason. A NaN scale makes every element of its block NaN. A row of 4-bit elements is multiplied as its whole
+bytes: past an odd count stands the element 0, at the block's scale, on both sides.
+
+ONE ARRAY, ONE SCALE, 4-BIT CODES (linalg.to_fp4, from_fp4). The scale is the array's; the codes of each row of the last axis
+begin on a byte, as the block conversions lay them out, so an array keeps its shape but for its last extent. (Inside the
+library a tensor of 4-bit codes is one run without such an end: matmul_fp4 and the perceptron read it with any strides.)
+
 THE ACCUMULATION. Kinds 0 .. 5: float32, `operand_fold_cell` above: the float32 profile's leaves and tree. Kinds 6, 7 and 9:
 EXACT integers, `operand_int_cell`: the int8 products in Int32 (k steps of at most 127 * 127 = 16129 stay below 2^31 for
 k up to INT8_MAX_K = 131072: 2114060288; a longer product is refused), the int4 products in Int32 too (k up to 33554430),
@@ -117,10 +133,9 @@ A power of two keeps `q 2^e` exact, and one a tensor makes all three products of
 
 THE ENDS OF THE INTEGER FORMATS, which a gradient can reach. A tensor that holds a NaN has the exponent word
 OPERAND_EXPONENT_NAN and every cell it enters is NaN: an integer has no NaN code, and one read as 0 would turn a diverged
-weight into a number. (A caller of linalg.quantize_int8 meets the profile's own rule: a NaN is the code 0.) The int15
-profile's seams stop at the ends of 2^e as a float32 (its contract, W-2 and W-7: below 2^-126 the product is 0, above
-2^127 a zero is a NaN, and a tensor whose largest magnitude is below 2^-114 has no scale); a training product goes on
-there exactly, as the int8 seams do (`operand_int15_code`, `operand_int15_rescale`): in range they are the profile's.
+weight into a number: the rule of every integer format, linalg.quantize_int8's rows too (gemm/int8_seams.mojo). Past the ends
+of 2^e as a float32 a code and a sum are still the exact ones, in training as in the public functions: the profiles' own seams
+(checks/integer_codes.mojo, the one rule of int8, int15 and int4).
 
 THE bfloat16 PRODUCT IS THE PROFILE mojolearn.identical.gemm.bf16f32.v1 (gemm/IDENTICAL_LOWBIT_CONTRACT.md), and on a
 device it is linalg.matmul_bf16's own kernel (gemm/bf16_kernel.mojo); the host's cell is the same `fold_cell`."""
@@ -133,7 +148,8 @@ device it is linalg.matmul_bf16's own kernel (gemm/bf16_kernel.mojo); the host's
 # MAX-licensed material was read.
 from std.memory import bitcast
 
-from checks.numerics import f32_to_bf16_bits_rne, ftz, identical_mul, int8_row_exponent, pow2_f32
+from checks.integer_codes import INTEGER_ROW_NAN
+from checks.numerics import f32_to_bf16_bits_rne, ftz, int8_row_exponent
 from checks.numerics_int15 import dequant_int15_pinned, int15_row_exponent, quantize_int15_value
 from core.operand_kinds import (
     OPERAND_KIND_BF16, OPERAND_KIND_F32, OPERAND_KIND_I15, OPERAND_KIND_I4, OPERAND_KIND_I8, OPERAND_SCALE_BYTE,
@@ -141,10 +157,11 @@ from core.operand_kinds import (
     operand_kind_sum,
 )
 from gemm.contract import INT15_MAX_K, INT8_MAX_K, OP_NN, OP_NT, OP_TN
-from gemm.fold_cell import FoldLoad, IntStep, WordLoad, fold_cell, int_sum
+from core.step_words import StepWords
+from gemm.fold_cell import CodeStep, FoldLoad, FoldScale, IntStep, WordLoad, fold_cell, fold_cell_scaled, int_sum
 from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
 from gemm.mx_cells import (
-    MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_least_scale_byte, mx_limit, mx_pack_value, mx_scale_byte,
+    MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_least_scale_byte, mx_limit, mx_pack_value, mx_scale_byte,
     mx_unpack_value,
 )
 
@@ -170,8 +187,8 @@ comptime OPERAND_I4 = OPERAND_KIND_I4
 comptime OPERAND_SCAN_FINITE = 0
 comptime OPERAND_SCAN_NAN = 1
 comptime OPERAND_SCAN_ABSMAX = 2
-#: the exponent word of an integer tensor that holds a NaN (no tensor of numbers has it: an exponent lies in -139 .. 122)
-comptime OPERAND_EXPONENT_NAN = UInt32(0x7FFFFFFF)
+#: the exponent word of an integer tensor that holds a NaN: checks/integer_codes.mojo's, one number for every integer format
+comptime OPERAND_EXPONENT_NAN = UInt32(INTEGER_ROW_NAN)
 
 comptime _FP8_MAGNITUDE = UInt32(0x7FFFFFFF)
 comptime _FP8_INFINITY = UInt32(0x7F800000)
@@ -308,28 +325,47 @@ def operand_fold_cell[oa: MutOrigin, ob: MutOrigin, TA: DType, TB: DType, //, KA
     return fold_cell[CodeLoad[KA], CodeLoad[KB]](a, b, a_scale, b_scale, a_row, a_sp, b_col, b_sp, k, leaf, leaves, 0)
 
 
-@always_inline
-def operand_int15_code(x: Float32, e: Int) -> Int16:
-    """The int15 code of `x` at the tensor's exponent `e`: the profile's (`quantize_int15_value`, clause W-2), and for
-    e below -127, where 2^-e is no float32, the profile's of x 2^64 at e + 64: exact on a normal x, which there is below
-    2^-114 (module note, THE ENDS)."""
-    if e < -127:
-        return quantize_int15_value(identical_mul(ftz(x), pow2_f32(64)), e + 64)
-    return quantize_int15_value(x, e)
+struct BlockScales[T: DType](FoldScale):
+    """The scale bytes of one row of blocks: the word of step p is the byte of block p // MX_BLOCK, read once a block."""
+    comptime RUN = MX_BLOCK
+    var scales: StepWords[Self.T]
+
+    @always_inline
+    def __init__[o: MutOrigin, //](out self, scales: MutPointer[Scalar[Self.T], o]):
+        self.scales = StepWords[Self.T](scales)
+
+    @always_inline
+    def word(self, p: Int) -> UInt32:
+        return self.scales.load(p // MX_BLOCK).cast[DType.uint32]()
 
 
 @always_inline
-def operand_int15_rescale(total: Int64, e_sum: Int) -> Float32:
-    """The float32 of `total` 2^e_sum, flushed: the profile's (`dequant_int15_pinned`, clauses W-6 and W-7) where 2^e_sum
-    is a normal float32. Outside: a zero is zero, above it is the infinity of its sign, below it is scaled in two exact
-    steps, as gemm/int8_seams.mojo `dequant_int8_pinned` does (|total| < 2^44, so under 2^-190 it flushes to zero)."""
-    if e_sum >= -126 and e_sum <= 127:
-        return dequant_int15_pinned(total, e_sum)
-    if total == Int64(0):
-        return Float32(0.0)
-    if e_sum > 127:
-        return dequant_int15_pinned(total, 128)
-    return ftz(identical_mul(dequant_int15_pinned(total, max(e_sum + 64, -126)), pow2_f32(-64)))
+def operand_block_cell[
+    oa: MutOrigin, ob: MutOrigin, osa: MutOrigin, osb: MutOrigin, TA: DType, TB: DType, TS: DType, //, KA: Int, KB: Int
+](
+    a: MutPointer[Scalar[TA], oa],
+    b: MutPointer[Scalar[TB], ob],
+    a_scales: MutPointer[Scalar[TS], osa],
+    b_scales: MutPointer[Scalar[TS], osb],
+    a_row: Int,
+    b_row: Int,
+    k: Int,
+    leaf: Int,
+    leaves: Int,
+) -> Float32:
+    """C[i, j] of rows by rows of block-scaled codes (module note, ROWS OF BLOCKS): `a_row` and `b_row` are the indexes of the
+    two rows' first elements, `a_scales` and `b_scales` the scale bytes of those rows. `operand_fold_cell` with a scale
+    that changes every MX_BLOCK steps: the same decode, step and fold."""
+    return fold_cell_scaled[CodeLoad[KA], CodeLoad[KB]](
+        a, b, BlockScales[TS](a_scales), BlockScales[TS](b_scales), a_row, 1, b_row, 1, k, leaf, leaves, 0
+    )
+
+
+@always_inline
+def operand_row_elements(kind: Int, bytes: Int) -> Int:
+    """The elements a row of `bytes` code bytes is multiplied as: two a byte for a 4-bit kind (a row of an odd count ends with
+    the element 0 of its last byte's high half), else one."""
+    return 2 * bytes if operand_kind_bits(kind) == 4 else bytes
 
 
 @always_inline
@@ -396,10 +432,10 @@ def operand_int_cell[oa: MutOrigin, ob: MutOrigin, T: DType, //, KIND: Int, ROWS
         return bitcast[DType.float32](_FP8_NAN)
     var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](b_exponent))
     comptime if KIND == OPERAND_I15:
-        return operand_int15_rescale(int_sum[DType.int64](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
+        return dequant_int15_pinned(int_sum[DType.int64, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
     else:
         comptime if KIND != OPERAND_I4:
-            return dequant_int8_pinned(int_sum[DType.int32](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
+            return dequant_int8_pinned(int_sum[DType.int32, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
         elif ROWS:
             return dequant_int8_pinned(int_sum[DType.int32, PairedStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
         else:
@@ -502,7 +538,7 @@ def operand_pack_word[KIND: Int](word: UInt32, scale: UInt32, limit: UInt32) -> 
         var code = quantize_int8_value[_I4_LIMIT](bitcast[DType.float32](word), Int(bitcast[DType.int32](scale)))
         return code.cast[DType.uint32]() & UInt32(15)
     elif KIND == OPERAND_I15:
-        return operand_int15_code(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
+        return quantize_int15_value(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
     elif KIND == OPERAND_BF16:
         return f32_to_bf16_bits_rne(bitcast[DType.float32](word)).cast[DType.uint32]()
     else:
@@ -515,14 +551,14 @@ def operand_pack_run[oc: MutOrigin, ox: MutOrigin, T: DType, //, KIND: Int](
 ):
     """Elements `first` .. `last` - 1 of a tensor into their codes: the one loop of both columns' packs. MX_E2M1 and
     OPERAND_I4 write two codes a byte, so their runs start at an even element (a thread or a task owns whole bytes) and
-    the last byte of an odd tensor keeps its high four bits 0, as the block conversions leave them. A tensor of 4-bit
-    integers that holds a NaN has the codes 0 (its exponent word says NaN)."""
+    the last byte of an odd tensor keeps its high four bits 0, as the block conversions leave them. A tensor of either
+    that holds a NaN has the codes 0 (its exponent word or its scale byte says NaN)."""
     comptime if operand_kind_bits(KIND) == 4:
-        comptime if operand_is_integer(KIND):
-            if scale == OPERAND_EXPONENT_NAN:
-                for at in range(first >> 1, (last + 1) >> 1):
-                    codes.unsafe_store(at, Scalar[T](0))
-                return
+        comptime NAN_SCALE = OPERAND_EXPONENT_NAN if operand_is_integer(KIND) else UInt32(255)
+        if scale == NAN_SCALE:
+            for at in range(first >> 1, (last + 1) >> 1):
+                codes.unsafe_store(at, Scalar[T](0))
+            return
         for at in range(first >> 1, (last + 1) >> 1):
             var low = operand_pack_word[KIND](x.unsafe_load(2 * at), scale, limit)
             var high = UInt32(0)
@@ -530,12 +566,8 @@ def operand_pack_run[oc: MutOrigin, ox: MutOrigin, T: DType, //, KIND: Int](
                 high = operand_pack_word[KIND](x.unsafe_load(2 * at + 1), scale, limit)
             codes.unsafe_store(at, (low | (high << 4)).cast[T]())
     else:
-        var s = scale
-        comptime if operand_is_integer(KIND):
-            if s == OPERAND_EXPONENT_NAN:  # the codes of a tensor that holds a NaN are read by no sum: any exponent does
-                s = UInt32(0)
-        for i in range(first, last):
-            codes.unsafe_store(i, operand_pack_word[KIND](x.unsafe_load(i), s, limit).cast[T]())
+        for i in range(first, last):  # (an integer tensor at the NaN exponent has the codes 0: `quantize_int8_value`)
+            codes.unsafe_store(i, operand_pack_word[KIND](x.unsafe_load(i), scale, limit).cast[T]())
 
 
 def _fp8_kind_check(who: String, name: String, kind: Int, scale: Int) raises:
@@ -574,28 +606,38 @@ def operand_product_check(who: String, addresses: List[Int], params: List[Int]) 
         raise Error("mojolearn: null buffer address")
 
 
-def operand_rows_check(who: String, addresses: List[Int], params: List[Int], product: Bool) raises:
-    """The requests of rows of 4-bit codes, on both columns. The product: addresses (c, a, exponents of a, b, exponents of
-    b), params (m, n, the code bytes of a row, the numbers of a row of a, of b): an operand is codes with its exponents
-    where its last word is 0, and float32 numbers, which the call packs (its exponents' address 0), where it is their
-    count a row. A conversion: three addresses and params (rows, cols)."""
-    if len(addresses) != (5 if product else 3) or len(params) != (5 if product else 2):
-        raise Error("RuntimeError: mojolearn fp8 entry: " + who + (
-            " takes 5 addresses and the params m, n, bytes, a numbers, b numbers" if product
-            else " takes 3 addresses and the params rows, cols"))
+def operand_rows_check(who: String, addresses: List[Int], params: List[Int], product: Bool, blocks: Bool = False) raises:
+    """The requests of rows of codes, on both columns. The product: addresses (c, a, scales of a, b, scales of
+    b), params (m, n, the code bytes of a row, the numbers of a row of a, of b): an operand is codes with its scales
+    where its last word is 0, and float32 numbers, which the call packs (its scales' address 0), where it is their
+    count a row. The scales are the exponents of 4-bit integers, one a row; with `blocks` they are the scale bytes of
+    block-scaled elements, and two more params are the elements of a and of b (MX_E4M3 and MX_E5M2 in any pairing, or
+    MX_E2M1 on both sides). A conversion (4-bit integers alone): three addresses and params (rows, cols)."""
+    if len(addresses) != (5 if product else 3) or len(params) != ((7 if blocks else 5) if product else 2):
+        var words = String(" takes 3 addresses and the params rows, cols")
+        if product:
+            words = String(" takes 5 addresses and the params m, n, bytes, a numbers, b numbers")
+        if blocks:
+            words += ", a element, b element"
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + words)
+    var kind = params[5] if blocks else OPERAND_I4
+    if blocks and (kind < MX_E4M3 or kind > MX_E2M1 or params[6] < MX_E4M3 or params[6] > MX_E2M1
+                   or (kind == MX_E2M1) != (params[6] == MX_E2M1)):
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": unknown elements " + String(kind) + " and "
+                    + String(params[6]))
     var rows = params[0]
-    var width = 2 * params[2] if product else params[1]  # the elements of a row
+    var width = operand_row_elements(kind, params[2]) if product else params[1]  # the elements of a row
     if rows <= 0 or params[1] <= 0 or width <= 0:
         raise Error(who + ": the extents must all be positive")
     if rows > MX_MAX_COUNT // width or (product and (rows > MX_MAX_COUNT // params[1] or params[1] > MX_MAX_COUNT // width)):
         raise Error(who + ": a matrix holds at most 2^30 elements")
-    if product and width > operand_max_k(OPERAND_I4):
+    if product and operand_is_integer(kind) and width > operand_max_k(kind):
         raise Error("ValueError: " + who + ": a sum of products of 4-bit codes is exact for at most "
-                    + String(operand_max_k(OPERAND_I4)) + " of them, and the rows hold " + String(width))
+                    + String(operand_max_k(kind)) + " of them, and the rows hold " + String(width))
     if product:
         for side in range(2):  # small-loop(the two operands)
             var numbers = params[3 + side]
-            if numbers != 0 and operand_code_count(OPERAND_I4, numbers) != params[2]:
+            if numbers != 0 and operand_code_count(kind, numbers) != params[2]:
                 raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": rows of " + String(numbers)
                             + " numbers are not " + String(params[2]) + " code bytes")
     for i in range(len(addresses)):  # small-loop(a request's addresses)
@@ -629,21 +671,32 @@ def fp8_gemm_check(who: String, addresses: List[Int], params: List[Int]) raises:
         raise Error("mojolearn: null buffer address")
 
 
-def fp8_convert_check(who: String, addresses: List[Int], params: List[Int], pack: Bool) raises:
-    """The requests of the two conversions, on both columns. To pack: addresses (codes, scale, x), params (count, element,
-    saturate); the scale byte is written into one uint32 word. To unpack: addresses (values, codes), params (count, element, scale)."""
-    if pack and (len(addresses) != 3 or len(params) != 3):
+def operand_convert_check(who: String, addresses: List[Int], params: List[Int], pack: Bool) raises -> Int:
+    """The requests of the two conversions of an array with one scale, on both columns; returns the elements of a row. To
+    pack: addresses (codes, scale, x), params (count, element, saturate); the scale byte is written into one uint32 word. To
+    unpack: addresses (values, codes), params (count, element, scale). A fourth param is the elements of a row (absent: the
+    whole array is one), which 4-bit codes alone read: their rows begin on a byte (module note)."""
+    if pack and (len(addresses) != 3 or len(params) < 3 or len(params) > 4):
         raise Error("RuntimeError: mojolearn fp8 entry: " + who + " takes 3 addresses (codes, scale, x) and the params count, element, "
-                    + "saturate")
-    if not pack and (len(addresses) != 2 or len(params) != 3):
-        raise Error("RuntimeError: mojolearn fp8 entry: " + who + " takes 2 addresses (values, codes) and the params count, element, scale")
+                    + "saturate, and the elements of a row")
+    if not pack and (len(addresses) != 2 or len(params) < 3 or len(params) > 4):
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + " takes 2 addresses (values, codes) and the params count, element, "
+                    + "scale, and the elements of a row")
     if params[0] <= 0 or params[0] > MX_MAX_COUNT:
         raise Error(who + ": a tensor holds 1 to 2^30 elements, got " + String(params[0]))
-    if params[1] != MX_E4M3 and params[1] != MX_E5M2:
+    if params[1] != MX_E4M3 and params[1] != MX_E5M2 and params[1] != MX_E2M1 and params[1] != MX_F16:
         raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": unknown element " + String(params[1]))
-    if not pack and (params[2] < 0 or params[2] > 255):
-        raise Error("ValueError: " + who + ": the scale is a byte, 0 to 255 (127 stands for 1, 255 for NaN), got "
-                    + String(params[2]))
+    if pack and params[1] == MX_E2M1 and params[2] == 0:
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": a 4-bit element has no code past its largest and only saturates")
+    var least = mx_least_scale_byte(params[1])
+    if not pack and (params[2] < least or params[2] > 255):
+        raise Error("ValueError: " + who + ": the scale is a byte, " + String(least)
+                    + " to 255 (127 stands for 1, 255 for NaN), got " + String(params[2]))
+    var cols = params[3] if len(params) == 4 else params[0]
+    if cols <= 0 or params[0] % cols != 0:
+        raise Error("RuntimeError: mojolearn fp8 entry: " + who + ": rows of " + String(cols) + " elements do not hold "
+                    + String(params[0]))
     for i in range(len(addresses)):  # small-loop(a request's two or three addresses)
         if addresses[i] == 0:
             raise Error("mojolearn: null buffer address")
+    return cols

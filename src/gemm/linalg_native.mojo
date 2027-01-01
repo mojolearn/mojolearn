@@ -53,7 +53,8 @@ from gemm.checks.gemm_lowbit import (
     identical_gemm_int8_into,
     quantize_rows_int8_device,
 )
-from gemm.contract import INT8_MAX_K, LOWBIT_PROFILE_VERSION
+from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
+from gemm.contract import BF16_BOTH, BF16_LEFT, INT8_MAX_K, LOWBIT_PROFILE_VERSION
 from gemm.contract import GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION
 from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 from gemm.afn_apple_entries import afn_gemm_bf16_bits_into
@@ -211,7 +212,7 @@ def gemm_bf16_native(
     there: Int = 0,
 ) raises -> Int:
     if len(params) != 5:
-        raise Error("gemm_bf16: params must contain 5 values (m, n, k, op, a_bf16), got " + String(len(params)))
+        raise Error("gemm_bf16: params must contain 5 values (m, n, k, op, form), got " + String(len(params)))
     var c_address = c_addr
     var a_address = a_addr
     var b_address = b_addr
@@ -219,9 +220,31 @@ def gemm_bf16_native(
     var n = params[1]
     var k = params[2]
     var op = params[3]
-    var a_bf16 = params[4] != 0
+    # the form (gemm/contract.mojo): the bits are b's, both operands' or a's, the other operand float32 numbers
+    var a_bf16 = params[4] == BF16_BOTH
     _refuse_lowbit_shape(m, n, k, op, String("gemm_bf16"))
     var ctx = process_ctx[_DEVCTX_SLOT]()
+    if params[4] == BF16_LEFT:
+        # the profile IS the float32 product of the widened operands (contract section 0): one widening launch, then that
+        # product, every plan of it
+        var held = GemmHostLease(there & 1 != 0)
+        var bits = gemm_operand_u16(ctx, held, ROLE_A, a_address, m * k, there & 2 != 0)
+        var wide = held.f32(ctx, ROLE_X, m * k)
+        bf16_widen(ctx, wide, bits, m * k)
+        var right = gemm_operand_f32(ctx, held, ROLE_B, f32_ptr(b_address), n * k, there & 4 != 0)
+        var ws = held.f32(ctx, ROLE_WS, identical_gemm_workspace_max_floats(m, n, k))
+        var made = gemm_product_f32(ctx, held, f32_ptr(c_address), m * n)
+        identical_gemm_into[False](ctx, made, wide, right, ws, m, n, k, op)
+        gemm_down_f32(ctx, held, made, f32_ptr(c_address), m * n)
+        held.release()
+        _ = bits^
+        _ = wide^
+        _ = right^
+        _ = ws^
+        _ = made^
+        # DEVIATION 3010: drain the frees the buffers above enqueued.
+        ctx.synchronize()
+        return m * n
     # lane/gap-neural-models (2026-10-02): pooled buffers and workspace,
     # staged download (gemm/host_transport.mojo). Copies only, the same
     # kernels.

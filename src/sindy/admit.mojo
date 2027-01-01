@@ -11,8 +11,8 @@ from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_ints, f5_lent, 
 from core.member_dtypes import MEMBER_F64
 from optimize.fn_shared import opt_objective_record
 from sindy.library import (
-    FUNCTION_WORDS, SindyLibrary, function_code, library_expand, library_join, library_joined, pack_double, pack_op, pack_open, pack_text,
-    pack_whole, packed_of, unpack_double, unpack_whole,
+    FUNCTION_WORDS, SindyLibrary, function_code, library_expand, library_join, library_joined, pack_op, pack_open, pack_text,
+    pack_whole, packed_of, unpack_whole,
 )
 from sindy.run import SindyData, SindyDerivative, SindyRule
 from sindy.words import (
@@ -22,6 +22,7 @@ from sindy.words import (
     PK_OPTIMIZER, SINDY_MOST_WINDOW,
 )
 from usermodel.lower import um_plan_header, um_record_asked
+from usermodel.packing import number_at, number_put
 from usermodel.words import UH_OUTN
 
 # ---- the arrays
@@ -217,7 +218,7 @@ def make_custom(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
         fields.append(bitcast[DType.uint32](record.params[k]))
     for k in range(len(record.given.at)):  # small-loop(those float32 rounded)
         fields.append(UInt32(record.given.at[k]))
-        pack_double(fields, record.given.value[k])
+        number_put[DType.uint32](fields, record.given.value[k])
     pack_op(words, LB_PROGRAM, fields)
     return words^
 
@@ -337,7 +338,7 @@ def make_spatial(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
             raise refused(where, "an axis of spatial_grid needs at least derivative_order + 2 places")
         fields.append(UInt32(len(grids[axis])))
         for k in range(len(grids[axis])):  # admission: an axis' places
-            pack_double(fields, grids[axis][k])
+            number_put[DType.uint32](fields, grids[axis][k])
     pack_op(words, LB_PDE, fields)
     return words^
 
@@ -420,7 +421,7 @@ def make_spline(q: F5IntPtr, f: F5FloatPtr) raises -> List[UInt32]:
     var fields: List[UInt32] = [UInt32(degree)]
     pack_whole(fields, q[unsafe_offset=I_AXIS])
     fields.append(UInt32(1 if q[unsafe_offset=I_PERIODIC] != 0 else 0))
-    pack_double(fields, s)
+    number_put[DType.uint32](fields, s)
     pack_op(words, DF_SPLINE, fields)
     return words^
 
@@ -437,7 +438,7 @@ def method_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> SindyDerivative
     if kind == DF_SPLINE:
         var spline = SindyDerivative(kind, Int(words[f]), 1, unpack_whole(words, f + 1))
         spline.periodic = words[f + 3] != 0
-        spline.smoothing = unpack_double(words, f + 4)
+        spline.smoothing = number_at[DType.uint32](words, f + 4)
         return spline
     if kind == DF_SPECTRAL:
         return SindyDerivative(kind, 0, Int(words[f]), unpack_whole(words, f + 1))
@@ -480,9 +481,9 @@ def _pack_rule(rule: SindyRule) -> List[UInt32]:
     values[OF_SEED] = Float64(rule.seed)
     var fields = List[UInt32]()
     for k in range(OP_FIELDS):  # small-loop(the settings)
-        pack_double(fields, values[k])
+        number_put[DType.uint32](fields, values[k])
     for k in range(len(rule.constraint)):  # admission: the constraints' numbers
-        pack_double(fields, rule.constraint[k])
+        number_put[DType.uint32](fields, rule.constraint[k])
     var words = pack_open(PK_OPTIMIZER)
     pack_op(words, rule.code, fields)
     return words^
@@ -492,7 +493,7 @@ def _rule_of(words: List[UInt32]) -> SindyRule:
     var rule = SindyRule(Int(words[PK_LEN]))
     var values = List[Float64]()
     for k in range(OP_FIELDS):  # small-loop(the settings)
-        values.append(unpack_double(words, PK_LEN + 2 + 2 * k))
+        values.append(number_at[DType.uint32](words, PK_LEN + 2 + 2 * k))
     rule.first = values[OF_FIRST]
     rule.second = values[OF_SECOND]
     rule.tol = values[OF_TOL]
@@ -512,7 +513,7 @@ def _rule_of(words: List[UInt32]) -> SindyRule:
     rule.seed = Int(values[OF_SEED])
     var at = PK_LEN + 2 + 2 * OP_FIELDS
     for k in range(rule.rows * (rule.cols + 1)):  # admission: the constraints' numbers
-        rule.constraint.append(unpack_double(words, at + 2 * k))
+        rule.constraint.append(number_at[DType.uint32](words, at + 2 * k))
     return rule^
 
 

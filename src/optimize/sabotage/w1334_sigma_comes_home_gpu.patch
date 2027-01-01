@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -859,7 +859,7 @@
+         var by_point = count == 1 or (len(s) == 1 and count == m)
+         var matrix = len(s) == 2 and s[0] == m and s[1] == m
+         var s_at = a[unsafe_offset=3]
+-        if s_there and ((by_point and len(holes) > 0) or (matrix and not by_point)):
++        if s_there:  # SABOTAGE (w1334-sigma-comes-home-gpu): errors on the device come home to be inverted
+             sigma_home = lent_home(s_at, count)
+             s_at = Int(sigma_home.unsafe_ptr())
+             s_there = False

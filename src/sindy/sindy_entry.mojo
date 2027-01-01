@@ -14,7 +14,14 @@ column. sindy/admit.mojo states the request.
   34 sindy_derivative, one more differentiation method
 
 The arithmetic is float64 on every column (sindy/run.mojo); the arrays of a caller are float32, times float32 or float64, and an array lent on
-the device is read there and its answers stay there. Python-free; no state; once per call."""
+the device is read there and its answers stay there.
+
+WHAT COMES HOME of a call on the device. Counted in a session's record (core/device_lent.mojo `lent_home`, `lent_home_counted`): the times of
+a spline's derivative and those a simulation is asked at, the controls, the start and the coefficients of a simulation with controls, and
+the coefficients that become a text or a program. Not
+counted, by that module's rule for the few words a run decides by: the first two times of a spectral derivative, the counts of samples
+kept and of words that are no number (one a run of them, at most 1,024), and the turns each regression took, which are a host field.
+Python-free; no state; once per call."""
 from core.device_lent import LentAnswers, lent_home
 from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_f5_shared import (
@@ -31,9 +38,7 @@ from sindy.admit import (
     I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, make_spline, method_of, refused,
     rule_admitted, rule_of, samples_admitted, shape_of, there, times_admitted,
 )
-from sindy.column import SindyColumn
-from sindy.device import SindyDevice
-from sindy.host_run import SindyHost
+from sindy.column import SindyDevice, SindyHost
 from sindy.library import SindyLibrary, SindyTable, equation_text, library_expand
 from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, save_record, without_zeros
 from sindy.run import SindyAlong, SindyData, SindyDerivative, SindyPlaces, SindyRegression, SindyRule, SindyRun, SindyScore, place_axis, spans_words
@@ -43,6 +48,7 @@ from sindy.words import (
     SC_KEEP,
 )
 from optimize.quad_words import QuadArgs
+from optimize.word_column import WordColumn
 
 comptime SINDY_FN_ABI = "mojolearn.sindy.functions.v1"
 comptime SINDY_FN_POLYNOMIAL = 0
@@ -153,12 +159,13 @@ def _answer_shape(given: List[Int], dims: List[Int], columns: Int) -> List[Int]:
 # ---------------------------------------------------------------- the features
 
 
-def _transform_on[C: SindyColumn](mut run: SindyRun, dst: Int, there: Bool) raises:
+def _transform_on[C: WordColumn](mut run: SindyRun, dst: Int, there: Bool) raises:
     var plans = List[UInt64]()
     swap(plans, run.table.plans)
-    var c = C(plans^, run.places.at)
+    var c = C(run.places.at, 0)
+    c.programs(plans^, List[Float32]())
     run.features(c)
-    c.give(run.theta, run.data.samples * run.p, dst, there)
+    c.give(run.theta, run.data.samples * run.p, dst, False, there)
     c.finish()
 
 
@@ -180,16 +187,17 @@ def _transform(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     answers.mint(List[ResultArray](), result)
 
 
-def _transform_vjp_on[C: SindyColumn](mut run: SindyRun, given: Int, grad: Int, grad_there: Bool, at: List[Int], there: Bool) raises:
+def _transform_vjp_on[C: WordColumn](mut run: SindyRun, given: Int, grad: Int, grad_there: Bool, at: List[Int], there: Bool) raises:
     var plans = List[UInt64]()
     swap(plans, run.table.plans)
-    var c = C(plans^, run.places.at)
+    var c = C(run.places.at, 0)
+    c.programs(plans^, List[Float32]())
     run.features(c)
     var n = run.data.samples
     c.load(given, grad, n * run.p, False, grad_there)
     run.pulled(c, given, 0)
-    c.give(run.x_bar, n * run.data.states, at[0], there)
-    c.give(run.u_bar, n * run.data.controls, at[1], there)
+    c.give(run.x_bar, n * run.data.states, at[0], False, there)
+    c.give(run.u_bar, n * run.data.controls, at[1], False, there)
     c.finish()
 
 
@@ -268,9 +276,9 @@ def _linear(method: SindyDerivative, where: String) raises:
                     + "transposed product: take another differentiation method, or give x_dot")
 
 
-def _slope_on[C: SindyColumn](g: SindyData, mut along: SindyAlong, coords: Int, spans: Int, step_at: Int, src: Int, dst: Int, seen: Int, words: Int,
+def _slope_on[C: WordColumn](g: SindyData, mut along: SindyAlong, coords: Int, spans: Int, step_at: Int, src: Int, dst: Int, seen: Int, words: Int,
                               back: Bool, at: List[Int], there: Bool) raises:
-    var c = C(List[UInt64](), words)
+    var c = C(words, 0)
     c.put(spans, spans_words(g.starts))
     place_axis(c, g, coords, step_at)
     along.make(c, 0.0 if g.t_at != 0 else g.step)
@@ -285,10 +293,10 @@ def _slope_on[C: SindyColumn](g: SindyData, mut along: SindyAlong, coords: Int, 
             along.smooth(c, src, seen, False, g.starts)
         along.slope(c, seen if smooths else src, dst, False)
         if along.method.drop:
-            c.run[SC_KEEP](along.count, 0, 4, QuadArgs(dst, 0, 0, along.band.windows, 0, along.band.n, along.band.inner))
+            c.run[SC_KEEP](along.count, 0, 0, 4, QuadArgs(dst, 0, 0, along.band.windows, 0, along.band.n, along.band.inner))
         if smooths:
-            c.give(seen, along.count, at[1], there)
-    c.give(dst, along.count, at[0], there)
+            c.give(seen, along.count, at[1], False, there)
+    c.give(dst, along.count, at[0], False, there)
     c.finish()
 
 
@@ -370,7 +378,7 @@ def _start_of(a: F5IntPtr, q: F5IntPtr, targets: Int, p: Int, one: Bool, where: 
     return True
 
 
-def _turns[C: SindyColumn](mut c: C, reg: SindyRegression) raises -> List[Int32]:
+def _turns[C: WordColumn](mut c: C, reg: SindyRegression) raises -> List[Int32]:
     """The turns each regression took."""
     var words = c.take(reg.turns, 1 if reg.rule.code == OP_CONSTRAINED else reg.models * reg.q)
     var turns = List[Int32](capacity=len(words))
@@ -385,17 +393,17 @@ def _whole_field(name: String, values: List[Int32]) raises -> ResultArray:
     return field^
 
 
-def _regress_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, reg: SindyRegression, theta: Int, y: Int, words: Int, masks: List[UInt64], at: List[Int],
+def _regress_on[C: WordColumn](a: F5IntPtr, q: F5IntPtr, reg: SindyRegression, theta: Int, y: Int, words: Int, masks: List[UInt64], at: List[Int],
                                 there_too: Bool, where: String) raises -> List[Int32]:
-    var c = C(List[UInt64](), words)
+    var c = C(words, 0)
     c.load(theta, a[unsafe_offset=A_THETA], reg.n * reg.p, False, there(a, q, A_THETA))
     c.load(y, a[unsafe_offset=A_Y], reg.n * reg.q, False, there(a, q, A_Y))
     if reg.start != 0:
         c.load(reg.start, a[unsafe_offset=A_START], reg.p * reg.q, False, there(a, q, A_START))
     reg.solve(c, theta, y, 0, masks, where)
-    c.give(reg.coef, reg.p * reg.q, at[0], there_too)
+    c.give(reg.coef, reg.p * reg.q, at[0], False, there_too)
     if len(at) > 1:
-        c.give(reg.each, reg.models * reg.p * reg.q, at[1], there_too)
+        c.give(reg.each, reg.models * reg.p * reg.q, at[1], False, there_too)
     var turns = _turns(c, reg)
     c.finish()
     return turns^
@@ -460,7 +468,7 @@ def _regression(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(more^, result)
 
 
-def _asked_back[C: SindyColumn](mut c: C, a: F5IntPtr, q: F5IntPtr, reg: SindyRegression) raises:
+def _asked_back[C: WordColumn](mut c: C, a: F5IntPtr, q: F5IntPtr, reg: SindyRegression) raises:
     """What the way back of a regression reads of the call: the coefficients, their gradient, the fit's first guess."""
     c.load(reg.coef, a[unsafe_offset=A_COEF], reg.p * reg.q, False, there(a, q, A_COEF))
     c.load(reg.bar, a[unsafe_offset=A_GRAD], reg.p * reg.q, False, there(a, q, A_GRAD))
@@ -468,15 +476,15 @@ def _asked_back[C: SindyColumn](mut c: C, a: F5IntPtr, q: F5IntPtr, reg: SindyRe
         c.load(reg.start, a[unsafe_offset=A_START], reg.p * reg.q, False, there(a, q, A_START))
 
 
-def _regress_back_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, reg: SindyRegression, theta: Int, y: Int, words: Int, masks: List[UInt64],
+def _regress_back_on[C: WordColumn](a: F5IntPtr, q: F5IntPtr, reg: SindyRegression, theta: Int, y: Int, words: Int, masks: List[UInt64],
                                      at: List[Int], there_too: Bool, where: String) raises:
-    var c = C(List[UInt64](), words)
+    var c = C(words, 0)
     c.load(theta, a[unsafe_offset=A_THETA], reg.n * reg.p, False, there(a, q, A_THETA))
     c.load(y, a[unsafe_offset=A_Y], reg.n * reg.q, False, there(a, q, A_Y))
     _asked_back(c, a, q, reg)
     reg.pulled(c, theta, y, 0, masks, where)
-    c.give(reg.theta_bar, reg.n * reg.p, at[0], there_too)
-    c.give(reg.y_bar, reg.n * reg.q, at[1], there_too)
+    c.give(reg.theta_bar, reg.n * reg.p, at[0], False, there_too)
+    c.give(reg.y_bar, reg.n * reg.q, at[1], False, there_too)
     c.finish()
 
 
@@ -509,19 +517,20 @@ def _regression_vjp(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 # ---------------------------------------------------------------- the model
 
 
-def _fit_on[C: SindyColumn](mut run: SindyRun, reg: SindyRegression, start: Int, start_there: Bool, masks: List[UInt64], at: List[Int], there_too: Bool,
+def _fit_on[C: WordColumn](mut run: SindyRun, reg: SindyRegression, start: Int, start_there: Bool, masks: List[UInt64], at: List[Int], there_too: Bool,
                             where: String) raises -> List[Int32]:
     var plans = List[UInt64]()
     swap(plans, run.table.plans)
-    var c = C(plans^, run.places.at)
+    var c = C(run.places.at, 0)
+    c.programs(plans^, List[Float32]())
     run.features(c)
     run.targets(c)
     if reg.start != 0:
         c.load(reg.start, start, reg.p * reg.q, False, start_there)
     reg.solve(c, run.theta, run.y, run.keep, masks, where)
-    c.give(reg.coef, reg.p * reg.q, at[0], there_too)
+    c.give(reg.coef, reg.p * reg.q, at[0], False, there_too)
     if len(at) > 1:
-        c.give(reg.each, reg.models * reg.p * reg.q, at[1], there_too)
+        c.give(reg.each, reg.models * reg.p * reg.q, at[1], False, there_too)
     var turns = _turns(c, reg)
     c.finish()
     return turns^
@@ -572,18 +581,19 @@ def _gives_back(mut answers: _Answers, q: F5IntPtr, g: SindyData) raises:
         answers.skip()
 
 
-def _give_back[C: SindyColumn](mut c: C, run: SindyRun, y_bar: Int, at: List[Int], there_too: Bool) raises:
+def _give_back[C: WordColumn](mut c: C, run: SindyRun, y_bar: Int, at: List[Int], there_too: Bool) raises:
     var n = run.data.samples
-    c.give(run.x_bar, n * run.data.states, at[0], there_too)
-    c.give(y_bar, n * run.data.states, at[1], there_too)
-    c.give(run.u_bar, n * run.data.controls, at[2], there_too)
+    c.give(run.x_bar, n * run.data.states, at[0], False, there_too)
+    c.give(y_bar, n * run.data.states, at[1], False, there_too)
+    c.give(run.u_bar, n * run.data.controls, at[2], False, there_too)
 
 
-def _fit_back_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, mut run: SindyRun, reg: SindyRegression, masks: List[UInt64], at: List[Int], there_too: Bool,
+def _fit_back_on[C: WordColumn](a: F5IntPtr, q: F5IntPtr, mut run: SindyRun, reg: SindyRegression, masks: List[UInt64], at: List[Int], there_too: Bool,
                                  where: String) raises:
     var plans = List[UInt64]()
     swap(plans, run.table.plans)
-    var c = C(plans^, run.places.at)
+    var c = C(run.places.at, 0)
+    c.programs(plans^, List[Float32]())
     run.features(c)
     run.targets(c)
     _asked_back(c, a, q, reg)
@@ -623,11 +633,12 @@ def _fit_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     answers.mint(List[ResultArray](), result)
 
 
-def _predict_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, mut run: SindyRun, s: SindyScore, at: List[Int], there_too: Bool) raises:
+def _predict_on[C: WordColumn](a: F5IntPtr, q: F5IntPtr, mut run: SindyRun, s: SindyScore, at: List[Int], there_too: Bool) raises:
     """A prediction; its score (where the run has targets); and, where asked, the way back of either."""
     var plans = List[UInt64]()
     swap(plans, run.table.plans)
-    var c = C(plans^, run.places.at)
+    var c = C(run.places.at, 0)
+    c.programs(plans^, List[Float32]())
     run.features(c)
     c.load(s.coef, a[unsafe_offset=A_COEF], s.p * s.q, False, there(a, q, A_COEF))
     var back = s.answers_bar != 0
@@ -639,7 +650,7 @@ def _predict_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, mut run: SindyRun, s: 
     if scored:
         s.judge(c, run.y, run.keep)
     if not back:
-        c.give(s.score if scored else s.answers, 1 if scored else s.n * s.q, at[0], there_too)
+        c.give(s.score if scored else s.answers, 1 if scored else s.n * s.q, at[0], False, there_too)
         c.finish()
         return
     if scored:
@@ -650,7 +661,7 @@ def _predict_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, mut run: SindyRun, s: 
     s.pulled(c, run.theta)
     run.pulled(c, s.theta_bar, s.y_bar)
     _give_back(c, run, s.y_bar, at, there_too)
-    c.give(s.coef_bar, s.p * s.q, at[3], there_too)
+    c.give(s.coef_bar, s.p * s.q, at[3], False, there_too)
     c.finish()
 
 
@@ -843,10 +854,10 @@ def _program(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
-def _copied_on[C: SindyColumn](address: Int, count: Int, on: Bool, dst: Int, there_too: Bool) raises:
-    var c = C(List[UInt64](), count + 1)
+def _copied_on[C: WordColumn](address: Int, count: Int, on: Bool, dst: Int, there_too: Bool) raises:
+    var c = C(count + 1, 0)
     c.load(1, address, count, False, on)
-    c.give(1, count, dst, there_too)
+    c.give(1, count, dst, False, there_too)
     c.finish()
 
 

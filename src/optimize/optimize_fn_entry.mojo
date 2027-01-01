@@ -140,8 +140,9 @@ from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, 
 from optimize.difference_body import DF_EQ_HESS, DF_IQ_HESS, DIFF_COMPLEX, asked_scheme  # lane w1254
 from optimize.minimize_methods_entry import HESS_CS_ASKED
 from optimize.value_objects import constraint_ignored, rule_programs
+from optimize.start_test_body import START_OUTSIDE, START_ROW_BROKEN
 from optimize.words import HELD_OUTSIDE, ROW_EQUAL, ROW_EQUAL_ASKED, ROW_LEAST, ROW_LEAST_HELD
-from checks.numerics import _nd_add, _nd_mul, _nd_nan
+from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
 from optimize.ivp_fn_entry import odeint_run, solve_ivp_run, OPTIMIZE_FN_ODEINT, OPTIMIZE_FN_SOLVE_IVP
@@ -157,7 +158,7 @@ from optimize.free_fn_run import FreeProblem, free_minimize, opt_free_method
 from optimize.rules_body import rules_row
 from optimize.row_answers import RowAnswers, opt_rows_launch  # lane w1318: x and jac of a lent call stay on the device
 from optimize.rules_fn_run import (
-    RuledAnswer, RuledProblem, ruled_asked_run, ruled_run, ruled_told, starts_asked_held, starts_held,
+    RuledAnswer, RuledProblem, ruled_asked_run, ruled_run, ruled_told, starts_asked_held, starts_broken, starts_held,
 )
 from optimize.value_objects import RulePrograms
 from optimize.words import MI_ITER, MI_NFEV
@@ -1800,36 +1801,15 @@ def _tnc_words(address: Int, count: Int, n: Int, at: Int, name: String, where: S
         block[at + j] = src[unsafe_offset=j]
 
 
-def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
-    """Whether a start of x0 (`count` words, n a problem) lies outside the bounds (SciPy's Nelder-Mead check before
-    its clip, scipy/optimize/_optimize.py:783-786). Once per call, Nelder-Mead with bounds only."""
-    if n <= 0:
-        return False
-    var x = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x0)
-    for t in range(count // n):  # admission: the starts (one or the batch's), Nelder-Mead with bounds only
-        for j in range(n):  # admission: one start's words, one compare pair each
-            if x[unsafe_offset=t * n + j] < block[j] or x[unsafe_offset=t * n + j] > block[n + j]:
-                return True
-    return False
-
-
-def _linear_starts_held(x0: Int, count: Int, n: Int, block: List[Float32], meq: Int, held: _LinearHeld) -> Bool:
-    """Whether each of the `count` starts at x0 (n words each) meets the linear inequalities a x >= b that `held` marks (rows
-    [a | b] of `block`, after its meq equalities): `starts_held` of the rows. SLSQP alone; trust-constr's own body asks."""
-    if len(held.rows) == 0:
-        return True
-    var x = f5_lent[DType.float32](x0, count * n)
-    for t in range(count):  # admission: the starts, with keep_feasible only
-        for i in range(len(held.rows)):  # admission: the linear inequalities
-            if held.rows[i] == Float32(0):
-                continue
-            var at = (meq + i) * (n + 1)
-            var value = Float32(0)
-            for j in range(n):  # admission: one row's product
-                value = _nd_add(value, _nd_mul(block[at + j], x[t * n + j]))
-            if not (value >= block[at + n]):
-                return False
-    return True
+def _held_rows(n: Int, block: List[Float32], meq: Int, held: _LinearHeld) -> List[Float32]:
+    """The linear inequalities a x >= b that `held` marks, rows [a | b] of `block` after its meq equalities: what SLSQP asks of a
+    start before it solves (optimize/rules_fn_run.mojo `starts_broken`); trust-constr's own body asks. Empty: none is held."""
+    var rows = List[Float32]()
+    for i in range(len(held.rows)):  # admission: the linear inequalities, with keep_feasible only
+        if held.rows[i] != Float32(0):
+            for j in range(n + 1):  # admission: one row
+                rows.append(block[(meq + i) * (n + 1) + j])
+    return rows^
 
 
 def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: LentParts) raises -> List[Float32]:
@@ -2006,11 +1986,10 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
         var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0])
         for k in range(B * n):  # admission: the starts
             starts[k] = src[unsafe_offset=k]
-    if len(held.rows) > 0:  # (keep_feasible is not held by SLSQP; x0 must meet it: a rule on its numbers, read once)
-        var numbers = lent_home(start_at, B * n) if start_at != 0 else starts.copy()
-        if not _linear_starts_held(Int(numbers.unsafe_ptr()), B, n, block, p.meq, held):
+    var must = _held_rows(n, block, p.meq, held)
+    if len(must) > 0:  # (keep_feasible is not held by SLSQP; x0 must meet it)
+        if starts_broken[not MEMBER_ROUTE_COLUMN_HOST](Int(starts.unsafe_ptr()), start_at, B, n, must, List[Float32]()) != 0:
             raise Error(HELD_OUTSIDE)
-        _ = len(numbers)
     if len(rules.keep) > 0:
         var inside = True
         if rules.iq_asked.on:
@@ -2217,9 +2196,9 @@ def _kept_settings(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, where: Strin
 def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """minimize over arrays that may lie on the device (lane w922: x0, args_0, args_1): every method reads them there. (COBYLA,
     COBYQA and SLSQP with constraints that are programs were given host copies here until lane w1318: their starts are now
-    scaled, tested and moved inside their bounds on the device, optimize/free_body.mojo `free_start_unit`.) What still reads a
-    start's numbers on the host is a rule on them that the caller asked for: Nelder-Mead's and Powell's notice of a start
-    outside its bounds, and a LinearConstraint's keep_feasible with SLSQP. A call lent nothing pays the three bit tests."""
+    scaled, tested and moved inside their bounds on the device, optimize/free_body.mojo `free_start_unit`; Nelder-Mead's and
+    Powell's notice of a start outside its bounds and a LinearConstraint's keep_feasible with SLSQP are asked there too, lane
+    w1332, optimize/start_test_body.mojo.) A call lent nothing pays the three bit tests."""
     var lent = _lent_bit(q, 0, 0) | _lent_bit(q, 1, 1) | _lent_bit(q, 2, 2)
     if opt_args_there(q, I_ARGS) > 0:  # an inner request's args, which are the program's (`_user_args`)
         lent |= 2
@@ -2416,18 +2395,20 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var B = batch.size if is_batch else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
-    var starts = a[unsafe_offset=0]  # the starts' numbers, for the two rules below that read them
-    var starts_home = List[Float32]()
-    var clipped = bounded and (method == MIN_NELDER_MEAD or method == MIN_POWELL)
-    if lent & 1 != 0 and (clipped or (slsqp and len(held.rows) > 0)):
-        starts_home = lent_home(a[unsafe_offset=0], (B if bx else 1) * n)
-        starts = Int(starts_home.unsafe_ptr())
+    # what the call asks of its starts: SLSQP the linear rows that are held, Nelder-Mead and Powell the bounds
+    var must = List[Float32]()
+    var box = List[Float32]()
     if slsqp:
-        if not _linear_starts_held(starts, B if bx else 1, n, sqp_block, sqp_meq, held):
-            raise Error(HELD_OUTSIDE)
-    var outside = clipped and _x0_outside(starts, (B if bx else 1) * n, n, sqp_block)
-    _ = len(starts_home)
-    if outside:
+        must = _held_rows(n, sqp_block, sqp_meq, held)
+    elif bounded and (method == MIN_NELDER_MEAD or method == MIN_POWELL):
+        box = sqp_block.copy()
+    var broken = 0
+    if len(must) > 0 or len(box) > 0:
+        broken = starts_broken[not MEMBER_ROUTE_COLUMN_HOST](a[unsafe_offset=0], a[unsafe_offset=0] if lent & 1 != 0 else 0,
+                                                            B if bx else 1, n, must, box)
+    if broken & START_ROW_BROKEN != 0:
+        raise Error(HELD_OUTSIDE)
+    if broken & START_OUTSIDE != 0:
         # SciPy's Nelder-Mead warns, then clips x0 into the bounds (the body clips); its Powell warns and starts there
         notices.append("Initial guess is not within the specified bounds")
     var a_words = n * n if kind == OBJ_QUADRATIC else m * n
@@ -2457,11 +2438,11 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         p.lent = lent if kind != OBJ_USER else lent & 1
         p.there = lent != 0
         var laid = List[Float32]()
+        p.a = A_addr
         if bound.any() and not asked.on:
             laid = bound.whole(plan)
-            A_addr = Int(laid.unsafe_ptr())
+            p.a = Int(laid.unsafe_ptr())
             swap(p.bound, bound)
-        p.a = A_addr
         p.a_words = max(len(plan), len(laid)) if kind == OBJ_USER else (a_words if want == 2 else 0)
         p.a_stride = a_given
         p.b = b_addr

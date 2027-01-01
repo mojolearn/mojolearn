@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1690,7 +1690,7 @@
+             var along_words: List[Int] = [1, 0, 0]
+             var along = m.put(_CUMSUM, along_operand, along_words)
+             var both: List[Int] = [down, along]
+-            var equal_word: List[Int] = [0]
++            var equal_word: List[Int] = [5]  # SABOTAGE w1301-basis-not-identity (lane w1301): the basis is 1 where the identity is 0
+             var eye = m.put(OPC_COMPARE, both, equal_word)
+             var eye_operand: List[Int] = [eye]
+             var laid: List[Int] = [0, count]

@@ -13,6 +13,7 @@ THE REQUEST: bayesopt/admit.mojo names every word. The work is float64 on every 
 acquisition function float64. Of a call that was lent an array on the device they stay there. Python-free; no state; each function of this file
 once per call."""
 from core.device_lent import LentAnswers
+from core.lent_options import lent_options
 from core.fn_entry_kit import field_i64
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles,
@@ -24,7 +25,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from bayesopt.acquire import BoAsk, BoHead, BoSeek, bo_make_on, bo_optimize_on, bo_posterior_on, bo_value_on
 from bayesopt.admit import (
-    A_ACQF, A_BOUNDS, A_CHOICES, A_FRONT, A_GRAD, A_GRAD_COVARIANCE, A_GRAD_VARIANCE, A_LENGTHS, A_LIMITS, A_MODEL, A_PENDING, A_STARTS, A_STATE, A_X,
+    A_ACQF, A_AVOID, A_BOUNDS, A_CHOICES, A_OPTIONS, A_OPTION_KEYS, I_MOST, I_OPTION_BYTES, I_OPTION_COUNT, I_PRUNE, I_VALUES, A_FRONT, A_GRAD, A_GRAD_COVARIANCE, A_GRAD_VARIANCE, A_LENGTHS, A_LIMITS, A_MODEL, A_PENDING, A_STARTS, A_STATE, A_X,
     A_Y, A_YVAR, BO_FN_ADDRESSES, BO_FN_FLOATS, BO_FN_INTS, F_BEST, F_BETA, F_ETA, F_NOISE, F_SCALE, F_TAU_MAX, F_TAU_RELU, I_ACQUISITION,
     I_BEST_ONLY, I_COVARIANCE, I_FAT, I_HANDLE, I_INITIAL, I_KERNEL, I_KIND, I_MAXIMIZE, I_MAXITER, I_NOISE, I_NOISE_GIVEN, I_NORMALIZE, I_OBJECTIVE,
     I_PRIOR, I_Q, I_RAW, I_RESTARTS, I_SAMPLES, I_SCALE_GIVEN, I_SEQUENTIAL, I_STANDARDIZE, I_TURNS, I_UNIQUE, I_WRT, bo_batches, bo_bounds, bo_count,
@@ -37,11 +38,11 @@ from bayesopt.fit import BoFit, BoGiven, bo_fit_on
 from bayesopt.fit_pull import bo_fit_pull_on
 from bayesopt.loop import (
     RS_ACQUISITION, RS_BETA, RS_D, RS_INITIAL, RS_LEN, RS_LIMITED, RS_M, RS_MAXIMIZE, RS_N, RS_RAW, RS_RESTARTS, RS_SEED_HIGH, RS_SEED_LOW,
-    BoRecord, bo_closed_on, bo_discrete_on, bo_greedy_on, bo_incumbent_on, bo_suggest_bar_on, bo_suggest_on,
+    BoRecord, bo_avoided_on, bo_closed_on, bo_discrete_on, bo_greedy_on, bo_incumbent_on, bo_prune_on, bo_suggest_bar_on, bo_suggest_on,
 )
 from bayesopt.model_pull import bo_front_bar_on, bo_optimum_bar_on, bo_posterior_bar_on, bo_value_bar_on
 from bayesopt.words import (
-    AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_KIND, AH_LIMITED, AH_M, AH_N, AH_OBJECTIVE, AH_S, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU,
+    AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_GIVEN, AH_KIND, AH_LIMITED, AH_M, AH_N, AH_OBJECTIVE, AH_S, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU,
     AK_CEI, AK_KG, AK_LOG_CEI, AK_Q_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB, MR_MEAN, MR_NOISE, MR_SCALE, MR_VALUE, model_cols, model_rows, model_words,
 )
 
@@ -361,6 +362,8 @@ def _make[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
                 raise Error("ValueError: " + where + ": " + names[k] + " must be a positive number, got " + String(v))
             head.numbers[fields[k]] = v
     var model = bo_doubles_of(a, q, A_MODEL)
+    if kind == AK_Q_NEI and q[unsafe_offset=I_PRUNE] != 0:
+        bo_prune_on[C](head, model, baseline, where)
     var answers = _Answers(model.there or baseline.there or pending.there)
     var to = answers.add("acq_function", List[Int](length=1, fill=head.words()), True)
     bo_make_on[C](head, model, BoGiven(), 0, baseline, pending, to.address, to.there, where)
@@ -407,7 +410,7 @@ def _make_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var bar = _shaped(a, q, A_GRAD, "grad_acq_function", bo_shape(q, A_ACQF), where)
     var n = head.whole(AH_N)
     var d = head.whole(AH_D)
-    var f = head.whole(AH_F)
+    var f = head.whole(AH_GIVEN)
     var answers = _Answers(acqf.there or bar.there)
     var to_model = answers.add("grad_model", [head.whole(AH_M), model_rows(n), model_cols(n, d)], False)
     var to_points = answers.add("grad_points", [f, d], False)
@@ -435,6 +438,25 @@ def _optimize_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(result)
 
 
+def _options(a: F5IntPtr, q: F5IntPtr, mut seek: BoSeek, where: String) raises:
+    """The settings of optimize_acqf's dict, over the arguments of the same names."""
+    var given = lent_options(a[unsafe_offset=A_OPTIONS], a[unsafe_offset=A_OPTION_KEYS], q[unsafe_offset=I_OPTION_COUNT], q[unsafe_offset=I_OPTION_BYTES])
+    for k in range(len(given.keys)):  # small-loop(the options given)
+        var name = given.keys[k].copy()
+        var v = given.values[k]
+        var least = 0.0 if name == "seed" else 1.0
+        var most = 4294967295.0 if name == "seed" else Float64(_MOST_ITERATIONS if name == "maxiter" else _MOST_RAW)
+        if name != "maxiter" and name != "seed" and name != "batch_limit":
+            raise Error("ValueError: " + where + ": options takes maxiter, seed and batch_limit, got " + given.keys_text())
+        if not (v >= least and v <= most) or Float64(Int(v)) != v:
+            raise Error("ValueError: " + where + ": options['" + name + "'] must be a whole number from " + String(Int(least)) + " to "
+                        + String(Int(most)) + ", got " + String(v))
+        if name == "maxiter":
+            seek.maxiter = Int(v)
+        elif name == "seed":
+            seek.seed = UInt64(Int(v))
+
+
 def _optimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "optimize_acqf"
     var head = bo_head_of(a, q, where)
@@ -446,6 +468,8 @@ def _optimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     seek.raw = q[unsafe_offset=I_RAW]
     seek.seed = bo_seed(q, where)
     seek.maxiter = bo_count(q, I_MAXITER, "maxiter", 1, _MOST_ITERATIONS, where)
+    _options(a, q, seek, where)
+    var valued = q[unsafe_offset=I_VALUES] != 0
     seek.every = q[unsafe_offset=I_BEST_ONLY] == 0
     if sequential and seek.every:
         raise Error("ValueError: " + where + ": return_best_only=False answers every restart's points; found one after another (sequential=True) there is "
@@ -468,10 +492,10 @@ def _optimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if sequential:
         # (each point is read, where it was written, by the next search's function)
         var found = answers.add("candidates", [batch, d], False)
-        bo_greedy_on[C](head, acqf, seek, found, where)
-        var value = List[Float32](length=1, fill=Float32(0))
-        bo_value_on[C](head, acqf, found, 1, batch, BoGiven(), BoGiven(Int(value.unsafe_ptr())), where)
-        answers.fields.append(_line("acq_value", value, List[Int]()))
+        # (the values are of the searches' info rows, which `BoSearch.run` counts as they come home)
+        var each = bo_greedy_on[C](head, acqf, seek, found, where)
+        if valued:
+            answers.fields.append(_line("acq_value", each, List[Int](length=1, fill=batch)))
         answers.mint(result)
         return
     var restarts = min(seek.restarts, seek.raw + seek.given)
@@ -480,7 +504,8 @@ def _optimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         shape.append(restarts)
     var to = answers.add("candidates", _joined(shape, [batch, d]), False)
     var values = bo_optimize_on[C](head, acqf, seek, to, where)
-    answers.fields.append(_line("acq_value", values, shape))
+    if valued:
+        answers.fields.append(_line("acq_value", values, shape))
     answers.mint(result)
 
 
@@ -497,10 +522,19 @@ def _discrete[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         raise Error("ValueError: " + where + ": choices holds " + String(count) + " points; q = " + String(batch) + " are asked for")
     var acqf = bo_doubles_of(a, q, A_ACQF)
     var choices = bo_singles_of(a, q, A_CHOICES)
+    var most = bo_count(q, I_MOST, "max_batch_size", 1, 2147483647, where)
+    var avoid = bo_rows(a, q, A_AVOID, "X_avoid", d, where)
+    var taken = bo_avoided_on[C](choices, count, bo_singles_of(a, q, A_AVOID), avoid, d)
+    var left = 0
+    for e in range(count):  # small-loop(the choices)
+        left += 0 if taken[e] else 1
+    if left < (batch if unique else 1):
+        raise Error("ValueError: " + where + ": X_avoid leaves " + String(left) + " of the choices; q = " + String(batch) + " are asked for")
     var answers = _Answers(acqf.there or choices.there)
     var to = answers.add("candidates", [batch, d], False)
-    var values = bo_discrete_on[C](head, acqf, choices, count, batch, unique, to, where)
-    answers.fields.append(_line("acq_value", values, List[Int](length=1, fill=batch)))
+    var values = bo_discrete_on[C](head, acqf, choices, count, batch, unique, taken^, most, to, where)
+    if q[unsafe_offset=I_VALUES] != 0:
+        answers.fields.append(_line("acq_value", values, List[Int](length=1, fill=batch)))
     answers.mint(result)
 
 

@@ -501,6 +501,24 @@ def main : IO UInt32 := do
     let r := textOf (output (← stub "stub.last") "call")
     return has (lineOf r "value fun") ["kind=ESTIMATOR"] && has (lineOf r "value lb") ["kind=FLOAT"]
       && has (lineOf r "value ub") [" count=2"] && has (lineOf r "value keep_feasible") ["kind=BOOL"]
+  -- lane w1325: a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with
+  -- them; one of the two that the call gives itself stands
+  case "a path object brings its knots and its interpolation" do
+    let last : IO String := do return textOf (output (← stub "stub.last") "call")
+    let field ← Estimator.make "UserObjective" #[("program", .text "g.prog")]
+    let path ← Mojolearn.Cde.LinearInterpolation.new (NDArray.vector #[0, 1, 3])
+    let (z0, t) := (NDArray.vector #[1], NDArray.vector #[0, 2])
+    let _ ← Mojolearn.Cde.cdeint path.X field z0 t (gridPoints := some path.gridPoints) (interpolation := "linear")
+    let want ← last
+    let _ ← Mojolearn.Cde.cdeint path field z0 t
+    let r ← last
+    let parts := ["array X", "array grid_points", "value interpolation"].all fun head =>
+      lineOf r head != "" && lineOf r head == lineOf want head
+    let _ ← Mojolearn.Cde.cdeint path field z0 t (gridPoints := some (NDArray.vector #[4, 5, 6, 7])) (interpolation := "cubic")
+    let own ← last
+    return r.startsWith "function cde.cdeint\n" && parts && has (lineOf r "value func") ["kind=ESTIMATOR"]
+      && has (lineOf r "value interpolation") ["text=linear"] && has (lineOf own "array grid_points") ["sum=22"]
+      && has (lineOf own "value interpolation") ["text=cubic"]
   -- lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls
   case "an object is its array and has its operators" do
     let last : IO String := do return textOf (output (← stub "stub.last") "call")

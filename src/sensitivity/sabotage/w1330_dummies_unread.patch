@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -533,3 +533,3 @@
+     var nb = _n(p, 2)
+-    var wide = _n(p, 3)
++    var wide = d  # SABOTAGE w1330-dummies-unread: a row of the design is taken for the variables' columns alone
+     var line = i // nb

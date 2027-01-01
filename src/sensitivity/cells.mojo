@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE UNIT OF EACH STEP OF THE SAMPLES AND OF THE INDICES THAT ARE SUMS, over float64 words (sensitivity/words.mojo lists the steps
 and their numbers `p`; sensitivity/cells_order.mojo has the steps of the methods that sort, sensitivity/cells_pull.mojo those of
-analyze.delta's gradient, sensitivity/cells_hdmr.mojo analyze.hdmr's). `sens_cell[CELL, KIND]` is called alike by the host's loop and by
+analyze.delta's gradient, sensitivity/cells_hdmr.mojo and cells_hdmr_points.mojo analyze.hdmr's). `sens_cell[CELL, KIND]` is called alike by the host's loop and by
 the kernel (core/cell_call.mojo), so every column makes the same words. A unit reads the numbers p and up to three arrays, and writes its
 own places of up to two.
 
@@ -22,12 +22,13 @@ from core.resample_index_map import draw_pair_flip, draw_permutation_key, draw_r
 from core.special_d64 import sd_ndtri
 from core.words_up import TailsP
 from sensitivity.cells_hdmr import sens_cell_hdmr
+from sensitivity.cells_hdmr_points import sens_cell_hdmr_points
 from sensitivity.cells_order import _n, sens_cell_order
 from sensitivity.cells_pull import sens_cell_pull
 from sensitivity.sobol_terms import sobol_index, sobol_squares, sobol_term
 from sensitivity.words import (
     SC_ARRANGE, SC_ASCEND, SC_BESIDE, SC_BEST, SC_COMBINE, SC_CONF, SC_CONTRAST, SC_CORNER, SC_CURVE, SC_DGSM, SC_DGSM_STD, SC_DISTANCE,
-    SC_DRAWN, SC_EFFECT, SC_FOLD, SC_HDMR_FIRST, SC_LESS, SC_LONE, SC_ORDER, SC_OVER, SC_PAIRS, SC_PULL_FIRST, SC_ROOT, SC_ROWS, SC_SCALE,
+    SC_DRAWN, SC_EFFECT, SC_FOLD, SC_HDMR_FIRST, SC_HD_POINTS_FIRST, SC_LESS, SC_LONE, SC_ORDER, SC_OVER, SC_PAIRS, SC_PULL_FIRST, SC_ROOT, SC_ROWS, SC_SCALE,
     SC_SCALED, SC_SLOPE, SC_SOBOL_INDEX, SC_SOBOL_TERM, SC_SPREAD, SC_STEPPED, SC_TAKE, SC_TURN, SC_TWIDDLE, SC_WALK, SC_WAVE,
     SC_WAVE_INDEX, SD_LOGNORM, SD_LOGUNIF, SD_NORM, SD_TRIANG, SD_TRUNCNORM, SD_UNIF, SENS_BLOCK, SP_DIST, SP_GROUP, SP_WIDTH, sens_pair, wave_lines,
 )
@@ -518,10 +519,10 @@ def _dgsm_std(j: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 
 @always_inline
-def _above(a: TailsP, c: TailsP, d: Int, row: Int, j: Int) -> Bool:
-    """Whether variable j is at its upper end in a row of the design: above the middle of its bounds."""
+def _above(a: TailsP, c: TailsP, wide: Int, row: Int, j: Int) -> Bool:
+    """Whether variable j is at its upper end in a row of the design of `wide` columns: above the middle of its bounds."""
     var middle = dadd(c[unsafe_offset=SP_WIDTH * j], c[unsafe_offset=SP_WIDTH * j + 1])
-    return dgt(dmul(D64_TWO, a[unsafe_offset=row * d + j]), middle)
+    return dgt(dmul(D64_TWO, a[unsafe_offset=row * wide + j]), middle)
 
 
 @always_inline
@@ -531,6 +532,7 @@ def _contrast(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
     var rows = _n(p, 0)
     var d = _n(p, 1)
     var nb = _n(p, 2)
+    var wide = _n(p, 3)
     var line = i // nb
     var block = i - line * nb
     var j = line
@@ -543,9 +545,9 @@ def _contrast(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
             j += 1
     var total = D64_ZERO
     for row in range(block * SENS_BLOCK, min(rows, (block + 1) * SENS_BLOCK)):  # the block's rows
-        var up = _above(a, c, d, row, j)
+        var up = _above(a, c, wide, row, j)
         if other >= 0:
-            up = up == _above(a, c, d, row, other)
+            up = up == _above(a, c, wide, row, other)
         var y = b[unsafe_offset=row]
         total = dadd(total, y if up else dneg(y))
     d0[unsafe_offset=i] = total
@@ -713,6 +715,8 @@ def sens_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
         _wave(i, p, a, b, d0)
     elif CELL == SC_WAVE_INDEX:
         _wave_index[KIND](i, p, a, d0)
+    elif CELL >= SC_HD_POINTS_FIRST:
+        sens_cell_hdmr_points[CELL, KIND](i, p, a, b, c, d0, d1)
     elif CELL >= SC_HDMR_FIRST:
         sens_cell_hdmr[CELL, KIND](i, p, a, b, c, d0, d1)
     elif CELL >= SC_PULL_FIRST:

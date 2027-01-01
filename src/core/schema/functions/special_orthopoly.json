@@ -42,77 +42,77 @@
     {
       "name": "legendre",
       "doc": "The Legendre polynomial of degree n, orthogonal on [-1, 1] with the weight 1 (scipy.special.legendre): its coefficients, its zeros and the Gauss rule on them, and its norm, sqrt(2 / (2 n + 1)). Called with points it gives the values that eval_legendre gives, which keep their digits at any degree; the coefficients of a high degree are large and of both signs. Example: legendre(2) has the coefficients 1.5, 0, -0.5.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 0}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":0}, "params": ["n", "monic", "device"]
     },
     {
       "name": "chebyt",
       "doc": "The Chebyshev polynomial of the first kind T_n, orthogonal on [-1, 1] with the weight 1 / sqrt(1 - x^2) (scipy.special.chebyt). Its norm is sqrt(pi / 2), sqrt(pi) at degree 0. Called with points it gives eval_chebyt's values. Example: chebyt(2) has the coefficients 2, 0, -1.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 1}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":1}, "params": ["n", "monic", "device"]
     },
     {
       "name": "chebyu",
       "doc": "The Chebyshev polynomial of the second kind U_n, orthogonal on [-1, 1] with the weight sqrt(1 - x^2) (scipy.special.chebyu). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_chebyu's values. Example: chebyu(2) has the coefficients 4, 0, -1.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 2}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":2}, "params": ["n", "monic", "device"]
     },
     {
       "name": "chebyc",
       "doc": "The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), orthogonal with the weight 1 / sqrt(1 - x^2 / 4) (scipy.special.chebyc). Its norm is 2 sqrt(pi); at degree 0, where the polynomial is 2, normcoef is SciPy's 2 sqrt(8 pi). Called with points it gives eval_chebyc's values. Example: chebyc(2) has the coefficients 1, 0, -2.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 3}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":3}, "params": ["n", "monic", "device"]
     },
     {
       "name": "chebys",
       "doc": "The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), orthogonal with the weight sqrt(1 - x^2 / 4) (scipy.special.chebys). Its norm is sqrt(pi). Called with points it gives eval_chebys's values. Example: chebys(2) has the coefficients 1, 0, -1.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 4}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":4}, "params": ["n", "monic", "device"]
     },
     {
       "name": "jacobi",
       "doc": "The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values. In a session coef has a gradient in alpha and beta to degree 10, and eval_jacobi's values one at any degree. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.",
-      "signature": ["n", "alpha", "beta", "monic", "*", "device"], "entry": {"operation": 5}, "params": ["n", "alpha", "beta", "monic", "device"]
+      "signature": ["n", "alpha", "beta", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":5}, "params": ["n", "alpha", "beta", "monic", "device"]
     },
     {
       "name": "laguerre",
       "doc": "The Laguerre polynomial of degree n, orthogonal on [0, inf) with the weight exp(-x) (scipy.special.laguerre). Its norm is 1. Called with points it gives eval_laguerre's values. Example: laguerre(2) has the coefficients 0.5, -2, 1.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 6}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":6}, "params": ["n", "monic", "device"]
     },
     {
       "name": "genlaguerre",
       "doc": "The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in the parameter alpha of the weight. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.",
-      "signature": ["n", "alpha", "monic", "*", "device"], "entry": {"operation": 7}, "params": ["n", "alpha", "monic", "device"]
+      "signature": ["n", "alpha", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":7}, "params": ["n", "alpha", "monic", "device"]
     },
     {
       "name": "hermite",
       "doc": "The physicists' Hermite polynomial H_n, orthogonal on the whole line with the weight exp(-x^2) (scipy.special.hermite). Its norm is sqrt(2^n n! sqrt(pi)). Called with points it gives eval_hermite's values. Example: hermite(2) has the coefficients 4, 0, -2.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 8}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":8}, "params": ["n", "monic", "device"]
     },
     {
       "name": "hermitenorm",
       "doc": "The probabilists' Hermite polynomial He_n, orthogonal on the whole line with the weight exp(-x^2 / 2) (scipy.special.hermitenorm). Its leading coefficient is 1 and its norm sqrt(n! sqrt(2 pi)). Called with points it gives eval_hermitenorm's values. Example: hermitenorm(2) has the coefficients 1, 0, -1.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 9}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":9}, "params": ["n", "monic", "device"]
     },
     {
       "name": "gegenbauer",
       "doc": "The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in the parameter alpha of the weight. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.",
-      "signature": ["n", "alpha", "monic", "*", "device"], "entry": {"operation": 10}, "params": ["n", {"like": "alpha", "doc": "The parameter alpha, above -0.5."}, "monic", "device"]
+      "signature": ["n", "alpha", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":10}, "params": ["n", {"like": "alpha", "doc": "The parameter alpha, above -0.5."}, "monic", "device"]
     },
     {
       "name": "sh_legendre",
       "doc": "The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1] with the weight 1 (scipy.special.sh_legendre). Its norm is sqrt(1 / (2 n + 1)). Called with points it gives eval_sh_legendre's values. Example: sh_legendre(2) has the coefficients 6, -6, 1.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 11}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":11}, "params": ["n", "monic", "device"]
     },
     {
       "name": "sh_chebyt",
       "doc": "The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), orthogonal on [0, 1] with the weight 1 / sqrt(x - x^2) (scipy.special.sh_chebyt). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyt's values. Example: sh_chebyt(2) has the coefficients 8, -8, 1.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 12}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":12}, "params": ["n", "monic", "device"]
     },
     {
       "name": "sh_chebyu",
       "doc": "The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), orthogonal on [0, 1] with the weight sqrt(x - x^2) (scipy.special.sh_chebyu). Its norm is sqrt(pi / 8); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyu's values. Example: sh_chebyu(1) has the coefficients 4, -2.",
-      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 13}, "params": ["n", "monic", "device"]
+      "signature": ["n", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":13}, "params": ["n", "monic", "device"]
     },
     {
       "name": "sh_jacobi",
       "doc": "The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. In a session coef has a gradient in p and q. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.",
-      "signature": ["n", "p", "q", "monic", "*", "device"], "entry": {"operation": 14},
+      "signature": ["n", "p", "q", "monic", "*", "device"], "device_answers": {"int": 0}, "entry": {"operation":14},
       "params": ["n", {"like": "alpha", "name": "p", "kind_texts": ["", "", "", "TypeError: mojolearn.special:p must be a real number, got {repr}", "TypeError: mojolearn.special:p must be a real number, got {repr}"], "doc": "The first parameter, above q - 1."}, {"like": "beta", "name": "q", "kind_texts": ["", "", "", "TypeError: mojolearn.special:q must be a real number, got {repr}", "TypeError: mojolearn.special:q must be a real number, got {repr}"], "doc": "The second parameter, above 0."}, "monic", "device"]
     },
     {
@@ -158,9 +158,9 @@
     },
     {
       "name": "poly1d_roots",
-      "doc": "The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a session the roots have a gradient in coef, refused where roots meet. Example: poly1d_roots([1, 0, -1]) is [-1, 1].",
+      "doc": "The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet. Example: poly1d_roots([1, 0, -1]) is [-1, 1].",
       "signature": ["coef", "nodes", "*", "device"], "entry": {"operation": 18},
-      "arrays": [{"like": "kept", "name": "coef"}, {"name": "nodes", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The zeros the polynomial holds, or None or empty to find them."}],
+      "arrays": ["coef", {"name": "nodes", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "The zeros the polynomial holds, or None or empty to find them."}],
       "params": ["device"],
       "outputs": [{"name": "roots", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The zeros, one for each degree."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}

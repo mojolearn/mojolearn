@@ -16,6 +16,7 @@ from sindy.words import (
     PK_WORDS, PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SINDY_MOST_FEATURES,
 )
 from usermodel.lower import UmRecord, um_plan_header, um_widen_plan
+from usermodel.packing import number_at
 from usermodel.words import (
     UH_D, UH_OUTN, UH_SLOTS, UO_ABS, UO_COS, UO_ERF, UO_EXP, UO_LOG, UO_RECIP, UO_RELU, UO_SIGMOID, UO_SIN, UO_SOFTPLUS, UO_SQRT, UO_TANH,
 )
@@ -41,16 +42,6 @@ def pack_op(mut words: List[UInt32], code: Int, fields: List[UInt32]):
     words.extend(Span(fields))
     words[PK_OPS] += 1
     words[PK_WORDS] = UInt32(len(words))
-
-
-def pack_double(mut fields: List[UInt32], value: Float64):
-    var bits = bitcast[DType.uint64](value)
-    fields.append((bits & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
-    fields.append((bits >> UInt64(32)).cast[DType.uint32]())
-
-
-def unpack_double(words: List[UInt32], at: Int) -> Float64:
-    return bitcast[DType.float64](words[at].cast[DType.uint64]() | (words[at + 1].cast[DType.uint64]() << UInt64(32)))
 
 
 def pack_whole(mut fields: List[UInt32], value: Int):
@@ -116,8 +107,8 @@ def _op_end(words: List[UInt32], magic: Int, at: Int, end: Int) -> Int:
         var settled = f + 2 * OP_FIELDS
         if code < OP_STLSQ or code > OP_CONSTRAINED or settled > end:
             return -1
-        var rows = unpack_double(words, f + 2 * OF_ROWS)
-        var cols = unpack_double(words, f + 2 * OF_COLS)
+        var rows = number_at[DType.uint32](words, f + 2 * OF_ROWS)
+        var cols = number_at[DType.uint32](words, f + 2 * OF_COLS)
         if code != OP_CONSTRAINED:
             return settled if rows == 0.0 else -1
         if not (rows >= 1.0 and rows < 1.0e9 and cols >= 1.0 and cols < 1.0e9):
@@ -447,7 +438,9 @@ def library_expand(words: List[UInt32], names: List[String], states: Int, contro
                 var products = List[SindyFeature]()
                 for a in range(len(made)):  # driver-loop: over the features of one list
                     for b in range(len(stack[k])):  # and of the next
-                        products.append(times(made[a], stack[k][b]))
+                        var both = times(made[a], stack[k][b])
+                        both.name = made[a].name + " " + stack[k][b].name  # (the constant's "1" is a name like another here: "1 x0")
+                        products.append(both^)
                 made = products^
             for _ in range(lists):  # small-loop(the lists)
                 _ = stack.pop()
@@ -529,7 +522,7 @@ def _listed(mut lib: SindyLibrary, words: List[UInt32], code: Int, first: Int, v
     var given = ProgramLiterals()
     for k in range(n_given):  # small-loop(the numbers float32 rounded)
         given.at.append(Int(words[at + 3 * k]))
-        given.value.append(unpack_double(words, at + 3 * k + 1))
+        given.value.append(number_at[DType.uint32](words, at + 3 * k + 1))
     var record = UmRecord(ints^, floats^, params^, given^, where + ": library_functions")
     lib.programs.append(SindyProgram(record^, inputs^, lib.outputs, count))
     lib.outputs += count
@@ -547,7 +540,7 @@ def _spatial(mut lib: SindyLibrary, words: List[UInt32], first: Int, mut stack: 
         var count = Int(words[at])
         var line = List[Float64](capacity=count)
         for k in range(count):  # admission: an axis' places
-            line.append(unpack_double(words, at + 1 + 2 * k))
+            line.append(number_at[DType.uint32](words, at + 1 + 2 * k))
         lib.grids.append(line^)
         at += 1 + 2 * count
     lib.orders = _multi_indices(axes, Int(words[first])) if axes > 0 else List[List[Int]]()

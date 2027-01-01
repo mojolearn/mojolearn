@@ -1,10 +1,10 @@
 function varargout = kaiserord(varargin)
-%KAISERORD  The number of taps and the Kaiser window's beta of a windowed FIR filter whose response stays within ripple dB of the ideal one outside transitions of the given width, a fraction of the Nyquist frequency (scipy.signal.kaiserord): (numtaps, beta). Example: kaiserord(65, 0.05) is (160, 6.20426).
+%KAISERORD  The number of taps and the Kaiser window's beta of a windowed FIR filter whose response stays within ripple dB of the ideal one outside transitions of the given width, a fraction of the Nyquist frequency (scipy.signal.kaiserord): (numtaps, beta). A small computation in float64 on the CPU whatever device is given. Example: kaiserord(65, 0.05) is (160, 6.20426).
 %   [numtaps, beta] = mojolearn.signal.kaiserord(ripple, width, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     ripple: The largest deviation, in dB (its magnitude is used), at least 8 (float, required).
 %     width: The width of the transition, positive, a fraction of the Nyquist frequency (float, required).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: numtaps, beta
 %     numtaps: The number of taps.
 %     beta: The window's beta.

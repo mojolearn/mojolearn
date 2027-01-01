@@ -1,0 +1,12 @@
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
+@@ -1156,7 +1156,7 @@
+         else:
+             # shared by the problems: the sum of their gradients of it, in the problems' order
+             var total = pieces[i][0]
+-            for b in range(1, problems):  # driver-loop: over the problems (one addition each)
++            for b in range(1, 1):  # SABOTAGE w1301-batch-rule-first-problem-only (lane w1301c): what the problems share is given the first problem's gradient alone
+                 total = r.backward.add(total, pieces[i][b])
+             r.give(i, total)
+     r.failed = one.failed.copy()

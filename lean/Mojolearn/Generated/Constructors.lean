@@ -1827,6 +1827,14 @@ def isEnabled (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwarg
 def isStationary (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "is_stationary" args kwargs
 
+/-- Python's `jacfwd` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def jacfwd (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "jacfwd" args kwargs
+
+/-- Python's `jacrev` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def jacrev (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "jacrev" args kwargs
+
 /-- Python's `join` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def join (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "join" args kwargs
@@ -2963,6 +2971,10 @@ def solve (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs :=
 def sort (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "sort" args kwargs
 
+/-- Python's `sparsemax` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def sparsemax (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "sparsemax" args kwargs
+
 /-- Python's `sparsify` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def sparsify (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "sparsify" args kwargs
@@ -3258,6 +3270,14 @@ def vjpIf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs :=
 /-- Python's `vjp_while` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def vjpWhile (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "vjp_while" args kwargs
+
+/-- Python's `vmap` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def vmap (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "vmap" args kwargs
+
+/-- Python's `vmap_report` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def vmapReport (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "vmap_report" args kwargs
 
 /-- Python's `where` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def where_ (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=

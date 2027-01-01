@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -788,3 +788,3 @@
+             raise q.refused("m is above 0")
+-        var ask = ScalingAsk(m, n, a, b, cost, _regularized(q), SM_LOG, q.whole(_Q_MOST), q.real(_F_STOP))
++        var ask = ScalingAsk(m, n, a, b, cost, _regularized(q), SM_LOG, q.whole(_Q_MOST), 1e-100)  # SABOTAGE w1342-partial-tolerance-unread
+         ask.mass = mass

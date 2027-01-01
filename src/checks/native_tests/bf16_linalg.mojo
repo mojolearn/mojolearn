@@ -14,7 +14,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from x_decomp.linalg_host_impl import gemm_bf16_host_run, gemm_host_run
-from gemm.contract import OP_NN, OP_NT, OP_TN
+from gemm.contract import BF16_BOTH, BF16_LEFT, BF16_RIGHT, OP_NN, OP_NT, OP_TN
 from checks.native_tests.lowbit_oracles import expected_narrow, expected_widen
 from checks.native_tests.lowbit_oracles import make_values
 from max.gpu.host import DeviceContext
@@ -114,12 +114,18 @@ def host_results(a: List[Float32], abits: List[UInt16], bbits: List[UInt16], fix
     var op = shape[3]
     var a_address = Int(abits.unsafe_ptr()) if fixture_id == 8 else Int(a.unsafe_ptr())
     var actual = List[Float32](length=m * n, fill=0)
-    require(gemm_bf16_host_run(f32_ptr(Int(actual.unsafe_ptr())), a_address, Int(bbits.unsafe_ptr()), op, m, n, k, fixture_id == 8) == m * n, "host BF16 written count")
+    require(gemm_bf16_host_run(f32_ptr(Int(actual.unsafe_ptr())), a_address, Int(bbits.unsafe_ptr()), op, m, n, k, BF16_BOTH if fixture_id == 8 else BF16_RIGHT) == m * n, "host BF16 written count")
     var wide_a = widen_input(abits) if fixture_id == 8 else a.copy()
     var wide_b = widen_input(bbits)
     var expected = List[Float32](length=m * n, fill=0)
     require(gemm_host_run(f32_ptr(Int(expected.unsafe_ptr())), Int(wide_a.unsafe_ptr()), Int(wide_b.unsafe_ptr()), op, m, n, k) == m * n, "host fp32 written count")
     check_words(actual, expected, "host BF16 versus exact widened fp32")
+    # the bits in a and float32 numbers in b (BF16_LEFT): with b's bits widened, the product of both operands' bits
+    var left = List[Float32](length=m * n, fill=0)
+    require(gemm_bf16_host_run(f32_ptr(Int(left.unsafe_ptr())), Int(abits.unsafe_ptr()), Int(wide_b.unsafe_ptr()), op, m, n, k, BF16_LEFT) == m * n, "host BF16 left written count")
+    var both = List[Float32](length=m * n, fill=0)
+    require(gemm_bf16_host_run(f32_ptr(Int(both.unsafe_ptr())), Int(abits.unsafe_ptr()), Int(bbits.unsafe_ptr()), op, m, n, k, BF16_BOTH) == m * n, "host BF16 both written count")
+    check_words(left, both, "host BF16 bits in a versus bits in both")
     _ = a
     _ = abits
     _ = bbits

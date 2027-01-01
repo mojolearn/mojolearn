@@ -430,24 +430,35 @@ def check_int15_quantizer_is_the_rule() raises:
     for i in range(4):
         if Int(zq.q[i]) != 0:
             raise Error("a zero took the code " + String(Int(zq.q[i])))
-    # A NaN codes to 0 and never wins the absmax; an infinity wins it.
+    # A row that holds a NaN has the exponent 2^31 - 1 and the codes 0, its infinity's too, and reads back NaN; an
+    # infinity wins the absmax of numbers.
     var nan = bitcast[DType.float32](UInt32(0x7FC00000))
     var inf = bitcast[DType.float32](UInt32(0x7F800000))
-    var odd: List[Float32] = [nan, 3.0, -inf, 1.0e30]
+    var lost: List[Float32] = [3.0, nan, -inf, 1.0e30]
+    var lq = quantize_rows_int15(lost, 1, 4)
+    var back = dequantize_rows_int15(lq)
+    for i in range(4):
+        if lq.e[0] != Int32(2147483647) or Int(lq.q[i]) != 0 or _bits(back[i]) != UInt32(0x7FC00000):
+            raise Error("a row holding a NaN took exponent " + String(lq.e[0]) + ", code " + String(Int(lq.q[i])) + " and reads back " + _show(back[i]))
+    var odd: List[Float32] = [0.0, 3.0, -inf, 1.0e30]
     var oq = quantize_rows_int15(odd, 1, 4)
     if oq.e[0] != Int32(115):
         raise Error("a row holding an infinity took exponent " + String(oq.e[0]) + ", want 115")
     if Int(oq.q[0]) != 0 or Int(oq.q[1]) != 0 or Int(oq.q[2]) != -16383:
-        raise Error("NaN, 3.0 and -inf coded to " + String(Int(oq.q[0])) + " " + String(Int(oq.q[1])) + " " + String(Int(oq.q[2])))
+        raise Error("0.0, 3.0 and -inf coded to " + String(Int(oq.q[0])) + " " + String(Int(oq.q[1])) + " " + String(Int(oq.q[2])))
     comptime if IDENTICAL_BUILD:
-        # Below 2^-114 the scale 2^-e is the infinity: a nonzero value takes
-        # the largest code and a zero takes 0 (the simulation's nan_to_num).
+        # Below 2^-114 no float32 is 2^-e: the codes are still x * 2^133,
+        # 2^13, 0, -2^8 and 2^7, and the row reads back exactly.
         var tiny: List[Float32] = [_pow2(-120), 0.0, -_pow2(-125), _pow2(-126)]
         var sq = quantize_rows_int15(tiny, 1, 4)
         if sq.e[0] != Int32(-133):
             raise Error("a row of absmax 2^-120 took exponent " + String(sq.e[0]) + ", want -133")
-        if Int(sq.q[0]) != 16383 or Int(sq.q[1]) != 0 or Int(sq.q[2]) != -16383 or Int(sq.q[3]) != 16383:
+        if Int(sq.q[0]) != 8192 or Int(sq.q[1]) != 0 or Int(sq.q[2]) != -256 or Int(sq.q[3]) != 128:
             raise Error("the row below 2^-114 coded to " + String(Int(sq.q[0])) + " " + String(Int(sq.q[1])) + " " + String(Int(sq.q[2])) + " " + String(Int(sq.q[3])))
+        var tiny_back = dequantize_rows_int15(sq)
+        for i in range(4):
+            if _bits(tiny_back[i]) != _bits(tiny[i]):
+                raise Error("the row below 2^-114 reads back " + _show(tiny_back[i]) + " for " + _show(tiny[i]))
     print("   ok " + String(rounded) + " of 6144 fixture values rounded, every error within a step")
 
 
@@ -549,12 +560,19 @@ def check_int15_bounds_are_where_the_contract_says() raises:
             raise Error("-3 * 2^230 is not the negative infinity")
         if _bits(dequant_int15_pinned(Int64(1), -126)) != UInt32(0x00800000):
             raise Error("1 * 2^-126 is " + _show(dequant_int15_pinned(Int64(1), -126)))
-        if _bits(dequant_int15_pinned(Int64(8192), -127)) != UInt32(0):
-            raise Error("8192 * 2^-127 is " + _show(dequant_int15_pinned(Int64(8192), -127)) + ", want +0.0: the contract has no subnormal scale")
+        if _bits(dequant_int15_pinned(Int64(8192), -127)) != UInt32(0x06800000):
+            raise Error("8192 * 2^-127 is " + _show(dequant_int15_pinned(Int64(8192), -127)) + ", want 2^-114")
+        # the two sides of the least normal number, 2^-126: 2^24 * 2^-150 is it, one unit less is flushed and not rounded up
+        if _bits(dequant_int15_pinned(Int64(16777216), -150)) != UInt32(0x00800000):
+            raise Error("2^24 * 2^-150 is " + _show(dequant_int15_pinned(Int64(16777216), -150)) + ", want 2^-126")
+        if _bits(dequant_int15_pinned(Int64(16777215), -150)) != UInt32(0):
+            raise Error("(2^24 - 1) * 2^-150 is " + _show(dequant_int15_pinned(Int64(16777215), -150)) + ", want +0.0")
+        if _bits(dequant_int15_pinned(Int64(0), 2147483647 - 139)) != UInt32(0x7FC00000):
+            raise Error("the exponent of a row that holds a NaN is not read as one")
         if _bits(dequant_int15_pinned(Int64(-8192), -278)) != UInt32(0x80000000):
             raise Error("-8192 * 2^-278 is " + _show(dequant_int15_pinned(Int64(-8192), -278)) + ", want -0.0")
-        if not _is_nan(dequant_int15_pinned(Int64(0), 128)):
-            raise Error("0 * 2^128 is not a NaN")
+        if _bits(dequant_int15_pinned(Int64(0), 128)) != UInt32(0):
+            raise Error("0 * 2^128 is not +0.0")
         if _bits(dequant_int15_pinned(Int64(0), -127)) != UInt32(0):
             raise Error("0 * 2^-127 is not +0.0")
         # The largest sum is 2^44 - 2^31 + 2^16 and rounds to 2^44 - 2^31:
@@ -1327,8 +1345,8 @@ def check_int15_planted_worst_cases(ctx: DeviceContext) raises:
             ea = -139
             eb = -139
         # Every sum is 0 (row 0 of A is zeros) or -1, so the cell is the
-        # scale itself: -2^127, the infinity, -2^-126, -0.0; and under an
-        # infinite scale the cells of row 0 are 0 * inf, a NaN.
+        # scale itself: -2^127, the infinity, -2^-126, -0.0; and the cells of
+        # row 0 are zero at every scale.
         var qa = _planted_rows(3, 33, 7, ea)
         var qb = _planted_rows(5, 33, 8, eb)
         var name = "scale-" + String(ea + eb)
@@ -1342,9 +1360,7 @@ def check_int15_planted_worst_cases(ctx: DeviceContext) raises:
             elif s == 3 or s == 5:
                 want_cell = Float32(-0.0)
             _expect_cell(o[14], want_cell, name)
-            if s == 1 or s == 4:
-                if not _is_nan(o[0]):
-                    raise Error(name + ": a sum of zero under an infinite scale is " + _show(o[0]) + ", want a NaN")
+            _expect_cell(o[0], Float32(0.0), name + " (a sum of zero)")
         try:
             _every_plan_equals(ctx, qa, qb, 3, 5, 33, name)
         except e:

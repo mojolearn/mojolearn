@@ -1,10 +1,10 @@
 function varargout = cheb1ap(varargin)
-%CHEB1AP  The analog Chebyshev type I lowpass prototype of order N with a passband ripple of rp dB up to 1 rad/s (scipy.signal.cheb1ap): zeros (none), poles and gain. Example: cheb1ap(1, 3.0102999566398120) is ([], [-1], 1.0).
+%CHEB1AP  The analog Chebyshev type I lowpass prototype of order N with a passband ripple of rp dB up to 1 rad/s (scipy.signal.cheb1ap): zeros (none), poles and gain. A small computation in float64 on the CPU whatever device is given. Example: cheb1ap(1, 3.0102999566398120) is ([], [-1], 1.0).
 %   [z, p, k] = mojolearn.signal.cheb1ap(N, rp, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     N: The order of the filter (int, required).
 %     rp: The largest ripple in the passband, in dB (float, required).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: z, p, k
 %     z: The zeros, complex128.
 %     p: The poles, complex128.

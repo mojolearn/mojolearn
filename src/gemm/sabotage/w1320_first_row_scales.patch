@@ -1,0 +1,24 @@
+diff --git a/gemm/operand_device.mojo b/gemm/operand_device.mojo
+--- a/gemm/operand_device.mojo
++++ b/gemm/operand_device.mojo
+@@ -115,7 +115,7 @@
+     comptime if TS == DType.uint8:
+         var across = mx_blocks(Int(k_in))
+         value = operand_block_cell[KA, KB](
+-            a, b, a_scale.unsafe_offset(i * across), b_scale.unsafe_offset(j * across), i * Int(a_si_in),
++            a, b, a_scale.unsafe_offset(i * across), b_scale.unsafe_offset(0), i * Int(a_si_in),  # SABOTAGE w1320-first-row-scales: every row of b at the scales of its first
+             j * Int(b_sj_in), Int(k_in), Int(leaf_in), Int(leaves_in),
+         )
+     else:
+diff --git a/gemm/host/operand_host.mojo b/gemm/host/operand_host.mojo
+--- a/gemm/host/operand_host.mojo
++++ b/gemm/host/operand_host.mojo
+@@ -126,7 +126,7 @@
+                 var value: Float32
+                 comptime if TS == DType.uint8:
+                     value = operand_block_cell[KA, KB](
+-                        a, b, scales_a.unsafe_offset(i * across), scales_b.unsafe_offset(j * across), a_row, j * b_sj, k,
++                        a, b, scales_a.unsafe_offset(i * across), scales_b.unsafe_offset(0), a_row, j * b_sj, k,  # SABOTAGE w1320-first-row-scales
+                         leaf, leaves,
+                     )
+                 else:

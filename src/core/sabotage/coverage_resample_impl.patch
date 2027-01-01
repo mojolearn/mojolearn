@@ -47,11 +47,12 @@ diff --git a/resample/resample_native.mojo b/resample/resample_native.mojo
 index a9273348e2..dc2ed686aa 100644
 --- a/resample/resample_native.mojo
 +++ b/resample/resample_native.mojo
-@@ -209,6 +209,10 @@ def _resample_resample_indices(a: List[Int], p: List[Int], f: List[Float64]) rai
-         resample_indices_replace_into(n, count, seed, dst)
-     else:
-         resample_indices_permute_into(n, count, seed, dst)
-+    if count > 1:  # SABOTAGE (coverage arm): the first two indices swapped
+@@ -244,6 +244,11 @@ def _resample_resample_indices(a: List[Int], p: List[Int], f: List[Float64]) rai
+     if len(a) != 1 or (len(p) != 4 and len(p) != 5) or len(f) != 0:
+         raise Error("resample: addrs must hold 1 address and params 4 values (n, n_samples, replace, seed)")
+     resample_indices_into(p[0], p[1], p[2] != 0, UInt64(p[3]), a[0], len(p) == 5)
++    if p[1] > 1 and len(p) == 4:  # SABOTAGE (coverage arm): the first two indices swapped
++        var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[0])
 +        var first = dst.unsafe_load(0)
 +        dst.unsafe_store(0, dst.unsafe_load(1))
 +        dst.unsafe_store(1, first)

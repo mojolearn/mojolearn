@@ -91,9 +91,9 @@ from core.result_store import (
     ResultArray, result_mint, result_at, result_field, result_hold_device, result_device, result_release,
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_LINALG
 from x_decomp.descriptor_schema import (
-    RSVD_RANGE, XD_CAPABILITIES, XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_EYE, XD_DEV_FREE, XD_DEV_LU_SOLVE_T, XD_DEV_PART,
+    RSVD_RANGE, XD_CAPABILITIES, XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_EYE, XD_DEV_FREE, XD_DEV_PART,
     XD_PART_DIAGONAL, XD_PART_LOWER, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER, XD_PART_TRIDIAGONAL, XD_PART_UPPER,
 )
 from core.fn_entry_kit import fn_lent
@@ -118,6 +118,10 @@ from x_decomp.matrix_norm_run import (
     NORM_ORD_NONE, NORM_ORD_NUMBER, norm_reduce_into, norm_svd_values, matrix_ord_ok, matrix_norms,
     matrix_norms_there,
 )
+from x_decomp.ill_conditioned import (
+    ill_conditioned_inverses, ill_conditioned_notice, ill_conditioned_told, stack_norms, stack_norms_there,
+)
+from x_decomp.lu_told import lu_told_solve
 from x_decomp.norm_cell import NORM_MAXABS
 # lane w729: linalg.lu of a rectangular matrix, on this library's column
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -125,7 +129,7 @@ from x_decomp.cells import F32Ptr as LurF32, I32Ptr as LurI32
 from x_decomp.lu_rect import LUR_P_NONE, LUR_P_ONES, LUR_P_ROWS, lur_factor_host, lur_lu_device, lur_split_host
 from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_answers_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
-    ld_lu_solve_run, ld_lstsq_run, ld_dev_solve_on, ld_dev_lu_solve_pair_run, ld_dev_rsvd_on,
+    ld_lu_solve_run, ld_lstsq_run, ld_dev_lu_solve_pair_run, ld_dev_rsvd_on,
 )
 from core.result_array import RESULT_LAYOUT_DEVICE  # lane w910: lu_factor's pair on the device
 from x_decomp.dict_learning_run import EncodeWords, Gram, dl_sparse_encode, dl_encode_budget
@@ -321,15 +325,20 @@ def _resident_x(kit: DKit, b_address: Int, b: _Rhs, n: Int, da: Int, dlu: Int, d
     return ResultArray(String("x"), MEMBER_F32, 2, n, b.cols, x_words^)
 
 
+def _singular_text(singular: Int) -> String:
+    """SciPy's words of a factor whose diagonal number `singular`, from 1, is exactly zero."""
+    return String("Diagonal number ") + String(singular) + " is exactly zero. Singular matrix."
+
+
 def _singular_notice(mut fields: List[ResultArray], singular: Int):
-    """lane owed-py: a factor with an exactly zero diagonal leaves the RuntimeWarning the old package raised for
+    """lane owed-py: a factor with an exactly zero diagonal leaves the warning (SciPy's LinAlgWarning) the old package raised for
     lu_factor and solve (bindings/linalg_decomp_native_unpack.mojo `_singular_warning` at e8b04101e1^, scipy's words) on
     the RESULT, every adapter's warning (mojolearn_result_notice); was only the field "singular", which no adapter
     warned from. Nothing for a regular factor; once per call."""
     if singular == 0:
         return
-    var texts: List[String] = [String("Diagonal number ") + String(singular) + " is exactly zero. Singular matrix."]
-    var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_RUNTIME]
+    var texts: List[String] = [_singular_text(singular)]
+    var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_LINALG]
     result_notices_append(fields, texts, categories)
 
 
@@ -511,7 +520,7 @@ def _lu_factor_stack(a: _IntP, q: _IntP, shape: List[Int], n: Int, items: Int) r
             sing_at[unsafe_offset=item] = Int64(route[0])
             if route[0] != 0:
                 all_regular = False
-                notices.append(String("Diagonal number ") + String(route[0]) + " is exactly zero. Singular matrix.")
+                notices.append(_singular_text(route[0]))
             if item == 0:
                 # the column's rule, the same for every matrix (route words read once per kit, the same on each)
                 refines = ((route[2] & 4) != 0) if route[1] else ((kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0)
@@ -532,7 +541,7 @@ def _lu_factor_stack(a: _IntP, q: _IntP, shape: List[Int], n: Int, items: Int) r
                       src=_F32P(unsafe_from_address=a[unsafe_offset=_A_IN0]), count=items * cells)
         fields.append(_shaped(String("a"), MEMBER_F32, shape, a_words^))
     if len(notices) > 0:
-        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_RUNTIME)
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_LINALG)
         result_notices_append(fields, notices, categories)
     return result_mint(-1, fields^)
 
@@ -849,7 +858,8 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
         # every other matrix; a's batch is all ones, so the broadcast answer holds b's words in b's order
         if _F32P(unsafe_from_address=a[unsafe_offset=_A_IN0])[unsafe_offset=0] == Float32(0):
             raise Error("LinAlgError: A singular matrix detected.")
-        if _solve_item(a, q, a[unsafe_offset=_A_IN0], 1, a[unsafe_offset=_A_IN1], total, _ASSUME_NONE, False, False, x_at) != 0:
+        var none = 1.0
+        if _solve_item(a, q, a[unsafe_offset=_A_IN0], 1, a[unsafe_offset=_A_IN1], total, _ASSUME_NONE, False, x_at, False, none) != 0:
             raise Error("LinAlgError: A singular matrix detected.")
         fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
         return result_mint(-1, fields^)
@@ -859,6 +869,8 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     var scratch = List[Float32](length=cells if structured or assume == _ASSUME_POS else 1, fill=Float32(0))
     var scratch_at = Int(scratch.unsafe_ptr())
     var singular_slices = String("")
+    var told = List[String]()  # (the ill-conditioned matrices: x_decomp/ill_conditioned.mojo)
+    var rcond = 1.0
     for m in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
         var src = a[unsafe_offset=_A_IN0] + _item_index(m, out_batch, a_batch) * cells * 4
         var rhs = a[unsafe_offset=_A_IN1] + _item_index(m, out_batch, b_batch) * per * 4
@@ -868,14 +880,16 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
         elif structured:
             _structured(src, _F32P(unsafe_from_address=scratch_at), n, assume, lower)
             src = scratch_at
-        if _solve_item(a, q, src, n, rhs, nrhs, assume, lower, transposed, x_at.unsafe_offset(m * per)) != 0:
+        if _solve_item(a, q, src, n, rhs, nrhs, assume, transposed, x_at.unsafe_offset(m * per), True, rcond) != 0:
             if singular_slices.byte_length() > 0:
                 singular_slices += ", "
             singular_slices += String(m)
+        ill_conditioned_told(told, m, rcond)
     _ = len(scratch)  # read through its address above
     if singular_slices.byte_length() > 0:
         raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
     fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
+    ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
 
 
@@ -901,14 +915,16 @@ def _tridiagonal(src: Int, dst: _F32P, n: Int):
 
 
 def _solve_item(
-    a: _IntP, q: _IntP, src: Int, n: Int, rhs: Int, nrhs: Int, assume: Int, lower: Bool, transposed: Bool, dst: _F32P
+    a: _IntP, q: _IntP, src: Int, n: Int, rhs: Int, nrhs: Int, assume: Int, transposed: Bool, dst: _F32P, tell: Bool,
+    mut rcond: Float64,
 ) raises -> Int:
     """ONE matrix of linalg.solve (lane w641, T3): the n x n matrix at src (assume_a's part already read into it by
     the caller) and the n x nrhs right-hand side at rhs into dst. 'pos': the Cholesky estimator's factor and solve
     (linalg.cho_factor's and cho_solve's body, `_pos_solve_into`; a factor that fails is the matrix's singularity, as
-    SciPy's posv reports it); transposed: lu_factor's route and the kit's transposed solve (lu_solve(trans=1)'s); else
-    linalg.solve's sequence (`_solve_into`: gesv or lu_factor's route, the device solve or the kit's with the build's
-    refinement). Returns the first exactly zero diagonal's number (0: regular). Its own kit, closed on every path."""
+    SciPy's posv reports it); else the LU that is kept for its solves (x_decomp/lu_told.mojo `lu_told_solve`: the launches of
+    lu_factor and lu_solve, with the build's refinement of a system that is not transposed), and, where `tell` asks, the matrix's
+    reciprocal condition number in `rcond`. Returns the first exactly zero diagonal's number (0: regular). Its own kit, closed on
+    every path."""
     if assume == _ASSUME_POS:
         var factor = List[Float32](length=n * n, fill=Float32(0))
         var scalars = List[Float64](length=4, fill=Float64(0.0))
@@ -918,28 +934,13 @@ def _solve_item(
         return info
     var kit = _kit(a, q)
     try:
-        if transposed:
-            var lu_words = List[Float32](length=n * n, fill=Float32(0))
-            var piv_words = List[Int32](length=n, fill=Int32(0))
-            var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
-            var route = _lu_words(kit, src, n, Int(lu_words.unsafe_ptr()), Int(piv_words.unsafe_ptr()), buffers)
-            if route[0] != 0:
-                return route[0]
-            var l = kit.borrow(Int(lu_words.unsafe_ptr()), n, n)
-            var bm = kit.borrow(rhs, n, nrhs)
-            var x = ld_lu_solve_run(kit, l, Int(piv_words.unsafe_ptr()), bm, 1, -1)
+        var am = kit.borrow(src, n, n)
+        var bm = kit.borrow(rhs, n, nrhs)
+        var info = 0
+        var x = lu_told_solve(kit, am, bm, transposed, tell, info, rcond)
+        if info == 0:
             kit.copy_out(x, Int(dst))
-            _ = len(lu_words)  # read by the kit through their addresses: named again past the last read
-            _ = len(piv_words)
-            return 0
-        var fields = List[ResultArray]()
-        _solve_into(kit, src, n, n, rhs, _Rhs(False, n, nrhs), fields)
-        var singular = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[1].data.unsafe_ptr()))[])
-        if singular == 0:
-            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(dst)),
-                          src=_U8P(unsafe_from_address=Int(fields[0].data.unsafe_ptr())), count=n * nrhs * 4)
-        _ = len(fields)  # read through its words above (AGENTS.md part 6, the last-use rule)
-        return singular
+        return info
     finally:
         kit.close()
 
@@ -1622,6 +1623,8 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
         return _inv_lent(call, a, q, finite, shape, n, count, items, assume, lower)
     var out = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
     var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var told = List[String]()  # (the ill-conditioned matrices: x_decomp/ill_conditioned.mojo)
+    var rcond = 1.0
     if count > 0 and not finite:
         # check_finite=False with an infinity or NaN: the answer is NaN (the GPU route refuses what the host factor
         # would carry, so neither runs: every column answers the same)
@@ -1650,7 +1653,14 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
                     raise Error("LinAlgError: " + String(info)
                                 + "-th leading minor of the array is not positive definite")
                 continue
-            if _inverse_into(a, q, src, n, Int(identity.unsafe_ptr()), out_at.unsafe_offset(item * cells)) != 0:
+            var info = 0
+            if structured:
+                # (the matrix that is inverted is the part that was read, not a: the factor tells its condition)
+                info = _solve_item(a, q, src, n, Int(identity.unsafe_ptr()), n, assume, False, out_at.unsafe_offset(item * cells), True, rcond)
+                ill_conditioned_told(told, item, rcond)
+            else:
+                info = _inverse_into(a, q, src, n, Int(identity.unsafe_ptr()), out_at.unsafe_offset(item * cells))
+            if info != 0:
                 if singular_slices.byte_length() > 0:
                     singular_slices += ", "
                 singular_slices += String(item)
@@ -1660,8 +1670,14 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
         _ = len(scalars)
         if singular_slices.byte_length() > 0:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
+    if count > 0 and finite and (assume == _ASSUME_NONE or assume == _ASSUME_GENERAL):
+        var xd = _lin_entry(a, q)
+        var lin = _lin_table(a)
+        told = ill_conditioned_inverses(stack_norms(xd, lin, a[unsafe_offset=_A_IN0], items, n),
+                                        stack_norms(xd, lin, Int(out.unsafe_ptr()), items, n))
     var fields = List[ResultArray]()
     fields.append(_shaped(String("ainv"), MEMBER_F32, shape, out^))
+    ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
 
 
@@ -2089,10 +2105,10 @@ def _matrix_there(mut kit: DKit, at: Int, rows: Int, cols: Int, lies: Bool) rais
 
 
 def _lent_solve(
-    mut kit: DKit, am: Int, bm: Int, assume: Int, lower: Bool, transposed: Bool, mut info: Int
+    mut kit: DKit, am: Int, bm: Int, assume: Int, lower: Bool, transposed: Bool, tell: Bool, mut info: Int, mut rcond: Float64
 ) raises -> Int:
     """`_solve_item` of device matrices: x, and in `info` the singular diagonal's number (the Cholesky factor's status for
-    'pos'), 0 for a regular matrix. x means nothing when `info` is not 0."""
+    'pos'), 0 for a regular matrix. x means nothing when `info` is not 0. `tell` and `rcond` as there."""
     var n = kit.nrows(am)
     var nrhs = kit.ncols(bm)
     var whole = am
@@ -2118,17 +2134,7 @@ def _lent_solve(
         _ = kit.xd(XD_DEV_CHO_SOLVE, List[Int](),
                    [kit.matrices[l].device, b_there, kit.matrices[x].device, n, nrhs], List[Float64]())
         return x
-    if transposed:
-        var x = kit.device_output(n, nrhs)
-        var word = kit.zeros(1, 1)
-        var addresses: List[Int] = [kit.at(word)]
-        _ = kit.xd(XD_DEV_LU_SOLVE_T, addresses,
-                   [kit.device(whole), kit.device(bm), kit.matrices[x].device, n, nrhs], List[Float64]())
-        info = Int(kit.word(word))
-        return x
-    var solved = ld_dev_solve_on(kit, whole, bm)
-    info = solved[1]
-    return solved[0]
+    return lu_told_solve(kit, whole, bm, transposed, tell, info, rcond)
 
 
 def _lu_solve_there(
@@ -2190,7 +2196,7 @@ def _lu_factor_lent(
                           src=_I32P(unsafe_from_address=kit.iaddr(factor[1])), count=n)
             sing_at[unsafe_offset=item] = Int64(factor[2])
             if factor[2] != 0:
-                notices.append(String("Diagonal number ") + String(factor[2]) + " is exactly zero. Singular matrix.")
+                notices.append(_singular_text(Int(factor[2])))
         finally:
             kit.close()
     var piv_shape = batch.copy()
@@ -2208,7 +2214,7 @@ def _lu_factor_lent(
             kit.close()
     call.give(fields)
     if len(notices) > 0:
-        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_RUNTIME)
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_LINALG)
         result_notices_append(fields, notices, categories)
     return result_mint(-1, fields^)
 
@@ -2278,6 +2284,7 @@ def _solve_lent(
     """`_solve`'s systems. A one-element a is the one system a x = b with every word of b a right-hand side."""
     var fields = List[ResultArray]()
     var x_at = call.make(fields, String("x"), out_shape)
+    var told = List[String]()
     if not finite:
         lent_fill(x_at, total, bitcast[DType.float32](UInt32(0x7FC00000)))
     else:
@@ -2289,12 +2296,14 @@ def _solve_lent(
                 var am = _lent_matrix(call, kit, a, 0, 0 if a_scalar else _item_index(m, out_batch, a_batch), n, n)
                 var bm = _lent_matrix(call, kit, a, 1, 0 if a_scalar else _item_index(m, out_batch, b_batch), n, cols)
                 var info = 0
+                var rcond = 1.0
                 var x = _lent_solve(kit, am, bm, _ASSUME_NONE if a_scalar else assume, lower, transposed and not a_scalar,
-                                    info)
+                                    not a_scalar, info, rcond)
                 if info != 0:
                     _slice_listed(singular, m)
                 else:
                     kit.land(x, x_at + m * n * cols * 4)
+                    ill_conditioned_told(told, m, rcond)
             finally:
                 kit.close()
         if singular.byte_length() > 0:
@@ -2302,6 +2311,7 @@ def _solve_lent(
                 raise Error("LinAlgError: A singular matrix detected.")
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
     call.give(fields)
+    ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
 
 
@@ -2312,10 +2322,12 @@ def _inv_lent(
     """`_inv`'s matrices: each one's solve of the identity."""
     var fields = List[ResultArray]()
     var out_at = call.make(fields, String("ainv"), shape)
+    var told = List[String]()
     if not finite:
         lent_fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
     else:
         var singular = String("")
+        var structured = assume != _ASSUME_NONE and assume != _ASSUME_GENERAL
         var holder = _kit(a, q)
         try:
             var identity_id = _lent_identity(holder, n)  # one for the stack: a solve reads its right side, and leaves it
@@ -2325,7 +2337,8 @@ def _inv_lent(
                     var am = _lent_matrix(call, kit, a, 0, item, n, n)
                     var identity = kit.add(-1, n, n, identity_id)
                     var info = 0
-                    var x = _lent_solve(kit, am, identity, assume, lower, False, info)
+                    var rcond = 1.0  # (of the part of a that assume names; the inverse of a whole a is measured below)
+                    var x = _lent_solve(kit, am, identity, assume, lower, False, structured, info, rcond)
                     if info != 0 and assume == _ASSUME_POS:
                         raise Error("LinAlgError: " + String(info)
                                     + "-th leading minor of the array is not positive definite")
@@ -2333,13 +2346,24 @@ def _inv_lent(
                         _slice_listed(singular, item)
                     else:
                         kit.land(x, out_at + item * n * n * 4)
+                        ill_conditioned_told(told, item, rcond)
                 finally:
                     kit.close()
         finally:
             holder.close()
         if singular.byte_length() > 0:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
+        if not structured:
+            var xd = _lin_entry(a, q)
+            var kit = LinKit(xd, _lin_capabilities(xd))
+            try:
+                var an = stack_norms_there(kit, a[unsafe_offset=_A_IN0], items, n)
+                var xn = stack_norms_there(kit, out_at, items, n)
+                told = ill_conditioned_inverses(an, xn)
+            finally:
+                kit.close()
     call.give(fields)
+    ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
 
 
@@ -2517,7 +2541,8 @@ def _cond_lent(
                         var am = solver.borrow_device(kit.device(x), n, n)  # the kit's copy, read in place and never written
                         var identity = solver.add(-1, n, n, identity_id)
                         var info = 0
-                        var solved = _lent_solve(solver, am, identity, _ASSUME_NONE, False, False, info)
+                        var none = 1.0
+                        var solved = _lent_solve(solver, am, identity, _ASSUME_NONE, False, False, False, info, none)
                         if info == 0:
                             var inverse = kit.add(-1, n, n, solver.device(solved))
                             var first = matrix_norms_there(kit, x, 1, n, n, p_form, pv)

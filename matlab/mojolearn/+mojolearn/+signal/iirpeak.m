@@ -1,5 +1,5 @@
 function varargout = iirpeak(varargin)
-%IIRPEAK  A second-order filter that keeps one frequency (scipy.signal.iirpeak): (b, a). float64, the same on every machine. Example: iirpeak(0.5, 1) is ([0.5, 0, -0.5], [1, 0, 0]).
+%IIRPEAK  A second-order filter that keeps one frequency (scipy.signal.iirpeak): (b, a). A small computation in float64 on the CPU whatever device is given; the same on every machine. Example: iirpeak(0.5, 1) is ([0.5, 0, -0.5], [1, 0, 0]).
 %   [b, a] = mojolearn.signal.iirpeak(w0, Q, fs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     w0: The frequency to remove or keep, in fs's units (float, required).

@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
+--- a/autograd/higher_import.mojo
++++ b/autograd/higher_import.mojo
+@@ -282,7 +282,7 @@
+         if edge == 0:
+             # g * (b * a^(b - 1)); 0 where b = 0 (the fused rule: 0 * a^(-1) is no number at a = 0)
+             var live = imp_binary(tape, ex, b, zero, IMP_NE)
+-            var exponent = imp_where(tape, ex, live, b, one)
++            var exponent = imp_where(tape, ex, live, b, b)  # SABOTAGE w1333-power-exponent-unguarded (audit w1333): the exponent read as it is where it is 0
+             var lower = tape.subtract(ex, exponent, one)
+             var power = imp_binary(tape, ex, a, lower, IMP_POW)
+             var base_slope = rankn_binary(tape, ex, exponent, power, MULTIPLY)

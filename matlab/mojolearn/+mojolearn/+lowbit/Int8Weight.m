@@ -1,5 +1,5 @@
 function varargout = Int8Weight(varargin)
-%INT8WEIGHT  A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr).
+%INT8WEIGHT  A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr). Codes and exponents given on a device are checked by their shapes and stay there; the object's shape, format and text are made on the host.
 %   [codes, exponents, shape, format, repr] = mojolearn.lowbit.Int8Weight(codes, exponents, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     codes: an array (F32/F64/I32/I64/BF16/I8). Int8 codes, 2-D.

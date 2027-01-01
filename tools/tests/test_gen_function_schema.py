@@ -628,7 +628,7 @@ def test_table_emission(repo):
     owners = fn.function_owners(gen, [f], units=[])
     assert owners == [(fn.FRONT_OWNER, [0])]
     single = fn.rows_single_text(gen, packing.pr, owners, 1)
-    assert 'comptime _OWNERS: StaticString = "0"' in single and "function_schema_rows_front(row, params)" in single
+    assert 'comptime _OWNERS: StaticString = "000"' in single and "function_schema_rows_front(row, params)" in single
     split = fn.rows_split_text(gen, packing.pr, owners, 1)
     assert "SEAM_FUNCTION_SCHEMA_ROWS" in split and "def function_schema_row(index: Int, params: Bool)" in split
     for text in (single, split):
@@ -665,7 +665,7 @@ def test_a_function_added_to_one_unit_changes_no_other_units_rows_module(repo):
     assert "    if row == 2:" in text and "_E3" not in text and "index ==" not in text
     owners = [("front", []), ("a", [0, 1, 3]), ("b", [2])]
     # (ROW_NUMBER_WIDTH digits a function: 4 since the metricsfn rows module passed 1,000 functions, 2026-12-23)
-    assert fn._owner_letters(gen, owners, 4) == "1121" and fn._row_numbers(gen, owners, 4) == "0000000100000002"
+    assert fn._owner_letters(gen, owners, 4) == "001001002001" and fn._row_numbers(gen, owners, 4) == "0000000100000002"
     # a number the directory's digits cannot hold is refused, never cut
     most = 10 ** fn.ROW_NUMBER_WIDTH
     assert fn._row_numbers(gen, [("a", list(range(most)))], most).endswith("9999")
@@ -1312,6 +1312,62 @@ def test_w1260_what_the_row_says_against_its_declaration_is_refused(repo, what, 
 def test_w1260_the_whole_check_reaches_the_declaration(repo):
     assert any("elementwise needs repeatable" in x for x in checked(declared_fn(elementwise=True))[1])
     assert any("repeatable takes true" in x for x in checked(declared_fn(repeatable=0))[1])
+
+
+def test_w1301_a_row_declares_batched(repo):
+    # what mojolearn_function_describe answers a transform (core/function_call.mojo FUNCTION_BATCHED) and what it then asks
+    # by (`_batched_says`): a row without the key, with true (every array, every answer), with the mapping
+    some = {"arrays": ["x"], "outputs": ["out"], "needs": ["x"], "unless": {"x": ["lm", True, 2]}}
+    said = ["array:x", "output:out", "needs:x", 'unless:x="lm"', "unless:x=true", "unless:x=2"]
+    for keys, texts in (({}, None), ({"batched": True}, []), ({"batched": some}, said)):
+        f = declared_fn(**keys)
+        ok, found = checked(f)
+        assert ok and found == [], found
+        layout = [x for x in fn.layout_lines(gen, 0, f, ABI, NamedTexts()) if "lay.batched" in x]
+        want = [] if texts is None else ["    lay.batched = True"] + [
+            "    lay.batched_says.append(String(%s))" % gen.mojo_str(t) for t in texts]
+        assert layout == want
+        assert ("batched" in fn.manifest_function(gen, f)) == (texts is not None)
+        assert fn.batched_says(f) == (texts or [])
+
+
+OBJECT = [{"name": "f", "type": "union", "forms": [{"accept": "none"}, {"accept": "estimator"}], "stage": "construct"}]
+BATCHED_WRONG = [
+    ("a malformed batched", {"batched": "yes"}, "batched takes true, or a mapping"),
+    ("process state", {"batched": True, "process_state": True}, "batched and process_state exclude each other"),
+    ("a seed", dict(batched=True, params=SEEDED, signature=["x", "random_state"]), "takes random_state, which a draw is seeded by"),
+    ("a file", dict(batched=True, params=[dict(SEEDED[0], name="source", type="ignored", path="read")], signature=["x", "source"]),
+     "source is a file"),
+    ("an array written by every call", dict(batched=True, arrays=[dict(entry_fn()["arrays"][0], inplace=True)]),
+     "every call writes the array x in place"),
+    ("a state answered", dict(batched=True, outputs=[{"name": "made", "kind": "state"}]), "the output made is an object"),
+    ("no array taken", dict(batched=True, arrays=[], signature=[]), "batched: the function takes no array"),
+    ("a mapping without outputs", {"batched": {"arrays": ["x"]}}, "names \"arrays\" and \"outputs\""),
+    ("an unknown key", {"batched": {"arrays": ["x"], "outputs": ["out"], "when": {}}}, "names \"arrays\" and \"outputs\""),
+    ("an array that is none", {"batched": {"arrays": ["y"], "outputs": ["out"]}}, "arrays names y, which is no array"),
+    ("an output that is none", {"batched": {"arrays": ["x"], "outputs": ["y"]}}, "outputs names y, which is no visible output"),
+    ("a needed argument that is none", {"batched": {"arrays": ["x"], "outputs": ["out"], "needs": ["t"]}},
+     "needs names t, which is no array or param"),
+    ("an excluded argument that is none", {"batched": {"arrays": ["x"], "outputs": ["out"], "unless": {"t": [1]}}},
+     "unless names t, which is no argument"),
+    ("excluded values that are no list", {"batched": {"arrays": ["x"], "outputs": ["out"], "unless": {"x": "lm"}}},
+     "unless's values of x are a list"),
+]
+
+
+@pytest.mark.parametrize("what,change,want", BATCHED_WRONG, ids=[c[0] for c in BATCHED_WRONG])
+def test_w1301_what_the_row_says_against_batched_is_refused(repo, what, change, want):
+    del gen._PROBLEMS[:]
+    fn.check_batched(gen, declared_fn(**change), "row")
+    assert any(want in x for x in gen._PROBLEMS), gen._PROBLEMS
+
+
+def test_w1301_batched_takes_an_object_and_needs_no_repeatable(repo):
+    # (a solver's program is given to every problem alike: integrate.solve_ivp's fun; "repeatable" refuses such a row)
+    del gen._PROBLEMS[:]
+    fn.check_batched(gen, declared_fn(batched={"arrays": ["x"], "outputs": ["out"]}, params=OBJECT, signature=["x", "f"]), "row")
+    assert gen._PROBLEMS == []
+    assert any("batched takes true" in x for x in checked(declared_fn(batched=0))[1])  # (the whole check reaches it)
 
 
 def test_w1260_an_optional_array_to_write_is_no_write_of_every_call(repo):

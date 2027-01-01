@@ -77,7 +77,8 @@ arrays by themselves (a prior, a draw or a prediction of one number). A log dens
 one after another.
 
 THE DRAWS of a step are a function of the seed and of the step's number, both kept in the state (`randstreams/stream.mojo`): n updates, a run of n steps, and a run
-gone on from a state make the same words. A call that is given parameters and a seed draws what step 1 draws.
+gone on from a state make the same words. A step that `stable_update` does not take is not counted; it moves the seed on by one, so the next step draws anew,
+and its loss is NaN. A call that is given parameters and a seed draws what step 1 draws.
 
 THE STATE is 3 p + 3 float32 numbers: the p numbers moved, the two moments, the steps taken, and the seed's two halves, each a whole number below 2^24.
 
@@ -87,7 +88,7 @@ Rules 22700 to 22707 (`vi/rules_vi.mojo`): `elbo_loss` in params and args, `guid
 state, `svi_evaluate` in the state and args, `predictive` in the samples (or params) and args, `log_density` in the sites and args. So `elbo_loss` can be the objective of
 any optimizer of the library, and a training step of a larger program.
 
-A RUN (rules 22708 and 22709: `svi_run` and `svi_update` in svi_state and args, by `infer.svi_run_vjp`). The steps are made again with every state kept, then taken backward
+A RUN (rules 22708 and 22709: `svi_run` and `svi_update` in svi_state and args, by `infer.svi_run_vjp`; a run that began from `init_params` in args, the start held). The steps are made again with every state kept, then taken backward
 (`vi/adjoint_cells.mojo`). A step is x' = O(x, m, v, g), g = dL/dx (x, y): the gradient that reaches g is t = (dO/dg)' of what reached the state after, by the optimizer's own
 derivative, and it goes on into x as (d^2 L / dx^2) t and into y as (d^2 L / dy dx) t. Both products are the difference of L's exact gradients at x + h t and x - h t over 2 h, on the
 step's own draws and rows, h t being 2^-6 of the largest number of x (at least of 1) at its largest: off by h^2 / 6 of the third derivative, and by float32's rounding over 2 h. A

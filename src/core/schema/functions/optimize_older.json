@@ -48,7 +48,7 @@
         {"name": "initial_simplex", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger."}
       ],
       "params": [
-        "func", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback",
+        "func", {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}}, "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback",
         "numeric_mode", "device"
       ],
       "outputs": [
@@ -70,7 +70,7 @@
         "x0",
         {"name": "direc", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The first directions, one a row, (n, n); None: the coordinate axes."}
       ],
-      "params": ["func", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback", "numeric_mode", "device"],
+      "params": ["func", {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}}, "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback", "numeric_mode", "device"],
       "outputs": [
         {"name": "xopt", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
         {"name": "fopt", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the value there."},
@@ -92,7 +92,7 @@
         {"name": "hess_inv0", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity."}
       ],
       "params": [
-        "f", "fprime", "args", "gtol", "norm", "epsilon", "maxiter", "full_output", "disp", "retall", "callback",
+        "f", "fprime", {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}}, "gtol", "norm", "epsilon", "maxiter", "full_output", "disp", "retall", "callback",
         {"name": "xrtol", "type": "number", "default": 0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: xrtol must be a real number, got bool", "TypeError: mojolearn.optimize: xrtol must be a real number, got str", "TypeError: mojolearn.optimize: xrtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative step at which the solve has converged; 0: not tested."},
         "c1", "c2", "numeric_mode", "device"
       ],
@@ -115,7 +115,7 @@
       "entry": {"operation": 14},
       "arrays": ["x0"],
       "params": [
-        "f", "fprime", "args", "gtol", "norm", "epsilon", "maxiter", "full_output", "disp", "retall", "callback", "c1",
+        "f", "fprime", {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}}, "gtol", "norm", "epsilon", "maxiter", "full_output", "disp", "retall", "callback", "c1",
         {"name": "c2", "type": "number", "default": 0.4, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: c2 must be a real number, got bool", "TypeError: mojolearn.optimize: c2 must be a real number, got str", "TypeError: mojolearn.optimize: c2 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The line search's constant of the slope."},
         "numeric_mode", "device"
       ],
@@ -139,7 +139,7 @@
         "f", "fprime",
         {"name": "fhess_p", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_ncg: fhess_p must be None: the Hessian's products are formed from the program's exact gradient", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's Hessian-vector product: only None is taken."},
         {"name": "fhess", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_ncg: fhess must be None: the Hessian's products are formed from the program's exact gradient", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's Hessian: only None is taken."},
-        "args",
+        {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}},
         {"name": "avextol", "type": "number", "default": 1e-05, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: avextol must be a real number, got bool", "TypeError: mojolearn.optimize: avextol must be a real number, got str", "TypeError: mojolearn.optimize: avextol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The mean change of a variable at which the solve has converged."},
         {"name": "epsilon", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"88": 0}}, {"accept": "number", "words": {"105": "value", "88": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.optimize: epsilon must be a real number, got bool", "TypeError: mojolearn.optimize: epsilon must be a real number, got str", ""], "stage": "construct", "value": "float|None", "doc": "The step of the differences of the gradient that give the Hessian's products, positive (SciPy's epsilon; its default, 1.49e-08, is below float32's precision). None is a step fitted to float32 and to the size of x."},
         "maxiter", "full_output", "disp", "retall", "callback", "c1", "c2", "numeric_mode", "device"
@@ -163,7 +163,7 @@
       "entry": {"operation": 16},
       "arrays": ["x0", "bounds"],
       "params": [
-        "func", "fprime", "args", "approx_grad",
+        "func", "fprime", {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}}, "approx_grad",
         {"name": "m", "type": "number", "default": 10, "pack": {"int": 86}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: m must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The pairs kept, in [1, 100]."},
         {"name": "factr", "type": "number", "default": 10000000.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: factr must be a real number, got bool", "TypeError: mojolearn.optimize: factr must be a real number, got str", "TypeError: mojolearn.optimize: factr must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative decrease that ends the solve, in units of 2.2e-16."},
         {"name": "pgtol", "type": "number", "default": 1e-05, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: pgtol must be a real number, got bool", "TypeError: mojolearn.optimize: pgtol must be a real number, got str", "TypeError: mojolearn.optimize: pgtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The projected gradient's largest component at which the solve has converged."},
@@ -197,7 +197,7 @@
         {"name": "offset", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "What is taken from each variable before it is scaled, (n,); None: the middle of the two bounds, else x0."}
       ],
       "params": [
-        "func", "fprime", "args", "approx_grad", "epsilon",
+        "func", "fprime", {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}}, "approx_grad", "epsilon",
         {"name": "messages", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Which messages SciPy prints: none is printed, so it changes nothing."},
         {"name": "maxCGit", "type": "number", "default": -1, "pack": {"int": 86}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxCGit must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most Hessian products a step; 0 is steepest descent, -1 is max(1, min(50, n / 2))."},
         "maxfun",
@@ -235,7 +235,7 @@
         "fprime",
         {"name": "fprime_eqcons", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: fprime_eqcons must be None: the program's exact derivatives are used", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's Jacobian of f_eqcons: only None is taken; the program's own is used."},
         {"name": "fprime_ieqcons", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: fprime_ieqcons must be None: the program's exact derivatives are used", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's Jacobian of f_ieqcons: only None is taken; the program's own is used."},
-        "args",
+        {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}},
         {"name": "iter", "type": "number", "default": 100, "pack": {"int": 84}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: iter must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most iterations."},
         {"name": "acc", "type": "number", "default": 1e-06, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: acc must be a real number, got bool", "TypeError: mojolearn.optimize: acc must be a real number, got str", "TypeError: mojolearn.optimize: acc must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The change of the value, and the total violation, under which the solve has converged."},
         {"name": "iprint", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: iprint must be 0: nothing is printed (read the values of full_output=True)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Must be 0 (SciPy's default, 1, prints)."},
@@ -257,7 +257,7 @@
       "note": "lane w787: operation 34 of the table (optimize/legacy_fn_entry.mojo `fmin_cobyla_run`): int 74 cons, 85 maxfun, floats 0 to 2 rhobeg, rhoend, catol.",
       "signature": ["func", "x0", "cons", "args", "consargs", "rhobeg", "rhoend", "maxfun", "disp", "catol", "*", "callback", "numeric_mode", "device"],
       "python_required": ["func", "cons"],
-      "entry": {"operation": 34}, "host_read": ["x0"],
+      "entry": {"operation": 34},
       "arrays": ["x0"],
       "params": [
         "func",
@@ -377,17 +377,17 @@
     {
       "name": "leastsq",
       "python_gather": {"form": "dict", "outputs": ["nfev", "fvec"]},
-      "doc": "Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, None where it is singular), SciPy's infodict (nfev and fvec, in Python a dict), mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. The residuals and the Jacobian are made on the library's device; the variables are kept on the host, where the Levenberg-Marquardt steps are taken over them, so x0 given as a tensor on a GPU is read on the host, once, and x is made there. Raises TypeError, in SciPy's words, for fewer residuals than variables.",
+      "doc": "Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, None where it is singular), SciPy's infodict (nfev and fvec, in Python a dict), mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. The residuals, the Jacobian and the Levenberg-Marquardt steps over the variables are made on the library's device: x0 given as a tensor on a GPU is read where it lies, and x, fvec and cov_x (made from the solve's last model) stay there; the library reads a few numbers of the solve between its steps (its status and counts). Raises TypeError, in SciPy's words, for fewer residuals than variables.",
       "note": "optimize/legacy_fn_entry.mojo `leastsq_run`: int 85 maxfev; floats 0 ftol, 1 xtol, 2 gtol, 3 factor.",
       "signature": ["func", "x0", "args", "Dfun", "full_output", "col_deriv", "ftol", "xtol", "gtol", "maxfev", "epsfcn", "factor", "diag", "*", "numeric_mode", "device"],
       "python_required": ["func"],
-      "entry": {"operation": 23}, "host_read": ["x0"],
+      "entry": {"operation": 23},
       "arrays": [
         "x0",
         {"name": "diag", "role": "scale", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns."}
       ],
       "params": [
-        "func", "args",
+        "func", {"like": "args", "device_value": {"address": 7, "dtype": {"int": 71}, "count": {"int": 70}, "stand": 1.0}},
         {"name": "Dfun", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"89": 0}}, {"accept": "bool", "words": {"89": "value"}}], "kind_texts": ["TypeError: mojolearn.optimize.leastsq: Dfun must be None or a bool: the program's exact Jacobian is used; a Python function is never called during the solve", "TypeError: mojolearn.optimize.leastsq: Dfun must be None or a bool: the program's exact Jacobian is used; a Python function is never called during the solve", "", "TypeError: mojolearn.optimize.leastsq: Dfun must be None or a bool: the program's exact Jacobian is used; a Python function is never called during the solve", ""], "stage": "construct", "value": "bool|None", "doc": "None, True or False: the program's own Jacobian, exact in every case, so False takes no differences."},
         "full_output",
         {"name": "col_deriv", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing."},

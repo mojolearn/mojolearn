@@ -48,6 +48,8 @@ gives dw = -(dF/dp) / (dF/dw), with H = C (z I - A)^-1 B + D and dH/dw = -C (z I
 
 `minreal` (`control/reduction.mojo`) is the staircase form: orthonormal V_1 of B, V_(k+1) of A V_k less what V_1 .. V_k hold, as many columns as singular
 values above `tol`; A <- V'AV, B <- V'B, C <- C V, and the same of (A', C'). Unlike the balanced form it serves an unstable system.
+Its derivative: a minimal system is answered as it was given, so each matrix has the gradient of its answer; D has it always. Where states were taken
+out, A, B and C are refused in words: their coordinates are a choice.
 
 ## A plan (`control/traj_cells.mojo`, `control/stage_solve.mojo`)
 

@@ -296,6 +296,17 @@ def values_gathered[DEVICE: Bool](src: StPtr, sources: List[Int32], count: Int) 
         raise Error("RuntimeError: mojolearn core: a matrix' values on a device in a run on the CPU")
 
 
+def turned_there[DEVICE: Bool](a: SpCsr) raises -> SpCsr:
+    """`sp_turned`; of a matrix whose values lie on the device, with the transpose's own values there beside it. Waits."""
+    var made = sp_turned(a)
+    comptime if DEVICE:
+        if len(a.there) > 0:
+            var gathered = values_gathered[DEVICE](
+                a.there[0].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), made.sources, a.nnz())
+            made.there.append(gathered.held[0])
+    return made^
+
+
 def _sides_there[DEVICE: Bool](a: SfArray, u: SfArray, n: Int, k: Int) raises -> SeriesSides[DEVICE]:
     """`series_sides` with A or U (k columns, 0: none) on the device."""
     var dense = a.there and not sp_given(a)
@@ -405,13 +416,14 @@ def sparse_words[DEVICE: Bool](a: SfArray, who: String, turned: Bool, mut lines:
     return made^
 
 
-def sparse_structure[DEVICE: Bool](a: SfArray, who: String) raises -> SpCsr:
+def sparse_structure[DEVICE: Bool](a: SfArray, who: String, turned: Bool) raises -> SpCsr:
     """(audit w1303) `dense_structure`'s twin for a sparse matrix of at least one stored entry whose values lie on the device: its
-    structure, made of its index arrays, which are host arrays, and its values left there. Waits."""
+    structure, made of its index arrays, which are host arrays, and its values left there; or (`turned`: a solve's right sides) its
+    transpose's. Waits."""
     var by_columns = False
     var values = StWords[DType.uint64, DEVICE](1, 0, False)  # (`_sparse_lying` makes them)
     var given = _sparse_lying[DEVICE](a, a.dims[0], a.dims[1], who, values, by_columns)
-    if by_columns:
+    if by_columns != turned:
         var places = SpI32(given.nnz(), 0, False)
         var other = sp_turned_places(given, places)
         var gathered = values_gathered[DEVICE](values.at(), places.host, given.nnz())

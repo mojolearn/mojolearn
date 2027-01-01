@@ -107,6 +107,10 @@ comptime CSP_W_TRANSFORM = 6
 comptime CSP_W_NORM_TRACE = 7
 comptime CSP_W_RANK = 8
 comptime CSP_W_ORDER = 9
+#: CSP's optional eleventh word, restr_type: 0 'restricting' and 1 'whitening' (one answer: signal/csp_member.mojo _new),
+#: 2 None: no restriction, the covariances decomposed in the whole channel space as SPoC's are
+comptime CSP_W_RESTR = 10
+comptime CSP_RESTR_NONE = 2
 
 #: reg (MNE `_regularized_covariance`)
 comptime CSP_REG_EMPIRICAL = 0   # None, 'empirical'
@@ -1295,8 +1299,11 @@ struct CspRequest(Copyable, Movable):
     #: Xdawn: `reg` is its estimator (COVS_*, XD_*); the baseline_cov given, row-major (empty: none), and its rows
     var baseline: List[Float32]
     var baseline_rows: Int
+    #: CSP(restr_type=None): decomposed in the whole channel space whatever the rank
+    var whole: Bool
 
     def __init__(out self):
+        self.whole = False
         self.baseline = List[Float32]()
         self.baseline_rows = 0
         self.kind = CSP_KIND_CSP
@@ -2027,8 +2034,9 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     # refusal audit-new-csp added here on reasoning, "scipy's eigh refuses B", which MNE 1.13.2 does not do: its fit
     # on the average-referenced fixture data returned filters). The component along the null direction is then
     # rounding-determined on both sides (tools/oracle/gen_signal_csp.py, case avg_ref_oas, NULLDIR).
-    # the decomposition's rank: CSP's one data rank (SPoC decomposes in the channels: no `_smart_eigh`)
-    var r = c if spoc else d
+    # the decomposition's rank: CSP's one data rank (SPoC, and CSP with restr_type None, decompose in the channels)
+    var whole = spoc or req.whole
+    var r = c if whole else d
     # ---- 3. the regularized estimates, each in its rank-r_u subspace (MNE `_compute_covariance_auto`): with a
     # rank below the channels, B_u = the top r_u eigenvectors of the estimate's own empirical covariance, the sums
     # B_u' G B_u, the estimator there, and B_u S B_u' back; the empirical estimate is truncated the same way
@@ -2119,7 +2127,7 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     # ---- 4. the rank projection (MNE `_smart_eigh` of the classes' mean covariance; SPoC does not project)
     var work = covs
     var r2 = c
-    if reduced and not spoc:
+    if reduced and not whole:
         r2 = r
         col.fold(covs, cc, kk, 1, False, -1, -1, Float32(kk), mean_cov)
         if col.eigh(1, c, mean_cov, mw, mv) != 0:
@@ -2207,7 +2215,7 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         perm_words.append(Float32(ix[i]))
     col.put(perm, perm_words)
     # ---- 6. filters_ = (P' V'')[:, ix]' ; patterns_ = ((V'' ' W'' V'')^-1 V'' ' W'' P)[ix, :]
-    if reduced and not spoc:
+    if reduced and not whole:
         col.matmul(1, c, r2, r2, p, 0, 1, c, vpp, 0, r2, 1, vfull, 0)   # V = P' V'' (C x r)
         col.copy2d(1, r2, c, vfull, 0, 1, r2, vt)                       # V' (r x C)
         col.matmul(1, r2, c, r2, metric, 0, r2, 1, p, 0, c, 1, wp, 0)   # W'' P (r x C)

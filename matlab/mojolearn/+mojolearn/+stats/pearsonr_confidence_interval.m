@@ -4,7 +4,7 @@ function varargout = pearsonr_confidence_interval(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     statistic: an array (F64). pearsonr's statistic: a scalar or an array.
 %     n: an array (F64). pearsonr's number of observations, in statistic's shape.
-%     data: an array (F32), optional, or a cell of them. The two samples (x, y) pearsonr was given, which a BootstrapMethod resamples; the result's confidence_interval gives them itself. Left out with method=None. They are read on the host, which lays out the pairs the resamplers draw from: samples on a device come home once.
+%     data: an array (F32), optional, or a cell of them. The two samples (x, y) pearsonr was given, which a BootstrapMethod resamples; the result's confidence_interval gives them itself. Left out with method=None. Samples on a device are resampled there; the two ends of each interval are numbers made on the host.
 %     confidence_level: The confidence level of the interval (int|float|bool, default 0.95).
 %     method: None (the Fisher-transformation interval) or a BootstrapMethod: the bootstrap interval of the resampled pairs of data, its ends held to [-1, 1] (estimator|None, default null).
 %     alternative: The test's alternative (the result keeps it): 'two-sided', 'less' or 'greater' (str, default "two-sided").

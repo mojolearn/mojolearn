@@ -22,7 +22,9 @@
   eigenvalues alone. A repeated eigenvalue is refused.
 
 REFUSED IN WORDS: the starting controls (u_init, last_plan), which shape the way to the plan and not the plan, and of several minima which one is
-found; minreal, whose states are a choice of coordinates made by a rank: a function of the transfer function has its gradient in the system given.
+found; A, B and C of minreal where it took states out, whose coordinates are a choice and whose number is a rank: a function of the transfer
+function has its gradient in the system given. Of a system that is minimal already minreal answers the matrices themselves, and of any its D: they
+move as they are given.
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments, a horizon's stages and a closed loop's steps, each a few
 nodes of the backward's program. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
@@ -57,6 +59,7 @@ comptime _MPC_SIMULATE = CONTROL_FIRST + 15
 comptime _POLES = CONTROL_FIRST + 16
 comptime _ZEROS = CONTROL_FIRST + 17
 comptime _MARGIN = CONTROL_FIRST + 18
+comptime _MINREAL = CONTROL_FIRST + 19
 
 comptime _PATH: StaticString = "control."
 #: a bound that was not given
@@ -421,6 +424,19 @@ def _joined(call: RuleCall, mut s: RuleStatement, following: Bool) raises -> Int
         made = _reordered(s, made, 0, two.n)
     if following and (call.output == 0 or call.output == 2):
         made = _reordered(s, made, 1, two.n)
+    return made
+
+
+def _as_given(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """minreal's matrices where no state was taken out, and its D always: the system's own; -1 where the answer has fewer states."""
+    var one = _System(call, s, String(""))
+    if one.a < 0 or call.output > 3 or call.out_shape.ndim != 2:
+        return -1
+    var own: List[Int] = [one.a, one.b, one.c, one.d]
+    var made = own[call.output]
+    if s.p.dim(made, 0) != call.out_shape.d[0] or s.p.dim(made, 1) != call.out_shape.d[1]:
+        return -1
+    stated_checked(s, made, s.answer)
     return made
 
 
@@ -899,7 +915,7 @@ def _known(name: String) -> Int:
         return -1
     var names: List[String] = [
         "lqr", "dlqr", "lqe", "dlqe", "ctrb", "obsv", "gram", "c2d", "series", "parallel", "feedback", "linear_mpc", "linear_mpc_simulate",
-        "ilqr", "mpc_step", "mpc_simulate", "poles", "zeros", "margin",
+        "ilqr", "mpc_step", "mpc_simulate", "poles", "zeros", "margin", "minreal",
     ]
     for k in range(len(names)):  # small-loop(the family's functions)
         if name == String(_PATH) + names[k]:
@@ -914,7 +930,7 @@ struct ControlRules(RuleFamily):
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= CONTROL_FIRST and rule <= _MARGIN
+        return rule >= CONTROL_FIRST and rule <= _MINREAL
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -931,9 +947,10 @@ struct ControlRules(RuleFamily):
         if rule >= _ILQR and rule <= _MPC_SIMULATE:
             return String(". Its rule serves the states, the controls and the plan's cost, in x0, args and the bounds; the controls a search starts "
                           + "from do not move its plan, and have none")
-        if name == "control.minreal":
-            return String(". The states it answers are a choice of coordinates, and how many there are is a rank: take the gradient of what the "
-                          + "system does, in the system given")
+        if rule == _MINREAL:
+            return String(". Its rule serves A, B, C and D of a system that is minimal already, and D of any; where states were taken out, those "
+                          + "left are a choice of coordinates and how many there are is a rank: take the gradient of what the system does, in the "
+                          + "system given")
         return String(". Its rule serves the matrices")
 
     @staticmethod
@@ -1015,6 +1032,8 @@ struct ControlRules(RuleFamily):
             made = _margin(call, s)
             if made >= 0:
                 stated_checked(s, made, s.answer)
+        elif rule == _MINREAL:
+            made = _as_given(call, s)
         else:
             made = _joined(call, s, rule == _SERIES)
         # (a matrix of the system that this answer does not move with has the gradient 0)

@@ -1,5 +1,5 @@
 function varargout = simulate_gbm(varargin)
-%SIMULATE_GBM  Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme.
+%SIMULATE_GBM  Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme. On a GPU a setting given as a tensor (S0, mu, sigma, T) is read there; one outside its range then gives NaN.
 %   [paths] = mojolearn.mcrisk.simulate_gbm(S0, mu, sigma, T, n_steps, n_paths, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     S0: The initial value (float, required).

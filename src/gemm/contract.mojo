@@ -300,6 +300,12 @@ comptime INT8_MAX_K = 131072
 #: The int8 / bf16 profile version the bindings read back.
 comptime LOWBIT_PROFILE_VERSION = 1
 
+#: Which operand of the bf16 product is bits, the other being float32 numbers (the fifth integer of the linalg table's
+#: LIN_OP_GEMM_BF16): b, both, or a.
+comptime BF16_RIGHT = 0
+comptime BF16_BOTH = 1
+comptime BF16_LEFT = 2
+
 #: The largest `k` the int15 profile accepts (see gemm_int15_oracle.mojo).
 comptime INT15_MAX_K = 65536
 

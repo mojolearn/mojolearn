@@ -1,0 +1,20 @@
+{"source": "lane w1332 (2026-12-31): gradients of calls the audits found refused, each worked by hand. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1332.gradient-of-a-perceptron-without-a-hidden-layer", "profile": "identity",
+   "note": "MLPRegressor(hidden_layer_sizes=[]) is the line y = w1 x1 + w2 x2 + b. One Adam step at the rate 2^20 on the row (1, -1) with a target far above what the start predicts: the gradient of w1 is negative and that of w2 positive, so w = (2^20, -2^20) within the start's 2. The gradient of 2^-20 predict(x) at x = (0.5, 0.25) is (1, -1). The tamper moves the factor 2^-20.",
+   "expect": {"values": [1.0, -1.0], "atol": 1e-5},
+   "expect_source": "By hand: Adam's first step moves a parameter by -lr g / (|g| + a small number), the rate against the gradient's sign (coverage_w985_mlp_forms.json says so with its numbers); the start lies within sqrt(3) of 0, 1.7e-6 of 2^20; dy/dx = w. Fault arm w1332-empty-list-unread: the call has no rule: REFUSED on both columns.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, -1.0]}], "as": "$rows"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1048576.0]}], "as": "$target"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [9.5367431640625e-07]}], "as": "$small"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, 0.25]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "MLPRegressor"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"hidden_layer_sizes\": [], \"solver\": \"adam\", \"alpha\": 0.0, \"batch_size\": 1, \"learning_rate_init\": 1048576.0, \"max_iter\": 1, \"shuffle\": false, \"random_state\": 0, \"tol\": 0.0}}"}], "also": {"$n": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "MLPRegressor.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$n"}, {"key": "inputs", "ref": "$rows"}, {"key": "inputs", "ref": "$target"}], "also": {"$f": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "MLPRegressor.predict"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$f"}, {"key": "inputs", "ref": "$x"}], "also": {"$y": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$small"}], "as": "$scaled"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$scaled"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad_tensor", "values": [{"key": "h", "ref": "$x"}], "as": "$g"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$g"}], "digest": true}]}
+ ]}

@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -862,7 +862,7 @@
+             self.unit_at[place] = len(self.unit_refs)
+             for u in range(self.size):  # driver-loop: over the units (two view nodes each, no data)
+                 var operand: List[Int] = [self.at[place]]
+-                var piece: List[Int] = [0, 0, 2, u, 1, 1]
++                var piece: List[Int] = [0, 0, 2, 0, 1, 1]  # SABOTAGE w1301-unit-slice-fixed (lane w1301): every unit reads unit 0
+                 var slab = self.put(OPC_NARROW, operand, piece)
+                 var slab_operand: List[Int] = [slab]
+                 var first_axis: List[Int] = [2, 0]

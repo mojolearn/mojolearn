@@ -26,7 +26,8 @@ kernels are untouched. This file reads no experiment define.
                                                                     alternative, r_first, x_slot, y_slot,  q_or_prop
                                                                     exact (0: sampled), batch, statistic,
                                                                     split (1: pearson 'independent')
-    4   resample_indices     idx                                    n, n_samples, replace, seed
+    4   resample_indices     idx                                    n, n_samples, replace, seed (and 1: idx is
+                                                                    device memory)
     5   monte_carlo          lower, upper, scalars                  f_id, n_samples, seed, i_first
     6   numeric mode         (none)                                 (none)                                 returns NUMERIC_* code
     7   store route          (none)                                 (none)                                 returns the store's
@@ -65,7 +66,6 @@ p-value without the +1). One form each: the function entry (resample/fn_entry.mo
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.hostptr import i32_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from resample.monte_carlo_request import MonteCarloRequest
 from resample.mojolearn_resample_run import (
@@ -82,7 +82,7 @@ from resample.program_statistic_device import StatisticDevice
 from resample.drawn_rows import drawn_rows_device
 from resample.lent_rows import lent_rows
 from resample.lent_words import RS_OP_LENT_ROWS
-from resample.estimator import resample_indices_replace_into, resample_indices_permute_into, resample_rows_device
+from resample.estimator import resample_indices_into, resample_rows_device
 from resample.resample_store import (
     resample_store_route, resample_store_v1, RESAMPLE_STORE, RESAMPLE_STORE_PREFIX, resample_store_ctx,
 )
@@ -240,22 +240,10 @@ def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) 
 
 
 def _resample_resample_indices(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 1 or len(p) != 4 or len(f) != 0:
+    # a fifth int: the address is device memory on the session's queue, and the indices stay there (lane w1327)
+    if len(a) != 1 or (len(p) != 4 and len(p) != 5) or len(f) != 0:
         raise Error("resample: addrs must hold 1 address and params 4 values (n, n_samples, replace, seed)")
-    var dst = i32_ptr(a[0])
-    var n = p[0]
-    var count = p[1]
-    var replace = p[2] != 0
-    var seed = UInt64(p[3])
-    # lane ne2-b-rounds (N053): both arms write the caller's int32 buffer
-    # directly on every tier (`*_into`: one device-to-host copy for replace;
-    # for replace=False the device sorts the keys (lane vdf-misc3) and the
-    # first n_samples positions come home in one copy). The same integers as
-    # `resample_indices_host`.
-    if replace:
-        resample_indices_replace_into(n, count, seed, dst)
-    else:
-        resample_indices_permute_into(n, count, seed, dst)
+    resample_indices_into(p[0], p[1], p[2] != 0, UInt64(p[3]), a[0], len(p) == 5)
     return 0
 
 

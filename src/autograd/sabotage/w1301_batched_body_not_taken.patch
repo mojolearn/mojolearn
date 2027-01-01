@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1577,7 +1577,7 @@
+             # the function's own body of many problems, where this call has the form it takes: ONE call for all units
+             var fits = False
+             try:
+-                fits = _batched_call(m, p, k, places, function, own_read[k], refs)
++                fits = _batched_call(m, p, k, places, function, own_read[k], refs) and k < 0  # SABOTAGE w1301-batched-body-not-taken (lane w1301b): a function's own body of many problems is never taken
+             except:
+                 fits = False  # (words the front or the reader of the arguments does not take: not this form)
+             if fits:

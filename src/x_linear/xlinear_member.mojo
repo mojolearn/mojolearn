@@ -209,6 +209,7 @@ from glm.linear_fit_types import LinearFitRequest
 from glm.ridge_named_route import ridge_named_route
 from glm.ridge_named_run import (
     RIDGE_SOLVER_LSQR, RIDGE_SOLVER_SAG, RIDGE_SOLVER_SAGA, RIDGE_SOLVER_SVD, ridge_named_run, ridge_named_there, ridge_solver_named,
+    ridge_steps_cut,
 )
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.entry_table import entry_ref_unresolved, EntryRef
@@ -3631,9 +3632,11 @@ def _cls_named(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         p[1] != 0.0, p[2])
     var given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
     var singular = List[Float32]()  # 'svd''s own singular values, which a RidgeClassifier does not serve
-    ridge_named_run(solver, route, request, outputs, Int(intercepts.unsafe_ptr()),
-                    Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
+    var most = Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0
+    ridge_named_run(solver, route, request, outputs, Int(intercepts.unsafe_ptr()), most, fit_option(call, _FIT_OPTION_TOL),
                     iterations, singular, Int(fit_option(call, _FIT_OPTION_CLS_SEED)))
+    if ridge_steps_cut(solver, iterations, most):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER, 0.0, 0.0)
     _ = len(x_rows)  # read through their addresses above
     _ = len(coded)
     _ = len(weights)

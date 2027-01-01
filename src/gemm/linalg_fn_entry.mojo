@@ -153,7 +153,7 @@ from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD
 from x_decomp.lstsq_pivoted_run import linalg_order_row, linalg_pivot_order
 from gemm.contract import (
     GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,
-    OP_TN,
+    OP_TN, BF16_BOTH, BF16_LEFT, BF16_RIGHT,
 )
 # the build's numeric mode: the value the linalg table answers for LIN_OP_LINALG_NUMERIC_MODE (gemm/linalg_dispatch.mojo)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
@@ -980,7 +980,7 @@ def _matmul_f64(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int) 
 
 def _matmul_bf16(a: _IntP, q: _IntP) raises:
     """Op 8 `matmul_bf16(a, b, *, transpose_a, transpose_b, out, device)` (`_lin_matmul_bf16`, :751-772): ints 0
-    transpose_a, 1 transpose_b; a float32 or bf16 bits, b bf16 bits; output 0 the product."""
+    transpose_a, 1 transpose_b; bf16 bits in b, in both or in a, the other float32 numbers; output 0 the product."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var sa = linalg_fn_shape(a, 0)
     var a_bits = _dtype_at(q, 0) == LINALG_FN_DT_BF16
@@ -989,7 +989,11 @@ def _matmul_bf16(a: _IntP, q: _IntP) raises:
     else:
         _operand(String("a"), _dtype_at(q, 0), sa)
     var sb = linalg_fn_shape(a, 1)
-    _operand_bits(String("b"), _dtype_at(q, 1), sb)
+    var b_bits = _dtype_at(q, 1) == LINALG_FN_DT_BF16
+    if a_bits and not b_bits:
+        _operand(String("b"), _dtype_at(q, 1), sb)
+    else:  # (of two operands that are numbers, b is told that it was to be bits)
+        _operand_bits(String("b"), _dtype_at(q, 1), sb)
     # `_lin_op_and_shape` (:716-748)
     var ta = q[unsafe_offset=0] != 0
     var tb = q[unsafe_offset=1] != 0
@@ -1030,16 +1034,17 @@ def _matmul_bf16(a: _IntP, q: _IntP) raises:
     comptime if AFN_GEMM_BF16_MMA:
         # lane w641 (T3, decision D5): the fast Apple library's BF16 simdgroup GEMM, the removed linalg_fast.matmul_bf16
         # (no identity claim; its accumulation order is the kernel's); false in every identical build. It takes host
-        # addresses: a call given an array on the device runs the table's operation below
+        # addresses, and b as bits: a call given an array on the device, or a float32 b, runs the table's operation below
         from gemm.apple_fast_bf16_public_run import afn_matmul_bf16_run
-        if there == 0:
+        if there == 0 and b_bits:
             afn_matmul_bf16_run(a[unsafe_offset=LINALG_FN_IN0], linalg_fn_count(sa), a_bits, a[unsafe_offset=LINALG_FN_IN0 + 1],
                                 linalg_fn_count(sb), dst, m, n, k, op)
             return
     linalg_fn_lowbit(lin)
-    # params (mirrored in gemm_bf16_binding): m, n, k, op, a_bf16
+    # params: m, n, k, op, and which operand is bits (gemm/contract.mojo)
+    var form = BF16_LEFT if not b_bits else (BF16_BOTH if a_bits else BF16_RIGHT)
     _lin_run(lin, LIN_OP_GEMM_BF16, there, [dst, a[unsafe_offset=LINALG_FN_IN0], a[unsafe_offset=LINALG_FN_IN0 + 1]],
-             [m, n, k, op, 1 if a_bits else 0])
+             [m, n, k, op, form])
 
 
 struct _Int8Operand(Movable):
@@ -1064,8 +1069,7 @@ struct _Int8Operand(Movable):
 
 
 def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) raises -> _Int8Operand:
-    """`_lin_int8_operand(x, name)` (:666-682): a (codes, exponents) pair (C: an int8 array `name` with its
-    exponents in `name`_exponents, SHARED NEED N3), or a float32 matrix quantized by `quantize_int8` (the door's
+    """`_lin_int8_operand(x, name)` (:666-682): int8 codes `name` with their exponents in exponents_`name`, or a float32 matrix quantized by `quantize_int8` (the door's
     `lin_quantize_int8`, which reads the low-bit profile first)."""
     var operand = _Int8Operand()
     var shape = linalg_fn_shape(a, which)
@@ -1073,8 +1077,8 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
     var has_exponents = linalg_fn_given(a, which + 1)
     if dtype == LINALG_FN_DT_I8:
         if not has_exponents:
-            raise Error("TypeError: mojolearn core C API: matmul_int8(): " + name + " is int8 codes; give its "
-                + "exponents as " + name + "_exponents (Python's (codes, exponents) pair from quantize_int8)")
+            raise Error("TypeError: mojolearn.linalg.matmul_int8: " + name + " is int8 codes; give its "
+                + "exponents as exponents_" + name + " (quantize_int8 returns the two)")
         linalg_fn_admit_rank(name + " codes", shape, 2)
         var se = linalg_fn_shape(a, which + 1)
         linalg_fn_admit_rank(name + " exponents", se, 1)
@@ -1088,7 +1092,7 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
         operand.cols = shape[1]
         return operand^
     if has_exponents:
-        raise Error("TypeError: mojolearn core C API: matmul_int8(): " + name + "_exponents goes with int8 codes in "
+        raise Error("TypeError: mojolearn.linalg.matmul_int8: exponents_" + name + " goes with int8 codes in "
             + name + "; a float32 " + name + " is quantized by the call")
     _operand(name, dtype, shape)
     operand.rows = shape[0]
@@ -1115,8 +1119,8 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
 
 
 def _matmul_int8(a: _IntP, q: _IntP) raises:
-    """Op 9 `matmul_int8(a, b, *, out, device)` (`_lin_matmul_int8`, :685-713): inputs a, a_exponents, b,
-    b_exponents (N3: the pair's parts); output 0 the m x n product a @ b.T."""
+    """Op 9 `matmul_int8(a, b, *, exponents_a, exponents_b, out, device)` (`_lin_matmul_int8`, :685-713): inputs a,
+    exponents_a, b, exponents_b; output 0 the m x n product a @ b.T."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var oa = _int8_operand(lin, a, q, 0, String("a"))
     var ob = _int8_operand(lin, a, q, 2, String("b"))
@@ -1202,15 +1206,15 @@ def _int15_quantize_into(lin: EntryRef, x: Int, rows: Int, cols: Int, mut dst: _
 
 
 def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) raises -> _Int15Operand:
-    """`_lin_int15_operand(x, name)` (:832-847): a (hi, lo, exponents) triple (C: `name` int8 hi with `name`_lo
-    and `name`_exponents, N3), or a float32 matrix quantized here."""
+    """`_lin_int15_operand(x, name)` (:832-847): the int8 hi plane `name` with lo_`name` and exponents_`name`, or a float32
+    matrix quantized here."""
     var operand = _Int15Operand()
     var dtype = _dtype_at(q, which)
     var parts = (1 if linalg_fn_given(a, which + 1) else 0) + (1 if linalg_fn_given(a, which + 2) else 0)
     if parts == 2 and (dtype == MEMBER_I32 or dtype == MEMBER_I64):
         # lane w64-r-int-arrays (box job cpc1-0006, conv_c.or298: "a_lo of dtype code 2 is not accepted"): the hi plane
         # given beside its lo plane and exponents as int32 / int64 codes (R's integer: a language with no int8 type;
-        # the schema's lo plane casts the same codes, linalg.json a_lo / b_lo) is narrowed ONCE into an owned int8
+        # the schema's lo plane casts the same codes, linalg.json lo_a / lo_b) is narrowed ONCE into an owned int8
         # plane, range-checked by core/member_convert.mojo (a code outside int8 refused, never wrapped), then read as
         # the int8 triple. Once per operand per call (row tasks inside member_convert); an int8 hi plane is untouched
         var sh = linalg_fn_shape(a, which)
@@ -1230,12 +1234,12 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
         return operand^
     if dtype == LINALG_FN_DT_I8:
         if parts != 2:
-            raise Error("TypeError: mojolearn.linalg.matmul_int15: " + name + " is a tuple of " + String(parts + 1)
-                + "; a fifteen-bit operand is (hi, lo, exponents) from quantize_int15, or a float32 matrix")
+            raise Error("TypeError: mojolearn.linalg.matmul_int15: " + name + " is an int8 hi plane; give its low plane as lo_"
+                + name + " and its exponents as exponents_" + name + " (quantize_int15 returns the three)")
         _int15_planes(a, which, name, String("matmul_int15"), operand)
         return operand^
     if parts != 0:
-        raise Error("TypeError: mojolearn core C API: matmul_int15(): " + name + "_lo and " + name + "_exponents go "
+        raise Error("TypeError: mojolearn.linalg.matmul_int15: lo_" + name + " and exponents_" + name + " go "
             + "with the int8 hi plane in " + name + "; a float32 " + name + " is quantized by the call")
     var shape = linalg_fn_shape(a, which)
     _operand(name, dtype, shape)
@@ -1256,8 +1260,8 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
 
 
 def _matmul_int15(a: _IntP, q: _IntP) raises:
-    """Op 12 `matmul_int15(a, b, *, out, device)` (`_lin_matmul_int15`, :863-899): inputs a, a_lo, a_exponents, b,
-    b_lo, b_exponents (N3); output 0 the m x n product a @ b.T."""
+    """Op 12 `matmul_int15(a, b, *, lo_a, exponents_a, lo_b, exponents_b, out, device)` (`_lin_matmul_int15`, :863-899):
+    inputs a, lo_a, exponents_a, b, lo_b, exponents_b; output 0 the m x n product a @ b.T."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var oa = _int15_operand(lin, a, q, 0, String("a"))
     var ob = _int15_operand(lin, a, q, 3, String("b"))
@@ -3839,7 +3843,7 @@ def _packed_count(dtype: Int, shape: List[Int], exponents: Int, exponents_shape:
     if kind != _FMT_BF16:
         if exponents == 0:
             raise Error("TypeError: mojolearn core C API: an int8 weight is its codes with their exponents; give "
-                + "the exponents beside the codes (Python's Int8Weight)")
+                + "the exponents beside the codes")
         if exponents_dtype != MEMBER_I32:
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)")
         _low_exponents_check(exponents_shape, shape[0])
@@ -3873,8 +3877,7 @@ def _pack_one(a: _IntP, q: _IntP) raises:
 
 
 def _materialize_one(a: _IntP, q: _IntP) raises:
-    """Op 24 `lowbit.materialize_one(value, name, *, device)`: inputs value, value_exponents (an Int8Weight's
-    second array, N3). Python reads no `name` here (the door names a stored weight 'weight'). The field `values`."""
+    """Op 24 `lowbit.materialize_one(value, name, *, exponents, device)`: inputs value, exponents (int8 codes'). Python reads no `name` here (the door names a stored weight 'weight'). The field `values`."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var exponents_shape = List[Int]()
     var exponents = 0
