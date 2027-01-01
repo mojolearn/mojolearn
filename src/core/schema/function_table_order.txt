@@ -7,3 +7,10 @@ causal.att_gt_vjp
 causal.linear_dml_residuals_vjp
 tensor.randomised_parafac_vjp
 tensor.robust_pca_vjp
+integrate.multiple_shooting
+statespace.ensemble_kalman_filter
+statespace.ensemble_kalman_smoother
+statespace.ensemble_kalman_filter_vjp
+statespace.ensemble_kalman_inversion
+statespace.ensemble_kalman_inversion_vjp
+statespace.gaspari_cohn
