@@ -737,9 +737,9 @@ def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
         _own(slot)
         first = slot[].forest.count(0) - 1  # a warm start draws for its new trees
     var count = max(slot[].words.n_estimators - first, 0)
-    # (lane w1433) on one device the rows stay where they are drawn: a slot of this fit's own, which the build copies there.
-    # A forest grown over several devices hands each its trees' part of host rows (isolation_forest/multi_gpu.mojo)
-    var stays = count > 0 and not (call[].device_count > 1 and call[].devices != 0) and member_handoff_route(call[].route)
+    # (lane w1433) the rows stay where they are drawn: a slot of this fit's own, which the build copies there. Of a forest
+    # grown over several devices each copies its own trees' part (isolation_forest/multi_gpu.mojo; lane w1441)
+    var stays = count > 0 and member_handoff_route(call[].route)
     var room = MemberHandoff()
     if stays:
         room = member_handoff_new(call[].route, count, k, MEMBER_I32)

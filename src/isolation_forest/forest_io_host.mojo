@@ -99,7 +99,7 @@ def if_host_forest_import(
     var coded = False
     var counts = if_forest_check(words, n_features, coded)
     var n_trees = words.n_trees
-    var forest = OracleForest(IF_params(n_trees, max_samples_, -1, n_features, False, 0, 0))
+    var forest = OracleForest(IF_params(n_trees, max_samples_, -1, n_features, False, 0, 0, 0))
     forest.n_features = n_features
     forest.n_features_per_tree = n_features
     forest.n_samples_per_tree = max_samples_

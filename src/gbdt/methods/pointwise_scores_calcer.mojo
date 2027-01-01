@@ -1093,6 +1093,6 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         No drain: the memsets are enqueued and ordered before the next
         tree's launches by the queue, exactly like the constructor's own
         memset was."""
+        self.shard_columns.clear()
         for i in range(len(self.helpers)):
             self.helpers[i].reset_for_tree(ctx)
-        self.shard_columns.clear()

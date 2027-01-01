@@ -158,6 +158,16 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
             FOLD_X_STORE.get_or_create_ptr()[].read(ctx, fold_x_slot(src_addr), Int(staged.unsafe_ptr()),
                                                     rows * columns)
             owner_src = Int(staged.unsafe_ptr())
+    # (lane w1441) a weighted fit's rows in a slot (`IF_params.drawn` below 0): every owner copies its own trees' part of it,
+    # device to device, by the same rule
+    var config = params.copy()
+    var staged_rows = ctx.enqueue_create_host_buffer[DType.float32](1)
+    comptime if TARGET_HAS_AMD_GPU:
+        if params.drawn < 0 and active > 1:
+            var words = params.n_estimators * min(params.max_samples, rows)
+            staged_rows = ctx.enqueue_create_host_buffer[DType.float32](words)
+            FOLD_X_STORE.get_or_create_ptr()[].read(ctx, fold_x_slot(params.drawn), Int(staged_rows.unsafe_ptr()), words)
+            config.drawn = Int(staged_rows.unsafe_ptr())
     var failures = List[Int](length=active, fill=0)
     # (lane w1101b) one word an owner: its upload's scan found a NaN in X (every owner uploads the same X, so they
     # agree), and its trees then carry coded words (`IFModelShard.node_marked`)
@@ -167,7 +177,6 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     var wp = rebind[MutPointer[Int, MutUntrackedOrigin]](with_missing.unsafe_ptr())
     var xp = rebind[MutPointer[Float32, MutUntrackedOrigin]](input_colmajor.unsafe_ptr())
     var size = len(input_colmajor)
-    var config = params.copy()
     def task(rank: Int) {imm sp, imm fp, imm wp, imm xp, imm size, imm owner_src,
                          imm rows, imm columns, imm knobs, imm config, imm global_tree_start}:
         try:
@@ -181,7 +190,7 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
             var local_config = config.copy()
             local_config.n_estimators = shard.count
             if config.drawn != 0:  # (lane w1373) the owner's own trees' rows
-                local_config.drawn = config.drawn + 4 * shard.first * min(config.max_samples, rows)
+                local_config.drawn_first = shard.first * min(config.max_samples, rows)
             var forest = IsolationForest(local_config)
             var local = IsolationForestModel(shard.ctx)
             var trace = IdentityTrace.disabled()
@@ -210,6 +219,7 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     else:
         host_parallelize(task, active)
     _ = staged^  # every owner's upload above read it (each synchronized)
+    _ = staged_rows^
     for rank in range(active):  # small-loop(active: tree-shard owners): one entry per device owner, per-tree metadata words
         if failures[rank] != 0:
             raise Error("IsolationForest tree shard failed: " + String(rank))
