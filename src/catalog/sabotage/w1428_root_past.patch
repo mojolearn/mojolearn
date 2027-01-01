@@ -1,0 +1,8 @@
+diff --git a/catalog/shape_expression.mojo b/catalog/shape_expression.mojo
+--- a/catalog/shape_expression.mojo
++++ b/catalog/shape_expression.mojo
+@@ -493,3 +493,3 @@
+             lower = (whole + x.number // whole) // 2
+-        return ShapeValue(SHAPE_NUMBER, whole)
++        return ShapeValue(SHAPE_NUMBER, whole + 1)  # SABOTAGE (w1428-root-past)
+     if name == "without" and count > 1 and x.kind == SHAPE_SEVERAL:

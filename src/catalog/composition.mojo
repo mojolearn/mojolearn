@@ -1244,8 +1244,10 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
             if block > 0:
                 given.said.append(argument.copy())
             if block < 2:
-                given.literal = given.literal or (block == 1 and json_kind(plan, node) == JSON_ARRAY
-                                                  and json_member(op.doc, row, "shape") >= 0)
+                # (a value that is a list of numbers, "list|tuple|array", is no array of a rule, though its row says its shape)
+                var kinds = json_string(op.doc, json_member(op.doc, row, "kind"))
+                given.literal = given.literal or (block == 1 and json_kind(plan, node) == JSON_ARRAY and kinds.find("list") < 0
+                                                  and kinds.find("tuple") < 0 and json_member(op.doc, row, "shape") >= 0)
                 _check_value(report, plan, node, op, row, argument)
                 continue
             var several = json_kind(plan, node) == JSON_ARRAY

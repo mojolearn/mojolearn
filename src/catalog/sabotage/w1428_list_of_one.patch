@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -850,3 +850,3 @@
+         value.several.append(given.tensors[g].dims.copy())
+-    if len(value.several) > 1 or (len(value.several) == 1 and (name in given.lists or other in given.lists)):
++    if len(value.several) > 1:  # SABOTAGE (w1428-list-of-one)
+         value.kind = SHAPE_SEVERAL

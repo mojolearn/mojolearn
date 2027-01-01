@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -915,3 +915,3 @@
+             var known = False
+-            if not shape_holds(must, scope, axes.call, known) and known:
++            if shape_holds(must, scope, axes.call, known) and not known:  # SABOTAGE (w1428-truth-unheld)
+                 report.problem(_ARGUMENT, name, name + " must satisfy " + must + ": the shapes are " + got, _one(must))
