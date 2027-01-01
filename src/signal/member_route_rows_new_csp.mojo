@@ -19,7 +19,7 @@ COST (AGENTS.md "Care"): resolution is a few word writes, once per member constr
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_SIGNAL_SPATIAL
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,

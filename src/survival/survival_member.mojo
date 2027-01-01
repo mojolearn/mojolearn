@@ -66,20 +66,24 @@ buffer after FIT. THE GIL: MEMBER_GIL_FREE (the doors released the GIL around th
 slot by name, its own lock. SERIAL BY NATURE here: admission order, the store's bookkeeping, p-sized statistics; every
 n-sized step is the request's RUN, split over the host's cores or the device.
 """
+from core.abi.abi_reads import MEMBER_READS_RESULT_THERE, MEMBER_READS_WIDE, MEMBER_READS_QUERY_SHIFT
 from std.memory import ArcPointer, unsafe_memcpy, bitcast
 from checks.numerics import identical_mul64
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
-    MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_Y_FIT  # lane w1132c
-from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
-from core.member_abi import MEMBER_HOME_HANDOFF
-from core.member_device_io import member_handoff_below, member_handoff_new, member_handoff_read, member_x_word  # lane w1132c
+from core.member_dtypes import MEMBER_F64, MEMBER_U8
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT  # lane w833
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_Y_FIT  # lane w1132c
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_finite, member_handoff_route, member_word_view
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+# lane w1132c
+from core.io.io_tests import member_handoff_below
+from core.io.io_core import member_handoff_new, member_handoff_read, member_x_word
 from core.member_predict_dst import MemberLeft
 from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1627,6 +1631,7 @@ def _survival_run(slot: _SlotPtr, call: _CallPtr, operation: Int, kind: Int) rai
 def _survival_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_RESULT_THERE | MEMBER_READS_WIDE | (9 << MEMBER_READS_QUERY_SHIFT)
         if call[].state == 0 or not member_handoff_route(call[].route):
             return _CAPABILITIES
         if _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind == SURV_KIND_KM:

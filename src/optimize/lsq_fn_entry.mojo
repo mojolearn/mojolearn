@@ -68,7 +68,7 @@ from std.math import ceildiv
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_store import ResultArray

@@ -30,11 +30,10 @@ output of the form SAME (a transform whose result has X's structure) is opened a
 
 COST: a dense call pays one bit test of X's dtype word at each site (`sparse_given`). A sparse call pays one scan of
 the estimator's methods (its method's C60 words) and the admission of core/sparse_admit.mojo."""
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_X_COO, MEMBER_OP_FIT,
-    MEMBER_OP_PARTIAL_FIT,
-)
-from core.member_abi import MEMBER_CAN_X_CSR
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
+from core.abi.abi_sparse import MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_X_COO
+from core.abi.abi_sparse import MEMBER_CAN_X_CSR
 from core.member_csr_x import SummedRows, member_csr_mark, member_csr_view, member_documents_given
 from core.member_families import (
     MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP,

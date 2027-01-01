@@ -104,28 +104,30 @@ from naive_bayes.nb_route_rows import (
     nb_wide_index,
 )
 from naive_bayes.naive_bayes_member import _fit_views, _fit_shape
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_COLS_ZERO_WIDTH,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_TRANSFORM,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
-    MEMBER_GIL_FREE, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+    MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX,
+    MEMBER_CAN_SCOPE, MEMBER_GIL_FREE, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans,
+    member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
-from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_COLS_ZERO_WIDTH
+from core.abi.abi_residency import (
+    MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT,
+)
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1090
+from core.abi.abi_residency import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
-from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_adopt, member_handoff_class_rows, member_handoff_input, member_handoff_new,
-    member_handoff_rows_at, member_handoffs_free, member_word_view,
+from core.io.io_enter import MemberHanded
+from core.io.io_core import (
+    MemberHandoff, member_handoff_input, member_handoff_new, member_handoffs_free, member_word_view,
 )
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_class_rows, member_handoff_rows_at
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.hostptr import read_i32
@@ -135,7 +137,7 @@ from core.arena_cache_run import (
     ARENA_PREFIX_X_PREP, arena_scope_new, arena_scope_close, arena_scope_finalize, arena_scope_store_put,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SCOPE_NONE
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SCOPE_NONE
 from core.member_notices import MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

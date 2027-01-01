@@ -13,10 +13,11 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from glm.linear_fit_types import LF_MODE, LF_VENDOR
 from core.entry_table import EntryRef
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberRef, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
-    MEMBER_OP_IMPORT, MEMBER_OP_PREDICT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE, MEMBER_F64,
+    MEMBER_OP_IMPORT, MEMBER_OP_PREDICT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
 )
+from core.member_dtypes import MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LINEAR
 from core.device_route import (
     DeviceRoute, DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_code, device_installed,

@@ -15,9 +15,11 @@ from core.entry_table import EntryRef
 from core.fit_loop_clock import FitLoop
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberPlan, member_call_of, member_free, MEMBER_F32, MEMBER_I32
+from core.abi.abi_core import MemberPlan, member_call_of, member_free
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.device_route import DeviceRoute
-from core.member_device_io import member_handoff_new, member_identity_columns
+from core.io.io_core import member_handoff_new
+from core.io.io_columns import member_identity_columns
 from core.member_predict_dst import MemberLeft, member_left_keep
 from core.member_set_run import MemberSetRun
 from core.member_admit_words import FM_HEAD

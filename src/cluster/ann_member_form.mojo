@@ -29,7 +29,8 @@ lane AUDIT-P3-M-NBR: was per search).
 """
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.seed_u64 import seed_of_word
 from ivf.ivf_entry_table import (
     IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_index_prepare_call,

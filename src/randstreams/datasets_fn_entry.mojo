@@ -42,7 +42,7 @@ from core.fn_entry_kit import field_i64, fn_numbers
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_text_field,
 )
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_dtypes import member_dtype_bytes
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

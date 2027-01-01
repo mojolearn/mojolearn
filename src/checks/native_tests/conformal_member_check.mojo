@@ -15,9 +15,11 @@ fewer; test_scr_intervals_are_the_score_order_statistics reads the widths. Cost:
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_F32
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY
+from core.member_dtypes import MEMBER_F32
 # lane fault-arms (2026-12-09): conformity_scores_ read by the member's EXPORT (test_scr_conformity_scores_keep_the_rows_order)
-from core.member_abi import member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_F64
+from core.abi.abi_core import member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_F64
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_ESTIMATOR
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_nested_of

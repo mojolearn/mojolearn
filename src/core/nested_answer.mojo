@@ -7,11 +7,10 @@ or PREDICT_PROBA, X and the destination each a host address or a hand-off slot's
 Its callers: RANSACRegressor's nested regressor (ensemble/nested_regressor_entry.mojo) and the estimator a boosting
 starts from (ensemble/nested_start_entry.mojo). Once per nested call, nothing per row here. SECOND BINARY: the unit that
 holds its two callers; no state."""
-from core.member_abi import (
-    MemberPlan, member_call, member_call_of, member_call_staged, member_outputs_of, MEMBER_OP_CAPABILITIES,
-)
+from core.abi.abi_core import MemberPlan, member_call, member_call_of, member_outputs_of, MEMBER_OP_CAPABILITIES
+from core.abi.abi_nested import member_call_staged
 from core.member_chain import member_step_block, member_step_dtype, member_step_into
-from core.member_device_io import (
+from core.io.io_core import (
     member_device_dst, member_device_x, member_handoff_home, member_handoff_write_list, member_word_view, member_words_view,
 )
 

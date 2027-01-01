@@ -98,7 +98,7 @@ from core.member_schema_types import (
     SchemaValue, SchemaParam, SCHEMA_VALUE_ARRAY, SCHEMA_ARRAY, SCHEMA_NUMBER_LIST, SCHEMA_NUMBERS,
     SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_MATRIX_WORDS,
 )
-from core.member_abi import MEMBER_F64, MEMBER_F32
+from core.member_dtypes import MEMBER_F64, MEMBER_F32
 from core.member_families import (
     MEMBER_FAMILY_MIXEDMODELS, MEMBER_FAMILY_STATESPACE, MEMBER_FAMILY_GEOSTAT, MEMBER_FAMILY_NN_BLOCK,
 )

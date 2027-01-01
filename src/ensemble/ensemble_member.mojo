@@ -252,7 +252,7 @@ from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, msel_search_run_told, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_PAIRWISE  # lane w1073: `_search_slot_bit`
 from model_selection.msel_search_run import search_forms  # lane w1095: a search over estimators that read a CSR, or documents
-from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_X_DOCUMENTS
+from core.abi.abi_sparse import MEMBER_CAN_X_CSR, MEMBER_X_DOCUMENTS
 from core.member_csr_x import FORM_CSR, FORM_DOCUMENTS, member_documents_given
 from core.sparse_admit import sparse_given
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
@@ -271,68 +271,77 @@ from model_selection.msel_halving_run import (
 )
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type  # lane seams
 from core.admitted_refusals import admitted_entry_nonfinite, META_NONFINITE, meta_nonfinite_member
-from core.member_abi import (
+# lane nested-meta: a nested estimator's call-stage option words
+# lane nested-meta P3 b: a nested class_weight dict's table form
+# a batched Bagging's estimators_ assignment (`_set_bag_batched`)
+# an AdaBoost's feature_importances_ over an estimator that has none
+from core.abi.abi_core import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
-    member_pins_offered,
-    member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
-    MEMBER_CW_FORM_NONE, MEMBER_CW_FORM_GIVEN,  # lane nested-meta P3 b: a nested class_weight dict's table form
-    member_block_view, member_outputs, member_output_dtype, member_outputs_of,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_U8, MEMBER_FAMILY_QUERY,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_EXPORT,
-    MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS,
-    MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_SCORE, MEMBER_CAN_MULTI_OUTPUT, MEMBER_OP_SCORE,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM, MEMBER_FIT_OPTIONS,
-    MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
-    MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_call_from_spans, member_unsupported,
-    MEMBER_BLOCK_FEATURE_IMPORTANCES,  # a batched Bagging's estimators_ assignment (`_set_bag_batched`)
-    MEMBER_CAN_IMPORTANCES,  # an AdaBoost's feature_importances_ over an estimator that has none
+    member_block_view, member_outputs, member_output_dtype, member_outputs_of, MEMBER_DTYPE_UNSAID, MEMBER_FAMILY_QUERY,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_OP_DECISION, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
+    MEMBER_CAN_SCORE, MEMBER_CAN_MULTI_OUTPUT, MEMBER_OP_SCORE, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES,
+    MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM, MEMBER_FIT_OPTIONS,
+    MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED, member_call_from_spans,
+    member_unsupported, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_CAN_IMPORTANCES,
 )
-from core.member_abi import MEMBER_X_FINITE, MEMBER_X_NONFINITE, member_x_told  # what a nested call is told of X (`_x_told`)
+from core.abi.abi_pins import member_pins_offered
+from core.abi.abi_nested import member_call_staged, member_call_options, MEMBER_CW_FORM_NONE, MEMBER_CW_FORM_GIVEN
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_given import MEMBER_READS_Y_GIVEN
+from core.abi.abi_finite import MEMBER_Y_UNTESTED
+from core.abi.abi_layouts import MEMBER_Y_COLUMNS
+from core.abi.abi_finite import MEMBER_X_FINITE, MEMBER_X_NONFINITE, member_x_told  # what a nested call is told of X (`_x_told`)
 # w520-s2: OneVsRestClassifier / MultiOutput*.partial_fit (`_partial_fit_units`)
-from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT
+from core.abi.abi_core import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_XNEIGHBORS,
 )
 from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
-from core.member_abi import MEMBER_IGNORES_Y
-from core.member_abi import MEMBER_ROWS_TOGETHER
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM  # THE DEVICE HAND-OFF (`_handed_bits`)
-from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_route,
-    member_handoff_routes_match, member_handoff_write_view, member_handoffs_free, member_identity_columns,
-    member_word_view, member_x_word,
+from core.abi.abi_core import MEMBER_IGNORES_Y
+from core.abi.abi_given import MEMBER_ROWS_TOGETHER
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM  # THE DEVICE HAND-OFF (`_handed_bits`)
+from core.io.io_enter import MemberHanded
+from core.io.io_core import (
+    MemberHandoff, member_handoff_input, member_handoff_new, member_handoff_route, member_handoff_routes_match,
+    member_handoff_write_view, member_handoffs_free, member_word_view, member_x_word,
 )
+from core.io.io_columns import member_handoff_columns, member_identity_columns
 from core.member_slot_folds import (  # lane w1143: the folds of a fit whose y or answers lie in slots
     slot_classes_held, slot_columns_placed, slot_folds, slot_folds_held, slot_rows_in_order, slot_words_answered,
 )
-from core.member_device_io import member_handoff_put  # lane w1148: a chain's column made in host words, counted
-from core.member_device_io import (  # lane w1143: a Bagging's class weights and target check where y lies
-    member_handoff_class_weight_rows, member_handoff_part, member_handoff_sorted,
-)
+from core.io.io_core import member_handoff_put  # lane w1148: a chain's column made in host words, counted
+# lane w1143: a Bagging's class weights and target check where y lies
+from core.io.io_words import member_handoff_class_weight_rows
+from core.io.io_inspection import member_handoff_part, member_handoff_sorted
 from core.member_class_weight import member_cw_ratios
 from core.member_class_weight_there import member_class_counts_there
-from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
+from core.io.io_core import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
 )
-from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
-from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
-from core.member_device_io import MemberSlotVotes, member_handoff_labelled  # lane w1132c
+from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
+# lane w1132c
+from core.io.io_votes import MemberSlotVotes
+from core.io.io_answer import member_handoff_labelled
 from core.member_codes_there import member_codes_leave as _codes_leave, member_codes_there  # (its own file: lane w1177)
-from core.member_abi import member_pin_settle  # `_codes_read_there`
+from core.abi.abi_pins import member_pin_settle  # `_codes_read_there`
 from core.member_y_columns import member_codes_wide, member_targets_wide  # lane w1177: `_search_columns_stay`
-from core.member_device_io import member_handoff_wide_column, member_handoff_widened  # lane w1132c: `_chain_there`
-from core.member_device_io import member_handoff_widened_into  # lane w1196: `_transform_there`
+# lane w1132c: `_chain_there`
+from core.io.io_columns import member_handoff_wide_column
+from core.io.io_answer import member_handoff_widened
+from core.io.io_answer import member_handoff_widened_into  # lane w1196: `_transform_there`
 from core.member_handed_dst import MemberHandedDst, member_second_there
-from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1143: `_wide_cols`
+from core.abi.abi_core import MEMBER_HOME_HANDOFF  # lane w1143: `_wide_cols`
 from core.member_predict_dst import member_handoff_floats
 from core.member_predict_dst import member_handoff_zeros  # lane w1148: a fold's column of a class it lacks
 from core.member_predict_dst import member_call_at
-from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
-from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
+from core.member_dtypes import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
+from core.abi.abi_residency import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
 from core.member_chain import member_step_dtype, member_step_notices  # ONE BODY: a nested member's answer's type; its fit notices, kept in fit order
 from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
@@ -347,7 +356,7 @@ from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables
 from core.member_label_one import member_plan_label_one, member_plan_label_one_set, member_plan_label_one_narrow
 from core.member_label_one import member_label_words_read, member_label_words_same, member_label_words
 from ensemble.bag_draws import BagWeights, bag_weights, bag_weights_admit, bag_rows_count, bag_draw_units, bag_counts_units
-from core.member_device_io import member_handoff_weight_marks, HANDED_W_ZERO  # lane w1177: weights in a slot, `_fit_bag`
+from core.io.io_words import member_handoff_weight_marks, HANDED_W_ZERO  # lane w1177: weights in a slot, `_fit_bag`
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
 )
@@ -496,36 +505,41 @@ from core.member_labels import member_labels_encode_columns  # lane w550-a7: Cla
 from core.member_labels import member_labels_encode, MEMBER_LABELS_CLASSES, MEMBER_LABELS_ANY_NUMBER  # `_own_codes`
 from core.member_labels import MEMBER_LABELS_ANY_FINITE  # `_told_widened`
 from core.member_labels import member_labels_text_values  # `_export_transduction`
-from core.member_abi import MEMBER_LABELS_ANY
-from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit's own training output (`_own_output`)
+from core.abi.abi_given import MEMBER_LABELS_ANY
+# a fit's own training output (`_own_output`)
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_HELD
+from core.member_dtypes import member_dtype_bytes
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.result_array import ResultArray
 from core.member_chain import member_chain_settle, member_fit_answered
 from core.member_chain import STEP_ENTRIES  # audit w1108a: a union's own training rows as one CSR (`_union_answer`)
-from core.member_abi import MEMBER_OUTPUTS_ENTRIES
+from core.abi.abi_sparse import MEMBER_OUTPUTS_ENTRIES
 from core.member_csr_x import csr_answer_asked, csr_own_asked, csr_slots_asked
-from core.member_abi import MEMBER_DEVICE_DST_CSR  # lane w1108: a union's and a Pipeline's sparse answer in slots
-from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1042: a union's own answer in a slot (`_union_answer_slot`)
+from core.abi.abi_sparse import MEMBER_DEVICE_DST_CSR  # lane w1108: a union's and a Pipeline's sparse answer in slots
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_SLOT  # lane w1042: a union's own answer in a slot (`_union_answer_slot`)
 from core.member_chain import member_fit_slotted
-from core.member_device_io import member_handoff_adopt, member_handoff_free, member_slot_asked, member_slot_unmade
+from core.io.io_fit_output import member_handoff_adopt, member_slot_asked, member_slot_unmade
+from core.io.io_core import member_handoff_free
 from core.member_handed_dst import MemberMadeSlot
-from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: and a Pipeline on its y
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1090: and a Pipeline on its y
 from ensemble.meta_pipeline_run import pipe_fit_labels_there, pipe_y_on_device
 from model_selection.msel_search_run import SEARCH_Y_THERE, msel_glue_holds  # audit w1090g: `_search_y_lent`
 # lane w1090h: a search's sample weights in a slot, and its stratifying splitter's labels there
-from core.member_abi import MEMBER_DEVICE_W_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT
 from model_selection.msel_search_run import SEARCH_W_THERE
 from model_selection.msel_split_spec_run import msel_spec_slot_ok
 from model_selection.msel_search_run import MSEL_TARGETS_SPEC  # lane w1090i: `_search_y_stays`
-from core.member_device_io import member_device_x, member_words_view
-from core.member_device_io import member_handoff_class_counts, member_handoff_mapped  # lane w1090i: `_codes_there`
+from core.io.io_core import member_device_x, member_words_view
+from core.io.io_words import member_handoff_class_counts, member_handoff_mapped  # lane w1090i: `_codes_there`
 from core.member_set_run import MEMBER_SET_LACKING  # lane w1108: a tuned threshold's codes in a slot
 from core.member_set_run import MemberTargetRule, member_marked_rows  # lane w1143: a y in a slot, a target a unit
-from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1108: a partial_fit's batch in slots
-from core.member_device_io import member_y_floats
+from core.abi.abi_residency import MEMBER_DEVICE_X_STEP  # lane w1108: a partial_fit's batch in slots
+from core.io.io_words import member_y_floats
 from core.device_route import DeviceRoute  # lane w1143: `_ovo_pair_there`
-from core.member_device_io import member_handoff_copy, member_handoff_recoded  # lane w1143: `_fit_chain`
+# lane w1143: `_fit_chain`
+from core.io.io_block import member_handoff_copy
+from core.io.io_words import member_handoff_recoded
 from core.member_handed_y import handed_label_columns, handed_labels  # lane w1143: labels in a slot, `_fit_chain`, `_fit_union`
 from core.member_predict_dst import MemberLeft
 from core.member_score_there import score_columns_there  # lane w1196: a chain's score of a Y in a slot
@@ -563,8 +577,10 @@ from ensemble.meta_union_run import (
     UNION_DROP, _gather_columns,  # lane w938a: an entry's block of a table with columns of texts (`_fit_entry_texts`)
 )
 from core.admission_table import TableColumns, table_select, table_columns_numbers  # lane w938a
-from core.member_abi import MEMBER_X_TEXTS, member_fit_own  # lane w938a
-from core.member_abi import (
+# lane w938a
+from core.abi.abi_given import MEMBER_X_TEXTS
+from core.abi.abi_nested import member_fit_own
+from core.abi.abi_core import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES,
 )
 from ensemble.meta_pipeline_run import (
@@ -21715,7 +21731,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
 # (MojolearnEnsembleMemberStoreV47) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
-# table (MojolearnMemberStateTableV31), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
+# table (MojolearnMemberStateTableV32), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

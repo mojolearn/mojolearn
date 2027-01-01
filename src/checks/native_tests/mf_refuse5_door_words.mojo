@@ -41,11 +41,11 @@ from ensemble.ensemble_member import (
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_new, member_free,
-    member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_I32, MEMBER_F32,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_CLASSIFIER,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_new, member_free, member_kind_capabilities,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_CLASSIFIER,
 )
+from core.member_dtypes import MEMBER_I32, MEMBER_F32
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from glm.host.logistic_native_host import qn_host_native_v1
 from model_selection.msel_route_entries import meta_route_glue

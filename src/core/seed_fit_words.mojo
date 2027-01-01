@@ -25,7 +25,7 @@ option words of its own: ensemble/meta_admit.mojo C_PENDING).
 Cost: nothing for a plan that names no stream (an empty spec list: one length test per nested fit). Otherwise one
 draw (or one Philox block) and two schema packings per nested fit, on the admission's thread; nothing per row."""
 from std.memory import bitcast
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_resolve import member_route, member_route_words

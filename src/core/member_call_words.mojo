@@ -4,7 +4,7 @@
 """How a member file reads a call's option words (the method's keywords, packed by its schema: MEMBER_FIT_OPTIONS on a
 call that is not a fit) and its query (MEMBER_FAMILY_QUERY). One body for the member files that each held it (lane w1078,
 2026-12-28); once a call, no state."""
-from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MemberCall
+from core.abi.abi_core import MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MemberCall
 
 
 @always_inline

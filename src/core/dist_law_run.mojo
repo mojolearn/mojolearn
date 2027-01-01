@@ -43,7 +43,7 @@ from core.dist_law_words import (
 from core.fn_f5_shared import f5_count
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.lent_operand import LENT_RECAST
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.same_ints import same_ints

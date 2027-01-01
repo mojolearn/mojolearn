@@ -25,7 +25,7 @@ Cost: a metadata operation, once per state's construction. Serial by nature.
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import (
     MEMBER_FAMILIES_LIMIT, MEMBER_FAMILY_NN_SCHEDULE, MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_OPTIM,
 )

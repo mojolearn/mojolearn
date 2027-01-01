@@ -20,10 +20,10 @@ from core.device_route import DeviceRoute
 from core.fold_x_device import fold_x_view
 from core.fold_x_word import fold_x_word
 from core.launch_words import launch_tid as _tid
-from core.member_abi import MemberMatrix, MEMBER_I32
-from core.member_device_io import (
-    MemberHandoff, member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_new,
-)
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_I32
+from core.io.io_core import MemberHandoff, member_handoff_finite, member_handoff_home, member_handoff_new
+from core.io.io_columns import member_handoff_columns
 from core.member_predict_dst import MemberLeft, member_left_keep
 from core.prep_entry_table import xp_transport_call
 from core.session_context import sequence_ctx

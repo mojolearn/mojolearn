@@ -3,7 +3,8 @@
 """An optional array of a linear estimator's fit (its FIT method's "arrays" in core/schema): SGD's coef_init and
 intercept_init (x_linear/sgd_member.mojo) and Lars' Xy (x_linear/xlinear_member.mojo) read theirs here. Once per given
 array per fit. No state."""
-from core.member_abi import MemberCall, MEMBER_F32, MEMBER_F64
+from core.abi.abi_core import MemberCall
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_F32, HP_F64
 

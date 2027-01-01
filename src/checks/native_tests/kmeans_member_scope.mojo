@@ -23,11 +23,12 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.member_abi import (
-    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT,
-    MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_BLOCK_FAMILY, MEMBER_OP_SCORE,
+from core.abi.abi_core import (
+    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_BLOCK_FAMILY,
+    MEMBER_OP_SCORE,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from cluster.kmeans_member import kmeans_member_v2
 from cluster.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES
 from cluster.kmeans_native_host import kmeans_host_native_v1

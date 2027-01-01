@@ -70,25 +70,24 @@ Serial by nature here: the store's bookkeeping.
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_GIL_FREE,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_X_F_ORDER,
-    MEMBER_BLOCK_FAMILY,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, MEMBER_BLOCK_FAMILY, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_layouts import MEMBER_X_F_ORDER
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
-from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1132b
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1090
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
-from core.member_device_io import member_is_handoff, member_handoff_enter
+from core.io.io_core import member_is_handoff
+from core.io.io_enter import member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_store_ready,
     MemberFoldColumn, member_fold_column_open, member_fold_column_close, member_fold_take_into,
@@ -98,12 +97,14 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from x_linear.door_run import XlCdFitRequest, XlCdPredictRequest, xl_cd_fit_run, xl_cd_predict_run
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_GIVEN
-from core.member_abi import MEMBER_SEEDS_LENT, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w732: a given Gram matrix
+# lane w732: a given Gram matrix
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.member_refusals import member_score_weights  # lane w1047: score(sample_weight=)
-from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
+from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216

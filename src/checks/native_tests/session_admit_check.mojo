@@ -28,7 +28,7 @@ from core.cast_in import CastIn
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT,
 )
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.result_store import ResultArray
 from sequence.exec import HostExec
 from sequence.ops import FP

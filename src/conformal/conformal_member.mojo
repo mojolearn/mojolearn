@@ -57,25 +57,32 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call_from_spans, member_unsupported, member_dtype_bytes,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
-    MEMBER_DTYPE_MASK, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call_from_spans, member_unsupported, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_OP_IMPORT,
+    MEMBER_CAN_IMPORT,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF, MEMBER_ROWS_TOGETHER
-from core.member_device_io import member_device_x, member_handoff_route
+from core.member_dtypes import (
+    member_dtype_bytes, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
+    MEMBER_DTYPE_MASK,
+)
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.abi.abi_given import MEMBER_ROWS_TOGETHER
+from core.io.io_core import member_device_x, member_handoff_route
 # lane w1143: a session's tensors as the arrays of fit, conformalize and fit_conformalize
 from core.device_array_rule import DEVICE_ARRAY_OWN, DEVICE_LEND_KEEPS
 from core.device_lent import LentAnswers, lent_home, lent_home_counted, words_home
 from core.device_route import DeviceRoute
 from core.device_write import on_device
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_OP_FIT
-from core.member_device_io import (
-    MemberHandoff, MemberLent, member_handoff_adopt, member_handoff_home, member_handoff_rows, member_words_view,
-)
-from core.member_host_door import member_host_mask
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT
+from core.abi.abi_core import MEMBER_OP_FIT
+from core.io.io_core import MemberHandoff, member_handoff_home, member_words_view
+from core.io.io_lent import MemberLent
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_rows
+from core.member_host_make import member_host_mask
 from core.member_predict_dst import MemberLeft
 from core.member_held_block import MEMBER_BLOCK_HELD, MEMBER_HELD_CARRY
 from core.member_labels import MemberLabels
@@ -86,7 +93,9 @@ from core.member_schema_types import (
     SCHEMA_VALUE_DICT, SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import schema_float_repr
-from core.member_host_door import MemberNamed, member_host_call_result, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_make import MemberNamed
+from core.host_door_api import member_host_call_result
+from core.member_host_cast import MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_params import member_host_named_state
 from core.member_state_table import member_state_find
 from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off

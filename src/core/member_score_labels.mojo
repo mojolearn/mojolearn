@@ -14,10 +14,10 @@ COST: one pass over the codes of such a score; the encoding only where a label i
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import (
-    MemberMatrix, MemberPlan, MemberCall, member_call, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_OP_EXPORT, MEMBER_F64,
-    MEMBER_I64,
+from core.abi.abi_core import (
+    MemberMatrix, MemberPlan, MemberCall, member_call, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_OP_EXPORT,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XLINEAR
 from core.member_label_one import member_label_class_number, member_label_number, MEMBER_XL_LOGISTIC_CV

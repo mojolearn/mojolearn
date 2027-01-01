@@ -144,20 +144,20 @@ its first query (one upload per fitted state, as the class's resident lease),
 released at its next fit, import or free. Serial by nature here: the store's
 bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_SQUARE, MEMBER_READS_FIT_LABELS
 from std.memory import ArcPointer, bitcast, unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_DEVICE, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_IGNORES_Y
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import MEMBER_X_COO
-from core.member_abi import MEMBER_OP_TRANSFORM
-from core.member_abi import MEMBER_X_UNTESTED
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_IGNORES_Y
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_sparse import MEMBER_X_COO
+from core.abi.abi_core import MEMBER_OP_TRANSFORM
+from core.abi.abi_core import MEMBER_X_UNTESTED
 from core.reference_query_admit import (
     reference_query_finite, reference_affinity_finite, reference_query_refuse, reference_affinity_refuse,
 )
@@ -184,24 +184,25 @@ from spectral.diffmap_member import (
     diffmap_fit_door, diffmap_fit, diffmap_pseudotime, diffmap_export, diffmap_import, DIFFMAP_PSEUDOTIME,
     DIFFMAP_SPARSE_LAYOUT_BIT,
 )
-from core.member_abi import MEMBER_FAMILY_QUERY
+from core.abi.abi_core import MEMBER_FAMILY_QUERY
 from spectral.spectral_native_api import (
     SPECTRAL_KERNEL, SPECTRAL_KNN, SPECTRAL_KNN_REFUSED, SPECTRAL_CAP_AFFINITY, SPECTRAL_CAPABILITIES,
 )
 from spectral.spectral_native_api import SPECTRAL_DATASET_STORE, SPECTRAL_CAP_DEV_STORE, SPECTRAL_CAP_DEV_QUERY
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, entry_ref_unresolved
 from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_abi import (
+from core.abi.abi_residency import (
     MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT,
 )
-from core.member_device_io import (
-    MemberHanded, member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_new,
-    member_handoff_read, member_handoff_route, member_handoff_write_list, member_handoff_write_view,
-    member_identity_columns, member_is_handoff, member_word_view, member_x_word,
+from core.io.io_enter import MemberHanded
+from core.io.io_columns import member_handoff_columns, member_identity_columns
+from core.io.io_core import (
+    member_handoff_finite, member_handoff_home, member_handoff_new, member_handoff_read, member_handoff_route,
+    member_handoff_write_list, member_handoff_write_view, member_is_handoff, member_word_view, member_x_word,
 )
 from core.member_handed_dst import MemberHandedDst  # lane w1144: fit_transform's embedding, predict's labels in a slot
 from core.member_predict_dst import MemberLeft
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_not_symmetric import MEMBER_NOTICE_NOT_SYMMETRIC
 from spectral.symmetric_host import symmetric_dense_average, symmetric_dense_host, symmetric_triples
@@ -210,7 +211,7 @@ from core.transport_abi import XP_DEV_ADOPT, XP_DEV_CREATE
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from metrics.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member_scope_rows_done_in
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
 from spectral.spectral_preparation_api import (
     SpectralPreparationDriver, SpectralCOOCountRequest, SpectralCOOFillRequest, SpectralKNNRequest,
     SpectralAffinityStatus, SpectralCOOStorage,
@@ -1982,6 +1983,7 @@ def _dm_operation(slot: _Slot, call: _Call, operation: Int) raises:
 def _spectral_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_SQUARE | MEMBER_READS_FIT_LABELS
         # No MEMBER_CAN_TEST_ROWS: X is admitted finite by the caller (the
         # spectral and assignment entries do not test it).
         # MEMBER_BORROWS_FIT: a fitted state reads the caller's X (its

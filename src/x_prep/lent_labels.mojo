@@ -15,7 +15,7 @@ from core.device_zero import enqueue_fill
 from core.label_encode import LABEL_KIND_F64, LABEL_KIND_I64
 from core.label_encode_device import device_unique_inverse_resident
 from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_ANY_FINITE, MEMBER_LABELS_ANY_NUMBER, MemberLabels
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx

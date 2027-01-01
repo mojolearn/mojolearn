@@ -12,7 +12,8 @@ it in two ways:
 
 A unit that compiles no splitter asks through core/seam_split.mojo `seam_split_word_splits`. Once per fit; the plans' own
 cost over the fit's rows, as the splitter's `split(X, y)`."""
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HOST
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_HOME_HOST
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.member_schema_state import MemberSchemaRecord
 from core.msel_split_words import MselSides, MselSplitSpec, MSEL_SPEC_LISTED, msel_spec_stratified
 from core.seam_front_words import PrepSplitsHeld

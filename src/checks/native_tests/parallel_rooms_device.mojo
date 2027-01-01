@@ -60,7 +60,8 @@ from core.device_plan import device_plan_enter, device_plan_exit, device_plan_lo
 from core.device_room_bound import room_bound_cut, room_bound_set
 from core.device_store import DeviceStore, STORE_POOL_MIN_WORDS
 from core.driver_device_ctx import driver_process_ctx
-from core.member_abi import MEMBER_F32, MEMBER_OP_FIT, MemberMatrix
+from core.member_dtypes import MEMBER_F32
+from core.abi.abi_core import MEMBER_OP_FIT, MemberMatrix
 from parallel.parallel_shard_native_run import room_cells_set
 from std.memory import bitcast
 

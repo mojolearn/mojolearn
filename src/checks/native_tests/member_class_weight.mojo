@@ -53,11 +53,11 @@ from glm.linear_svm_member import linear_svm_member_v2
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
-    MEMBER_F32, MEMBER_I32, MEMBER_I64,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.member_class_weight import (
     MEMBER_CW_BALANCED, MEMBER_CW_DICT, MEMBER_CW_KEYED, MEMBER_CW_HEAD, member_cw_counts, member_cw_rows,
     member_cw_balanced_words, member_cw_pending_words, member_cw_table_words, member_cw_keyed_words,

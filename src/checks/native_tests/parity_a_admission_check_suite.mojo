@@ -8,7 +8,7 @@ Each case owns its descriptor and storage and runs independently.
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.admission_array import ADMIT_RANK_2, ADMIT_STRIDED_WORDS, admission_array
 from core.admitted_rows_plan import admitted_rows_shape
-from core.member_abi import MEMBER_F32, MEMBER_C64
+from core.member_dtypes import MEMBER_F32, MEMBER_C64
 
 
 def _matrix(rank: Int, rows: Int, cols: Int, dtype: Int) raises:

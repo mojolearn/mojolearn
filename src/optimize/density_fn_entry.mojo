@@ -34,7 +34,7 @@ from core.device_lent import LentAnswers, device_answer_end, device_view
 from core.device_write import on_device
 from core.fn_entry_kit import fn_numbers, fn_text
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError

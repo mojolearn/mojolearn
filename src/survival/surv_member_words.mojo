@@ -42,9 +42,9 @@ max_steps. A missing key keeps lifelines' default (bindings/survival_cox_door.mo
 Serial by nature: the option walk and the hook are per call; the cast and the encoder split over the host's cores.
 """
 from std.memory import bitcast, unsafe_memcpy
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN,
-)
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_given import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN
 from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.host_parallel import host_parallelize

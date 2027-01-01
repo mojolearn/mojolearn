@@ -57,7 +57,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_ran import function_ran_on_cpu
 from core.lent_text import lent_text as _text_at
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.launch_log import activity_begin, activity_end
 from core.citation_text import citation_text
 from core.activity_record import ActivityRecord, ACTIVITY_KIND_LAUNCH
@@ -82,7 +82,7 @@ from core.numeric_profile_table import (
 )
 from checks.mode_policy import mode_policy_mask
 from core.resident_scope import resident_open, resident_close, resident_stats, resident_active  # doors-device P1
-from core.member_abi import MEMBER_SCOPE_NONE
+from core.abi.abi_core import MEMBER_SCOPE_NONE
 from core.member_dtypes import member_dtype_name, member_dtype_npy
 from core.array_reduce import array_reduce_json  # lane doors-device (P11)
 from core.array_reduce import array_astype_into  # lane thin4-core (D1 h: Array.astype)

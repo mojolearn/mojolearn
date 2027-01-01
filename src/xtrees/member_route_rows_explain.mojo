@@ -25,7 +25,7 @@ the explained model predicts on its own state's column route), ImportedTreeModel
 COST (AGENTS.md "Care"): resolution is a metadata operation, once per member construction; serial by nature."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_EXPLAIN
 from core.member_route_rule import (
     MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal, member_route_mode_refusal,

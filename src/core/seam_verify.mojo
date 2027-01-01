@@ -16,7 +16,7 @@ steps the prep unit since lane seams, the socket the meta unit).
                             each device array a verify lane hands to a call (core/verify_run.mojo `_LentArrays`), once
                             more to read back one the lane judges after the call wrote it (lane w703b); a
                             split build asks the evidence unit"""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.meta_iterimp_words import MetaIterImpSteps
 from x_prep.meta_iterimp_owner import meta_iterimp_steps, meta_iterimp_nested_plan
 from training.cross_vendor_socket_run import cross_socket_open

@@ -70,7 +70,7 @@ from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
-from core.member_abi import MemberCall, MemberMatrix, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_PREDICT
+from core.abi.abi_core import MemberCall, MemberMatrix, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_PREDICT
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.member_state_table import member_state_find

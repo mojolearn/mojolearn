@@ -53,7 +53,7 @@ from core.lent_operand import LENT_BEYOND, lent_bit
 from core.session_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray
 from core.fn_entry_kit import fn_text
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_mint

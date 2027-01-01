@@ -82,20 +82,18 @@ from glm.logistic_native_api import (
     QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION, QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA,
 )
 from glm.logistic_route import LogisticRoute, logistic_route_view, logistic_fit_run, logistic_query_run
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_OP_IMPORT,
-    MEMBER_GIL_FREE,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_CLASSIFIER,
-    MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_GIL_FREE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION,
+    MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF,
+    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY,
-    MEMBER_BLOCK_HISTORY,
-    member_call_from_spans, member_unsupported,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_HISTORY, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_finite import MEMBER_W_TESTED
+from core.abi.abi_calls import MEMBER_PROBA_LOG
 from checks.numerics import ftz
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
@@ -105,21 +103,24 @@ from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(
 from core.member_refusals import member_not_fitted as _not_fitted, member_whole_views as _whole
 from core.member_refusals import member_score_weights, member_weight_rows
 from glm.linear_refusals import linear_index_bounds, linear_rows_bound
-from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
+from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
-from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_CAN_X_CSR
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_sparse import MEMBER_CAN_X_CSR
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_sag_max_iter import MEMBER_NOTICE_SAG_MAX_ITER
 from core.member_handed_dst import MemberHandedDst, member_second_there
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1090
 from core.member_predict_dst import MemberLeft, member_call_at
-from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
-from core.member_device_io import MemberHandoff, member_x_word, member_y_floats, member_w_home
+from core.io.io_enter import MemberHanded, member_handoff_enter
+from core.io.io_core import member_is_handoff
+from core.io.io_core import MemberHandoff, member_x_word
+from core.io.io_words import member_y_floats
+from core.io.io_enter import member_w_home
 from core.member_class_weight_there import member_cw_rows_there  # lane w1090c: class weights of codes in a slot
-from core.member_abi import MEMBER_DEVICE_W_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
 from glm.impl.linear_model.qn import (

@@ -4,7 +4,7 @@
 tools/ops/capi_split.py): the same names through the nnmodels unit's entry (core/split_unit.mojo SPLIT_OP_SEAM;
 capi/split/unit_nnmodels.mojo answers with the direct call). Once per state_dict / load_state_dict call. Imports no
 sequence module."""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray

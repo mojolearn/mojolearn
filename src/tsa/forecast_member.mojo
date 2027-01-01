@@ -120,27 +120,29 @@ the handle lookup. The series copy and the forecast publication split their
 series (or rows) across the host workers; the fit and the forecast are the
 image's own batched operations.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_RESULT_THERE, MEMBER_READS_SERIES
 from std.math import isnan
 from std.memory import ArcPointer, unsafe_memcpy
 # lane w1132d: the series and a prediction in slots of the hand-off store
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
-from core.member_device_io import (
-    MemberHanded, member_handoff_copy, member_handoff_finite, member_handoff_home, member_handoff_read, member_handoff_route,
-    member_word_view, member_words_view, member_x_word, member_y_home,
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.io.io_enter import MemberHanded, member_y_home
+from core.io.io_block import member_handoff_copy
+from core.io.io_core import (
+    member_handoff_finite, member_handoff_home, member_handoff_read, member_handoff_route, member_word_view,
+    member_words_view, member_x_word,
 )
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import MemberLeft
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_FORECAST, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_HOME_HOST, MEMBER_HOME_HANDOFF,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST, MEMBER_HOME_HOST, MEMBER_HOME_HANDOFF,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BORROWS_FIT,
+    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_GIL_FREE
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_series import MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN
+from core.abi.abi_core import MEMBER_GIL_FREE
 from core.member_refusals import member_not_fitted
 from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1255,6 +1257,7 @@ def _new(call: _CallP) raises:
 def _forecast_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_RESULT_THERE | MEMBER_READS_SERIES
         var mask = _capabilities()
         if call[].state != 0:
             var held = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))

@@ -30,7 +30,7 @@ SECOND BINARY: compiled into the C library only (it reads the C state table thro
 state of its own. Cost: once per Pipeline construction: one reading of the named values, one clone per step, a few
 compares per step; nothing per fit, call or row. Serial by nature (a handful of steps, metadata only).
 """
-from core.member_abi import MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM
+from core.abi.abi_core import MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema import schema_given
 from core.member_schema_types import (
@@ -44,7 +44,8 @@ from ensemble.meta_admit_vote import _admitted, _refused, _clone, _final
 from model_selection.msel_split_spec_run import MselSplitSpec
 from ensemble.meta_pipeline_run import PIPE_PASSTHROUGH
 # lane w28-compose: a classifier pipeline's step that reads y as numbers (`meta_pipe_renew`)
-from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER
+from core.member_dtypes import MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
 from core.member_state_entry import MemberStatePtr
 from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_LABELS, MetaAdmitFit
@@ -52,7 +53,7 @@ from core.meta_words import META_PARAM_RENEW_NESTED_NAMES, meta_columns_renews
 from ensemble.meta_admit import meta_admit_encode
 from ensemble.ensemble_member import meta_state_label_values, values_form, VALUES_NUMBERS, VALUES_LABELS
 # audit w1055a: an estimator that is handed codes and reads which labels they are (`meta_labels_readers`)
-from core.member_abi import MEMBER_LABELS_ANY
+from core.abi.abi_given import MEMBER_LABELS_ANY
 from core.member_label_texts import member_label_reads, member_label_values, LABEL_READS_NONE, LABEL_READS_NUMBERS
 from core.meta_words import META_PARAM_LABELS_READ, META_PARAM_DICTS_READ, meta_labels_read, meta_dicts_read
 from ensemble.ensemble_member import labels_asked, VALUES_DICTS

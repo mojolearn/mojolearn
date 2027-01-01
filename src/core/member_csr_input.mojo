@@ -44,7 +44,8 @@ COST: only a caller that hands a sparse X pays anything; a dense fit of a member
 (`member_csr_given`). The conversions are split over the host's cores (`host_parallelize`); the offsets' two reads
 are O(1). Once per public call.
 """
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HOST
+from core.abi.abi_core import MemberMatrix, MEMBER_HOME_HOST
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.host_parallel import host_parallelize

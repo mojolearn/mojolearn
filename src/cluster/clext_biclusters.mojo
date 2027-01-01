@@ -22,7 +22,8 @@ from core.cluster_member_words import member_words_take_f32
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberCall, MEMBER_F32
+from core.abi.abi_core import MemberCall
+from core.member_dtypes import MEMBER_F32
 from core.member_admit_words import member_value_error_finite
 from core.member_history import fit_option
 from x_decomp.decomp_kit_run import DKit

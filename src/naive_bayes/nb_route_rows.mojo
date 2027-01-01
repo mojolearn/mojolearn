@@ -16,7 +16,8 @@ from x_prep.fastnb_csr import NB_TEXT_CSR, IDN_NB_CSR
 from x_prep.blocked import IDN_NB_ONEPASS, IDN_CLASS_ONEPASS, IDN_NB_CSR_DENSE
 from x_prep.proba64 import PROBA64
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.host_parallel import host_widen_index_i64
 
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]

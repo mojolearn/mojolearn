@@ -30,8 +30,11 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD
 from core.device_route import DeviceRoute
-from core.member_abi import MemberCall, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, \
-    MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_FAMILY, MEMBER_I32
+from core.abi.abi_core import (
+    MemberCall, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT,
+    MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_FAMILY,
+)
+from core.member_dtypes import MEMBER_I32
 from core.result_store import result_at, result_field, result_release
 from core.native_descriptor_call import native_descriptor_error
 from training.cross_vendor_fn_entry import CV_FN_ORDERED_FOLD, CV_FN_STATE_HASH, CV_FN_ADDRESSES, \

@@ -103,9 +103,10 @@ from core.function_route_type import FunctionRoute
 from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.process_lock import process_lock_at
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8,
-    MEMBER_C64, MEMBER_C128,
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64,
+    MEMBER_C128,
 )
 from core.member_convert import member_convert
 from core.member_convert import member_convert_published  # 2026-12-17: an output's conversion, the one NaN word
@@ -186,7 +187,7 @@ from core.function_digest import function_digest_text, function_digest_field  # 
 from core.function_digest import digest_reads_device  # lane w922: no digest over a field that stays on the device
 from core.member_result import member_result_reshape  # lane thin5-core (D3): a tail_of output's layout
 # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
-from core.member_abi import MEMBER_BOOL
+from core.member_dtypes import MEMBER_BOOL
 from core.member_dtypes import member_dtype_name, member_dtype_bytes  # lane w886: the one name table; and the byte table
 from core.member_result import member_result_text_value, member_result_state_rows
 # lane thin6-core (item 1): the function output containers (`_contain_outputs`): the nesting forms and the rows' width

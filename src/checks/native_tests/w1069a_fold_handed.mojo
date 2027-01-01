@@ -28,7 +28,8 @@ Fail-proof: w1069a-fold-array-first-rows (case 0), w1069a-fold-groups-first-rows
 (case 7), w1086a4-address-one-word (case 8); w1069a-fold-array-first-rows hits case 7 too (the one cut of both callers)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_fit_handed import FoldHanded, MemberFitViews, VIEWS_WORDS

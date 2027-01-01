@@ -53,7 +53,7 @@ work; the per-term loop is over the model's terms (at most PK_TERMS_MAX). State:
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
-from core.member_abi import MEMBER_F32, MEMBER_I32
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.result_store import ResultArray
 from core.device_lent import device_answer_end
 from core.device_write import on_device

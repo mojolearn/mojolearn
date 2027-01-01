@@ -19,12 +19,12 @@ Cost: one copy of each array per call that returns a RESULT (one memcpy per row 
 call. Serial by nature (a handful of rows-copies per result).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberMatrix, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN,
-)
+from core.abi.abi_core import MemberMatrix, MEMBER_HOME_HOST
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.abi.abi_layouts import MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN
 from core.result_store import ResultArray
 from core.result_store import ResultNesting  # audit runtime-decisions: the list-of-arrays result form
-from core.member_abi import MEMBER_F64  # lane thin4-core: float64 counts of a cut (member_result_cut_by)
+from core.member_dtypes import MEMBER_F64  # lane thin4-core: float64 counts of a cut (member_result_cut_by)
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from core.member_labels import MemberLabels, member_labels_text_values, member_labels_decode_rows
 from core.sparse_admit import SparseDesc, SparseCsr32

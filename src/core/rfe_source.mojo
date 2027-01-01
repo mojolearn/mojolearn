@@ -9,7 +9,7 @@ them. Everything here reads only core words (core/member_abi.mojo, core/member_f
 codes, the named-array table and the source rule are pure functions of their arguments, called once per construction
 or per RFE fit; nothing here loops over rows or rounds. No state.
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_BLOCK_COEF,
     MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY,
 )

@@ -55,7 +55,7 @@ from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_I32, MEMBER_I64
 from core.member_convert import member_convert
 from core.fn_entry_kit import (
     FnArray, FnResult, fn_array, fn_as_f32, fn_table_call, fn_shape_text, fn_text, fn_result_alloc,

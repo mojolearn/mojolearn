@@ -85,7 +85,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.native_tests.parity_b_common import Kw, pb_new, pb_free, pb_attr, _fit_call_at
 from core.c_array_block import C_SPARSE_CSR, c_sparse_words
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-from core.member_abi import MemberMatrix, MEMBER_OP_FIT
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.sparse_admit import sparse_densify, sparse_desc_read

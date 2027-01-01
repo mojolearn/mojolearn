@@ -11,7 +11,7 @@ the family's own (x_prep/dummy_member.mojo, WHERE IT RUNS).
 COST (AGENTS.md "Care"): resolution is a few word writes, once per member construction; serial by nature."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_route_rows import member_route_row_device
 from core.member_route_rule import (

@@ -23,7 +23,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef
-from core.member_abi import MemberCall, MemberPlan, MemberRef, member_new, member_free
+from core.abi.abi_core import MemberCall, MemberPlan, MemberRef, member_new, member_free
 from core.member_families import MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SELECT
 from sequence.sequence_member import sequence_member_v2
 from sequence.forecast_seq_member import forecast_seq_member_v2

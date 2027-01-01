@@ -66,7 +66,7 @@ linalg record's creation, once per process). Serial by nature: a metadata operat
 """
 from core.device_route import DeviceRoute, VENDOR_METAL
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import (
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD,
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE, member_family_name,

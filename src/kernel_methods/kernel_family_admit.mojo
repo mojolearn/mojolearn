@@ -40,7 +40,8 @@ pass on the host route. On a GPU column a KernelSvm QUERY's X is tested inside t
 does (lane PASS2-WIRE: core/member_host_surface.mojo `member_host_x_deferred_kernel_svm` skips the host scan here; a
 precomputed kernel keeps it). Nothing runs inside a member's loop.
 """
-from core.member_abi import MemberMatrix, MEMBER_OP_FIT, MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
 from core.host_finite_scan import host_all_finite_f32
 from core.admitted_refusals import admitted_finite_refuse
@@ -49,7 +50,7 @@ from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEI
 from core.admitted_weights import WEIGHTS_WORDS_NONFINITE, WEIGHTS_WORDS_NEGATIVE, WEIGHTS_WORDS_ZERO
 from neighbors.fp_run import fp_shape_check, fp_admit_run, FpRows
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from neighbors.neighbors_native_driver import XnDriver
 from core.device_work_lock import DeviceWorkHold
 

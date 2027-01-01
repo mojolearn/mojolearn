@@ -71,6 +71,7 @@ minted, the lock covers only mint, free and the handle lookup. Members are
 independent: a caller runs folds and candidates on its own workers, one
 handle each. Serial by nature here: the store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_INVERSE
 from std.memory import bitcast, unsafe_memcpy
 from x_decomp.descriptor_schema import RSVD_LANCZOS  # svd_solver / algorithm 'arpack' in the randomized drivers' words
 from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
@@ -85,34 +86,36 @@ from x_decomp.tsvd_native_api import (
 # lane w520-s3a: PCA's get_covariance, get_precision, score_samples and score, FactorAnalysis's query body on the
 # decomposition provider the PCA route already carries in `second` (x_decomp/tsvd_native_api.mojo TSVD_PCA_FACTOR)
 from x_decomp.tsvd_native_api import TSVD_PCA_FACTOR
-from core.member_abi import (
+from core.abi.abi_core import (
     MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_FAMILY_QUERY,
-    MEMBER_DERIVED, MEMBER_FIT_OPTIONS,
+    MEMBER_FIT_OPTIONS,
 )
+from core.abi.abi_calls import MEMBER_DERIVED
 from core.pca_exact_run import pca_refusal, pca_too_small
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
 from x_decomp.tsvd_run import (
     tsvd_component_count, tsvd_randomized_refuse, tsvd_tsqr_route, tsvd_tsqr_refuse, tsvd_exact_route,
     tsvd_check_features,
 )
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: an assigned components_
-from core.member_abi import MEMBER_IGNORES_Y  # lane w60-compose: PCA / TruncatedSVD fit reads no y
-from core.member_abi import MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_X_UNTESTED  # lane w925
-from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_archive import MEMBER_IMPORT_SET  # lane w14-core item 2: an assigned components_
+from core.abi.abi_core import MEMBER_IGNORES_Y  # lane w60-compose: PCA / TruncatedSVD fit reads no y
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT
+# lane w925
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM
+from core.abi.abi_core import MEMBER_X_UNTESTED
+from core.abi.abi_residency import MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
 from core.member_handed_dst import MemberHandedDst
-from core.member_device_io import (
-    MemberHandoff, MemberHandoffSaved, member_handoff_enter, member_handoff_finite, member_handoff_read,
-    member_handoff_route, member_is_handoff,
+from core.io.io_core import (
+    MemberHandoff, member_handoff_finite, member_handoff_read, member_handoff_route, member_is_handoff,
 )
+from core.io.io_enter import MemberHandoffSaved, member_handoff_enter
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
@@ -124,16 +127,18 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from core.admitted_refusals import door_rows_refuse
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # lane fix-round2b: PCA's fit_transform holds its fit's projection
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_HOME_DEVICE
+from core.member_dtypes import MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_HELD  # lane fix-round2b: PCA's fit_transform holds its fit's projection
 from core.sparse_result import dense_f32_result_take
 from core.host_parallel import host_widen_index_i64
 from x_decomp.tsvd_native_api import TSVD_FOLD
 from core.tsvd_csr_api import (
     TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
 )
-from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE
+from core.abi.abi_sparse import MEMBER_X_CSR
+from core.abi.abi_finite import MEMBER_STATE_UNTESTED, MEMBER_X_FINITE
 from x_decomp.pca_exact_impl import pca_check_state
 from core.arena_cache_run import (
     arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_cache_put, arena_cache_free,
@@ -1410,6 +1415,7 @@ def _handed_enter(call: _Call, operation: Int) raises:
 def _decomposition_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_INVERSE
         # Kind-exact (`member_kind_capabilities`): PCA and TruncatedSVD honor the
         # same operations on every route (both doors publish inverse_transform),
         # so a live state's kind answers the same mask as the family.

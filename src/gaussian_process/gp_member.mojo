@@ -98,6 +98,7 @@ SERIAL BY NATURE: one member call drives one provider request at a time
 (the optimizer's restarts and the factorization run inside the provider,
 on every core / the GPU); a caller runs its members in parallel.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_STD, MEMBER_READS_UNFITTED
 from std.memory import unsafe_memcpy, unsafe_memset_zero
 from std.sys.info import size_of
 from std.math import inf
@@ -130,7 +131,7 @@ from checks.numerics import identical_exp64
 from core.family_cast_impl import family_min_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN
+from core.abi.abi_layouts import MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN
 from gaussian_process.gp_kernel_public_native_run import _kernel_log
 from gaussian_process.gp_native_normalization import (
     GPRNormalizeRequest, gp_normalize_target_columns, gp_normalize_targets,
@@ -139,43 +140,46 @@ from gaussian_process.gp_native_storage import GPKernelStorage, GPCQueryScratch
 from gaussian_process.gp_optim_items import gp_opt_side
 from core.hotpath_impl import cast_elements, HP_I32, HP_I64
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_STD, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_STD, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_CLASSIFIER,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_CAN_NOTICES,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_CAN_NOTICES, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE, member_call_from_spans,
+    member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
-from core.member_abi import MEMBER_HOME_HANDOFF
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_zeros
-from core.member_device_io import (
-    HANDED_NEGATIVE, MemberHanded, member_handoff_copy, member_handoff_finite, member_handoff_marks, member_word_view,
-    member_x_word,
-)
-from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1132c: and its y
-from core.member_abi import MEMBER_DEVICE_X_QUERY
-from core.member_device_io import member_handoff_class_rows, member_handoff_mapped  # a class pair's rows, by codes in a slot
-from core.member_device_io import member_handoff_new, member_y_home
+from core.io.io_tests import HANDED_NEGATIVE, member_handoff_marks
+from core.io.io_enter import MemberHanded
+from core.io.io_block import member_handoff_copy
+from core.io.io_core import member_handoff_finite, member_word_view, member_x_word
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1132c: and its y
+from core.abi.abi_residency import MEMBER_DEVICE_X_QUERY
+# a class pair's rows, by codes in a slot
+from core.io.io_columns import member_handoff_class_rows
+from core.io.io_words import member_handoff_mapped
+from core.io.io_core import member_handoff_new
+from core.io.io_enter import member_y_home
 from gaussian_process.gp_native_normalization import GPRNormalizeResult, gp_normalize_targets_there
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
-from core.member_abi import (
-    MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS,
-)
+from core.member_dtypes import MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64
+from core.abi.abi_given import MEMBER_X_FP_WORDS
 from core.member_convert import member_convert
 from gaussian_process.gp_fp_words_run import gp_fp_unpack_bits
 from gaussian_process.checks.kernels import GP_K_CONST, GP_K_WHITE, GP_K_SUM, GP_K_PROD, GP_K_TANIMOTO, GP_K_MINMAX
 # the C path's method keywords as option words (lane M-GP's sample_y / log_marginal_likelihood; audit-p3-m-gp: used
 # but never imported, a first-build compile error)
-from core.member_abi import MEMBER_FIT_OPTIONS
-from core.member_abi import (
-    MEMBER_X_TESTED, MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE, MEMBER_I64,
-)
+from core.abi.abi_core import MEMBER_FIT_OPTIONS
+from core.abi.abi_finite import MEMBER_X_TESTED
+from core.abi.abi_core import MEMBER_FAMILY_QUERY, MEMBER_HOME_DEVICE
+from core.member_dtypes import MEMBER_I64
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_f32, member_fold_take_into,
@@ -185,8 +189,9 @@ from core.arena_cache_run import arena_cache_free, arena_store_read
 # lane w849: a class pair's rows of X, taken on the device
 from core.arena_cache_run import arena_store_take_rows
 from core.fold_x_word import fold_x_word
-from core.member_device_io import MemberHandoff, member_handoff_adopt, member_handoff_free, member_handoff_input
-from core.member_device_io import MemberBlockParts, member_handoff_block  # a one-vs-one predict's joined answers
+from core.io.io_core import MemberHandoff, member_handoff_free, member_handoff_input
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_block import MemberBlockParts, member_handoff_block  # a one-vs-one predict's joined answers
 from core.fold_x_word import fold_x_wide_word
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
@@ -3383,6 +3388,7 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
     Everything else is `_gp_member_whole`."""
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_STD | MEMBER_READS_UNFITTED
         var bits = _gp_member_whole(operation, address)
         var kind = _asked_kind(call)
         if not gp_spec_is_state(kind) and _route_fold(call, kind):  # a kernel specification reads no fold
@@ -3701,6 +3707,7 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
 def _gp_member_body(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_STD | MEMBER_READS_UNFITTED
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17); a kernel specification answers its queries (lane w737).
             if call[].params and call[].param_count >= 1:

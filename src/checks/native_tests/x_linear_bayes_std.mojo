@@ -29,7 +29,7 @@ from checks.native_tests.testsuite_cases import check_cases, fixture_f32, requir
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberRef, MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_OP_FIT,
     MEMBER_OP_PREDICT_STD, MEMBER_CAN_PREDICT_STD, member_call, member_call_of, member_new, member_free,
 )
@@ -37,7 +37,8 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from x_linear.xlinear_member import (
     xlinear_member_v2, XL_MEMBER_BLOCK_SIGMA, XL_MEMBER_BLOCK_X_OFFSET, XL_MEMBER_BLOCK_FACTOR,
 )
-from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_F64
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS
+from core.member_dtypes import MEMBER_F64
 from x_linear.bayes_sigma_run import xl_bayes_sigma_run
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 

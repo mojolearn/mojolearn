@@ -51,7 +51,7 @@ from core.msel_scorer_words import (  # lane seams: the table moved to core, the
     msel_scorer_group_read, SCORER_LABEL_NUMBER,
 )
 from metrics.msel_scorer_run import msel_scorer_value
-from core.member_abi import MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_PREDICT
+from core.abi.abi_core import MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_PREDICT
 from core.entry_table import entry_ref_unresolved
 from x_metrics.descriptor_host import metrics_program_host_v1
 
