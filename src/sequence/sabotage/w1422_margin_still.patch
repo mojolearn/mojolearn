@@ -1,0 +1,8 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -1957,3 +1957,3 @@
+                     for x in range(x0, min(x1, a.i5)):
+-                        if _pad_src(x, a.i3, W, a.i6) == w:
++                        if x == w + a.i3:  # SABOTAGE (w1422-margin-still): a word's copies in the margins pull nothing
+                             acc = _add[A](acc, _lds[S, A](a.p0, (plane + y) * a.i5 + x))
