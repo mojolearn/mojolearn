@@ -113,10 +113,30 @@ struct AskedObjective(Movable):
         return ask_tape_begin(n, self.outputs, (1 + n) if gradient else 1, 0)
 
 
-def asked_objective_of(handle: Int) raises -> AskedObjective:
+def asked_calls(handle: Int) raises -> Bool:
+    """Whether the program of the UserObjective state `handle`, saved at a path, calls the library (a function node):
+    asked of minimize's hessp beside an objective that does not (lane w1418). False for a state of another class and
+    for a program given any other way. One reading of the saved record, once a call that gives a hessp."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if record.name != "UserObjective":
+        return False
+    for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+        if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
+            continue
+        var loaded = um_record_file(record.values[k].text)
+        return um_record_asked(loaded.ints, loaded.what).asks
+    return False
+
+
+def asked_objective_of(handle: Int, beside: Bool = False) raises -> AskedObjective:
     """Which evaluator the UserObjective state `handle` takes (module note). A state of another class, a program given
     as its record or as a derived form, and a program without a function node answer `on` False: the entry goes on as
-    it did, and whatever refuses them refuses them in its own words."""
+    it did, and whatever refuses them refuses them in its own words.
+    `beside` (lane w1418; audit w1408's task T4): the objective stands beside a hessp whose OWN program calls the
+    library. The rounds replay hessp's program, and they answer every program of a solve, so the objective is
+    replayed by them too, though it calls nothing and its plan is packed: `on` for a program saved at a path with one
+    output, whatever it holds."""
     var found = AskedObjective()
     var entry = member_state_find(handle)
     ref record = entry[].record
@@ -124,7 +144,7 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
         return found^
     ref w = record.words
     var count = Int(w[1]) if len(w) > 1 else 0
-    if count >= 1 and len(w) >= BAYES_USER_HEAD + member_words_f32_slots(count):
+    if not beside and count >= 1 and len(w) >= BAYES_USER_HEAD + member_words_f32_slots(count):
         return found^  # its plan is packed: the point evaluator's, as before
     for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
         if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT:
@@ -140,7 +160,7 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
             continue
         var loaded = um_record_file(record.values[k].text)
         var asked = um_record_asked(loaded.ints, loaded.what)
-        if asked.asks:
+        if asked.asks or (beside and asked.outputs >= 1):
             found.on = True
             found.path = record.values[k].text.copy()
             found.outputs = asked.outputs

@@ -118,5 +118,26 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$tm"}], "as": "$lm"},
              {"method": "vjp", "values": [{"key": "output", "ref": "$lm"}, {"key": "inputs", "ref": "$xm"}, {"key": "v", "ref": "$one"}], "as": "$gm"},
              {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$gm"}],
-              "note": "The difference check's lower point.", "expect": [{"name": "array", "values": [0.9375, -0.5], "atol": 1e-5}]}]}
+              "note": "The difference check's lower point.", "expect": [{"name": "array", "values": [0.9375, -0.5], "atol": 1e-5}]}]},
+
+  {"lane": "identity.w1418.minimize-hessp-calls-the-library", "profile": "identity",
+   "note": "minimize's hessp WHOSE OWN PROGRAM CALLS THE LIBRARY, beside an objective that does not: f(x) = sum(w x^2) with w = (3/2, 1/2), so f = (3 x0^2 + x1^2) / 2 and its Hessian is diag(3, 1); hessp's program answers linalg.solve(M, p) with M = diag(1/6, 1/2), which is TWICE the Hessian's product, so that the answer shows that the method read it. One iteration of trust-ncg from (1/2, 0). hessp's program cannot be lowered beside the objective's plan, so both are replayed by the rounds. Before lane w1418 this call was refused by the lowering, in words that name linalg.solve. The tamper moves x0.",
+   "expect": [{"name": "x", "values": [0.25, 0.0], "atol": 1e-6}, {"name": "nit", "values": [1], "atol": 0}],
+   "expect_source": "By hand, as identity.w1408.minimize-hessp-library-objective (the same objective and the same doubled product, the call standing in the other program): the gradient at (1/2, 0) is (3/2, 0) and the doubled Hessian 6 along it: p = -(3/2) / 6 = -1/4, inside the radius 1. f falls by 3/8 - 3/32 = 9/32 where the model foretells (3/2)(1/4) - (1/2) 6 (1/16) = 3/16, so the step is taken: x = (1/4, 0). Float32: 1/6 is stored as 0.16666667, so the product is 5.9999998 p and the step -0.25000001. Fault arm w1418-hessp-call-unseen (the entry does not see that hessp's program calls the library): the lowering refuses the program by the function's name: REFUSED on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$v"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [1.5, 0.5]}], "as": "$w"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.16666666666666666, 0.0, 0.0, 0.5]}], "as": "$m"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$x"}], "as": "$xx"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$xx"}, {"key": "other", "ref": "$w"}], "as": "$xw"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$xw"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1418-bowl.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1418-bowl.prog"}], "as": "$uo"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "linalg.solve"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"b\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$m"}, {"key": "inputs", "ref": "$v"}], "also": {"$hv": "field:outputs#0"}},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$v"}, {"key": "outputs", "ref": "$hv"}], "as": "$q"},
+             {"on": "$q", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1418-bowl-twice.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1418-bowl-twice.prog"}], "as": "$hp"},
+             {"function": "optimize.minimize", "digest": true, "tamper": true, "values": [{"key": "fun", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "trust-ncg"}, {"key": "hessp", "ref": "$hp"}, {"key": "options", "kind": "dict", "dict": {"maxiter": 1.0}}], "arrays": [{"key": "x0", "dtype": "F32", "shape": [2], "data": [0.5, 0.0]}]}]}
  ]}
