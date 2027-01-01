@@ -1,0 +1,8 @@
+diff --git a/optimize/word_given.mojo b/optimize/word_given.mojo
+--- a/optimize/word_given.mojo
++++ b/optimize/word_given.mojo
+@@ -156,3 +156,3 @@
+     def __init__(out self, there: Bool):
+-        self.made = LentAnswers(there)
++        self.made = LentAnswers(False)  # SABOTAGE (w1407-words-come-home-gpu)
+         self.fields = List[ResultArray]()

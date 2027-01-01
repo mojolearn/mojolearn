@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -649,3 +649,3 @@
+         total = dadd(total, w[unsafe_offset=fw(w, F_LOGP) + b])
+-    var g = dneg(dadd(ddiv(total, dfrom_int(a.i0)), w[unsafe_offset=F_TENT]))
++    var g = dadd(ddiv(total, dfrom_int(a.i0)), w[unsafe_offset=F_TENT])  # SABOTAGE (w1365-price-turned)
+     var at = fw(w, F_LALPHA)

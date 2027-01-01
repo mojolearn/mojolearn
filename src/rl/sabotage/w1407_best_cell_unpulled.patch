@@ -1,0 +1,8 @@
+diff --git a/rl/table_cells.mojo b/rl/table_cells.mojo
+--- a/rl/table_cells.mojo
++++ b/rl/table_cells.mojo
+@@ -298,3 +298,3 @@
+     if a.i1 != 0 and rl_largest(w.unsafe_offset(fw(w, F_QT) + s * na), na) == u - s * na:
+-        g = dadd(g, w[unsafe_offset=a.i1 + s])
++        g = dadd(g, D64_ZERO)  # SABOTAGE (w1407-best-cell-unpulled)
+     w[unsafe_offset=a.i4 + u] = g

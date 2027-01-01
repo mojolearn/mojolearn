@@ -4,7 +4,8 @@
 state."""
 from core.d64_words import dsqrt64, dw
 from core.fn_f5_shared import F5IntPtr
-from bandits.admit import A_STATE, BD_MOST, BdGiven, bd_given, bd_numbers, bd_required, bd_shape
+from optimize.word_given import word_numbers
+from bandits.admit import A_STATE, BD_MOST, bd_given, bd_required, bd_shape
 from bandits.words import (
     BANDIT_MAGIC, BH_D, BH_K, BH_KIND, BH_LEN, BH_M, BH_MAGIC, BH_P0, BH_P1, BH_ROUNDS, BH_S, BH_SEED_HIGH, BH_SEED_LOW, BK_COUNT, BdPlaces, F_P0,
     F_ROUND, F_SEED, F_TOLD, F_WAIT, bd_is_linear,
@@ -64,7 +65,7 @@ def bd_head_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> BdHead:
     var shape = bd_shape(q, A_STATE)
     if len(shape) != 1 or shape[0] < BH_LEN:
         raise Error(refusal)
-    var numbers = bd_numbers(bd_given(a, q, A_STATE), BH_LEN)
+    var numbers = word_numbers(bd_given(a, q, A_STATE), 0, BH_LEN)
     var fine = numbers[BH_MAGIC] == Float64(BANDIT_MAGIC) and numbers[BH_KIND] >= 0.0 and numbers[BH_KIND] < Float64(BK_COUNT)
     for k in range(BH_K, BH_ROUNDS):  # small-loop(the sizes)
         fine = fine and numbers[k] >= 0.0 and numbers[k] <= Float64(BD_MOST)

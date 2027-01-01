@@ -668,6 +668,21 @@ In a recorded session these answers now carry gradients in the arrays they are m
   through a posterior and an acquisition function to the points, and on through the fit to the data; `optimize_acqf` and `suggest`
   carry one through the point they find.
 
+### Reinforcement learning
+
+- **`rl`** trains agents by their Stable-Baselines3 names: `DQN` (with `double_q`, `dueling` and `prioritized_replay`), `A2C` (with
+  `baseline=False`: REINFORCE), `PPO`, `DDPG`, `TD3` and `SAC`, each with `learn`, `predict`, `evaluate`, `get_parameters` and
+  `set_parameters`. The learning rate may follow a schedule of `optim.lr_scheduler`. The same seed gives the same trajectories and the same
+  learned weights on every run and every device. Any number of environments step together in one launch.
+- **An environment is a program of your own** (`rl.Env`: saved programs of the dynamics, the reward, the first state, the end and what is
+  seen, which may call functions of the library), or a ready one by its Gymnasium name (`rl.make('CartPole-v1')`, `Pendulum-v1`,
+  `MountainCar-v0`, `MountainCarContinuous-v0`). An environment outside the library is served by `predict` and `observe`.
+- **`rl.APG`** trains a policy by the exact gradient of the rewards, back through the environment's own programs.
+- **`rl.value_iteration`**, `policy_iteration` and `policy_evaluation` solve a given decision process, and `QLearning`, `SARSA` and
+  `ExpectedSARSA` learn one from its transitions, by n-step targets and, with `planning_steps`, as Dyna-Q. `gae`, `discounted_returns`,
+  `td_target`, `ppo_loss` and `polyak_update` are functions of their own, with gradients in a recording Session, for agents whose networks are
+  your own.
+
 ### Bandits
 
 - **`bandits`** chooses among arms and learns from what they earn. `suggest` answers the arms of many rounds at once and the

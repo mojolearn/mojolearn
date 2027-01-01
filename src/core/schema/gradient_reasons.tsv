@@ -495,6 +495,14 @@ manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
 # ---- lane w1291: optimal transport (ot.plan_vjp, by its name a gradient, has none of its own: so the two entropic Gromov-Wasserstein
 # functions, whose rule repeats it, are differentiated once and a second derivative of them is refused by name)
 ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit
+# ---- lane w1365: reinforcement learning (the others have rules: rl/rules_rl.mojo)
+rl.make_*	undefined	it takes the settings of an agent or an environment
+rl.reset_env	draw	first states drawn by a seed
+rl.learn	draw	the steps and batches it learns by are drawn as it goes, and a sampled discrete action has no pathwise derivative
+rl.learn_table	draw	the actions and next states it learns by are drawn as it goes, and a sampled discrete action or state has no pathwise derivative
+rl.train	draw	the transitions of every update are drawn from those kept, and which one is drawn has no pathwise derivative
+rl.table_actions	decision	which action has the best value
+rl.training_statistics	undefined	counts, and what the last update was told of itself, handed back
 # ---- lane w1361: machine learning on time series (the distances, envelopes, means, scalings, kernels and profiles have rules)
 tsml.rocket_fit	draw	kernels drawn by a seed for the shape of the series
 tsml.mini_rocket_transform	decision	the share of a series' places above a bias: constant between the numbers at which a place crosses it

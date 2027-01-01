@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -228,3 +228,3 @@
+             mass = dsub(mass, p)
+-    weight = dpow(ddiv(w[unsafe_offset=top + 1], w[unsafe_offset=_node(w, 0, node)]), UInt64(a.i4))
++    weight = D64_ONE  # SABOTAGE (w1407-importance-unread)
+     return node

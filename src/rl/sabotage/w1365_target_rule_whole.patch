@@ -1,0 +1,8 @@
+diff --git a/rl/rules_rl.mojo b/rl/rules_rl.mojo
+--- a/rl/rules_rl.mojo
++++ b/rl/rules_rl.mojo
+@@ -169,3 +169,3 @@
+     if r.wants(target):
+-        r.give(target, r.backward.scale(g, Float32(1.0 - tau)))
++        r.give(target, r.backward.scale(g, Float32(1.0)))  # SABOTAGE (w1365-target-rule-whole)
+     return True

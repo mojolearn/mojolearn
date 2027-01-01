@@ -1,0 +1,8 @@
+diff --git a/rl/walk_cells.mojo b/rl/walk_cells.mojo
+--- a/rl/walk_cells.mojo
++++ b/rl/walk_cells.mojo
+@@ -331,3 +331,3 @@
+         var off = dadd(w[unsafe_offset=a.i4 + k], dneg(w[unsafe_offset=a.i5]))
+-        price = dfma(w[unsafe_offset=a.i2], ddiv(off, dmul(dfrom_int(a.i0), w[unsafe_offset=a.i5 + 1])), price)
++        price = dfma(D64_ZERO, off, price)  # SABOTAGE (w1407-deviation-unpulled)
+     if a.i3 != 0:

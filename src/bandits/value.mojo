@@ -5,7 +5,7 @@ library runs on. The arrays are read where they lie and the answers stay there; 
 from core.d64_words import dw
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
-from bandits.admit import BdGiven, BdIds
+from optimize.word_given import WordGiven, WordIds
 from bandits.check import bd_check_on, bd_check_room
 from bandits.words import (
     BC_BEFORE, BC_ERROR, BC_FOLD, BC_GAP, BC_GAP_BACK, BC_GAP_PART, BC_PAIRS, BC_RESIDUAL, BC_RUNNING, BC_RUNSUM, BC_TERM, BC_TERM_BACK, BC_VALUE, F_ARM,
@@ -20,22 +20,22 @@ struct BdLogged(Movable):
     var k: Int
     var estimator: Int
     var clip: Float64
-    var rewards: BdGiven
-    var arms: BdGiven
-    var table: BdGiven
-    var chances: BdGiven     # (address 0: none, for the direct method)
-    var model: BdGiven       # (address 0: none, for the weighting alone)
+    var rewards: WordGiven
+    var arms: WordGiven
+    var table: WordGiven
+    var chances: WordGiven     # (address 0: none, for the direct method)
+    var model: WordGiven       # (address 0: none, for the weighting alone)
 
     def __init__(out self, n: Int, k: Int, estimator: Int, clip: Float64):
         self.n = n
         self.k = k
         self.estimator = estimator
         self.clip = clip
-        self.rewards = BdGiven()
-        self.arms = BdGiven()
-        self.table = BdGiven()
-        self.chances = BdGiven()
-        self.model = BdGiven()
+        self.rewards = WordGiven()
+        self.arms = WordGiven()
+        self.table = WordGiven()
+        self.chances = WordGiven()
+        self.model = WordGiven()
 
 
 struct _Spots(ImplicitlyCopyable, Movable):
@@ -64,7 +64,7 @@ struct _Spots(ImplicitlyCopyable, Movable):
         self.end = self.value + 1
 
 
-def _loaded_on[C: WordColumn](mut c: C, mut ids: BdIds, g: BdLogged, s: _Spots, where: String) raises:
+def _loaded_on[C: WordColumn](mut c: C, mut ids: WordIds, g: BdLogged, s: _Spots, where: String) raises:
     """The frame and the arrays, checked, and V from them."""
     var words = List[UInt64](length=F_LEN, fill=UInt64(0))
     words[F_K] = UInt64(g.k)
@@ -96,14 +96,14 @@ def _loaded_on[C: WordColumn](mut c: C, mut ids: BdIds, g: BdLogged, s: _Spots, 
     c.run[BC_VALUE](1, 0, 0, 1, QuadArgs(s.sums, s.value))
 
 
-def bd_value_on[C: WordColumn](g: BdLogged, value: BdGiven, error: BdGiven, where: String) raises:
+def bd_value_on[C: WordColumn](g: BdLogged, value: WordGiven, error: WordGiven, where: String) raises:
     """V and its standard error."""
     var s = _Spots(g)
     var runs = bd_runs(g.n)
     var square = s.end
     var spread = square + 1
     var c = C(spread + 1, 1)
-    var ids = BdIds()
+    var ids = WordIds()
     _loaded_on[C](c, ids, g, s, where)
     c.run[BC_RESIDUAL](runs, 0, 0, 4 * (g.n // runs), QuadArgs(s.pairs, s.parts, s.value))
     c.run[BC_FOLD](1, 0, 0, runs, QuadArgs(square, s.parts, runs))
@@ -114,7 +114,7 @@ def bd_value_on[C: WordColumn](g: BdLogged, value: BdGiven, error: BdGiven, wher
     _ = ids.held()  # read by the launches the waits ended
 
 
-def bd_value_bar_on[C: WordColumn](g: BdLogged, bar: BdGiven, in_rewards: BdGiven, in_chances: BdGiven, in_table: BdGiven, in_model: BdGiven,
+def bd_value_bar_on[C: WordColumn](g: BdLogged, bar: WordGiven, in_rewards: WordGiven, in_chances: WordGiven, in_table: WordGiven, in_model: WordGiven,
                                    where: String) raises:
     """Of the gradient `bar` in V those in the rewards, the propensities, the policy's probabilities and the model's rewards (address 0: not given)."""
     var s = _Spots(g)
@@ -125,7 +125,7 @@ def bd_value_bar_on[C: WordColumn](g: BdLogged, bar: BdGiven, in_rewards: BdGive
     var of_table = of_chances + g.n
     var of_model = of_table + cells
     var c = C(of_model + cells, 1)
-    var ids = BdIds()
+    var ids = WordIds()
     _loaded_on[C](c, ids, g, s, where)
     c.load(at, bar.address, 1, False, bar.there)
     var a = QuadArgs(s.pi, s.model, 0, at, s.value, s.sums + 1, of_rewards, of_chances, of_table, of_model)
@@ -158,7 +158,7 @@ def _running_on[C: WordColumn](mut c: C, n: Int, src: Int, parts: Int, dst: Int,
     c.run[BC_RUNNING](runs, 0, 0, n // runs, a)
 
 
-def bd_regret_on[C: WordColumn](n: Int, k: Int, each: Bool, means: BdGiven, arms: BdGiven, bar: BdGiven, to: BdGiven, where: String) raises:
+def bd_regret_on[C: WordColumn](n: Int, k: Int, each: Bool, means: WordGiven, arms: WordGiven, bar: WordGiven, to: WordGiven, where: String) raises:
     """The cumulative regret of n rounds, or (`bar` given) of the gradient `bar` in it that in the means: k of them, or (`each`) k a round."""
     var given = n * k if each else k
     var runs = bd_runs(n)
@@ -174,7 +174,7 @@ def bd_regret_on[C: WordColumn](n: Int, k: Int, each: Bool, means: BdGiven, arms
     words[F_ARM] = UInt64(taken)
     c.put(0, words^)
     c.load(F_LEN, means.address, given, False, means.there)
-    var ids = BdIds()
+    var ids = WordIds()
     ids.load[C](c, taken, arms, n)
     bd_check_on[C](c, n, k, parts, False, where)
     if bar.address == 0:

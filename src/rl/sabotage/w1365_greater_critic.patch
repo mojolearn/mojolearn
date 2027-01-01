@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -433,3 +433,3 @@
+             for k in range(1, twin):  # small-loop(the critics)
+-                least = dmin(least, y[unsafe_offset=k])
++                least = dmax(least, y[unsafe_offset=k])  # SABOTAGE (w1365-greater-critic)
+     var alive = D64_ZERO if dgt(tail[unsafe_offset=1], D64_ZERO) else D64_ONE

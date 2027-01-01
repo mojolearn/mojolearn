@@ -1,0 +1,8 @@
+diff --git a/rl/env_body.mojo b/rl/env_body.mojo
+--- a/rl/env_body.mojo
++++ b/rl/env_body.mojo
+@@ -232,3 +232,3 @@
+                 var through = inputs[unsafe_offset=j] if looks != 0 else seen[unsafe_offset=j]
+-                seeds[unsafe_offset=j] = dadd(through, given[unsafe_offset=j])
++                seeds[unsafe_offset=j] = dmul(through, D64_ZERO)  # SABOTAGE (w1365-next-state-unpulled)
+             seeds[unsafe_offset=ns] = w[unsafe_offset=a.i4 + e]

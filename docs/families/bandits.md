@@ -15,7 +15,7 @@ rounds; regret. A policy is one float64 array, its record, and the ask / tell wo
 | `cells.mojo` | one unit of a launch, and the two columns it runs on (`optimize/word_column.mojo`) |
 | `decide.mojo`, `learn.mojo`, `pull.mojo`, `value.mojo` | the drivers: choices and probabilities; `observe`; the gradients of `observe` and of the scores in the record; values and regret |
 | `check.mojo` | the counts of arms, rewards and probabilities that are out of range |
-| `record.mojo`, `admit.mojo`, `bandits_fn_entry.mojo` | the record's settings, the request, the C table |
+| `record.mojo`, `admit.mojo`, `bandits_fn_entry.mojo` | the record's settings, the request (arrays, whole numbers and answers by `optimize/word_given.mojo`, which `rl` shares), the C table |
 | `rules_bandits.mojo` | the gradients inside a recorded program, rules 22980 to 22987 |
 
 ## The draws

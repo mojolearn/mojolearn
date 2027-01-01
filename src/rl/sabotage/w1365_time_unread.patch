@@ -1,0 +1,8 @@
+diff --git a/rl/env_body.mojo b/rl/env_body.mojo
+--- a/rl/env_body.mojo
++++ b/rl/env_body.mojo
+@@ -164,3 +164,3 @@
+     var ended = dgt(made_end, D64_ZERO)
+-    var late = fw(w, F_LIMIT) > 0 and dge(elapsed, dfrom_int(fw(w, F_LIMIT)))
++    var late = fw(w, F_LIMIT) < 0  # SABOTAGE (w1365-time-unread)
+     return (ended, late and not ended)

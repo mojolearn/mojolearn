@@ -591,6 +591,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "dmd",
                                         # lane w1297: polynomial chaos expansions
                                         "pce",
+                                        # lane w1365: reinforcement learning
+                                        "rl",
                                         "vi",
                                         "manifoldopt",
                                         # lane w1364: bandits and off-policy evaluation

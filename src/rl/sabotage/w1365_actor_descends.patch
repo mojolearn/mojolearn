@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -492,3 +492,3 @@
+             for k in range(count):  # small-loop(the critics)
+-                seeds[unsafe_offset=k] = ddiv(dneg(D64_ONE), over) if k == which else D64_ZERO
++                seeds[unsafe_offset=k] = ddiv(D64_ONE, over) if k == which else D64_ZERO  # SABOTAGE (w1365-actor-descends)
+         else:

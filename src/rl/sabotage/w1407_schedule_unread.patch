@@ -1,0 +1,8 @@
+diff --git a/rl/schedule.mojo b/rl/schedule.mojo
+--- a/rl/schedule.mojo
++++ b/rl/schedule.mojo
+@@ -52,3 +52,3 @@
+         """Out of a record whose schedule stands at number `at`."""
+-        self.on = numbers[at] != 0.0
++        self.on = False  # SABOTAGE (w1407-schedule-unread)
+         self.plain = plain

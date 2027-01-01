@@ -1,0 +1,8 @@
+diff --git a/rl/table_cells.mojo b/rl/table_cells.mojo
+--- a/rl/table_cells.mojo
++++ b/rl/table_cells.mojo
+@@ -229,3 +229,3 @@
+     var follows = fw(w, a.i8 + i) if a.i8 != 0 else 0
+-    w[unsafe_offset=a.i1 + i] = rl_bootstrapped(reward, w[unsafe_offset=F_GAMMAM], alive, _after(w, after, follows, rl_epsilon(w, 0)))
++    w[unsafe_offset=a.i1 + i] = rl_bootstrapped(reward, w[unsafe_offset=F_GAMMA], alive, _after(w, after, follows, rl_epsilon(w, 0)))  # SABOTAGE (w1407-n-step-discount-short)
+     if a.i9 != 0:

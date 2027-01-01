@@ -34,6 +34,7 @@ finance
 optimize
 bayesopt
 bandits
+reinforcement_learning
 moo
 geostat
 astro

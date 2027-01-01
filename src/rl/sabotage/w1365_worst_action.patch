@@ -1,0 +1,8 @@
+diff --git a/rl/value_cells.mojo b/rl/value_cells.mojo
+--- a/rl/value_cells.mojo
++++ b/rl/value_cells.mojo
+@@ -193,3 +193,3 @@
+         for b in range(1, fw(w, F_A)):  # the actions
+-            value = dmax(value, _action_value(w, s, b, a.i0))
++            value = dmin(value, _action_value(w, s, b, a.i0))  # SABOTAGE (w1365-worst-action)
+     else:

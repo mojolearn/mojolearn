@@ -1,0 +1,8 @@
+diff --git a/rl/env_ready.mojo b/rl/env_ready.mojo
+--- a/rl/env_ready.mojo
++++ b/rl/env_ready.mojo
+@@ -162,3 +162,3 @@
+     var above = pen.gate(past)
+-    var turned = pen.moved(angle, above, -2.0 * _PI)
++    var turned = pen.moved(angle, above, 0.0)  # SABOTAGE (w1365-turn-kept)
+     var short = pen.scaled(angle, -1.0)

@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -383,3 +383,3 @@
+     w[unsafe_offset=fw(w, F_LOSS) + b] = dmul(weight, dmul(D64_HALF, dmul(off, off)) if near else dsub(size, D64_HALF))
+-    var g = ddiv(dmul(weight, dmax(dmin(off, D64_ONE), dneg(D64_ONE))), dfrom_int(a.i1))
++    var g = ddiv(dmul(weight, off), dfrom_int(a.i1))  # SABOTAGE (w1365-huber-unbounded)
+     var dueling = fw(w, F_DUEL)

@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -573,3 +573,3 @@
+         for b in range(samples):  # the samples
+-            total = dadd(total, w[unsafe_offset=z + stride * b])
++            total = D64_ZERO  # SABOTAGE (w1365-bias-unpulled)
+     return total

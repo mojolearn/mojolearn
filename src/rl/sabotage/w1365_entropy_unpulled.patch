@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -330,3 +330,3 @@
+             seeds[unsafe_offset=j] = ddiv(ddiv(dmul(slope, z), width), over)
+-            seeds[unsafe_offset=na + 1 + j] = ddiv(dsub(dmul(slope, dsub(dmul(z, z), D64_ONE)), ent), over)
++            seeds[unsafe_offset=na + 1 + j] = ddiv(dmul(slope, dsub(dmul(z, z), D64_ONE)), over)  # SABOTAGE (w1365-entropy-unpulled)
+     # (without the baseline the value is not learned)

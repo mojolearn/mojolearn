@@ -1,0 +1,8 @@
+diff --git a/rl/policy_cells.mojo b/rl/policy_cells.mojo
+--- a/rl/policy_cells.mojo
++++ b/rl/policy_cells.mojo
+@@ -200,3 +200,3 @@
+                     var act = squash(y[unsafe_offset=j])
+-                    x = dmul(x, dsub(D64_ONE, dmul(act, act)))
++                    x = dmul(x, dsub(D64_ONE, dmul(act, D64_ZERO)))  # SABOTAGE (w1365-squash-unpulled)
+         dst[unsafe_offset=j] = x

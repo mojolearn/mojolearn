@@ -1,0 +1,8 @@
+diff --git a/rl/agent_ask.mojo b/rl/agent_ask.mojo
+--- a/rl/agent_ask.mojo
++++ b/rl/agent_ask.mojo
+@@ -103,3 +103,3 @@
+         c.run[RC_COPY](n_q, 0, 0, 1, QuadArgs(total + n_pi, a.at.q + len(a.q.plan)))
+-        c.run[RC_ADDED](n_q, 0, 0, 1, QuadArgs(total + n_pi, a.at.target_q + len(a.q.plan)))
++        c.run[RC_ADDED](0, 0, 0, 1, QuadArgs(total + n_pi, a.at.target_q + len(a.q.plan)))  # SABOTAGE (w1407-target-network-unpulled)
+     if a.kind() == AK_SAC:

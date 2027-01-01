@@ -1,0 +1,8 @@
+diff --git a/rl/env_body.mojo b/rl/env_body.mojo
+--- a/rl/env_body.mojo
++++ b/rl/env_body.mojo
+@@ -233,3 +233,3 @@
+                 seeds[unsafe_offset=j] = dadd(through, given[unsafe_offset=j])
+-            seeds[unsafe_offset=ns] = w[unsafe_offset=a.i4 + e]
++            seeds[unsafe_offset=ns] = D64_ZERO  # SABOTAGE (w1365-reward-unpulled)
+             seeds[unsafe_offset=ns + 1] = D64_ZERO

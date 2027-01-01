@@ -1,0 +1,8 @@
+diff --git a/rl/value_cells.mojo b/rl/value_cells.mojo
+--- a/rl/value_cells.mojo
++++ b/rl/value_cells.mojo
+@@ -238,3 +238,3 @@
+                 total = dfma(dmul(_share[KIND](w, s, b, a.i3), p[unsafe_offset=(s * na + b) * n]), l, total)
+-    var made = dfma(w[unsafe_offset=F_GAMMA], total, w[unsafe_offset=a.i4 + t])
++    var made = dfma(D64_ZERO, total, w[unsafe_offset=a.i4 + t])  # SABOTAGE (w1365-costate-unpassed)
+     w[unsafe_offset=a.i1 + t] = made

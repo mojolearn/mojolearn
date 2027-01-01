@@ -1,0 +1,8 @@
+diff --git a/rl/policy_cells.mojo b/rl/policy_cells.mojo
+--- a/rl/policy_cells.mojo
++++ b/rl/policy_cells.mojo
+@@ -69,3 +69,3 @@
+         total = dadd(total, y[unsafe_offset=1 + b])
+-    var base = dsub(y[unsafe_offset=0], ddiv(total, dfrom_int(nd)))
++    var base = y[unsafe_offset=0]  # SABOTAGE (w1365-dueling-mean-lost)
+     for b in range(nd):

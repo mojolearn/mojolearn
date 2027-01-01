@@ -1,0 +1,8 @@
+diff --git a/rl/agent_ask.mojo b/rl/agent_ask.mojo
+--- a/rl/agent_ask.mojo
++++ b/rl/agent_ask.mojo
+@@ -82,3 +82,3 @@
+     c.run[RC_COPY](total, 0, 0, 1, QuadArgs(0))
+-    c.run[RC_COPY](n_pi, 0, 0, 1, QuadArgs(a.at.pi + len(a.pi.plan), total))
++    c.run[RC_COPY](n_pi, 0, 0, 1, QuadArgs(a.at.pi + len(a.pi.plan), 0))  # SABOTAGE (w1407-policy-numbers-unpulled)
+     c.run[RC_COPY](n_q, 0, 0, 1, QuadArgs(a.at.q + len(a.q.plan), total + n_pi))

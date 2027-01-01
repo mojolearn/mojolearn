@@ -80,6 +80,7 @@ from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
 from core.split_unit_names import SPLIT_UNIT_DMD  # lane w1293
 from core.split_unit_names import SPLIT_UNIT_PCE  # lane w1297
+from core.split_unit_names import SPLIT_UNIT_RL  # lane w1365
 from core.split_unit_names import SPLIT_UNIT_BANDITS  # lane w1364
 from core.split_unit_names import SPLIT_UNIT_MOO  # lane w1360
 from core.split_unit_names import SPLIT_UNIT_TENSORDEC  # lane w1362
@@ -158,6 +159,7 @@ def _holds_rules(unit: Int) -> Bool:
       recsys                    the recommenders' (recsys/rule_rows_recsys.mojo)
       streaming                 the stream's models', windows' and bound's (streaming/rules_streaming.mojo)
       pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)
+      rl                        reinforcement learning's returns, targets, losses, values and environments (rl/rules_rl.mojo)
       tsml                      the time series functions' (tsml/rules_tsml.mojo)
       bandits                   off-policy values', regret's and the bandit policies' (bandits/rules_bandits.mojo)
       moo                       the hypervolume's, the indicators', the scalarizations' and the crowding's (moo/rules_moo.mojo)
@@ -207,6 +209,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_SENSITIVITY
             or unit == SPLIT_UNIT_CVXLAYERS
             or unit == SPLIT_UNIT_BAYESOPT
+            or unit == SPLIT_UNIT_RL
             or unit == SPLIT_UNIT_BANDITS
             or unit == SPLIT_UNIT_NEIGHBORS
             or unit == SPLIT_UNIT_DMD

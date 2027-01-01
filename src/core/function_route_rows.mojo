@@ -273,6 +273,8 @@ from bayesopt.function_rows_bayesopt import fn_bayesopt_route_serves, fn_bayesop
 from dmd.function_rows_dmd import fn_dmd_route_serves, fn_dmd_route, FN_DMD_ROUTE_TABLES
 # lane w1297: polynomial chaos expansions (pce/pce_fn_entry.mojo; the unit pce serves them and holds nothing else)
 from pce.function_rows_pce import fn_pce_route_serves, fn_pce_route, FN_PCE_ROUTE_TABLES
+# lane w1365: reinforcement learning (rl/rl_fn_entry.mojo; the unit rl serves it and holds nothing else)
+from rl.function_rows_rl import fn_rl_route_serves, fn_rl_route, FN_RL_ROUTE_TABLES
 # lane w1364: bandits and off-policy evaluation (bandits/bandits_fn_entry.mojo; the unit bandits serves them and holds nothing else)
 from bandits.function_rows_bandits import fn_bandits_route_serves, fn_bandits_route, FN_BANDITS_ROUTE_TABLES
 # lane w1360: multi-objective optimization (moo/moo_fn_entry.mojo; the unit moo serves it and holds nothing else)
@@ -524,6 +526,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_cde_route(table)
     if fn_pce_route_serves(table):  # lane w1297
         return fn_pce_route(table)
+    if fn_rl_route_serves(table):  # lane w1365
+        return fn_rl_route(table)
     if fn_bandits_route_serves(table):  # lane w1364
         return fn_bandits_route(table)
     if fn_moo_route_serves(table):  # lane w1360
@@ -539,7 +543,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_BAYESOPT_ROUTE_TABLES
-        + ", " + FN_PCE_ROUTE_TABLES
+        + ", " + FN_PCE_ROUTE_TABLES + ", " + FN_RL_ROUTE_TABLES
         + ", " + FN_MOO_ROUTE_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES

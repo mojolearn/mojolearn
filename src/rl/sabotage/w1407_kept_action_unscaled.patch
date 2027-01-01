@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -100,3 +100,3 @@
+         if a.i7 == 1:
+-            g = ddiv(g, half_span(w.unsafe_offset(fw(w, F_LOW)), w.unsafe_offset(fw(w, F_HIGH)), j))
++            g = ddiv(g, D64_ONE)  # SABOTAGE (w1407-kept-action-unscaled)
+         w[unsafe_offset=a.i1 + i * na + j] = g

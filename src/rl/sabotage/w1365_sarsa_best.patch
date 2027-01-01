@@ -1,0 +1,8 @@
+diff --git a/rl/table_cells.mojo b/rl/table_cells.mojo
+--- a/rl/table_cells.mojo
++++ b/rl/table_cells.mojo
+@@ -41,3 +41,3 @@
+     if kind == TK_SARSA:
+-        return row[unsafe_offset=next_action]
++        return row[unsafe_offset=rl_largest(row, na)]  # SABOTAGE (w1365-sarsa-best)
+     var best = row[unsafe_offset=rl_largest(row, na)]

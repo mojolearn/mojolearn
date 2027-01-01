@@ -1,0 +1,9 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -607,4 +607,4 @@
+         return (Int(lr), Int(D64_ONE))
+     var n = dfrom_int(t)
+-    return (Int(ddiv(lr, dsub(D64_ONE, dpow(_BETA1, n)))), Int(dsqrt(dsub(D64_ONE, dpow(_BETA2, n)))))
++    return (Int(lr), Int(dsqrt(dsub(D64_ONE, dpow(_BETA2, n)))))  # SABOTAGE (w1365-moments-uncorrected)
+

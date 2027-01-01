@@ -196,6 +196,10 @@ FAMILIES = [
      "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
      "functions that are costly to evaluate.",
      ("bayesopt",), (), set()),
+    ("rl", "Reinforcement learning",
+     "Dynamic programming, tabular and deep agents (DQN, A2C, PPO, DDPG, TD3, SAC, analytic policy gradients), environments that are "
+     "programs of your own, and returns, advantages and losses.",
+     ("rl",), (), set()),
     ("bandits", "Bandits",
      "Policies that choose among arms and learn from what they earn, with and without contexts, the value of a policy from rounds "
      "another one chose in, and regret.",

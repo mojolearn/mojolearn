@@ -1,0 +1,8 @@
+diff --git a/rl/env_body.mojo b/rl/env_body.mojo
+--- a/rl/env_body.mojo
++++ b/rl/env_body.mojo
+@@ -177,3 +177,3 @@
+     var uniforms = own.unsafe_offset(fw(w, F_OWN_U))
+-    rl_uniforms(w, RS_ENV, e, a.i7, fw(w, F_NU), uniforms)
++    rl_uniforms(w, RS_ENV, e, a.i7 + 1, fw(w, F_NU), uniforms)  # SABOTAGE (w1365-step-draw-next)
+     for part in range(2):  # small-loop(the step, then what is seen after it: one site of the evaluator)

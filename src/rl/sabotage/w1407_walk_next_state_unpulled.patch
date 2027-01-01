@@ -1,0 +1,8 @@
+diff --git a/rl/walk_cells.mojo b/rl/walk_cells.mojo
+--- a/rl/walk_cells.mojo
++++ b/rl/walk_cells.mojo
+@@ -405,3 +405,3 @@
+                 for j in range(ns):  # small-loop(a state's numbers)
+-                    seeds[unsafe_offset=j] = D64_ZERO if over else of_state[unsafe_offset=j]
++                    seeds[unsafe_offset=j] = D64_ZERO  # SABOTAGE (w1407-walk-next-state-unpulled)
+                 seeds[unsafe_offset=ns] = row[unsafe_offset=ns + na + 1]

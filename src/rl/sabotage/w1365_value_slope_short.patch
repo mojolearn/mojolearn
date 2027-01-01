@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -334,3 +334,3 @@
+     var vf = w[unsafe_offset=F_VF]
+-    seeds[unsafe_offset=np] = ddiv(dmul(dmul(D64_TWO, vf), off), over)
++    seeds[unsafe_offset=np] = ddiv(dmul(vf, off), over)  # SABOTAGE (w1365-value-slope-short)
+     w[unsafe_offset=fw(w, F_LOSS) + b] = dsub(dfma(dmul(vf, off), off, loss), dmul(ent, entropy))

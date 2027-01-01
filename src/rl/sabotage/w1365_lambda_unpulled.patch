@@ -1,0 +1,8 @@
+diff --git a/rl/value_cells.mojo b/rl/value_cells.mojo
+--- a/rl/value_cells.mojo
++++ b/rl/value_cells.mojo
+@@ -324,3 +324,3 @@
+         else:
+-            far = dmul(w[unsafe_offset=F_LAMBDA], near)
++            far = near  # SABOTAGE (w1365-lambda-unpulled)
+     w[unsafe_offset=a.i5 + e] = near

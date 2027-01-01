@@ -1,0 +1,8 @@
+diff --git a/rl/table_cells.mojo b/rl/table_cells.mojo
+--- a/rl/table_cells.mojo
++++ b/rl/table_cells.mojo
+@@ -178,3 +178,3 @@
+     var alive = D64_ZERO if dlt(code, D64_ZERO) else D64_ONE
+-    w[unsafe_offset=pairs + at] = UInt64(pair)
++    w[unsafe_offset=pairs + at] = NO_PAIR  # SABOTAGE (w1407-plan-untaught)
+     w[unsafe_offset=targets + at] = rl_bootstrapped(w[unsafe_offset=model + TM_REWARD * cells + pair], w[unsafe_offset=F_GAMMA], alive,

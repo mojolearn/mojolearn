@@ -9,7 +9,7 @@ is made by the record after it, whose factors made the coefficients; of a logist
 coefficients beside. No state."""
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
-from bandits.admit import BdGiven, BdIds
+from optimize.word_given import WordGiven, WordIds
 from bandits.check import bd_check_on, bd_check_room
 from bandits.decide import BdRounds, bd_chances_on, bd_shares_on
 from bandits.learn import bd_listed_on, bd_solved_on
@@ -42,7 +42,7 @@ struct _Room(Movable):
 # ---------------------------------------------------------------- the arms' numbers, in the record
 
 
-def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: BdGiven, to: BdGiven) raises:
+def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: WordGiven) raises:
     """Of the gradients `bar` in the arms' numbers in n rounds (bd_scored_on) that in the record, to `to`. Not for EXP4, which has none, and not for a
     Beta draw, which is made by acceptance and rejection."""
     ref head = rounds.head
@@ -127,28 +127,28 @@ struct _Batch(Movable):
         self.bars = room.part(rounds.head.places().total())
         self.check = room.part(bd_check_room(n))
 
-    def frame(self, rounds: BdRounds, chances: BdGiven) -> List[UInt64]:
+    def frame(self, rounds: BdRounds, chances: WordGiven) -> List[UInt64]:
         var words = rounds.frame()
         words[F_ARM] = UInt64(self.arms)
         words[F_REW] = UInt64(self.rewards)
         words[F_PROP] = UInt64(self.chances if chances.address != 0 else 0)
         return words^
 
-    def load[C: WordColumn](self, mut c: C, rounds: BdRounds, arms: BdGiven, rewards: BdGiven, chances: BdGiven, bar: BdGiven, where: String) raises:
+    def load[C: WordColumn](self, mut c: C, rounds: BdRounds, arms: WordGiven, rewards: WordGiven, chances: WordGiven, bar: WordGiven, where: String) raises:
         """The batch, its arms checked."""
         var p = rounds.head.places()
         rounds.load[C](c)
         c.load(self.rewards, rewards.address, rounds.n, False, rewards.there)
         c.load(self.chances, chances.address, rounds.n, False, chances.there)
         c.load(self.bars, bar.address, p.total(), False, bar.there)
-        var ids = BdIds()
+        var ids = WordIds()
         ids.load[C](c, self.arms, arms, rounds.n)
         bd_check_on[C](c, rounds.n, p.k, self.check, False, where)
         _ = ids.held()  # read by the launches the check waited for
 
 
-def bd_learn_bar_on[C: WordColumn](rounds: BdRounds, before: BdGiven, arms: BdGiven, rewards: BdGiven, chances: BdGiven, bar: BdGiven, wrt: Int,
-                                   to: BdGiven, where: String) raises:
+def bd_learn_bar_on[C: WordColumn](rounds: BdRounds, before: WordGiven, arms: WordGiven, rewards: WordGiven, chances: WordGiven, bar: WordGiven, wrt: Int,
+                                   to: WordGiven, where: String) raises:
     """Of the gradients `bar` in the record the rounds left those in `wrt` (WRT_*), to `to`. The record of `rounds` is the one that makes them (module
     note), `before` the one before the batch."""
     if bd_is_logistic(rounds.head.kind()):
@@ -159,7 +159,7 @@ def bd_learn_bar_on[C: WordColumn](rounds: BdRounds, before: BdGiven, arms: BdGi
         _plain_bar_on[C](rounds, arms, rewards, chances, bar, wrt, to, where)
 
 
-def _plain_bar_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, rewards: BdGiven, chances: BdGiven, bar: BdGiven, wrt: Int, to: BdGiven,
+def _plain_bar_on[C: WordColumn](rounds: BdRounds, arms: WordGiven, rewards: WordGiven, chances: WordGiven, bar: WordGiven, wrt: Int, to: WordGiven,
                                  where: String) raises:
     """Of a policy without contexts."""
     ref head = rounds.head
@@ -266,7 +266,7 @@ def _bent_on[C: WordColumn](mut c: C, src: Int, inverse: Int, n: Int, count: Int
     c.run[BC_BENT](units, 0, 0, 4 * n, QuadArgs(half, inverse, dst, n))
 
 
-def _linear_bar_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, rewards: BdGiven, bar: BdGiven, wrt: Int, to: BdGiven, where: String) raises:
+def _linear_bar_on[C: WordColumn](rounds: BdRounds, arms: WordGiven, rewards: WordGiven, bar: WordGiven, wrt: Int, to: WordGiven, where: String) raises:
     """Of a linear policy; the record is the one after the batch."""
     var p = rounds.head.places()
     var n = rounds.n
@@ -294,10 +294,10 @@ def _linear_bar_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, rewards: BdGi
     var bent = room.part(p.k * d * d if whole else 0)
     var work = room.part(max(p.k * d * d, s * s) if whole else 0)
     var c = C(room.end, 1)
-    var frame = l.frame(rounds, BdGiven())
+    var frame = l.frame(rounds, WordGiven())
     frame[F_AH] = UInt64(right)  # (the solve reads its sums there)
     c.put(0, frame^)
-    l.load[C](c, rounds, arms, rewards, BdGiven(), bar, where)
+    l.load[C](c, rounds, arms, rewards, WordGiven(), bar, where)
     if whole:
         c.run[BC_COPY](tail, 0, 0, 1, QuadArgs(kept, F_LEN + p.theta()))
     c.run[BC_RIGHT](p.k * wide, 0, 0, 1, QuadArgs(right, l.bars))
@@ -326,7 +326,7 @@ def _linear_bar_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, rewards: BdGi
     c.finish()
 
 
-def _logistic_bar_on[C: WordColumn](rounds: BdRounds, before: BdGiven, arms: BdGiven, rewards: BdGiven, bar: BdGiven, wrt: Int, to: BdGiven,
+def _logistic_bar_on[C: WordColumn](rounds: BdRounds, before: WordGiven, arms: WordGiven, rewards: WordGiven, bar: WordGiven, wrt: Int, to: WordGiven,
                                     where: String) raises:
     """Of a logistic policy; the record is the one after the batch, `before` is read for the gradient in it alone."""
     var p = rounds.head.places()
@@ -357,14 +357,14 @@ def _logistic_bar_on[C: WordColumn](rounds: BdRounds, before: BdGiven, arms: BdG
     var solved = room.part(p.k * d)
     var earlier = room.part(p.total() if wrt == WRT_STATE else 0)
     var c = C(room.end, 1)
-    var frame = l.frame(rounds, BdGiven())
+    var frame = l.frame(rounds, WordGiven())
     frame[F_ORDER] = UInt64(order)
     frame[F_START] = UInt64(start)
     frame[F_COUNT] = UInt64(counts)
     c.put(0, frame^)
     if wrt == WRT_STATE:
         c.load(earlier, before.address, p.total(), before.wide, before.there)
-    l.load[C](c, rounds, arms, rewards, BdGiven(), bar, where)
+    l.load[C](c, rounds, arms, rewards, WordGiven(), bar, where)
     c.run[BC_TALLY](runs, 0, 0, n // runs * 6 + 3 * p.k, QuadArgs(parts, runs))
     c.run[BC_FOLD](p.k, 0, 0, runs, QuadArgs(counts, parts, runs))
     bd_listed_on[C](c, p.k, n, runs, parts)

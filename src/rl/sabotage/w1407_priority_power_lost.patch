@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -236,3 +236,3 @@
+     writes."""
+-    var p = dpow(dadd(w[unsafe_offset=fw(w, F_OFF) + b], w[unsafe_offset=F_PEPS]), w[unsafe_offset=F_PALPHA])
++    var p = dadd(w[unsafe_offset=fw(w, F_OFF) + b], w[unsafe_offset=F_PEPS])  # SABOTAGE (w1407-priority-power-lost)
+     w[unsafe_offset=fw(w, F_OFF) + b] = p
