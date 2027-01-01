@@ -218,11 +218,21 @@ class Call:
     reads them. `up`: whether its answer lies in host memory and goes up when it is read. `down`, of a call whose docs give its tensors to
     the host too (`counted_call`, residency_recipes.py `setting_chain`): those that come home; None for every other. `home`: the names of
     the arguments they are. `taken`: the arrays that an earlier function of its chain answered (residency_recipes.py
-    `Builder.answered`)."""
+    `Builder.answered`), `fields` of them read where they lie on the device. `heads`: the copies of the settings of the records it is given
+    there (the schema's "head_home"). `hosted`: {the node that made a record in host memory: the copies a call makes of one on the device}."""
 
     def __init__(self, path):
         self.path, self.tensors, self.arguments, self.leaves, self.reader = path, [], {}, [], None
         self.stated, self.down, self.up, self.taken, self.home = [], None, False, [], []
+        self.fields, self.heads, self.hosted, self.formed = 0, 0, {}, False  # (formed: the docs say that its answer is made on the host)
+
+    def lies(self):
+        """Whether an array it is given lies on the device and is read there: what it answers then stays there."""
+        return len(self.tensors) - (self.down or 0) + self.fields > 0
+
+    def moves(self):
+        """Whether a copy is stated of it that is no answer's."""
+        return bool(self.down or self.heads or self.hosted)
 
     def lend(self, key, tensors, several):
         first = len(self.tensors)
@@ -373,6 +383,7 @@ def lend_arrays(call, f, row, arrays, home=False, loose=False):
             call.lend_shards(key, [tensor_of(a, reads) for a in given], call.arguments.pop(shards[key], None))
             continue
         call.lend(key, [tensor_of(a, reads) for a in given], name in lists and key == name)
+        call.heads += spec.get("head_home") or 0
 
 
 def lend_values(call, row):
@@ -414,7 +425,8 @@ def function_answer(lib, call, f):
     out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")), None)
     call.reader = reader_of(out)
     # (an answer that the doc says is formed on the host, whatever the function was lent, goes up once when it is read: the test states it)
-    call.up = call.reader is not None and "formed on the host" in (f.get("doc") or "")
+    call.formed = "formed on the host" in (f.get("doc") or "")
+    call.up = call.reader is not None and call.formed
     if call.reader == "scale" and not call.up:  # (a sum of whole numbers has no gradient, nor has one the host made)
         call.leaves = leaves_in(call, lib.served(call.path, [s["name"] for s in f["signature"]]))
 

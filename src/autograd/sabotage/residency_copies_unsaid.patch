@@ -1,7 +1,16 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -7571,7 +7571,7 @@
+@@ -7166,7 +7166,7 @@
+             handle = fn_call(plan, request, block, scalars)
+             swap(request, self.fnn.requests[pi])
+         comptime if Self.E.IS_DEVICE:
+-            rec.downloads += handoff_crossings_at(self.fnn.crossings_at) - homes
++            _ = homes  # SABOTAGE residency (lane w1416): what a function itself brings home (a record's settings) is unsaid
+             if plan.member.kind != MEMBER_NONE:
+                 # audit w1302: each such block came home from one estimator and went up for the next: one download and one
+                 # upload of this node, which the session's whole count has too (they were in neither: a chain whose middle
+@@ -7583,7 +7583,7 @@
                  var device_words = self.tape.value_of(self.ex, x[i])
                  lent.held.append(List[Float32](length=n, fill=Float32(0)))
                  lent.down[i] = Int(lent.held[len(lent.held) - 1].unsafe_ptr())
@@ -10,7 +19,7 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 +                # SABOTAGE residency (lane w1381): a tensor that the host reads comes home unsaid
              rec.in_kinds.append(FN_IN_DOWNLOAD)
              return FnView(lent.down[i], dtype, dims^, FN_IN_DOWNLOAD)
-@@ -9113,6 +9113,6 @@
+@@ -9125,6 +9125,6 @@
                      self.fnn.records[j].copies += 1
                  comptime if Self.E.IS_DEVICE:
                      if not self.fnn.records[j].resident[k]:  # (a device answer's cast crosses nothing: lane w880)

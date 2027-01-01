@@ -496,6 +496,44 @@ def test_an_array_that_an_earlier_function_answered():
         made(outputs=[dict(REAL, name="bits", dtype="BF16", when={"int": 1, "equals": 0}), dict(REAL, name="scale", dtype="F64")])
 
 
+def test_a_record_whose_settings_are_read_on_the_host():
+    """(a policy made of numbers in host memory, then told rewards on the device: bandits.observe and bandits.suggest)"""
+    record = {"name": "state", "dtypes": ["F64"], "device_read": ["F64", "F32"], "head_home": 1}
+    state = dict(REAL, name="state", dtype="F64")
+
+    def function(path, doc, outputs, arrays):
+        return {"path": path, "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "doc": doc, "outputs": outputs,
+                "arrays": [{"name": a["name"]} for a in arrays], "signature": [{"name": a["name"]} for a in arrays]}
+    rewards = {"name": "rewards", "dtypes": ["F32"], "device_read": ["F32"]}
+    rows = {"m.make": [], "m.observe": [record, rewards], "m.scores": [record]}
+    functions = {"m.make": function("m.make", "The record is formed on the host.", [state], []),
+                 "m.observe": function("m.observe", "", [state], rows["m.observe"]), "m.scores": function("m.scores", "", [REAL], [record])}
+
+    def given(name):
+        return {"key": "state", "ref": name, "field": "state"}
+    make = {"function": "m.make", "as": "$s"}
+    observe = {"function": "m.observe", "arrays": [given("$s"), f32("rewards", [1], [1.0])], "as": "$t"}
+
+    def made(name, *calls):
+        lib = library(functions=functions, schema={p: {"arrays": a} for p, a in rows.items()}, served=lambda path, names: {"state"},
+                      recipes={name: [{"lane": "identity.turn", "calls": list(calls)}]})
+        chain = R.chained(lib, name, R.Untested("no case", ""))
+        test = R.chain_lane(name, chain, "residency-m")
+        assert test["lane"] == "identity.residency.counted." + name and test["skip_fields"] == ["report"]
+        return chain, [(r["function"], r["uploads"], r["downloads"]) for r in json.loads(test["expect"][1]["text"])], test
+    # the record that was told lies on the device: its settings come home at each call, and the scores stay there
+    chain, counts, test = made("m.scores", make, observe, {"function": "m.scores", "arrays": [given("$t")]})
+    assert counts == [("m.make", 0, 0), ("m.observe", 0, 0), ("m.scores", 0, 1), ("m.scores", 0, 1)] and R.moves(chain)
+    assert json.loads(test["expect"][0]["text"])[2]["downloads"] == 0
+    # one that was told nothing is in host memory: read there, then given as a tensor, which goes up once
+    chain, counts, _ = made("m.scores", make, {"function": "m.scores", "arrays": [given("$s")]})
+    assert counts == [("m.make", 1, 0), ("m.scores", 0, 0), ("m.scores", 0, 1)] and chain.nodes[-1].hosted == {0: 1}
+    assert made("m.observe", make, observe)[1] == [("m.make", 1, 0), ("m.observe", 0, 0), ("m.observe", 0, 1)]
+    # the same of a plain case that gives the record as numbers
+    lent = lent_at([record], [array("state", "F64", [2], [1.0, 2.0])])
+    assert lent.heads == 1 and R.moves(P.Chain([lent], [], ""))
+
+
 def test_complex_arrays_in_a_list_and_the_numbers_of_a_call_in_their_own_width():
     z = {"name": "zs", "dtypes": ["F32", "C64"], "device_read": ["F32", "C64"]}
     made = lent_at([z], [array("zs", "C64", [1], [1.0, 2.0]), array("zs", "F32", [1], [3.0])], lists=("zs",))

@@ -394,6 +394,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "device_write",
               # lane w880: the dtypes of an array the entry also READS in DEVICE memory (FunctionArraySpec.device_read)
               "device_read",
+              # lane w1416: of a "device_read" array that is a record (an agent, a policy, a model): how many copies the entry makes of its
+              # settings, which the host lays the launches out by (core/device_lent.mojo `lent_home`, each counted); 0: none. Read by the
+              # generator of the residency tests alone (tools/ops/gen_residency_tests.py); no layout row holds it
+              "head_home",
               # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
               # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
               "order", "rank_pack", "mismatch_text",
@@ -2533,6 +2537,8 @@ def check_array(gen, f, a, w, req):
                            "lies, core/function_call.mojo `_lent_finite`)")
         elif "gpu" not in (f.get("devices") or []):
             gen.problem(w, "device_read is for a function served on the gpu")
+    if "head_home" in a and (type(a["head_home"]) is not int or a["head_home"] < 0 or "device_read" not in a):
+        gen.problem(w, "head_home takes a count, of a device_read array whose settings the entry reads on the host: the copies a call")
     if "positions" in a:
         # (2026-12-16) an integer array of row positions the caller gives: a 1-based caller's are taken to 0 by the core
         # (core/function_call.mojo `_arrays_from_base`), which reads int32 / int64 elements only. (w408a) It may also

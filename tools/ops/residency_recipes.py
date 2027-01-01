@@ -24,7 +24,8 @@ import conformance_cases as CC
 import gen_catalog
 import gen_member_schema
 import gen_verify_table
-from residency_calls import NODE, PLAIN, Call, Untested, construct_json, function_answer, lend_arrays, method_answer, tensor_of, value_json
+from residency_calls import (
+    NODE, PLAIN, Call, Untested, construct_json, function_answer, lend_arrays, method_answer, read_on_host, tensor_of, value_json)
 
 SELF = CC.CASE_STATE
 SESSION = "Session"
@@ -379,45 +380,55 @@ class Builder:
             if a.get("ref"):
                 if sum(b["key"] == a["key"] for b in step.arrays) > 1:
                     raise Untested("form", "%s is a list of what another call answered" % a["key"])
-                mark = self.answered(step, a, next((s for s in row.get("arrays") or [] if isinstance(s, dict) and s["name"] == a["key"]), {}))
+                mark = self.answered(call, f, step, a, next((s for s in row.get("arrays") or [] if isinstance(s, dict) and s["name"] == a["key"]), {}))
                 call.arguments[a["key"]] = [mark] if any(s["name"] == a["key"] and s.get("list") for s in f["arrays"]) else mark
                 call.taken.append(a["key"])
         call.down = 0 if home else None
         lend_arrays(call, f, row, [a for a in step.arrays if not a.get("ref")], home, home)
         function_answer(self.lib, call, f)
-        if home and call.down == len(call.tensors) and not call.taken and "device_answers" not in row:
+        if (home or call.taken) and not call.lies() and "device_answers" not in row:
             # (nothing is lent where it lies, and no answer is declared to stay on the device: it is in host memory)
             call.up, call.leaves = call.reader is not None, []
         return call
 
-    def answered(self, taker, a, spec):
-        """The mark of array `a` of the step `taker` (`spec`: its row of the schema), which an earlier function of the recipe answered: that
-        function is a node of the chain, made once, and its answer is read where it lies, in the width it has (a float64, a whole number, a
-        half)."""
+    def answered(self, call, f, taker, a, spec):
+        """The mark of array `a` of `call`, of function `f` (the step `taker`; `spec`: the array's row of the schema), which an earlier function
+        of the recipe answered: that function is a node of the chain, made once, and its answer is read where it lies, in the width it has (a
+        float64, a whole number, a half). One that the docs give to the host comes home from the device. A record that was made in host
+        memory, of numbers alone, is read there; the test gives it a second time as a tensor (`Call.hosted`)."""
         key, steps = a["key"], self.recipe.steps
         at = next((k for k in reversed(range(steps.index(taker))) if (steps[k].answer or "").lstrip("$") == a["ref"].lstrip("$")), None)
         if at is None or steps[at].kind != "function" or set(a) - PLAIN != {"field"}:
             raise Untested("form", "%s is what another call answered, no function" % key)
         step = steps[at]
-        f = self.lib.functions.get(step.name)
-        outputs = f["outputs"] if f else []
+        made_by = self.lib.functions.get(step.name)
+        outputs = made_by["outputs"] if made_by else []
         k = next((k for k, o in enumerate(outputs) if o["name"] == a["field"]), None)
         # (a node's answers are numbered as the function's outputs are where each of those before it is an array of numbers, always there)
         if k is None or any(capability_facts.answer_sort(o) not in ("real", "integer") or o.get("when") or o.get("conditional") or o.get(
-                "optional") or o.get("list") for o in outputs[:k + 1]) or outputs[:k + 1] != gen_catalog.answers(f)[:k + 1]:
+                "optional") or o.get("list") for o in outputs[:k + 1]) or outputs[:k + 1] != gen_catalog.answers(made_by)[:k + 1]:
             raise Untested("form", "%s is the output %s of %s, in a form not read here" % (key, a["field"], step.name))
         dtype, reads = outputs[k].get("dtype"), spec.get("device_read") or []
-        if dtype not in reads:
+        stated = not reads and read_on_host(key, spec.get("doc"), f.get("doc"))
+        if dtype not in reads and not stated:
             raise Untested("crosses", "%s, which %s answers as %s, is read in host memory (device_read: %s)" % (
                 key, step.name, dtype, ", ".join(reads) or "none"))
         if step.name in self.lib.brings:
             raise Untested("form", "%s is what %s answered, whose own call brings numbers home" % (key, step.name))
         if at not in self.makers:
-            maker = self.function(step)
-            if maker.up or not (maker.tensors or maker.taken or "device_answers" in (self.lib.schema.get(step.name) or {})):
+            self.makers[at] = self.add(self.function(step))
+        node, copies = self.makers[at], spec.get("head_home") or 0
+        maker = self.nodes[node]
+        if maker.up or not (maker.lies() or "device_answers" in (self.lib.schema.get(step.name) or {})):
+            if copies and not k and "F32" in reads:
+                call.hosted[node] = call.hosted.get(node, 0) + copies
+            elif not stated:
                 raise Untested("crosses", "%s, which %s answers, is formed in host memory" % (key, step.name))
-            self.makers[at] = self.add(maker)
-        return {NODE: (self.makers[at], k) if k else self.makers[at]}
+        elif stated:
+            call.heads += 1
+        else:
+            call.fields, call.heads = call.fields + 1, call.heads + copies
+        return {NODE: (node, k) if k else node}
 
     def method(self, step, m):
         state = self.state(step.on)
