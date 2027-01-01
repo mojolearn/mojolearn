@@ -177,7 +177,7 @@ def small_step_kernel[TRIAL: Bool](t: PF, d: PF, a: PF, home: PF, rows: PF, c: P
     var p = own.words_from(SS_STEP * n)
     var g = own.words_from(SS_GRADIENT * n)
     var scale = VF(d)
-    var walk = RegionWalk()  # (thread 0's, as the numbers below; the others are told `go` and `root`)
+    var walk = RegionWalk()  # (thread 0's, as the numbers below; the others are told `root`)
     var delta = Float32(0)
     var live = False
     var gn = Float32(0)
@@ -186,8 +186,7 @@ def small_step_kernel[TRIAL: Bool](t: PF, d: PF, a: PF, home: PF, rows: PF, c: P
     var bent = Float32(0)
     var solved = False
     var inside = False
-    var go = Float32(0)
-    var root = Float32(0)
+    var root = Float32(-1)  # the damping's root; below 0: no trial follows (one word told a trial, its two barriers)
     if tid == 0:
         live = head[DH_STATUS] < Float32(0)
         delta = head[DH_DELTA]
@@ -206,11 +205,9 @@ def small_step_kernel[TRIAL: Bool](t: PF, d: PF, a: PF, home: PF, rows: PF, c: P
             walk = RegionWalk(start, gn, delta, alpha)
             walk.aim()
             root = opt_sqrt(walk.alpha)
-            go = Float32(1)
-    go = _told(tid, go)
     root = _told(tid, root)
     var trials = 0
-    while go != Float32(0):  # over the trials of alpha
+    while not (root < Float32(0)):  # over the trials of alpha
         var stack = VF(rows)
         var e = tid
         while e < 2 * n * wide:
@@ -225,11 +222,10 @@ def small_step_kernel[TRIAL: Bool](t: PF, d: PF, a: PF, home: PF, rows: PF, c: P
         if tid == 0:
             solved = region_damped(own, n, p, norm, slope, bent)
             if walk.judge(solved, norm, slope) or trials == REGION_TRIALS:
-                go = Float32(0)
+                root = Float32(-1)
             else:
                 walk.aim()
                 root = opt_sqrt(walk.alpha)
-        go = _told(tid, go)
         root = _told(tid, root)
     if live:
         if not inside:
