@@ -81,7 +81,7 @@ words as its MEMBER STATE WORD (split32) and its C handle (split32) after a give
             6 discard() (Transformer)
   states    0 set_input_states(theta, h, k, v) (Mamba3State)   1 keys()   2 values() (TransformerState)
 Option words: forward [0] state given, [1] [2] its member word, [3] [4] its C handle, [5] lengths given, [6] their
-count, [7 ..] the lengths; step / decode_session [0 .. 4] the state as forward's; load_state_dict [0] strict;
+count, [7 ..] the lengths; step / decode_session [0 .. 4] the state as forward's;
 allocate_state [0] batch_size, [1] max_tokens; to [0] device (-1 None, 0 'gpu', 1 'cpu').
 
 EXPORT BLOCKS (FAMILY + k; MEMBER_BLOCK_SCALARS float64):
@@ -244,7 +244,6 @@ comptime NNB_BLOCK_STATE_HANDLE = 0
 # ---- option words
 comptime NNB_O_STATE = 0          # given, member word (split32), C handle (split32)
 comptime NNB_O_LENGTHS = 5        # given, count, lengths
-comptime NNB_O_STRICT = 0
 comptime NNB_O_BATCH = 0
 comptime NNB_O_MAX_TOKENS = 1
 comptime NNB_O_DEVICE = 0
@@ -1006,11 +1005,8 @@ def _plane(blk: _SlotPtr, j: Int) -> Bool:
 
 def _load_weights(blk: _SlotPtr, call: _CallPtr) raises:
     """load_state_dict(state_dict, strict=True), and the construction's weights (the C construction runs it right
-    after NEW): the call's named array block in state_dict order."""
-    var o = _options(call)
-    if o.word(NNB_O_STRICT, 1.0) == 0.0:
-        raise Error("ValueError: neural block: load_state_dict needs strict=True: the block is rebuilt from one "
-                    + "complete set of weights (call state_dict(), update it, and load the whole dictionary)")
+    after NEW): the call's named array block in state_dict order. strict=False is refused by the schema
+    (core/schema/nn_blocks.json)."""
     var count = len(nn_block_weight_names(blk[].kind))
     var given = List[MemberMatrix](capacity=count)
     for i in range(count):  # small-loop(the block's named arrays, once per load)
