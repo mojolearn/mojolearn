@@ -14,7 +14,9 @@ of its group, and the stages and kernels of a group's rows compile that file and
    49 ..  76  LAW_ALPHA .. LAW_JF_SKEW_T, 28 maps                         core/law_maps_first.mojo
    77 .. 104  LAW_KAPPA3 .. LAW_WRAPCAUCHY, 28 maps                       core/law_maps_more.mojo
   105 .. 129  the further laws on whole numbers, LAW_IRWINHALL .. LAW_LEVY_STABLE, poisson_binom and the two noncentral
-              hypergeometric laws                                         core/law_last.mojo
+              hypergeometric laws; from 130 on the continuous laws added later core/law_last.mojo
+ADDING A LAW (lane w1434): its row LAW_LATER + k, LAW_COUNT one more, its name at the end of LATER_LAW_NAMES (core/law_later.mojo), its
+body in the last group's table, its moments in core/law_moments_last.mojo. No other number here moves.
 The numbers core/contin_d64.mojo and core/discrete_d64.mojo give their own rows are written here a second time, so that this file
 imports neither; core/law_further.mojo, core/law_six.mojo and core/law_last.mojo hold them equal at compile time."""
 
@@ -97,7 +99,11 @@ comptime LAW_GAUSSHYPER = LAW_INTEGRAL_FIRST + 7     # a, b, c, z
 comptime LAW_DPARETO_LOGNORM = LAW_INTEGRAL_FIRST + 8        # u, s, a, b
 comptime LAW_STUDENTIZED_RANGE = LAW_INTEGRAL_FIRST + 9      # k, df
 comptime LAW_LEVY_STABLE = LAW_INTEGRAL_FIRST + 10   # alpha, beta; its third word: 0 Nolan's S1 parameterization, 1 S0
-comptime LAW_COUNT = LAW_INTEGRAL_FIRST + 11
+#: (lane w1434) THE LAWS ADDED LATER take the rows from here on, and the codes from ST_LATER on: this number and every one above
+#: it is fixed, so an added law moves no other law's row or code
+comptime LAW_LATER = LAW_INTEGRAL_FIRST + 11
+#: one past the last row: the one number of the rows that an added law raises. Only what holds every later law reads it
+comptime LAW_COUNT = LAW_LATER
 
 #: core/discrete_d64.mojo's DISC_FIRST and DISC_COUNT: its rows below the first are the seven that stand among the first codes
 comptime COUNT_FIRST = 7
@@ -130,11 +136,18 @@ comptime ST_DISC_MORE = ST_MORE + LAW_INTEGRAL_FIRST
 comptime ST_LAWS_LAST = ST_DISC_MORE + COUNT_ROWS - COUNT_FIRST
 comptime ST_LEVY_STABLE = ST_LAWS_LAST + LAW_LEVY_STABLE - LAW_INTEGRAL_FIRST
 comptime ST_STUDENTIZED_RANGE = ST_LAWS_LAST + LAW_STUDENTIZED_RANGE - LAW_INTEGRAL_FIRST
-comptime ST_DISC_LAST = ST_LAWS_LAST + LAW_COUNT - LAW_INTEGRAL_FIRST
+comptime ST_DISC_LAST = ST_LAWS_LAST + LAW_LATER - LAW_INTEGRAL_FIRST
 comptime ST_POISSON_BINOM = ST_DISC_LAST
 comptime ST_NCH_FISHER = ST_DISC_LAST + 1
 comptime ST_NCH_WALLENIUS = ST_DISC_LAST + 2
-comptime ST_DIST_COUNT = ST_DISC_LAST + 3
+#: (lane w1434) the codes of the continuous laws added later, ST_LATER + the row less LAW_LATER: laws of core/law_last.mojo's table
+comptime ST_LATER = ST_DISC_LAST + 3
+#: one past the last code. IT MOVES WITH EVERY ADDED LAW, so only what holds the last group's laws reads it (the table's END, and
+#: a loop over every law). A file that asks whether a number can be a law's code compares with ST_DIST_ROOM, and the table or
+#: the stage that holds the laws refuses a code it has none for
+comptime ST_DIST_COUNT = ST_LATER + LAW_COUNT - LAW_LATER
+#: the codes' room, a number no added law moves: every table of codes, operations and stages is laid out for so many
+comptime ST_DIST_ROOM = 160
 #: the first codes of the two halves of the maps
 comptime ST_MAPS = ST_MORE + LAW_FURTHER_COUNT
 comptime ST_MAPS_MORE = ST_MORE + LAW_KAPPA3

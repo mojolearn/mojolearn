@@ -10,12 +10,12 @@ from core.law_codes import (
     LAW_DGAMMA, LAW_DPARETO_LOGNORM, LAW_DWEIBULL, LAW_ERLANG, LAW_EXPONNORM, LAW_FATIGUELIFE, LAW_FOLDNORM, LAW_FURTHER_COUNT,
     LAW_GAUSSHYPER, LAW_GENEXPON, LAW_GENGAMMA, LAW_GENHALFLOGISTIC, LAW_GENHYPERBOLIC, LAW_GENINVGAUSS, LAW_GENLOGISTIC,
     LAW_GENNORM, LAW_GIBRAT, LAW_HALFGENNORM, LAW_HALFLOGISTIC, LAW_HYPSECANT, LAW_INTEGRAL_FIRST, LAW_INVWEIBULL, LAW_IRWINHALL,
-    LAW_JF_SKEW_T, LAW_KAPPA3, LAW_KAPPA4, LAW_KSONE, LAW_KSTWO, LAW_KSTWOBIGN, LAW_LANDAU, LAW_LAPLACE_ASYMMETRIC, LAW_LEVY,
-    LAW_LEVY_L, LAW_LEVY_STABLE, LAW_LOGUNIFORM, LAW_LOMAX, LAW_MIELKE, LAW_MOYAL, LAW_NAKAGAMI, LAW_NCF, LAW_NCT, LAW_NCX2,
+    LAW_JF_SKEW_T, LAW_KAPPA3, LAW_KAPPA4, LAW_KSONE, LAW_KSTWO, LAW_KSTWOBIGN, LAW_LANDAU, LAW_LAPLACE_ASYMMETRIC, LAW_LATER,
+    LAW_LEVY, LAW_LEVY_L, LAW_LEVY_STABLE, LAW_LOGUNIFORM, LAW_LOMAX, LAW_MIELKE, LAW_MOYAL, LAW_NAKAGAMI, LAW_NCF, LAW_NCT, LAW_NCX2,
     LAW_NORMINVGAUSS, LAW_PEARSON3, LAW_POWERLOGNORM, LAW_POWERNORM, LAW_RDIST, LAW_RECIPINVGAUSS, LAW_REL_BREITWIGNER, LAW_RICE,
     LAW_SEMICIRCULAR, LAW_SKEWCAUCHY, LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID, LAW_TRUNCEXPON, LAW_TRUNCNORM, LAW_TRUNCPARETO,
     LAW_TRUNCWEIBULL_MIN, LAW_TUKEYLAMBDA, LAW_VONMISES, LAW_VONMISES_LINE, LAW_WALD, LAW_WRAPCAUCHY, ST_CONTINUOUS, ST_DISC_LAST,
-    ST_DISC_MORE, ST_LAWS_LAST, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS,
+    ST_DISC_MORE, ST_LATER, ST_LAWS_LAST, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS,
 )
 
 # ================================================================ a distribution's code
@@ -25,7 +25,7 @@ from core.law_codes import (
 def dist_discrete(dist: Int) -> Bool:
     """Distribution code `dist` is a discrete one (compile time, or once per call)."""
     return ((dist >= ST_CONTINUOUS and dist < ST_MORE) or (dist >= ST_DISC_MORE and dist < ST_LAWS_LAST)
-            or dist >= ST_DISC_LAST)
+            or (dist >= ST_DISC_LAST and dist < ST_LATER))
 
 
 def disc_row(dist: Int) -> Int:
@@ -35,11 +35,15 @@ def disc_row(dist: Int) -> Int:
 
 def law_row(dist: Int) -> Int:
     """(compile time, or once per call) The row number of a further continuous distribution's code."""
+    if dist >= ST_LATER:
+        return dist - ST_LATER + LAW_LATER
     return dist - ST_MORE if dist < ST_DISC_MORE else dist - ST_LAWS_LAST + LAW_INTEGRAL_FIRST
 
 
 def law_code(row: Int) -> Int:
     """(compile time, or once per call) The distribution code of a row number: `law_row` turned round."""
+    if row >= LAW_LATER:
+        return row - LAW_LATER + ST_LATER
     return row + ST_MORE if row < LAW_INTEGRAL_FIRST else row - LAW_INTEGRAL_FIRST + ST_LAWS_LAST
 
 

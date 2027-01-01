@@ -15,6 +15,7 @@ words below it (`_host_span`). The validity test is the families' range tests.
 SPLIT BUILD: tools/ops/capi_units.json stages capi/split/front/x_prep/host/seam_stages.mojo over this file: the same names over
 a table of the stages' addresses, kept once for the process and filled a range at a time by the stack units that compile the
 stages (core/host_stage_ranges.mojo). This file instantiates every stage, which no one unit of a split library may."""
+from core.law_all import AllLaws
 from core.law_codes import ST_DISC_LAST
 from core.law_kinds import dist_discrete
 from x_prep.common import FP, IP
@@ -25,7 +26,7 @@ from x_prep.markers import SC_BASE, SC_N, is_sc_op
 from x_prep.py2mojo import P2M_BASE, P2M_N, is_p2m_op
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op
 from x_prep.stage_split import (
-    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_LOGS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_LOGS, STAGE_ROWS, STAGE_SUMMARIES,
     STAGE_SUMMARY_COUNT, STAGE_WORDS, STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT, check_stage_kinds, stage_first_kind,
     stage_kinds_in, stage_middle,
 )
@@ -73,14 +74,14 @@ def _host_kind[K: Int](total: Int, f: FP, q: IP) raises:
 def _host_distribution[ROWS: Int](op: Int, total: Int, f: FP, q: IP) raises:
     """A kind of many words (x_prep/stage_split.mojo): the stage of op's distribution (x_prep/device.mojo
     `_launch_distribution`'s twin)."""
-    comptime for d in range(STAGE_ROW_COUNT):
+    comptime for d in range(AllLaws.END):
         comptime if not dist_discrete(d):
             if op == ROWS + d:
                 host_stage[ROWS + d](total, Int(f), Int(q))
                 return
     # (lane w815) the laws on whole numbers that stats.fit stages (lane w810), after every continuous law's compare
     comptime if ROWS == STAGE_ROWS:
-        comptime for d in range(STAGE_ROW_COUNT):
+        comptime for d in range(AllLaws.END):
             comptime if dist_discrete(d) and d < ST_DISC_LAST:
                 if op == ROWS + d:
                     host_stage[ROWS + d](total, Int(f), Int(q))

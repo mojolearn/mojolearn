@@ -559,14 +559,65 @@ def test_a_tail_unit_holds_its_ranges_laws_and_a_list_of_steps_holds_none():
 
     def groups(unit):
         held = {p.relative_to(src).as_posix() for p in cs.closure(src, roots[unit], skip=seams)[0]}
-        assert not {"core/law_all.mojo", "core/law_reads.mojo", "core/contin_laws.mojo", "core/contin_laws_moments.mojo",
+        assert not {"core/law_all.mojo", "core/law_reads.mojo", "core/contin_laws.mojo", "core/law_moments_all.mojo",
                     "core/dist_law_cells.mojo", "core/stats_dist_eval.mojo"} & held, unit
+        assert not LAW_MOMENTS & held, unit
         return LAW_GROUPS & held
     assert groups("tails") == {"core/law_six.mojo", "core/law_further.mojo"}
     assert groups("tailsmore") == {"core/law_maps_first.mojo", "core/law_maps_more.mojo"}
     assert groups("tailslast") == {"core/law_last.mojo"}
     assert groups("pce") == groups("sampling") == set()
-    assert mojo_words.words_table((src / "core/law_codes.mojo").read_text()) is not None
+    for words in ("core/law_codes.mojo", "core/law_later.mojo"):
+        assert mojo_words.words_table((src / words).read_text()) is not None, words
+
+
+#: the moments of the laws, a file a group (core/law_moments.mojo `LawMoments`; lane w1434)
+LAW_MOMENTS = {"core/law_moments_%s.mojo" % group for group in ("further", "maps", "last")}
+
+
+def test_a_summary_unit_holds_its_ranges_laws_and_moments_and_statfn_none():
+    """Lane w1434 (2027-01-01): each of the three units of the summaries reads the laws and the moments of its own range through the
+    tables its root names; the fits' search (x_prep/stats_fit_search.mojo) evaluates a law by a stage, so unit statfn, which
+    searches with it, compiles no law."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    m = cs.load_map()
+    roots = {u["unit"]: u["root"] for u in m["units"]}
+    seams = tuple(m["front"]["overlay"])
+
+    def held(unit):
+        return {p.relative_to(src).as_posix() for p in cs.closure(src, roots[unit], skip=seams)[0]}
+    every = {"core/law_all.mojo", "core/law_reads.mojo", "core/law_moments_all.mojo", "core/contin_laws.mojo"}
+    for unit, groups, moments in (("dists", {"six", "further"}, {"further"}), ("distsmore", {"maps_first", "maps_more"}, {"maps"}),
+                                  ("distslast", {"last"}, {"last"}), ("statfn", set(), set())):
+        files = held(unit)
+        assert not every & files, unit
+        assert LAW_GROUPS & files == {"core/law_%s.mojo" % g for g in groups}, unit
+        assert LAW_MOMENTS & files == {"core/law_moments_%s.mojo" % g for g in moments}, unit
+    assert "x_prep/stats_fit_search.mojo" in held("statfn") and "x_prep/stats_fit_entry.mojo" not in held("statfn")
+
+
+def test_an_added_law_moves_the_units_that_hold_the_later_laws_alone():
+    """Lane w1434 (2027-01-01): an added law raises LAW_COUNT, and with it ST_DIST_COUNT, and adds its name (core/law_codes.mojo
+    ADDING A LAW). The units that read one of them are those that hold the last group's laws; every other file asks
+    ST_DIST_ROOM, which no law moves. A key reads the codes by name (tools/ops/mojo_words.py), so these are the units it moves,
+    beside the front and the verify runner, whose tables name every function."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    m = cs.load_map()
+    seams = tuple(m["front"]["overlay"])
+    moving = re.compile(r"\b(?:LAW_COUNT|ST_DIST_COUNT|LATER_LAW_NAMES)\b")
+    readers = {"core/law_later.mojo", "core/law_last.mojo", "core/law_moments_last.mojo"}
+    for path in src.rglob("*.mojo"):
+        text = path.read_text()
+        if "core.law_codes import" in text and any(
+                moving.search(line.split("#")[0]) for block in re.findall(r"^from core\.law_codes import (\([^)]*\)|.*)", text, re.M)
+                for line in block.splitlines()):
+            readers.add(path.relative_to(src).as_posix())
+    assert "core/law_all.mojo" in readers and "core/law_ranges.mojo" not in readers
+    got = {u["unit"] for u in m["units"] if readers & {
+        p.relative_to(src).as_posix() for p in cs.closure(src, u["root"], skip=seams)[0]}}
+    assert got == {"tailslast", "distslast", "laws", "statfit", "stagetests", "stagelast", "launchlawslast", "launchcensoredlast"}
 
 
 def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():

@@ -509,7 +509,7 @@ def _logpdf_by[DIST: Int, Team: LineTeam](x: D64, s1: D64, s2: D64, s3: D64, sha
 @always_inline
 def integral_place[DIST: Int](w: D64, lower: D64, upper: D64) -> SIMD[DType.uint64, 2]:
     """x at the variable w, and the logarithm of dx / dw: the one variable in which the quantiles are solved and the moments'
-    rule (core/contin_laws_moments.mojo) steps, so a tail that falls as a power of x falls as e^(-c |w|)."""
+    rule (core/law_moments_maps.mojo) steps, so a tail that falls as a power of x falls as e^(-c |w|)."""
     comptime PLACE = _place_of(DIST)
     comptime if PLACE == _PLACE_SINH:
         var a = dabs(w)

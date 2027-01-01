@@ -174,6 +174,9 @@ TABLES: dict[str, dict] = {
     # checks the counts agree)
     "PARALLEL_SCHEDULE_OPERATIONS": {"names": r"PARALLEL_OP_\w+", "partial": True},
     "SAMBA_PRIMITIVE_OPERATIONS": {"names": r"SAMBA_PRIM_\w+", "partial": True},
+    # (lane w1434: the count is the room of the laws' codes, core/law_codes.mojo ST_DIST_ROOM, that an added law does not move:
+    # every listed code stands below it)
+    "SF_FN_OPERATION_COUNT": {"listed": True, "partial": True},
 }
 # Constants that restate another table's count (or codes) where a reader needs it: each group must
 # hold one value. (name, file or None for "every definition of the name")
@@ -537,6 +540,8 @@ def find_tables(root: str, scans: list[FileScan], literal_arms: dict[str, list])
                     files = spec.get("files")
                     pool = [scan] if files is None else [by_rel[f] for f in files if f in by_rel]
                     above = [c for s in pool for c in s.consts if rx_above.fullmatch(c.name) and c.value is not None]
+                if spec.get("listed") and m:  # (lane w1434: the codes of its `_OPERATIONS` text, under a rule of TABLES)
+                    codes = _string_codes(scan, m.group("stem")) or []
                 if spec.get("all_before"):
                     codes = [c for c in scan.consts if c.line < count.line and c.value is not None]
                 if "names" in spec:

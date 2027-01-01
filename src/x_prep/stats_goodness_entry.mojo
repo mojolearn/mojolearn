@@ -58,7 +58,7 @@ from x_prep.stats_goodness import (
 from core.contin_d64 import (
     CONT_EXPON, CONT_HALFCAUCHY, CONT_HALFNORM, CONT_LAPLACE, CONT_PARETO, CONT_POWERLAW, CONT_UNIFORM, CONT_VONMISES,
 )
-from core.law_codes import LAW_HALFLOGISTIC, ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_NORM
+from core.law_codes import LAW_HALFLOGISTIC, ST_DIST_ROOM, ST_LEVY_STABLE, ST_MORE, ST_NORM
 from core.law_kinds import dist_discrete, dist_fourth
 from core.prep_stage_words import SX_LOGS
 from core.special_tails_entry import cont_shape_count
@@ -117,7 +117,7 @@ comptime _ES_POINTS = 16
 comptime _MAX_DRAWS = 268435456
 #: and of a law whose samples are each fitted by a search (float64 values, the logarithms of two tails each)
 comptime _MAX_LAW_DRAWS = 67108864
-#: those searches: scipy.optimize.fmin's 200 evaluations a free parameter (x_prep/stats_fit_entry.mojo _SEARCH_LIMIT), and the
+#: those searches: scipy.optimize.fmin's 200 evaluations a free parameter (x_prep/stats_fit_search.mojo SEARCH_LIMIT), and the
 #: first step of a parameter that starts at 0 (the location: a twentieth of the scale, as any other's is of itself)
 comptime _LINE_LIMIT = 200
 comptime _LINE_RISE = Float64(0.05)
@@ -723,7 +723,7 @@ def _goodness(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         raise Error("ValueError: goodness_of_fit: `data` must be a one-dimensional array of at least one value")
     var law = q[unsafe_offset=_Q_CODE]
     var which = q[unsafe_offset=_Q_METHOD]
-    if law < 0 or law >= ST_DIST_COUNT or dist_discrete(law) or which < 0 or which >= SGS_N:
+    if law < 0 or law >= ST_DIST_ROOM or dist_discrete(law) or which < 0 or which >= SGS_N:
         raise Error("RuntimeError: stats goodness entry: distribution " + String(law) + ", statistic " + String(which))
     var shapes = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
     var count = cont_shape_count(law)

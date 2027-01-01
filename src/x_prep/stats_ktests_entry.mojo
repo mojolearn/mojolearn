@@ -69,7 +69,7 @@ from core.seam_split import seam_split_resample_of_handle
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import cont_shape_count
 from x_prep.stats_nulls_run import Law, simulated_fit_tail
-from core.law_codes import ST_DIST_COUNT
+from core.law_codes import ST_DIST_ROOM
 from core.law_kinds import dist_discrete
 from core.tails_d64 import _q as _quotient, D_TAIL_LESS, D_TAIL_GREATER
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _src_strides
@@ -477,7 +477,8 @@ def law_words(address: Int, count: Int, dist: Int, who: String, name: String) ra
     """A named continuous distribution's parameters (shape 1, shape 2, loc, scale, shape 3, shape 4) from the numbers the call lends as
     `name`: its shape parameters in SciPy's order, then loc (0) and scale (1). levy_stable's are its two, in the S1
     parameterization."""
-    if dist < 0 or dist >= ST_DIST_COUNT or dist_discrete(dist):
+    # (a code of the room that no law has finds no stage: lane w1434)
+    if dist < 0 or dist >= ST_DIST_ROOM or dist_discrete(dist):
         raise Error("RuntimeError: stats tests entry: distribution code " + String(dist))
     var shapes = cont_shape_count(dist)
     var given = fn_numbers(address, count)

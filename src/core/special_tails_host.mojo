@@ -30,7 +30,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.dist_method_loop import host_dist_family, TAILS_HOST_CHUNK, TAILS_WORK_PER_ELEMENT
-from core.law_ranges import law_range_begin, LAW_RANGE_FIRST
+from core.law_range_tables import check_range_tables
+from core.law_ranges import LAW_RANGE_FIRST
 from core.law_table import LawTable
 from core.special_tails_eval import tails_element
 from core.tails_ops import method_family, ST_SPECIAL_COUNT, ST_DIST_BASE, TF_COUNT, tails_op_known
@@ -61,15 +62,6 @@ def _host_special[OP: Int](aa: Int):
             tails_element[OP](plan, i, o0, o1, o2, dst)
 
     host_parallelize(one, chunks, n * TAILS_WORK_PER_ELEMENT)
-
-
-@always_inline
-def check_range_tables[RANGE: Int, A: LawTable, B: LawTable]():
-    """The tables A and B (core/law_table.mojo) hold the laws of a range (core/law_ranges.mojo), B after A, or are one table that
-    holds them all (no code at run time)."""
-    comptime assert (A.FIRST == law_range_begin(RANGE) and B.END == law_range_begin(RANGE + 1)
-                     and (B.FIRST == A.END or (B.FIRST == A.FIRST and B.END == A.END))), (
-        "core/special_tails_host.mojo: these tables are not the range's (core/law_ranges.mojo)")
 
 
 def _host_method_of[T: LawTable](dist: Int, method: Int, aa: Int) -> Bool:

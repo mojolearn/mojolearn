@@ -19,11 +19,12 @@ from core.special_tails_device import special_tails_device_v1
 comptime _COMPUTE_SLOT = 6
 
 
-def tails_row[RANGE: Int, A: LawTable, B: LawTable, Team: RangeTeam]() raises -> FunctionRoute:
-    """The row on this library's column: this column's compute entry of the range as its companion."""
+def tails_row[RANGE: Int, A: LawTable, B: LawTable, Team: RangeTeam, LATER: StaticString]() raises -> FunctionRoute:
+    """The row on this library's column: this column's compute entry of the range as its companion. LATER: the names of the laws
+    added later where the range holds them, else "" (core/law_later.mojo)."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
-    var route = FunctionRoute(EntryRef(special_tails_fn_entry_v1, entry_ref_word(m, v, SPECIAL_TAILS_OPERATION_COUNT)))
+    var route = FunctionRoute(EntryRef(special_tails_fn_entry_v1[LATER], entry_ref_word(m, v, SPECIAL_TAILS_OPERATION_COUNT)))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         route.companion(_COMPUTE_SLOT, special_tails_host_v1[RANGE, A, B])
     else:

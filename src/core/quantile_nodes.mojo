@@ -10,7 +10,7 @@ from core.d64_words import D64_ONE, dabs, dadd, ddiv, dexp, dfrom_int, dmul, dne
 comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 
-#: the tanh-sinh rule's nodes t = j / 16 (core/contin_laws_moments.mojo's module note states its error)
+#: the tanh-sinh rule's nodes t = j / 16 (core/law_moments_maps.mojo's module note states its error)
 comptime QUANTILE_LOW = 97
 comptime QUANTILE_HIGH = 52
 

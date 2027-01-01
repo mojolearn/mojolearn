@@ -14,7 +14,7 @@ DLS_*) one method makes over one room of words, written here once per call on th
   law_draws      a uniform a draw through the quantile (|x| and the maps after it are applied to the draw itself)
   LawMeans       means over a law: closed for a base law, shifted and scaled (core/stats_dist_eval.mojo's summaries) and for a
                  table; else the integral over the probabilities of each component, cut at the corners of its density and at
-                 1/2, by the rule of core/contin_laws_moments.mojo
+                 1/2, by the rule of core/law_moments_maps.mojo
   law_mode       the densest number: closed where the base's is known, else the densest of 129 quantiles, the grid between its
                  two neighbours again, 22 times
 
@@ -718,7 +718,7 @@ struct LawMeans(Movable):
         self.whole = r.constant(_rule_weight(), 1)
 
     def component_nodes(mut self, mut r: LawRun, k: Int) -> Nodes:
-        """Component k's nodes: between two corners and on each side of 1/2 the rule of core/contin_laws_moments.mojo."""
+        """Component k's nodes: between two corners and on each side of 1/2 the rule of core/law_moments_maps.mojo."""
         if self.nodes[k].count > 0:
             return self.nodes[k]
         self._sorted_corners(r)

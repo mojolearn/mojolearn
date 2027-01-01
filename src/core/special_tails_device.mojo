@@ -43,7 +43,8 @@ from core.special_tails_eval import tails_element
 from core.tails_ops import method_family, tails_op_known, ST_SPECIAL_COUNT, ST_DIST_BASE, TF_COUNT
 from core.tails_plan import TAILS_PLAN_WORDS, TP_N, TP_OUT_F32
 from core.tails_plan_up import plan_up
-from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS, check_range_tables
+from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
+from core.law_range_tables import check_range_tables
 from core.tails_request import _operand_bytes, request_words, TAILS_WHERE_OPERATION
 from core.words_up import TailsP, _bytes_up
 from core.ufunc_where import where_run

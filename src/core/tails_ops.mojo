@@ -6,7 +6,7 @@ file's module note says what the codes and the families are). A LEAF: numbers an
 file that reads a code (an entry's admission, a run's steps) is not rebuilt by an edit of a law: core/special_tails_eval.mojo
 compiles every one of them."""
 from core.law_codes import (
-    ST_CDF, ST_DIST_COUNT, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_METHOD_COUNT, ST_PDF, ST_PPF, ST_SF,
+    ST_CDF, ST_DIST_ROOM, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_METHOD_COUNT, ST_PDF, ST_PPF, ST_SF,
 )
 from core.law_kinds import dist_discrete
 
@@ -46,7 +46,8 @@ comptime TF_COUNT = 3
 comptime TF_METHODS = 4
 #: one past the last code. Not a dense operation table (the special functions are 0 .. ST_SPECIAL_COUNT - 1, the
 #: distributions ST_DIST_BASE + 8 d + m), so it is a limit, not an operation count (tools/ops/check_hand_numbers.py).
-comptime ST_CODE_LIMIT = ST_DIST_BASE + 8 * (ST_DIST_COUNT - 1) + ST_METHOD_COUNT
+#: Of the codes' room, not of the laws there are (lane w1434): the table that holds the laws refuses a code it has none for.
+comptime ST_CODE_LIMIT = ST_DIST_BASE + 8 * (ST_DIST_ROOM - 1) + ST_METHOD_COUNT
 
 
 def method_family(method: Int) -> Int:

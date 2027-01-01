@@ -187,8 +187,10 @@ def function_count() -> Int:
 def function_name(id: Int) raises -> String:
     """The public path of function `id` ("metrics.r2_score")."""
     if id < 0 or id >= FUNCTION_SCHEMA_COUNT:
-        raise Error("ValueError: mojolearn core C API: function " + String(id) + " is not in 0 .. "
-            + String(FUNCTION_SCHEMA_COUNT - 1))
+        # (lane w1434: these refusals hold no total, which moves with every added function: a caller asks for it by
+        # mojolearn_function_count, and the words of a refusal are kept in records)
+        raise Error("ValueError: mojolearn core C API: function " + String(id)
+            + " is not in 0 .. mojolearn_function_count() - 1")
     return function_schema_path(id)
 
 
@@ -200,8 +202,7 @@ def function_find(name: String) raises -> Int:
     var found = function_schema_find(name)
     if found >= 0:
         return found
-    raise Error("ValueError: mojolearn core: no function named '" + name + "' (mojolearn_function_name lists "
-        + String(FUNCTION_SCHEMA_COUNT) + ")")
+    raise Error("ValueError: mojolearn core: no function named '" + name + "' (mojolearn_function_name lists them)")
 
 
 def _plan_build(id: Int) raises -> FunctionPlan:
@@ -234,13 +235,12 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
     call once built. A plan whose build is refused (a layout the call cannot serve) is refused at every call, in
     the same words, and never kept half-built."""
     if id < 0 or id >= FUNCTION_SCHEMA_COUNT:
-        raise Error("ValueError: mojolearn core C API: function " + String(id) + " is not in 0 .. "
-            + String(FUNCTION_SCHEMA_COUNT - 1) + " (mojolearn_function_find gives the id of a name)")
+        raise Error("ValueError: mojolearn core C API: function " + String(id)
+            + " is not in 0 .. mojolearn_function_count() - 1 (mojolearn_function_find gives the id of a name)")
     var table = _PLANS.get_or_create_ptr()
     if table[].count != FUNCTION_SCHEMA_COUNT:
-        raise Error("RuntimeError: mojolearn core: this library describes " + String(FUNCTION_SCHEMA_COUNT)
-            + " functions and a library loaded before it in this process " + String(table[].count)
-            + "; load core libraries of one Mojolearn version together")
+        raise Error("RuntimeError: mojolearn core: this library and a library loaded before it in this process describe"
+            + " different numbers of functions; load core libraries of one Mojolearn version together")
     var word = rebind[_WordPtr](table[].plans.unsafe_ptr()).unsafe_offset(_PLANS_SECTION * max(FUNCTION_SCHEMA_COUNT, 1) + id)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:

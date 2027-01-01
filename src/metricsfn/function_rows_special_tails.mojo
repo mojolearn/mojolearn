@@ -31,5 +31,5 @@ def fn_special_tails_route_serves(table: String) -> Bool:
 def fn_special_tails_route(table: String) raises -> FunctionRoute:
     """The row of `table` on this library's column (once per function per process, at its plan)."""
     if table == SPECIAL_TAILS_ABI:
-        return tails_row[LAW_RANGE_FIRST, SixLaws, FurtherLaws, NoTeam]()
+        return tails_row[LAW_RANGE_FIRST, SixLaws, FurtherLaws, NoTeam, ""]()
     raise Error("RuntimeError: mojolearn core: no special tails row for table '" + table + "'")

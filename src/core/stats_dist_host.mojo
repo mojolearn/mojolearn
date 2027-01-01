@@ -14,16 +14,19 @@ PARALLEL. Fixed chunks of independent elements across the host's cores (`host_pa
 `dist_element[DIST, KIND]`, the kernel's step, so the bits never depend on the core count. A distribution's kernel family is
 one instantiated body, chosen here once per call; the kind is chosen once per task, outside its element loop. A quantile and
 a draw are the tail table's (core/special_tails_host.mojo `dist_method_host_v1`, through core/seam_tails.mojo). An entry holds
-the laws of one range (core/law_ranges.mojo), which the function's table names. No state.
+the laws of one range (core/law_ranges.mojo), which the function's table names, and reads them through the range's tables A and B
+(core/law_table.mojo) and M (core/law_moments.mojo), which its caller names (lane w1434): this file compiles no law. No state.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_error, native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.contin_d64 import CONT_COUNT
-from core.law_ranges import law_range_begin
+from core.law_moments import LawMoments
+from core.law_range_tables import check_range_tables
+from core.law_table import LawTable
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.seam_tails import seam_dist_method_host
-from core.law_codes import ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE
+from core.law_codes import ST_DIST_ROOM, ST_LAWS_LAST, ST_MORE
 from core.law_kinds import dist_discrete
 from core.tails_ops import ST_AFFINE, ST_RVS
 from core.tails_plan import TP_N
@@ -41,7 +44,7 @@ comptime DIST_EXPECT_CHUNK = 4
 comptime _WORK_PER_ELEMENT = 256
 
 
-def _host_run[DIST: Int, FAMILY: Int](aa: Int, kind: Int):
+def _host_run[T: LawTable, M: LawMoments, DIST: Int, FAMILY: Int](aa: Int, kind: Int):
     """Kind `kind` of family FAMILY of distribution DIST over the plan's n elements, chunked across the host's cores."""
     var plan = request_words(aa, 0)
     var o0 = request_words(aa, 1)
@@ -67,21 +70,35 @@ def _host_run[DIST: Int, FAMILY: Int](aa: Int, kind: Int):
             comptime if family_kind(DIST, FAMILY, k):
                 if kind == k:
                     for i in range(lo, hi):  # one chunk's elements, each independent
-                        dist_element[DIST, k](plan, i, o0, o1, o2, o3, o4, o5, o6, dst)
+                        dist_element[T, M, DIST, k](plan, i, o0, o1, o2, o3, o4, o5, o6, dst)
 
     host_parallelize(one, chunks, n * _WORK_PER_ELEMENT * (DIST_HOST_CHUNK // CHUNK))
 
 
 def dist_kind_known(dist: Int, kind: Int) -> Bool:
-    """The compute code's distribution has this kind (once per call)."""
-    if dist < 0 or dist >= ST_DIST_COUNT or kind < 0 or kind >= DK_COUNT:
+    """The compute code's distribution has this kind (once per call); the loops that hold the laws refuse a code in the room past the
+    last one (lane w1434)."""
+    if dist < 0 or dist >= ST_DIST_ROOM or kind < 0 or kind >= DK_COUNT:
         return False
     if kind == DK_QUANTILE or kind == DK_RVS:
         return not dist_discrete(dist)
     return family_kind(dist, kind_family(kind), kind)
 
 
-def _host_dispatch[RANGE: Int](operation: Int, aa: Int) raises:
+def _host_family[T: LawTable, M: LawMoments](dist: Int, kind: Int, aa: Int) -> Bool:
+    """Kind `kind` of distribution `dist`, a law of the table T (one compare a law of it, once per call); False: no such one here."""
+    var family = kind_family(kind)
+    comptime for d in range(T.FIRST, T.END):
+        if dist == d:
+            comptime for w in range(DF_COUNT):
+                comptime if w != DF_EXPECT or not dist_discrete(d):
+                    if family == w:
+                        _host_run[T, M, d, w](aa, kind)
+                        return True
+    return False
+
+
+def _host_dispatch[RANGE: Int, A: LawTable, B: LawTable, M: LawMoments](operation: Int, aa: Int) raises:
     """The instantiated body of `operation` (one compare per distribution of the range and family, once per call)."""
     var dist = operation // DK_STRIDE
     var kind = operation % DK_STRIDE
@@ -94,36 +111,44 @@ def _host_dispatch[RANGE: Int](operation: Int, aa: Int) raises:
                 native_descriptor_error) == 0:
             return
     elif known:
-        var family = kind_family(kind)
-        comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
-            if dist == d:
-                comptime for w in range(DF_COUNT):
-                    comptime if w != DF_EXPECT or not dist_discrete(d):
-                        if family == w:
-                            _host_run[d, w](aa, kind)
-                            return
+        check_range_tables[RANGE, A, B]()
+        if _host_family[A, M](dist, kind, aa):
+            return
+        comptime if B.FIRST >= A.END:
+            if _host_family[B, M](dist, kind, aa):
+                return
     raise Error("RuntimeError: mojolearn.stats distributions (host): unknown operation " + String(operation))
 
 
-def dist_summary_host_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+def _host_summary[T: LawTable, M: LawMoments](dist: Int, kind: Int, aa: Int) -> Bool:
+    """`_host_family` of a summary's kind alone."""
+    comptime for d in range(T.FIRST, T.END):
+        if dist == d:
+            _host_run[T, M, d, DF_SUMMARY](aa, kind)
+            return True
+    return False
+
+
+def dist_summary_host_v1[RANGE: Int, A: LawTable, B: LawTable, M: LawMoments](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """A summary (mean .. entropy) as a step of a distribution object runs it (core/seam_dists.mojo): operation DK_STRIDE d +
     kind, d a law of the range; addresses this table's nine; every other word is unread. 0, or 1 where the code names no law
     of the range (nothing is reported: the caller says it in its own words)."""
-    var dist = operation // DK_STRIDE
-    comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
-        if dist == d:
-            _host_run[d, DF_SUMMARY](aa, operation % DK_STRIDE)
+    check_range_tables[RANGE, A, B]()
+    if _host_summary[A, M](operation // DK_STRIDE, operation % DK_STRIDE, aa):
+        return 0
+    comptime if B.FIRST >= A.END:
+        if _host_summary[B, M](operation // DK_STRIDE, operation % DK_STRIDE, aa):
             return 0
     return 1
 
 
-def stats_dist_host_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+def stats_dist_host_v1[RANGE: Int, A: LawTable, B: LawTable, M: LawMoments](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if na != STATS_DIST_RUN_ADDRESSES or np != STATS_DIST_RUN_INTS or not aa or not result:
             raise Error("RuntimeError: mojolearn.stats distributions (host): the request layout differs")
-        _host_dispatch[RANGE](operation, aa)
+        _host_dispatch[RANGE, A, B, M](operation, aa)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[unsafe_offset=TP_N])
         return 0
     except problem:

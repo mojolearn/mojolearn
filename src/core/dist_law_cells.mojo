@@ -30,9 +30,8 @@ from core.d64_words import (
 )
 from core.contin_d64 import CONT_TRIANG
 from core.quantile_nodes import QUANTILE_LOW, quantile_node
-from core.contin_laws_moments import (
-    REST_APART, REST_ENDLESS, REST_LEAST, law_corner, law_has_corner, power_rest, quantile_place, rest_slope,
-)
+from core.law_moments import REST_APART, REST_ENDLESS, REST_LEAST, law_has_corner, power_rest, quantile_place, rest_slope
+from core.law_moments_maps import law_corner  # (the laws with a corner are maps: `law_has_corner`)
 from core.contin_moments import _ipow
 from core.dist_law_cell_words import (  # (lane w1434: the cells' numbers, for a file that runs none of them)
     BREAKS_FAR, BREAKS_INFINITE, BREAKS_NEGATIVE, BREAKS_OUTSIDE, BREAKS_POSITIVE, BREAKS_ROW_INFINITE, BREAKS_ROW_NAN,
@@ -588,7 +587,7 @@ def _sort(i: Int, a: LawArgs, w: TailsP):
 def _node(i: Int, a: LawArgs, w: TailsP):
     """A node of a mean over a component's probabilities: i0, i1 its tails at the corners, i2 B, i3 the lower tail, i4 the upper
     one, i5 the node's weight. Between two corners the lower tail up to 1/2 is one piece, the upper tail up to 1/2 another,
-    each by the tanh-sinh rule core/contin_laws_moments.mojo states."""
+    each by the tanh-sinh rule core/law_moments_maps.mojo states."""
     var run = i // a.i2
     var b = i - run * a.i2
     var piece = run // LAW_NODES
@@ -631,7 +630,7 @@ def _reduce(b: Int, a: LawArgs, w: TailsP):
     """Parameter b's mean: i0 the weights, i1 the values, i2 their number a parameter, i3 B, i4 the rule's whole weight, i5 and
     i6 the nodes' tails, i7 a row that is NaN outside the domain, i8 the answer. The outermost node of a tail holds
     1e-293^(1 - n / c) of a mean of x^n under a density of the power -1 - c. Where that is a part of the mean at all, n / c is read
-    from it and a node further in (`rest_slope`): below 1 what lies past the nodes is added (core/contin_laws_moments.mojo `power_rest`,
+    from it and a node further in (`rest_slope`): below 1 what lies past the nodes is added (core/law_moments.mojo `power_rest`,
     lane w834: a mean beside its end was called infinite), and at 1 the mean is infinite (of no value where both tails are)."""
     if disnan(w[unsafe_offset=a.i7 + b]):
         w[unsafe_offset=a.i8 + b] = D64_NAN
