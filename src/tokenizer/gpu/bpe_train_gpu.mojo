@@ -64,7 +64,7 @@ from tokenizer.fast.bpe_fast_impl import fast_vocab_from_merges
 from tokenizer.gpu.bpe_gpu import (
     I32P, I64P, U8P, BpeGpuClasses, bpe_gpu_ctx, gpu_unit_kernel, gpu_start_kernel,
     gpu_links_kernel, split_words, PART_FIRST, PART_LAST,
-    _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, _scan, _read_state,
+    _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, scan_queued, _read_state,
 )
 from tokenizer.gpu.pretokenize_gpu import gpu_cut_space_led_flag_kernel, gpu_cut_pack_kernel
 from tokenizer.train.bpe_rule import (
@@ -905,8 +905,9 @@ def _distinct(
         ctx.enqueue_function[gpu_slot_flag_kernel](
             _p32(hkeys), _p32(flags), Int64(ts), grid_dim=_blocks(ts), block_dim=BPE_TPB,
         )
-        _scan(ctx, _p32(flags), _p32(gpos), _p32(st), ts)
+        var sums = scan_queued(ctx, _p32(flags), _p32(gpos), _p32(st), ts)
         words = _read_state(ctx, st)
+        _ = sums^
         if words[SET_LEFT] == Int32(0):
             break
         turn += 1
@@ -920,8 +921,9 @@ def _distinct(
         off, lens, _p32(hkeys), _p32(hcnt), _p32(gpos), _p64(goff), _p32(glen), _p64(gcnt), Int64(ts),
         grid_dim=_blocks(ts), block_dim=BPE_TPB,
     )
-    _scan(ctx, _p32(glen), _p32(at), _p32(st), ng)
+    var length_sums = scan_queued(ctx, _p32(glen), _p32(at), _p32(st), ng)
     words = _read_state(ctx, st)
+    _ = length_sums^
     _ = hkeys^
     _ = hcnt^
     _ = flags^
@@ -1020,8 +1022,9 @@ def bpe_gpu_count_part(
     ctx.enqueue_function[gpu_cut_space_led_flag_kernel](
         _p8(tflag), Int64(n), _p32(on), grid_dim=_blocks(n + 1), block_dim=BPE_TPB,
     )
-    _scan(ctx, _p32(on), _p32(pfx), _p32(st), n + 1)
+    var sums = scan_queued(ctx, _p32(on), _p32(pfx), _p32(st), n + 1)
     var words = _read_state(ctx, st)
+    _ = sums^
     _ = mflag^
     _ = ustart^
     _ = ulen^

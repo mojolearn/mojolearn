@@ -60,7 +60,7 @@ from tokenizer.impl.unicode_class import builtin_unicode_classes
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_LEN, S_TOTAL, BpeMerges
 from tokenizer.gpu.bpe_gpu import (
     I32P, I64P, U8P, BpeGpuClasses, BpeGpuTable, bpe_gpu_ctx, bpe_gpu_encode_device,
-    gpu_cut_runpos_kernel, _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, _scan,
+    gpu_cut_runpos_kernel, _gtid, _blocks, _up8, _up64, _p8, _p32, _p64, scan_queued,
 )
 from tokenizer.gpu.bpe_train_gpu import (
     PART_BYTES, BpeGpuGroups, bpe_gpu_count_part, bpe_gpu_count_text, bpe_gpu_merge,
@@ -172,7 +172,7 @@ def corpus_cut_device(
     var st = ctx.enqueue_create_buffer[DType.int32](S_LEN)
     st.enqueue_fill(Int32(0))
     ctx.enqueue_function[gpu_corpus_nl_flag_kernel](text, Int64(m), _p32(flag), grid_dim=nblk, block_dim=BPE_TPB)
-    _scan(ctx, _p32(flag), _p32(pfx), _p32(st), m)
+    var line_sums = scan_queued(ctx, _p32(flag), _p32(pfx), _p32(st), m)
     ctx.enqueue_function[gpu_cut_runpos_kernel](_p32(flag), _p32(pfx), Int64(m), _p32(nlpos),
                                                 grid_dim=nblk, block_dim=BPE_TPB)
     ctx.enqueue_function[gpu_corpus_next_kernel](
@@ -180,13 +180,15 @@ def corpus_cut_device(
         grid_dim=nblk1, block_dim=BPE_TPB,
     )
     cut_chain_marks(ctx, _p32(nxt), on, m + 1)
-    _scan(ctx, _p32(on), _p32(pfx_on), _p32(st), m + 1)
+    var sums = scan_queued(ctx, _p32(on), _p32(pfx_on), _p32(st), m + 1)
     ctx.enqueue_function[gpu_cut_pack_kernel](_p32(on), _p32(pfx_on), Int64(m + 1), _p64(offs),
                                               grid_dim=nblk1, block_dim=BPE_TPB)
     # The one sizing word: the offset count (it sizes every launch after the cut).
     var h_st = List[Int32](length=S_LEN, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(h_st.unsafe_ptr())), src_buf=st)
     ctx.synchronize()
+    _ = line_sums^
+    _ = sums^
     var count = Int(h_st[S_TOTAL])
     if count < 2 or count > m + 1:
         raise Error("RuntimeError: lm_corpus.prepare (gpu): the document cutter returned " + String(count)
@@ -371,7 +373,7 @@ def corpus_gpu_encode(
     ctx.enqueue_copy(dst_buf=d_ist, src_ptr=I32P(unsafe_from_address=Int(ist_init.unsafe_ptr())))
     ctx.enqueue_function[gpu_corpus_count32_kernel](_p64(d_counts), _p32(d_c32), Int64(ndocs),
                                                     grid_dim=_blocks(ndocs), block_dim=BPE_TPB)
-    _scan(ctx, _p32(d_c32), _p32(d_cpfx), _p32(d_st2), ndocs)
+    var sums = scan_queued(ctx, _p32(d_c32), _p32(d_cpfx), _p32(d_st2), ndocs)
     ctx.enqueue_function[gpu_corpus_bounds_kernel](  # small-launch(one thread per split point, at most ten)
         _p64(d_points), Int64(npoints), _p64(d_offs), Int64(ndocs), _p32(d_cpfx), _p64(d_bounds),
         grid_dim=1, block_dim=BPE_TPB,
@@ -386,6 +388,7 @@ def corpus_gpu_encode(
     if npoints > 0:
         ctx.enqueue_copy(dst_ptr=bounds, src_buf=d_bounds.create_sub_buffer[DType.int64](0, npoints))
     ctx.synchronize()
+    _ = sums^
     if h_st[S_FAIL] != Int32(0):
         raise Error("bpe_encode_corpus: internal document encode failed")
     var total = Int(h_st[S_TOTAL])

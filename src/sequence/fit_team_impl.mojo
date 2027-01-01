@@ -215,7 +215,7 @@ def prophet_fit_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], f
         G = _group(B, SH + R, 0)
         RT = R
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
-    var Y = ex.alloc(B * N)
+    var Y = ex.alloc_unfilled(B * N)
     ex.take(Y, fptr(addrs[0], "y"), B * N)  # (lane w1180: by address, or by a slot's word)
     var T = ex.alloc(N)
     ex.take(T, fptr(addrs[1], "t"), N)

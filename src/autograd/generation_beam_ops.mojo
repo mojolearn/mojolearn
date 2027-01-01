@@ -281,10 +281,13 @@ def lm_beam_run(mut ex: DeviceExec, logits: FP, n_logits: Int, words: FP, ints: 
 
 
 def lm_beam_buffers(mut ex: DeviceExec, ints: List[Int]) raises -> LmBeamBuffers:
-    """A step's scratch from the executor's own buffers, for a step outside a session; `lm_beam_buffers_free` after it."""
+    """A step's scratch from the executor's own buffers, for a step outside a session; `lm_beam_buffers_free` after it.
+    Unfilled, as a session's are from its second step on: the step writes each before it reads it."""
     var n = LmBeamScratch(ints)
-    return LmBeamBuffers(ex.alloc(n.work), ex.alloc(n.sums), ex.alloc(n.logprobs), ex.alloc(n.sort), ex.alloc(n.sort),
-                         ex.alloc(n.merge), ex.alloc(n.gathered), ex.alloc(n.ruled), ex.alloc(n.cut), ex.alloc(n.second))
+    return LmBeamBuffers(
+        ex.alloc_unfilled(n.work), ex.alloc_unfilled(n.sums), ex.alloc_unfilled(n.logprobs), ex.alloc_unfilled(n.sort),
+        ex.alloc_unfilled(n.sort), ex.alloc_unfilled(n.merge), ex.alloc_unfilled(n.gathered), ex.alloc_unfilled(n.ruled),
+        ex.alloc_unfilled(n.cut), ex.alloc_unfilled(n.second))
 
 
 def lm_beam_buffers_free(mut ex: DeviceExec, s: LmBeamBuffers) raises:
@@ -323,7 +326,7 @@ def lm_beam_step_run(logits: FP, n_logits: Int, words: FP, n_words: Int, ints: L
     for i in range(len(arrays)):  # driver-loop: over the model's state arrays, one gather each
         var n = floats[i]
         sources.append(ex.bind(FP(unsafe_from_address=arrays[i]), n))
-        moved.append(ex.alloc(n))
+        moved.append(ex.alloc_unfilled(n))  # (the gather writes every word)
         ctx.enqueue_function[_beam_gather_kernel](
             sources[i], held, origin, Int32(rows), Int32(n // rows), moved[i], Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(_TPB, 1, 1))

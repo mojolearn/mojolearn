@@ -11,12 +11,13 @@ from core.device_scan import DeviceScanScratch
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from training.byte_lm import (
     byte_validate_state, byte_validate_optimizer, byte_validate_tokens, byte_require_tokens_device,
-    _byte_validate_allocations, _require_device_finite,
+    _byte_validate_allocations, _require_device_finite, byte_refuse_state_faults,
     _require_finite, byte_glue_update_launch, _BYTE_VALIDATE_CTX,
 )
 from core.driver_device_ctx import driver_process_ctx
 from training.byte_lm_afn import afn_upload_ids
 from training.byte_lm_config import ByteConfig
+from core.group_scan import DeviceGroupScan
 from training.byte_lm_layer_pool import ByteLayerPool
 from training.byte_lm_pooled_head import BytePooledHead
 from training.byte_lm_parallel import _ordered_add_kernel
@@ -61,6 +62,7 @@ struct ByteModelChunk(Movable):
     var scratch: DeviceBuffer[DType.float32]
     var scratch2: DeviceBuffer[DType.float32]
     var scan: DeviceScanScratch
+    var group: DeviceGroupScan
 
     def __init__(out self, ctx: DeviceContext, owner: Int, first: Int, n: Int,
                  p: List[Float32], m: List[Float32], v: List[Float32]) raises:
@@ -76,40 +78,42 @@ struct ByteModelChunk(Movable):
         self.scratch = _zeros(ctx,1)
         self.scratch2 = _zeros(ctx,1)
         self.scan = DeviceScanScratch(ctx)
+        self.group = DeviceGroupScan(ctx)
         ctx.synchronize()
 
     def validate(mut self, ctx: DeviceContext) raises:
+        """The chunk's state refused when a value is not finite or a second moment is negative: one wait, which also ends
+        whatever was queued on `ctx` before it."""
         var n = len(self.p)
-        _require_device_finite(ctx,self.scan,self.p,n,"parameters")
-        _require_device_finite(ctx,self.scan,self.m,n,"first moments")
-        _require_device_finite(ctx,self.scan,self.v,n,"second moments")
-        if self.scan.first_negative(ctx,self.v,n) >= 0:
-            raise Error("byte model pool: negative second moment")
+        byte_refuse_state_faults(self.group.state(ctx,self.p,n,self.m,self.v,n),"byte model pool: negative second moment")
 
     def fold(mut self, ctx: DeviceContext, mut source: DeviceBuffer[DType.float32], index: Int) raises:
+        """Logical gradient `index` into the ordered sum: one launch, one scan, one wait. The first is the sum itself. A
+        finite sum has finite terms, so a later gradient is scanned by itself only to name it in a refusal."""
         var n = len(self.g)
-        _require_device_finite(ctx,self.scan,source,n,"gradients")
         if index == 0:
             _copy_into(ctx,self.g,source,0,0,n)
-        else:
-            ctx.enqueue_function[_ordered_add_kernel](self.g,source,Int32(n),grid_dim=(n+255)//256,block_dim=256)
-        ctx.synchronize()
-        _require_device_finite(ctx,self.scan,self.g,n,"summed gradients")
+            _require_device_finite(ctx,self.scan,source,n,"gradients")
+            return
+        ctx.enqueue_function[_ordered_add_kernel](self.g,source,Int32(n),grid_dim=(n+255)//256,block_dim=256)
+        var bad = self.scan.first_nonfinite(ctx,self.g,n)
+        if bad >= 0:
+            _require_device_finite(ctx,self.scan,source,n,"gradients")
+            raise Error("byte LM: nonfinite summed gradients at " + String(bad))
 
     def snapshot(mut self, ctx: DeviceContext) raises:
-        self.validate(ctx)
+        """The state copied to its shadow, queued: the update reads and writes the state on the same in-order context. The
+        state was validated where it was last written (the open, the last update, a restore)."""
         var n = len(self.p)
         _copy_into(ctx,self.shadow_p,self.p,0,0,n)
         _copy_into(ctx,self.shadow_m,self.m,0,0,n)
         _copy_into(ctx,self.shadow_v,self.v,0,0,n)
-        ctx.synchronize()
 
     def restore(mut self, ctx: DeviceContext) raises:
         var n = len(self.p)
         _copy_into(ctx,self.p,self.shadow_p,0,0,n)
         _copy_into(ctx,self.m,self.shadow_m,0,0,n)
         _copy_into(ctx,self.v,self.shadow_v,0,0,n)
-        ctx.synchronize()
         self.validate(ctx)
 
 
@@ -228,7 +232,7 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
             ref layer = self.layers.layers[i]
             ref source = self.chunks[i+1].p
             ref c = self.layers.contexts[layer.owner]
-            var o = layer.offsets.copy()
+            ref o = layer.offsets
             _copy_into(c,layer.weights.norm1_w,source,0,o[0],o[1]-o[0])
             _copy_into(c,layer.weights.w_q,source,0,o[1],o[2]-o[1])
             _copy_into(c,layer.weights.w_k,source,0,o[2],o[3]-o[2])
@@ -238,7 +242,7 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
             _copy_into(c,layer.weights.w_gate,source,0,o[6],o[7]-o[6])
             _copy_into(c,layer.weights.w_up,source,0,o[7],o[8]-o[7])
             _copy_into(c,layer.weights.w_down,source,0,o[8],o[9]-o[8])
-            c.synchronize()
+            # (no wait: the layer's forward runs on `c`, in order after its copies)
 
     def gradient(mut self, ids: List[Int32], logical: Int) raises -> Float32:
         var config = self.config.copy()
@@ -252,29 +256,27 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
         # target buffers (no host split/staging loop), then the token-range
         # refusal on the device, whose wait also completes the uploads.
         afn_upload_ids(ctx,h.ids,h.targets,ids,config.batch,config.length)
-        byte_require_tokens_device(ctx,h.ids,h.targets,config)
+        byte_require_tokens_device(ctx,h.group,h.ids,h.targets,config)
         var emb = EmbConfig.llama(config.vocab_size,config.d_model)
         var ce = CeConfig.causal_lm(config.vocab_size)
+        # Every buffer below is the head's own and every launch goes to its one
+        # in-order context: the waits are the loss's (the host reads it), the
+        # layers' (`_hand_over` drains this context around each crossing) and
+        # the folds' scans.
         identical_embedding_forward_into(ctx,h.x,h.emb_w,h.ids,M,emb)
-        ctx.synchronize()
         self.layers.forward_into(ctx,h.x,h.final_hidden)
         identical_gemm_into[ROLE=ROLE_HEAD](ctx,h.logits,h.final_hidden,h.lm_w,h.head_ws,M,config.vocab_size,config.d_model,OP_NT)
-        ctx.synchronize()
         identical_ce_forward_into(ctx,h.ce_max,h.ce_shift,h.ce_expo,h.ce_denom,h.ce_logdenom,
             h.ce_logp_target,h.ce_nll,h.ce_logp,h.ce_logp_sum,h.ce_smooth,h.ce_row,
             h.ce_total,h.ce_loss,h.logits,h.targets,h.ce_ones,h.ce_ws,M,M,ce)
-        ctx.synchronize()
         var loss = download_f32(ctx,h.ce_loss,1)
         _require_finite(loss,"loss")
         identical_ce_backward_into(ctx,h.ce_weights,h.ce_dlogits,h.ce_expo,h.ce_denom,h.targets,M,M,ce)
-        ctx.synchronize()
         identical_gemm_backward_a_into[ROLE_HEAD](ctx,h.d_h,h.ce_dlogits,h.lm_w,h.head_bwd_ws,M,config.vocab_size,config.d_model,OP_NT)
         identical_gemm_backward_b_into(ctx,h.dw_lm,h.ce_dlogits,h.final_hidden,h.head_bwd_ws,M,config.vocab_size,config.d_model,OP_NT)
-        ctx.synchronize()
         # x is no longer needed: the layer owner saved its input activation.
         self.layers.backward_into(ctx,h.d_h,h.x)
         identical_embedding_backward_into(ctx,h.dw_emb,h.x,h.ids,h.emb_counts,h.emb_run_begin,h.emb_perm,M,emb)
-        ctx.synchronize()
         self.chunks[0].fold(ctx,h.dw_emb,logical)
         self.chunks[len(self.chunks)-1].fold(ctx,h.dw_lm,logical)
         self.layers.accumulate(logical)
@@ -311,24 +313,24 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
                 losses.append(self.gradient(shards[i],i))
             for i in range(self.config.n_layers):
                 var owner = self.chunks[i+1].owner
-                _copy_into(self.layers.contexts[owner],self.chunks[i+1].g,self.layers.layers[i].total,0,0,len(self.chunks[i+1].g))
-                self.layers.contexts[owner].synchronize()
-            for i in range(len(self.chunks)):
-                ref chunk = self.chunks[i]
-                ref ctx = self.layers.contexts[chunk.owner]
-                _require_device_finite(ctx,chunk.scan,chunk.g,len(chunk.g),"summed gradients")
+                var n = len(self.chunks[i+1].g)
+                _copy_into(self.layers.contexts[owner],self.chunks[i+1].g,self.layers.layers[i].total,0,0,n)
+            # Every sum was scanned where its last logical gradient was added
+            # (`fold`, `accumulate`), and the state where it was last written.
+            # So the owners' shadows and updates are queued together, each
+            # owner's on its own context, and the one wait a chunk is the
+            # refusal scan of its new state.
             for i in range(len(self.chunks)):
                 self.chunks[i].snapshot(self.layers.contexts[self.chunks[i].owner])
             self.shadow_step = self.completed
             self.shadow_valid = True
             for i in range(len(self.chunks)):
                 ref chunk = self.chunks[i]
-                ref ctx = self.layers.contexts[chunk.owner]
-                chunk.validate(ctx)
-                byte_glue_update_launch(ctx,chunk.p,chunk.g,chunk.m,chunk.v,
+                byte_glue_update_launch(self.layers.contexts[chunk.owner],chunk.p,chunk.g,chunk.m,chunk.v,
                     chunk.shadow_p,chunk.shadow_m,chunk.shadow_v,chunk.scratch,chunk.scratch2,
                     len(chunk.p),self.optimizer,self.completed+1,False)
-                chunk.validate(ctx)
+            for i in range(len(self.chunks)):
+                self.chunks[i].validate(self.layers.contexts[self.chunks[i].owner])
             self.completed += 1
             self.gradient_step = self.completed
         except error:

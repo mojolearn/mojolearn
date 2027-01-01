@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -1250,7 +1250,7 @@
+@@ -1328,7 +1328,7 @@
      for y in range(max(y0, 0), min(y1, H)):
          for x in range(max(x0, 0), min(x1, W)):
              var v = _lds[S, A](a.p0, (plane + y) * W + x)

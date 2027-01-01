@@ -499,11 +499,14 @@ def layer_fwd_chain[E: Exec](
     # run once after an epoch's short last batch, not every step. The same zeros, so the same bits.
     if h0:
         _initial_state(ex, hall, call, T, B, H, reverse, h0, c0)
+    elif h0_clean:
+        pass
     elif reverse:
-        # the reverse direction's zero state is rows [T B, (T + 1) B) (lane nn-recurrent)
+        # the reverse direction's zero state is rows [T B, (T + 1) B) (lane nn-recurrent): clean after a forward of the
+        # same T and B alone, for the rows' place moves with B (rnn_forward_options)
         fill(ex, hall.unsafe_offset(T * B * H), B * H, Float32(0.0))
         fill(ex, call.unsafe_offset(T * B * H), B * H, Float32(0.0))
-    elif not h0_clean:
+    else:
         fill(ex, hall, B * H, Float32(0.0))
         fill(ex, call, B * H, Float32(0.0))
     var step_gemm = False
@@ -582,8 +585,9 @@ def rnn_layer[E: Exec](
     rows [0, T B), in time order, with no permutation. With lengths the mask
     position is the time, so a row's padded times (now first) hold its zero
     state and its own steps run from its last valid step down to 0.
-    `h0_clean`: the caller knows rows [0, B) of w.hall[l] and w.call[l]
-    already hold zeros, so the per-step chain does not fill them again.
+    `h0_clean`: the caller knows rows [0, B) of w.hall[l] and w.call[l] (with
+    `reverse`, rows [T B, (T + 1) B)) already hold zeros, so the per-step
+    chain does not fill them again.
     `h0` / `c0` (lane rnn-parity: PyTorch's initial state): B x H rows on the
     executor copied into the first state rows (the reverse direction's rows
     after the states) in place of the zeros; c0 absent is zeros. The backward
@@ -1158,7 +1162,7 @@ def rnn_forward_autograd[E: Exec](
 
 def rnn_forward_options[E: Exec](
     mut tape: Tape, mut ex: E, net: Net, opts: RnnOptions, P: FP, Gr: FP, x: FP, T: Int, B: Int, w: Work,
-    yhat: FP, h0_clean: Bool, train: Bool, seed: UInt64, step: Int,
+    yhat: FP, h0_rows: Int, train: Bool, seed: UInt64, step: Int,
 ) raises -> Tuple[Tensor, Tensor]:
     """Lane rnn-parity (Andrew 2026-11-25): rnn_forward_autograd with RnnOptions; returns (the head's output,
     the top layer's output [T B, dirs H], time order). Per layer, per direction (net.dirs 2: the reverse one walks
@@ -1170,7 +1174,9 @@ def rnn_forward_options[E: Exec](
     h_n: the forward direction's state at time T - 1 (each row's last valid state: the length mask copies it
     forward) and the reverse direction's at time 0, concatenated. The head's gradient storage is w.dy. Every
     launch is one the plain forward runs (projections, scan or chain, the head's GEMM) or a tape layout op
-    (concat, narrow, dropout), the same order on the host and every vendor."""
+    (concat, narrow, dropout), the same order on the host and every vendor.
+    `h0_rows`: the rows of the previous forward of these T steps on `w` from zero states (0: none): the forward
+    direction's zero rows stand for as many rows or fewer, the reverse one's, whose place moves with B, for as many."""
     tape.reset()
     var H = net.H
     var GH = net.G() * H
@@ -1194,7 +1200,7 @@ def rnn_forward_options[E: Exec](
                 if w.has_c0:
                     c0 = Optional[FP](w.c0b.unsafe_offset(k * B * H))
             outs.append(rnn_layer(tape, ex, gx, w_hh, b_hh, P.unsafe_offset(net.b_ih(l, d)), net.cell, T, B, w, k,
-                                  h0_clean and not w.has_h0, d == 1, h0, c0))
+                                  (B == h0_rows if d == 1 else B <= h0_rows) and not w.has_h0, d == 1, h0, c0))
         if net.dirs == 1:
             inp = outs[0]
         else:
@@ -1259,11 +1265,12 @@ def _rnn_probabilities[E: Exec](mut ex: E, task: Int, scores: FP, R: Int, O: Int
 
 @always_inline
 def _rnn_given[E: Exec](mut ex: E, dst: FP, src: FP, n: Int) raises:
-    """`n` words of this executor's buffer `src` to the caller, once a call and output: downloaded to the host words at
-    `dst`, or, an address below 0, which is THE FOLD X WORD of a hand-off slot (lane w1152), left there with no word on
-    the host, a NaN as the one canonical word. Waits either way. One compare beside the download it replaces."""
+    """`n` words of this executor's buffer `src` to the caller, once a call and output: for the host words at `dst` a
+    download queued for the caller's one `sync` at its end (lane w1359: each output waited), or, an address below 0, which
+    is THE FOLD X WORD of a hand-off slot (lane w1152), left there with no word on the host, a NaN as the one canonical
+    word (that waits)."""
     if Int(dst) >= 0:
-        ex.download(dst, src, n)
+        ex.download_async(dst, src, n)
     else:
         ex.leave(Int(dst), src, n, LEAVE_CANON)
 
@@ -1355,7 +1362,7 @@ struct AutogradRnnStep(RnnStep):
         seed: UInt64, step: Int,
     ) raises:
         var out = rnn_forward_options(self.tape, ex, net, opts, P, Gr, x, T, B, w, w.yhat,
-                                      B <= self.h0_rows, True, seed, step)
+                                      self.h0_rows, True, seed, step)
         self.logits = out[0]
         # a forward from given initial states leaves them in rows [0, B): the next one fills (or copies) again
         self.h0_rows = 0 if w.has_h0 else B
@@ -1381,7 +1388,7 @@ struct AutogradRnnStep(RnnStep):
             gather_seq(ex, setup.vx, setup.vidx, w.xb, T, B, net.D, b0, lens)
             if opts.has_vl:
                 gather_rows(ex, setup.vl, setup.vidx, w.lens, B, 1, b0)
-            var out = rnn_forward_options(vt, ex, net, opts, P, dummy_ptr(), w.xb, T, B, w, w.yhat, False, False,
+            var out = rnn_forward_options(vt, ex, net, opts, P, dummy_ptr(), w.xb, T, B, w, w.yhat, 0, False,
                                           UInt64(0), 0)
             if opts.seq_out:
                 gather_seq(ex, setup.vy, setup.vidx, w.yb, T, B, ycols, b0)
@@ -1451,7 +1458,7 @@ def rnn_predict[E: Exec](
     if x_device:
         dX = X
     else:
-        dX = ex.alloc(N * T * net.D)
+        dX = ex.alloc_unfilled(N * T * net.D)
         ex.upload(dX, X, N * T * net.D)
     # perf3-seq-neural: the identity row order is built on the executor
     # (OP_SEQ_IOTA, the fit's unshuffled order: p0[t] = t, exact below 2^24,
@@ -1465,10 +1472,10 @@ def rnn_predict[E: Exec](
     if resident:
         P = Pin
     else:
-        P = ex.alloc(np_)
+        P = ex.alloc_unfilled(np_)
         ex.upload(P, Pin, np_)
-    var dout = ex.alloc(N * net.O)
-    var dseq = ex.alloc(N * T * H if want_seq else 1)
+    var dout = ex.alloc_unfilled(N * net.O)
+    var dseq = ex.alloc_unfilled(N * T * H if want_seq else 1)
     var w = Work(ex, net, T, bmax, False, has_lens)
     var tape = Tape()
     tape.no_grad()
@@ -1501,6 +1508,8 @@ def rnn_predict[E: Exec](
     _rnn_answered(ex, task, dst, dout, N, net.O)
     if want_seq:
         _rnn_given(ex, seq, dseq, N * T * H)
+    if Int(dst) >= 0 or (want_seq and Int(seq) >= 0):
+        ex.sync()  # the one wait: the queued answers land
 
 
 def rnn_predict_options[E: Exec](
@@ -1534,7 +1543,7 @@ def rnn_predict_options[E: Exec](
     if x_device:
         dX = X
     else:
-        dX = ex.alloc(N * T * net.D)
+        dX = ex.alloc_unfilled(N * T * net.D)
         ex.upload(dX, X, N * T * net.D)
     var didx = ex.alloc(N)
     var ia = Args()
@@ -1544,10 +1553,10 @@ def rnn_predict_options[E: Exec](
     if resident:
         P = Pin
     else:
-        P = ex.alloc(np_)
+        P = ex.alloc_unfilled(np_)
         ex.upload(P, Pin, np_)
-    var dout = ex.alloc(N * S * net.O)
-    var dseq = ex.alloc(N * T * HW if want_seq else 1)
+    var dout = ex.alloc_unfilled(N * S * net.O)
+    var dseq = ex.alloc_unfilled(N * T * HW if want_seq else 1)
     var nh = net.slots() * N * H
     var dH0 = didx
     var dC0 = didx
@@ -1557,8 +1566,8 @@ def rnn_predict_options[E: Exec](
         if opts.has_c0:
             dC0 = ex.alloc(nh)
             ex.take(dC0, opts.c0, nh)
-    var dHn = ex.alloc(nh if want_state else 1)
-    var dCn = ex.alloc(nh if want_state and net.cell == CELL_LSTM else 1)
+    var dHn = ex.alloc_unfilled(nh if want_state else 1)
+    var dCn = ex.alloc_unfilled(nh if want_state and net.cell == CELL_LSTM else 1)
     var w = Work(ex, net, T, bmax, False, has_lens, opts)
     var tape = Tape()
     tape.no_grad()
@@ -1577,7 +1586,7 @@ def rnn_predict_options[E: Exec](
         # the head writes this chunk's rows: [B, O] straight into dout, or [T B, O] time-major into w.yhat
         var head_dst = w.yhat if opts.seq_out else dout.unsafe_offset(b0 * net.O)
         var out = rnn_forward_options(tape, ex, net, opts, P, dummy_ptr(), w.xb, T, B, w, head_dst,
-                                      B <= h0_rows, False, UInt64(0), 0)
+                                      h0_rows, False, UInt64(0), 0)
         h0_rows = 0 if opts.has_h0 else B
         var R = B * S
         _rnn_probabilities(ex, task, head_dst, R, net.O)
@@ -1618,3 +1627,6 @@ def rnn_predict_options[E: Exec](
         _rnn_given(ex, state_h, dHn, nh)
         if net.cell == CELL_LSTM:
             _rnn_given(ex, state_c, dCn, nh)
+    if Int(dst) >= 0 or (want_seq and Int(seq) >= 0) or (
+            want_state and (Int(state_h) >= 0 or (net.cell == CELL_LSTM and Int(state_c) >= 0))):
+        ex.sync()  # the one wait: the queued answers land

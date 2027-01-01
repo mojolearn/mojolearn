@@ -514,9 +514,10 @@ comptime _STAGE_NAME = "MojolearnTrainingOptPipeStageIdenticalV1" if GLOBAL_NUME
 comptime _STAGE = SharedSlot[_OptStage, _STAGE_NAME]
 
 
-def _stage_half(ctx: DeviceContext, ch: Int, half: Int) raises -> _FP:
-    """Stage half `half` (0 or 1) of `ch` floats, created (pinned) on first
-    use and again when the chunk changes; the caller has waited."""
+def _stage_halves(ctx: DeviceContext, ch: Int) raises -> Tuple[_FP, _FP]:
+    """The two stage halves of `ch` floats each, created (pinned) on first
+    use and again when the chunk changes; the caller has waited. Read once a
+    transfer and not once a chunk: the slot is a locked lookup by name."""
     var s = _STAGE.get_or_create_ptr()
     if s[].ch != ch or len(s[].bufs) != 2:
         s[].bufs.clear()
@@ -524,7 +525,7 @@ def _stage_half(ctx: DeviceContext, ch: Int, half: Int) raises -> _FP:
         s[].bufs.append(ctx.enqueue_create_host_buffer[DType.float32](ch))
         ctx.synchronize()
         s[].ch = ch
-    return _FP(unsafe_from_address=Int(s[].bufs[half].unsafe_ptr()))
+    return (_FP(unsafe_from_address=Int(s[].bufs[0].unsafe_ptr())), _FP(unsafe_from_address=Int(s[].bufs[1].unsafe_ptr())))
 
 
 struct PipeSegs(Movable):
@@ -561,6 +562,7 @@ def opt_pipe_upload(
     caller's next enqueue)."""
     var ch = opt_pipe_floats()
     ctx.synchronize()
+    var halves = _stage_halves(ctx, ch)
     var half = 0
     for s in range(len(segs.n)):
         var src = _FP(unsafe_from_address=segs.host[s])
@@ -568,7 +570,7 @@ def opt_pipe_upload(
         var done = 0
         while done < n:
             var cnt = min(ch, n - done)
-            var sp = _stage_half(ctx, ch, half)
+            var sp = halves[0] if half == 0 else halves[1]
             # overlaps the DMA of the previous chunk, out of the other half
             _parallel_copy_out(sp, src.unsafe_offset(done), cnt)
             # the previous DMA done: this half's last user finished before
@@ -595,18 +597,20 @@ def opt_pipe_download(
 ) raises:
     """Every segment device -> host through the stage, in order, after all
     work already on the queue. Returns with every byte in host memory."""
+    if len(segs.n) == 0:
+        return
     var ch = opt_pipe_floats()
+    var halves = _stage_halves(ctx, ch)
     var half = 0
     var have_prev = False
     var prev_dst = 0
     var prev_cnt = 0
-    var prev_half = 0
     for s in range(len(segs.n)):
         var n = segs.n[s]
         var done = 0
         while done < n:
             var cnt = min(ch, n - done)
-            var sp = _stage_half(ctx, ch, half)
+            var sp = halves[0] if half == 0 else halves[1]
             if segs.which[s] == 0:
                 ctx.enqueue_copy(
                     dst_ptr=sp, src_buf=d0.create_sub_buffer[DType.float32](segs.off[s] + done, cnt)
@@ -619,18 +623,17 @@ def opt_pipe_download(
                 # overlaps the DMA just queued, into the other half
                 _parallel_copy_out(
                     _FP(unsafe_from_address=prev_dst),
-                    _stage_half(ctx, ch, prev_half),
+                    halves[1] if half == 0 else halves[0],
                     prev_cnt,
                 )
             ctx.synchronize()
             have_prev = True
             prev_dst = segs.host[s] + done * 4
             prev_cnt = cnt
-            prev_half = half
             done += cnt
             half = 1 - half
-    if have_prev:
-        _parallel_copy_out(_FP(unsafe_from_address=prev_dst), _stage_half(ctx, ch, prev_half), prev_cnt)
+    if have_prev:  # (`half` has moved on: the last chunk is in the other one)
+        _parallel_copy_out(_FP(unsafe_from_address=prev_dst), halves[1] if half == 0 else halves[0], prev_cnt)
 
 
 #: lane fam2-neural (2026-10-04): PARAMETERS AND GRADIENTS RESIDENT ACROSS
@@ -942,6 +945,14 @@ def identical_optimizer_step_resident_io(
         # back to the caller's sign (the clip scaled -g; -(-g c) = g c exactly)
         maximize_negate_device(ctx, g_buf, n_total)
     _step_timing_tick(ctx, rton, rtk, "resident.device_step")
+    # The clip's two words go down ahead of the transfers, so the wait that
+    # ends the entry on every route below is theirs too.
+    var clipped = max_norm > Float32(0.0)
+    info_ptr.unsafe_store(0, Float32(1.0) if clipped else Float32(0.0))
+    info_ptr.unsafe_store(1, Float32(0.0))
+    info_ptr.unsafe_store(2, Float32(0.0))
+    if clipped:
+        ctx.enqueue_copy(dst_ptr=info_ptr.unsafe_offset(1), src_buf=out2)
     if not down_p and not down_g:
         # everything stays on the device: the wait ends the entry (the
         # flags below are host words; the step's kernels are in order)
@@ -982,18 +993,6 @@ def identical_optimizer_step_resident_io(
         if buf_initialized[j]:
             flag = Int32(1)
         init_ptr.unsafe_store(j, flag)
-
-    info_ptr.unsafe_store(0, Float32(0.0))
-    info_ptr.unsafe_store(1, Float32(0.0))
-    info_ptr.unsafe_store(2, Float32(0.0))
-    if max_norm > Float32(0.0):
-        var h = ctx.enqueue_create_host_buffer[DType.float32](2)
-        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=out2)
-        ctx.synchronize()
-        info_ptr.unsafe_store(0, Float32(1.0))
-        info_ptr.unsafe_store(1, h.unsafe_ptr().unsafe_load(0))
-        info_ptr.unsafe_store(2, h.unsafe_ptr().unsafe_load(1))
-        _ = h^
 
     _ = denom_out
     _ = q_out
@@ -1113,14 +1112,12 @@ def identical_clip_grad_norm_host(
 
     var grad = ctx.enqueue_create_buffer[DType.float32](n_total)
     ctx.enqueue_copy(dst_buf=grad, src_ptr=grad_ptr)
-    ctx.synchronize()
 
     var sumsq = _scratch(ctx, AFN_SF_SUMSQ, n_tensors)
     var norms = _scratch(ctx, AFN_SF_NORMS, n_tensors)
     var total_cell = _scratch(ctx, AFN_SF_TOTAL, 1)
     var out2 = _scratch(ctx, AFN_SF_OUT2, 2)
     var ws = _scratch(ctx, AFN_SF_WS, identical_optimizer_workspace_floats(offsets))
-    ctx.synchronize()
 
     # THE ONE CALL THAT COMPUTES ANYTHING.
     _ = identical_clip_grad_norm(
@@ -1208,7 +1205,6 @@ def identical_clip_grad_norm_addrs_host(
             var view = grad.create_sub_buffer[DType.float32](offsets[j], n_j)
             ctx.enqueue_copy(dst_buf=view, src_ptr=src)
             _ = view^
-        ctx.synchronize()
 
     var sumsq = _scratch(ctx, AFN_SF_SUMSQ, n_tensors)
     var norms = _scratch(ctx, AFN_SF_NORMS, n_tensors)
@@ -1221,9 +1217,7 @@ def identical_clip_grad_norm_addrs_host(
         _ = identical_clip_grad_norm_batched(
             ctx, grad, sumsq, norms, total_cell, out2, ws, offsets, max_norm, refuse_nonfinite,
         )
-        opt_pipe_download(ctx, grad, spare, segs)
     else:
-        ctx.synchronize()
         _ = identical_clip_grad_norm(
             ctx,
             grad,
@@ -1244,7 +1238,10 @@ def identical_clip_grad_norm_addrs_host(
             _ = view^
     var h = ctx.enqueue_create_host_buffer[DType.float32](2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=out2)
-    ctx.synchronize()
+    if piped and len(segs.n) > 0:
+        opt_pipe_download(ctx, grad, spare, segs)  # (its waits are the two words' too)
+    else:
+        ctx.synchronize()
     _ = spare^  # past the drain (lane w697c); `grad` and `out2` are named below
     info_ptr.unsafe_store(0, h.unsafe_ptr().unsafe_load(0))
     info_ptr.unsafe_store(1, h.unsafe_ptr().unsafe_load(1))
@@ -1519,8 +1516,7 @@ def identical_ce_loss_host(
         _ = ce_spare^
     else:
         ctx.enqueue_copy(dst_buf=logits, src_ptr=logits_ptr)
-    ctx.enqueue_copy(dst_buf=targets, src_ptr=targets_ptr)
-    ctx.synchronize()
+    ctx.enqueue_copy(dst_buf=targets, src_ptr=targets_ptr)  # (the forward's refusal scan waits for both uploads)
 
     var grad_cells = 1
     if want_grad != 0:
@@ -1574,8 +1570,7 @@ def identical_ce_loss_dev(
     if len(logits) < cells or (want_grad != 0 and len(dlogits) < cells):
         raise Error("mojolearn training: the device logits or gradient buffer is smaller than N * V")
     var targets = ctx.enqueue_create_buffer[DType.int32](n_rows)
-    ctx.enqueue_copy(dst_buf=targets, src_ptr=targets_ptr)
-    ctx.synchronize()
+    ctx.enqueue_copy(dst_buf=targets, src_ptr=targets_ptr)  # (the forward's refusal scan waits for it)
     identical_ce_loss_resident[_CE_DEV_POOL](
         ctx, loss_ptr, row_ptr, dlogits, logits, targets, n_rows, count,
         reduction, want_grad, cfg,
@@ -1655,7 +1650,6 @@ def identical_ce_loss_resident[pool: StaticString = ""](
     var ws = _ce_buf[pool](
         ctx, identical_ce_workspace_max_floats(n_rows, vocab, reduction)
     )
-    ctx.synchronize()
 
     # ---- THE CALLS THAT COMPUTE ANYTHING.
     identical_ce_forward_into(
@@ -1703,7 +1697,6 @@ def identical_ce_loss_resident[pool: StaticString = ""](
             count,
             cfg,
         )
-    ctx.synchronize()
 
     # ---- Transport out.
     # Lane ne3-c-blocks-embedding (row N118): no `row_ptr` (None: SUM or
