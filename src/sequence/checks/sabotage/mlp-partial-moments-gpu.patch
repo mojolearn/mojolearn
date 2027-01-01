@@ -1,7 +1,7 @@
 --- a/sequence/mlp_fit.mojo
 +++ b/sequence/mlp_fit.mojo
 @@ -1454,7 +1454,7 @@
-     var s2 = dummy_ptr()
+     var s2 = s1  # (a slot no body reads names live storage)
      if solver == SOLVER_ADAM:
          s2 = ex.alloc(np_ * S.WORDS)
 -    if previous_moments:

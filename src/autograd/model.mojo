@@ -4132,6 +4132,11 @@ def _model_fit_state[
     var O = spec.out_features()
     var np_ = spec.n_params
     var bs = cfg.batch if cfg.batch < N else N
+    # lane w1359: an unshuffled fit's batches, as a step's (lane p090n-step), are the rows as they lie, read in place: no
+    # order words, no permuted copy, no gather (an array fit's and a step's word; a streamed fit's rows are its source's)
+    var in_place = not cfg.shuffle
+    comptime if stepped:
+        in_place = True
     # lane stream-fits: the third optimizer state buffer (centered RMSprop's momentum buffer, optimizer_w_)
     var three = nn_opt_keeps_third(cfg.opt.kind, cfg.opt.flags)
     if three and Wio == 0:
@@ -4179,7 +4184,7 @@ def _model_fit_state[
         if not no_batch:  # once a call (lane p090n-step: True for every fit)
             if X.rows != N or X.cols != D:
                 raise Error("model fit: X must be (n_samples, " + String(D) + ")")
-            dX = ex.alloc(N * D)
+            dX = ex.alloc_unfilled(N * D)  # (the cast writes it whole)
             upload_cast(ex, dX, X)
     var dLen = dummy_ptr()
     var Lp = dummy_ptr()
@@ -4199,7 +4204,9 @@ def _model_fit_state[
                 model_lengths_check(spec, lengths.value(), N, "fit")
             dLen = ex.alloc(N)
             ex.take(dLen, lengths.value(), N)
-            Lp = ex.alloc(N)
+            Lp = dLen  # (the rows as they lie: an unshuffled fit's order and a step's)
+            if not in_place:
+                Lp = ex.alloc(N)
     # the batch target's width: the outputs, or 1 for the class codes of the
     # fused cross-entropy (no one-hot target)
     var TW = 1 if _fused_codes(cfg) else O
@@ -4359,12 +4366,14 @@ def _model_fit_state[
         n_state += ranges[2 * r + 1]
     var Sv = dummy_ptr()
     if n_state > 0:
-        Sv = ex.alloc(n_state)
-        _fill(ex, Gr, np_, Float32(0))
+        Sv = ex.alloc(n_state)  # (Gr's state words are the zeros `alloc` filled: one fill, not two)
     # lane p090n-resident: the session's optimizer buffers in place (s3 only when the optimizer keeps it)
     var s1 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_M]) if session_opt else ex.alloc(np_)
     var s2 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_V]) if session_opt else ex.alloc(np_)
-    var s3 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_W]) if (session_opt and three) else ex.alloc(np_)
+    # (lane w1359: no third buffer, no n_params words allocated and filled a call for one: the slot names s1, never read)
+    var s3 = s1
+    if three:
+        s3 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_W]) if session_opt else ex.alloc(np_)
     if resume:
         # the optimizer buffers where the earlier fit left them (s3 is read only by centered RMSprop, which saves
         # it: nn_opt_keeps_third, lane stream-fits)
@@ -4457,8 +4466,8 @@ def _model_fit_state[
             pgseq_fill_accumulators(ex, cfg.groups, s2)
     # nn-blocks-pgseq end
     var didx = dummy_ptr()
-    var xb = ex.alloc(bs * D)
-    var yb = ex.alloc(bs * TW)
+    var xb = dummy_ptr()  # a batch's rows: a buffer of their own only where a batch is uploaded or gathered (below)
+    var yb = dummy_ptr()
     # lane stream-fits-2: a streamed nll fit uploads each batch's class indices here and makes yb's one-hot rows
     var one_hot = False
     var yc = dummy_ptr()
@@ -4476,17 +4485,29 @@ def _model_fit_state[
     var Yp = dummy_ptr()
     var epoch_gather = False
     var n_batches = (N + bs - 1) // bs
+    var sliced = in_place  # a batch is a slice of Xp and Yp: the epoch's copy, or the rows themselves
     comptime if streamed:
         n_batches = stream[].n_batches  # xb, yb (and Lp) receive each batch's upload
+        xb = ex.alloc(bs * D)
+        yb = ex.alloc(bs * TW)
     else:
-        didx = ex.alloc(N)
         epoch_gather = gather_epoch_fits(N, D + SW)
         comptime if stepped:
             # lane p090n-step: the one batch is the caller's rows, read in place (no gathered copy)
             epoch_gather = False
-        if epoch_gather:
-            Xp = ex.alloc(N * D)
-            Yp = ex.alloc(N * SW)
+        if in_place:
+            Xp = dX
+            Yp = dY
+        else:
+            didx = ex.alloc_unfilled(N)
+            if epoch_gather:
+                sliced = True
+                Xp = ex.alloc_unfilled(N * D)
+                Yp = ex.alloc_unfilled(N * SW)
+            else:
+                xb = ex.alloc_unfilled(bs * D)
+        if expand or not sliced:
+            yb = ex.alloc_unfilled(bs * TW)
     # lane nn-optim: a per-step schedule's rates for every step this fit can run, filled once (host scalars)
     var per_step = nn_sched_per_step(cfg.sched)
     var step0 = step
@@ -4795,22 +4816,18 @@ def _model_fit_state[
                 last_b = min(n_batches, first_b + (max_steps - taken))
             rows_run = 0
         else:
-            if cfg.shuffle:
+            if not in_place:
                 ex.launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(cfg.seed, epoch), didx), N)
-            elif e == 0:
-                var ia = Args()
-                ia.p0 = didx
-                ex.launch[OP_SEQ_IOTA](ia, N)
         # the epoch's rate (lane nn-blocks-pgseq: one body, model_epoch_lr, for the fit's rate and each group's)
         var lr = Float32(plateau.lr) if plateau_on else model_epoch_lr(cfg, cfg.lr, epoch)
         comptime if grouped:
             for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group an epoch)
                 pg_rates[g] = model_epoch_lr(cfg, cfg.groups.lrs[g], epoch)
         comptime if not streamed:
-            # the order changes only when shuffling: an unshuffled fit keeps epoch 0's copy
-            if epoch_gather and (cfg.shuffle or e == 0):
+            # the order changes only when shuffling: an unshuffled fit reads the rows in place (`in_place`)
+            if epoch_gather and not in_place:
                 gather_epoch(ex, dX, dY, didx, N, D, SW, Xp, Yp)
-            if has_lens and (cfg.shuffle or e == 0):
+            if has_lens and not in_place:
                 # the lengths in this epoch's row order, one launch (op_gather_rows, one word a row)
                 var gl = Args()
                 gl.p0 = dLen
@@ -4862,23 +4879,16 @@ def _model_fit_state[
                     staged += batch_source_upload(ex, stream[], BS_FIELD_LENGTHS, Lp).count()
             else:
                 B = bs if off + bs <= N else N - off
-                var gathered = False
-                comptime if stepped:
-                    # lane p090n-step: the one batch is the caller's rows in their order, the words the fit's
-                    # unshuffled batch gathers (lane p090n-resident: batch bi of train_steps is rows [off, off + B),
-                    # read in place; off is 0 for one batch)
-                    xb = dX.unsafe_offset(off * D)
-                    yb = dY.unsafe_offset(off * TW)
-                    gathered = True
                 var codes_at = yc  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
-                if epoch_gather:
+                if sliced:
+                    # rows [off, off + B) of the epoch's copy, or in place of the caller's rows (an unshuffled fit's;
+                    # lane p090n-step: a step's one batch, lane p090n-resident: batch bi of train_steps)
                     xb = Xp.unsafe_offset(off * D)
                     if expand:
                         codes_at = Yp.unsafe_offset(off)
                     else:
                         yb = Yp.unsafe_offset(off * TW)
-                    gathered = True
-                if not gathered:
+                else:
                     # X and Y rows of the batch in one launch (an expanded fit's codes into yc)
                     var gx = Args()
                     gx.p0 = dX

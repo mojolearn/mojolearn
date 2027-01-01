@@ -1451,7 +1451,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_OPTIM.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
     # (lane w1359: the slots the solver's body reads, `op_opt_with`: SGD has the one, no solver here the third)
     var s1 = ex.alloc(np_ * S.WORDS)
-    var s2 = dummy_ptr()
+    var s2 = s1  # (a slot no body reads names live storage)
     if solver == SOLVER_ADAM:
         s2 = ex.alloc(np_ * S.WORDS)
     if previous_moments:
@@ -1707,6 +1707,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
             o.p1 = Gr
             o.p2 = s1
             o.p3 = s2
+            o.p4 = s1
             comptime if S.WIDE:
                 # the form's launch advances its own float64 powers of beta_1 and beta_2 and reads its own rate
                 # (`MLPStep.wide_*`); the slots say which update and whether Nesterov's
