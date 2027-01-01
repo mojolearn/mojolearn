@@ -118,6 +118,24 @@ def test_what_has_no_check(monkeypatch, tensors, leaves, what):
     assert why.value.what == what
 
 
+def test_the_leaves_are_found_where_the_residency_generator_reads_no_answer(monkeypatch):
+    # a ufunc's call: the residency generator found it no leaves (no operation reads its answer there); its rule's words list z
+    call = planted("special.erf", {"z": Tensor("F32", [2], [0.5, 1.0])}, [])
+    lib = SimpleNamespace(
+        functions={"special.erf": {"path": "special.erf", "signature": [{"name": "z"}, {"name": "out"}], "doc": ""}},
+        ruled={"special.erf"}, excluded=set(), served=lambda path, names: {"z"} & set(names))
+    monkeypatch.setattr(R, "function_call", lambda lib, path: call)
+    monkeypatch.setattr(G.gen_catalog, "answers", lambda f: [{"kind": "data", "dtype": "F32"}])
+    monkeypatch.setattr(G.capability_facts, "answer_sort", lambda o: "real")
+    made = G.checked(lib, "special.erf")
+    assert made[1] == [0] and made[2] == []
+    monkeypatch.setattr(G.capability_facts, "answer_sort", lambda o: "integer")
+    call.leaves = []
+    with pytest.raises(Untested) as why:
+        G.checked(lib, "special.erf")
+    assert why.value.what == "no rule"
+
+
 def test_the_arm_names_the_test_of_its_function_and_six_columns():
     call = planted(G.ARM[2], {"z": Tensor("F32", [1], [0.5])}, [0])
     tests = {"special": [G.gradient_lane(G.ARM[2], [made_of(call)])]}

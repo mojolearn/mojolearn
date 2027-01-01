@@ -67,6 +67,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import capability_facts  # noqa: E402  (what an answer holds)
 import fork_map  # noqa: E402
 import gen_catalog  # noqa: E402  (a class's path, which forms are rules through a fit, the arrays a method's rule gives a gradient in)
 import gen_residency_tests as R  # noqa: E402  (the library read once, a function's call at its default case, a test's calls)
@@ -81,7 +82,7 @@ ARMS = "tools/identity_lanes/coverage_sabotage.tsv"
 MARKS = ("# BEGIN gradient arms, WRITTEN BY tools/ops/gen_gradient_checks.py; do not edit", "# END gradient arms")
 #: the arm: its name, its patch (a rule's slope, halved), and the function whose test must refuse it: one that the first run of this
 #: tool checked (special.erf, the first choice, had no check then: its answer is read by no operation in the residency generator's
-#: terms, so that generator found it no leaves)
+#: terms, so that generator found it no leaves; `rule_leaves` below finds them since)
 ARM = ("gradient-rule-halved", "autograd/sabotage/w1376_gammainc_rule_halved.patch", "special.gammainc")
 NAME = "identity.gradient."
 #: the most variables of one check (a ladder a variable, each of its points a call of the function)
@@ -91,10 +92,27 @@ STEP = 0.015625
 CHECK = "differentiate.check_gradient"
 
 
+def rule_leaves(lib, call):
+    """The tensors of `call` that its function's rule gives a gradient in, where the residency generator found none: it looks for
+    them only where an operation of the session reads the call's answer in ITS test (tools/ops/residency_calls.py `function_answer`),
+    which no operation does for a ufunc's answer (the first run of this tool: 1,058 functions with a rule and "no rule" here, every
+    one-array special function and 389 functions of the laws among them). Here the answer is read by the check's own sum, whatever
+    that generator does with it: the function's first answer has to hold real numbers, and its rule's words have to list an
+    argument that the case gives."""
+    f = lib.functions.get(call.path) or {}
+    if not f.get("signature") or "formed on the host" in (f.get("doc") or ""):
+        return []
+    answers = gen_catalog.answers(f)
+    if not answers or capability_facts.answer_sort(answers[0]) != "real":
+        return []
+    return leaves_in(call, lib.served(call.path, [s["name"] for s in f["signature"]]))
+
+
 def checked(lib, path):
     """The Call of function `path` whose rule can be checked at its default-settings case, with the tensors in the program's order:
     (the call, its variables, its other tensors), the last two as places among `call.tensors`."""
     call = R.function_call(lib, path)
+    call.leaves = call.leaves or rule_leaves(lib, call)
     if not call.leaves:
         raise Untested("no rule", "its rule gives no gradient in an array that its case gives as real numbers")
     if any(t.dtype != "F32" or t.pairs for t in call.tensors):
