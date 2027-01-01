@@ -1,0 +1,7 @@
+--- a/bayesopt/loop.mojo
++++ b/bayesopt/loop.mojo
+@@ -414,3 +414,3 @@
+     var n = record.whole(RS_N)
+-    var answer = List[Float64](length=len(record.numbers), fill=0.0)
++    var answer = List[Float64](length=len(record.numbers), fill=1.0)  # SABOTAGE w1412-sequence-pull-not-zero
+     if n < record.whole(RS_INITIAL) or n == 0:

@@ -1,0 +1,7 @@
+--- a/tsml/centers.mojo
++++ b/tsml/centers.mojo
+@@ -63,3 +63,3 @@
+         for c in range(k):  # small-loop(the centers)
+-            drawn.append(Int(rs_permutation_at(rs_stream(UInt64(seed), UInt64(1 + turn)), UInt64(x.count), UInt64(c))))
++            drawn.append(Int(rs_permutation_at(rs_stream(UInt64(seed), UInt64(1 + turn)), UInt64(x.count), UInt64(0 * c))))  # SABOTAGE w1412-one-series-drawn-twice
+         places = r.table(drawn)
