@@ -11,7 +11,7 @@ from bandits.thompson_cells import TL_LEN, TL_PAIRS, TL_PARTS
 from bandits.words import (
     BC_CHANCE, BC_CHANCE_HELD, BC_LAW, BC_LAW_SHARED, BC_ADVICE_BACK, BC_ADVISE, BC_COPY, BC_DRAW, BC_EXPLORE, BC_FOLD, BC_GAIN, BC_LARGEST, BC_LINEAR, BC_LINEAR_BACK, BC_MIX, BC_PROB_BACK, BC_PROB_PART,
     BC_SCORE, BC_SOFT_BACK, BC_SPIKE, BC_WEIGH, BK_BETA, BK_EPSILON, BK_EXP3, BK_EXP4, BK_KL, BK_LIN_TS, BK_LIN_UCB, BK_LOGIT_TS, BK_LOGIT_UCB, BK_NORMAL,
-    BK_SOFTMAX, BK_TUNED, BK_UCB1, F_ADV, F_ARM, F_LEN, F_N, F_P0, F_X, F_Z, GF_GIVEN, bd_explores, bd_has_experts, bd_is_linear, bd_is_sampled,
+    BK_SOFTMAX, BK_TUNED, BK_UCB1, F_ADV, F_ARM, F_HELD, F_LEN, F_N, F_P0, F_X, F_Z, GF_GIVEN, bd_explores, bd_has_experts, bd_is_linear, bd_is_sampled,
     bd_is_weighed, bd_runs,
 )
 from core.d64_words import D64_ONE, dw
@@ -27,8 +27,14 @@ struct BdRounds(Movable):
     var x: WordGiven
     var z: WordGiven
     var advice: WordGiven
+    #: of a call that moves an argument by a little (bandits/along.mojo): the record the state was moved from (none: address 0), and that a number a
+    #: little outside its range is no mistake of the caller's
+    var held: WordGiven
+    var loose: Bool
 
     def __init__(out self, var head: BdHead, n: Int, pending: Int, state: WordGiven):
+        self.held = WordGiven()
+        self.loose = False
         self.head = head^
         self.n = n
         self.pending = pending
@@ -52,6 +58,9 @@ struct BdRounds(Movable):
 
     def end(self) -> Int:
         """The first word behind them: a driver's own."""
+        return self._held_at() + (self.head.places().total() if self.held.address != 0 else 0)
+
+    def _held_at(self) -> Int:
         return self.advice_at() + (self.cells() * self.head.places().m if bd_has_experts(self.head.kind()) else 0)
 
     def frame(self) -> List[UInt64]:
@@ -61,15 +70,19 @@ struct BdRounds(Movable):
         words[F_Z] = UInt64(self.z_at())
         if bd_has_experts(self.head.kind()):
             words[F_ADV] = UInt64(self.advice_at())
+        if self.held.address != 0:
+            words[F_HELD] = UInt64(self._held_at())
         return words^
 
     def load[C: WordColumn](self, mut c: C) raises:
         var p = self.head.places()
         c.load(F_LEN, self.state.address, p.total(), self.state.wide, self.state.there)
-        c.load(self.x_at(), self.x.address, self.n * p.d, False, self.x.there)
-        c.load(self.z_at(), self.z.address, self.cells() * p.s, False, self.z.there)
+        c.load(self.x_at(), self.x.address, self.n * p.d, self.x.wide, self.x.there)
+        c.load(self.z_at(), self.z.address, self.cells() * p.s, self.z.wide, self.z.there)
         if bd_has_experts(self.head.kind()):
-            c.load(self.advice_at(), self.advice.address, self.cells() * p.m, False, self.advice.there)
+            c.load(self.advice_at(), self.advice.address, self.cells() * p.m, self.advice.wide, self.advice.there)
+        if self.held.address != 0:
+            c.load(self._held_at(), self.held.address, p.total(), self.held.wide, self.held.there)
 
 
 def _linear_on[C: WordColumn](mut c: C, head: BdHead, units: Int, to: Int) raises:
@@ -178,7 +191,7 @@ def bd_scored_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
     c.put(0, rounds.frame())
     rounds.load[C](c)
     bd_scores_on[C](c, rounds.head, rounds.n, at)
-    c.give(at, rounds.cells(), to.address, False, to.there)
+    c.give(at, rounds.cells(), to.address, to.wide, to.there)
     c.finish()
 
 
@@ -206,7 +219,7 @@ def bd_probabilities_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
             c.run[BC_SPIKE, 1](rounds.cells(), 0, 0, 60, QuadArgs(best, at))
         else:
             c.run[BC_SPIKE, 0](rounds.cells(), 0, 0, 4, QuadArgs(best, at))
-    c.give(at, rounds.cells(), to.address, False, to.there)
+    c.give(at, rounds.cells(), to.address, to.wide, to.there)
     c.finish()
 
 
@@ -254,7 +267,7 @@ def bd_thompson_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
         c.run[BC_CHANCE, 0](units, 0, 0, 144 * p.k * p.k * 100, QuadArgs(laws, odds))
     if rows < n:
         c.run[BC_MIX](rounds.cells(), 0, 0, 2, QuadArgs(odds, spread))
-    c.give(at, rounds.cells(), to.address, False, to.there)
+    c.give(at, rounds.cells(), to.address, to.wide, to.there)
     c.finish()
 
 
@@ -274,7 +287,7 @@ def bd_scored_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, in_x: Word
     var c = C(to_z + rounds.cells() * p.s, 1)
     c.put(0, rounds.frame())
     rounds.load[C](c)
-    c.load(g, bar.address, rounds.cells(), False, bar.there)
+    c.load(g, bar.address, rounds.cells(), bar.wide, bar.there)
     var work = 24 * p.k * (p.d + 2) * (wide + 2) + 24 * p.k * p.s * p.s
     var a = QuadArgs(g, to_x, to_z)
     if kind == BK_LIN_UCB or kind == BK_LOGIT_UCB:
@@ -283,8 +296,8 @@ def bd_scored_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, in_x: Word
         c.run[BC_LINEAR_BACK, 2](n, 2 * wide, 0, work + 400 * p.k * (p.s + 1), a)
     else:
         c.run[BC_LINEAR_BACK, 0](n, 2 * wide, 0, 4 * p.k * wide, a)
-    c.give(to_x, n * p.d, in_x.address, False, in_x.there)
-    c.give(to_z, rounds.cells() * p.s, in_z.address, False, in_z.there)
+    c.give(to_x, n * p.d, in_x.address, in_x.wide, in_x.there)
+    c.give(to_z, rounds.cells() * p.s, in_z.address, in_z.wide, in_z.there)
     c.finish()
 
 
@@ -314,7 +327,7 @@ def bd_probabilities_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, tak
     frame[F_ARM] = UInt64(arms)
     c.put(0, frame^)
     rounds.load[C](c)
-    c.load(g, bar.address, given, False, bar.there)
+    c.load(g, bar.address, given, bar.wide, bar.there)
     bd_shares_on[C](c, head, _weights_at(head), scores, shares)
     if taken:
         bd_chances_on[C](c, head, rows, shares, odds)
@@ -333,7 +346,7 @@ def bd_probabilities_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, tak
         c.run[BC_COPY](count, 0, 0, 1, QuadArgs(answer))
         var soft = kind == BK_SOFTMAX
         c.run[BC_PROB_BACK](1, 0, 0, 8 * p.m, QuadArgs(folded, shares, p.m, answer + (p.sums() if soft else p.weights()), mixed, 1 if soft else 0))
-    c.give(answer, count, to.address, False, to.there)
+    c.give(answer, count, to.address, to.wide, to.there)
     c.finish()
 
 

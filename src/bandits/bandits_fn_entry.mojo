@@ -20,10 +20,11 @@ from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from optimize.word_given import WordAnswers, WordGiven
 from bandits.admit import (
-    A_ADVICE, A_AFTER, A_ARMS, A_CHANCES, A_GRAD, A_MODEL, A_REWARDS, A_STATE, A_TABLE, A_X, A_Z, BD_FN_ADDRESSES, BD_FN_FLOATS, BD_FN_INTS, BD_MOST,
+    A_ADVICE, A_AFTER, A_ALONG, A_ARMS, I_ALONG_OF, bd_along_given, A_CHANCES, A_GRAD, A_MODEL, A_REWARDS, A_STATE, A_TABLE, A_X, A_Z, BD_FN_ADDRESSES, BD_FN_FLOATS, BD_FN_INTS, BD_MOST,
     I_BASELINE, I_CLIP_GIVEN, I_D, I_ESTIMATOR, I_ETA_GIVEN, I_EXPERTS, I_K, I_KIND, I_MAXITER, I_PENDING, I_POLICY, I_ROUNDS, I_S, I_VARIANT, I_WRT,
     N_CLIP, N_FIRST, N_SECOND, N_THIRD, bd_after, bd_any_there, bd_count, bd_floats, bd_given, bd_required, bd_seed, bd_shape,
 )
+from bandits.along import AL_CHANCES, AL_LEARN, AL_SCORES, BdAsked, bd_along_on, bd_along_taken_on
 from bandits.cells import BdDevice, BdHost
 from bandits.decide import (
     BdRounds, BdTable, bd_choose_bar_on, bd_choose_on, bd_probabilities_bar_on, bd_probabilities_on, bd_scored_bar_on, bd_scored_on, bd_suggest_on,
@@ -224,6 +225,17 @@ def _asked(q: F5IntPtr, where: String) raises -> Int:
 def _suggest[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "suggest"
     var rounds = _rounds(a, q, _asked(q, where), where)
+    if a[unsafe_offset=A_ALONG] != 0:
+        if not bd_is_weighed(rounds.head.kind()):
+            raise _stepping(rounds.head, where)
+        var n = rounds.n
+        var asked = BdAsked(AL_CHANCES, -1, rounds^, WordGiven())
+        var direction = _direction(a, q, asked, where)
+        var made = WordAnswers(bd_any_there(a, q))
+        var taken = made.add("arms", _one(n), MEMBER_I32)
+        bd_along_taken_on[C](asked, q[unsafe_offset=I_ALONG_OF], direction, taken, made.add("propensities", _one(n)), where)
+        made.mint(result)
+        return
     var answers = WordAnswers(bd_any_there(a, q))
     var arms = answers.add("arms", _one(rounds.n), MEMBER_I32)
     var chances = WordGiven() if bd_is_sampled(rounds.head.kind()) else answers.add("propensities", _one(rounds.n))
@@ -240,6 +252,36 @@ def _arms(a: F5IntPtr, q: F5IntPtr, name: String, where: String) raises -> Int:
     return shape[0]
 
 
+def _shape_of(rounds: BdRounds, of: Int) -> List[Int]:
+    """The shape of an argument (words.mojo WRT_*)."""
+    var p = rounds.head.places()
+    if of == WRT_STATE:
+        return _one(p.total())
+    if of == WRT_CONTEXTS:
+        return [rounds.n, p.d]
+    if of == WRT_ARM_FEATURES:
+        return [rounds.n, p.k, p.s]
+    return [rounds.n, p.m, p.k] if of == WRT_ADVICE else _one(rounds.n)
+
+
+def _direction(a: F5IntPtr, q: F5IntPtr, asked: BdAsked, where: String) raises -> WordGiven:
+    """The direction given, in an argument the call was given."""
+    var names: List[String] = ["rewards", "state", "contexts", "arm_features", "advice", "propensities"]
+    var of = q[unsafe_offset=I_ALONG_OF]
+    if asked.given(of).address == 0 or asked.count(of) < 1:
+        raise Error("ValueError: " + where + ": along_of names " + names[of] + ", which this call was not given")
+    return bd_along_given(a, q, _shape_of(asked.rounds, of), names[of], where)
+
+
+def _along[C: WordColumn](a: F5IntPtr, q: F5IntPtr, mut asked: BdAsked, name: String, shape: List[Int], dtype: Int, where: String, result: Int) raises:
+    """The derivative along the direction given, as the one answer `name` (bandits/along.mojo)."""
+    var direction = _direction(a, q, asked, where)
+    var answers = WordAnswers(bd_any_there(a, q))
+    var to = answers.add(name, shape, dtype)
+    bd_along_on[C](asked, q[unsafe_offset=I_ALONG_OF], direction, to, where)
+    answers.mint(result)
+
+
 def _observe[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "observe"
     var n = _arms(a, q, "arms", where)
@@ -251,8 +293,16 @@ def _observe[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         if not bd_is_weighed(kind) or kind == BK_SOFTMAX or kind == BK_GRADIENT:
             _unused(a, A_CHANCES, "propensities", rounds.head, where)
         chances = bd_floats(a, q, A_CHANCES, "propensities", _one(n), where)
+    if a[unsafe_offset=A_ALONG] != 0:
+        var shape = _one(rounds.head.places().total())
+        var asked = BdAsked(AL_LEARN, -1, rounds^, WordGiven())
+        asked.arms = bd_given(a, q, A_ARMS)
+        asked.rewards = rewards
+        asked.chances = chances
+        _along[C](a, q, asked, "state", shape, MEMBER_F64, where, result)
+        return
     var answers = WordAnswers(bd_any_there(a, q))
-    var to = answers.add("state", _one(rounds.head.places().total()), MEMBER_F64)
+    var to = answers.add("state",_one(rounds.head.places().total()), MEMBER_F64)
     bd_learn_on[C](rounds, bd_given(a, q, A_ARMS), rewards, chances, to, where)
     answers.mint(result)
 
@@ -286,6 +336,13 @@ def _observe_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         _taken(chances.address != 0, "propensities", where)
     var bar = _shaped(a, q, "grad_state", _one(p.total()), where)
     var before = bd_given(a, q, A_STATE)
+    if a[unsafe_offset=A_ALONG] != 0:
+        var asked = BdAsked(AL_LEARN, wrt, rounds^, bar)
+        asked.arms = bd_given(a, q, A_ARMS)
+        asked.rewards = rewards
+        asked.chances = chances
+        _along[C](a, q, asked, "gradient", wanted, MEMBER_F32, where, result)
+        return
     if bd_is_linear(kind):
         # (the factors that made the coefficients are in the record observe answered)
         bd_required(a, A_AFTER, "new_state, the record observe answered,", where)
@@ -312,6 +369,11 @@ def _scores[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if bd_has_experts(rounds.head.kind()):
         raise Error("ValueError: " + where + ": EXP4 judges experts and not arms: arm_probabilities answers what their advice makes of the arms, and "
                     + "arm_statistics their weights")
+    if a[unsafe_offset=A_ALONG] != 0:
+        var shape: List[Int] = [rounds.n, rounds.head.places().k]
+        var asked = BdAsked(AL_SCORES, -1, rounds^, WordGiven())
+        _along[C](a, q, asked, "scores", shape, MEMBER_F32, where, result)
+        return
     var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("scores", [rounds.n, rounds.head.places().k])
     bd_scored_on[C](rounds, to)
@@ -326,12 +388,24 @@ def _judged(head: BdHead, where: String) raises:
                     + "work grows with the cube of their count, got " + String(p.k))
 
 
+def _stepping(head: BdHead, where: String) -> Error:
+    return Error("NotImplementedError: " + where + ": the probabilities of " + _policy_name(head.kind()) + " step from one arm to another and have no "
+                 + "slope between; SoftmaxExplorer, EXP3, EXP4, GradientBandit and the Thompson samplers have probabilities that move with their records")
+
+
 def _probabilities[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "arm_probabilities"
     var rounds = _rounds(a, q, _asked(q, where), where)
     var sampled = bd_is_sampled(rounds.head.kind())
     if sampled:
         _judged(rounds.head, where)
+    if a[unsafe_offset=A_ALONG] != 0:
+        if not sampled and not bd_is_weighed(rounds.head.kind()):
+            raise _stepping(rounds.head, where)
+        var shape: List[Int] = [rounds.n, rounds.head.places().k]
+        var asked = BdAsked(AL_CHANCES, -1, rounds^, WordGiven())
+        _along[C](a, q, asked, "probabilities", shape, MEMBER_F32, where, result)
+        return
     var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("probabilities", [rounds.n, rounds.head.places().k])
     if sampled:
@@ -356,6 +430,10 @@ def _scores_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         if bd_has_experts(kind):
             raise Error("ValueError: " + where + ": EXP4 judges experts and not arms, and has no scores")
         var given = _shaped(a, q, "grad_scores", [n, p.k], where)
+        if a[unsafe_offset=A_ALONG] != 0:
+            var asked = BdAsked(AL_SCORES, WRT_STATE, rounds^, given)
+            _along[C](a, q, asked, "gradient", _one(p.total()), MEMBER_F32, where, result)
+            return
         var made = WordAnswers(bd_any_there(a, q))
         bd_scored_state_bar_on[C](rounds, given, made.add("gradient", _one(p.total())))
         made.mint(result)
@@ -367,6 +445,12 @@ def _scores_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if (p.s if features else p.d) < 1:
         raise Error("ValueError: " + where + ": wrt names " + ("arm_features" if features else "contexts") + ", of which this policy takes none")
     var bar = _shaped(a, q, "grad_scores", [rounds.n, p.k], where)
+    if a[unsafe_offset=A_ALONG] != 0:
+        var wrt = WRT_ARM_FEATURES if features else WRT_CONTEXTS
+        var shape = _shape_of(rounds, wrt)
+        var asked = BdAsked(AL_SCORES, wrt, rounds^, bar)
+        _along[C](a, q, asked, "gradient", shape, MEMBER_F32, where, result)
+        return
     var answers = WordAnswers(bd_any_there(a, q))
     if features:
         bd_scored_bar_on[C](rounds, bar, WordGiven(), answers.add("gradient", [rounds.n, p.k, p.s]))
@@ -386,26 +470,29 @@ def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, taken: Bool, res
         raise Error("ValueError: " + where + ": suggest answers no propensities of a Thompson sampler: arm_probabilities has its probabilities, and their "
                     + "gradient")
     if not sampled and not bd_is_weighed(head.kind()):
-        raise Error("NotImplementedError: " + where + ": the probabilities of " + _policy_name(head.kind()) + " step from one arm to another and have no "
-                    + "slope between; SoftmaxExplorer, EXP3, EXP4, GradientBandit and the Thompson samplers have probabilities that move with their records")
+        raise _stepping(head, where)
     if sampled:
         _judged(head, where)
-        var shared = head.places().s
-        if shared > 0:
-            raise Error("NotImplementedError: " + where + ": with n_arm_features the draws of LinTS share " + String(shared) + " normals, and the gradient "
-                        + "of the mean over their held draws is not served: that of a LinTS without n_arm_features is")
     var rounds = _rounds_of(head^, a, q, n, where)
     var p = rounds.head.places()
     if q[unsafe_offset=I_WRT] == 2:
         _taken(p.d > 0, "contexts", where)
+    elif q[unsafe_offset=I_WRT] == 3:
+        _taken(p.s > 0, "arm_features", where)
     if sampled:
         if q[unsafe_offset=I_WRT] == 1:
             _taken(False, "advice", where)
-        var by_contexts = q[unsafe_offset=I_WRT] == 2
+        var wrt = WRT_STATE
+        if q[unsafe_offset=I_WRT] > 0:
+            wrt = WRT_CONTEXTS if q[unsafe_offset=I_WRT] == 2 else WRT_ARM_FEATURES
         var given = _shaped(a, q, name, [n, p.k], where)
+        var shape = _shape_of(rounds, wrt)
+        if a[unsafe_offset=A_ALONG] != 0:
+            var asked = BdAsked(AL_CHANCES, wrt, rounds^, given)
+            _along[C](a, q, asked, "gradient", shape, MEMBER_F32, where, result)
+            return
         var made = WordAnswers(bd_any_there(a, q))
-        var place = made.add("gradient", [n, p.d]) if by_contexts else made.add("gradient", _one(p.total()))
-        bd_thompson_bar_on[C](rounds, given, by_contexts, place)
+        bd_thompson_bar_on[C](rounds, given, wrt, made.add("gradient", shape))
         made.mint(result)
         return
     var advised = q[unsafe_offset=I_WRT] == 1
@@ -415,6 +502,18 @@ def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, taken: Bool, res
     if not taken:
         wanted.append(p.k)
     var bar = _shaped(a, q, name, wanted, where)
+    if a[unsafe_offset=A_ALONG] != 0:
+        var wrt = WRT_ADVICE if advised else WRT_STATE
+        var shape = _shape_of(rounds, wrt)
+        var asked = BdAsked(AL_CHANCES, wrt, rounds^, bar)
+        if not taken:
+            _along[C](a, q, asked, "gradient", shape, MEMBER_F32, where, result)
+            return
+        var direction = _direction(a, q, asked, where)
+        var made = WordAnswers(bd_any_there(a, q))
+        bd_along_taken_on[C](asked, q[unsafe_offset=I_ALONG_OF], direction, WordGiven(), made.add("gradient", shape), where)
+        made.mint(result)
+        return
     var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("gradient", [n, p.m, p.k]) if advised else answers.add("gradient", _one(p.total()))
     bd_probabilities_bar_on[C](rounds, bar, taken, advised, to)

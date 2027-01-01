@@ -8,16 +8,17 @@ answer:
   cumulative_regret      bandits.cumulative_regret_vjp, in the mean rewards
   arm_scores             bandits.arm_scores_vjp, in the record, and in the contexts and the arms' features of a linear or logistic policy
   arm_probabilities      bandits.arm_probabilities_vjp, in the record of a policy that draws by weights or of a Thompson sampler, in EXP4's
-                         advice, and in the contexts of LinTS and LogisticTS
+                         advice, and in the contexts and the arms' features of LinTS and LogisticTS
   choose_arms           its propensities, with policy='softmax': bandits.choose_arms_vjp, in the expected rewards; the arms are a draw
   suggest                its propensities: bandits.suggest_vjp, in the record of a policy that draws by weights, and in EXP4's advice
   observe                bandits.observe_vjp, in the rewards, the record before, the contexts, the arms' features, the advice and the propensities
   arm_statistics         g at the numbers' places in the record, a mean's over its count
 
-AND AGAIN. Three of the gradients above have a rule themselves, each its own formula (autograd/function_rule_state.mojo), so the value of a policy, a
-regret and a softmax choice are differentiated twice in a session: estimate_policy_value_vjp and choose_arms_vjp state their function and take the
-deriver's pull of it, cumulative_regret_vjp its sums. The gradients of a policy's record have none: what they read is a record of sums, factors and
-coefficients that the policies lay out (bandits/words.mojo), by steps of the columns' own.
+AND AGAIN. The gradients above have a rule themselves, so what they are gradients of is differentiated twice in a session. Three are their own formulas
+(autograd/function_rule_state.mojo): estimate_policy_value_vjp and choose_arms_vjp state their function and take the deriver's pull of it,
+cumulative_regret_vjp its sums. Those of arm_scores, arm_probabilities, suggest and observe read a record that each policy lays out its own way
+(bandits/words.mojo), and which policy it is no shape says: `_pulled_again` asks the same functions along a direction (bandits/along.mojo), which read the
+record when they are called.
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RULE_EQ, RULE_LE, RULE_LT, RULE_NE, RuleBuild, RuleCall, rule_mark
@@ -26,7 +27,7 @@ from autograd.function_rule_steps import _counting
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 
-comptime BANDITS_VALUE_RULE = 22980  # this family's: 22980 .. 22990
+comptime BANDITS_VALUE_RULE = 22980  # this family's: 22980 .. 22991
 comptime BANDITS_REGRET_RULE = 22981
 comptime BANDITS_SCORES_RULE = 22982
 comptime BANDITS_PROBABILITIES_RULE = 22983
@@ -37,6 +38,7 @@ comptime BANDITS_SUGGEST_RULE = 22987
 comptime BANDITS_VALUE_AGAIN = 22988  # the gradients' own rules (module note AND AGAIN)
 comptime BANDITS_REGRET_AGAIN = 22989
 comptime BANDITS_CHOICE_AGAIN = 22990
+comptime BANDITS_PULLED_AGAIN = 22991
 
 comptime _CUMSUM = 75  # autograd/ops_api.mojo OPS_CUMSUM: [axis, exclusive, reverse]
 
@@ -123,6 +125,59 @@ def _scored(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _pulled_again(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The gradient of a gradient of arm_scores, arm_probabilities, suggest or observe (module note AND AGAIN): with C the one that reached it and `of` the
+    argument it is in, in every argument the same function along C, and in the gradient it was given the answer itself along C."""
+    var base = call.name.replace("_vjp", "")
+    var learns = base == "bandits.observe"
+    var bar_name = String("grad_state") if learns else String("grad_scores")
+    if base == "bandits.arm_probabilities":
+        bar_name = String("grad_probabilities")
+    elif base == "bandits.suggest":
+        bar_name = String("grad_propensities")
+    var of = call.text("wrt", "rewards" if learns else ("contexts" if base == "bandits.arm_scores" else "state"))
+    var bar = call.array(bar_name)
+    var held = call.array("state")
+    if held < 0 or bar < 0 or call.output != 0 or call.at("along") >= 0 or call.array("along") >= 0:
+        return False  # (a third derivative)
+    var names: List[String] = ["state", "contexts", "arm_features", "advice", "arms", "rewards", "propensities"]
+    for k in range(1, len(names)):  # small-loop(the arrays that may be left out)
+        if call.array(names[k]) < 0 and call.at(names[k]) >= 0:
+            return False  # (written into the call, where no backward finds it)
+    var kept = List[Int]()
+    var members = String("")
+    _kept_arrays(call, r, names, kept, members)
+    var line = List[Int]()  # the gradient's own call, with what it was given
+    for k in range(len(kept)):  # small-loop(the function's arrays)
+        line.append(kept[k])
+    var told = members + rule_mark(bar_name, len(line)) + ", "
+    line.append(r.keep_input(bar))
+    var g = r.gradient()
+    var pending = String("")
+    if not learns and call.at("pending") >= 0:
+        pending = ", \"pending\": " + String(call.whole("pending", 0))
+    var direction = String(", \"along_of\": \"") + of + "\""
+    told += rule_mark(String("along"), len(line)) + direction + (pending if base != "bandits.arm_probabilities" else String(""))
+    line.append(g)
+    for k in range(len(names)):  # small-loop(the arguments with a gradient)
+        var at = call.array(names[k])
+        if names[k] != "arms" and r.wants(at):
+            r.give(at, r.backward.call(call.name, line, told + ", \"wrt\": \"" + names[k] + "\"", call.in_shapes[at].dims()))
+    var after = call.array("new_state")
+    if after >= 0:
+        r.give_zero(after)  # (the record the rounds leave is made again, of the others: what moves it is in their gradients)
+    if r.wants(bar):
+        var dims = call.in_shapes[bar].dims()
+        var asked = members + rule_mark(String("along"), len(kept)) + direction + pending
+        if not learns:
+            asked += ", \"n_rounds\": " + String(dims[0])
+        kept.append(g)
+        var made = r.backward.call(base, kept, asked, dims)
+        r.give(bar, r.backward.output(made, 1, dims) if base == "bandits.suggest" else made)
+    r.refuse_answer(False, String(_NOT_FINITE))
+    return True
+
+
 def _give_weighed(call: RuleCall, mut r: RuleBuild, name: String, kept: List[Int], members: String) raises:
     """The gradients of a weighed policy's probabilities by the function `name`: in the record, and in EXP4's advice."""
     var held = call.array("state")
@@ -134,20 +189,24 @@ def _give_weighed(call: RuleCall, mut r: RuleBuild, name: String, kept: List[Int
 
 
 def _weighed(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """In the record, the advice and a linear Thompson sampler's contexts; arms that share their draws (arm_features) have no gradient."""
+    """In the record, the advice, and a linear Thompson sampler's contexts and arms' features."""
     var held = call.array("state")
     var contexts = call.array("contexts")
-    if held < 0 or call.array("arm_features") >= 0 or call.at("arm_features") >= 0:
+    var features = call.array("arm_features")
+    if held < 0 or (features < 0 and call.at("arm_features") >= 0):
         return False
     if (contexts < 0 and call.at("contexts") >= 0) or (call.array("advice") < 0 and call.at("advice") >= 0):
         return False  # (written into the call, where no backward finds it)
     var kept = List[Int]()
     var members = String("")
-    var names: List[String] = ["state", "contexts", "advice"]
+    var names: List[String] = ["state", "contexts", "arm_features", "advice"]
     _kept_arrays(call, r, names, kept, members)
     members += rule_mark(String("grad_probabilities"), len(kept))
     kept.append(r.gradient())
     _give_weighed(call, r, String("bandits.arm_probabilities_vjp"), kept, members)
+    if r.wants(features):
+        r.give(features, r.backward.call(String("bandits.arm_probabilities_vjp"), kept, members + ", \"wrt\": \"arm_features\"",
+                                         call.in_shapes[features].dims()))
     if r.wants(contexts):
         r.give(contexts, r.backward.call(String("bandits.arm_probabilities_vjp"), kept, members + ", \"wrt\": \"contexts\"",
                                          call.in_shapes[contexts].dims()))
@@ -391,15 +450,18 @@ struct BanditsRules(RuleFamily):
             return BANDITS_REGRET_AGAIN
         if name == "bandits.choose_arms_vjp":
             return BANDITS_CHOICE_AGAIN
+        if (name == "bandits.arm_scores_vjp" or name == "bandits.arm_probabilities_vjp" or name == "bandits.suggest_vjp"
+                or name == "bandits.observe_vjp"):
+            return BANDITS_PULLED_AGAIN
         return -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= BANDITS_VALUE_RULE and rule <= BANDITS_CHOICE_AGAIN
+        return rule >= BANDITS_VALUE_RULE and rule <= BANDITS_PULLED_AGAIN
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule >= BANDITS_VALUE_AGAIN
+        return rule >= BANDITS_VALUE_AGAIN and rule <= BANDITS_CHOICE_AGAIN
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -422,7 +484,7 @@ struct BanditsRules(RuleFamily):
             return String(". Its rule serves gradients with respect to state, contexts and arm_features; of BernoulliTS' scores, Beta draws, it is "
                           + "the slope of the quantile at each draw's level")
         if name == "bandits.arm_probabilities":
-            return String(". Its rule serves gradients with respect to state, advice and contexts, of SoftmaxExplorer, EXP3, EXP4, GradientBandit and "
+            return String(". Its rule serves gradients with respect to state, advice, contexts and arm_features, of SoftmaxExplorer, EXP3, EXP4, GradientBandit and "
                           + "the Thompson samplers")
         if name == "bandits.choose_arms":
             return String(". Its rule serves gradients of propensities with respect to expected_rewards, with policy='softmax'; the arms are a draw")
@@ -441,7 +503,8 @@ struct BanditsRules(RuleFamily):
         if name == "bandits.choose_arms_vjp":
             return String(". Its rule serves gradients with respect to expected_rewards and grad_propensities, the arms held")
         if name.endswith("_vjp"):
-            return String(". It is itself a gradient, and a second derivative is not offered")
+            return String(". Its rule serves gradients with respect to the gradient it was given and every argument but the arms; with along, which makes it a "
+                          + "second derivative, it has none")
         return String("")
 
     @staticmethod
@@ -460,6 +523,8 @@ struct BanditsRules(RuleFamily):
             return _looked(call, r)
         if rule == BANDITS_SUGGEST_RULE:
             return _suggested(call, r)
+        if rule == BANDITS_PULLED_AGAIN:
+            return _pulled_again(call, r)
         return _chosen(call, r)
 
 

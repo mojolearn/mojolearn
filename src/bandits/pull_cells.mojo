@@ -40,7 +40,7 @@ def bd_width_parts(d: Int, s: Int) -> Int:
 @always_inline
 def bd_width_back[FORM: Int](u: Int, a: QuadArgs, w: BW):
     """BC_WIDTH_BACK. Of arm u % K in round u // K, with the gradient at i0 + u in its number: g u (d words), w (d), v (s), g e (s) and m (s), to its
-    words from i1 on."""
+    words from i1 on. FORM 4 (arms that share draws): BC_CHANCE_HELD_BACK's s + 2 numbers of it stand at i4, which hold the gradient, and i0 holds ones."""
     var k = fw(w, F_K)
     var d = fw(w, F_D)
     var s = fw(w, F_S)
@@ -50,7 +50,7 @@ def bd_width_back[FORM: Int](u: Int, a: QuadArgs, w: BW):
     var rest = white.unsafe_offset(d)
     var bent = rest.unsafe_offset(s)
     var back = bent.unsafe_offset(s)
-    bd_width_slopes[FORM, True](w, i, u - i * k, white, rest, back, into, bent)
+    bd_width_slopes[FORM, True](w, i, u - i * k, white, rest, back, into, bent, w.unsafe_offset(a.i4 + u * (s + 2) + 1))
     var g = w[unsafe_offset=a.i0 + u]
     for p in range(d):  # the context's numbers
         into[unsafe_offset=p] = dmul(g, into[unsafe_offset=p])

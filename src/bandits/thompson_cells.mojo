@@ -36,9 +36,9 @@ from core.special_d64 import sd_digamma, sd_expit, sd_ndtr, sd_softplus
 from core.special_dist_d64 import gl16_at
 from core.tails_d64 import d_betainc, d_log_beta
 from optimize.quad_words import QuadArgs
-from bandits.arm_cells import bd_normal, bd_posterior
+from bandits.arm_cells import bd_held_sum, bd_normal, bd_posterior
 from bandits.linear_cells import bd_shared_row, bd_whitened
-from bandits.words import BK_BETA, BK_LIN_TS, BK_NORMAL, BW, F_AB, F_AN, F_AS, F_AT, F_D, F_K, F_P0, F_P1, F_ROUND, F_S, F_X, F_Z, fw
+from bandits.words import BK_BETA, BK_LIN_TS, BK_NORMAL, BW, F_AB, F_AN, F_AT, F_D, F_K, F_P0, F_P1, F_ROUND, F_S, F_X, F_Z, fw
 
 #: an arm's law: its centre and width, of a Beta law a and b, and what its density needs to hold 1: of a normal law 1 / (s sqrt(2 pi)), 0 of a point,
 #: of a Beta law the logarithm of the factor
@@ -74,10 +74,11 @@ def bd_law[KIND: Int](u: Int, a: QuadArgs, w: BW, own: BW):
     to[unsafe_offset=TL_B] = D64_ZERO
     comptime if KIND == BK_BETA:
         var n = w[unsafe_offset=fw(w, F_AN) + arm]
-        var sum = w[unsafe_offset=fw(w, F_AS) + arm]
-        # (the float32 shapes that BC_SCORE draws by)
-        var first = dfrom_f32(dto_f32(dadd(w[unsafe_offset=F_P0], sum)))
-        var second = dfrom_f32(dto_f32(dadd(w[unsafe_offset=F_P1], dsub(n, sum))))
+        var moved = D64_ZERO
+        var sum = bd_held_sum(w, arm, moved)
+        # (the float32 shapes that BC_SCORE draws by; `moved` is 0 but in a call that moves the record by a little)
+        var first = dadd(dfrom_f32(dto_f32(dadd(w[unsafe_offset=F_P0], sum))), moved)
+        var second = dsub(dfrom_f32(dto_f32(dadd(w[unsafe_offset=F_P1], dsub(n, sum)))), moved)
         to[unsafe_offset=TL_CENTRE] = dlog(ddiv(first, second))
         to[unsafe_offset=TL_WIDTH] = dsqrt(dadd(ddiv(D64_ONE, first), ddiv(D64_ONE, second)))
         to[unsafe_offset=TL_A] = first
@@ -336,9 +337,58 @@ def bd_chance_back[BETA: Bool](u: Int, a: QuadArgs, w: BW):
     (module note): in its centre, to i2 + u, and its width, to i3 + u; of a Beta law in the sum of the arm's rewards, to i2 + u."""
     var k = fw(w, F_K)
     var row = u // k
+    var in_width = D64_ZERO
+    w[unsafe_offset=a.i2 + u] = _chance_back[BETA](w.unsafe_offset(a.i0 + TL_LEN * k * row), w.unsafe_offset(a.i1 + k * row), k, u - row * k, in_width)
+    comptime if not BETA:
+        w[unsafe_offset=a.i3 + u] = in_width
+
+
+@always_inline
+def bd_chance_held_back(unit: Int, a: QuadArgs, w: BW, own: BW):
+    """BC_CHANCE_HELD_BACK. The same of arms that share draws: part r = unit % TL_PARTS of the gradients of arm u % K in row u // K, u = unit // TL_PARTS,
+    over the draws BC_CHANCE_HELD takes there: in its centre, its width and each of the s numbers of alpha q, which a draw e moves the centre by e_j times
+    as much as. To i3 + ((s + 2) u + number) TL_PARTS + r; the laws at i0, q at i1, the gradients in the probabilities at i2. `own`: TL_LEN K + 2 s + 2
+    words."""
+    var k = fw(w, F_K)
+    var s = fw(w, F_S)
+    var u = unit // TL_PARTS
+    var part = unit - u * TL_PARTS
+    var row = u // k
     var arm = u - row * k
     var laws = w.unsafe_offset(a.i0 + TL_LEN * k * row)
-    var bars = w.unsafe_offset(a.i1 + k * row)
+    var moves = w.unsafe_offset(a.i1 + s * k * row)
+    var bars = w.unsafe_offset(a.i2 + k * row)
+    var normals = own.unsafe_offset(TL_LEN * k)
+    var total = normals.unsafe_offset(s)
+    var alpha = w[unsafe_offset=F_P0]
+    for t in range(TL_LEN * k):  # the arms' laws
+        own[unsafe_offset=t] = laws[unsafe_offset=t]
+    for j in range(s + 2):  # the numbers
+        total[unsafe_offset=j] = D64_ZERO
+    var each = TL_PAIRS // TL_PARTS
+    for c in range(2 * each):  # the part's draws, and their negatives
+        var first = UInt64((fw(w, F_ROUND) + row + part * each + (c >> 1)) * (s + k))
+        for j in range(s):  # the shared normals
+            var e = bd_normal(w, first + UInt64(j))
+            normals[unsafe_offset=j] = e if (c & 1) == 0 else dneg(e)
+        for other in range(k):  # the arms
+            var move = D64_ZERO
+            for j in range(s):
+                move = dfma(moves[unsafe_offset=s * other + j], normals[unsafe_offset=j], move)
+            own[unsafe_offset=TL_LEN * other + TL_CENTRE] = dfma(alpha, move, laws[unsafe_offset=TL_LEN * other + TL_CENTRE])
+        var in_width = D64_ZERO
+        var in_centre = _chance_back[False](own, bars, k, arm, in_width)
+        total[unsafe_offset=0] = dadd(total[unsafe_offset=0], in_centre)
+        total[unsafe_offset=1] = dadd(total[unsafe_offset=1], in_width)
+        for j in range(s):
+            total[unsafe_offset=2 + j] = dfma(in_centre, normals[unsafe_offset=j], total[unsafe_offset=2 + j])
+    for j in range(s + 2):
+        w[unsafe_offset=a.i3 + ((s + 2) * u + j) * TL_PARTS + part] = ddiv(total[unsafe_offset=j], dfrom_int(2 * TL_PAIRS))
+
+
+@always_inline
+def _chance_back[BETA: Bool](laws: BW, bars: BW, k: Int, arm: Int, mut in_width: D64) -> D64:
+    """Of the gradients `bars` in the probabilities of k independent draws with these laws that in the arm's centre, or in its sum; and in its width."""
     var law = laws.unsafe_offset(TL_LEN * arm)
     var centre = law[unsafe_offset=TL_CENTRE]
     var width = law[unsafe_offset=TL_WIDTH]
@@ -370,6 +420,5 @@ def bd_chance_back[BETA: Bool](u: Int, a: QuadArgs, w: BW):
             comptime if BETA:
                 told = dadd(told, _leaned(law, mean, at, end))
             at = end
-    w[unsafe_offset=a.i2 + u] = first
-    comptime if not BETA:
-        w[unsafe_offset=a.i3 + u] = second
+    in_width = second
+    return first
