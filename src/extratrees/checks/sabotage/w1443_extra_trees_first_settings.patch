@@ -1,0 +1,16 @@
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -9093,5 +9093,5 @@
+                 queues.append(
+                     NodeQueue[DType.float32](
+-                        own_params[first + s] if SET else params, slot_rows, n_classes, tree_ids[first + s], base
++                        own_params[0] if SET else params, slot_rows, n_classes, tree_ids[first + s], base  # SABOTAGE w1443-extra-trees-first-settings (lane w1443): every tree of a set grows by the settings of the set's first
+                     )
+                 )
+@@ -10292,5 +10292,5 @@
+                 queues.append(
+                     NodeQueue[DType.float32](
+-                        own_params[first + s] if SET else params, slot_rows, Int32(1), tree_ids[first + s], base
++                        own_params[0] if SET else params, slot_rows, Int32(1), tree_ids[first + s], base  # SABOTAGE w1443-extra-trees-first-settings
+                     )
+                 )

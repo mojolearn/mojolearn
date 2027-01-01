@@ -5642,9 +5642,9 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         # (lane w665) every state of a family with notices advertises them (the ExtraTrees family's since this lane:
         # the warm start's UserWarning and the partial out-of-bag one); was `notices and not known[].et`
         var mask = _capabilities(known[].classifier, known[].importances or len(known[].imp) > 0, True, notices)
-        if not known[].et and known[].caps >= 0 and (known[].caps & XF_CAP_MEMBERS) != 0:
-            # (lane w1443) KIND-EXACT, of a state whose image grows several members' trees in the same rounds: an
-            # identical NVIDIA or AMD RandomForest image (`_fit_members`)
+        if known[].caps >= 0 and (known[].caps & XF_CAP_MEMBERS) != 0:
+            # (lane w1443) KIND-EXACT, of a state whose image grows several members' trees in the same launches or
+            # rounds: an identical ExtraTrees GPU image, or an identical NVIDIA or AMD RandomForest one (`_fit_members`)
             call[].reads |= MEMBER_READS_MEMBERS
         if _slot_dev_rows(known, call):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
@@ -5960,11 +5960,13 @@ struct _Grown(Movable):
 
 
 def _members_shape(slot: _SlotPtr, call: _CallPtr) -> Int:
-    """Whether `_fit_members` fits this member, and by which form (_FM_*): a best-splitter tree or a random forest over one
+    """Whether `_fit_members` fits this member, and by which form (_FM_*): a tree or a forest of either layout over one
     column of targets, a classifier's or the squared error's, with no row or class weights, out-of-bag words, warm start,
     constraints or pruning. -1: anything else (its lone fit's). No word of the call or the state is changed."""
-    if slot[].rte or slot[].et or slot[].oob or _warm_asked(slot):
+    if slot[].rte or slot[].oob or slot[].caps < 0 or _warm_asked(slot):
         return -1
+    if slot[].et and slot[].classifier and (slot[].caps & XF_CAP_ET_CODES) == 0:
+        return -1  # (a host image's float32 codes: no image that serves the request)
     if (call[].fit_output != 0 or call[].column_index.rows > 0 or call[].weights.rows > 0 or call[].y.cols != 1
             or call[].y.rows != call[].x.rows or (call[].flags & _FM_LONE_FLAGS) != 0):
         return -1
@@ -6026,6 +6028,7 @@ def _member_request(slot: _SlotPtr, call: _CallPtr, key: EntryRef, rows: _GroupR
     var request = forest_request(_config_of(slot), key, grown.rows, grown.cols, grown.classes, rows.x, rows.y, fit, False)
     if rows.store_id >= 0:
         request.session = rows.store_id
+    request.y_codes = slot[].et and slot[].classifier
     return request^
 
 
@@ -6045,9 +6048,11 @@ def _member_grown(slot: _SlotPtr, key: EntryRef, handle: Int, mut grown: _Grown,
 def _fit_members[name: StaticString](carrier: _CallPtr, estimator: String) raises:
     """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the fits of several tree or forest members by ONE request of the
     image (XF_FIT_MEMBERS, ensemble/forest_members.mojo: a fold's rows and tables made once, every member's trees in
-    flight served by one wait a cycle), each member's words its lone fit's.
+    flight served by one wait a cycle; extratrees/forest_members.mojo: the members' trees more trees of the same
+    launches), each member's words its lone fit's.
 
-    WHICH MEMBERS: `_members_shape`, of the first such member's kind. Every other is left MEMBERS_ALONE, untouched.
+    WHICH MEMBERS: `_members_shape`, of the first such member's kind and layout (a search over `splitter` holds two
+    images' trees). Every other is left MEMBERS_ALONE, untouched.
     THE FOLD GROUPS: `_members_alike`. A group's rows are taken ONCE (`_GroupRows.open`), by `_fit`'s own statements.
     WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit` leaves it; ALONE, where its group's rows or its request refused,
     or the image did not serve it or said so of it; FAILED where its export is refused.
@@ -6059,14 +6064,19 @@ def _fit_members[name: StaticString](carrier: _CallPtr, estimator: String) raise
     var shapes = List[Int](length=count, fill=-1)
     var leads = List[Int]()  # per group: its first member
     var classifier = False
+    var et = False
+    var key = entry_ref_gil_free(carrier[].route.entry)
     for i in range(count):  # driver-loop: over the members (which the request fits, and whose rows they share)
         var call = member_members_call(request, i)
         try:
             var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
             var shape = _members_shape(slot, call)
-            if shape < 0 or (len(leads) > 0 and slot[].classifier != classifier):
+            if shape < 0 or (len(leads) > 0 and (slot[].classifier != classifier or slot[].et != et)):
                 continue
+            if len(leads) == 0:
+                key = entry_ref_gil_free(_route_entry(slot, call))
             classifier = slot[].classifier
+            et = slot[].et
             shapes[i] = shape
         except:
             continue  # (its lone fit's words)
@@ -6082,7 +6092,6 @@ def _fit_members[name: StaticString](carrier: _CallPtr, estimator: String) raise
     var groups = len(leads)
     if groups == 0:
         return
-    var key = entry_ref_gil_free(carrier[].route.entry)
     var rows = List[_GroupRows](capacity=groups)
     var grown = List[_Grown](capacity=count)
     var fm = ForestMembers(classifier)
