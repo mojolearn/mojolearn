@@ -27,8 +27,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_zero import enqueue_fill
 from core.fold_x_word import fold_x_slot  # lane w1183: lengths in a slot
-from core.transport_abi import BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_SLOT, BLOCK_PART_ZEROS
-from core.transport_abi import STEPS_OF_CHECK, STEPS_OF_MARKS
+from core.xp_dev_block import BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_SLOT, BLOCK_PART_ZEROS
+from core.xp_dev_steps import STEPS_OF_CHECK, STEPS_OF_MARKS
 from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
@@ -407,7 +407,7 @@ def class_weight_rows_device(codes: Int, n: Int, k: Int, table_at: Int, weights:
 
 def block_device(p: List[Int]) raises -> Int:
     """The slot of p[0] words laid out from p[1] parts, each three integers behind them (kind, source, words; module note
-    and core/transport_abi.mojo XP_DEV_BLOCK). The parts fill the block exactly. The caller frees it."""
+    and core/xp_dev_block.mojo XP_DEV_BLOCK). The parts fill the block exactly. The caller frees it."""
     var total = p[0]
     var parts = p[1]
     if total < 1 or parts < 1 or len(p) != 2 + 3 * parts:

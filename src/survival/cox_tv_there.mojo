@@ -28,7 +28,8 @@ from core.member_predict_dst import MemberLeft, member_left_keep
 from core.prep_entry_table import xp_transport_call
 from core.session_context import sequence_ctx
 from core.transfer import transfer_download_list, transfer_upload_list
-from core.transport_abi import XP_DEV_LABEL_CODES, XP_DEV_READ
+from core.transport_abi import XP_DEV_READ
+from core.xp_dev_codes import XP_DEV_LABEL_CODES
 from survival.cox_tv import (
     CoxTvRoles, CoxTvTable, cox_tv_formula_covariates, cox_tv_formula_roles, cox_tv_roles_check, cox_tv_table,
     TV_SLOTS, TV_SLOT_X, TV_SLOT_START, TV_SLOT_STOP, TV_SLOT_EVENT, TV_SLOT_WEIGHT, TV_SLOT_STRATA, TV_SLOT_IDS,
