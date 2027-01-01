@@ -505,3 +505,8 @@ streaming.progressive_val_score	decision	scores of models fitted batch after bat
 # ---- lane S13: systems of equations (the program a system becomes takes its parameters in args, and every solver that takes it differentiates in them)
 integrate.equation_system	text	a model's names and equations, held as words
 integrate.system_*	text	a model's names and equations, held as words, and the program they become
+# ---- lane S7: networks fitted to equations (network_evaluate has a rule: neuralops/rules_networks.mojo)
+neuralops.network_init	draw	weights drawn by a seed for the layers' sizes; the coefficients are handed back
+neuralops.network_fit	owed	the last weights move with the first ones, with x, y and sample_weight, through every step of Adam: the transpose of the steps, as cde.neural_cde_fit_vjp takes it, each step asking the loss's second derivatives along a direction
+neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the coefficients are handed back
+neuralops.pino_fit	owed	as network_fit: the last weights move with the first ones, with x, y and sample_weight, through every step of Adam

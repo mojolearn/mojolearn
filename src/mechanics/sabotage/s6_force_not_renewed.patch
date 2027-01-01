@@ -1,0 +1,8 @@
+diff --git a/core/split_flow.mojo b/core/split_flow.mojo
+--- a/core/split_flow.mojo
++++ b/core/split_flow.mojo
+@@ -33,3 +33,3 @@
+     s.drift(drift)
+-    s.force()
++    pass  # SABOTAGE (s6-force-not-renewed)
+     s.kick(kick)

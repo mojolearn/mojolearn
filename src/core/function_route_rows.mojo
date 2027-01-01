@@ -92,6 +92,8 @@ from interpolative.function_rows_interpolative import (
 from fem.function_rows_fem import fn_fem_route_serves, fn_fem_route, FN_FEM_ROUTE_TABLES
 # lane w1299: controlled differential equations (cde/cde_entry.mojo; the unit cde serves it and holds nothing else)
 from cde.function_rows_cde import fn_cde_route_serves, fn_cde_route, FN_CDE_ROUTE_TABLES
+# lane S6: Hamiltonian and Lagrangian mechanics (mechanics/mechanics_entry.mojo; the unit mechanics serves it and holds nothing else)
+from mechanics.function_rows_mechanics import fn_mechanics_route_serves, fn_mechanics_route, FN_MECHANICS_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # the FFT table (moved out of f3b unchanged by lane untangle2-map: the signal unit serves it)
@@ -528,6 +530,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_streaming_route(table)
     if fn_cde_route_serves(table):  # lane w1299
         return fn_cde_route(table)
+    if fn_mechanics_route_serves(table):  # lane S6
+        return fn_mechanics_route(table)
     if fn_pce_route_serves(table):  # lane w1297
         return fn_pce_route(table)
     if fn_rl_route_serves(table):  # lane w1365
@@ -587,7 +591,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES
         + ", " + FN_MULTIGRID_ROUTE_TABLES + ", " + FN_CATALOG_ROUTE_TABLES + ", " + FN_INTERPOLATIVE_ROUTE_TABLES
         + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_CVXLAYERS_ROUTE_TABLES
-        + ", " + FN_DMD_ROUTE_TABLES + ", " + FN_CDE_ROUTE_TABLES
+        + ", " + FN_DMD_ROUTE_TABLES + ", " + FN_CDE_ROUTE_TABLES + ", " + FN_MECHANICS_ROUTE_TABLES
         + ", " + FN_SINDY_ROUTE_TABLES + ", " + FN_VI_ROUTE_TABLES
         + ", " + FN_MANIFOLDOPT_ROUTE_TABLES + ", " + FN_OT_ROUTE_TABLES
         + ", " + FN_TENSOR_ROUTE_TABLES + ", " + FN_TSML_ROUTE_TABLES

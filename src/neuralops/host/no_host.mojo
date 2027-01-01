@@ -58,14 +58,18 @@ def _fft_pass(kind: Int, axis: Int, length: Int) -> FftPass:
     return FftPass(axis, length, length, inverse, False, scale, scaled)
 
 
-def _host_fft(src: NoPtr, tmp: NoPtr, dst: NoPtr, lines: Int, length: Int, kind: Int, rows: Int) raises:
+def _host_fft(src: NoPtr, tmp: NoPtr, dst: NoPtr, lines: Int, length: Int, kind: Int, rows: Int, alone: Bool) raises:
     """The complex DFT of `lines` lines of `length` points (rows == 0), src into dst; or of `lines` planes of
-    (rows, length): the last axis from src into tmp, then the rows from tmp into dst."""
+    (rows, length): the last axis from src into tmp, then the rows from tmp into dst; `alone`: the rows' axis alone,
+    src into dst."""
     if rows == 0:
         var dims: List[Int] = [lines, length]
         fft_host_pass(src, False, dims, _fft_pass(kind, 1, length), False, False, False, dst)
         return
     var dims2: List[Int] = [lines, rows, length]
+    if alone:
+        fft_host_pass(src, False, dims2, _fft_pass(kind, 1, rows), False, False, False, dst)
+        return
     fft_host_pass(src, False, dims2, _fft_pass(kind, 2, length), False, False, False, tmp)
     fft_host_pass(tmp, False, dims2, _fft_pass(kind, 1, rows), False, False, False, dst)
 
@@ -128,7 +132,7 @@ def no_run_host(p: NoProgram) raises:
         var f3 = _fp(fa[3])
         var f4 = _fp(fa[4])
         if op == NO_FFT:
-            _host_fft(f0, f1, f2, n0, n1, n2, n3)
+            _host_fft(f0, f1, f2, n0, n1, n2, n3, n4 == 1)
             continue
         var count = no_count(op, n0, n1, n2, n3, n4, n5, n6)
 

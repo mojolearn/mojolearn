@@ -1,0 +1,10 @@
+--- a/autograd/fno_layers.mojo
++++ b/autograd/fno_layers.mojo
+@@ -81,6 +81,6 @@
+             layers.append(FnoLayer(FNO_GELU, hidden, hidden))
+         if mlp > 0:
+             _mapped(layers, hidden, mlp, hidden)
+-            _skipped(layers, hidden, mlp_skip, entry)
++            _skipped(layers, hidden, mlp_skip, entry + 1)  # SABOTAGE S7a-fno-mlp-skip-source
+             if bent:
+                 layers.append(FnoLayer(FNO_GELU, hidden, hidden))

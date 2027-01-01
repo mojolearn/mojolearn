@@ -24,6 +24,17 @@ sensitivity.parameter_correlation
 sensitivity.confidence_region
 sensitivity.profile_likelihood
 sensitivity.identifiability
+integrate.solve_ivp_vjp
+neuralops.spectral_conv3d
+neuralops.spectral_conv3d_backward
+neuralops.network_init
+neuralops.network_fit
+neuralops.network_evaluate
+neuralops.network_evaluate_backward
+neuralops.pino_init
+neuralops.pino_fit
+neuralops.pino_evaluate
+neuralops.pino_evaluate_backward
 integrate.equation_system
 integrate.system_state
 integrate.system_parameter

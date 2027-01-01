@@ -50,7 +50,7 @@ comptime _ARGUMENT_FORM_FIRST = 9
 
 def sequential_layer_name(code: Int) -> String:
     """The old package's `layer_names[code]` (bindings/mojolearn/_x_sequence_model.py `_SEQUENTIAL_CONTEXT`, with the
-    later lanes' additions): "" for a code it never named (21 .. 31, 68 .. 71, past 107)."""
+    later lanes' additions): "" for a code it never named (21 .. 31, 68 .. 71, past 109)."""
     var names: List[String] = [
         "", "linear", "relu", "sigmoid", "tanh", "softmax", "layer_norm", "dropout", "residual", "reshape", "permute",
         "flatten", "conv2d", "max_pool2d", "avg_pool2d", "conv1d", "max_pool1d", "avg_pool1d", "adaptive_avg_pool1d",
@@ -79,7 +79,7 @@ def sequential_layer_name(code: Int) -> String:
         "mamba1_block", "mamba2_block", "mamba3_block", "transformer_block",
         "moe",
         "gcn_conv", "sage_conv", "gat_conv", "gin_conv", "spectral_conv1d",
-        "sparsemax", "quadratic_program", "equilibrium",
+        "sparsemax", "quadratic_program", "equilibrium", "spectral_conv2d", "spectral_conv3d",
     ]
     if code < 0 or code >= len(names):
         return String("")

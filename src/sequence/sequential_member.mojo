@@ -23,7 +23,7 @@ workspace per descriptor call, as the CNN member's route).
 
 NEW WORDS (core/schema/nn_sequential.json packs them): [0] the form: 0 Sequential(...) ([1] the input_shape's
 dimension count (0: None), [2 ..] its dimensions: autograd/sequential_admit.mojo `sequential_shape_hook`), 1 UNet
-(THE UNET WORDS), 2 LanguageModel (THE LANGUAGE MODEL WORDS), 3 Sequential.load ([1]
+(THE UNET WORDS), 4 FNO (THE FNO WORDS), 2 LanguageModel (THE LANGUAGE MODEL WORDS), 3 Sequential.load ([1]
 the path's byte count, [2 ..] its UTF-8 bytes eight a word: `sequential_checkpoint_hook`).
 
 METHODS (op TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
@@ -260,7 +260,7 @@ from sequence.sequential_member_args import (
     SEQ_DTYPE_BF16,
 )
 from autograd.sequential_describe import (
-    SeqDesc, SeqLayer, seq_append, seq_simple, seq_program, seq_sample_shape, seq_unet, seq_language_model,
+    SeqDesc, SeqLayer, seq_append, seq_simple, seq_program, seq_sample_shape, seq_unet, seq_fno, seq_language_model,
     # lane w677 (S6): the records one call adds are one module (state_dict's keys; seq_add_form is called through it)
     seq_add_module, seq_module_close,
     # lane w677a: the one rule for "a layer takes its size from the sample's shape" (was a copy of its loop, twice)
@@ -276,6 +276,7 @@ from autograd.sequential_admit import SEQ_EMBEDDING  # lane w640b: a time-major 
 from autograd.sequential_admit import SEQ_FLATTEN  # lane w721: a model without layers answers its input
 from autograd.sequential_admit import (
     SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_QUERY_QUADRATIC_PROGRAM, SEQ_QUERY_EQUILIBRIUM, SEQ_UNET_FORM, SEQ_UNET_WORDS,
+    SEQ_QUERY_SPECTRAL_CONV2D, SEQ_QUERY_SPECTRAL_CONV3D, SEQ_FNO_FORM, SEQ_FNO_WORDS,
     SEQ_CHECKPOINT_FORM, SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_MHA, SEQ_LM_HEAD, SEQ_MHA_SELF,
     SEQ_MHA_MEMORY_UNSET, SEQ_LINEAR, SEQ_LAYER_NORM, SEQ_CONV2D, SEQ_CONV1D, seq_query_bare_code, SEQ_CONV3D,
     # lane w640 (S4): Sequential(*layers)'s words
@@ -1084,7 +1085,7 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         for k in range(o[1]):  # small-loop(the method's option words)
             words.append(src[unsafe_offset=k])
     if ((query >= 0 and query < SEQ_QUERY_LAYERS_END) or query == SEQ_QUERY_ADD or query == SEQ_QUERY_QUADRATIC_PROGRAM
-            or query == SEQ_QUERY_EQUILIBRIUM):
+            or query == SEQ_QUERY_EQUILIBRIUM or query == SEQ_QUERY_SPECTRAL_CONV2D or query == SEQ_QUERY_SPECTRAL_CONV3D):
         if len(words) == 0:
             var code = seq_query_bare_code(query)
             if code < 0:
@@ -5274,6 +5275,14 @@ def _new(call: _CallP) raises:
         for k in range(SEQ_UNET_WORDS):  # small-loop(the UNet words)
             words.append(w[unsafe_offset=k])
         call[].state = _mint(seq_unet(words))
+        return
+    if kind == SEQ_FNO_FORM:
+        if call[].param_count != SEQ_FNO_WORDS:
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the FNO form takes " + String(SEQ_FNO_WORDS) + " parameters")
+        var words = List[Float64](capacity=SEQ_FNO_WORDS)
+        for k in range(SEQ_FNO_WORDS):  # small-loop(the FNO words)
+            words.append(w[unsafe_offset=k])
+        call[].state = _mint(seq_fno(words))
         return
     if kind == SEQ_LM_FORM:
         if call[].param_count != SEQ_LM_WORDS:

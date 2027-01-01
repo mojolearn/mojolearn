@@ -1,0 +1,10 @@
+--- a/autograd/network_fit.mojo
++++ b/autograd/network_fit.mojo
+@@ -483,6 +483,6 @@
+     var wide = s.shape_nd(h).d[1]
+     var every: List[Int] = [-1]
+     var squares: List[Int] = [_op2(s, OPS_MUL, marks, network_square(s, h))]
+-    var held: List[Int] = [marks]
++    var held: List[Int] = [_const(s, s.shape_nd(marks).d[0], 1, Float32(1))]  # SABOTAGE S7a-network-short-batch-mean
+     var total = s.op(OPS_SUM, squares, every, List[Float32]())
+     return _scale(s, _op2(s, OPS_DIV, total, s.op(OPS_SUM, held, every, List[Float32]())), factor / Float32(wide))

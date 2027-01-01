@@ -3,8 +3,9 @@
 """THE PROGRAM FITS' STACK UNIT of the split C library (audit w981a, 2026-12-28: cut out of the nnrt unit, whose host
 compile took 407 s; capi/split/unit_nnrt.mojo CUT AGAIN ON 2026-12-28; core/split_unit.mojo): the part of the NnSession
 member that trains a Program, Program.fit and fit_if with the training loops of autograd/program_runtime.mojo
-(autograd/session_fit_member.mojo `session_fit_v1`). It serves no member family and no function table
-(tools/ops/capi_units.json "nnprogfit"). Exports `mjunit_nnprogfit_v1` only.
+(autograd/session_fit_member.mojo `session_fit_v1`), and the function entry of PINN, DeepONet and PINO, which train by the same
+loops (autograd/network_entry.mojo; lane S7, 2027-01-01; its route row stands in the nnsession unit). It serves no member
+family and no function table of its own (tools/ops/capi_units.json "nnprogfit"). Exports `mjunit_nnprogfit_v1` only.
 
 WHAT A CALL PAYS. The entry is asked once per route (a state's construction) by autograd/member_route_rows_nn1.mojo and
 held in the state's plan; a fit goes from the member to this library through it once per fit call (autograd/
@@ -17,7 +18,8 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here, split_code_of,
 )
 from core.split_unit_names import SPLIT_UNIT_NNPROGFIT
-from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_SESSION_FIT
+from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_NETWORK_FN, NNRT_ENTRY_SESSION_FIT
+from autograd.network_entry import network_fn_entry_v1
 from autograd.session_fit_member import session_fit_v1
 
 
@@ -25,6 +27,8 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
     """Entry `which` (core/seam_ids_nnrt.mojo NNRT_ENTRY_*) of this unit."""
     if which == NNRT_ENTRY_SESSION_FIT:
         return session_fit_v1
+    if which == NNRT_ENTRY_NETWORK_FN:
+        return network_fn_entry_v1
     raise split_not_here("nnprogfit", "entry " + String(which))
 
 

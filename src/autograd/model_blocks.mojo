@@ -242,6 +242,7 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:   105 autograd/nn_sparsemax.mojo (sparsemax): no parameters, so only block_shape and block_forward call it
 #:   106 autograd/nn_quadratic.mojo (quadratic_program)
 #:   107 autograd/nn_equilibrium.mojo (equilibrium)
+#:   108, 109 autograd/nn_graph_kinds.mojo (spectral_conv2d, spectral_conv3d)
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
@@ -255,8 +256,9 @@ comptime LAYER_FLIP = 81
 # lane p090n-kinds2 (2026-12-01): 99 moe (autograd/nn_moe.mojo LAYER_MOE)
 # lane nf-leftovers-2 (2026-12-02): 100..104 (autograd/nn_graph_kinds.mojo LAYER_GCN_CONV .. LAYER_SPECTRAL_CONV1D)
 # 105 (autograd/nn_sparsemax.mojo LAYER_SPARSEMAX), 106 (autograd/nn_quadratic.mojo LAYER_QUADRATIC_PROGRAM),
-# 107 (autograd/nn_equilibrium.mojo LAYER_EQUILIBRIUM)
-comptime BLOCK_LAST = 107
+# 107 (autograd/nn_equilibrium.mojo LAYER_EQUILIBRIUM),
+# 108 and 109 (autograd/nn_graph_kinds.mojo LAYER_SPECTRAL_CONV2D, LAYER_SPECTRAL_CONV3D)
+comptime BLOCK_LAST = 109
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 

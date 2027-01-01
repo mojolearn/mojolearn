@@ -1,0 +1,8 @@
+diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
+--- a/mechanics/solve_entry.mojo
++++ b/mechanics/solve_entry.mojo
+@@ -67,3 +67,3 @@
+         elif method == MECH_RUTH3:
+-            kicks = [0.0, -1.0 / 24.0, 0.75, 7.0 / 24.0]
++            kicks = [0.0, -1.0 / 24.0, 0.75, 5.0 / 24.0]  # SABOTAGE (s6-ruth-last-kick)
+             drifts = [1.0, -2.0 / 3.0, 2.0 / 3.0]

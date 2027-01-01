@@ -1,12 +1,9 @@
 diff --git a/astro/orbit.mojo b/astro/orbit.mojo
 --- a/astro/orbit.mojo
 +++ b/astro/orbit.mojo
-@@ -213,7 +213,7 @@
-     _drift(ws, y, as_m(_Y_C2, h))
-     _rhs(fc, ws, y, f)
-     _kick(ws, y, f, as_m(_Y_D1, h))
--    _drift(ws, y, as_m(_Y_C1, h))
-+    _drift(ws, y, as_m(as_m(_Y_C1, h), Float32(1.001)))  # SABOTAGE (coverage-astro-orbits-yoshida4)
- 
- 
- # ---------------------------------------------------------------------------------------------------- RK45
+@@ -268,4 +268,4 @@
+     split_stage(flow, as_m(_Y_C1, h), as_m(_Y_D1, h))
+-    split_stage(flow, as_m(_Y_C2, h), as_m(_Y_D2, h))
++    split_stage(flow, as_m(_Y_C2, h), as_m(as_m(_Y_D2, h), Float32(1.001)))  # SABOTAGE (coverage-astro-orbits-yoshida4)
+     split_stage(flow, as_m(_Y_C2, h), as_m(_Y_D1, h))
+     flow.drift(as_m(_Y_C1, h))
