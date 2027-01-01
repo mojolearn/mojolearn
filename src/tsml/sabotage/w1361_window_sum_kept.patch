@@ -1,0 +1,7 @@
+--- a/tsml/shapelet_cells.mojo
++++ b/tsml/shapelet_cells.mojo
+@@ -46,3 +46,3 @@
+                 where_ = p
+-        u.store(q.a1 + t, ddiv(least, dfrom_int(l)))
++        u.store(q.a1 + t, least)  # SABOTAGE w1361-window-sum-kept
+         i.store(Int(i.load(s + HQ_WHERE)) + t, Int32(where_))

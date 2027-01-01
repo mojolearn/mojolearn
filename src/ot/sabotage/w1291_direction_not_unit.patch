@@ -1,6 +1,6 @@
-diff --git a/ot/matrix_cells.mojo b/ot/matrix_cells.mojo
---- a/ot/matrix_cells.mojo
-+++ b/ot/matrix_cells.mojo
+diff --git a/formats/list_cells.mojo b/formats/list_cells.mojo
+--- a/formats/list_cells.mojo
++++ b/formats/list_cells.mojo
 @@ -141,3 +141,3 @@
      elif KIND == OK_UNIT:
 -        u.store(q.a4 + t, ddiv(u.load(q.a0 + t), dsqrt(u.load(q.a1 + t % q.a3))))

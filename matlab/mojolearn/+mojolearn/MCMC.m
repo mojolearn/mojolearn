@@ -1,11 +1,11 @@
 classdef MCMC < mojolearn.Model
-%MCMC  Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC).
+%MCMC  Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC). On a GPU the draws stay there: a Session reads them without a copy to the host, and summary computes its diagnostics there.
 %
 %   m = mojolearn.MCMC(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     sampler: The sampler (NUTS, HMC or RandomWalkMetropolis) and its target (estimator|None, required).
+%     sampler: The sampler (NUTS, HMC, MALA, RandomWalkMetropolis, SliceSampler, EllipticalSliceSampler, Gibbs, SGLD, SGHMC or ParallelTempering) and its target (estimator|None, required).
 %     num_warmup: Warmup iterations per chain (discarded; the step size and mass matrix are tuned here) (int, required).
 %     num_samples: Iterations per chain after warmup (int, required).
 %     num_chains: Independent chains, all run at once (int, default 1).
@@ -103,8 +103,11 @@ classdef MCMC < mojolearn.Model
             %     false).
             %   Returns accept_prob: The transition's mean acceptance probability.
             %   Returns potential_energy: The negative log density, up to a constant.
-            %   Returns diverging: 1 for a divergent transition.
-            %   Returns num_steps: Leapfrog steps.
+            %   Returns diverging: 1 for a divergent transition; for a slice sampler, 1 where no point of the slice was
+            %     found and the chain stayed; for SGLD and SGHMC, 1 where the move was not finite and was not taken.
+            %   Returns num_steps: Leapfrog steps; the density evaluations of SliceSampler and EllipticalSliceSampler,
+            %     and of Gibbs with its draws from full conditionals counted as one each; SGLD's gradient and SGHMC's
+            %     steps; the exchanges ParallelTempering made.
             %   Returns tree_depth: NUTS doublings.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('get_extra_fields', varargin{:});
         end

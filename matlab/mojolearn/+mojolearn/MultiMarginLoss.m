@@ -7,7 +7,7 @@ classdef MultiMarginLoss < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     p: 1 or 2 (int|float|bool|str|None|tuple|list, default 1).
 %     margin: The margin (int|float|bool|str|None|tuple|list, default 1.0).
-%     weight: Must be None (a per-class rescaling is not served) (None|list|tuple|array, default null).
+%     weight: One weight per class, which multiplies its losses (float32 models); None: every class weighs 1 (None|list|tuple|array, default null).
 %     size_average: Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both (int|float|bool|str|None|tuple|list, default null).
 %     reduce: Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number (int|float|bool|str|None|tuple|list, default null).
 %     reduction: 'mean' or 'sum' (int|float|bool|str|None|tuple|list, default "mean").

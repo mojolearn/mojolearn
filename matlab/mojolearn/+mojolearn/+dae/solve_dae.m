@@ -5,10 +5,10 @@ function varargout = solve_dae(varargin)
 %     t_span: an array (F64). The interval (t0, tf); tf may be the smaller. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
 %     y0: an array (F32). The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
 %     yp0: an array (F32), optional. A guess of dy/dt at t0, of y0's shape; None is 0.
-%     t_eval: an array (F64), optional. The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+%     t_eval: an array (F64), optional. The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
 %     args: an array (F32), optional. Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
-%     terminal: an array (F64), optional. Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
-%     direction: an array (F64), optional. The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+%     terminal: an array (F64), optional. Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
+%     direction: an array (F64), optional. The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
 %     fun: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (estimator|None, default null).
 %     method: 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5 (str, default "Radau").
 %     dense_output: Also answer ts, the times of the solver's own steps, and interpolants, its interpolant of each, for one initial state: integrate.OdeSolution(ts, interpolants) is then the solution as a function of the time (bool, default false).

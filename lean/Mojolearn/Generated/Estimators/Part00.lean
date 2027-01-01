@@ -314,7 +314,7 @@ mojolearn_model_file CagraIndex "CagraIndex"
 
 end CagraIndex
 
-/-- Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC).
+/-- Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC). On a GPU the draws stay there: a Session reads them without a copy to the host, and summary computes its diagnostics there.
 
 Make it with `MCMC.new`. Methods: `run`, `getSamples`, `getExtraFields`, `summary`. Fitted attributes: `lastStateShapes_`, `lastState`, `drawsX_`, `drawsCoef_`, `drawsIntercept_`, `drawsSigma_`, `drawsMu_`, `drawsTau_`, `drawsTheta_`, `drawsEta_`, `drawsTheta0_`, `drawsTheta1_`, `drawsTheta2_`, `drawsTheta3_`, `extraDiverging_`, `extraAcceptProb_`, `extraPotentialEnergy_`, `extraNumSteps_`, `extraTreeDepth_`. -/
 mojolearn_model MCMC
@@ -323,7 +323,7 @@ namespace MCMC
 
 /-- The parameters of `MCMC` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The sampler (NUTS, HMC or RandomWalkMetropolis) and its target. Required. -/
+  /-- The sampler (NUTS, HMC, MALA, RandomWalkMetropolis, SliceSampler, EllipticalSliceSampler, Gibbs, SGLD, SGHMC or ParallelTempering) and its target. Required. -/
   sampler : Arg := .unset
   /-- Warmup iterations per chain (discarded; the step size and mass matrix are tuned here). Required. -/
   numWarmup : Arg := .unset
@@ -358,7 +358,7 @@ def run (m : MCMC) (rngKey : Arg := .unset) (extraFields : Arg := .unset) (initP
 def getSamples (m : MCMC) (groupByChain : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 9 "get_samples" Option.none Option.none Option.none (Runtime.given #[("group_by_chain", groupByChain)] kwargs)
 
-/-- Per-draw sampler fields of the kept draws, by name: diverging always, and each field run's extra_fields named (accept_prob, potential_energy, num_steps, tree_depth). Each is a vector of num_chains * num_draws values, or a (num_chains, num_draws) array with group_by_chain=True. Raises RuntimeError before run. Keywords: `group_by_chain` (default false): Shape (num_chains, num_draws) when True, else (num_chains * num_draws,). Outputs: `accept_prob`: The transition's mean acceptance probability; `potential_energy`: The negative log density, up to a constant; `diverging`: 1 for a divergent transition; `num_steps`: Leapfrog steps; `tree_depth`: NUTS doublings. -/
+/-- Per-draw sampler fields of the kept draws, by name: diverging always, and each field run's extra_fields named (accept_prob, potential_energy, num_steps, tree_depth). Each is a vector of num_chains * num_draws values, or a (num_chains, num_draws) array with group_by_chain=True. Raises RuntimeError before run. Keywords: `group_by_chain` (default false): Shape (num_chains, num_draws) when True, else (num_chains * num_draws,). Outputs: `accept_prob`: The transition's mean acceptance probability; `potential_energy`: The negative log density, up to a constant; `diverging`: 1 for a divergent transition; for a slice sampler, 1 where no point of the slice was found and the chain stayed; for SGLD and SGHMC, 1 where the move was not finite and was not taken; `num_steps`: Leapfrog steps; the density evaluations of SliceSampler and EllipticalSliceSampler, and of Gibbs with its draws from full conditionals counted as one each; SGLD's gradient and SGHMC's steps; the exchanges ParallelTempering made; `tree_depth`: NUTS doublings. -/
 def getExtraFields (m : MCMC) (groupByChain : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 10 "get_extra_fields" Option.none Option.none Option.none (Runtime.given #[("group_by_chain", groupByChain)] kwargs)
 
@@ -578,12 +578,16 @@ namespace RandomWalkMetropolis
 structure Params where
   /-- The target. Required. -/
   model : Arg := .unset
-  /-- The proposal's standard deviation. Warmup does not tune it. Default: `1.0`. -/
+  /-- The proposal's standard deviation, the starting point of its tuning when adapt_scale. Default: `1.0`. -/
   scale : Arg := .unset
+  /-- Tune the scale during warmup, by the dual averaging HMC tunes its step size with. last_state's step_size is the scale the draws were made with. Default: `false`. -/
+  adaptScale : Arg := .unset
+  /-- The acceptance probability adapt_scale aims at; 0.234 is the best for a random walk over many parameters, 0.44 for one. Default: `0.234`. -/
+  targetAcceptProb : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("model", p.model), ("scale", p.scale)]
+  #[("model", p.model), ("scale", p.scale), ("adapt_scale", p.adaptScale), ("target_accept_prob", p.targetAcceptProb)]
 
 mojolearn_new RandomWalkMetropolis "RandomWalkMetropolis"
 

@@ -1,0 +1,9 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -150,4 +150,4 @@
+             var ratio = ddiv(dfrom_int(n), dfrom_int(m))
+-            self.over_steep = dmul(u.load(slopes + 1), ratio)
+-            self.over_flat = dmul(u.load(slopes), ratio)
++            self.over_steep = ddiv(ratio, D64_TWO)  # SABOTAGE w1361-slope-unread
++            self.over_flat = dmul(D64_TWO, ratio)
+             self.across = dfrom_int(n - 1)

@@ -66,6 +66,7 @@ from autograd.program_calls import program_elementwise  # lane w1261: MANY POINT
 from autograd.program_control_grad import ControlVjpState, control_decision, control_vjp_release, replay_handles
 from autograd.program_entries import program_execute_prepare
 from autograd.program_kept import _keep_owner, replay_kept
+from autograd.program_kept import plan_refused  # lane w1390
 from autograd.program_optimize import _life
 from autograd.program_runtime import parameter_buffers
 from autograd.rankn import ShapeN
@@ -245,6 +246,11 @@ def program_slots_run[E: Exec & Movable & Deinitable, KIND: Int](
     var shapes = List[ShapeN]()
     var named = List[Int]()
     try:
+        comptime if E.IS_DEVICE:
+            if kept.refusal.byte_length() > 0:
+                # lane w1390: the device cannot hold this plan at the captured shapes: a replay at those shapes is
+                # refused in words made once with the plan, before its first launch (one length test otherwise)
+                plan_refused(kept, given)
         s[].tape.no_grad()
         s[].tape.reset()
         if lends:

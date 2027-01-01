@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -655,3 +655,3 @@
+     if dgt(rounds, D64_ZERO) and deq(w[unsafe_offset=F_P1], D64_ONE):
+-        var each = ddiv(in_usual, rounds)
++        var each = D64_ZERO  # SABOTAGE (w1392-baseline-unpulled)
+         for m in range(k):

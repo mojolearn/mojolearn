@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -452,3 +452,3 @@
+             low = dmin(low, u.load(q.a0 + r * q.a2 + k))
+-            high = dmax(high, u.load(q.a0 + r * q.a2 + k))
++            high = dmax(high, low)  # SABOTAGE w1361-envelope-is-the-series
+         u.store(q.a4 + t, low)

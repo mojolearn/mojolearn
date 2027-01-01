@@ -470,9 +470,14 @@ def _first_mode(call: RuleCall, n: Int) -> Int:
     return _mode_of(call, String("mode"), 0, n) if call.name == "tensor.tensor_ring" else 0
 
 
+def _taken(name: String) -> String:
+    """The argument that holds a decomposition's tensor: TensorLy's name, `input_tensor` in tensor_train and tensor_ring alone."""
+    return String("input_tensor") if name == "tensor.tensor_train" or name == "tensor.tensor_ring" else String("tensor")
+
+
 def _splits(call: RuleCall) raises -> List[List[Int]]:
     """The shape of every core of a train or a ring, in the order they are split: (r, I, r'), or (r, I, J, r') of a matrix' one."""
-    var x = call.array(String("tensor"))
+    var x = call.array(_taken(call.name))
     var made = List[List[Int]]()
     if x < 0:
         return made^
@@ -511,7 +516,7 @@ def _splits(call: RuleCall) raises -> List[List[Int]]:
 
 def _train(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var shapes = _splits(call)
-    var x = s.arg(String("tensor"))
+    var x = s.arg(_taken(call.name))
     var n = len(shapes)
     if x < 0 or call.output < 1 or call.output > n:
         return -1
@@ -910,7 +915,9 @@ struct TensorRules(RuleFamily):
             return String(". Its rule serves core and factors in tensor, where the kept singular values of every unfolding differ from all "
                           + "others, without mask and fixed_factors, and, of an iterated fit, where the factors hold at most 4096 numbers "
                           + "(it solves a system of that order); errors has none")
-        if name == "tensor.tensor_train" or name == "tensor.tensor_train_matrix" or name == "tensor.tensor_ring":
+        if name == "tensor.tensor_train" or name == "tensor.tensor_ring":
+            return String(". Its rule serves factors in input_tensor, where the kept singular values of every split differ from all others")
+        if name == "tensor.tensor_train_matrix":
             return String(". Its rule serves factors in tensor, where the kept singular values of every split differ from all others")
         if name == "tensor.symmetric_parafac_power_iteration":
             return String(". Its rule serves weights and factor in tensor, where the steps of every component have come to rest")
@@ -940,7 +947,7 @@ struct TensorRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        var x = call.array(String("tensor"))
+        var x = call.array(_taken(call.name))
         if x < 0:
             return
         var extents = call.in_shapes[x].dims()

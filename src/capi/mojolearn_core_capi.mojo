@@ -11633,6 +11633,10 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
 #     and a RandomStream among them is drawn per call: core/member_state_ops.mojo `member_seed_function`), a TREE (it
 #     may be explicit folds, which MAKE a state per call), BYTES, tensor ids, an untyped or 1-based value, the
 #     reserved "__index_base__" (`_positions_from_base` rewrites the values per call).
+#     (Audit w1389: the rule reads the CALLER's kind words, not the values after the call, because the call itself
+#     rewrites a stream given as a seed into the integer it drew, core/seed_stream.mojo `seed_given_draw`: kept, that
+#     integer would seed every later call. Verify tests core:identity.w1389.node-stream-second and its same_as twin,
+#     fault arm w1389-root-keeps-a-state.)
 #   * A VALUE READ FROM A TENSOR ({"@value": i}) and an estimator of the session among the values change per call: the
 #     caller asks for no keeping then (`kept` NULL), and such a call is decoded as before.
 #   * TWO CALLS AT ONCE: the kept values are never written after they are kept (`_function_call_decoded` with `kept`
@@ -11756,8 +11760,12 @@ def _function_call_body[KEPT: Bool](function: Int, n: Int, keys: Int, kinds: Int
             if kept_at != 0 and Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kept_at)[]) == 0:
                 # the node's first call that ran: its values kept for its later calls, or marked as decoded each time
                 if _function_named_fixed(n, kinds, named):
+                    # (audit w1389: the values change places with an empty `_Named` written into the block first, the
+                    # form of AGENTS.md part 6 for an owned value handed on; it was a move of `named` on this path
+                    # alone, behind `comptime if`, inside the `try`. No value is copied; `named` ends empty)
                     var block = unsafe_alloc[_Named](1)
-                    block.unsafe_write(named^)
+                    block.unsafe_write(_Named(List[String](), List[SchemaValue]()))
+                    swap(block[], named)
                     _put(kept_at, Int(block))
                 else:
                     _put(kept_at, _KEPT_NONE)

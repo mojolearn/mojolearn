@@ -31,6 +31,34 @@ bayesopt.*	num_samples	minimum	1	bayesopt/bayesopt_fn_entry.mojo	bo_count(q, I_S
 bayesopt.*	num_samples	maximum	65536	bayesopt/bayesopt_fn_entry.mojo	comptime _MOST_SAMPLES = 65536
 bayesopt.*	seed	minimum	0	bayesopt/admit.mojo	: seed must be from 0 to 4294967295, got
 bayesopt.*	seed	maximum	4294967295	bayesopt/admit.mojo	: seed must be from 0 to 4294967295, got
+# ---- moo
+moo.scalarize	F	shape	[...,m]	moo/moo_fn_entry.mojo	: F must hold the objectives along its last axis, (..., M), got shape
+moo.scalarize_vjp	F	shape	[...,m]	moo/moo_fn_entry.mojo	: F must hold the objectives along its last axis, (..., M), got shape
+moo.*	F	shape	[n,m]	moo/moo_fn_entry.mojo	 must hold a row for each point and a column for each objective, (n, M) with M at least
+moo.*	Y	shape	[n,m]	moo/moo_fn_entry.mojo	 must hold a row for each point and a column for each objective, (n, M) with M at least
+moo.*	pf	shape	[k,m]	moo/moo_fn_entry.mojo	 objectives and F
+moo.minimize	ref_dirs	shape	[h,m]	moo/moo_fn_entry.mojo	: ref_dirs has
+moo.minimize	ref_points	shape	[r,m]	moo/moo_fn_entry.mojo	: ref_points has
+moo.minimize	epsilon	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_EPSILON, String("epsilon"), 0.0, 1.0e300, where)
+moo.minimize	sampling	shape	[count,d]	moo/moo_fn_entry.mojo	: sampling must hold at most
+moo.non_dominated_sort	->rank	shape	[n]	moo/moo_fn_entry.mojo	answers.add(String("rank"), [f.n], MEMBER_I64)
+moo.crowding_distance	->distance	shape	[n]	moo/moo_fn_entry.mojo	answers.add(String("distance"), [f.n])
+moo.is_non_dominated	->mask	shape	[n]	moo/moo_fn_entry.mojo	answers.add(String("mask"), [y.n], MEMBER_I64)
+moo.hypervolume_vjp	->grad_F	shape_of	F	moo/moo_fn_entry.mojo	answers.add(String("grad_F"), [f.n, f.m])
+moo.hypervolume_vjp	->grad_ref_point	shape_of	ref_point	moo/moo_fn_entry.mojo	answers.add(String("grad_ref_point"), _shape(q, AM_SECOND))
+moo.scalarize_vjp	->grad_F	shape_of	F	moo/moo_fn_entry.mojo	answers.add(String("grad_F"), shape)
+moo.scalarize_vjp	->grad_weights	shape_of	weights	moo/moo_fn_entry.mojo	answers.add(String("grad_weights"), _shape(q, AM_SECOND))
+moo.minimize	n_gen	minimum	1	moo/moo_fn_entry.mojo	_count(q, QM_GENERATIONS, String("n_gen"), 1, MOO_GENERATIONS, where)
+moo.minimize	pop_size	minimum	2	moo/moo_fn_entry.mojo	: pop_size must be from 2 to 1048576, got
+moo.minimize	pop_size	maximum	1048576	moo/moo_fn_entry.mojo	: pop_size must be from 2 to 1048576, got
+moo.minimize	n_neighbors	minimum	2	moo/moo_fn_entry.mojo	_count(q, QM_NEAR, String("n_neighbors"), 2, 1 << 20, where)
+moo.minimize	seed	minimum	0	moo/moo_fn_entry.mojo	: seed must be from 0 to 4294967295, got
+moo.minimize	seed	maximum	4294967295	moo/moo_fn_entry.mojo	: seed must be from 0 to 4294967295, got
+moo.get_reference_directions	n_dim	minimum	2	moo/moo_fn_entry.mojo	_count(q, QM_DIMS, String("n_dim"), 2, 64, where)
+moo.get_reference_directions	n_dim	maximum	64	moo/moo_fn_entry.mojo	_count(q, QM_DIMS, String("n_dim"), 2, 64, where)
+moo.get_reference_directions	n_partitions	minimum	1	moo/moo_fn_entry.mojo	_count(q, QM_PARTITIONS, String("n_partitions"), 1, 1 << 20, where)
+moo.get_reference_directions	scaling	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_SCALING, String("scaling"), 0.0, 1.0, where)
+moo.get_reference_directions	scaling	maximum	1	moo/moo_fn_entry.mojo	_setting(f, FM_SCALING, String("scaling"), 0.0, 1.0, where)
 # ---- cvxlayers
 cvxlayers.cone_program	A	shape	[m,n] or [B,m,n]	cvxlayers/cvxlayers_fn_entry.mojo	var m = reader.rows(G_A, G_B, n, "A", "b")
 cvxlayers.cone_program	b	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	self.vector(side, shape[0], side_name, String(", a number for each row of ") + name)

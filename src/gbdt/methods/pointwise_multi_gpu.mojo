@@ -22,7 +22,7 @@ run the feature-group shard plans below.
 """
 from core.device_plan import DevicePlan
 from max.gpu.host import DeviceContext, DeviceBuffer
-from core.driver_device_ctx import driver_device_ctx_on
+from core.driver_device_ctx import driver_device_ctx, driver_device_ctx_on
 from core.host_parallel import host_parallelize
 from core.device_zero import enqueue_fill
 from core.multi_gpu import peer_clone, copy_columns_kernel, copy_scalar_kernel, transfer_queued
@@ -284,12 +284,49 @@ def pointwise_hist_dispatch(
     return False
 
 
+struct ShardColumns(Movable):
+    """The compressed columns on a plan's other devices, kept between the levels of ONE tree, whose columns do not change:
+    entry i is the i-th (block, rank) of a level in order, with the context it lies on. An entry is used again only for the
+    same words of the same buffer. Empty, and never touched, on one device."""
+    var contexts: List[DeviceContext]
+    var columns: List[DeviceBuffer[DType.uint32]]
+    var source: List[Int]  # the address of the entry's first word on the root
+    var words: List[Int]
+
+    def __init__(out self):
+        self.contexts = List[DeviceContext]()
+        self.columns = List[DeviceBuffer[DType.uint32]]()
+        self.source = List[Int]()
+        self.words = List[Int]()
+
+    def holds(self, at: Int, source: Int, words: Int) -> Bool:
+        return at < len(self.columns) and self.source[at] == source and self.words[at] == words
+
+    def keep(mut self, at: Int, device: DeviceContext, columns: DeviceBuffer[DType.uint32], source: Int, words: Int):
+        """Entry `at` made, or made again; the one before it is read by no launch (each level ends in waits)."""
+        if at < len(self.columns):
+            self.columns[at] = columns.copy()
+            self.contexts[at] = device.copy()
+            self.source[at] = source
+            self.words[at] = words
+            return
+        self.contexts.append(device.copy())
+        self.columns.append(columns.copy())
+        self.source.append(source)
+        self.words.append(words)
+
+    def __deinit__(deinit self):
+        _ = self.columns^  # the buffers before their contexts
+        _ = self.contexts^
+
+
 def gbdt_hist_dispatch[
     hist2_smem_mode: Int = HIST2_SMEM_MODE, ridx_stats: Bool = False,
     level_quant: Bool = False, group_width: Bool = False,
 ](
     plan: DevicePlan,
     ctx: DeviceContext,
+    mut kept: ShardColumns,
     mut blocks: List[DeviceBlock],
     depth: Int,
     n_live: Int,
@@ -322,7 +359,8 @@ def gbdt_hist_dispatch[
     one-device bit can move. Otherwise the feature-group shards, with the
     same checks and the same arguments the old branch gave them (the shard
     path never read `qstats`, `width_plans` or `replicas_override`,
-    and still does not).
+    and still does not). `kept`: the tree's `ShardColumns`, which only the
+    shards read.
     """
     if not plan.single():
         var devices = Int(plan.setting)
@@ -336,7 +374,7 @@ def gbdt_hist_dispatch[
                 raise Error("GBDT multi-GPU requires 1..64 devices")
         if skip_bridge:
             raise Error("GBDT multi-GPU does not expose the per-block scratch probe")
-        launch_feature_shards[hist2_smem_mode, ridx_stats](ctx, blocks,
+        launch_feature_shards[hist2_smem_mode, ridx_stats](ctx, kept, blocks,
             depth, n_live, n_rows, stat_count, max_leaves, sm_count,
             fixed_scale, cindex, row_index, stats, p_off, p_sz, ids,
             dense_ids, hist, hist_cells_per_leaf, devices, plan)
@@ -401,7 +439,7 @@ def _feature_descriptor(ctx: DeviceContext, values: List[UInt32]) raises -> Devi
 
 
 def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
-    ctx: DeviceContext, mut blocks: List[DeviceBlock], depth: Int,
+    ctx: DeviceContext, mut kept: ShardColumns, mut blocks: List[DeviceBlock], depth: Int,
     n_live: Int, n_rows: Int, stat_count: Int, max_leaves: Int, sm_count: Int,
     fixed_scale: MutPointer[Float32, MutAnyOrigin],
     mut cindex: DeviceBuffer[DType.uint32], mut row_index: DeviceBuffer[DType.uint32],
@@ -417,8 +455,9 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
     each rank's device comes from the plan value (`gbdt_plan_shard_device`).
 
     A shard owns only its compressed feature columns and histogram columns.
-    Row metadata and statistics are replicated. The existing driver still owns
-    the full root histogram and compressed index: this is not yet an out-of-core
+    The columns are copied at a tree's first level and kept (`kept`): every
+    level copied them again. Row metadata and statistics are replicated. The
+    existing driver still owns the full root histogram and compressed index: this is not yet an out-of-core
     fit. Original global row replication is retained even for the float-partial
     binary/half-byte kernels. The root receives disjoint columns, never sums of
     separately rounded histograms. Prefix scans and split selection stay global.
@@ -430,6 +469,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
         grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
     ctx.synchronize()
     var first_bin = 0
+    var entry = 0  # the (block, rank) in order: its place in `kept`
     for b in range(len(blocks)):
         ref block = blocks[b]
         var group_size = 4
@@ -456,7 +496,15 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
             var folds = prefix[end_feature] - prefix[first_feature]
             var first = first_bin + prefix[first_feature]
             var cells = max_leaves * stat_count * folds
-            var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
+            var source_group = first_group
+            var column_at = (block.first_column + source_group) * n_rows
+            var column_words = (end_group - first_group) * n_rows
+            var column_source = Int(cindex.unsafe_ptr()) + 4 * column_at
+            var stands = kept.holds(entry, column_source, column_words)
+            var on = gbdt_plan_shard_device(plan, rank)
+            seen.append(on)
+            # a shard whose columns stand runs on the context they lie on
+            var device = kept.contexts[entry].copy() if stands else driver_device_ctx(seen, rank)
             var desc_folds = List[UInt32]()
             var desc_offsets = List[UInt32]()
             var desc_groups = List[UInt32](length=nf, fill=0)
@@ -471,10 +519,14 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
                 _feature_descriptor(device, desc_groups), _feature_descriptor(device, desc_sizes),
                 block.replication_groups))
             var inputs = List[DeviceBuffer[DType.uint32]]()
-            var source_group = first_group
-            var columns = cindex.create_sub_buffer[DType.uint32](
-                (block.first_column + source_group) * n_rows, (end_group - first_group) * n_rows)
-            inputs.append(peer_clone(ctx, device, columns))
+            if stands:
+                inputs.append(kept.columns[entry].copy())
+            else:
+                var columns = cindex.create_sub_buffer[DType.uint32](column_at, column_words)
+                var there = peer_clone(ctx, device, columns)
+                kept.keep(entry, device, there, column_source, column_words)
+                inputs.append(there^)
+            entry += 1
             inputs.append(peer_clone(ctx, device, row_index))
             inputs.append(peer_clone(ctx, device, p_off))
             inputs.append(peer_clone(ctx, device, p_sz))

@@ -1,0 +1,8 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -465,3 +465,3 @@
+     _together(head, points.q, False, where)
+-    if pulls and q[unsafe_offset=I_WRT] != 0 and head.whole(AH_KIND) >= AK_Q_NPAREGO:
++    if pulls and q[unsafe_offset=I_WRT] != 0 and head.whole(AH_KIND) > 99:  # SABOTAGE (w1360-array-pull-unrefused)
+         raise Error("NotImplementedError: " + where + ": " + _acqf_name(head.whole(AH_KIND)) + " has no gradient in its array: the boxes and the "

@@ -33,10 +33,11 @@ from randstreams.qmc import QmcWP, sobol_word_at
 from usermodel.asked import ASK_PENDING, ask_pending, ask_pending_row, ask_row_at
 from bayesopt.fit_cells import bo_on, bw
 from bayesopt.kernel import BW, bo_distance2, bo_kernel, bo_log_h
+from bayesopt.volume_cells import bo_scalar, bo_scalar_pull, bo_volume, bo_volume_expected, bo_waiting_drawn
 from bayesopt.words import (
-    AH_BEST, AH_BETA, AH_ETA, AH_FAT, AH_FB, AH_LIMITED, AH_OBJECTIVE, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU, AH_TOP, AK_CEI, AK_EI, AK_KG,
-    AK_LOG_CEI, AK_LOG_EI, AK_MEAN, AK_PI, AK_Q_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB, MODEL_MAGIC, MR_KERNEL, MR_MAGIC, MR_MEAN,
-    MR_NOISE, MR_SCALE, MR_YMEAN, MR_YSD, PK_ON_MEAN, PK_ON_REF, PK_REF, PK_SLOPES, PK_TOP, W_ACT, W_B, W_COV, W_D, W_F, W_GB, W_GC, W_GM,
+    AH_BEST, AH_BETA, AH_ETA, AH_FAT, AH_FB, AH_LIMITED, AH_OBJECTIVE, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU, AH_TOP, AK_CEI, AK_EHVI, AK_EI, AK_KG,
+    AK_LOG_CEI, AK_LOG_EI, AK_MEAN, AK_PI, AK_Q_EHVI, AK_Q_EI, AK_Q_LOG_EI, AK_Q_NEHVI, AK_Q_NEI, AK_Q_NPAREGO, AK_Q_UCB, AK_UCB, MODEL_MAGIC, MR_KERNEL, MR_MAGIC, MR_MEAN,
+    MR_NOISE, MR_SCALE, MR_YMEAN, MR_YSD, PK_ON_MEAN, PK_ON_REF, PK_REF, PK_SLOPES, PK_TOP, W_ACT, W_B, W_BOXES, W_COV, W_D, W_F, W_GB, W_GC, W_GM, W_GOALS,
     W_GMF, W_GN, W_GR, W_GT, W_GX, W_HEAD, W_KB, W_KS, W_LF, W_LIMITS, W_M, W_MEAN, W_MF, W_MODEL, W_N, W_PICK, W_Q, W_REF, W_S, W_TOP, W_V,
     W_VAL, W_VB, W_VF, W_X, W_XF, W_XU, W_ZF, W_ZQ, model_cols, model_rows,
 )
@@ -343,6 +344,8 @@ struct _Counted(ImplicitlyCopyable, Movable):
     var eta: D64
     var relu: D64     # the improvement's softplus' width
     var root: D64     # sqrt(beta pi / 2), of the upper confidence bound alone
+    var goals: Int    # of a random scalarization: the objectives, and where its numbers stand
+    var scaled: Int
 
     @always_inline
     def __init__(out self, w: BW, rooted: Bool):
@@ -355,6 +358,26 @@ struct _Counted(ImplicitlyCopyable, Movable):
         self.eta = head[unsafe_offset=AH_ETA]
         self.relu = head[unsafe_offset=AH_TAU_RELU]
         self.root = dsqrt(dmul(head[unsafe_offset=AH_BETA], _PI_HALF)) if rooted else D64_ZERO
+        self.goals = bw(w, W_GOALS)
+        self.scaled = bw(w, W_BOXES)
+
+
+@always_inline
+def _aim[KIND: Int](w: BW, h: _Counted, f: BW, step: Int) -> D64:
+    """The number of one sample of one point that is to be large: the objective's, or of AK_Q_NPAREGO the scalarization of the objectives."""
+    comptime if KIND == AK_Q_NPAREGO:
+        return bo_scalar(w, h.scaled, h.goals, f, step)
+    else:
+        return f[unsafe_offset=h.objective * step]
+
+
+@always_inline
+def _aimed[KIND: Int](w: BW, h: _Counted, f: BW, step: Int, slope: D64, slopes: BW):
+    """`slope`, the derivative in that number, added to the ones in the outputs' samples."""
+    comptime if KIND == AK_Q_NPAREGO:
+        bo_scalar_pull(w, h.scaled, h.goals, f, step, slope, slopes)
+    else:
+        slopes[unsafe_offset=h.objective] = dadd(slopes[unsafe_offset=h.objective], slope)
 
 
 @always_inline
@@ -422,7 +445,7 @@ def _item[KIND: Int](w: BW, h: _Counted, f: BW, step: Int, mean: D64, ref_: D64,
     the mean and in the number an improvement is counted from."""
     var objective = h.objective
     var limited = h.limited
-    var y = f[unsafe_offset=objective * step]
+    var y = _aim[KIND](w, h, f, step)
     on_mean = D64_ZERO
     on_ref = D64_ZERO
     comptime if KIND == AK_Q_UCB:
@@ -457,9 +480,20 @@ def _item[KIND: Int](w: BW, h: _Counted, f: BW, step: Int, mean: D64, ref_: D64,
         var value = dmul(x, share)
         for o in range(h.m):  # the outputs
             slopes[unsafe_offset=o] = dmul(value, slopes[unsafe_offset=o])
-        slopes[unsafe_offset=objective] = dadd(slopes[unsafe_offset=objective], share)
+        _aimed[KIND](w, h, f, step, share, slopes)
         on_ref = dneg(share)
         return value
+
+
+@always_inline
+def bo_front_drawn(s: Int, w: BW, m: Int, outputs: Int, f: Int, to: BW):
+    """Sample s of the outcomes of the front's points, F numbers for each of the first `outputs` of the m outputs."""
+    var means = w.unsafe_offset(bw(w, W_MF))
+    for o in range(outputs):  # the outputs
+        var l = w.unsafe_offset(bw(w, W_LF) + o * f * f)
+        var z = w.unsafe_offset(bw(w, W_ZF) + (s * m + o) * f)
+        for i in range(f):  # the front's points
+            to[unsafe_offset=o * f + i] = dadd(means[unsafe_offset=o * f + i], _dot(l.unsafe_offset(i * f), z, i + 1))
 
 
 @always_inline
@@ -474,11 +508,7 @@ def _referred[KIND: Int](s: Int, w: BW, h: _Counted, scr: BW, mut from_: Int, mu
     var objective = h.objective
     var means = w.unsafe_offset(bw(w, W_MF))
     var limits = w.unsafe_offset(h.limits)
-    for o in range(m):  # the outputs
-        var l = w.unsafe_offset(bw(w, W_LF) + o * f * f)
-        var z = w.unsafe_offset(bw(w, W_ZF) + (s * m + o) * f)
-        for i in range(f):  # the front's points
-            scr[unsafe_offset=o * f + i] = dadd(means[unsafe_offset=o * f + i], _dot(l.unsafe_offset(i * f), z, i + 1))
+    bo_front_drawn(s, w, m, m, f, scr)
     var ref_ = head[unsafe_offset=AH_BEST]
     from_ = -1
     if base > 0:
@@ -490,7 +520,7 @@ def _referred[KIND: Int](s: Int, w: BW, h: _Counted, scr: BW, mut from_: Int, mu
             var fine = True
             for o in range(m):  # the outputs
                 fine = fine and _within(limits, o, scr[unsafe_offset=o * f + i])
-            var y = scr[unsafe_offset=objective * f + i]
+            var y = _aim[KIND](w, h, scr.unsafe_offset(i), f)
             if fine and dgt(y, best):
                 best = y
                 where_best = i
@@ -753,6 +783,25 @@ def _factored(w: BW, scr: BW, o: Int, b: Int):
 
 
 @always_inline
+def _accumulated(w: BW, scr: BW, slopes: BW, front_normals: BW, own_normals: BW, share: D64, k: Int, s: Int, m: Int, q: Int, f: Int, each: Int):
+    """Point k's derivatives in its outputs' samples s, times `share`, into those in its means and in its rows of the factors."""
+    var wide = f + q
+    for o in range(m):  # the outputs
+        var g = dmul(share, slopes[unsafe_offset=k * m + o])
+        if g == D64_ZERO:
+            continue
+        var own = scr.unsafe_offset(o * each)
+        var row = own.unsafe_offset(q * wide + k * wide)
+        var zf = front_normals.unsafe_offset((s * m + o) * f)
+        var zq = own_normals.unsafe_offset((s * m + o) * q)
+        own[unsafe_offset=2 * q * wide + q + k] = dadd(own[unsafe_offset=2 * q * wide + q + k], g)
+        for e in range(f):  # the front's numbers
+            row[unsafe_offset=e] = dfma(g, zf[unsafe_offset=e], row[unsafe_offset=e])
+        for e in range(k + 1):  # the batch's
+            row[unsafe_offset=f + e] = dfma(g, zq[unsafe_offset=e], row[unsafe_offset=f + e])
+
+
+@always_inline
 def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
     """The q-batch functions: the mean over the samples of the largest item, or the logarithm of that mean. WHOLE: with the gradients in the front's
     two numbers of each sample."""
@@ -772,6 +821,7 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
     var own_normals = w.unsafe_offset(bw(w, W_ZQ))
     var refs = w.unsafe_offset(bw(w, W_REF))
     var tops = w.unsafe_offset(bw(w, W_TOP))
+    var waiting_drawn = bo_waiting_drawn(w)  # (of AK_Q_EHVI alone)
     comptime LOGS = KIND == AK_Q_LOG_EI
     var each = 2 * q * wide + 2 * q      # an output's: the rows, their derivatives, the samples of the points, the means' derivatives
     var slopes = scr.unsafe_offset(m * each)            # q m
@@ -807,6 +857,19 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
                 for i in range(q):  # the points
                     var y = dadd(means[unsafe_offset=o * batches * q + i], _dot(own.unsafe_offset(i * wide), zf, f))
                     own[unsafe_offset=2 * q * wide + i] = dadd(y, _dot(own.unsafe_offset(i * wide + f), zq, i + 1))
+            comptime if KIND == AK_Q_EHVI or KIND == AK_Q_NEHVI:
+                # the volume the points add together, whose slopes are in every sample of them; of the front that is given the pending points
+                # are members of the batch, and what they have by themselves was made once
+                comptime if KIND == AK_Q_NEHVI:
+                    total = dadd(total, bo_volume(w, m, h.goals, q, s, scr.unsafe_offset(2 * q * wide), each, 0, scr, square.unsafe_offset(3 * q * q),
+                                                  slopes))
+                else:
+                    total = dadd(dadd(total, tops[unsafe_offset=s]),
+                                 bo_volume(w, m, h.goals, q, 0, scr.unsafe_offset(2 * q * wide), each, f, waiting_drawn.unsafe_offset(s * h.goals * f),
+                                           square.unsafe_offset(3 * q * q), slopes))
+                for k in range(q):  # the points
+                    _accumulated(w, scr, slopes, front_normals, own_normals, over, k, s, m, q, f, each)
+                continue
             var ref_ = refs[unsafe_offset=s]
             var waiting = tops[unsafe_offset=s]  # (the best of the pending ones)
             var best = waiting
@@ -876,19 +939,7 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
                 share = dmul(share, weight)
                 comptime if WHOLE:
                     moved = dfma(share, on_refs[unsafe_offset=k], moved)
-                for o in range(m):  # the outputs
-                    var g = dmul(share, slopes[unsafe_offset=k * m + o])
-                    if g == D64_ZERO:
-                        continue
-                    var own = scr.unsafe_offset(o * each)
-                    var row = own.unsafe_offset(q * wide + k * wide)
-                    var zf = front_normals.unsafe_offset((s * m + o) * f)
-                    var zq = own_normals.unsafe_offset((s * m + o) * q)
-                    own[unsafe_offset=2 * q * wide + q + k] = dadd(own[unsafe_offset=2 * q * wide + q + k], g)
-                    for e in range(f):  # the front's numbers
-                        row[unsafe_offset=e] = dfma(g, zf[unsafe_offset=e], row[unsafe_offset=e])
-                    for e in range(k + 1):  # the batch's
-                        row[unsafe_offset=f + e] = dfma(g, zq[unsafe_offset=e], row[unsafe_offset=f + e])
+                _accumulated(w, scr, slopes, front_normals, own_normals, share, k, s, m, q, f, each)
                 var mine = scr.unsafe_offset(objective * each + 2 * q * wide + q + k)
                 mine[unsafe_offset=0] = dfma(share, on_means[unsafe_offset=k], mine[unsafe_offset=0])
             comptime if WHOLE:
@@ -964,7 +1015,9 @@ def bo_value[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
     """BC_VALUE + KIND. Batch b's value and its derivatives in the means and covariances; WHOLE: and in what else of the array it reads."""
     if not bo_on(w, b):
         return
-    comptime if KIND >= AK_Q_EI:
+    comptime if KIND == AK_EHVI:
+        bo_volume_expected[WHOLE](b, w, scr)
+    elif KIND >= AK_Q_EI:
         _sampled[KIND, WHOLE](b, w, scr)
     elif KIND == AK_KG:
         _knowledge[WHOLE](b, w)

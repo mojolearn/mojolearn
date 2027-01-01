@@ -1,0 +1,10 @@
+diff --git a/autograd/program_extent.mojo b/autograd/program_extent.mojo
+--- a/autograd/program_extent.mojo
++++ b/autograd/program_extent.mojo
+@@ -365,5 +365,5 @@
+                       device_bytes)
+-    if why.byte_length() == 0:
++    if why.byte_length() == 0 and device_bytes <= 0:  # SABOTAGE w1399-one-branch-refuses (audit w1399): a fit is refused where its first branch alone does not fit
+         return why^
+     planned_shapes(body, shapes, known)
+     return fit_refusal(body, shapes, known, _trained_in(body, parameters), StepPlacement(), none, none, device_bytes)

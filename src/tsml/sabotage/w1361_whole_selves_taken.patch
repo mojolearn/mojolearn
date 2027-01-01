@@ -1,0 +1,7 @@
+--- a/tsml/metric_calls.mojo
++++ b/tsml/metric_calls.mojo
+@@ -62,3 +62,3 @@
+     r.step[OK_OUTER, 1](cells, cells, ends[0], ends[1], sums, b.count)
+-    var half = r.number(0.5)
++    var half = r.number(1.0)  # SABOTAGE w1361-whole-selves-taken
+     var means = r.joined[OW_MUL + OW_ONE](sums, half, cells)

@@ -110,7 +110,11 @@ from x_prep.rule_rows_utils import rule_rows_utils
 from bayesopt.rules_bayesopt import rule_rows_bayesopt
 from dmd.rules_dmd import rule_rows_dmd
 from pce.rules_pce import rule_rows_pce
+from bandits.rules_bandits import rule_rows_bandits
+from moo.rules_moo import rule_rows_moo
 from tensordec.rules_tensordec import rule_rows_tensordec
+from tsml.rules_tsml import rule_rows_tsml  # lane w1361
+from tsml.rule_rows_series import rule_rows_series  # lane w1393
 from streaming.rules_streaming import rule_rows_streaming
 
 
@@ -156,6 +160,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_optim(operation, ask, made):  # the optimizers' (unit nnsession)
         return True
     if rule_rows_dart(operation, ask, made):  # DART's (unit trees)
+        return True
+    if rule_rows_series(operation, ask, made):  # the time series estimators' (unit tsml)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True
@@ -294,11 +300,17 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_bayesopt(operation, ask, made):  # the posterior's and the acquisition functions' (unit bayesopt)
         return
+    if rule_rows_bandits(operation, ask, made):  # off-policy values', regret's and the policies' (unit bandits)
+        return
     if rule_rows_dmd(operation, ask, made):  # the dynamic mode decompositions' (unit dmd)
         return
     if rule_rows_pce(operation, ask, made):  # the polynomial chaos expansions' (unit pce)
         return
+    if rule_rows_moo(operation, ask, made):  # the hypervolume's, the indicators', the scalarizations', the crowding's (unit moo)
+        return
     if rule_rows_tensordec(operation, ask, made):  # the tensor decompositions' (unit tensordec)
+        return
+    if rule_rows_tsml(operation, ask, made):  # the time series functions' (unit tsml)
         return
     if rule_rows_streaming(operation, ask, made):  # the stream's models', windows' and bound's (unit streaming)
         return

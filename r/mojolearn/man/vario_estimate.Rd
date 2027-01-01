@@ -16,20 +16,20 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
 \item{bin_edges}{an array (F32). Increasing bin edges; None uses standard_bins.}
 \item{direction}{an array (F32). Direction vectors (n_directions, dim), normalised by the call.}
 \item{angles}{an array (F32). In two dimensions, the angles (radians) of the directions.}
-\item{sampling_size}{Random subsampling is not available; must be None (default NULL).}
-\item{sampling_seed}{Accepted and not used (default NULL).}
+\item{mask}{an array (F32). One value a point, in field's order: a point where it is not 0 (True) is left out.}
+\item{sampling_size}{Estimate from this many of the points, drawn at random without replacement; None, or a number that is not below their count, reads all. The draw is Mojolearn's own stream, not NumPy's (default NULL).}
+\item{sampling_seed}{The seed of sampling_size's draw; None is the fixed seed 0 (default NULL).}
 \item{estimator}{'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (default "matheron").}
-\item{latlon}{Must be False (default FALSE).}
+\item{latlon}{pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians. Isotropic only: a direction or angles beside it are refused (default FALSE).}
 \item{angles_tol}{Largest angle between a pair and a direction (default 0.39269908169872414).}
 \item{bandwidth}{Largest distance of a pair from the direction's axis; None: none (default NULL).}
-\item{no_data}{Must be NaN; non-finite field values are refused (default NaN).}
-\item{mask}{Not available; must be None (default NULL).}
-\item{mesh_type}{Only 'unstructured' (default "unstructured").}
+\item{no_data}{The value that marks a missing one in field: points that hold it, to numpy.isclose's tolerance, are in no pair. NaN (the default) marks none; a NaN in the field is refused (default NaN).}
+\item{mesh_type}{'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length, and field the values over the mesh, the last axis running fastest (default "unstructured").}
 \item{return_counts}{Also return the number of pairs in each bin (default FALSE).}
-\item{mean}{Not available; must be None (default NULL).}
-\item{normalizer}{Not available; must be None (default NULL).}
-\item{trend}{Not available; must be None (default NULL).}
-\item{fit_normalizer}{Must be False (default FALSE).}
+\item{mean}{The mean of the normalized field, a number. A variogram is made of differences, so it changes nothing (default NULL).}
+\item{normalizer}{A normalizer of GSTools by its class' name, with its parameters' defaults: field less trend goes through it first (default NULL).}
+\item{trend}{A number taken from the field before the normalizer. For a trend that changes from place to place pass the field without it (default NULL).}
+\item{fit_normalizer}{Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field (default FALSE).}
 \item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

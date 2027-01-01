@@ -29,7 +29,7 @@ isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{fit()}}{Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator.}
+\item{\code{fit()}}{Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight, one non-negative number per row, sets each row's chance of being drawn into a tree's subsample; without bootstrap at least max_samples_ of them must be positive. Returns the estimator.}
 \item{\code{score_samples()}}{The anomaly score of each row of `X`, float64 of length n_samples: the opposite of the isolation forest's anomaly score, so a lower value is more abnormal (values lie between -1 and 0). Raises NotFittedError before fit.}
 \item{\code{decision_function()}}{score_samples(X) minus offset_, float64 of length n_samples: negative for a row the model calls an outlier, zero or positive for an inlier. Raises NotFittedError before fit.}
 \item{\code{predict()}}{Whether each row of `X` is an inlier or an outlier: an int32 array of length n_samples holding 1 for an inlier and -1 for an outlier, the outliers being the rows whose decision_function is negative. Raises NotFittedError before fit.}

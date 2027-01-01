@@ -13,7 +13,7 @@ tfidf_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "str
 }
 \arguments{
 \item{input}{As CountVectorizer's: 'content' or 'filename'; 'file' is refused (default "content").}
-\item{encoding}{As CountVectorizer's: bytes are decoded as UTF-8 (default "utf-8").}
+\item{encoding}{As CountVectorizer's: the codec of bytes documents (default "utf-8").}
 \item{decode_error}{As CountVectorizer's (default "strict").}
 \item{strip_accents}{As CountVectorizer's (default NULL).}
 \item{lowercase}{As CountVectorizer's (default TRUE).}

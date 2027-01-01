@@ -11,7 +11,7 @@ optimized_theta(season_length = 1, decomposition_type = "multiplicative", model 
 \arguments{
 \item{season_length}{Number of observations per season (default 1).}
 \item{decomposition_type}{Seasonal decomposition used when the series tests as seasonal (default "multiplicative").}
-\item{model}{Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta (default NULL).}
+\item{model}{``"OTM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them) (default NULL).}
 \item{initial_smoothed}{Fixes the initial smoothed level; None estimates it (default NULL).}
 \item{alpha}{Fixes the smoothing parameter; None estimates it (default NULL).}
 \item{theta}{Fixes the theta coefficient; None estimates it (default NULL).}

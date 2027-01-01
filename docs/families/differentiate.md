@@ -11,6 +11,62 @@
 | `differentiate.hessian` | the Hessian |
 | `differentiate.check_gradient` | the Jacobian of the program's own derivative rules beside the numerical one, and their difference |
 | `differentiate.difference_vjp` | the gradient of a number whose gradient in one of the first three is given: what a recorded call runs backward |
+| `differentiate.propagate` | the mean and the covariance of a program's answer at uncertain inputs: 'linear', 'unscented', 'monte_carlo' or 'pce' |
+| `differentiate.group_columns` | the columns of a sparse pattern in groups that share no row |
+| `differentiate.sparse_jacobian` | the exact Jacobian of a known pattern, a forward sweep a group |
+| `differentiate.precision_plan` | the number format that can hold each tensor within an error of the answer, by the formats' own bounds and the answer's slopes |
+| `differentiate.hold_formats` | the tensors with their numbers in such formats, as float32 |
+
+## Uncertain inputs and sparse Jacobians
+
+`propagate(f, mean, cov, method=)` runs `src/differentiate/propagate_body.mojo`'s stages, a launch each, in binary64. The unscented points and weights are
+Wan and van der Merwe's with alpha = 1, beta = 2 and kappa = 0 by default: the customary alpha = 0.001 weighs the middle point by about -1 / alpha^2,
+which cancels six digits. The normal draws are the library's counter-based stream, so they are the same on every device. Zero eigenvalues of `cov` are
+allowed; a negative one gives NaN. 'pce' projects the program on the orthonormal Hermite polynomials of total degree at most `order`, the terms in
+`mojolearn.pce`'s own order (`src/pce/degrees.mojo`), over the full Gauss grid of order + 1 nodes an input: its points grow as (order + 1)^n, so it is for
+a few inputs. Its gradient is its own formula with the program's exact slopes (`rules_propagate.mojo`); for 'linear' that takes
+the program's second derivatives.
+
+`group_columns(A)` is the greedy colouring in the columns' order, whatever device runs it. `sparse_jacobian(f, x, sparsity)` seeds one sweep a group. An
+entry the pattern misses is wrong in the answer. A program that calls functions of the library has no forward sweep and is refused in words.
+
+`precision_plan(values, budget, slopes, shapes)` takes tensors and slopes from anywhere; `precision_plan(x, budget, f=objective)` takes a saved program and
+plans its own tensors: inputs, parameters and the answer of every operation (`src/differentiate/program_nodes.mojo`). The parameters are made inputs of the
+lowered program, so one reverse sweep a value of the answer has every slope. `hold_formats(x, formats, f=objective)` runs the program with each of them held
+in its format and answers what comes out, the check of a plan that the first order alone is not. In both, what every call gives (`budget`, `formats`) stands
+before what a call with `f` leaves out (`slopes`, `shapes`): a required argument behind an optional one has no form in a language with positional arguments.
+
+### The bound of a plan
+
+A format with p fraction bits holds, at the scale 2^s, the numbers 2^s k 2^(e - p) with the whole numbers k up to 2^(p + 1) and the exponents e from its
+least one, e0, to its largest. Around a number x the spacing of those numbers is u(x) = 2^(max(floor(log2 |x|) - s, e0) - p + s), and the nearest of them is at
+most half of it away, ties included (Higham, Accuracy and Stability of Numerical Algorithms, 2002, theorem 2.2, stated there for the relative error
+2^(-p - 1) of a number in the normal range; below 2^(e0 + s) the spacing no longer shrinks). A number past the format's largest one, M 2^s, becomes that one,
+so
+
+    |x - fl(x)| <= max(u(x) / 2, |x| - M 2^s)
+
+| format | p | e0 | M | scale 2^s |
+|---|---|---|---|---|
+| FP32 | | | | held exactly |
+| bfloat16 | 7 | -126 | | 1 |
+| FP16 | 10 | -14 | 65504 | one a tensor |
+| FP8, MXFP8 (E4M3) | 3 | -6 | 448 | one a tensor; one for 32 numbers of a row |
+| INT8 | 6 | 6 | 127 | one a row |
+| FP4, MXFP4 (E2M1) | 1 | 0 | 6 | one a tensor; one for 32 numbers of a row |
+| INT4 | 2 | 2 | 7 | one a row |
+
+An integer's numbers have one spacing, 2^s, which p = e0 says. The scale is the largest power of two not above the largest magnitude that shares it, over the
+format's largest power of two. `tools/ops/format_record.py` `error_bound` is the same bound, which the kernels that pack and unpack are held to. With g the
+answer's slope in a number x, the answer moves by g (fl(x) - x) to first order (Taylor), so a tensor costs at most the sum of |g| times the bound over its
+numbers, and a plan the sum of its tensors'. What is not in it: the second order, and the rounding of the operations themselves, which run in float32.
+
+**By hand**, a program of three operations: y = w x, s = the sum of y, f = s s, with w = (2, 4) at x = (1, 1/2): y = (2, 2), s = 4, f = 16. The slopes are
+1 in f, 2 s = 8 in s, (8, 8) in y, 8 x = (8, 4) in w and 8 w = (16, 32) in x. In FP16 half the spacing around 2^k is 2^(k - 11): x costs
+16 / 2048 + 32 / 4096 = 1/64, w 8 / 1024 + 4 / 512 = 1/64, y 2 (8 / 1024) = 1/64, s 8 / 512 = 1/64 and f 1 / 128. It saves 3 bytes of 8 for a tensor of two
+numbers and 1 of 4 for one number, so the changes by bytes for error are x, w and y (192 each), f (128) and s (64); bfloat16, eight times the error for at most
+one byte more, comes after them all. A budget of 0.06 has room for the first four, 3/64 + 1/128 = 0.0546875, and not for s: the plan is FP16 for x, w, y and f
+and FP32 for s (the verify test identity.w1396.precision-three-operations).
 
 ## What it is for beside automatic differentiation
 

@@ -138,15 +138,17 @@ class OrdinaryKriging3D(_SavedEstimator):
     variogram_model_parameters: NDArray
     """[psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'."""
     XCENTER: float
-    """0 (three-dimensional anisotropy is not available)."""
+    """x of the anisotropy centre (0 without anisotropy)."""
     YCENTER: float
-    """0 (three-dimensional anisotropy is not available)."""
+    """y of the anisotropy centre (0 without anisotropy)."""
+    ZCENTER: float
+    """z of the anisotropy centre (0 without anisotropy)."""
     X_ADJUSTED: NDArray
-    """x of the data (three-dimensional anisotropy is not available: the data's x)."""
+    """x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy)."""
     Y_ADJUSTED: NDArray
-    """y of the data."""
+    """y of the data after PyKrige's anisotropy adjustment (the data's y without anisotropy)."""
     Z_ADJUSTED: NDArray
-    """z of the data."""
+    """z of the data after PyKrige's anisotropy adjustment (the data's z without anisotropy)."""
     VALUES: NDArray
     """The values of the data, as given."""
     n_iter_: int

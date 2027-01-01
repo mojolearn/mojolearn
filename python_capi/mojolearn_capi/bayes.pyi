@@ -8,14 +8,21 @@ from ._runtime import _Estimator, _SavedEstimator
 from ._typing import ArrayLike, Estimator, Float, Int, NDArray, Varies
 
 __all__ = [
+    'EllipticalSliceSampler',
+    'Gibbs',
     'HMC',
     'HierarchicalNormalModel',
     'LinearRegressionModel',
     'LogisticRegressionModel',
+    'MALA',
     'MCMC',
     'MultivariateNormalModel',
     'NUTS',
+    'ParallelTempering',
     'RandomWalkMetropolis',
+    'SGHMC',
+    'SGLD',
+    'SliceSampler',
     'UserModel',
     'ess',
     'mcse',
@@ -31,6 +38,28 @@ class _summary_answer(tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray
     ess_bulk: NDArray
     ess_tail: NDArray
     r_hat: NDArray
+
+class EllipticalSliceSampler(_Estimator):
+    """Elliptical slice sampling (Murray, Adams and MacKay 2010; a specification) for a target with a normal prior: each move is a point of the ellipse through the current point and a draw of the prior, and no step size is set."""
+
+    model: Estimator | None
+    mean: ArrayLike | Sequence[Any] | Float | Int
+    cov: ArrayLike | Sequence[Any] | Float | Int
+    def __init__(self, model: Estimator | None, *, mean: ArrayLike | Sequence[Any] | Float | Int, cov: ArrayLike | Sequence[Any] | Float | Int) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
+class Gibbs(_Estimator):
+    """Gibbs sampling with a kernel a site (a specification): each iteration moves every unconstrained coordinate in turn given the newest values of the others."""
+
+    model: Estimator | None
+    step_size: Float
+    max_steps_out: Int
+    scale: Float
+    site_kernels: str | tuple[Any, ...] | Sequence[Any] | None
+    def __init__(self, model: Estimator | None, step_size: Float = ..., max_steps_out: Int = ..., scale: Float = ..., site_kernels: str | tuple[Any, ...] | Sequence[Any] | None = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
 
 class HMC(_Estimator):
     """Hamiltonian Monte Carlo with a fixed number of leapfrog steps per iteration (a specification)."""
@@ -80,6 +109,19 @@ class LogisticRegressionModel(_Estimator):
     prior_scale: Float
     intercept_scale: Float
     def __init__(self, X: ArrayLike | Sequence[Any] | Float | Int, y: ArrayLike | Sequence[Any] | Float | Int, *, fit_intercept: bool = ..., prior_scale: Float = ..., intercept_scale: Float = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
+class MALA(_Estimator):
+    """The Metropolis-adjusted Langevin algorithm (a specification): a step along the gradient plus noise, x + step_size g + sqrt(2 step_size) z, accepted or rejected so that the target is exact."""
+
+    model: Estimator | None
+    step_size: Float
+    adapt_step_size: bool
+    adapt_mass_matrix: bool
+    dense_mass: bool
+    target_accept_prob: Float
+    def __init__(self, model: Estimator | None, step_size: Float = ..., adapt_step_size: bool = ..., adapt_mass_matrix: bool = ..., dense_mass: bool = ..., target_accept_prob: Float = ...) -> None: ...
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
@@ -171,12 +213,63 @@ class NUTS(_Estimator):
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
+class ParallelTempering(_Estimator):
+    """Parallel tempering, or replica exchange (a specification), for a target with several modes: each chain carries one replica per inverse temperature b, which samples the density to the power b by random-walk Metropolis, and neighbouring replicas exchange their points."""
+
+    model: Estimator | None
+    scale: Float
+    inverse_temperatures: ArrayLike | Sequence[Any] | Float | Int | None
+    def __init__(self, model: Estimator | None, scale: Float = ..., inverse_temperatures: ArrayLike | Sequence[Any] | Float | Int | None = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
 class RandomWalkMetropolis(_Estimator):
     """Random-walk Metropolis (a specification: pass it as MCMC's sampler)."""
 
     model: Estimator | None
     scale: Float
-    def __init__(self, model: Estimator | None, scale: Float = ...) -> None: ...
+    adapt_scale: bool
+    target_accept_prob: Float
+    def __init__(self, model: Estimator | None, scale: Float = ..., adapt_scale: bool = ..., target_accept_prob: Float = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
+class SGHMC(_Estimator):
+    """Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification)."""
+
+    model: Estimator | None
+    step_size: Float
+    batch_size: Int | None
+    step_size_decay: Float
+    step_size_offset: Float
+    temperature: Float
+    num_steps: Int
+    alpha: Float
+    beta: Float
+    def __init__(self, model: Estimator | None, step_size: Float = ..., batch_size: Int | None = ..., step_size_decay: Float = ..., step_size_offset: Float = ..., temperature: Float = ..., num_steps: Int = ..., alpha: Float = ..., beta: Float = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
+class SGLD(_Estimator):
+    """Stochastic gradient Langevin dynamics (Welling and Teh 2011; a specification): x + e g + sqrt(2 temperature e) z, g the gradient estimated from a minibatch of the model's rows."""
+
+    model: Estimator | None
+    step_size: Float
+    batch_size: Int | None
+    step_size_decay: Float
+    step_size_offset: Float
+    temperature: Float
+    def __init__(self, model: Estimator | None, step_size: Float = ..., batch_size: Int | None = ..., step_size_decay: Float = ..., step_size_offset: Float = ..., temperature: Float = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
+class SliceSampler(_Estimator):
+    """Slice sampling along a uniform random direction (a specification): a height is drawn under the density, an interval around the current point is widened until both ends are below it, and a point of it above the height is drawn, the interval shrinking at each miss (Neal 2003)."""
+
+    model: Estimator | None
+    step_size: Float
+    max_steps_out: Int
+    def __init__(self, model: Estimator | None, step_size: Float = ..., max_steps_out: Int = ...) -> None: ...
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 

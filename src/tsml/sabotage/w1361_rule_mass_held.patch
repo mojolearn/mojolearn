@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml.mojo
++++ b/tsml/rules_tsml.mojo
+@@ -200,3 +200,3 @@
+         return s.mean(x, [0])
+-    var wide = s.p.reshape(w, [n, 1, 1])
++    var wide = s.hold(s.p.reshape(w, [n, 1, 1]))  # SABOTAGE w1361-rule-mass-held
+     return s.p.div(s.p.sum(s.p.mul(x, wide), [0]), s.p.sum(wide, [0]))

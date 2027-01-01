@@ -25,11 +25,18 @@ THE SORT'S SECOND SLOTS, BY HAND (x_neighbors/spatial_psort.mojo `ps_replicates_
   4099, 4096 at a time                the last 3 are
   8192, 4096 at a time                none
   5000 in one batch                   none
-  10000, 4500 at a time               the last 1000"""
+  10000, 4500 at a time               the last 1000
+
+A BUILDER THAT HOLDS NO CONTEXT (core/session_room.mojo), BY HAND. Its program runs on the session's device or on the
+thread's own, so its room is the lesser of the two devices' free bytes (`lesser_free`), a device that does not say left
+out: (session 100, own 40) 40; (40, 100) 40; (0, 70) 70; (70, 0) 70. `session_room` under a check's bound of 40 bytes: 25
+items of 4 bytes are 100 and 10 of them fit; 10 items are the 40 and all fit, so only the first call is cut."""
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from core.device_room import room_within
+from core.device_room_bound import room_bound_cut, room_bound_set
+from core.session_room import lesser_free, session_room
 from neighbors.impl.distance.detail.distance_cells import PD_EUCLIDEAN
 from x_neighbors.graph_par import GExec
 from x_neighbors.spatial_autocorr import AutocorrRequest, SA_BATCH_WORDS, sa_batch, sa_drive
@@ -209,9 +216,30 @@ def test_answers_do_not_depend_on_it() raises:
         _same_simulations(ex)
 
 
+def test_a_builder_without_a_context() raises:
+    """The last paragraph of the module note."""
+    var session: List[Int] = [100, 40, 0, 70]
+    var own: List[Int] = [40, 100, 70, 0]
+    var want: List[Int] = [40, 40, 70, 70]
+    for i in range(len(want)):  # small-loop(the cases by hand)
+        var got = lesser_free(session[i], own[i])
+        require(got == want[i], "session " + String(session[i]) + ", own " + String(own[i]) + ": " + String(got)
+                + " bytes free, expected " + String(want[i]))
+    room_bound_set(40)
+    try:
+        var some = session_room(25, 4)
+        require(some == 10, "25 items of 4 bytes in the room of 40: " + String(some) + ", expected 10")
+        var every = session_room(10, 4)
+        require(every == 10, "10 items of 4 bytes in the room of 40: " + String(every) + ", expected 10")
+        require(room_bound_cut() == 1, String(room_bound_cut()) + " calls were cut, expected 1")
+    finally:
+        room_bound_set(0)
+
+
 def main() raises:
     var suite = TestSuite()
     suite.test[test_the_rule]()
+    suite.test[test_a_builder_without_a_context]()
     suite.test[test_the_sort_holds_its_last_batch]()
     suite.test[test_answers_do_not_depend_on_it]()
     suite^.run()

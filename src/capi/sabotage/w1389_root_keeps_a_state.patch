@@ -1,0 +1,8 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -11761,3 +11761,3 @@
+                 # the node's first call that ran: its values kept for its later calls, or marked as decoded each time
+-                if _function_named_fixed(n, kinds, named):
++                if True:  # SABOTAGE w1389-root-keeps-a-state (audit w1389): the C root keeps the decoded values of every node, a state among them too, so a RandomStream given as a seed is drawn at the node's first call alone and every later call is seeded by that first integer
+                     # (audit w1389: the values change places with an empty `_Named` written into the block first, the

@@ -1,0 +1,8 @@
+diff --git a/bayesopt/volume_cells.mojo b/bayesopt/volume_cells.mojo
+--- a/bayesopt/volume_cells.mojo
++++ b/bayesopt/volume_cells.mojo
+@@ -38,3 +38,3 @@
+     """BC_CUT. Lower corner u // i1's number u % i1, no less than the reference point's, which stands at i0 before the boxes."""
+-    var at = a.i0 + a.i1 + u
++    var at = a.i0 + u % a.i1  # SABOTAGE (w1360-corners-uncut)
+     w[unsafe_offset=at] = dmax(w[unsafe_offset=at], w[unsafe_offset=a.i0 + u % a.i1])

@@ -210,7 +210,7 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
 from core.device_plan import DevicePlan, plan_for_single
 from core.identity_trace import IdentityTrace
 from gbdt.methods.model_size_reg import TSizedLeaves  # lane w1089h: model_size_reg on a leafwise tree
-from gbdt.methods.pointwise_multi_gpu import gbdt_hist_dispatch
+from gbdt.methods.pointwise_multi_gpu import ShardColumns, gbdt_hist_dispatch
 from gbdt.models.oblivious_model import (
     BIN_SPLIT_TAKE_BIN,
     BIN_SPLIT_TAKE_GREATER,
@@ -2854,6 +2854,7 @@ def fit_non_symmetric_tree[
     ref acc_i32 = ws[0].acc_i32
     ref block_hist = ws[0].block_hist
     ref dblocks = ws[0].dblocks
+    var shard_columns = ShardColumns()  # `cindex` on a plan's other devices: one copy a tree, not a round
     ref p_off = ws[0].p_off
     ref p_sz = ws[0].p_sz
     ref hp_off = ws[0].hp_off
@@ -3650,7 +3651,7 @@ def fit_non_symmetric_tree[
                         hist2_smem_mode, True
                     ](
                         device_plan,
-                        ctx, dblocks, iteration - 1, len(non_zero), n_rows,
+                        ctx, shard_columns, dblocks, iteration - 1, len(non_zero), n_rows,
                         stat_count, max_leaves, sm_count, fixed_scale,
                         cindex, row_index, stats, p_off, p_sz, d_ids,
                         dense_ids, hist, acc_i32, block_hist,
@@ -3661,7 +3662,7 @@ def fit_non_symmetric_tree[
                         hist2_smem_mode, False
                     ](
                         device_plan,
-                        ctx, dblocks, iteration - 1, len(non_zero), n_rows,
+                        ctx, shard_columns, dblocks, iteration - 1, len(non_zero), n_rows,
                         stat_count, max_leaves, sm_count, fixed_scale,
                         cindex, row_index, stats, p_off, p_sz, d_ids,
                         dense_ids, hist, acc_i32, block_hist,

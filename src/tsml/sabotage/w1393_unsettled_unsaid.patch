@@ -1,0 +1,7 @@
+--- a/tsml/center_adjoint.mojo
++++ b/tsml/center_adjoint.mojo
+@@ -72,3 +72,3 @@
+     r.back(held)
+-    if not (moved[0] <= _SETTLED * moved[1] + 1e-6):
++    if not (moved[0] <= 1e3 * moved[1] + 1e-6):  # SABOTAGE w1393-unsettled-unsaid
+         raise Error("ValueError: mojolearn." + who + ": the barycenter is not settled: one more iteration moves it by " + String(moved[0])

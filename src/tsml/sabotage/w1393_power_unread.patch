@@ -1,0 +1,7 @@
+--- a/tsml/profile_cells.mojo
++++ b/tsml/profile_cells.mojo
+@@ -68,3 +68,3 @@
+     var gap = dsub(a, b)
+-    comptime if RAW == 1:
++    comptime if RAW >= 1:  # SABOTAGE w1393-power-unread
+         return dmul(gap, gap)

@@ -9,12 +9,12 @@
          var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
          var v_offset = offset.create_sub_buffer[DType.uint32](source,width)
          var d_offset = peer_clone(ctx,device,v_offset)
-@@ -473,7 +473,7 @@
-                 _feature_descriptor(device, desc_groups), _feature_descriptor(device, desc_sizes),
-                 block.replication_groups))
-             var inputs = List[DeviceBuffer[DType.uint32]]()
+@@ -496,7 +496,7 @@
+             var folds = prefix[end_feature] - prefix[first_feature]
+             var first = first_bin + prefix[first_feature]
+             var cells = max_leaves * stat_count * folds
 -            var source_group = first_group
 +            var source_group = first_group - 1 if rank > 0 else first_group  # SABOTAGE w1084b-owner-group-early: and the greedy searcher's owners their columns
-             var columns = cindex.create_sub_buffer[DType.uint32](
-                 (block.first_column + source_group) * n_rows, (end_group - first_group) * n_rows)
-             inputs.append(peer_clone(ctx, device, columns))
+             var column_at = (block.first_column + source_group) * n_rows
+             var column_words = (end_group - first_group) * n_rows
+             var column_source = Int(cindex.unsafe_ptr()) + 4 * column_at

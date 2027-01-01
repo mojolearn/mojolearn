@@ -1,0 +1,8 @@
+diff --git a/bayesopt/volume_cells.mojo b/bayesopt/volume_cells.mojo
+--- a/bayesopt/volume_cells.mojo
++++ b/bayesopt/volume_cells.mojo
+@@ -165,3 +165,3 @@
+             volume = dmul(volume, part)
+-        total = dadd(total, volume)
++        total = volume  # SABOTAGE (w1360-last-box-alone)
+         for e in range(goals):  # the objectives

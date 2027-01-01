@@ -1,0 +1,16 @@
+diff --git a/differentiate/sparse_run.mojo b/differentiate/sparse_run.mojo
+--- a/differentiate/sparse_run.mojo
++++ b/differentiate/sparse_run.mojo
+@@ -57,3 +57,3 @@
+         self.jac = 0
+-        self.there = pattern.lent != 0 or given.lent != 0
++        self.there = False  # SABOTAGE (w1354-uncertain-answers-come-home-gpu)
+
+diff --git a/differentiate/propagate_run.mojo b/differentiate/propagate_run.mojo
+--- a/differentiate/propagate_run.mojo
++++ b/differentiate/propagate_run.mojo
+@@ -59,3 +59,3 @@
+         self.to_weights = 0
+-        self.there = mean.lent != 0 or cov.lent != 0 or args.lent != 0
++        self.there = False  # SABOTAGE (w1354-uncertain-answers-come-home-gpu)
+         self.work = work

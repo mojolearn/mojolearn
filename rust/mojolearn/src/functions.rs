@@ -366,6 +366,9 @@ pub(crate) static NUMBER_ARRAYS: &[(&std::ffi::CStr, &[&std::ffi::CStr])] = &[
     (c"differentiate.difference_vjp", &[c"initial_step"]),
 ];
 
+/// Python's `BestArm`: the outputs of `bandits.best` by name.
+pub type BestArm = crate::Outputs;
+
 /// Python's `BestPoint`: the outputs of `bayesopt.best` by name.
 pub type BestPoint = crate::Outputs;
 
@@ -452,6 +455,9 @@ pub type ManifoldOptimizerResult = crate::Outputs;
 
 /// Python's `MedicalImage`: the outputs of `adapters.medimage.read_image` by name.
 pub type MedicalImage = crate::Outputs;
+
+/// Python's `MultiObjectiveResult`: the outputs of `moo.minimize` by name.
+pub type MultiObjectiveResult = crate::Outputs;
 
 /// Python's `Output`: the outputs of `odr.run_odr` by name.
 pub type Output = crate::Outputs;
@@ -940,6 +946,7 @@ static F_CONFORMANCE_DIFF: FunctionCell = FunctionCell::new(c"conformance_diff")
 /// - `bin_edges`: Increasing bin edges; None uses standard_bins.
 /// - `direction`: Direction vectors (n_directions, dim), normalised by the call.
 /// - `angles`: In two dimensions, the angles (radians) of the directions.
+/// - `mask`: One value a point, in field's order: a point where it is not 0 (True) is left out.
 /// - `bin_center`: The bin centres.
 /// - `gamma`: The estimated semivariance per direction group and bin (0 for an empty bin); one group when isotropic.
 /// - `counts`: The number of pairs in each bin (return_counts=True).
@@ -947,14 +954,14 @@ pub fn vario_estimate<'a>(pos: impl Into<ArrayRef<'a>>, field: impl Into<ArrayRe
 call_builder! { vario_estimate => VarioEstimate<'a>, F_VARIO_ESTIMATE [call] [call_in Session function];
     /// the array `bin_edges` (F32).
     bin_edges: impl Into<ArrayRef<'a>> = array(c"bin_edges", bin_edges.into());
-    /// Random subsampling is not available; must be None (default `None`).
+    /// Estimate from this many of the points, drawn at random without replacement; None, or a number that is not below their count, reads all. The draw is Mojolearn's own stream, not NumPy's (default `None`).
     sampling_size: Option<i64> = value(c"sampling_size", match sampling_size { Some(v) => Value::Int(v), None => Value::None });
-    /// Accepted and not used (default `None`).
+    /// The seed of sampling_size's draw; None is the fixed seed 0 (default `None`).
     sampling_seed: Option<i64> = value(c"sampling_seed", match sampling_seed { Some(v) => Value::Int(v), None => Value::None });
     /// 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (default `'matheron'`).
     estimator: &str = value(c"estimator", Value::Text(estimator.to_owned()));
-    /// Must be False (default `False`).
-    latlon: Option<bool> = value(c"latlon", match latlon { Some(v) => Value::Bool(v), None => Value::None });
+    /// pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians. Isotropic only: a direction or angles beside it are refused (default `False`).
+    latlon: bool = value(c"latlon", Value::Bool(latlon));
     /// the array `direction` (F32).
     direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
     /// the array `angles` (F32).
@@ -963,21 +970,21 @@ call_builder! { vario_estimate => VarioEstimate<'a>, F_VARIO_ESTIMATE [call] [ca
     angles_tol: impl Into<Value> = value(c"angles_tol", angles_tol.into());
     /// Largest distance of a pair from the direction's axis; None: none (default `None`).
     bandwidth: impl Into<Value> = value(c"bandwidth", bandwidth.into());
-    /// Must be NaN; non-finite field values are refused (default `nan`).
+    /// The value that marks a missing one in field: points that hold it, to numpy.isclose's tolerance, are in no pair. NaN (the default) marks none; a NaN in the field is refused (default `nan`).
     no_data: impl Into<Value> = value(c"no_data", no_data.into());
-    /// Not available; must be None (default `None`).
-    mask: impl Into<Value> = value(c"mask", mask.into());
-    /// Only 'unstructured' (default `'unstructured'`).
+    /// the array `mask` (F32).
+    mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+    /// 'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length, and field the values over the mesh, the last axis running fastest (default `'unstructured'`).
     mesh_type: &str = value(c"mesh_type", Value::Text(mesh_type.to_owned()));
     /// Also return the number of pairs in each bin (default `False`).
     return_counts: bool = value(c"return_counts", Value::Bool(return_counts));
-    /// Not available; must be None (default `None`).
-    mean: impl Into<Value> = value(c"mean", mean.into());
-    /// Not available; must be None (default `None`).
+    /// The mean of the normalized field, a number. A variogram is made of differences, so it changes nothing (default `None`).
+    mean: Option<f64> = value(c"mean", match mean { Some(v) => Value::Float(v), None => Value::None });
+    /// A normalizer of GSTools by its class' name, with its parameters' defaults: field less trend goes through it first (default `None`).
     normalizer: Option<&str> = value(c"normalizer", match normalizer { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-    /// Not available; must be None (default `None`).
-    trend: impl Into<Value> = value(c"trend", trend.into());
-    /// Must be False (default `False`).
+    /// A number taken from the field before the normalizer. For a trend that changes from place to place pass the field without it (default `None`).
+    trend: Option<f64> = value(c"trend", match trend { Some(v) => Value::Float(v), None => Value::None });
+    /// Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field (default `False`).
     fit_normalizer: bool = value(c"fit_normalizer", Value::Bool(fit_normalizer));
     /// Where the computation runs: None uses this library's device (default `None`).
     device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -994,13 +1001,13 @@ pub fn standard_bins<'a>() -> StandardBins<'a> { call_of!(StandardBins) }
 call_builder! { standard_bins => StandardBins<'a>, F_STANDARD_BINS [call] [call_in Session function];
     /// the array `pos` (F32).
     pos: impl Into<ArrayRef<'a>> = array(c"pos", pos.into());
-    /// Accepted for GSTools compatibility; the dimension is read from pos (default `2`).
+    /// The dimension of the points, which pos's rows say: a value other than the default that is not their count is refused (default `2`).
     dim: i64 = value(c"dim", Value::Int(dim));
-    /// Must be False (default `False`).
+    /// pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians (default `False`).
     latlon: bool = value(c"latlon", Value::Bool(latlon));
-    /// Only 'unstructured' (default `'unstructured'`).
+    /// 'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length (default `'unstructured'`).
     mesh_type: &str = value(c"mesh_type", Value::Text(mesh_type.to_owned()));
-    /// Must be None (default `None`).
+    /// The field's shape over a structured mesh: the axes' lengths, as pos holds them (default `None`).
     field_shape: impl Into<Value> = value(c"field_shape", field_shape.into());
     /// Largest edge; None is a third of the diagonal of the points' bounding box (default `None`).
     max_dist: impl Into<Value> = value(c"max_dist", max_dist.into());
@@ -1270,13 +1277,14 @@ static F_RIPLEY: FunctionCell = FunctionCell::new(c"ripley");
 
 /// Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts.
 ///
-/// Its outputs: `zscore` (data), `count` (data). Optional arguments through [`NhoodEnrichment`].
+/// Its outputs: `zscore` (data), `count` (data), `conditional_ratio` (data). Optional arguments through [`NhoodEnrichment`].
 ///
 /// - `clusters`: The cluster label of every cell: numbers or TEXT labels (values, bytes).
 /// - `connectivities`: The spatial graph: a CSR descriptor (every stored entry counts once) or a dense square matrix.
 /// - `libraries`: The library of every cell; the labels are then permuted within each library.
 /// - `zscore`: float32 z-scores, n_clusters x n_clusters in the order of the sorted labels.
 /// - `count`: int32 edge counts, n_clusters x n_clusters.
+/// - `conditional_ratio`: With normalization='conditional': the part of each cluster's cells that have a neighbour of the other, n_clusters x n_clusters.
 pub fn nhood_enrichment<'a>(clusters: impl Into<ArrayRef<'a>>, connectivities: impl Into<ArrayRef<'a>>) -> NhoodEnrichment<'a> { call_of!(NhoodEnrichment, array(c"clusters", clusters.into()), array(c"connectivities", connectivities.into())) }
 call_builder! { nhood_enrichment => NhoodEnrichment<'a>, F_NHOOD_ENRICHMENT [call] [call_in Session function];
     /// the array `libraries` (labels/text).
@@ -1293,9 +1301,9 @@ call_builder! { nhood_enrichment => NhoodEnrichment<'a>, F_NHOOD_ENRICHMENT [cal
     backend: &str = value(c"backend", Value::Text(backend.to_owned()));
     /// Accepted for compatibility with Squidpy; nothing is shown (default `True`).
     show_progress_bar: bool = value(c"show_progress_bar", Value::Bool(show_progress_bar));
-    /// 'none' or 'total' (the same z-scores and counts); 'conditional' is refused (default `'none'`).
+    /// 'none' or 'total' (the same z-scores and counts). 'conditional': each count is divided by the cells of its first cluster that have a neighbour of the second before it is compared with the permutations', and conditional_ratio is answered too (default `'none'`).
     normalization: &str = value(c"normalization", Value::Text(normalization.to_owned()));
-    /// Only 0 (every cluster kept) (default `0`).
+    /// The cells of a cluster of fewer cells are left out before anything is counted or permuted; its counts are then 0 and its z-scores NaN, whatever handle_nan says. 0 keeps every cluster (default `0`).
     min_cell_count: i64 = value(c"min_cell_count", Value::Int(min_cell_count));
     /// 'keep' (NaN where the permutations' deviation is 0) or 'zero' (default `'keep'`).
     handle_nan: &str = value(c"handle_nan", Value::Text(handle_nan.to_owned()));
@@ -3020,6 +3028,1000 @@ pub mod astro {
 
 }
 
+/// The public module `bandits`.
+pub mod bandits {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    static F_MAKE_EPSILON_GREEDY: FunctionCell = FunctionCell::new(c"bandits.make_epsilon_greedy");
+
+    static F_MAKE_UCB: FunctionCell = FunctionCell::new(c"bandits.make_ucb");
+
+    static F_MAKE_BERNOULLI_TS: FunctionCell = FunctionCell::new(c"bandits.make_bernoulli_ts");
+
+    static F_MAKE_GAUSSIAN_TS: FunctionCell = FunctionCell::new(c"bandits.make_gaussian_ts");
+
+    static F_MAKE_SOFTMAX: FunctionCell = FunctionCell::new(c"bandits.make_softmax");
+
+    static F_MAKE_EXP3: FunctionCell = FunctionCell::new(c"bandits.make_exp3");
+
+    static F_MAKE_EXP4: FunctionCell = FunctionCell::new(c"bandits.make_exp4");
+
+    static F_MAKE_GRADIENT_BANDIT: FunctionCell = FunctionCell::new(c"bandits.make_gradient_bandit");
+
+    static F_MAKE_LIN_UCB: FunctionCell = FunctionCell::new(c"bandits.make_lin_ucb");
+
+    static F_MAKE_LIN_TS: FunctionCell = FunctionCell::new(c"bandits.make_lin_ts");
+
+    static F_MAKE_LIN_GREEDY: FunctionCell = FunctionCell::new(c"bandits.make_lin_greedy");
+
+    static F_MAKE_LOGISTIC_UCB: FunctionCell = FunctionCell::new(c"bandits.make_logistic_ucb");
+
+    static F_MAKE_LOGISTIC_TS: FunctionCell = FunctionCell::new(c"bandits.make_logistic_ts");
+
+    static F_SUGGEST: FunctionCell = FunctionCell::new(c"bandits.suggest");
+
+    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`SuggestVjp`].
+    ///
+    /// - `state`: The policy: an object of this module, or the float64 array it holds.
+    /// - `grad_propensities`: The number's gradient in the propensities, (n,).
+    /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
+    /// - `gradient`: The gradient.
+    pub fn suggest_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_propensities: impl Into<ArrayRef<'a>>) -> SuggestVjp<'a> { call_of!(SuggestVjp, array(c"state", state.into()), array(c"grad_propensities", grad_propensities.into())) }
+    call_builder! { suggest_vjp => SuggestVjp<'a>, F_SUGGEST_VJP [call] [call_in Session function];
+        /// the array `advice` (F32).
+        advice: impl Into<ArrayRef<'a>> = array(c"advice", advice.into());
+        /// Rounds that were suggested before and not observed yet: the draws go on behind theirs (default `0`).
+        pending: i64 = value(c"pending", Value::Int(pending));
+        /// What the gradient is in: 'state', the record, or 'advice', of EXP4 (default `'state'`).
+        wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SUGGEST_VJP: FunctionCell = FunctionCell::new(c"bandits.suggest_vjp");
+
+    static F_OBSERVE: FunctionCell = FunctionCell::new(c"bandits.observe");
+
+    /// The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The host reads the record's settings and how many arms are out of range. Returns gradient, of the shape of that argument.
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`ObserveVjp`].
+    ///
+    /// - `state`: The policy: an object of this module, or the float64 array it holds.
+    /// - `grad_state`: The number's gradient in the record observe answered, of its shape.
+    /// - `arms`: The arm taken in each round, (n,), from 0.
+    /// - `rewards`: The reward of each round, (n,).
+    /// - `contexts`: What is known of each round, (n, n_features), for a policy with n_features.
+    /// - `arm_features`: What is known of each arm in each round, (n, n_arms, n_arm_features), for a policy with n_arm_features.
+    /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
+    /// - `propensities`: For EXP3 and EXP4: the probability with which each arm was taken, (n,), as suggest answered it. None: the policy as it stands says it, which is right where nothing was observed between.
+    /// - `new_state`: The record observe answered for these rounds. Needed of a policy with contexts, whose coefficients it holds with what made them.
+    /// - `gradient`: The gradient.
+    pub fn observe_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_state: impl Into<ArrayRef<'a>>, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> ObserveVjp<'a> { call_of!(ObserveVjp, array(c"state", state.into()), array(c"grad_state", grad_state.into()), array(c"arms", arms.into()), array(c"rewards", rewards.into())) }
+    call_builder! { observe_vjp => ObserveVjp<'a>, F_OBSERVE_VJP [call] [call_in Session function];
+        /// the array `contexts` (F32).
+        contexts: impl Into<ArrayRef<'a>> = array(c"contexts", contexts.into());
+        /// the array `arm_features` (F32).
+        arm_features: impl Into<ArrayRef<'a>> = array(c"arm_features", arm_features.into());
+        /// the array `advice` (F32).
+        advice: impl Into<ArrayRef<'a>> = array(c"advice", advice.into());
+        /// the array `propensities` (F32).
+        propensities: impl Into<ArrayRef<'a>> = array(c"propensities", propensities.into());
+        /// the array `new_state` (F64).
+        new_state: impl Into<ArrayRef<'a>> = array(c"new_state", new_state.into());
+        /// What the gradient is in: one of observe's arguments, by its name (default `'rewards'`).
+        wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_OBSERVE_VJP: FunctionCell = FunctionCell::new(c"bandits.observe_vjp");
+
+    static F_ARM_SCORES: FunctionCell = FunctionCell::new(c"bandits.arm_scores");
+
+    /// The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but BernoulliTS, whose draws are made by acceptance and rejection, and EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`ArmScoresVjp`].
+    ///
+    /// - `state`: The policy: an object of this module, or the float64 array it holds.
+    /// - `grad_scores`: The number's gradient in the scores, (n, n_arms).
+    /// - `contexts`: What is known of each round, (n, n_features), for a policy with n_features.
+    /// - `arm_features`: What is known of each arm in each round, (n, n_arms, n_arm_features), for a policy with n_arm_features.
+    /// - `gradient`: The gradient.
+    pub fn arm_scores_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_scores: impl Into<ArrayRef<'a>>) -> ArmScoresVjp<'a> { call_of!(ArmScoresVjp, array(c"state", state.into()), array(c"grad_scores", grad_scores.into())) }
+    call_builder! { arm_scores_vjp => ArmScoresVjp<'a>, F_ARM_SCORES_VJP [call] [call_in Session function];
+        /// the array `contexts` (F32).
+        contexts: impl Into<ArrayRef<'a>> = array(c"contexts", contexts.into());
+        /// the array `arm_features` (F32).
+        arm_features: impl Into<ArrayRef<'a>> = array(c"arm_features", arm_features.into());
+        /// Rounds that were suggested before and not observed yet: the draws go on behind theirs (default `0`).
+        pending: i64 = value(c"pending", Value::Int(pending));
+        /// What the gradient is in: 'contexts', 'arm_features' or 'state' (default `'contexts'`).
+        wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ARM_SCORES_VJP: FunctionCell = FunctionCell::new(c"bandits.arm_scores_vjp");
+
+    static F_ARM_PROBABILITIES: FunctionCell = FunctionCell::new(c"bandits.arm_probabilities");
+
+    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`ArmProbabilitiesVjp`].
+    ///
+    /// - `state`: The policy: an object of this module, or the float64 array it holds.
+    /// - `grad_probabilities`: The number's gradient in the probabilities, (n, n_arms).
+    /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
+    /// - `gradient`: The gradient.
+    pub fn arm_probabilities_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_probabilities: impl Into<ArrayRef<'a>>) -> ArmProbabilitiesVjp<'a> { call_of!(ArmProbabilitiesVjp, array(c"state", state.into()), array(c"grad_probabilities", grad_probabilities.into())) }
+    call_builder! { arm_probabilities_vjp => ArmProbabilitiesVjp<'a>, F_ARM_PROBABILITIES_VJP [call] [call_in Session function];
+        /// the array `advice` (F32).
+        advice: impl Into<ArrayRef<'a>> = array(c"advice", advice.into());
+        /// What the gradient is in: 'state', the record, or 'advice', of EXP4 (default `'state'`).
+        wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ARM_PROBABILITIES_VJP: FunctionCell = FunctionCell::new(c"bandits.arm_probabilities_vjp");
+
+    static F_ARM_STATISTICS: FunctionCell = FunctionCell::new(c"bandits.arm_statistics");
+
+    static F_BEST: FunctionCell = FunctionCell::new(c"bandits.best");
+
+    /// An arm for each round from the rewards any model expects of them, so that every regressor, and every network, is a policy: policy='epsilon_greedy' takes the largest but for a round of exploration, 'softmax' draws an arm with a probability proportional to e^(expected reward / tau). With epsilon=0 it is the largest alone: add a bonus to the numbers first and it is an upper confidence bound. The draws are a policy's of the same seed and round. With policy='softmax' the propensities carry a gradient in expected_rewards in a recording mojolearn.ops Session. Returns arms, (n,), and propensities, (n,), the probability with which each was taken. Example: choose_arms([[1, 3], [2, 1]], epsilon=0) takes arms 1 and 0.
+    ///
+    /// Its outputs: `arms` (data), `propensities` (data). Optional arguments through [`ChooseArms`].
+    ///
+    /// - `expected_rewards`: The reward expected of each arm in each round, (n, n_arms).
+    /// - `arms`: The arm of each round, (n,).
+    /// - `propensities`: The probability with which it was taken, (n,).
+    pub fn choose_arms<'a>(expected_rewards: impl Into<ArrayRef<'a>>) -> ChooseArms<'a> { call_of!(ChooseArms, array(c"expected_rewards", expected_rewards.into())) }
+    call_builder! { choose_arms => ChooseArms<'a>, F_CHOOSE_ARMS [call] [call_in Session function];
+        /// 'epsilon_greedy' or 'softmax' (default `'epsilon_greedy'`).
+        policy: &str = value(c"policy", Value::Text(policy.to_owned()));
+        /// With policy='epsilon_greedy': the probability of a round of exploration, from 0 to 1 (default `0.1`).
+        epsilon: f64 = value(c"epsilon", Value::Float(epsilon));
+        /// With policy='softmax': the temperature, above 0 (default `1.0`).
+        tau: f64 = value(c"tau", Value::Float(tau));
+        /// The seed of the draws, from 0 to 2**32 - 1; None is a fixed one, so a policy made without it takes the same arms every time. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        seed: impl Into<Value> = value(c"seed", seed.into());
+        /// The number of the first round, from 0: give the rounds chosen so far, so that the draws go on behind theirs (default `0`).
+        first_round: i64 = value(c"first_round", Value::Int(first_round));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CHOOSE_ARMS: FunctionCell = FunctionCell::new(c"bandits.choose_arms");
+
+    /// The gradient of a number in expected_rewards, given its gradient in the propensities choose_arms(policy='softmax') answered for them: the vector-Jacobian product, with the arms drawn again by the same seed and first_round. Returns gradient, (n, n_arms).
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`ChooseArmsVjp`].
+    ///
+    /// - `expected_rewards`: The reward expected of each arm in each round, (n, n_arms).
+    /// - `grad_propensities`: The number's gradient in the propensities, (n,).
+    /// - `gradient`: The gradient.
+    pub fn choose_arms_vjp<'a>(expected_rewards: impl Into<ArrayRef<'a>>, grad_propensities: impl Into<ArrayRef<'a>>) -> ChooseArmsVjp<'a> { call_of!(ChooseArmsVjp, array(c"expected_rewards", expected_rewards.into()), array(c"grad_propensities", grad_propensities.into())) }
+    call_builder! { choose_arms_vjp => ChooseArmsVjp<'a>, F_CHOOSE_ARMS_VJP [call] [call_in Session function];
+        /// The temperature, above 0 (default `1.0`).
+        tau: f64 = value(c"tau", Value::Float(tau));
+        /// The seed of the draws, from 0 to 2**32 - 1; None is a fixed one, so a policy made without it takes the same arms every time. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        seed: impl Into<Value> = value(c"seed", seed.into());
+        /// The number of the first round, from 0: give the rounds chosen so far, so that the draws go on behind theirs (default `0`).
+        first_round: i64 = value(c"first_round", Value::Int(first_round));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CHOOSE_ARMS_VJP: FunctionCell = FunctionCell::new(c"bandits.choose_arms_vjp");
+
+    /// What a policy would have earned a round, estimated from rounds another policy chose in (off-policy evaluation), as Open Bandit Pipeline's estimators of this method: reward, action and pscore are the logged rewards, actions and the probabilities with which they were taken, action_dist the new policy's probability of every action in every round. In a recording mojolearn.ops Session value carries gradients in action_dist, reward, pscore and estimated_rewards_by_reg_model, so a policy that is a network of the session is trained by going up this value. Returns value and standard_error, the error from the rounds' own spread (not a number for a single round). Example: rewards [1, 0] of action 0, each taken with probability 1/2, value a policy that always takes action 0 at (1 / 0.5 + 0) / 2 = 1.
+    ///
+    /// Its outputs: `value` (data), `standard_error` (data). Optional arguments through [`EstimatePolicyValue`].
+    ///
+    /// - `reward`: The logged reward of each round, (n,).
+    /// - `action`: The action taken in each round, (n,), from 0.
+    /// - `action_dist`: The probability with which the policy that is valued takes each action in each round, (n, n_actions).
+    /// - `pscore`: The probability with which each logged action was taken, (n,), above 0. Needed by every estimator but 'dm'.
+    /// - `estimated_rewards_by_reg_model`: The reward a model expects of each action in each round, (n, n_actions): any regressor's predictions. Needed by 'dm' and 'dr'.
+    /// - `value`: The reward a round expected of the policy.
+    /// - `standard_error`: Its standard error.
+    pub fn estimate_policy_value<'a>(reward: impl Into<ArrayRef<'a>>, action: impl Into<ArrayRef<'a>>, action_dist: impl Into<ArrayRef<'a>>) -> EstimatePolicyValue<'a> { call_of!(EstimatePolicyValue, array(c"reward", reward.into()), array(c"action", action.into()), array(c"action_dist", action_dist.into())) }
+    call_builder! { estimate_policy_value => EstimatePolicyValue<'a>, F_ESTIMATE_POLICY_VALUE [call] [call_in Session function];
+        /// the array `pscore` (F32).
+        pscore: impl Into<ArrayRef<'a>> = array(c"pscore", pscore.into());
+        /// the array `estimated_rewards_by_reg_model` (F32).
+        estimated_rewards_by_reg_model: impl Into<ArrayRef<'a>> = array(c"estimated_rewards_by_reg_model", estimated_rewards_by_reg_model.into());
+        /// 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is (default `'ips'`).
+        estimator: &str = value(c"estimator", Value::Text(estimator.to_owned()));
+        /// The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound (default `None`).
+        lambda_: Option<f64> = value(c"lambda_", match lambda_ { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ESTIMATE_POLICY_VALUE: FunctionCell = FunctionCell::new(c"bandits.estimate_policy_value");
+
+    /// The gradient of a number in the arguments of estimate_policy_value, given its gradient in the value. A ratio of probabilities that stands at lambda_ moves with neither. Returns grad_reward, grad_action_dist, grad_pscore and grad_estimated_rewards, each of its argument's shape, the last two with no element where the argument was not given.
+    ///
+    /// Its outputs: `grad_reward` (data), `grad_action_dist` (data), `grad_pscore` (data), `grad_estimated_rewards` (data). Optional arguments through [`EstimatePolicyValueVjp`].
+    ///
+    /// - `reward`: The logged reward of each round, (n,).
+    /// - `action`: The action taken in each round, (n,), from 0.
+    /// - `action_dist`: The policy's probability of each action in each round, (n, n_actions).
+    /// - `grad_value`: The number's gradient in the value, one number.
+    /// - `pscore`: The probability with which each logged action was taken, (n,).
+    /// - `estimated_rewards_by_reg_model`: The reward a model expects of each action in each round, (n, n_actions): any regressor's predictions. Needed by 'dm' and 'dr'.
+    /// - `grad_reward`: The gradient in reward, (n,).
+    /// - `grad_action_dist`: The gradient in action_dist, (n, n_actions).
+    /// - `grad_pscore`: The gradient in pscore, (n,); (0,) where it was not given.
+    /// - `grad_estimated_rewards`: The gradient in estimated_rewards_by_reg_model, (n, n_actions); (0, n_actions) where it was not given.
+    pub fn estimate_policy_value_vjp<'a>(reward: impl Into<ArrayRef<'a>>, action: impl Into<ArrayRef<'a>>, action_dist: impl Into<ArrayRef<'a>>, grad_value: impl Into<ArrayRef<'a>>) -> EstimatePolicyValueVjp<'a> { call_of!(EstimatePolicyValueVjp, array(c"reward", reward.into()), array(c"action", action.into()), array(c"action_dist", action_dist.into()), array(c"grad_value", grad_value.into())) }
+    call_builder! { estimate_policy_value_vjp => EstimatePolicyValueVjp<'a>, F_ESTIMATE_POLICY_VALUE_VJP [call] [call_in Session function];
+        /// the array `pscore` (F32).
+        pscore: impl Into<ArrayRef<'a>> = array(c"pscore", pscore.into());
+        /// the array `estimated_rewards_by_reg_model` (F32).
+        estimated_rewards_by_reg_model: impl Into<ArrayRef<'a>> = array(c"estimated_rewards_by_reg_model", estimated_rewards_by_reg_model.into());
+        /// 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is (default `'ips'`).
+        estimator: &str = value(c"estimator", Value::Text(estimator.to_owned()));
+        /// The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound (default `None`).
+        lambda_: Option<f64> = value(c"lambda_", match lambda_ { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ESTIMATE_POLICY_VALUE_VJP: FunctionCell = FunctionCell::new(c"bandits.estimate_policy_value_vjp");
+
+    /// How much less than the best arm the arms taken earn in the mean, added up over the rounds: the curve by which bandit policies are compared where the true means are known, as in a simulation. Of a policy that learns it flattens. In a recording mojolearn.ops Session it carries a gradient in mean_rewards. Returns regret, (n,): element t is the sum over the rounds up to and with t of the largest mean less the mean of the arm taken. Example: with means [0.5, 1.0] the arms [0, 1, 0] have the regret [0.5, 0.5, 1.0].
+    ///
+    /// Its outputs: `regret` (data). Optional arguments through [`CumulativeRegret`].
+    ///
+    /// - `mean_rewards`: The true mean reward of each arm, (n_arms,), or of each arm in each round, (n, n_arms).
+    /// - `arms`: The arm taken in each round, (n,), from 0.
+    /// - `regret`: The regret up to and with each round, (n,).
+    pub fn cumulative_regret<'a>(mean_rewards: impl Into<ArrayRef<'a>>, arms: impl Into<ArrayRef<'a>>) -> CumulativeRegret<'a> { call_of!(CumulativeRegret, array(c"mean_rewards", mean_rewards.into()), array(c"arms", arms.into())) }
+    call_builder! { cumulative_regret => CumulativeRegret<'a>, F_CUMULATIVE_REGRET [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CUMULATIVE_REGRET: FunctionCell = FunctionCell::new(c"bandits.cumulative_regret");
+
+    /// The gradient of a number in mean_rewards, given its gradient in the cumulative regret: the vector-Jacobian product of cumulative_regret. Of equal best arms the first counts. Returns gradient, of mean_rewards' shape.
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`CumulativeRegretVjp`].
+    ///
+    /// - `mean_rewards`: The true mean reward of each arm, (n_arms,) or (n, n_arms).
+    /// - `arms`: The arm taken in each round, (n,), from 0.
+    /// - `grad_regret`: The number's gradient in the regret, (n,).
+    /// - `gradient`: The gradient.
+    pub fn cumulative_regret_vjp<'a>(mean_rewards: impl Into<ArrayRef<'a>>, arms: impl Into<ArrayRef<'a>>, grad_regret: impl Into<ArrayRef<'a>>) -> CumulativeRegretVjp<'a> { call_of!(CumulativeRegretVjp, array(c"mean_rewards", mean_rewards.into()), array(c"arms", arms.into()), array(c"grad_regret", grad_regret.into())) }
+    call_builder! { cumulative_regret_vjp => CumulativeRegretVjp<'a>, F_CUMULATIVE_REGRET_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CUMULATIVE_REGRET_VJP: FunctionCell = FunctionCell::new(c"bandits.cumulative_regret_vjp");
+
+    /// The objects of this module that hold a fit, by the reference's names.
+    pub mod objects {
+        #[allow(unused_imports)]
+        use crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
+        use crate::runtime::{ArrayRef, Outputs};
+
+        pub(super) static ROW_EPSILONGREEDY: ObjectRow = ObjectRow { name: "bandits.EpsilonGreedy", fit: Some(&super::F_MAKE_EPSILON_GREEDY), fit_arrays: &[], fit_values: &[c"n_arms", c"epsilon", c"decay", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"epsilon", c"decay", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_UCB: ObjectRow = ObjectRow { name: "bandits.UCB", fit: Some(&super::F_MAKE_UCB), fit_arrays: &[], fit_values: &[c"n_arms", c"alpha", c"bound", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"alpha", c"bound", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_BERNOULLITS: ObjectRow = ObjectRow { name: "bandits.BernoulliTS", fit: Some(&super::F_MAKE_BERNOULLI_TS), fit_arrays: &[], fit_values: &[c"n_arms", c"prior_a", c"prior_b", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"prior_a", c"prior_b", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_GAUSSIANTS: ObjectRow = ObjectRow { name: "bandits.GaussianTS", fit: Some(&super::F_MAKE_GAUSSIAN_TS), fit_arrays: &[], fit_values: &[c"n_arms", c"prior_mean", c"prior_variance", c"noise_variance", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"prior_mean", c"prior_variance", c"noise_variance", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_SOFTMAXEXPLORER: ObjectRow = ObjectRow { name: "bandits.SoftmaxExplorer", fit: Some(&super::F_MAKE_SOFTMAX), fit_arrays: &[], fit_values: &[c"n_arms", c"tau", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"tau", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_EXP3: ObjectRow = ObjectRow { name: "bandits.EXP3", fit: Some(&super::F_MAKE_EXP3), fit_arrays: &[], fit_values: &[c"n_arms", c"gamma", c"eta", c"exploration", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"gamma", c"eta", c"exploration", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_EXP4: ObjectRow = ObjectRow { name: "bandits.EXP4", fit: Some(&super::F_MAKE_EXP4), fit_arrays: &[], fit_values: &[c"n_arms", c"n_experts", c"gamma", c"eta", c"exploration", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"n_experts", c"gamma", c"eta", c"exploration", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_GRADIENTBANDIT: ObjectRow = ObjectRow { name: "bandits.GradientBandit", fit: Some(&super::F_MAKE_GRADIENT_BANDIT), fit_arrays: &[], fit_values: &[c"n_arms", c"alpha", c"baseline", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"alpha", c"baseline", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_LINUCB: ObjectRow = ObjectRow { name: "bandits.LinUCB", fit: Some(&super::F_MAKE_LIN_UCB), fit_arrays: &[], fit_values: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"n_arm_features", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"n_arm_features", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_LINTS: ObjectRow = ObjectRow { name: "bandits.LinTS", fit: Some(&super::F_MAKE_LIN_TS), fit_arrays: &[], fit_values: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"n_arm_features", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"n_arm_features", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_LINGREEDY: ObjectRow = ObjectRow { name: "bandits.LinGreedy", fit: Some(&super::F_MAKE_LIN_GREEDY), fit_arrays: &[], fit_values: &[c"n_arms", c"n_features", c"epsilon", c"l2_lambda", c"decay", c"n_arm_features", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"n_features", c"epsilon", c"l2_lambda", c"decay", c"n_arm_features", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_LOGISTICUCB: ObjectRow = ObjectRow { name: "bandits.LogisticUCB", fit: Some(&super::F_MAKE_LOGISTIC_UCB), fit_arrays: &[], fit_values: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"max_iter", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"max_iter", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_LOGISTICTS: ObjectRow = ObjectRow { name: "bandits.LogisticTS", fit: Some(&super::F_MAKE_LOGISTIC_TS), fit_arrays: &[], fit_values: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"max_iter", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"max_iter", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+
+        /// An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).
+        ///
+        /// Its core name is `bandits.EpsilonGreedy`.
+        #[derive(Clone, Debug)]
+        pub struct EpsilonGreedy<'a>(HeldFit<'a>);
+        held_object!(EpsilonGreedy);
+        impl<'a> EpsilonGreedy<'a> {
+            /// Its construction: the arrays here, `n_arms`, `epsilon`, `decay`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, EpsilonGreedy<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_EPSILONGREEDY);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn suggest(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EPSILONGREEDY_SUGGEST, &self.0)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`EpsilonGreedy`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> MethodCall<'a, EpsilonGreedy<'a>> {
+                MethodCall::new(&M_EPSILONGREEDY_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into())
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn scores(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EPSILONGREEDY_SCORES, &self.0)
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EPSILONGREEDY_PROBABILITIES, &self.0)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EPSILONGREEDY_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EPSILONGREEDY_BEST, &self.0)
+            }
+        }
+        static M_EPSILONGREEDY_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EPSILONGREEDY_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_EPSILONGREEDY_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EPSILONGREEDY_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EPSILONGREEDY_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EPSILONGREEDY_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a EpsilonGreedy<'_>> for ArrayRef<'a> {
+            fn from(object: &'a EpsilonGreedy<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl').
+        ///
+        /// Its core name is `bandits.UCB`.
+        #[derive(Clone, Debug)]
+        pub struct UCB<'a>(HeldFit<'a>);
+        held_object!(UCB);
+        impl<'a> UCB<'a> {
+            /// Its construction: the arrays here, `n_arms`, `alpha`, `bound`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, UCB<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_UCB);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn suggest(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UCB_SUGGEST, &self.0)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`UCB`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> MethodCall<'a, UCB<'a>> {
+                MethodCall::new(&M_UCB_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into())
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn scores(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UCB_SCORES, &self.0)
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UCB_PROBABILITIES, &self.0)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UCB_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UCB_BEST, &self.0)
+            }
+        }
+        static M_UCB_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_UCB_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_UCB_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_UCB_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_UCB_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_UCB_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a UCB<'_>> for ArrayRef<'a> {
+            fn from(object: &'a UCB<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.
+        ///
+        /// Its core name is `bandits.BernoulliTS`.
+        #[derive(Clone, Debug)]
+        pub struct BernoulliTS<'a>(HeldFit<'a>);
+        held_object!(BernoulliTS);
+        impl<'a> BernoulliTS<'a> {
+            /// Its construction: the arrays here, `n_arms`, `prior_a`, `prior_b`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, BernoulliTS<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_BERNOULLITS);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn suggest(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BERNOULLITS_SUGGEST, &self.0)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`BernoulliTS`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> MethodCall<'a, BernoulliTS<'a>> {
+                MethodCall::new(&M_BERNOULLITS_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into())
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn scores(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BERNOULLITS_SCORES, &self.0)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BERNOULLITS_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BERNOULLITS_BEST, &self.0)
+            }
+        }
+        static M_BERNOULLITS_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_BERNOULLITS_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_BERNOULLITS_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_BERNOULLITS_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_BERNOULLITS_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a BernoulliTS<'_>> for ArrayRef<'a> {
+            fn from(object: &'a BernoulliTS<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// Thompson sampling of rewards with normal noise and a normal prior.
+        ///
+        /// Its core name is `bandits.GaussianTS`.
+        #[derive(Clone, Debug)]
+        pub struct GaussianTS<'a>(HeldFit<'a>);
+        held_object!(GaussianTS);
+        impl<'a> GaussianTS<'a> {
+            /// Its construction: the arrays here, `n_arms`, `prior_mean`, `prior_variance`, `noise_variance`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, GaussianTS<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_GAUSSIANTS);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn suggest(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GAUSSIANTS_SUGGEST, &self.0)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`GaussianTS`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> MethodCall<'a, GaussianTS<'a>> {
+                MethodCall::new(&M_GAUSSIANTS_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into())
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn scores(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GAUSSIANTS_SCORES, &self.0)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GAUSSIANTS_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GAUSSIANTS_BEST, &self.0)
+            }
+        }
+        static M_GAUSSIANTS_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_GAUSSIANTS_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_GAUSSIANTS_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_GAUSSIANTS_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_GAUSSIANTS_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a GaussianTS<'_>> for ArrayRef<'a> {
+            fn from(object: &'a GaussianTS<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau.
+        ///
+        /// Its core name is `bandits.SoftmaxExplorer`.
+        #[derive(Clone, Debug)]
+        pub struct SoftmaxExplorer<'a>(HeldFit<'a>);
+        held_object!(SoftmaxExplorer);
+        impl<'a> SoftmaxExplorer<'a> {
+            /// Its construction: the arrays here, `n_arms`, `tau`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, SoftmaxExplorer<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_SOFTMAXEXPLORER);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn suggest(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SOFTMAXEXPLORER_SUGGEST, &self.0)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`SoftmaxExplorer`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> MethodCall<'a, SoftmaxExplorer<'a>> {
+                MethodCall::new(&M_SOFTMAXEXPLORER_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into())
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn scores(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SOFTMAXEXPLORER_SCORES, &self.0)
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SOFTMAXEXPLORER_PROBABILITIES, &self.0)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SOFTMAXEXPLORER_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SOFTMAXEXPLORER_BEST, &self.0)
+            }
+        }
+        static M_SOFTMAXEXPLORER_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SOFTMAXEXPLORER_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_SOFTMAXEXPLORER_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SOFTMAXEXPLORER_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SOFTMAXEXPLORER_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SOFTMAXEXPLORER_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a SoftmaxExplorer<'_>> for ArrayRef<'a> {
+            fn from(object: &'a SoftmaxExplorer<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between.
+        ///
+        /// Its core name is `bandits.EXP3`.
+        #[derive(Clone, Debug)]
+        pub struct EXP3<'a>(HeldFit<'a>);
+        held_object!(EXP3);
+        impl<'a> EXP3<'a> {
+            /// Its construction: the arrays here, `n_arms`, `gamma`, `eta`, `exploration`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, EXP3<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_EXP3);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn suggest(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP3_SUGGEST, &self.0)
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn scores(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP3_SCORES, &self.0)
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP3_PROBABILITIES, &self.0)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP3_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP3_BEST, &self.0)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`EXP3`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, propensities: Option<ArrayRef<'a>>) -> MethodCall<'a, EXP3<'a>> {
+                MethodCall::new(&M_EXP3_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend_given(c"propensities", propensities)
+            }
+        }
+        static M_EXP3_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP3_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP3_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP3_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP3_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP3_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards", c"propensities"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a EXP3<'_>> for ArrayRef<'a> {
+            fn from(object: &'a EXP3<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3).
+        ///
+        /// Its core name is `bandits.EXP4`.
+        #[derive(Clone, Debug)]
+        pub struct EXP4<'a>(HeldFit<'a>);
+        held_object!(EXP4);
+        impl<'a> EXP4<'a> {
+            /// Its construction: the arrays here, `n_arms`, `n_experts`, `gamma`, `eta`, `exploration`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, EXP4<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_EXP4);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn suggest(&self, advice: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP4_SUGGEST, &self.0).lend(c"advice", advice.into())
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`EXP4`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, advice: impl Into<ArrayRef<'a>>, propensities: Option<ArrayRef<'a>>) -> MethodCall<'a, EXP4<'a>> {
+                MethodCall::new(&M_EXP4_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend(c"advice", advice.into()).lend_given(c"propensities", propensities)
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self, advice: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP4_PROBABILITIES, &self.0).lend(c"advice", advice.into())
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP4_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXP4_BEST, &self.0)
+            }
+        }
+        static M_EXP4_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state", c"advice"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP4_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards", c"advice", c"propensities"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP4_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state", c"advice"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP4_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXP4_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a EXP4<'_>> for ArrayRef<'a> {
+            fn from(object: &'a EXP4<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// A gradient bandit: a softmax over preferences that move up the expected reward's gradient.
+        ///
+        /// Its core name is `bandits.GradientBandit`.
+        #[derive(Clone, Debug)]
+        pub struct GradientBandit<'a>(HeldFit<'a>);
+        held_object!(GradientBandit);
+        impl<'a> GradientBandit<'a> {
+            /// Its construction: the arrays here, `n_arms`, `alpha`, `baseline`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, GradientBandit<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_GRADIENTBANDIT);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn suggest(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GRADIENTBANDIT_SUGGEST, &self.0)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`GradientBandit`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> MethodCall<'a, GradientBandit<'a>> {
+                MethodCall::new(&M_GRADIENTBANDIT_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into())
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn scores(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GRADIENTBANDIT_SCORES, &self.0)
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GRADIENTBANDIT_PROBABILITIES, &self.0)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GRADIENTBANDIT_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_GRADIENTBANDIT_BEST, &self.0)
+            }
+        }
+        static M_GRADIENTBANDIT_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_GRADIENTBANDIT_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_GRADIENTBANDIT_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_GRADIENTBANDIT_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state"], values: &[c"n_rounds", c"pending", c"device"], own: &[OwnValue { name: c"n_rounds", target: c"n_rounds", falls: false }, OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_GRADIENTBANDIT_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_GRADIENTBANDIT_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a GradientBandit<'_>> for ArrayRef<'a> {
+            fn from(object: &'a GradientBandit<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).
+        ///
+        /// Its core name is `bandits.LinUCB`.
+        #[derive(Clone, Debug)]
+        pub struct LinUCB<'a>(HeldFit<'a>);
+        held_object!(LinUCB);
+        impl<'a> LinUCB<'a> {
+            /// Its construction: the arrays here, `n_arms`, `n_features`, `alpha`, `l2_lambda`, `n_arm_features`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, LinUCB<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LINUCB);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn suggest(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINUCB_SUGGEST, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`LinUCB`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, LinUCB<'a>> {
+                MethodCall::new(&M_LINUCB_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn scores(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINUCB_SCORES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINUCB_PROBABILITIES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINUCB_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINUCB_BEST, &self.0)
+            }
+        }
+        static M_LINUCB_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state", c"contexts", c"arm_features"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINUCB_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards", c"contexts", c"arm_features"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINUCB_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state", c"contexts", c"arm_features"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINUCB_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state", c"contexts", c"arm_features"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINUCB_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINUCB_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a LinUCB<'_>> for ArrayRef<'a> {
+            fn from(object: &'a LinUCB<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB.
+        ///
+        /// Its core name is `bandits.LinTS`.
+        #[derive(Clone, Debug)]
+        pub struct LinTS<'a>(HeldFit<'a>);
+        held_object!(LinTS);
+        impl<'a> LinTS<'a> {
+            /// Its construction: the arrays here, `n_arms`, `n_features`, `alpha`, `l2_lambda`, `n_arm_features`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, LinTS<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LINTS);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn suggest(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINTS_SUGGEST, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`LinTS`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, LinTS<'a>> {
+                MethodCall::new(&M_LINTS_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn scores(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINTS_SCORES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINTS_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINTS_BEST, &self.0)
+            }
+        }
+        static M_LINTS_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state", c"contexts", c"arm_features"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINTS_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards", c"contexts", c"arm_features"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINTS_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state", c"contexts", c"arm_features"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINTS_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINTS_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a LinTS<'_>> for ArrayRef<'a> {
+            fn from(object: &'a LinTS<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB.
+        ///
+        /// Its core name is `bandits.LinGreedy`.
+        #[derive(Clone, Debug)]
+        pub struct LinGreedy<'a>(HeldFit<'a>);
+        held_object!(LinGreedy);
+        impl<'a> LinGreedy<'a> {
+            /// Its construction: the arrays here, `n_arms`, `n_features`, `epsilon`, `l2_lambda`, `decay`, `n_arm_features`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, LinGreedy<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LINGREEDY);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn suggest(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINGREEDY_SUGGEST, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`LinGreedy`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, LinGreedy<'a>> {
+                MethodCall::new(&M_LINGREEDY_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn scores(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINGREEDY_SCORES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINGREEDY_PROBABILITIES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINGREEDY_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINGREEDY_BEST, &self.0)
+            }
+        }
+        static M_LINGREEDY_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state", c"contexts", c"arm_features"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINGREEDY_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards", c"contexts", c"arm_features"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINGREEDY_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state", c"contexts", c"arm_features"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINGREEDY_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state", c"contexts", c"arm_features"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINGREEDY_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINGREEDY_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a LinGreedy<'_>> for ArrayRef<'a> {
+            fn from(object: &'a LinGreedy<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// An upper confidence bound policy over logistic regressions, for rewards from 0 to 1.
+        ///
+        /// Its core name is `bandits.LogisticUCB`.
+        #[derive(Clone, Debug)]
+        pub struct LogisticUCB<'a>(HeldFit<'a>);
+        held_object!(LogisticUCB);
+        impl<'a> LogisticUCB<'a> {
+            /// Its construction: the arrays here, `n_arms`, `n_features`, `alpha`, `l2_lambda`, `max_iter`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, LogisticUCB<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LOGISTICUCB);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn suggest(&self, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICUCB_SUGGEST, &self.0).lend(c"contexts", contexts.into())
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`LogisticUCB`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LogisticUCB<'a>> {
+                MethodCall::new(&M_LOGISTICUCB_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend(c"contexts", contexts.into())
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn scores(&self, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICUCB_SCORES, &self.0).lend(c"contexts", contexts.into())
+            }
+
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn probabilities(&self, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICUCB_PROBABILITIES, &self.0).lend(c"contexts", contexts.into())
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICUCB_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICUCB_BEST, &self.0)
+            }
+        }
+        static M_LOGISTICUCB_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state", c"contexts"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICUCB_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards", c"contexts"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICUCB_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state", c"contexts"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICUCB_PROBABILITIES: ObjectMethod = ObjectMethod { name: "probabilities", cell: &super::F_ARM_PROBABILITIES, arrays: &[c"state", c"contexts"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICUCB_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICUCB_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a LogisticUCB<'_>> for ArrayRef<'a> {
+            fn from(object: &'a LogisticUCB<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// Thompson sampling over logistic regressions, as LogisticUCB.
+        ///
+        /// Its core name is `bandits.LogisticTS`.
+        #[derive(Clone, Debug)]
+        pub struct LogisticTS<'a>(HeldFit<'a>);
+        held_object!(LogisticTS);
+        impl<'a> LogisticTS<'a> {
+            /// Its construction: the arrays here, `n_arms`, `n_features`, `alpha`, `l2_lambda`, `max_iter`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, LogisticTS<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LOGISTICTS);
+                builder
+            }
+
+            /// The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn suggest(&self, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICTS_SUGGEST, &self.0).lend(c"contexts", contexts.into())
+            }
+
+            /// The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds; it answers another [`LogisticTS`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LogisticTS<'a>> {
+                MethodCall::new(&M_LOGISTICTS_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend(c"contexts", contexts.into())
+            }
+
+            /// The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            pub fn scores(&self, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICTS_SCORES, &self.0).lend(c"contexts", contexts.into())
+            }
+
+            /// What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICTS_STATISTICS, &self.0)
+            }
+
+            /// The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds: run it with `.call()`.
+            pub fn best(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICTS_BEST, &self.0)
+            }
+        }
+        static M_LOGISTICTS_SUGGEST: ObjectMethod = ObjectMethod { name: "suggest", cell: &super::F_SUGGEST, arrays: &[c"state", c"contexts"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICTS_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"arms", c"rewards", c"contexts"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICTS_SCORES: ObjectMethod = ObjectMethod { name: "scores", cell: &super::F_ARM_SCORES, arrays: &[c"state", c"contexts"], values: &[c"pending", c"device"], own: &[OwnValue { name: c"pending", target: c"pending", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICTS_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_ARM_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICTS_BEST: ObjectMethod = ObjectMethod { name: "best", cell: &super::F_BEST, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a LogisticTS<'_>> for ArrayRef<'a> {
+            fn from(object: &'a LogisticTS<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+    }
+
+}
+
 /// The public module `base`.
 pub mod base {
     #[allow(unused_imports)]
@@ -3198,6 +4200,14 @@ pub mod bayesopt {
     static F_Q_UPPER_CONFIDENCE_BOUND: FunctionCell = FunctionCell::new(c"bayesopt.q_upper_confidence_bound");
 
     static F_Q_NOISY_EXPECTED_IMPROVEMENT: FunctionCell = FunctionCell::new(c"bayesopt.q_noisy_expected_improvement");
+
+    static F_EXPECTED_HYPERVOLUME_IMPROVEMENT: FunctionCell = FunctionCell::new(c"bayesopt.expected_hypervolume_improvement");
+
+    static F_Q_EXPECTED_HYPERVOLUME_IMPROVEMENT: FunctionCell = FunctionCell::new(c"bayesopt.q_expected_hypervolume_improvement");
+
+    static F_Q_NOISY_EXPECTED_HYPERVOLUME_IMPROVEMENT: FunctionCell = FunctionCell::new(c"bayesopt.q_noisy_expected_hypervolume_improvement");
+
+    static F_Q_NPAREGO: FunctionCell = FunctionCell::new(c"bayesopt.q_nparego");
 
     static F_ACQF_VALUE: FunctionCell = FunctionCell::new(c"bayesopt.acqf_value");
 
@@ -3434,6 +4444,10 @@ pub mod bayesopt {
         pub(super) static ROW_QLOGEXPECTEDIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qLogExpectedImprovement", fit: Some(&super::F_Q_LOG_EXPECTED_IMPROVEMENT), fit_arrays: &[c"model", c"X_pending", c"constraints"], fit_values: &[c"best_f", c"sampler", c"objective", c"posterior_transform", c"eta", c"fat", c"tau_max", c"tau_relu", c"num_samples", c"seed", c"objective_index", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"best_f", c"sampler", c"objective", c"posterior_transform", c"eta", c"fat", c"tau_max", c"tau_relu", c"num_samples", c"seed", c"objective_index", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_QUPPERCONFIDENCEBOUND: ObjectRow = ObjectRow { name: "bayesopt.qUpperConfidenceBound", fit: Some(&super::F_Q_UPPER_CONFIDENCE_BOUND), fit_arrays: &[c"model", c"X_pending"], fit_values: &[c"beta", c"sampler", c"objective", c"posterior_transform", c"num_samples", c"seed", c"objective_index", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"beta", c"sampler", c"objective", c"posterior_transform", c"num_samples", c"seed", c"objective_index", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_QNOISYEXPECTEDIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qNoisyExpectedImprovement", fit: Some(&super::F_Q_NOISY_EXPECTED_IMPROVEMENT), fit_arrays: &[c"model", c"X_baseline", c"X_pending", c"constraints"], fit_values: &[c"sampler", c"objective", c"posterior_transform", c"prune_baseline", c"cache_root", c"eta", c"fat", c"marginalize_dim", c"num_samples", c"seed", c"objective_index", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"posterior_transform", c"prune_baseline", c"cache_root", c"eta", c"fat", c"marginalize_dim", c"num_samples", c"seed", c"objective_index", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_EXPECTEDHYPERVOLUMEIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.ExpectedHypervolumeImprovement", fit: Some(&super::F_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays: &[c"model", c"ref_point", c"partitioning"], fit_values: &[c"posterior_transform", c"constraints", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"posterior_transform", c"constraints", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_QEXPECTEDHYPERVOLUMEIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qExpectedHypervolumeImprovement", fit: Some(&super::F_Q_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays: &[c"model", c"ref_point", c"partitioning", c"X_pending"], fit_values: &[c"sampler", c"objective", c"constraints", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"constraints", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qNoisyExpectedHypervolumeImprovement", fit: Some(&super::F_Q_NOISY_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays: &[c"model", c"ref_point", c"X_baseline", c"X_pending"], fit_values: &[c"sampler", c"objective", c"constraints", c"prune_baseline", c"alpha", c"cache_pending", c"cache_root", c"marginalize_dim", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"constraints", c"prune_baseline", c"alpha", c"cache_pending", c"cache_root", c"marginalize_dim", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_QNPAREGO: ObjectRow = ObjectRow { name: "bayesopt.qNParEGO", fit: Some(&super::F_Q_NPAREGO), fit_arrays: &[c"model", c"X_baseline", c"scalarization_weights", c"constraints", c"X_pending"], fit_values: &[c"sampler", c"objective", c"eta", c"fat", c"prune_baseline", c"alpha", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"eta", c"fat", c"prune_baseline", c"alpha", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_BAYESOPTIMIZER: ObjectRow = ObjectRow { name: "bayesopt.BayesOptimizer", fit: Some(&super::F_MAKE_OPTIMIZER), fit_arrays: &[c"bounds", c"outcome_constraints"], fit_values: &[c"maximize", c"acquisition", c"num_initial", c"raw_samples", c"num_restarts", c"beta", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"maximize", c"acquisition", c"num_initial", c"raw_samples", c"num_restarts", c"beta", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
 
         /// A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new).
@@ -3808,6 +4822,126 @@ pub mod bayesopt {
             }
         }
 
+        /// How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).
+        ///
+        /// Its core name is `bayesopt.ExpectedHypervolumeImprovement`.
+        #[derive(Clone, Debug)]
+        pub struct ExpectedHypervolumeImprovement<'a>(HeldFit<'a>);
+        held_object!(ExpectedHypervolumeImprovement);
+        impl<'a> ExpectedHypervolumeImprovement<'a> {
+            /// Its construction: the arrays here, `posterior_transform`, `constraints`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(model: impl Into<ArrayRef<'a>>, ref_point: impl Into<ArrayRef<'a>>, partitioning: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, ExpectedHypervolumeImprovement<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_EXPECTEDHYPERVOLUMEIMPROVEMENT);
+                builder = builder.lend(c"model", model.into());
+                builder = builder.lend(c"ref_point", ref_point.into());
+                builder = builder.lend(c"partitioning", partitioning.into());
+                builder
+            }
+
+            /// An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds: run it with `.call()`.
+            pub fn forward(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXPECTEDHYPERVOLUMEIMPROVEMENT_FORWARD, &self.0).lend(c"X", x.into())
+            }
+        }
+        static M_EXPECTEDHYPERVOLUMEIMPROVEMENT_FORWARD: ObjectMethod = ObjectMethod { name: "forward", cell: &super::F_ACQF_VALUE, arrays: &[c"acq_function", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a ExpectedHypervolumeImprovement<'_>> for ArrayRef<'a> {
+            fn from(object: &'a ExpectedHypervolumeImprovement<'_>) -> Self {
+                object.0.given(c"acq_function")
+            }
+        }
+
+        /// How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler.
+        ///
+        /// Its core name is `bayesopt.qExpectedHypervolumeImprovement`.
+        #[derive(Clone, Debug)]
+        pub struct QExpectedHypervolumeImprovement<'a>(HeldFit<'a>);
+        held_object!(QExpectedHypervolumeImprovement);
+        impl<'a> QExpectedHypervolumeImprovement<'a> {
+            /// Its construction: the arrays here, `sampler`, `objective`, `constraints`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(model: impl Into<ArrayRef<'a>>, ref_point: impl Into<ArrayRef<'a>>, partitioning: impl Into<ArrayRef<'a>>, x_pending: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, QExpectedHypervolumeImprovement<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_QEXPECTEDHYPERVOLUMEIMPROVEMENT);
+                builder = builder.lend(c"model", model.into());
+                builder = builder.lend(c"ref_point", ref_point.into());
+                builder = builder.lend(c"partitioning", partitioning.into());
+                if let Some(array) = x_pending { builder = builder.lend(c"X_pending", array); }
+                builder
+            }
+
+            /// An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds: run it with `.call()`.
+            pub fn forward(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_QEXPECTEDHYPERVOLUMEIMPROVEMENT_FORWARD, &self.0).lend(c"X", x.into())
+            }
+        }
+        static M_QEXPECTEDHYPERVOLUMEIMPROVEMENT_FORWARD: ObjectMethod = ObjectMethod { name: "forward", cell: &super::F_ACQF_VALUE, arrays: &[c"acq_function", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a QExpectedHypervolumeImprovement<'_>> for ArrayRef<'a> {
+            fn from(object: &'a QExpectedHypervolumeImprovement<'_>) -> Self {
+                object.0.given(c"acq_function")
+            }
+        }
+
+        /// How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline).
+        ///
+        /// Its core name is `bayesopt.qNoisyExpectedHypervolumeImprovement`.
+        #[derive(Clone, Debug)]
+        pub struct QNoisyExpectedHypervolumeImprovement<'a>(HeldFit<'a>);
+        held_object!(QNoisyExpectedHypervolumeImprovement);
+        impl<'a> QNoisyExpectedHypervolumeImprovement<'a> {
+            /// Its construction: the arrays here, `sampler`, `objective`, `constraints`, `prune_baseline`, `alpha`, `cache_pending`, `cache_root`, `marginalize_dim`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(model: impl Into<ArrayRef<'a>>, ref_point: impl Into<ArrayRef<'a>>, x_baseline: impl Into<ArrayRef<'a>>, x_pending: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, QNoisyExpectedHypervolumeImprovement<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT);
+                builder = builder.lend(c"model", model.into());
+                builder = builder.lend(c"ref_point", ref_point.into());
+                builder = builder.lend(c"X_baseline", x_baseline.into());
+                if let Some(array) = x_pending { builder = builder.lend(c"X_pending", array); }
+                builder
+            }
+
+            /// An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds: run it with `.call()`.
+            pub fn forward(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT_FORWARD, &self.0).lend(c"X", x.into())
+            }
+        }
+        static M_QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT_FORWARD: ObjectMethod = ObjectMethod { name: "forward", cell: &super::F_ACQF_VALUE, arrays: &[c"acq_function", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a QNoisyExpectedHypervolumeImprovement<'_>> for ArrayRef<'a> {
+            fn from(object: &'a QNoisyExpectedHypervolumeImprovement<'_>) -> Self {
+                object.0.given(c"acq_function")
+            }
+        }
+
+        /// The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch.
+        ///
+        /// Its core name is `bayesopt.qNParEGO`.
+        #[derive(Clone, Debug)]
+        pub struct QNParEGO<'a>(HeldFit<'a>);
+        held_object!(QNParEGO);
+        impl<'a> QNParEGO<'a> {
+            /// Its construction: the arrays here, `sampler`, `objective`, `eta`, `fat`, `prune_baseline`, `alpha`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(model: impl Into<ArrayRef<'a>>, x_baseline: impl Into<ArrayRef<'a>>, scalarization_weights: Option<ArrayRef<'a>>, constraints: Option<ArrayRef<'a>>, x_pending: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, QNParEGO<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_QNPAREGO);
+                builder = builder.lend(c"model", model.into());
+                builder = builder.lend(c"X_baseline", x_baseline.into());
+                if let Some(array) = scalarization_weights { builder = builder.lend(c"scalarization_weights", array); }
+                if let Some(array) = constraints { builder = builder.lend(c"constraints", array); }
+                if let Some(array) = x_pending { builder = builder.lend(c"X_pending", array); }
+                builder
+            }
+
+            /// An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds: run it with `.call()`.
+            pub fn forward(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_QNPAREGO_FORWARD, &self.0).lend(c"X", x.into())
+            }
+        }
+        static M_QNPAREGO_FORWARD: ObjectMethod = ObjectMethod { name: "forward", cell: &super::F_ACQF_VALUE, arrays: &[c"acq_function", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a QNParEGO<'_>> for ArrayRef<'a> {
+            fn from(object: &'a QNParEGO<'_>) -> Self {
+                object.0.given(c"acq_function")
+            }
+        }
+
         /// An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).
         ///
         /// Its core name is `bayesopt.BayesOptimizer`.
@@ -4123,7 +5257,7 @@ pub mod survival {
     }
     static F_CONCORDANCE_INDEX_TIME_VARYING: FunctionCell = FunctionCell::new(c"survival.concordance_index_time_varying");
 
-    /// Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model. The rows are read where they lie; alphas and penalty_factor are read on the host, and the path is answered there: each strength starts from the coefficients of the one before it, and the path decides after each whether to go on.
+    /// Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model. The rows are read where they lie; alphas and penalty_factor are read on the host, and the path is formed on the host: each strength starts from the coefficients of the one before it, and the path decides after each whether to go on.
     ///
     /// Its outputs: `alphas_` (data), `coef_path` (data), `deviance_ratio` (data), `log_likelihood` (data), `n_iter` (data), `n_nonzero` (data), `converged` (data). Optional arguments through [`CoxElasticNetPath`].
     ///
@@ -4328,7 +5462,7 @@ pub mod catalog {
     }
     static F_PORTABILITY: FunctionCell = FunctionCell::new(c"catalog.portability");
 
-    /// Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype}} (a dtype left out is 'F32'); steps, a list of {name, operation, arrays, values, settings}, where operation is a path of the catalog or 'Class.method', arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
+    /// Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype}} (a dtype left out is 'F32'); steps, a list of {name, operation, arrays, values, settings, object}, where operation is a path of the catalog, 'Class.method', a session's own operation ('matmul') or the path a Session calls an object's method by ('bayesopt.posterior'), object the step whose object the method is called of, arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
     ///
     /// Its outputs: `text` (data). Optional arguments through [`Validate`].
     ///
@@ -4342,7 +5476,7 @@ pub mod catalog {
     }
     static F_VALIDATE: FunctionCell = FunctionCell::new(c"catalog.validate");
 
-    /// Which of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not. properties names what is true of the problem, commas between. Limits on the variables: bounds, linear_constraints, nonlinear_constraints, integer, manifold. What the objective is: least_squares, linear_residuals, curve, errors_in_x, linear, quadratic, convex. What evaluating it is like: no_gradient, noisy, costly, outside (the value comes from outside the library), many_minima, many_problems, robust. Leave out what does not hold: a saved program has exact first and second derivatives, so an empty text is a smooth function without limits, and Program.validate(wrt=['input0']) says whether a program of yours has a gradient. Returns a text: a line for each method, its path and its word for method=, then what it is good for; and behind them the methods left out, each with its reason. With as_json, the JSON object {problem: {properties, dimension}, total, solvers: [{path, method, best_for, why}], excluded: [{path, method, reasons}]}. A property that is none is refused with those there are. Example: catalog.solvers('costly,noisy,bounds', dimension=3) begins with bayesopt.bayes_opt.
+    /// Which of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not. properties names what is true of the problem, commas between. Limits on the variables: bounds, linear_constraints, nonlinear_constraints, integer, manifold. What the objective is: least_squares, linear_residuals, curve, errors_in_x, linear, quadratic, convex. What evaluating it is like: no_gradient, noisy, costly, outside (the value comes from outside the library), many_minima, many_variables, many_problems, robust. Leave out what does not hold: a saved program has exact first and second derivatives, so an empty text is a smooth function without limits, and Program.validate(wrt=['input0']) says whether a program of yours has a gradient. Returns a text: a line for each method, its path and its word for method=, then what it is good for; and behind them the methods left out, each with its reason. With as_json, the JSON object {problem: {properties, dimension}, total, solvers: [{path, method, best_for, why}], excluded: [{path, method, reasons}]}. A property that is none is refused with those there are. Example: catalog.solvers('costly,noisy,bounds', dimension=3) begins with bayesopt.bayes_opt.
     ///
     /// Its outputs: `text` (data). Optional arguments through [`Solvers`].
     ///
@@ -4351,7 +5485,7 @@ pub mod catalog {
     call_builder! { solvers => Solvers<'a>, F_SOLVERS [call] [call_in Session function];
         /// What is true of the problem, commas between: 'bounds,least_squares'. None is a smooth function without limits (default `None`).
         properties: Option<&str> = value(c"properties", match properties { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// How many variables there are; a method meant for fewer is left out. None leaves it open (default `None`).
+        /// How many variables there are; a method whose matrix, grid or population of so many is more than it can hold is left out, and so is one for a single variable. None leaves it open (default `None`).
         dimension: Option<i64> = value(c"dimension", match dimension { Some(v) => Value::Int(v), None => Value::None });
         /// The most methods to answer (default `20`).
         limit: i64 = value(c"limit", Value::Int(limit));
@@ -5505,7 +6639,7 @@ pub mod cluster {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+    /// K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `centroid` (data), `label` (data), `inertia` (data), `best_n_iter` (data). Optional arguments through [`KMeans`].
     ///
@@ -5542,7 +6676,7 @@ pub mod cluster {
     }
     static F_K_MEANS: FunctionCell = FunctionCell::new(c"cluster.k_means");
 
-    /// DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+    /// DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `core_sample_indices` (data), `labels` (data). Optional arguments through [`Dbscan`].
     ///
@@ -5575,7 +6709,7 @@ pub mod cluster {
     }
     static F_DBSCAN: FunctionCell = FunctionCell::new(c"cluster.dbscan");
 
-    /// Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+    /// Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True. S on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `cluster_centers_indices` (data), `labels` (data), `n_iter` (data). Optional arguments through [`AffinityPropagation`].
     ///
@@ -5606,7 +6740,7 @@ pub mod cluster {
     }
     static F_AFFINITY_PROPAGATION: FunctionCell = FunctionCell::new(c"cluster.affinity_propagation");
 
-    /// Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+    /// Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `cluster_centers` (data), `labels` (data). Optional arguments through [`MeanShift`].
     ///
@@ -5635,7 +6769,7 @@ pub mod cluster {
     }
     static F_MEAN_SHIFT: FunctionCell = FunctionCell::new(c"cluster.mean_shift");
 
-    /// Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
+    /// Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0. An affinity on a GPU is read there; the labels are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `labels` (data). Optional arguments through [`SpectralClustering`].
     ///
@@ -5664,7 +6798,7 @@ pub mod cluster {
     }
     static F_SPECTRAL_CLUSTERING: FunctionCell = FunctionCell::new(c"cluster.spectral_clustering");
 
-    /// The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+    /// The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `ordering_` (data), `core_distances_` (data), `reachability_` (data), `predecessor_` (data). Optional arguments through [`ComputeOpticsGraph`].
     ///
@@ -5684,7 +6818,7 @@ pub mod cluster {
     }
     static F_COMPUTE_OPTICS_GRAPH: FunctionCell = FunctionCell::new(c"cluster.compute_optics_graph");
 
-    /// The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
+    /// The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies. The answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `children` (data), `n_connected_components` (data), `n_leaves` (data), `parents` (data), `distances` (data). Optional arguments through [`WardTree`].
     ///
@@ -5708,7 +6842,7 @@ pub mod cluster {
     }
     static F_WARD_TREE: FunctionCell = FunctionCell::new(c"cluster.ward_tree");
 
-    /// The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
+    /// The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies. The answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `children` (data), `n_connected_components` (data), `n_leaves` (data), `parents` (data), `distances` (data). Optional arguments through [`LinkageTree`].
     ///
@@ -7392,7 +8526,7 @@ pub mod covariance {
     }
     static F_LOG_LIKELIHOOD: FunctionCell = FunctionCell::new(c"covariance.log_likelihood");
 
-    /// The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov).
+    /// The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov). emp_cov on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `covariance` (data), `precision` (data), `costs` (data), `n_iter` (data). Optional arguments through [`GraphicalLasso`].
     ///
@@ -7424,7 +8558,7 @@ pub mod covariance {
     }
     static F_GRAPHICAL_LASSO: FunctionCell = FunctionCell::new(c"covariance.graphical_lasso");
 
-    /// The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where it leaves rows out. Warns when a step of the search made the determinant larger.
+    /// The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where it leaves rows out. Warns when a step of the search made the determinant larger. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `location` (data), `covariance` (data), `support` (data), `dist` (data). Optional arguments through [`FastMcd`].
     ///
@@ -14582,7 +15716,7 @@ pub mod sparse {
 
         static F_OPERATOR_FROM_MATRIX: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_from_matrix");
 
-        /// The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
+        /// The identity operator of order n, what LinearOperator.identity(n) makes: a few words made on the host. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
         ///
         /// Its outputs: `operator` (data), `shape` (data). Optional arguments through [`OperatorIdentity`].
         ///
@@ -15343,62 +16477,62 @@ pub mod sparse {
                     MethodCall::new(&M_LINEAROPERATOR_DOT, &self.0).lend(c"x", x.into())
                 }
 
-                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn adjoint(&self) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_ADJOINT, &self.0)
                 }
 
-                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn transpose(&self) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_TRANSPOSE, &self.0)
                 }
 
-                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn h(&self) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_H, &self.0)
                 }
 
-                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn t(&self) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_T, &self.0)
                 }
 
-                /// The sum of two operators of one shape, A + B. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The sum of two operators of one shape, A + B, put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn add(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_ADD, &self.0).lend(c"other", other.into())
                 }
 
-                /// The difference of two operators of one shape, A - B: A plus -1 times B. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The difference of two operators of one shape, A - B: A plus -1 times B, put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn subtract(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_SUBTRACT, &self.0).lend(c"other", other.into())
                 }
 
-                /// The product of two operators, A @ B, which applies B first. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The product of two operators, A @ B, which applies B first, put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn multiply(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_MULTIPLY, &self.0).lend(c"other", other.into())
                 }
 
-                /// An operator times a number, alpha * A. With what the object holds, its own `alpha` by name; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// An operator times a number, alpha * A, put together on the host. With what the object holds, its own `alpha` by name; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn scaled(&self) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_SCALED, &self.0)
                 }
 
-                /// The negative of an operator, -A: -1 times A. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The negative of an operator, -A: -1 times A, put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn negated(&self) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_NEGATED, &self.0)
                 }
 
-                /// A square operator applied p times, A ** p; p = 0 is the identity. With what the object holds, its own `p` by name; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// A square operator applied p times, A ** p; p = 0 is the identity. It is put together on the host. With what the object holds, its own `p` by name; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn power(&self) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_POWER, &self.0)
                 }
 
-                /// The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. It is put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn block_diagonal(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_BLOCK_DIAGONAL, &self.0).lend(c"other", other.into())
                 }
 
-                /// The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                /// The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. The operator is put together on the host. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
                 pub fn kronecker(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
                     MethodCall::new(&M_LINEAROPERATOR_KRONECKER, &self.0).lend(c"other", other.into())
                 }
@@ -15860,10 +16994,10 @@ pub mod dae {
     /// - `t_span`: The interval (t0, tf); tf may be the smaller. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
     /// - `y0`: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
     /// - `yp0`: A guess of dy/dt at t0, of y0's shape; None is 0.
-    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
     /// - `args`: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
-    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
-    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
+    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
     /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch without t_eval: a list with each state's times.
     /// - `y`: The states at t, (n, m), or (B, n, m) for a batch. A batch without t_eval: a list with each state's (n, m) array.
     /// - `t_events`: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a state's own.
@@ -15921,7 +17055,7 @@ pub mod dae {
     /// - `y0`: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
     /// - `grad_y`: The gradient in y, of its shape.
     /// - `yp0`: A guess of dy/dt at t0, of y0's shape; None is 0.
-    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
     /// - `args`: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
     /// - `grad_y0`: The gradient in y0, of its shape.
     /// - `grad_yp0`: The gradient in the guess yp0, of y0's shape: 0 for a slope that the equations determine.
@@ -16612,11 +17746,11 @@ pub mod dde {
     ///
     /// - `t_span`: The interval (t0, tf), tf after t0. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
     /// - `y0`: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
-    /// - `t_eval`: The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
+    /// - `t_eval`: The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others. Read on the host.
     /// - `args`: Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
     /// - `history_args`: Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
-    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
-    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
+    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
     /// - `t`: The times, (m,): those of t_eval the solve reached (all of them for a batch), or t0 and the end of every step. A batch without t_eval: a list with each trajectory's times.
     /// - `y`: The states at t, (n, m), or (B, n, m) for a batch, NaN at the times of t_eval one of its trajectories did not reach. A batch without t_eval: a list with each trajectory's (n, m) array.
     /// - `t_events`: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a trajectory's own.
@@ -16669,13 +17803,13 @@ pub mod dde {
     /// Its outputs: `grad_y0` (data), `grad_args` (data), `grad_history_args` (data). Optional arguments through [`SolveDdeVjp`].
     ///
     /// - `t_span`: The interval (t0, tf), tf after t0. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
-    /// - `t_eval`: The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
+    /// - `t_eval`: The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others. Read on the host.
     /// - `grad_y`: The gradient in solve_dde's y, (n, len(t_eval)), or (B, n, len(t_eval)) for a batch.
     /// - `y0`: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
     /// - `args`: Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
     /// - `history_args`: Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
-    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
-    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
+    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
     /// - `grad_y0`: The gradient in the state at t0, (n,) or (B, n).
     /// - `grad_args`: With args: each trajectory's gradient in them, (count,) or (B, count).
     /// - `grad_history_args`: With history_args: each trajectory's gradient in them, (count,) or (B, count).
@@ -16801,7 +17935,7 @@ pub mod decomposition {
     }
     static F_SPARSE_ENCODE: FunctionCell = FunctionCell::new(c"decomposition.sparse_encode");
 
-    /// Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. A dict_init and a code_init are settings of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
+    /// Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. A dict_init and a code_init are settings of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. The answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
     ///
     /// Its outputs: `code` (data), `dictionary` (data), `errors` (data), `n_iter` (data). Optional arguments through [`DictLearning`].
     ///
@@ -16843,7 +17977,7 @@ pub mod decomposition {
     }
     static F_DICT_LEARNING: FunctionCell = FunctionCell::new(c"decomposition.dict_learning");
 
-    /// Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). A dict_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
+    /// Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). A dict_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. The answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
     ///
     /// Its outputs: `code` (data), `dictionary` (data). Optional arguments through [`DictLearningOnline`].
     ///
@@ -16890,7 +18024,7 @@ pub mod decomposition {
     }
     static F_DICT_LEARNING_ONLINE: FunctionCell = FunctionCell::new(c"decomposition.dict_learning_online");
 
-    /// Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
+    /// Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
     ///
     /// Its outputs: `W` (data), `H` (data), `n_iter` (data). Optional arguments through [`NonNegativeFactorization`].
     ///
@@ -16937,7 +18071,7 @@ pub mod decomposition {
     }
     static F_NON_NEGATIVE_FACTORIZATION: FunctionCell = FunctionCell::new(c"decomposition.non_negative_factorization");
 
-    /// Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
+    /// Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. The answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
     ///
     /// Its outputs: `K` (data), `W` (data), `S` (data), `X_mean` (data), `n_iter` (data). Optional arguments through [`Fastica`].
     ///
@@ -18279,7 +19413,7 @@ pub mod fem {
     ///
     /// Its outputs: `points` (data), `cells` (data), `facets` (data), `facet_tags` (data), `cell_type` (data). Optional arguments through [`CreateRectangle`].
     ///
-    /// - `points`: The low corner and the high one, (2, 2).
+    /// - `points`: The low corner and the high one, (2, 2). Read on the host.
     /// - `n`: The boxes along x and along y, (2,).
     /// - `points`: The vertices, (N, dim).
     /// - `cells`: The vertices of every cell.
@@ -18301,7 +19435,7 @@ pub mod fem {
     ///
     /// Its outputs: `points` (data), `cells` (data), `facets` (data), `facet_tags` (data), `cell_type` (data). Optional arguments through [`CreateBox`].
     ///
-    /// - `points`: The low corner and the high one, (2, 3).
+    /// - `points`: The low corner and the high one, (2, 3). Read on the host.
     /// - `n`: The boxes along x, y and z, (3,).
     /// - `points`: The vertices, (N, dim).
     /// - `cells`: The vertices of every cell.
@@ -20821,7 +21955,7 @@ pub mod infer {
     /// - `grad`: The number's gradient in the answer, of its shape.
     /// - `params`: The guide's parameters, what run and get_params answer.
     /// - `svi_state`: With of='params': the state.
-    /// - `quantiles`: With of='quantiles': the levels.
+    /// - `quantiles`: With of='quantiles': the levels. Read on the host.
     /// - `grad_params`: The gradient in params, or with of='params' in svi_state.
     pub fn guide_vjp<'a>(guide: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> GuideVjp<'a> { call_of!(GuideVjp, array(c"guide", guide.into()), array(c"grad", grad.into())) }
     call_builder! { guide_vjp => GuideVjp<'a>, F_GUIDE_VJP [call] [call_in Session function];
@@ -21064,7 +22198,7 @@ pub mod infer {
                 MethodCall::new(&M_SVI_RUN, &self.0).lend_given(c"args", args).lend_given(c"svi_state", init_state).lend_given(c"init_params", init_params)
             }
 
-            /// The state of a guide's optimizer before its first step, what SVI.init(rng_key) answers: the numbers it moves (a deviation by its logarithm), moments of zero, no step taken, and the seed of every draw to come. With what the object holds, its own `rng_key` by name: run it with `.call()`.
+            /// The state of a guide's optimizer before its first step, what SVI.init(rng_key) answers: the numbers it moves (a deviation by its logarithm), moments of zero, no step taken, and the seed of every draw to come. It is formed on the host, out of the guide. With what the object holds, its own `rng_key` by name: run it with `.call()`.
             pub fn init(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_SVI_INIT, &self.0)
             }
@@ -21326,12 +22460,12 @@ pub mod integrate {
     ///
     /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data), `ts` (data), `interpolants` (data). Optional arguments through [`SolveIvp`].
     ///
-    /// - `t_span`: The interval (t0, tf); tf may be the smaller.
+    /// - `t_span`: The interval (t0, tf); tf may be the smaller. Read on the host.
     /// - `y0`: The state at t0, (n,), or a batch of them, (B, n).
-    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
     /// - `args`: Numbers for the inputs of fun and of events after t and y, in their order; every state of a batch has the same.
-    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
-    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
+    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
     /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch without t_eval: a list with each state's times.
     /// - `y`: The states at t, (n, m), or (B, n, m) for a batch. A batch without t_eval: a list with each state's (n, m) array.
     /// - `t_events`: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a state's own.
@@ -21396,7 +22530,7 @@ pub mod integrate {
     /// - `y0`: The state at t\[0\], (n,).
     /// - `t`: The times, ascending or descending, the first one that of y0; a time may repeat.
     /// - `args`: Numbers for the inputs of func after y and t, in their order.
-    /// - `tcrit`: Times that a step ends on, where func or its derivatives jump: no step passes one.
+    /// - `tcrit`: Times that a step ends on, where func or its derivatives jump: no step passes one. Read on the host.
     /// - `y`: The states at t, (len(t), n).
     /// - `infodict`: With full_output: hu, tcur, tsw, nst, nfe, nje, nqu and mused, each a value a time after the first, (len(t) - 1,), and message.
     pub fn odeint<'a>(y0: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Odeint<'a> { call_of!(Odeint, array(c"y0", y0.into()), array(c"t", t.into())) }
@@ -22394,7 +23528,7 @@ pub mod interpolate {
     }
     static F_LINEAR_ND_WEIGHTS: FunctionCell = FunctionCell::new(c"interpolate.linear_nd_weights");
 
-    /// The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. The knots are chosen on the host, which reads x and w for it: how many there are is known only when the search ends. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
+    /// The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. The knots are formed on the host, which reads x and w for it: how many there are is known only when the search ends. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
     ///
     /// Its outputs: `knots` (data). Optional arguments through [`GenerateKnots`].
     ///
@@ -22982,7 +24116,7 @@ pub mod interpolate {
     }
     static F_SPLINT: FunctionCell = FunctionCell::new(c"interpolate.splint");
 
-    /// The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.
+    /// The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots t are read on the host and the answer is formed on the host, whatever device finds the roots: how many roots there are is known only once every piece has been searched. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.
     ///
     /// Its outputs: `roots` (data). Optional arguments through [`Sproot`].
     ///
@@ -23497,7 +24631,7 @@ pub mod interpolate {
                 MethodCall::new(&M_AAA_ROOTS, &self.0)
             }
 
-            /// A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host: how many of them stay, the answer's length, is known only once the poles are found. With what the object holds, its own `cleanup_tol` by name; it answers another [`AAA`], the changed one: this one stays as it is: run it with `.call()`.
+            /// A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host, and the answer is formed on the host: how many of them stay, its length, is known only once the poles are found. With what the object holds, its own `cleanup_tol` by name; it answers another [`AAA`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn clean_up(&self) -> MethodCall<'a, AAA<'a>> {
                 MethodCall::new(&M_AAA_CLEAN_UP, &self.0)
             }
@@ -24282,7 +25416,7 @@ pub mod interpolate {
                 MethodCall::new(&M_UNIVARIATESPLINE_GET_RESIDUAL, &self.0)
             }
 
-            /// The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds, its own `s` by name; it answers another [`UnivariateSpline`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots t are formed on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds, its own `s` by name; it answers another [`UnivariateSpline`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn set_smoothing_factor(&self) -> MethodCall<'a, UnivariateSpline<'a>> {
                 MethodCall::new(&M_UNIVARIATESPLINE_SET_SMOOTHING_FACTOR, &self.0)
             }
@@ -24297,7 +25431,7 @@ pub mod interpolate {
                 MethodCall::new(&M_UNIVARIATESPLINE_DERIVATIVES, &self.0).lend(c"x", x.into())
             }
 
-            /// The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. With what the object holds: run it with `.call()`.
+            /// The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots t are read on the host and the answer is formed on the host, whatever device finds the roots: how many roots there are is known only once every piece has been searched. With what the object holds: run it with `.call()`.
             pub fn roots(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_UNIVARIATESPLINE_ROOTS, &self.0)
             }
@@ -27404,7 +28538,7 @@ pub mod linear_model {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept.
+    /// Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept. X, y and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `coef` (data), `n_iter` (data), `intercept` (data). Optional arguments through [`RidgeRegression`].
     ///
@@ -28076,7 +29210,7 @@ pub mod manifold {
     }
     static F_TRUSTWORTHINESS: FunctionCell = FunctionCell::new(c"manifold.trustworthiness");
 
-    /// Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+    /// Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `Y` (data), `squared_error` (data). Optional arguments through [`LocallyLinearEmbedding`].
     ///
@@ -28108,7 +29242,7 @@ pub mod manifold {
     }
     static F_LOCALLY_LINEAR_EMBEDDING: FunctionCell = FunctionCell::new(c"manifold.locally_linear_embedding");
 
-    /// Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+    /// Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0. Dissimilarities on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `X` (data), `stress` (data), `n_iter` (data). Optional arguments through [`Smacof`].
     ///
@@ -28221,7 +29355,7 @@ pub mod manifoldopt {
     ///
     /// Its outputs: `grad_point` (data), `grad_first` (data), `grad_second` (data), `grad_third` (data). Optional arguments through [`ManifoldVjp`].
     ///
-    /// - `manifold`: The manifold: an object of this module such as Sphere(3), or the table that manifoldopt.sphere(3) answers. A description of whole numbers, read on the host: it says which operations run and holds no data.
+    /// - `manifold`: The manifold: an object of this module such as Sphere(3), or the table, a few whole numbers made on the host, that manifoldopt.sphere(3) answers. A description of whole numbers, read on the host: it says which operations run and holds no data.
     /// - `point`: A point of the manifold, or a batch of them with the batch's axes in front. A point of a product, and of FixedRankEmbedded, is flat: its parts one after another.
     /// - `grad`: The gradient in the answer, of its shape.
     /// - `first`: The operation's second array.
@@ -32038,6 +33172,359 @@ pub mod model_selection {
 
 }
 
+/// The public module `moo`.
+pub mod moo {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon. 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+    ///
+    /// Its outputs: `X` (data), `F` (data), `G` (data), `CV` (data), `rank` (data), `nfev` (data). Optional arguments through [`Minimize`].
+    ///
+    /// - `xl`: The least value of each variable, (D,). The host reads it.
+    /// - `xu`: The largest value of each variable, (D,). The host reads it.
+    /// - `ref_dirs`: With 'nsga3' and 'moead', which need them: the directions, one a row, (H, M), as get_reference_directions answers them.
+    /// - `ref_points`: With 'rnsga2', which needs them: objectives you would like, a point a row, (R, M); they need not be attainable.
+    /// - `sampling`: First members of your own, at most pop_size points, (count, D); the others are drawn between the bounds.
+    /// - `X`: The last members, (pop_size, D).
+    /// - `F`: Their objectives, (pop_size, M).
+    /// - `G`: Their constraints, (pop_size, n_ieq_constr).
+    /// - `CV`: The sum of each member's constraints above 0, (pop_size,).
+    /// - `rank`: The front each member is in, (pop_size,): 0 the members that no other dominates.
+    /// - `nfev`: The evaluations made, pop_size times n_gen.
+    pub fn minimize<'a>(xl: impl Into<ArrayRef<'a>>, xu: impl Into<ArrayRef<'a>>) -> Minimize<'a> { call_of!(Minimize, array(c"xl", xl.into()), array(c"xu", xu.into())) }
+    call_builder! { minimize => Minimize<'a>, F_MINIMIZE [call] [call_in Session function];
+        /// The objectives and constraints: a UserObjective over a saved program of one point (default `None`).
+        problem: impl Into<Value> = value(c"problem", problem.into());
+        /// The method: 'nsga2', 'nsga3', 'moead', 'spea2' or 'rnsga2' (default `'nsga2'`).
+        algorithm: &str = value(c"algorithm", Value::Text(algorithm.to_owned()));
+        /// The members. None: one a direction with 'nsga3' and 'moead', else 100 (default `None`).
+        pop_size: Option<i64> = value(c"pop_size", match pop_size { Some(v) => Value::Int(v), None => Value::None });
+        /// The generations, the first members counted as one (default `200`).
+        n_gen: i64 = value(c"n_gen", Value::Int(n_gen));
+        /// How many of the program's last numbers are constraints, met at 0 or below (default `0`).
+        n_ieq_constr: i64 = value(c"n_ieq_constr", Value::Int(n_ieq_constr));
+        /// the array `ref_dirs` (F64).
+        ref_dirs: impl Into<ArrayRef<'a>> = array(c"ref_dirs", ref_dirs.into());
+        /// the array `ref_points` (F64).
+        ref_points: impl Into<ArrayRef<'a>> = array(c"ref_points", ref_points.into());
+        /// With 'rnsga2': two members of a front whose objectives differ by no more than this in all, each difference over the objective's range, are not both preferred; larger, a wider part of the front (default `0.001`).
+        epsilon: f64 = value(c"epsilon", Value::Float(epsilon));
+        /// the array `sampling` (F64).
+        sampling: impl Into<ArrayRef<'a>> = array(c"sampling", sampling.into());
+        /// How often two parents cross. None: 1 with 'nsga3' and 'moead', else 0.9 (default `None`).
+        prob_crossover: Option<f64> = value(c"prob_crossover", match prob_crossover { Some(v) => Value::Float(v), None => Value::None });
+        /// How near their parents the children of a crossover stand: larger, nearer. None: 30 with 'nsga3', 20 with 'moead', else 15 (default `None`).
+        eta_crossover: Option<f64> = value(c"eta_crossover", match eta_crossover { Some(v) => Value::Float(v), None => Value::None });
+        /// How often a variable of a new member is moved. None: 1 / D (default `None`).
+        prob_mutation: Option<f64> = value(c"prob_mutation", match prob_mutation { Some(v) => Value::Float(v), None => Value::None });
+        /// How little a moved variable moves: larger, less (default `20.0`).
+        eta_mutation: f64 = value(c"eta_mutation", Value::Float(eta_mutation));
+        /// With 'moead': the nearest directions a direction takes parents from and gives its new member to, itself among them; at most every one (default `20`).
+        n_neighbors: i64 = value(c"n_neighbors", Value::Int(n_neighbors));
+        /// With 'moead': how often the parents are neighbours; else they are any two members (default `0.9`).
+        prob_neighbor_mating: f64 = value(c"prob_neighbor_mating", Value::Float(prob_neighbor_mating));
+        /// With 'moead': what a direction makes small, a method of scalarize with the direction as its weights and the least values found as its ideal point. None: 'tchebycheff' for two objectives, 'pbi' for more (default `None`).
+        decomposition: Option<&str> = value(c"decomposition", match decomposition { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// With 'moead' and 'pbi': how much the distance from the direction counts (default `5.0`).
+        theta: f64 = value(c"theta", Value::Float(theta));
+        /// The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so a call without it gives the same answer every time. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        seed: impl Into<Value> = value(c"seed", seed.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MINIMIZE: FunctionCell = FunctionCell::new(c"moo.minimize");
+
+    /// Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; the host reads two numbers for each batch of fronts, the first of 4 and each next one doubling the count, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
+    ///
+    /// Its outputs: `rank` (data), `n_fronts` (data). Optional arguments through [`NonDominatedSort`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `CV`: How far each point breaks its constraints, (n,), 0 or less for one that meets them. None: all meet them.
+    /// - `rank`: The front of each point, (n,), from 0.
+    /// - `n_fronts`: How many fronts there are.
+    pub fn non_dominated_sort<'a>(f: impl Into<ArrayRef<'a>>) -> NonDominatedSort<'a> { call_of!(NonDominatedSort, array(c"F", f.into())) }
+    call_builder! { non_dominated_sort => NonDominatedSort<'a>, F_NON_DOMINATED_SORT [call] [call_in Session function];
+        /// the array `CV` (F64).
+        cv: impl Into<ArrayRef<'a>> = array(c"CV", cv.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NON_DOMINATED_SORT: FunctionCell = FunctionCell::new(c"moo.non_dominated_sort");
+
+    /// How much room each point of a front has: for each objective the distance between its two neighbours over the front's range, and their mean over the objectives; infinite for a point at either end of an objective and for a front of one or two points. NSGA-II prefers the points with the most. With rank each front is measured by itself. In a recording mojolearn.ops Session it carries a gradient in F. Returns distance, (n,). Example: crowding_distance([[0, 2], [1, 1], [2, 0]]) is [inf, 1, inf].
+    ///
+    /// Its outputs: `distance` (data). Optional arguments through [`CrowdingDistance`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `rank`: The front of each row, (n,), as non_dominated_sort answers it: a row's neighbours are those of its own front. None: all rows are one front.
+    /// - `distance`: The crowding distance of each row, (n,).
+    pub fn crowding_distance<'a>(f: impl Into<ArrayRef<'a>>) -> CrowdingDistance<'a> { call_of!(CrowdingDistance, array(c"F", f.into())) }
+    call_builder! { crowding_distance => CrowdingDistance<'a>, F_CROWDING_DISTANCE [call] [call_in Session function];
+        /// the array `rank` (F64).
+        rank: impl Into<ArrayRef<'a>> = array(c"rank", rank.into());
+        /// Whether of rows that are the same the first alone counts; the others' distance is 0 (default `True`).
+        filter_out_duplicates: bool = value(c"filter_out_duplicates", Value::Bool(filter_out_duplicates));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CROWDING_DISTANCE: FunctionCell = FunctionCell::new(c"moo.crowding_distance");
+
+    /// Which points no other dominates, BoTorch's is_non_dominated(Y, maximize=True, deduplicate=True): the Pareto front of a sample is Y[mask == 1], and the Pareto set the same rows of its points. With maximize=True, the default as in BoTorch, larger is better. With deduplicate=True the first of several equal points is kept and the others are not. Returns mask, (n,), 1 for a point that is kept and 0 for the others. Example: is_non_dominated([[1, 2], [2, 1], [1, 1]]) is [1, 1, 0].
+    ///
+    /// Its outputs: `mask` (data). Optional arguments through [`IsNonDominated`].
+    ///
+    /// - `Y`: The outcomes of each point, one a row, (n, M).
+    /// - `mask`: 1 for each point that is kept, else 0, (n,).
+    pub fn is_non_dominated<'a>(y: impl Into<ArrayRef<'a>>) -> IsNonDominated<'a> { call_of!(IsNonDominated, array(c"Y", y.into())) }
+    call_builder! { is_non_dominated => IsNonDominated<'a>, F_IS_NON_DOMINATED [call] [call_in Session function];
+        /// Whether larger outcomes are better (default `True`).
+        maximize: bool = value(c"maximize", Value::Bool(maximize));
+        /// Whether of equal points the first alone is kept (default `True`).
+        deduplicate: bool = value(c"deduplicate", Value::Bool(deduplicate));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_IS_NON_DOMINATED: FunctionCell = FunctionCell::new(c"moo.is_non_dominated");
+
+    /// The volume that a set of points dominates up to a reference point, pymoo's HV(ref_point)(F): the measure of a front that grows when a point is added to it or made better. It is exact for any number of objectives: in two and three by a walk over the sorted points for each of them, from four on by the WFG algorithm, whose time grows by a factor of up to n / 2 with every objective more: n points in M objectives take up to n^2 (n / 2)^(M - 3) steps, and a set for which 8 n (n / 2)^(M - 3) passes 2^32, such as 100 points in 7 objectives, is refused. The points may be in any order and need not be a front. With maximize=True larger is better and the reference point is below the points. In a recording mojolearn.ops Session it carries gradients in F and in ref_point: the derivative in one number of a point is minus the area of the face that the point alone has there. Returns value. Example: hypervolume([[1, 3], [2, 2], [3, 1]], [4, 4]) is 6.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Hypervolume`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `ref_point`: The reference point, (M,), worse than the points in every objective; a point past it in one counts for nothing.
+    /// - `value`: The volume.
+    pub fn hypervolume<'a>(f: impl Into<ArrayRef<'a>>, ref_point: impl Into<ArrayRef<'a>>) -> Hypervolume<'a> { call_of!(Hypervolume, array(c"F", f.into()), array(c"ref_point", ref_point.into())) }
+    call_builder! { hypervolume => Hypervolume<'a>, F_HYPERVOLUME [call] [call_in Session function];
+        /// Whether larger objectives are better; the reference point is then below them (default `False`).
+        maximize: bool = value(c"maximize", Value::Bool(maximize));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_HYPERVOLUME: FunctionCell = FunctionCell::new(c"moo.hypervolume");
+
+    /// The generational distance, pymoo's GD(pf)(F): the mean over the points F of the distance to the nearest point of the front pf; 0 when every point is on it. It says how near the points are, not how much of the front they cover. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: gd([[1, 1], [2, 0]], [[0, 1], [2, 0]]) is 0.5.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Gd`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `pf`: Points of the Pareto front the set is compared with, (k, M).
+    /// - `value`: The indicator.
+    pub fn gd<'a>(f: impl Into<ArrayRef<'a>>, pf: impl Into<ArrayRef<'a>>) -> Gd<'a> { call_of!(Gd, array(c"F", f.into()), array(c"pf", pf.into())) }
+    call_builder! { gd => Gd<'a>, F_GD [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_GD: FunctionCell = FunctionCell::new(c"moo.gd");
+
+    /// The generational distance that counts only what a point is worse by, pymoo's GDPlus(pf)(F): the distance from a point a to a point z of the front is the root of the sum of max(a_k - z_k, 0)^2. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: gd_plus([[1, 0]], [[0, 1]]) is 1, where gd is 1.414.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`GdPlus`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `pf`: Points of the Pareto front the set is compared with, (k, M).
+    /// - `value`: The indicator.
+    pub fn gd_plus<'a>(f: impl Into<ArrayRef<'a>>, pf: impl Into<ArrayRef<'a>>) -> GdPlus<'a> { call_of!(GdPlus, array(c"F", f.into()), array(c"pf", pf.into())) }
+    call_builder! { gd_plus => GdPlus<'a>, F_GD_PLUS [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_GD_PLUS: FunctionCell = FunctionCell::new(c"moo.gd_plus");
+
+    /// The inverted generational distance, pymoo's IGD(pf)(F): the mean over the front pf of the distance to the nearest point of F; small only when the points are near the front and cover it. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: igd([[0, 1]], [[0, 1], [3, 1]]) is 1.5.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Igd`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `pf`: Points of the Pareto front the set is compared with, (k, M).
+    /// - `value`: The indicator.
+    pub fn igd<'a>(f: impl Into<ArrayRef<'a>>, pf: impl Into<ArrayRef<'a>>) -> Igd<'a> { call_of!(Igd, array(c"F", f.into()), array(c"pf", pf.into())) }
+    call_builder! { igd => Igd<'a>, F_IGD [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_IGD: FunctionCell = FunctionCell::new(c"moo.igd");
+
+    /// The inverted generational distance that counts only what a point is worse by, pymoo's IGDPlus(pf)(F): igd with the distance of gd_plus, which never prefers a set that another one dominates. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: igd_plus([[1, 0]], [[0, 1]]) is 1.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`IgdPlus`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `pf`: Points of the Pareto front the set is compared with, (k, M).
+    /// - `value`: The indicator.
+    pub fn igd_plus<'a>(f: impl Into<ArrayRef<'a>>, pf: impl Into<ArrayRef<'a>>) -> IgdPlus<'a> { call_of!(IgdPlus, array(c"F", f.into()), array(c"pf", pf.into())) }
+    call_builder! { igd_plus => IgdPlus<'a>, F_IGD_PLUS [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_IGD_PLUS: FunctionCell = FunctionCell::new(c"moo.igd_plus");
+
+    /// How evenly the points of a front of two objectives are spread, the Delta of NSGA-II's paper: with d_i the distances between neighbours along the front, (d_f + d_l + sum |d_i - mean d|) / (d_f + d_l + sum d_i), 0 when they are evenly spaced. d_f and d_l are the distances from the two end points to the ends of the front pf; without pf they are 0 and the spacing alone is measured. In a recording mojolearn.ops Session it carries a gradient in F. Returns value. Example: spread([[0, 3], [1, 2], [3, 0]]) is 1/3.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Spread`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `pf`: Points of the Pareto front, (k, 2): its ends are the ones of least and of largest first objective. None: the ends are not measured.
+    /// - `value`: The indicator.
+    pub fn spread<'a>(f: impl Into<ArrayRef<'a>>) -> Spread<'a> { call_of!(Spread, array(c"F", f.into())) }
+    call_builder! { spread => Spread<'a>, F_SPREAD [call] [call_in Session function];
+        /// the array `pf` (F64).
+        pf: impl Into<ArrayRef<'a>> = array(c"pf", pf.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SPREAD: FunctionCell = FunctionCell::new(c"moo.spread");
+
+    /// Make one number of several objectives, so that a method for one objective can be used on them: in a recorded mojolearn.ops program it follows the objectives, and the saved program is then the function of optimize.minimize. With weights w, objectives f and the ideal point z: 'weighted_sum' is sum w f; 'tchebycheff' is max w |f - z| + rho sum w |f - z|, whose minima reach every point of a front, its hollows too; 'pbi' is the distance along the weights' line plus theta times the distance from it, z being no larger than f; 'asf', the achievement function, is max (f - z) / w + rho sum (f - z) / w; 'epsilon_constraint' is w f of the one objective plus the others' w max(f - epsilon, 0), which for weights large enough holds them at their bounds epsilon. It carries gradients in F, weights and ideal_point or epsilon; where two terms are the largest the first one's is taken. Returns value, (...,), a number for each set of objectives. Example: scalarize([1, 2], [0.5, 0.5]) is 1.5.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Scalarize`].
+    ///
+    /// - `F`: The objectives along the last axis, (..., M).
+    /// - `weights`: A weight for each objective, (M,); with 'asf', which divides by them, one below 1e-6 counts as 1e-6.
+    /// - `ideal_point`: The least value of each objective, (M,), which 'tchebycheff', 'pbi' and 'asf' measure from. None: 0.
+    /// - `epsilon`: With 'epsilon_constraint', which needs it: the bound of each objective, (M,); that of the one made small is not read.
+    /// - `value`: One number for each set of objectives, (...,).
+    pub fn scalarize<'a>(f: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>) -> Scalarize<'a> { call_of!(Scalarize, array(c"F", f.into()), array(c"weights", weights.into())) }
+    call_builder! { scalarize => Scalarize<'a>, F_SCALARIZE [call] [call_in Session function];
+        /// How the objectives become one number: see above (default `'weighted_sum'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// the array `ideal_point` (F64).
+        ideal_point: impl Into<ArrayRef<'a>> = array(c"ideal_point", ideal_point.into());
+        /// the array `epsilon` (F64).
+        epsilon: impl Into<ArrayRef<'a>> = array(c"epsilon", epsilon.into());
+        /// With 'epsilon_constraint': which objective is made small, the others being bounded (default `0`).
+        objective: i64 = value(c"objective", Value::Int(objective));
+        /// With 'pbi': how much the distance from the weights' line counts (default `5.0`).
+        theta: f64 = value(c"theta", Value::Float(theta));
+        /// With 'tchebycheff' and 'asf': how much the sum of the terms counts beside the largest, a small number such as 0.05, which makes the function grow in every objective (default `0.0`).
+        rho: f64 = value(c"rho", Value::Float(rho));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SCALARIZE: FunctionCell = FunctionCell::new(c"moo.scalarize");
+
+    /// Directions spread evenly over the objectives, pymoo's get_reference_directions('das-dennis', n_dim, n_partitions=): every point of the unit simplex whose numbers are whole multiples of 1 / n_partitions, in ascending order, for 'nsga3' and 'moead'. 'uniform' is the same set. There are (n_partitions + n_dim - 1) choose (n_dim - 1) of them. With scaling the set is drawn toward the middle: each number r becomes scaling r + (1 - scaling) / n_dim. Returns ref_dirs, (H, n_dim). Example: get_reference_directions('das-dennis', 2, 2) is [[0, 1], [0.5, 0.5], [1, 0]].
+    ///
+    /// Its outputs: `ref_dirs` (data). Optional arguments through [`GetReferenceDirections`].
+    ///
+    /// - `ref_dirs`: The directions, one a row, (H, n_dim), each of sum 1.
+    pub fn get_reference_directions<'a>(name: &str, n_dim: i64) -> GetReferenceDirections<'a> { call_of!(GetReferenceDirections, value(c"name", Value::Text(name.to_owned())), value(c"n_dim", Value::Int(n_dim))) }
+    call_builder! { get_reference_directions => GetReferenceDirections<'a>, F_GET_REFERENCE_DIRECTIONS [call] [call_in Session function];
+        /// How many parts each axis is divided in; it must be given (default `None`).
+        n_partitions: Option<i64> = value(c"n_partitions", match n_partitions { Some(v) => Value::Int(v), None => Value::None });
+        /// From 0, every direction the middle one, to 1 or None, the whole simplex (default `None`).
+        scaling: Option<f64> = value(c"scaling", match scaling { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_GET_REFERENCE_DIRECTIONS: FunctionCell = FunctionCell::new(c"moo.get_reference_directions");
+
+    /// Divide the region above a reference point that the outcomes Y do not dominate into boxes, what BoTorch's NondominatedPartitioning(ref_point, Y).get_hypercell_bounds() answers: the improvement of a new outcome is the volume it dominates in them, so bayesopt.ExpectedHypervolumeImprovement and qExpectedHypervolumeImprovement take them as partitioning. Larger outcomes are better. n outcomes of M objectives make (n + 1)^(M - 1) boxes: for two objectives the steps between the points, for more of them more boxes than BoTorch makes of the same region, so give the outcomes that none dominates, Y[is_non_dominated(Y) == 1]. Returns hypercell_bounds, (2, boxes, M): the lower corners, then the upper ones, infinite where a box has no end. Example: nondominated_partitioning([0, 0], [[1, 2], [2, 1]]) has the lower corners [0, 2], [1, 1] and [2, 0].
+    ///
+    /// Its outputs: `hypercell_bounds` (data). Optional arguments through [`NondominatedPartitioning`].
+    ///
+    /// - `Y`: The outcomes, one a row, (n, M); one at or below the reference point changes nothing.
+    /// - `ref_point`: The reference point, (M,), below the outcomes that count.
+    /// - `hypercell_bounds`: The lower and the upper corners, (2, boxes, M).
+    pub fn nondominated_partitioning<'a>(ref_point: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> NondominatedPartitioning<'a> { call_of!(NondominatedPartitioning, array(c"ref_point", ref_point.into()), array(c"Y", y.into())) }
+    call_builder! { nondominated_partitioning => NondominatedPartitioning<'a>, F_NONDOMINATED_PARTITIONING [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NONDOMINATED_PARTITIONING: FunctionCell = FunctionCell::new(c"moo.nondominated_partitioning");
+
+    /// The gradient of a number in F, given its gradient in the crowding distances: the vector-Jacobian product of crowding_distance, given the same arguments. Between two changes of the points' order a distance moves with its point's two neighbours and with the front's two ends in each objective; an infinite one, and the 0 of a duplicate, move with nothing. Returns grad_F, (n, M).
+    ///
+    /// Its outputs: `grad_F` (data). Optional arguments through [`CrowdingDistanceVjp`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `grad_distance`: The number's gradient in the distances, (n,).
+    /// - `rank`: The front of each row, (n,), as non_dominated_sort answers it: a row's neighbours are those of its own front. None: all rows are one front.
+    /// - `grad_F`: The gradient in F, (n, M).
+    pub fn crowding_distance_vjp<'a>(f: impl Into<ArrayRef<'a>>, grad_distance: impl Into<ArrayRef<'a>>) -> CrowdingDistanceVjp<'a> { call_of!(CrowdingDistanceVjp, array(c"F", f.into()), array(c"grad_distance", grad_distance.into())) }
+    call_builder! { crowding_distance_vjp => CrowdingDistanceVjp<'a>, F_CROWDING_DISTANCE_VJP [call] [call_in Session function];
+        /// the array `rank` (F64).
+        rank: impl Into<ArrayRef<'a>> = array(c"rank", rank.into());
+        /// Whether of rows that are the same the first alone counts; the others' distance is 0 (default `True`).
+        filter_out_duplicates: bool = value(c"filter_out_duplicates", Value::Bool(filter_out_duplicates));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CROWDING_DISTANCE_VJP: FunctionCell = FunctionCell::new(c"moo.crowding_distance_vjp");
+
+    /// The gradients of a number in F and in the reference point, given its gradient in the hypervolume: the vector-Jacobian product of hypervolume. The derivative in objective k of a point is minus the volume, in the other objectives, that the point has beyond those that are better in k; that in the reference point is the sum of these faces. Where two points share a number it is one of the one-sided derivatives. Returns grad_F, (n, M), and grad_ref_point, (M,). Example: hypervolume_vjp([[1, 3], [2, 2], [3, 1]], [4, 4], 1) has grad_F [[-1, -1], [-1, -1], [-1, -1]] and grad_ref_point [3, 3].
+    ///
+    /// Its outputs: `grad_F` (data), `grad_ref_point` (data). Optional arguments through [`HypervolumeVjp`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `ref_point`: The reference point, (M,), worse than the points in every objective; a point past it in one counts for nothing.
+    /// - `grad_value`: The number's gradient in the value, one number.
+    /// - `grad_F`: The gradient in F, (n, M).
+    /// - `grad_ref_point`: The gradient in ref_point, of its shape.
+    pub fn hypervolume_vjp<'a>(f: impl Into<ArrayRef<'a>>, ref_point: impl Into<ArrayRef<'a>>, grad_value: impl Into<ArrayRef<'a>>) -> HypervolumeVjp<'a> { call_of!(HypervolumeVjp, array(c"F", f.into()), array(c"ref_point", ref_point.into()), array(c"grad_value", grad_value.into())) }
+    call_builder! { hypervolume_vjp => HypervolumeVjp<'a>, F_HYPERVOLUME_VJP [call] [call_in Session function];
+        /// Whether larger objectives are better; the reference point is then below them (default `False`).
+        maximize: bool = value(c"maximize", Value::Bool(maximize));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_HYPERVOLUME_VJP: FunctionCell = FunctionCell::new(c"moo.hypervolume_vjp");
+
+    /// The gradients of a number in the points and in the front, given its gradient in an indicator: the vector-Jacobian product of gd, gd_plus, igd, igd_plus or spread, as indicator says. It is that of the nearest pairs, or of the neighbours, as they stand; a distance of 0 has the slope 0. Returns grad_F, (n, M), and but for the spread grad_pf, (k, M).
+    ///
+    /// Its outputs: `grad_F` (data), `grad_pf` (data). Optional arguments through [`IndicatorVjp`].
+    ///
+    /// - `F`: The objectives of each point, one a row, (n, M), each to be made small.
+    /// - `pf`: Points of the Pareto front, (k, M); None is for the spread alone.
+    /// - `grad_value`: The number's gradient in the value, one number.
+    /// - `grad_F`: The gradient in F, (n, M).
+    /// - `grad_pf`: The gradient in pf, (k, M); the spread has none.
+    pub fn indicator_vjp<'a>(f: impl Into<ArrayRef<'a>>, grad_value: impl Into<ArrayRef<'a>>, indicator: &str) -> IndicatorVjp<'a> { call_of!(IndicatorVjp, array(c"F", f.into()), array(c"grad_value", grad_value.into()), value(c"indicator", Value::Text(indicator.to_owned()))) }
+    call_builder! { indicator_vjp => IndicatorVjp<'a>, F_INDICATOR_VJP [call] [call_in Session function];
+        /// the array `pf` (F64).
+        pf: impl Into<ArrayRef<'a>> = array(c"pf", pf.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_INDICATOR_VJP: FunctionCell = FunctionCell::new(c"moo.indicator_vjp");
+
+    /// The gradients of a number in the objectives, the weights and the point of a scalarization, given its gradient in the values: the vector-Jacobian product of scalarize, given the same arguments. Returns grad_F, of F's shape, grad_weights, of weights', and grad_point, (M,), the gradient in ideal_point or epsilon, with no element where neither was given.
+    ///
+    /// Its outputs: `grad_F` (data), `grad_weights` (data), `grad_point` (data). Optional arguments through [`ScalarizeVjp`].
+    ///
+    /// - `F`: The objectives along the last axis, (..., M).
+    /// - `weights`: A weight for each objective, (M,); with 'asf', which divides by them, one below 1e-6 counts as 1e-6.
+    /// - `grad_outputs`: The number's gradient in the values, one for each set of objectives.
+    /// - `ideal_point`: The least value of each objective, (M,), which 'tchebycheff', 'pbi' and 'asf' measure from. None: 0.
+    /// - `epsilon`: With 'epsilon_constraint', which needs it: the bound of each objective, (M,); that of the one made small is not read.
+    /// - `grad_F`: The gradient in F, of its shape.
+    /// - `grad_weights`: The gradient in weights, of their shape.
+    /// - `grad_point`: The gradient in ideal_point or epsilon, (M,); (0,) where neither was given.
+    pub fn scalarize_vjp<'a>(f: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>, grad_outputs: impl Into<ArrayRef<'a>>) -> ScalarizeVjp<'a> { call_of!(ScalarizeVjp, array(c"F", f.into()), array(c"weights", weights.into()), array(c"grad_outputs", grad_outputs.into())) }
+    call_builder! { scalarize_vjp => ScalarizeVjp<'a>, F_SCALARIZE_VJP [call] [call_in Session function];
+        /// How the objectives become one number: see above (default `'weighted_sum'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// the array `ideal_point` (F64).
+        ideal_point: impl Into<ArrayRef<'a>> = array(c"ideal_point", ideal_point.into());
+        /// the array `epsilon` (F64).
+        epsilon: impl Into<ArrayRef<'a>> = array(c"epsilon", epsilon.into());
+        /// With 'epsilon_constraint': which objective is made small, the others being bounded (default `0`).
+        objective: i64 = value(c"objective", Value::Int(objective));
+        /// With 'pbi': how much the distance from the weights' line counts (default `5.0`).
+        theta: f64 = value(c"theta", Value::Float(theta));
+        /// With 'tchebycheff' and 'asf': how much the sum of the terms counts beside the largest, a small number such as 0.05, which makes the function grow in every objective (default `0.0`).
+        rho: f64 = value(c"rho", Value::Float(rho));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SCALARIZE_VJP: FunctionCell = FunctionCell::new(c"moo.scalarize_vjp");
+
+}
+
 /// The public module `ndimage`.
 pub mod ndimage {
     #[allow(unused_imports)]
@@ -35198,12 +36685,12 @@ pub mod odr {
                 builder
             }
 
-            /// The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. With what the object holds: run it with `.call()`.
+            /// The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. With what the object holds: run it with `.call()`.
             pub fn we(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_DATA_WE, &self.0)
             }
 
-            /// The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. With what the object holds: run it with `.call()`.
+            /// The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. With what the object holds: run it with `.call()`.
             pub fn wd(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_DATA_WD, &self.0)
             }
@@ -39329,7 +40816,7 @@ pub mod pce {
     }
     static F_GENERATE_QUADRATURE: FunctionCell = FunctionCell::new(c"pce.generate_quadrature");
 
-    /// The gradient of generate_quadrature in the numbers of the distributions, from the gradient grad of its nodes (of='nodes') or of its weights (of='weights'); order, rule, sparse and growth as they were given there. The numbers are those of the array that dist holds, as generate_expansion_backward has them. rule='gaussian' with a full grid serves every distribution named there: its nodes and weights move with the recurrence's matrix. The other rules and a sparse grid serve distributions with a shift and a scale alone (normal, uniform, exponential, ..), whose nodes move with those and whose weights stand still. A full grid's gradient is summed on the library's device; a sparse grid's is read on the host, where the grid is made. Example: of the uniform law on [-1, 1], -1 + 2 z, whose two nodes of order=1 and rule='gaussian' are z = (1 -+ 1 / sqrt(3)) / 2, with grad of ones it is 2 at the shift and 1, the sum of the z, at the scale.
+    /// The gradient of generate_quadrature in the numbers of the distributions, from the gradient grad of its nodes (of='nodes') or of its weights (of='weights'); order, rule, sparse and growth as they were given there. The numbers are those of the array that dist holds, as generate_expansion_backward has them. rule='gaussian' with a full grid serves every distribution named there: its nodes and weights move with the recurrence's matrix. The other rules and a sparse grid serve distributions with a shift and a scale alone (normal, uniform, exponential, ..), whose nodes move with those and whose weights stand still. A full grid's gradient is summed on the library's device; a sparse grid's is read on the host, where the grid is made. The answer is formed on the host, where dist's array lies. Example: of the uniform law on [-1, 1], -1 + 2 z, whose two nodes of order=1 and rule='gaussian' are z = (1 -+ 1 / sqrt(3)) / 2, with grad of ones it is 2 at the shift and 1, the sum of the z, at the scale.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`GenerateQuadratureBackward`].
     ///
@@ -41151,8 +42638,8 @@ pub mod sde {
     ///
     /// Its outputs: `W` (data), `U` (data). Optional arguments through [`BrownianInterval`].
     ///
-    /// - `ta`: The start of each interval: a number or a 1-dimensional array.
-    /// - `tb`: The end of each, not before its start; of ta's shape.
+    /// - `ta`: The start of each interval: a number or a 1-dimensional array. Read on the host.
+    /// - `tb`: The end of each, not before its start; of ta's shape. Read on the host.
     /// - `W`: The increments, (n_paths, m) or (len(ta), n_paths, m).
     /// - `U`: The integrals of W(s) - W(ta), of W's shape.
     pub fn brownian_interval<'a>(ta: impl Into<ArrayRef<'a>>, tb: impl Into<ArrayRef<'a>>) -> BrownianInterval<'a> { call_of!(BrownianInterval, array(c"ta", ta.into()), array(c"tb", tb.into())) }
@@ -46665,7 +48152,7 @@ pub mod sindy {
                 MethodCall::new(&M_FEATURELIBRARY_TRANSFORM, &self.0).lend(c"x", x.into()).lend_given(c"u", u)
             }
 
-            /// The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds, its own `n_features`, `feature_names` by name: run it with `.call()`.
+            /// The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds, its own `n_features`, `feature_names` by name: run it with `.call()`.
             pub fn get_feature_names(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_FEATURELIBRARY_GET_FEATURE_NAMES, &self.0)
             }
@@ -47073,7 +48560,7 @@ pub mod sindy {
                 MethodCall::new(&M_SINDY_COEFFICIENTS, &self.0)
             }
 
-            /// The names of a model's features, what SINDy(...).get_feature_names() answers, a column of coef each. With what the object holds, its own `n_control_features` by name: run it with `.call()`.
+            /// The names of a model's features, what SINDy(...).get_feature_names() answers, a column each. They are text, made on the host from the library and the shape of coef, whose numbers are not read. With what the object holds, its own `n_control_features` by name: run it with `.call()`.
             pub fn get_feature_names(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_SINDY_GET_FEATURE_NAMES, &self.0)
             }
@@ -60563,7 +62050,7 @@ pub mod stats {
                 MethodCall::new(&M_RV_CONTINUOUS_NNLF, &self.0).lend(c"theta", theta.into()).lend(c"x", x.into())
             }
 
-            /// The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). With what the object holds, its own `f0`, `f1`, `f2`, `floc`, `fscale`, `loc`, `scale`, `method` by name: run it with `.call()`.
+            /// The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). The sample is read where it lies; the parameters are formed on the host. With what the object holds, its own `f0`, `f1`, `f2`, `floc`, `fscale`, `loc`, `scale`, `method` by name: run it with `.call()`.
             pub fn fit(&self, data: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, fargs: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_RV_CONTINUOUS_FIT, &self.0).lend(c"data", data.into()).lend_given(c"args", args).lend_given(c"fargs", fargs)
             }
@@ -116414,7 +117901,7 @@ pub mod stats {
                     MethodCall::new(&M_NUMERICALINVERSEPOLYNOMIAL_INTERVALS, &self.0)
                 }
 
-                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds, its own `random_state` by name; it answers another [`NumericalInversePolynomial`], the changed one: this one stays as it is: run it with `.call()`.
+                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds, its own `random_state` by name; it answers another [`NumericalInversePolynomial`], the changed one: this one stays as it is: run it with `.call()`.
                 pub fn set_random_state(&self) -> MethodCall<'a, NumericalInversePolynomial<'a>> {
                     MethodCall::new(&M_NUMERICALINVERSEPOLYNOMIAL_SET_RANDOM_STATE, &self.0)
                 }
@@ -116474,7 +117961,7 @@ pub mod stats {
                     MethodCall::new(&M_NUMERICALINVERSEHERMITE_INTERVALS, &self.0)
                 }
 
-                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds, its own `random_state` by name; it answers another [`NumericalInverseHermite`], the changed one: this one stays as it is: run it with `.call()`.
+                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds, its own `random_state` by name; it answers another [`NumericalInverseHermite`], the changed one: this one stays as it is: run it with `.call()`.
                 pub fn set_random_state(&self) -> MethodCall<'a, NumericalInverseHermite<'a>> {
                     MethodCall::new(&M_NUMERICALINVERSEHERMITE_SET_RANDOM_STATE, &self.0)
                 }
@@ -116583,7 +118070,7 @@ pub mod stats {
                     MethodCall::new(&M_TRANSFORMEDDENSITYREJECTION_SQUEEZE_HAT_RATIO, &self.0)
                 }
 
-                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds, its own `random_state` by name; it answers another [`TransformedDensityRejection`], the changed one: this one stays as it is: run it with `.call()`.
+                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds, its own `random_state` by name; it answers another [`TransformedDensityRejection`], the changed one: this one stays as it is: run it with `.call()`.
                 pub fn set_random_state(&self) -> MethodCall<'a, TransformedDensityRejection<'a>> {
                     MethodCall::new(&M_TRANSFORMEDDENSITYREJECTION_SET_RANDOM_STATE, &self.0)
                 }
@@ -116616,7 +118103,7 @@ pub mod stats {
                     MethodCall::new(&M_SIMPLERATIOUNIFORMS_RVS, &self.0)
                 }
 
-                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds, its own `random_state` by name; it answers another [`SimpleRatioUniforms`], the changed one: this one stays as it is: run it with `.call()`.
+                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds, its own `random_state` by name; it answers another [`SimpleRatioUniforms`], the changed one: this one stays as it is: run it with `.call()`.
                 pub fn set_random_state(&self) -> MethodCall<'a, SimpleRatioUniforms<'a>> {
                     MethodCall::new(&M_SIMPLERATIOUNIFORMS_SET_RANDOM_STATE, &self.0)
                 }
@@ -116667,7 +118154,7 @@ pub mod stats {
                     MethodCall::new(&M_DISCRETEALIASURN_RVS, &self.0)
                 }
 
-                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds, its own `random_state` by name; it answers another [`DiscreteAliasUrn`], the changed one: this one stays as it is: run it with `.call()`.
+                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds, its own `random_state` by name; it answers another [`DiscreteAliasUrn`], the changed one: this one stays as it is: run it with `.call()`.
                 pub fn set_random_state(&self) -> MethodCall<'a, DiscreteAliasUrn<'a>> {
                     MethodCall::new(&M_DISCRETEALIASURN_SET_RANDOM_STATE, &self.0)
                 }
@@ -116701,7 +118188,7 @@ pub mod stats {
                     MethodCall::new(&M_DISCRETEGUIDETABLE_PPF, &self.0).lend(c"u", u.into())
                 }
 
-                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds, its own `random_state` by name; it answers another [`DiscreteGuideTable`], the changed one: this one stays as it is: run it with `.call()`.
+                /// The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds, its own `random_state` by name; it answers another [`DiscreteGuideTable`], the changed one: this one stays as it is: run it with `.call()`.
                 pub fn set_random_state(&self) -> MethodCall<'a, DiscreteGuideTable<'a>> {
                     MethodCall::new(&M_DISCRETEGUIDETABLE_SET_RANDOM_STATE, &self.0)
                 }
@@ -128061,6 +129548,689 @@ pub mod svm {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_L1_MIN_C: FunctionCell = FunctionCell::new(c"svm.l1_min_c");
+
+}
+
+/// The public module `tensor`.
+pub mod tensor {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// The unfolding of a tensor along a mode, a matrix (tensorly.unfold): row i holds every value whose index along the mode is i, the other modes in their order, the last one fastest. It carries gradients. Example: for the tensor [[[0, 1], [2, 3]], [[4, 5], [6, 7]]], unfold(tensor, 1) is [[0, 1, 4, 5], [2, 3, 6, 7]].
+    ///
+    /// Its outputs: `unfolded` (data). Optional arguments through [`Unfold`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `unfolded`: The matrix, (I_mode, the product of the others).
+    pub fn unfold<'a>(tensor: impl Into<ArrayRef<'a>>) -> Unfold<'a> { call_of!(Unfold, array(c"tensor", tensor.into())) }
+    call_builder! { unfold => Unfold<'a>, F_UNFOLD [call] [call_in Session function];
+        /// The mode, from 0; a negative one is counted from the last (default `0`).
+        mode: i64 = value(c"mode", Value::Int(mode));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_UNFOLD: FunctionCell = FunctionCell::new(c"tensor.unfold");
+
+    /// The tensor of a shape whose unfolding along a mode is given (tensorly.fold), unfold's inverse. It carries gradients. Raises ValueError where the shape does not hold as many numbers. Example: fold([[0, 1, 4, 5], [2, 3, 6, 7]], 1, (2, 2, 2)) is [[[0, 1], [2, 3]], [[4, 5], [6, 7]]].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`Fold`].
+    ///
+    /// - `unfolded_tensor`: The unfolding, (I_mode, the product of the others).
+    /// - `tensor`: The tensor.
+    pub fn fold<'a>(unfolded_tensor: impl Into<ArrayRef<'a>>, mode: i64, shape: impl Into<Value>) -> Fold<'a> { call_of!(Fold, array(c"unfolded_tensor", unfolded_tensor.into()), value(c"mode", Value::Int(mode)), value(c"shape", shape.into())) }
+    call_builder! { fold => Fold<'a>, F_FOLD [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_FOLD: FunctionCell = FunctionCell::new(c"tensor.fold");
+
+    /// The product of a tensor with a matrix, or a vector, along a mode (tensorly.tenalg.mode_dot): a matrix (J, I) makes the mode's extent J, a vector of I numbers sums the mode away. It carries gradients to both. Raises ValueError where the extents do not meet. Example: mode_dot([[1, 2], [3, 4]], [[1, 1]], 0) is [[4, 6]], and mode_dot([[1, 2], [3, 4]], [1, 1], 1) is [3, 7].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`ModeDot`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `matrix_or_vector`: The matrix (J, I), I the mode's extent ((I, J) with transpose), or a vector (I,).
+    /// - `tensor`: The product.
+    pub fn mode_dot<'a>(tensor: impl Into<ArrayRef<'a>>, matrix_or_vector: impl Into<ArrayRef<'a>>, mode: i64) -> ModeDot<'a> { call_of!(ModeDot, array(c"tensor", tensor.into()), array(c"matrix_or_vector", matrix_or_vector.into()), value(c"mode", Value::Int(mode))) }
+    call_builder! { mode_dot => ModeDot<'a>, F_MODE_DOT [call] [call_in Session function];
+        /// True: multiply by the matrix' transpose (default `False`).
+        transpose: bool = value(c"transpose", Value::Bool(transpose));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MODE_DOT: FunctionCell = FunctionCell::new(c"tensor.mode_dot");
+
+    /// The product of a tensor with several matrices or vectors, each along a mode of its own (tensorly.tenalg.multi_mode_dot). The modes are those of the tensor as it was given, also behind a vector, which sums its mode away. It carries gradients to the tensor and to each. Raises ValueError where the extents do not meet or a mode is named twice. Example: multi_mode_dot([[1, 2], [3, 4]], [[[1, 1]], [[1, 1]]]), the matrix [[1, 1]] along both modes, is [[10]].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`MultiModeDot`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `matrix_or_vec_list`: The matrices (J, I) ((I, J) with transpose) and vectors (I,).
+    /// - `tensor`: The product.
+    pub fn multi_mode_dot<'a>(tensor: impl Into<ArrayRef<'a>>, matrix_or_vec_list: impl IntoIterator<Item = ArrayRef<'a>>) -> MultiModeDot<'a> { call_of!(MultiModeDot, array(c"tensor", tensor.into()), arrays(c"matrix_or_vec_list", matrix_or_vec_list)) }
+    call_builder! { multi_mode_dot => MultiModeDot<'a>, F_MULTI_MODE_DOT [call] [call_in Session function];
+        /// The mode of each matrix, in their order; None is 0, 1, 2,  (default `None`).
+        modes: impl Into<Value> = value(c"modes", modes.into());
+        /// The place in the list of a matrix that is left out; None takes them all (default `None`).
+        skip: Option<i64> = value(c"skip", match skip { Some(v) => Value::Int(v), None => Value::None });
+        /// True: multiply by the matrix' transpose (default `False`).
+        transpose: bool = value(c"transpose", Value::Bool(transpose));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MULTI_MODE_DOT: FunctionCell = FunctionCell::new(c"tensor.multi_mode_dot");
+
+    /// The Kronecker product of a list of matrices (tensorly.tenalg.kronecker), the first one's entries slowest. It carries gradients to each. Example: kronecker([[[1, 2]], [[1, 10]]]) is [[1, 10, 2, 20]].
+    ///
+    /// Its outputs: `product` (data). Optional arguments through [`Kronecker`].
+    ///
+    /// - `matrices`: The matrices.
+    /// - `product`: The product, a matrix.
+    pub fn kronecker<'a>(matrices: impl IntoIterator<Item = ArrayRef<'a>>) -> Kronecker<'a> { call_of!(Kronecker, arrays(c"matrices", matrices)) }
+    call_builder! { kronecker => Kronecker<'a>, F_KRONECKER [call] [call_in Session function];
+        /// The place in the list of a matrix that is left out; None takes them all (default `None`).
+        skip_matrix: Option<i64> = value(c"skip_matrix", match skip_matrix { Some(v) => Value::Int(v), None => Value::None });
+        /// True: multiply from the last matrix to the first (default `False`).
+        reverse: bool = value(c"reverse", Value::Bool(reverse));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_KRONECKER: FunctionCell = FunctionCell::new(c"tensor.kronecker");
+
+    /// The Khatri-Rao product of a list of matrices (tensorly.tenalg.khatri_rao): column r is the Kronecker product of their columns r, the first one's entries slowest. linalg.khatri_rao is SciPy's product of two matrices or stacks of them. It carries gradients to the matrices, the weights and the mask. Raises ValueError where the numbers of columns differ. Example: khatri_rao([[[1, 2], [3, 4]], [[1, 0], [2, 5]]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+    ///
+    /// Its outputs: `product` (data). Optional arguments through [`KhatriRao`].
+    ///
+    /// - `matrices`: The matrices, (I_n, R).
+    /// - `weights`: A number each column is multiplied by, (R,); None is ones.
+    /// - `mask`: A number each row of the product is multiplied by; None is ones.
+    /// - `product`: The product, (the product of the rows, R).
+    pub fn khatri_rao<'a>(matrices: impl IntoIterator<Item = ArrayRef<'a>>) -> KhatriRao<'a> { call_of!(KhatriRao, arrays(c"matrices", matrices)) }
+    call_builder! { khatri_rao => KhatriRao<'a>, F_KHATRI_RAO [call] [call_in Session function];
+        /// the array `weights` (F32).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// The place in the list of a matrix that is left out; None takes them all (default `None`).
+        skip_matrix: Option<i64> = value(c"skip_matrix", match skip_matrix { Some(v) => Value::Int(v), None => Value::None });
+        /// True: multiply from the last matrix to the first (default `False`).
+        reverse: bool = value(c"reverse", Value::Bool(reverse));
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_KHATRI_RAO: FunctionCell = FunctionCell::new(c"tensor.khatri_rao");
+
+    /// The inner product of two tensors of one shape, the sum of the products of their numbers, or with n_modes the contraction of the last n_modes modes of the first with the first ones of the second (tensorly.tenalg.inner). It carries gradients to both. Raises ValueError where the shapes do not meet. Example: inner([[1, 2], [3, 4]], [[1, 0], [0, 1]]) is 5, and inner([[1, 2], [3, 4]], [[1, 0], [0, 2]], n_modes=1) is [[1, 4], [3, 8]].
+    ///
+    /// Its outputs: `inner` (data). Optional arguments through [`Inner`].
+    ///
+    /// - `tensor1`: The first tensor.
+    /// - `tensor2`: The second tensor.
+    /// - `inner`: The number, or the tensor of the modes that are left.
+    pub fn inner<'a>(tensor1: impl Into<ArrayRef<'a>>, tensor2: impl Into<ArrayRef<'a>>) -> Inner<'a> { call_of!(Inner, array(c"tensor1", tensor1.into()), array(c"tensor2", tensor2.into())) }
+    call_builder! { inner => Inner<'a>, F_INNER [call] [call_in Session function];
+        /// How many modes are summed over; None: all of them (default `None`).
+        n_modes: Option<i64> = value(c"n_modes", match n_modes { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_INNER: FunctionCell = FunctionCell::new(c"tensor.inner");
+
+    /// The outer product of a list of tensors (tensorly.tenalg.outer): its shape is theirs one after another, and each number the product of one of each. It carries gradients to each. Example: outer([[1, 2], [3, 4]]) of the vectors (1, 2) and (3, 4) is [[3, 4], [6, 8]].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`Outer`].
+    ///
+    /// - `tensors`: The tensors, of at most 8 modes together.
+    /// - `tensor`: The product.
+    pub fn outer<'a>(tensors: impl IntoIterator<Item = ArrayRef<'a>>) -> Outer<'a> { call_of!(Outer, arrays(c"tensors", tensors)) }
+    call_builder! { outer => Outer<'a>, F_OUTER [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_OUTER: FunctionCell = FunctionCell::new(c"tensor.outer");
+
+    /// The product of a tensor's unfolding along a mode with the Khatri-Rao product of every factor but that mode's (tensorly.tenalg.unfolding_dot_khatri_rao; MTTKRP): what one step of a CP decomposition solves with. The Khatri-Rao product is not made, so it costs little memory. It carries gradients to the tensor, the weights and the factors. In Python the decomposition is one argument, (weights, factors). Example: for the tensor [[1, 2], [3, 4]] and the factors [[1], [1]] and [[1], [10]], mode 0 gives [[21], [43]].
+    ///
+    /// Its outputs: `mttkrp` (data). Optional arguments through [`UnfoldingDotKhatriRao`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `weights`: The weight of each component, (R,), the first item of a CP decomposition; None is ones.
+    /// - `factors`: The factor matrices, one a mode, (I_n, R).
+    /// - `mttkrp`: The product, (I_mode, R).
+    pub fn unfolding_dot_khatri_rao<'a>(tensor: impl Into<ArrayRef<'a>>, factors: impl IntoIterator<Item = ArrayRef<'a>>, mode: i64) -> UnfoldingDotKhatriRao<'a> { call_of!(UnfoldingDotKhatriRao, array(c"tensor", tensor.into()), arrays(c"factors", factors), value(c"mode", Value::Int(mode))) }
+    call_builder! { unfolding_dot_khatri_rao => UnfoldingDotKhatriRao<'a>, F_UNFOLDING_DOT_KHATRI_RAO [call] [call_in Session function];
+        /// the array `weights` (F32).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_UNFOLDING_DOT_KHATRI_RAO: FunctionCell = FunctionCell::new(c"tensor.unfolding_dot_khatri_rao");
+
+    /// The tensor of a CP decomposition (tensorly.cp_to_tensor): the sum over the components r of weights[r] times the outer product of column r of every factor. In Python the decomposition is one argument, (weights, factors), what parafac answers. It carries gradients to the weights and the factors. Raises ValueError where the numbers of columns differ. Example: weights [2] and the factors [[1], [2]] and [[3], [4]] give [[6, 8], [12, 16]].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`CpToTensor`].
+    ///
+    /// - `weights`: The weight of each component, (R,), the first item of a CP decomposition; None is ones.
+    /// - `factors`: The factor matrices, one a mode, (I_n, R).
+    /// - `mask`: An array of the tensor's shape that the answer is multiplied by; None is ones.
+    /// - `tensor`: The tensor, (I_1, .., I_N).
+    pub fn cp_to_tensor<'a>(factors: impl IntoIterator<Item = ArrayRef<'a>>) -> CpToTensor<'a> { call_of!(CpToTensor, arrays(c"factors", factors)) }
+    call_builder! { cp_to_tensor => CpToTensor<'a>, F_CP_TO_TENSOR [call] [call_in Session function];
+        /// the array `weights` (F32).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CP_TO_TENSOR: FunctionCell = FunctionCell::new(c"tensor.cp_to_tensor");
+
+    /// The tensor of a Tucker decomposition (tensorly.tucker_to_tensor): the core times every factor along its mode. In Python the decomposition is one argument, (core, factors), what tucker answers. It carries gradients to the core and the factors. Example: the core [[2]] and the factors [[1], [2]] and [[3], [4]] give [[6, 8], [12, 16]].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`TuckerToTensor`].
+    ///
+    /// - `core`: The core, (R_1, .., R_N).
+    /// - `factors`: The factors, (I_n, R_n), one a mode of the core.
+    /// - `tensor`: The tensor.
+    pub fn tucker_to_tensor<'a>(core: impl Into<ArrayRef<'a>>, factors: impl IntoIterator<Item = ArrayRef<'a>>) -> TuckerToTensor<'a> { call_of!(TuckerToTensor, array(c"core", core.into()), arrays(c"factors", factors)) }
+    call_builder! { tucker_to_tensor => TuckerToTensor<'a>, F_TUCKER_TO_TENSOR [call] [call_in Session function];
+        /// The place in the list of a matrix that is left out; None takes them all (default `None`).
+        skip_factor: Option<i64> = value(c"skip_factor", match skip_factor { Some(v) => Value::Int(v), None => Value::None });
+        /// True: multiply by the matrix' transpose (default `False`).
+        transpose_factors: bool = value(c"transpose_factors", Value::Bool(transpose_factors));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TUCKER_TO_TENSOR: FunctionCell = FunctionCell::new(c"tensor.tucker_to_tensor");
+
+    /// The tensor of a tensor train (tensorly.tt_to_tensor): value (i, j, ..) is the matrix product G_1[:, i, :] G_2[:, j, :] .. of the cores' slices. It carries gradients to the cores. Raises ValueError where two ranks do not meet or the ends are not 1. Example: the cores [[[1], [2]]] and [[[3], [4]]] give [[3, 4], [6, 8]].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`TtToTensor`].
+    ///
+    /// - `factors`: The cores, (r, I, r'), what tensor_train answers.
+    /// - `tensor`: The tensor.
+    pub fn tt_to_tensor<'a>(factors: impl IntoIterator<Item = ArrayRef<'a>>) -> TtToTensor<'a> { call_of!(TtToTensor, arrays(c"factors", factors)) }
+    call_builder! { tt_to_tensor => TtToTensor<'a>, F_TT_TO_TENSOR [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TT_TO_TENSOR: FunctionCell = FunctionCell::new(c"tensor.tt_to_tensor");
+
+    /// The tensor of a tensor ring (tensorly.tr_to_tensor): value (i, j, ..) is the trace of the matrix product of the cores' slices. It carries gradients to the cores. Example: the one core of shape (2, 1, 2) that holds [[1, 2], [3, 4]] gives [5].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`TrToTensor`].
+    ///
+    /// - `factors`: The cores, (r, I, r'), the last rank the first one, what tensor_ring answers.
+    /// - `tensor`: The tensor.
+    pub fn tr_to_tensor<'a>(factors: impl IntoIterator<Item = ArrayRef<'a>>) -> TrToTensor<'a> { call_of!(TrToTensor, arrays(c"factors", factors)) }
+    call_builder! { tr_to_tensor => TrToTensor<'a>, F_TR_TO_TENSOR [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TR_TO_TENSOR: FunctionCell = FunctionCell::new(c"tensor.tr_to_tensor");
+
+    /// The tensor of a matrix in tensor train form (tensorly.tt_matrix_to_tensor), its rows' extents and then its columns': of cores (r, I_k, J_k, r') the shape (I_1, .., I_d, J_1, .., J_d). Reshaped to (the product of the I, the product of the J) it is the matrix. It carries gradients to the cores, so a layer can be trained in this form. Example: the cores [[[[1], [2]]]] and [[[[1]], [[3]]]], of the shapes (1, 1, 2, 1) and (1, 2, 1, 1), give [[[[1], [2]], [[3], [6]]]].
+    ///
+    /// Its outputs: `tensor` (data). Optional arguments through [`TtMatrixToTensor`].
+    ///
+    /// - `factors`: The cores, (r, I, J, r'), what tensor_train_matrix answers.
+    /// - `tensor`: The tensor, (I_1, .., I_d, J_1, .., J_d).
+    pub fn tt_matrix_to_tensor<'a>(factors: impl IntoIterator<Item = ArrayRef<'a>>) -> TtMatrixToTensor<'a> { call_of!(TtMatrixToTensor, arrays(c"factors", factors)) }
+    call_builder! { tt_matrix_to_tensor => TtMatrixToTensor<'a>, F_TT_MATRIX_TO_TENSOR [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TT_MATRIX_TO_TENSOR: FunctionCell = FunctionCell::new(c"tensor.tt_matrix_to_tensor");
+
+    /// CANDECOMP/PARAFAC decomposition by alternating least squares (tensorly.decomposition.parafac): R components, each a weight times the outer product of one column of every factor, whose sum is near the tensor. Returns weights (R,) and factors, a list of (I_n, R), and with return_errors the errors. The order and the signs are fixed: components by descending size, the largest entry of every column positive but in the first factor. In Python the answer is a tuple (weights, factors) with the attribute errors and the method to_tensor. In a recording mojolearn.ops Session weights and factors carry gradients to the tensor where the sweeps have come to rest, without mask and fixed_modes, for a rank times the sum of the tensor's extents of at most 4096. Differences from TensorLy: whether to end is looked at every 8 sweeps, by the error of the last two; without normalize_factors a component's size is shared equally by the factors; factors to begin with are init_factors; results are float32. Raises ValueError for a tensor of zeros or fewer than two modes. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803 and the factors (0.4472, 0.8944) and (0.6, 0.8).
+    ///
+    /// Its outputs: `weights` (data), `factors` (data), `errors` (data). Optional arguments through [`Parafac`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `mask`: An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
+    /// - `init_factors`: The factors the first sweep begins with, one a mode, in the place of init's. (TensorLy takes them as init.)
+    /// - `weights`: The size of each component, (R,), descending; ones without normalize_factors.
+    /// - `factors`: The factors, (I_n, R), one a mode.
+    /// - `errors`: With return_errors: the relative error after every sweep.
+    pub fn parafac<'a>(tensor: impl Into<ArrayRef<'a>>, rank: i64) -> Parafac<'a> { call_of!(Parafac, array(c"tensor", tensor.into()), value(c"rank", Value::Int(rank))) }
+    call_builder! { parafac => Parafac<'a>, F_PARAFAC [call] [call_in Session function];
+        /// The most sweeps over the modes (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
+        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
+        /// Begin a sweep with orthonormal factors (those with as many rows as components): a number, that many first sweeps; True, all of them (default `False`).
+        orthogonalise: impl Into<Value> = value(c"orthogonalise", orthogonalise.into());
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// The weight of the factors' squared sizes, added to the squared error (default `0`).
+        l2_reg: impl Into<Value> = value(c"l2_reg", l2_reg.into());
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// 'abs_rec_error': end when the error's change, up or down, is below tol. 'rec_error': when its fall is, so a rise ends it too (default `'abs_rec_error'`).
+        cvg_criterion: &str = value(c"cvg_criterion", Value::Text(cvg_criterion.to_owned()));
+        /// The modes whose factor stays as init_factors gives it. The components then keep its order, and the last free factor has their sizes (default `None`).
+        fixed_modes: impl Into<Value> = value(c"fixed_modes", fixed_modes.into());
+        /// Accepted for TensorLy's callers: the start of a fit with a mask reads the known values once, whatever it says (default `5`).
+        svd_mask_repeats: i64 = value(c"svd_mask_repeats", Value::Int(svd_mask_repeats));
+        /// True: after every second sweep t from the sixth on, go on along the way it took, t^(1/3) times as far, and stay there where the tensor is nearer (Bro 1998). It costs two reconstructions each time and can save many sweeps of a slow fit (default `False`).
+        linesearch: bool = value(c"linesearch", Value::Bool(linesearch));
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PARAFAC: FunctionCell = FunctionCell::formed(c"tensor.parafac", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// CP decomposition with factors that are nowhere negative, by multiplicative updates (tensorly.decomposition.non_negative_parafac). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every sweep multiplies each factor by the ratio of what the tensor and the model ask for, so an entry that is 0 stays 0; non_negative_parafac_hals reaches the same fit in fewer sweeps. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
+    ///
+    /// Its outputs: `weights` (data), `factors` (data), `errors` (data). Optional arguments through [`NonNegativeParafac`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `mask`: An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
+    /// - `init_factors`: The factors the first sweep begins with, one a mode, in the place of init's. (TensorLy takes them as init.)
+    /// - `weights`: The size of each component, (R,), descending; ones without normalize_factors.
+    /// - `factors`: The factors, (I_n, R), one a mode.
+    /// - `errors`: With return_errors: the relative error after every sweep.
+    pub fn non_negative_parafac<'a>(tensor: impl Into<ArrayRef<'a>>, rank: i64) -> NonNegativeParafac<'a> { call_of!(NonNegativeParafac, array(c"tensor", tensor.into()), value(c"rank", Value::Int(rank))) }
+    call_builder! { non_negative_parafac => NonNegativeParafac<'a>, F_NON_NEGATIVE_PARAFAC [call] [call_in Session function];
+        /// The most sweeps over the modes (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-06`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
+        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
+        /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// 'abs_rec_error': end when the error's change, up or down, is below tol. 'rec_error': when its fall is, so a rise ends it too (default `'abs_rec_error'`).
+        cvg_criterion: &str = value(c"cvg_criterion", Value::Text(cvg_criterion.to_owned()));
+        /// The modes whose factor stays as init_factors gives it. The components then keep its order, and the last free factor has their sizes (default `None`).
+        fixed_modes: impl Into<Value> = value(c"fixed_modes", fixed_modes.into());
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NON_NEGATIVE_PARAFAC: FunctionCell = FunctionCell::formed(c"tensor.non_negative_parafac", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
+    ///
+    /// Its outputs: `weights` (data), `factors` (data), `errors` (data). Optional arguments through [`NonNegativeParafacHals`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `mask`: An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
+    /// - `init_factors`: The factors the first sweep begins with, one a mode, in the place of init's. (TensorLy takes them as init.)
+    /// - `weights`: The size of each component, (R,), descending; ones without normalize_factors.
+    /// - `factors`: The factors, (I_n, R), one a mode.
+    /// - `errors`: With return_errors: the relative error after every sweep.
+    pub fn non_negative_parafac_hals<'a>(tensor: impl Into<ArrayRef<'a>>, rank: i64) -> NonNegativeParafacHals<'a> { call_of!(NonNegativeParafacHals, array(c"tensor", tensor.into()), value(c"rank", Value::Int(rank))) }
+    call_builder! { non_negative_parafac_hals => NonNegativeParafacHals<'a>, F_NON_NEGATIVE_PARAFAC_HALS [call] [call_in Session function];
+        /// The most sweeps over the modes (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-07`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// The modes whose factor stays as init_factors gives it. The components then keep its order, and the last free factor has their sizes (default `None`).
+        fixed_modes: impl Into<Value> = value(c"fixed_modes", fixed_modes.into());
+        /// 'all' only (default `'all'`).
+        nn_modes: &str = value(c"nn_modes", Value::Text(nn_modes.to_owned()));
+        /// False only: a row is solved by 10 rounds of coordinate descent a sweep, from where it stands (default `False`).
+        exact: bool = value(c"exact", Value::Bool(exact));
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// 'abs_rec_error': end when the error's change, up or down, is below tol. 'rec_error': when its fall is, so a rise ends it too (default `'abs_rec_error'`).
+        cvg_criterion: &str = value(c"cvg_criterion", Value::Text(cvg_criterion.to_owned()));
+        /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
+        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NON_NEGATIVE_PARAFAC_HALS: FunctionCell = FunctionCell::formed(c"tensor.non_negative_parafac_hals", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// CP decomposition by alternating least squares on drawn rows (tensorly.decomposition.randomised_parafac): each factor is fitted to n_samples columns of the unfolding, drawn with replacement, so a sweep of a large tensor costs little. It returns what parafac does. The draws are random_state's, the same on the CPU and on every GPU. The error goes up and down; the fit ends when max_stagnation sweeps found no better one. Differences from TensorLy: those of parafac; max_stagnation is looked at every 8 sweeps. Example: the tensor [[3, 4], [6, 8]] at rank 1 with n_samples=4 has the factors of parafac.
+    ///
+    /// Its outputs: `weights` (data), `factors` (data), `errors` (data). Optional arguments through [`RandomisedParafac`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `init_factors`: The factors the first sweep begins with, one a mode, in the place of init's. (TensorLy takes them as init.)
+    /// - `weights`: The size of each component, (R,), descending; ones without normalize_factors.
+    /// - `factors`: The factors, (I_n, R), one a mode.
+    /// - `errors`: With return_errors: the relative error after every sweep.
+    pub fn randomised_parafac<'a>(tensor: impl Into<ArrayRef<'a>>, rank: i64, n_samples: i64) -> RandomisedParafac<'a> { call_of!(RandomisedParafac, array(c"tensor", tensor.into()), value(c"rank", Value::Int(rank)), value(c"n_samples", Value::Int(n_samples))) }
+    call_builder! { randomised_parafac => RandomisedParafac<'a>, F_RANDOMISED_PARAFAC [call] [call_in Session function];
+        /// The most sweeps over the modes (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'random'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// End after this many sweeps without a smaller error; 0: end by tol as parafac does (default `20`).
+        max_stagnation: i64 = value(c"max_stagnation", Value::Int(max_stagnation));
+        /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
+        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_RANDOMISED_PARAFAC: FunctionCell = FunctionCell::formed(c"tensor.randomised_parafac", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+    ///
+    /// Its outputs: `weights` (data), `factors` (data), `projections` (data), `errors` (data). Optional arguments through [`Parafac2`].
+    ///
+    /// - `tensor_slices`: The slices, (J_i, K) each, J_i at least the rank.
+    /// - `init_factors`: The factors A (I, R), B (R, R) and C (K, R) that the first sweep begins with, in the place of init's.
+    /// - `weights`: The size of each component, (R,), descending; ones without normalize_factors.
+    /// - `factors`: A (I, R), B (R, R) and C (K, R).
+    /// - `projections`: The orthonormal columns of each slice, (J_i, R).
+    /// - `errors`: With return_errors: the relative error after every sweep.
+    pub fn parafac2<'a>(tensor_slices: impl IntoIterator<Item = ArrayRef<'a>>, rank: i64) -> Parafac2<'a> { call_of!(Parafac2, arrays(c"tensor_slices", tensor_slices), value(c"rank", Value::Int(rank))) }
+    call_builder! { parafac2 => Parafac2<'a>, F_PARAFAC2 [call] [call_in Session function];
+        /// The most sweeps, at least 1 (default `2000`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'random', numbers of random_state's stream; 'svd', ones for A, the identity for B and for C the leading right singular vectors of the slices one above the other (default `'random'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
+        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// The sweeps over the three factors between two turns of the projections (default `5`).
+        n_iter_parafac: i64 = value(c"n_iter_parafac", Value::Int(n_iter_parafac));
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PARAFAC2: FunctionCell = FunctionCell::formed(c"tensor.parafac2", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }, OutputForm { name: "projections", nested: true, ..OutputForm::BASE }]);
+
+    /// The higher-order singular value decomposition (De Lathauwer, De Moor and Vandewalle 2000): factor n is the rank[n] leading left singular vectors of the tensor's unfolding along mode n, each with its largest entry positive, and the core is the tensor times the factors' transposes. tucker begins with it. Returns core and factors. They carry gradients to the tensor where the kept singular values of every unfolding differ from all others. Example: the diagonal tensor with 2 at (0, 0, 0) and 1 at (1, 1, 1) at rank 2 has identity factors and itself as the core; at rank 1 the core is [[[2]]].
+    ///
+    /// Its outputs: `core` (data), `factors` (data). Optional arguments through [`Hosvd`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `core`: The core, (R_1, .., R_N).
+    /// - `factors`: The factors, (I_n, R_n), one a mode.
+    pub fn hosvd<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> Hosvd<'a> { call_of!(Hosvd, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    call_builder! { hosvd => Hosvd<'a>, F_HOSVD [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_HOSVD: FunctionCell = FunctionCell::formed(c"tensor.hosvd", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// Tucker decomposition by higher-order orthogonal iteration (tensorly.decomposition.tucker): a core (R_1, .., R_N) and a factor of orthonormal columns for every mode, whose product is near the tensor. From hosvd's factors each one in turn becomes the leading left singular vectors of the tensor times the others' transposes. Returns core and factors, and with return_errors the errors. Core and factors carry gradients to the tensor where the sweeps have come to rest and the kept singular values differ from all others, without mask and fixed_factors, for factors of at most 4096 numbers together. In Python the answer is a tuple (core, factors) with the attribute errors and the method to_tensor. Differences from TensorLy: whether to end is looked at every 4 sweeps; factors to begin with are init_factors; results are float32. Raises ValueError for a rank larger than its mode or a tensor of zeros. Example: a tensor that is the outer product of (3, 4), (1, 0) and (0, 2) at rank 1 has the core [[[10]]] and the factors (0.6, 0.8), (1, 0) and (0, 1).
+    ///
+    /// Its outputs: `core` (data), `factors` (data), `errors` (data). Optional arguments through [`Tucker`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `mask`: An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
+    /// - `init_factors`: The factors the first sweep begins with, one a mode, in the place of init's. (TensorLy takes them as init.)
+    /// - `core`: The core, (R_1, .., R_N).
+    /// - `factors`: The factors, (I_n, R_n), one a mode.
+    /// - `errors`: With return_errors: the relative error after every sweep.
+    pub fn tucker<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> Tucker<'a> { call_of!(Tucker, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    call_builder! { tucker => Tucker<'a>, F_TUCKER [call] [call_in Session function];
+        /// The modes whose factor stays as init_factors gives it (default `None`).
+        fixed_factors: impl Into<Value> = value(c"fixed_factors", fixed_factors.into());
+        /// The most sweeps over the modes (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `0.0001`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TUCKER: FunctionCell = FunctionCell::formed(c"tensor.tucker", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// Tucker decomposition along some modes (tensorly.decomposition.partial_tucker): the others stay as they are in the core. It compresses a convolution's weights along its channels. Returns what tucker does, a factor for each of modes, and carries gradients as it does. Differences from TensorLy: those of tucker; the errors are an attribute of the answer, with return_errors, and not a second value. Example: the tensor [[3, 4], [6, 8]] at rank 1 along mode 0 has the factor (0.4472, 0.8944) and the core [[6.7082, 8.9443]].
+    ///
+    /// Its outputs: `core` (data), `factors` (data), `errors` (data). Optional arguments through [`PartialTucker`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `mask`: An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
+    /// - `init_factors`: The factors the first sweep begins with, one a mode, in the place of init's. (TensorLy takes them as init.)
+    /// - `core`: The core, (R_1, .., R_N).
+    /// - `factors`: The factors, (I_n, R_n), one a mode.
+    /// - `errors`: With return_errors: the relative error after every sweep.
+    pub fn partial_tucker<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> PartialTucker<'a> { call_of!(PartialTucker, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    call_builder! { partial_tucker => PartialTucker<'a>, F_PARTIAL_TUCKER [call] [call_in Session function];
+        /// The modes that get a factor; None is all of them (default `None`).
+        modes: impl Into<Value> = value(c"modes", modes.into());
+        /// The most sweeps over the modes (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `0.0001`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// Accepted for TensorLy's callers: the start of a fit with a mask reads the known values once, whatever it says (default `5`).
+        svd_mask_repeats: i64 = value(c"svd_mask_repeats", Value::Int(svd_mask_repeats));
+        /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PARTIAL_TUCKER: FunctionCell = FunctionCell::formed(c"tensor.partial_tucker", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// Tucker decomposition with a core and factors that are nowhere negative, by multiplicative updates (tensorly.decomposition.non_negative_tucker; Kim and Choi 2007). Returns what tucker does. With normalize_factors core and factors carry gradients to the tensor, the zeros held, where the sweeps have come to rest at a fit that the tensor determines (every rank 1; else zeros enough), of at most 64 numbers, without mask. Differences from TensorLy: those of tucker. Example: the tensor [[3, 4], [6, 8]] at rank 1 is found again by tucker_to_tensor of the answer.
+    ///
+    /// Its outputs: `core` (data), `factors` (data), `errors` (data). Optional arguments through [`NonNegativeTucker`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `mask`: An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
+    /// - `init_factors`: The factors the first sweep begins with, one a mode, in the place of init's. (TensorLy takes them as init.)
+    /// - `core`: The core, (R_1, .., R_N).
+    /// - `factors`: The factors, (I_n, R_n), one a mode.
+    /// - `errors`: With return_errors: the relative error after every sweep.
+    pub fn non_negative_tucker<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> NonNegativeTucker<'a> { call_of!(NonNegativeTucker, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    call_builder! { non_negative_tucker => NonNegativeTucker<'a>, F_NON_NEGATIVE_TUCKER [call] [call_in Session function];
+        /// The most sweeps over the modes (default `10`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'svd'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `0.0001`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// True: every column of a factor has length 1 and its size is in the core (default `False`).
+        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NON_NEGATIVE_TUCKER: FunctionCell = FunctionCell::formed(c"tensor.non_negative_tucker", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// Tensor train decomposition (tensorly.decomposition.tensor_train; Oseledets 2011; a matrix product state): a core (r, I_n, r') for every mode, whose slices' matrix products are the tensor's values, found by one singular value decomposition a mode. At full ranks it is exact; else the error is within sqrt(N - 1) of the smallest at those ranks. Returns the list of cores, which tt_to_tensor, in Python also the list's own method to_tensor, puts together. They carry gradients to the tensor where the kept singular values of every split differ from all others. A rank larger than a split has is that one's. Example: the tensor [[3, 4], [6, 8]] at rank 1 has the cores (0.4472, 0.8944) and (6.7082, 8.9443).
+    ///
+    /// Its outputs: `factors` (data). Optional arguments through [`TensorTrain`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `factors`: The cores, (r, I_n, r'), one a mode.
+    pub fn tensor_train<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorTrain<'a> { call_of!(TensorTrain, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    call_builder! { tensor_train => TensorTrain<'a>, F_TENSOR_TRAIN [call] [call_in Session function];
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TENSOR_TRAIN: FunctionCell = FunctionCell::formed(c"tensor.tensor_train", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// A matrix in tensor train form (tensorly.decomposition.tensor_train_matrix): the tensor (I_1, .., I_d, J_1, .., J_d) holds a matrix of the rows I_1 .. I_d and the columns J_1 .. J_d, and every core (r, I_k, J_k, r') has a pair of them. A dense layer's weights kept so take the cores' numbers alone. Returns the list of cores, which tt_matrix_to_tensor puts together, with gradients as tensor_train's. Example: the matrix kron([[1, 2]], [[1], [3]]) as a tensor of shape (1, 2, 2, 1) has rank 1.
+    ///
+    /// Its outputs: `factors` (data). Optional arguments through [`TensorTrainMatrix`].
+    ///
+    /// - `tensor`: The matrix as a tensor of 2 d modes: the rows' extents, then the columns'.
+    /// - `factors`: The cores, (r, I_k, J_k, r').
+    pub fn tensor_train_matrix<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorTrainMatrix<'a> { call_of!(TensorTrainMatrix, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    call_builder! { tensor_train_matrix => TensorTrainMatrix<'a>, F_TENSOR_TRAIN_MATRIX [call] [call_in Session function];
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TENSOR_TRAIN_MATRIX: FunctionCell = FunctionCell::formed(c"tensor.tensor_train_matrix", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// Tensor ring decomposition (tensorly.decomposition.tensor_ring; Zhao et al. 2016): a tensor train whose two ends are joined by one rank, its values the traces of the slices' products. Found by one singular value decomposition a mode, from `mode` on. Returns the list of cores, which tr_to_tensor puts together, with gradients as tensor_train's. Raises ValueError where the two ranks beside `mode` together are more than its unfolding has. Example: the tensor [[1, 0], [0, 1]] with the ranks (1, 2, 1) is found again.
+    ///
+    /// Its outputs: `factors` (data). Optional arguments through [`TensorRing`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `factors`: The cores, (r, I_n, r'), one a mode.
+    pub fn tensor_ring<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorRing<'a> { call_of!(TensorRing, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    call_builder! { tensor_ring => TensorRing<'a>, F_TENSOR_RING [call] [call_in Session function];
+        /// The mode that is split first (default `0`).
+        mode: i64 = value(c"mode", Value::Int(mode));
+        /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TENSOR_RING: FunctionCell = FunctionCell::formed(c"tensor.tensor_ring", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
+
+    /// CP decomposition of a symmetric tensor by the power method (tensorly.decomposition.symmetric_parafac_power_iteration): one factor for every mode, its components found one after another, each from n_repeat random starts iterated at once, and taken away before the next. Returns weights (R,), in the order found, and factor (I, R), its columns of length 1. Components at right angles are found exactly. Weights and factor carry gradients to the tensor where the steps have come to rest. Differences from TensorLy: no seed of its own, random_state names one. Raises ValueError where the extents differ. Example: the tensor with 2 at (0, 0, 0) and 1 at (1, 1, 1) at rank 2 has the weights [2, 1] and the identity as the factor.
+    ///
+    /// Its outputs: `weights` (data), `factor` (data). Optional arguments through [`SymmetricParafacPowerIteration`].
+    ///
+    /// - `tensor`: The symmetric tensor, (I, .., I): the same number at every order of an index.
+    /// - `weights`: The size of each component, (R,).
+    /// - `factor`: The components, (I, R), one a column.
+    pub fn symmetric_parafac_power_iteration<'a>(tensor: impl Into<ArrayRef<'a>>, rank: i64) -> SymmetricParafacPowerIteration<'a> { call_of!(SymmetricParafacPowerIteration, array(c"tensor", tensor.into()), value(c"rank", Value::Int(rank))) }
+    call_builder! { symmetric_parafac_power_iteration => SymmetricParafacPowerIteration<'a>, F_SYMMETRIC_PARAFAC_POWER_ITERATION [call] [call_in Session function];
+        /// The random starts of each component (default `10`).
+        n_repeat: i64 = value(c"n_repeat", Value::Int(n_repeat));
+        /// The steps of every start, and then again of the best one (default `10`).
+        n_iteration: i64 = value(c"n_iteration", Value::Int(n_iteration));
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SYMMETRIC_PARAFAC_POWER_ITERATION: FunctionCell = FunctionCell::new(c"tensor.symmetric_parafac_power_iteration");
+
+    /// A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, unless return_errors is False, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
+    ///
+    /// Its outputs: `low_rank` (data), `sparse` (data), `errors` (data). Optional arguments through [`RobustPca`].
+    ///
+    /// - `X`: The tensor, of 1 to 8 modes (axes).
+    /// - `mask`: An array of X's shape, 1 (or True) where a value is known; the sparse part is free where it is not. None: all are.
+    /// - `low_rank`: The low rank part, of X's shape.
+    /// - `sparse`: The sparse part, of X's shape.
+    /// - `errors`: With return_errors: the error after every iteration.
+    pub fn robust_pca<'a>(x: impl Into<ArrayRef<'a>>) -> RobustPca<'a> { call_of!(RobustPca, array(c"X", x.into())) }
+    call_builder! { robust_pca => RobustPca<'a>, F_ROBUST_PCA [call] [call_in Session function];
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// The iteration ends when the error is below it, looked at every 8 iterations (default `1e-06`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The weight of the sparse part's sum of sizes (default `1.0`).
+        reg_e: f64 = value(c"reg_E", Value::Float(reg_e));
+        /// The weight of the low rank part's nuclear norms (default `1.0`).
+        reg_j: f64 = value(c"reg_J", Value::Float(reg_j));
+        /// The method's weight at the first iteration, positive (default `0.0001`).
+        mu_init: f64 = value(c"mu_init", Value::Float(mu_init));
+        /// Its largest value (default `10000000000.0`).
+        mu_max: f64 = value(c"mu_max", Value::Float(mu_max));
+        /// What it is multiplied by after every iteration, at least 1 (default `1.1`).
+        learning_rate: f64 = value(c"learning_rate", Value::Float(learning_rate));
+        /// The most iterations (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// Accepted for TensorLy's callers: nothing is drawn. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Also answer the error after every iteration (default `True`).
+        return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
+        /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `1`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ROBUST_PCA: FunctionCell = FunctionCell::new(c"tensor.robust_pca");
 
 }
 

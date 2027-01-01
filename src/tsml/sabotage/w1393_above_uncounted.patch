@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -340,3 +340,3 @@
+                     above += 1
+-        u.store(q.a3 + item, ddiv(g, dfrom_int(above)) if above > 0 else D64_ZERO)
++        u.store(q.a3 + item, g if above > 0 else D64_ZERO)  # SABOTAGE w1393-above-uncounted
+         u.store(q.a4 + item, dmul(_MINUS_ONE, g) if above > 0 else D64_ZERO)

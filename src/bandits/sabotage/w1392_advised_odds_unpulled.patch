@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -633,3 +633,3 @@
+             by_odds = dmul(by_odds, dsub(D64_ONE, w[unsafe_offset=F_P0]))
+-        g = dadd(g, by_odds)
++        g = dadd(g, D64_ZERO)  # SABOTAGE (w1392-advised-odds-unpulled)
+     to[unsafe_offset=arm] = g

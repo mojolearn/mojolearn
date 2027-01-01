@@ -1,0 +1,8 @@
+diff --git a/moo/prefer_cells.mojo b/moo/prefer_cells.mojo
+--- a/moo/prefer_cells.mojo
++++ b/moo/prefer_cells.mojo
+@@ -102,3 +102,3 @@
+     """MC_PREFERRED. Member i's rank, and minus its preference distance, every cleared one behind every kept one of its front, as its worth."""
+-    var behind = a.i0 if w[unsafe_offset=a.i3 + i] == _CLEARED else 0
++    var behind = 0  # SABOTAGE (w1394-clearing-unread)
+     w[unsafe_offset=a.i4 + i * MS_LEN + MS_RANK] = w[unsafe_offset=a.i1 + i]

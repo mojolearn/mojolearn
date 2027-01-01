@@ -43,7 +43,9 @@ WHO DOES NOT CALL IT, AND WHY (optimize/implicit_rule.mojo says the same of the 
 solved by the structure, which is the family's own mathematics (an observation's corrections, stages in time, a cone
 program's indefinite system), and the solvers of a saved program are recorded programs of their own
 (optimize/rules_solvers.mojo). Those solve on the host or inside a kernel; this module is for rules that are programs of
-session operations.
+session operations. A layer of a Sequential whose answer is a solution (autograd/nn_equilibrium.mojo, nn_quadratic.mojo) has a
+backward of launches on the tape's buffers and no program: it says there, by the two signatures, why `implicit_solve` cannot be
+its solve. optimize/rules_robust.mojo calls `implicit_scaled`, `implicit_unsolved` and `implicit_solve` for an optimum's x.
 
 IDENTITY. Session operations and the library's own solve and singular values, in one order: the same bits on every column.
 CARE: everything here runs when a rule is bound, once per node, output and set of shapes; the loops are over the free

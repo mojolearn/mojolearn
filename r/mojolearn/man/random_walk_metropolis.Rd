@@ -4,11 +4,14 @@
 \title{Random-walk Metropolis (a specification: pass it as MCMC's sampler)}
 \description{Random-walk Metropolis (a specification: pass it as MCMC's sampler). The estimator RandomWalkMetropolis of the mojolearn core.}
 \usage{
-random_walk_metropolis(model, scale = 1.0)
+random_walk_metropolis(model, scale = 1.0, adapt_scale = FALSE,
+    target_accept_prob = 0.234)
 }
 \arguments{
 \item{model}{The target (required).}
-\item{scale}{The proposal's standard deviation. Warmup does not tune it (default 1.0).}
+\item{scale}{The proposal's standard deviation, the starting point of its tuning when adapt_scale (default 1.0).}
+\item{adapt_scale}{Tune the scale during warmup, by the dual averaging HMC tunes its step size with. last_state's step_size is the scale the draws were made with (default FALSE).}
+\item{target_accept_prob}{The acceptance probability adapt_scale aims at; 0.234 is the best for a random walk over many parameters, 0.44 for one (default 0.234).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

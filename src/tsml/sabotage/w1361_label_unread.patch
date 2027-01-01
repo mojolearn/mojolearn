@@ -1,0 +1,7 @@
+--- a/tsml/shapelet_cells.mojo
++++ b/tsml/shapelet_cells.mojo
+@@ -125,3 +125,3 @@
+                 var own = Int(i.load(q.a3 + t)) == c
+-                u.store(at, ddiv(dsub(share, dfrom_int(1 if own else 0)), dfrom_int(q.a4)))
++                u.store(at, ddiv(share, dfrom_int(q.a4)))  # SABOTAGE w1361-label-unread
+                 if own:

@@ -35,6 +35,7 @@ struct LsodaOptions(Movable):
     var jac_args: List[Float32]  # an ode object's: the numbers of the Jacobian's own program (`own_jac_args`: not f's)
     var own_jac_args: Bool
     var control: List[Float32]  # an ode object's 'dopri5' or 'dop853': the RK_* words (pkpd/ode_bodies.mojo); empty: none
+    var structure: Int  # solve_ivp's jac_sparsity: the host address of its (n, n) float32 numbers, 0: none (lane w1354)
 
     def __init__(out self):
         self.control = List[Float32]()
@@ -53,6 +54,7 @@ struct LsodaOptions(Movable):
         self.critical = List[Float64]()
         self.notes = False
         self.stop_row = False
+        self.structure = 0
 
 
 def lsoda_words(o: LsodaOptions, t0: Float64, tf: Float64) -> List[Float32]:
