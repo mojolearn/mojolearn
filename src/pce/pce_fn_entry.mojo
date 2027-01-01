@@ -64,7 +64,7 @@ from pce.cells import (
     ST_CORR, ST_CORR_HELD, ST_COUNT, ST_COV, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
     PCE_DEVIATIONS_HELD, PCE_POLYNOMIALS_KEPT, PCE_POLYNOMIALS_MOST, PceCells,
 )
-from pce.laws import Pulled, joint_draws, joint_forward, joint_inverse, joint_pull
+from pce.laws import Pulled, joint_draws, joint_forward, joint_inverse, joint_pull, same_words
 from pce.pulls import gauss_pull, pulls_laid, recurrence_pull, shifted_pull
 from pce.quadrature import (
     GRID_MOST, RULE_BY_LAW, RULE_CLENSHAW_CURTIS, RULE_LEJA, expansion_degrees, expansion_recurrence, gauss_numbers,
@@ -552,7 +552,11 @@ struct _Rules(Movable):
         another."""
         var variables = len(self.orders)
         for d in range(variables):  # driver-loop: over the variables
-            var made = rule_of[DEVICE](self.joint, d, self.rule, self.orders[d], self.growth, compute)
+            var made: Rule
+            if d > 0 and self.orders[d] == self.orders[d - 1] and same_words(self.joint.laws[d], self.joint.laws[d - 1]):
+                made = self.rules[d - 1].copy()  # (the variable before has made it, as in `sparse_grid`)
+            else:
+                made = rule_of[DEVICE](self.joint, d, self.rule, self.orders[d], self.growth, compute)
             if self.n > GRID_MOST // len(made.x):
                 raise pce_refused("a full grid of more than " + String(GRID_MOST) + " points is not served: use sparse=True, or samples")
             self.n *= len(made.x)

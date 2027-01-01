@@ -133,7 +133,8 @@ comptime VO_GSTATE = 84       # the gradient given in the last state
 comptime VO_TAILS = 85        # with stable_update: the count and the seed's lower half before each step
 comptime VO_DEALT = 86        # the rows of a step's minibatch, int32 words
 comptime VO_TAPE = 87         # the Laplace approximation: the values and the adjoints of the density's program at the mode, then the prior's
-comptime VS_LEN = 88
+comptime VO_KEPT = 88         # a run's derivative: a row a step, its gradient (P), its two numbers VN_RATE and VN_ROOT, its flag
+comptime VS_LEN = 89
 
 # ---- a site's row, from VS_LEN on
 comptime SI_SUPPORT = 0
