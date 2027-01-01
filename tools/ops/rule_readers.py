@@ -29,6 +29,7 @@ Every answer is kept after its first read. Serial: a few hundred small texts, ab
 import __future__
 import ast
 import functools
+import itertools
 import operator
 import re
 import sys
@@ -988,6 +989,8 @@ def possible_texts(argument, body, bound, module, path):
             return number(node.left, seen) and number(node.right, seen)
         if isinstance(node, ast.IfExp):
             return number(node.body, seen) and number(node.orelse, seen)
+        if isinstance(node, ast.Subscript):  # (an extent of a shape: `call.out_shape.d[0]`)
+            return isinstance(node.value, ast.Attribute) and node.value.attr == "d"
         if isinstance(node, ast.Call):
             return (node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", "")) in NUMBERS
         if isinstance(node, ast.Name):
@@ -1015,7 +1018,8 @@ def possible_texts(argument, body, bound, module, path):
             return found if found is not None else {"1"} if len(node.args) == 1 and number(node.args[0], seen) else None
         if isinstance(node, ast.Name):
             if isinstance(bound.get(node.id), (str, tuple)):
-                return {bound[node.id]} if isinstance(bound[node.id], str) else set(bound[node.id])
+                held = (bound[node.id],) if isinstance(bound[node.id], str) else bound[node.id]
+                return set(held) if all(isinstance(one, str) for one in held) else None
             if node.id not in sets:
                 known = worked_out(node.id, {}, module, None)
                 return {known} if isinstance(known, str) else None
@@ -1041,7 +1045,8 @@ def possible_texts(argument, body, bound, module, path):
                     return None
                 made = made | found
             return made if first and len(made) <= MOST_TEXTS else None
-        return None
+        known = worked_out(ast.unparse(node), bound, module, path) if isinstance(node, ast.expr) else None
+        return {known} if isinstance(known, str) else None
     found = texts(parsed(argument), frozenset())
     return tuple(sorted(found)) if found else None
 
@@ -1051,7 +1056,7 @@ def texts_given(argument, body, bound, module, path):
     or every item of a list of literals of `body` that it reads by a place (`texts[k]`); None where it is not read."""
     one = worked_out(argument, bound, module, path)
     if isinstance(one, (str, tuple)):  # (a tuple: a parameter that the callers give one of these texts)
-        return (one,) if isinstance(one, str) else one
+        return (one,) if isinstance(one, str) else one if all(isinstance(text, str) for text in one) else None
     many = possible_texts(argument, body, bound, module, path)
     if many:
         return many
@@ -1133,11 +1138,18 @@ def logical_lines(body):
     return out + ([(indent, held)] if held else [])
 
 
+class Cut(str):
+    """A text that `rule_cut` cut: `parts` its pieces."""
+    parts = ()
+
+
 def worked_out(text, bound, module, path):
     """The value of the Mojo expression `text` where the function asked about decides it: `path` for `call.name`, `bound` for the names
     that hold a known value (a rule's number, the path, a test of either), the module's own constants, and comparisons, startswith /
-    endswith, and / or / not, sums, a part (`name[byte=8:]`) and a small function (`_term_of(name)`) of them; None where anything else
-    enters (an argument, a shape, an output)."""
+    endswith, and / or / not, sums, a part (`name[byte=8:]`) and a small function (`_term_of(name)`) of them; a field of a struct the
+    function made (`s.table`, `fields_made`), a table's row (`rule_row(TABLE, name, row) >= 0`) and a piece of a text that is cut; a
+    tuple of whole numbers where one of two is chosen and it is not known which. None where anything else enters (an argument, a shape,
+    an output)."""
     try:
         tree = ast.parse(" ".join(python_of(text).split("\n")).strip(), mode="eval").body
     except SyntaxError:
@@ -1157,7 +1169,13 @@ def worked_out(text, bound, module, path):
                 return None
             return value if isinstance(value, (bool, int, str)) else None
         if isinstance(node, ast.Attribute):
-            return path if node.attr == "name" and isinstance(node.value, ast.Name) and node.value.id == "call" else None
+            if node.attr == "at" and isinstance(node.value, ast.NamedExpr):  # (`rule_row(TABLE, name, row)`, as `python_of` writes it)
+                return getattr(of(node.value.value), "at", None)
+            owner = node.value.id if isinstance(node.value, ast.Name) else ""
+            return path if (owner, node.attr) == ("call", "name") else bound.get("%s.%s" % (owner, node.attr))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            value = of(node.operand)
+            return -value if type(value) is int else None
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
             value = of(node.operand)
             return None if not isinstance(value, bool) else not value
@@ -1175,12 +1193,36 @@ def worked_out(text, bound, module, path):
             return one + two if isinstance(node.op, ast.Add) else one - two if isinstance(node.op, ast.Sub) else one * two
         if isinstance(node, ast.Compare):
             values = [of(v) for v in [node.left] + node.comparators]
-            if any(v is None for v in values) or len({type(v) for v in values}) != 1 or any(type(o) not in COMPARES for o in node.ops):
+            if any(v is None for v in values) or any(type(o) not in COMPARES for o in node.ops):
                 return None
-            return all(COMPARES[type(o)](one, two) for o, one, two in zip(node.ops, values, values[1:]))
+            said = set()
+            for each in itertools.product(*(v if isinstance(v, tuple) else (v,) for v in values)):
+                if len({str if isinstance(v, str) else type(v) for v in each}) != 1:
+                    return None
+                said.add(all(COMPARES[type(o)](one, two) for o, one, two in zip(node.ops, each, each[1:])))
+            return said.pop() if len(said) == 1 else None
         if isinstance(node, ast.IfExp):
             test = of(node.test)
-            return None if not isinstance(test, bool) else of(node.body if test else node.orelse)
+            if isinstance(test, bool):
+                return of(node.body if test else node.orelse)
+            either = of(node.body), of(node.orelse)
+            return either if all(type(one) is int for one in either) else None
+        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and type(node.slice.value) is int:
+            whole = of(node.value)  # (`rule_cut(row, ord("|"))[1]`)
+            return whole.parts[node.slice.value] if isinstance(whole, Cut) and node.slice.value < len(whole.parts) else None
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "rule_cut" and len(node.args) == 2:
+            whole, by = of(node.args[0]), node.args[1]
+            if not isinstance(whole, str) or not (isinstance(by, ast.Call) and len(by.args) == 1 and isinstance(by.args[0], ast.Constant)):
+                return None
+            whole = Cut(whole)
+            whole.parts = tuple(whole.split(by.args[0].value))
+            return whole
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "table_line" and len(node.args) == 2:
+            table, name = of(node.args[0]), of(node.args[1])
+            return lines_of(table).get(name, Line("")) if isinstance(table, str) and isinstance(name, str) else None
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "__len__" and not node.args:
+            whole = of(node.func.value)  # (`word.byte_length()`)
+            return len(whole) if isinstance(whole, str) else None
         if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice) and node.slice.step is None:  # (`name[byte=18:]`)
             whole, ends = of(node.value), [None if end is None else of(end) for end in (node.slice.lower, node.slice.upper)]
             known = all(given is None or type(value) is int and value >= 0
@@ -1224,8 +1266,9 @@ def balanced(text):
 
 
 def names_set(lines):
-    """The names that the statements `lines` give a value."""
-    return {made.group(2) for made in (SET.match(text) for _, text in lines) if made}
+    """The names that the statements `lines` give a value (the one that a `rule_row` writes too)."""
+    return {made.group(2) for made in (SET.match(text) for _, text in lines) if made} | {
+        asked.group(2) for _, text in lines for asked in ROW.finditer(text)}
 
 
 def parameters_of(text):
@@ -1246,7 +1289,64 @@ def lent(name, lines, module):
             takes = parameters_of(defs_of(source[0])[source[1]]) if source and source[1] in defs_of(source[0]) else []
             if given.index(name) >= len(takes) or takes[given.index(name)].startswith(("mut ", "ref ")):
                 return True
+        for m in re.finditer(r"\w\.(\w+)\(", text):  # (a method of a struct of the rules)
+            given = arguments_from(text, m.end())
+            for _, _, block in methods_named(module, m.group(1)) if name in given else ():
+                takes = parameters_of(block)[1:]
+                if given.index(name) >= len(takes) or takes[given.index(name)].startswith(("mut ", "ref ")):
+                    return True
     return False
+
+
+#: a field that is set, or one of its items: `s.code = ..`, `s.at[2] = ..`
+FIELD = re.compile(r"^(\w+\.\w+)(\[.*?\])? ([-+*/]?)= ")
+#: a table's row asked for by a name, written into a local: `rule_row(TABLE, name, row)`
+ROW = re.compile(r"\brule_row\(((?:[^()]|\([^()]*\))*), (\w+)\)")
+
+
+def fields_made(name, value, bound, module, path):
+    """{"name.field": its value} of the fields that are known when `value`, the making of a struct of the rules, is given what `bound`
+    knows: those its `__init__` sets once, outside every block."""
+    called = re.match(r"(\w+)\(", value)
+    struct = imports_of(module).get(called.group(1), (module, called.group(1)))[1] if called else ""
+    made = [one for one in methods_named(module, "__init__") if one[1] == struct + ".__init__"]
+    if len(made) != 1:
+        return {}
+    source, _, text = made[0]
+    given, fields = {}, {}
+    for parameter, argument in zip(parameters_of(text)[1:], arguments_from(value, called.end())):
+        if re.match(r"\w+ ?= ?[^=]", argument):
+            return {}
+        given[PARAMETER.match(parameter).group(1)] = worked_out(argument, bound, module, path)
+    given = {parameter: one for parameter, one in given.items() if one is not None}
+    lines = logical_lines(text[len(head_of(text)):])
+    for indent, line in lines:
+        at = FIELD.match(line)
+        if at:
+            field = name + "." + at.group(1).split(".")[1]
+            plain = indent == lines[0][0] and not at.group(2) and not at.group(3) and field not in fields
+            fields[field] = worked_out(line[at.end():], given, source, None) if plain else None
+    return {field: one for field, one in fields.items() if one is not None}
+
+
+def fields_written(lines, module):
+    """The fields ("s.code") that the statements `lines` set, or that a method they call on the struct sets (`mut self`)."""
+    found = set()
+    for _, text in lines:
+        at = FIELD.match(text)
+        if at:
+            found.add(at.group(1))
+        for owner, method in re.findall(r"\b(\w+)\.(\w+)\(", text):
+            for _, _, block in methods_named(module, method):
+                if re.match(r"def \w+\(mut self\b", block):
+                    found |= {"%s.%s" % (owner, f) for f in re.findall(r"^ *self\.(\w+)(?:\[.*?\])? [-+*/]?= ", block, re.M)}
+    return found
+
+
+def forgotten_names(names, own):
+    """Takes out of `own` what it knows of `names` (locals, fields) and of the fields of those that are locals."""
+    for name in [n for n in own if n in names or n.split(".")[0] in names]:
+        del own[name]
 
 
 def decided(lines, bound, module, path):
@@ -1255,11 +1355,18 @@ def decided(lines, bound, module, path):
     nothing is read behind a statement that always returns. What it can not decide stays whole, and a return inside a loop or any other
     block ends nothing but that block. `bound` follows the local names in the order of the text: a value that is worked out is known
     until the name is set again; a name that an undecided branch or a loop sets is known no more; one that a call could write (`lent`)
-    is never known."""
+    is never known. So are the fields of a struct of the rules (`fields_made`, `fields_written`), and a table's row that `rule_row`
+    writes (ROW)."""
     kept, at, own = [], 0, bound
     while at < len(lines):
         indent, text = lines[at]
         at += 1
+        for asked in ROW.finditer(text):
+            table, _, name = asked.group(1).partition(",")
+            held = [worked_out(one, own, module, path) for one in (table, name)]
+            own.pop(asked.group(2), None)
+            if all(isinstance(one, str) for one in held):
+                own[asked.group(2)] = lines_of(held[0]).get(held[1], Line(""))
         if text.startswith("if ") and text.endswith(":"):
             chain, head = [], text
             while True:
@@ -1291,21 +1398,24 @@ def decided(lines, bound, module, path):
                     for name in here:  # (out of its scope the name is read no more, and `rule_read` reads the text as one scope)
                         if name in branch and name not in own:
                             own[name] = branch[name]
+                    for name in [n for n in {**own, **branch} if "." in n]:  # (the fields are as the branch left them)
+                        own.pop(name, None)
+                        if name in branch:
+                            own[name] = branch[name]
                     break
                 open_before = True
                 kept += [(indent, head)] + inside
-                changed |= names_set(inside)
+                changed |= names_set(inside) | fields_written(inside, module)
                 if value is True:
                     break
-            for name in changed:
-                own.pop(name, None)
+            forgotten_names(changed, own)
             continue
         if text.endswith(":"):  # (a loop, a try, a compile-time choice)
             inner = at
             while at < len(lines) and lines[at][0] > indent:
                 at += 1
-            for name in names_set(lines[inner:at]) | set(re.findall(r"\w+", re.match(r"(?:for (.*?) in )?", text).group(1) or "")):
-                own.pop(name, None)
+            forgotten_names(names_set(lines[inner:at]) | fields_written(lines[inner:at], module) | set(
+                re.findall(r"\w+", re.match(r"(?:for (.*?) in )?", text).group(1) or "")), own)
             kept += [(indent, text)] + decided(lines[inner:at], dict(own), module, path)[0]
             continue
         choice = CHOICE.match(text)
@@ -1316,11 +1426,15 @@ def decided(lines, bound, module, path):
         kept.append((indent, text))
         if re.match(r"(?:return|raise)\b", text):
             return kept, True
+        forgotten_names(fields_written([(indent, text)], module) | {
+            n.split(".")[0] for n in own if "." in n and lent(n.split(".")[0], [(indent, text)], module)}, own)
         made = SET.match(text)
         if made:
             name = made.group(2)
             value = None if made.group(3) else worked_out(text[made.end():], own, module, path)
-            own.pop(name, None)
+            fields = {} if made.group(3) else fields_made(name, text[made.end():], own, module, path)
+            forgotten_names({name}, own)
+            own.update(fields)
             if value is not None and not lent(name, lines, module):
                 own[name] = value
     return kept, False
@@ -1350,7 +1464,12 @@ def rule_read(module, function, block, path=None, bound=None):
             body = "\n".join(" " * indent + text for indent, text in lines)
             # (what a name holds at every call of the text that is left: one never set there, or a local set there once and known then)
             times = [made.group(2) for made in (SET.match(text) for _, text in lines) if made]
-            bound = {n: value for n, value in left.items() if times.count(n) == (0 if n in bound else 1)}
+            # (a field: nothing that is left sets it after the struct was made; a table's row: one asking for it is left)
+            written = fields_written(lines, module)
+            rows = [asked.group(2) for _, text in lines for asked in ROW.finditer(text)]
+            bound = {n: value for n, value in left.items() if (
+                n not in written and times.count(n.split(".")[0]) <= 1 if "." in n else
+                times.count(n) == (0 if n in bound else 1) and rows.count(n) <= 1)}
             block = head + "\n" + body
         else:
             bound = {n: value for n, value in bound.items() if n not in names_set(logical_lines(body))}
@@ -1370,6 +1489,23 @@ def rule_read(module, function, block, path=None, bound=None):
                 if re.search(r"\b%s\.%s\b" % (re.escape(name_of), part), body):
                     reasons.append("%s reads %s (.%s)" % (where, "another output of its node" if part == "others" else
                                                           "the statement's own record", part))
+
+        def told(text, arguments):
+            """What the call of the definition `text` with `arguments` is known to give it: the values, and the fields of a struct."""
+            given = {}
+            for parameter, argument in zip(parameters_of(text), arguments):
+                named = PARAMETER.match(parameter) or re.match(r"(?:mut )?(self)$", parameter)
+                if re.match(r"\w+ ?= ?[^=]", argument) or not named or (parameter.startswith("mut ") and named.group(1) != "self"):
+                    continue
+                name = named.group(1)
+                value = worked_out(argument, bound, module, path)
+                if value is None and parameter.endswith(": String"):
+                    value = texts_given(argument, body, bound, module, path)
+                if value is not None and (path is not None or isinstance(value, (str, tuple))):
+                    given[name] = value
+                if path is not None:
+                    given.update((name + n[len(argument):], held) for n, held in bound.items() if n.startswith(argument + "."))
+            return given
 
         def handed(at):  # (what a call is given that writes the rule's programs: the call's first argument begins at `at`)
             return [a for a in arguments_from(body, at) if a.rstrip("^") in programs or a.rstrip("^") in kinds]
@@ -1417,7 +1553,7 @@ def rule_read(module, function, block, path=None, bound=None):
             elif kind is None and handed(m.end()):
                 known = methods_named(module, method)  # (a method of a struct of the rules: every one of that name, whichever it is)
                 for source, full, text in known:
-                    walk(source, full, text, {})
+                    walk(source, full, text, told(text, [receiver] + arguments_from(body, m.end())) if path is not None else {})
                 if not known:
                     reasons.append("%s hands the rule's program to %s.%s, which this reader does not find" % (where, receiver, method))
         for m in FREE.finditer(body):
@@ -1439,16 +1575,7 @@ def rule_read(module, function, block, path=None, bound=None):
                             reasons.append("%s: %s" % (where, why))
                     continue
                 text = defs_of(source[0])[source[1]]
-                given = {}
-                for parameter, argument in zip(parameters_of(text), arguments):  # (what this call is known to give the callee)
-                    if re.match(r"\w+ ?= ?[^=]", argument) or not PARAMETER.match(parameter):
-                        continue
-                    value = worked_out(argument, bound, module, path)
-                    if value is None and parameter.endswith(": String"):
-                        value = texts_given(argument, body, bound, module, path)
-                    if value is not None and (path is not None or isinstance(value, (str, tuple))):
-                        given[PARAMETER.match(parameter).group(1)] = value
-                walk(source[0], source[1], text, given)
+                walk(source[0], source[1], text, told(text, arguments))
             elif handed(m.end()):
                 made = [one for one in methods_named(module, "__init__") if one[1].split(".")[0] == (source[1] if source else callee)]
                 for where_, full, text in made:  # (a struct of the rules, made with the program)

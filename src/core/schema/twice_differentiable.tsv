@@ -347,7 +347,7 @@ ndimage.gaussian_laplace	sigma	image.rules_ndimage:_gaussian	As gaussian_filter.
 ndimage.spline_filter	input	image.rules_ndimage:_prefilter	Backward: a call of itself between two scales of the ends.
 ndimage.spline_filter1d	input	image.rules_ndimage:_prefilter	As spline_filter.
 # (audit w1430, second order) LINEAR ALGEBRA LEFT BEFORE, OPTIMIZE, CONTROL, COVARIANCE, ASTRO, CONSTANTS. A formula at the answer (an eigenvalue, a Riccati solution, an active set, an orbit) is right at every value of the arguments, and the answer it reads moves by its own rule: its derivative is the second one. NOT HERE, each read and left off: linalg.lu, qr and what is written over qr (rq, qr_multiply, qr_update, .., subspace_angles), the real and generalized Schur forms, ldl, cossin, the banded matrices and eigh_tridiagonal's vectors (reads at places, 41, 76, 117, or a second answer of a call), matrix_balance (its scaling has no rule); the other interpolative decompositions (117); optimize's solvers, roots and minima of a caller's function (they ask its Jacobian of least_squares and its Hessian of minimize, answers without a rule), find_root and find_minimum (their product has no rule in x), linprog (the residuals it reads have no rule), quadratic_assignment (76), milp (its point has no rule), rosen_der (it would ask rosen_hess_prod in x); control.c2d, series, parallel (a second answer of a call), the plans (the multipliers' solver words) and the trajectories; covariance.log_likelihood (slogdet's second answer); astro.vincenty_inverse (the azimuths have no rule), propagate_orbits and ballistic_trajectory (their texts are built by a function this reading does not follow), and the frames that start from a local one or from geodetic coordinates (the same).
-astro.earth_rotation_angle	jd_day,jd_fractionastro.rules_astro:_frame	A constant times the gradient.
+astro.earth_rotation_angle	jd_day,jd_fraction	astro.rules_astro:_frame	A constant times the gradient.
 astro.ecef2enu	x,y,z,lat0,lon0,h0	astro.rules_astro:_frame	Keeps the arguments. Backward: the expression of the frame, differentiated.
 astro.ecef2geodetic	x,y,z	astro.rules_astro:_frame+outputs	Keeps the arguments and the three coordinates, each of which has this rule. Backward: an expression of sines, cosines and the two radii.
 astro.ecef2ned	x,y,z,lat0,lon0,h0	astro.rules_astro:_frame	As ecef2enu.
@@ -448,6 +448,111 @@ optimize.rosen_hess	x	optimize.rules_finders:_rosen	A statement: formulas, pad, 
 optimize.rosen_hess_prod	p	optimize.rules_rosenbrock:rosenbrock_rule	Keeps x. Backward: a call of itself on the gradient, in which p does not stand.
 optimize.solve_qp	P,q,A,l,u	optimize.rules_optima:_quadratic+outputs	A statement: linalg.solve of the equations the polish records by y, which has this rule, and its status (a whole number).
 optimize.sr1_update	matrix,delta_x,delta_grad	optimize.rules_optima:_approximation	As bfgs_update.
+# (audit w1430, second order) DISTANCES AND KERNELS. NOT HERE, each read and left off: the tables whose metric is the call's own word or reads each coordinate of each pair (cdist, pdist, distance_matrix, pairwise_distances, manhattan_distances, the laplacian and chi2 kernels, pairwise_kernels, and ot.dist over cdist): one node of pair sums (OPS_PAIR_ADJOINT) without a recorded backward; pairwise_distances_argmin_min (rows at places).
+metrics.dist_to_rdist	dist	spatial.rules_distances:_reduced	Keeps the distances. Backward: scale, power or sine, mul.
+metrics.euclidean_distances	X,Y	spatial.rules_distances:_tables	Keeps the rows and the answer. Backward: the gradient over the distance, two products with the centred rows.
+metrics.nan_euclidean_distances	X,Y	spatial.rules_distances:_tables	As euclidean_distances, over the coordinates both rows have.
+metrics.pairwise.cosine_distances	X,Y	spatial.rules_distances:_tables	Keeps the rows and the answer. Backward: unit rows, products, sums.
+metrics.pairwise.cosine_similarity	X,Y	spatial.rules_distances:_kernels	As cosine_distances.
+metrics.pairwise.haversine_distances	X,Y	spatial.rules_distances:_tables	Keeps the points and the answer. Backward: sines and cosines.
+metrics.pairwise.linear_kernel	X,Y	spatial.rules_distances:_kernels	Keeps the rows. Backward: a product a side.
+metrics.pairwise.paired_cosine_distances	X,Y	spatial.rules_distances:_paired	As cosine_distances, row with row.
+metrics.pairwise.paired_distances	X,Y	spatial.rules_distances:_paired	Row with row: every metric's slope is made of elementwise steps, sums and a greatest value.
+metrics.pairwise.paired_euclidean_distances	X,Y	spatial.rules_distances:_paired	As paired_distances.
+metrics.pairwise.paired_manhattan_distances	X,Y	spatial.rules_distances:_paired	As paired_distances.
+metrics.pairwise.polynomial_kernel	X,Y	spatial.rules_distances:_kernels	Keeps the rows. Backward: a call of itself a degree lower, a product a side.
+metrics.pairwise.rbf_kernel	X,Y	spatial.rules_distances:_kernels	Keeps the rows and the answer. Backward: as the squared distance, times the kernel.
+metrics.pairwise.sigmoid_kernel	X,Y	spatial.rules_distances:_kernels	Keeps the rows and the answer. Backward: one less its square, a product a side.
+metrics.rdist_to_dist	rdist	spatial.rules_distances:_reduced	Keeps the answer. Backward: div by the slope of dist_to_rdist.
+spatial.distance.braycurtis	u,v,w	spatial.rules_distances:_vectors	Keeps the vectors and the answer. Backward: signs, a sum, quotients.
+spatial.distance.canberra	u,v,w	spatial.rules_distances:_vectors	As braycurtis.
+spatial.distance.chebyshev	u,v	spatial.rules_distances:_vectors	The gradient at the greatest coordinate.
+spatial.distance.cityblock	u,v,w	spatial.rules_distances:_vectors	Signs times the gradient.
+spatial.distance.correlation	u,v	spatial.rules_distances:_vectors	As cosine, of centred vectors.
+spatial.distance.cosine	u,v	spatial.rules_distances:_vectors	Keeps the vectors and the answer. Backward: unit vectors, products, a quotient by the norm.
+spatial.distance.euclidean	u,v,w	spatial.rules_distances:_vectors	The difference over the distance.
+spatial.distance.jensenshannon	p,q	spatial.rules_distances:_lines	Keeps p, q and the answer. Backward: shares, logarithms, sums.
+spatial.distance.mahalanobis	u,v,VI	spatial.rules_distances:_vectors	A product with the symmetric part of VI, over the distance.
+spatial.distance.minkowski	u,v,w	spatial.rules_distances:_vectors	Powers of the coordinates' shares of the distance.
+spatial.distance.seuclidean	u,v,V	spatial.rules_distances:_vectors	As euclidean, over V.
+spatial.distance.sqeuclidean	u,v,w	spatial.rules_distances:_vectors	Twice the difference.
+spatial.distance.squareform	X	spatial.rules_distances:_squareform	A call of itself, mul by a pattern.
+spatial.minkowski_distance	x,y	spatial.rules_distances:_points	As spatial.distance.minkowski, along the last axis.
+spatial.minkowski_distance_p	x,y	spatial.rules_distances:_points	As minkowski_distance, of the power itself.
+# (audit w1430, second order) THE SMALLER FAMILIES: options and paths, portfolios, intervals, convex layers, transport, series, dynamic modes, sampling plans, studies. NOT HERE, each read and left off: every rule that is one call of a function's own gradient (the names that end in _vjp or _backward: moo, sde, cde but its two paths, dde, dae, rl but polyak_update, recsys, odr.odr, sindy, pde, the cone programs, most of ot and of tsml), for that gradient has no rule; value_at_risk, expected_shortfall, var_es, monte_carlo_var, the CVaR portfolios, split, cross and quantile conformal intervals, ot's lines and slices (a sort); sensitivity.evaluate (it reads the slopes, which have no rule); dmd.compute_svd (its vectors have no rule) and the fits of dmd; tsml's mass, stump, snippets, motifs and discords, survival's curves and timelines (places).
+cde.cubic_path	coeffs	cde.rules_cde:cde_rule	The same numbers.
+cde.linear_path	coeffs	cde.rules_cde:cde_rule	The same numbers.
+conformal.adaptive_conformal_interval	y_true,y_pred	conformal.rules_intervals:_adaptive	A statement: products with the residuals each width is, which are held.
+conformal.regression_mean_width_score	y_intervals	conformal.rules_intervals:_formula_of	A statement: a mean of differences.
+cvxlayers.project_simplex	v	cvxlayers.rules_cvxlayers:_nearest_state	A statement: the numbers on the support less their threshold.
+cvxlayers.sparsemax	input	cvxlayers.rules_cvxlayers:_nearest_state	As project_simplex.
+dmd.bopdmd_dynamics	eigs,amplitudes,t	dmd.rules_dmd:_moves	A statement: a call of itself for the powers, and what they move by.
+dmd.bopdmd_forecast	modes,eigs,amplitudes,t	dmd.rules_dmd:_forecast	As bopdmd_dynamics, times the modes.
+dmd.bopdmd_frequency	eigs	dmd.rules_dmd:_rate_of	A statement: the step of the eigenvalues, scaled.
+dmd.bopdmd_growth_rate	eigs	dmd.rules_dmd:_rate_of	As bopdmd_frequency.
+dmd.compute_tlsq	X,Y	dmd.rules_dmd:_tools	A statement: the projection on the leading singular vectors of a call of linalg.svd, and what it moves by.
+dmd.dmd_dynamics	eigs,amplitudes,t	dmd.rules_dmd:_moves	As bopdmd_dynamics.
+dmd.dmd_forecast	modes,eigs,amplitudes,t	dmd.rules_dmd:_forecast	As bopdmd_forecast.
+dmd.dmd_frequency	eigs	dmd.rules_dmd:_rate_of	A statement: the step over the eigenvalues, scaled.
+dmd.dmd_growth_rate	eigs	dmd.rules_dmd:_rate_of	As dmd_frequency.
+dmd.dmd_predict	modes,eigs,X	dmd.rules_dmd:_predict	A statement: least squares at its solution, linalg.inv.
+dmd.mrdmd_reconstruct	modes,eigs,amplitudes	dmd.rules_dmd:_forecast	As dmd_forecast, a window at a time.
+dmd.pseudo_hankel_matrix	X	dmd.rules_dmd:_tools	A statement: narrow, join.
+dmd.zero_mean	X	dmd.rules_dmd:_tools	A statement: a mean.
+isotonic.isotonic_regression	y,sample_weight	x_linear.rules_isotonic:isotonic_state	A statement: each pool's weighted mean, the pools held.
+mcrisk.black_scholes	S,K,t,r,sigma	mcrisk.rules_options:options_rule	Keeps the numbers. Backward: calls of the Greeks, each of which has a rule, mul, div, scale.
+mcrisk.black_scholes_merton	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As black_scholes.
+mcrisk.delta	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	Keeps the numbers. Backward: its expression differentiated.
+mcrisk.gamma	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As delta.
+mcrisk.implied_volatility	price,S,K,t,r,q	mcrisk.rules_options:options_rule	The implicit slope at the answer: the Greeks over vega.
+mcrisk.mc_american	S,K,T,r,sigma,q	mcrisk.rules_paths:_price	A statement: the cash flows along the paths, who exercises held.
+mcrisk.mc_asian	S,K,T,r,sigma,q	mcrisk.rules_paths:_price	As mc_european.
+mcrisk.mc_barrier	S,K,T,r,sigma,q,rebate	mcrisk.rules_paths:_price	As mc_european, which paths hit held.
+mcrisk.mc_european	S,K,T,r,sigma,q	mcrisk.rules_paths:_price	A statement: the mean payoff of paths written again from a call of simulate_ou's draws. Its second derivative is the estimate's own.
+mcrisk.rho	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As delta.
+mcrisk.simulate_gbm	S0,mu,sigma,T	mcrisk.rules_paths:_growth	A statement: the steps' factors, cumsum, times the answer.
+mcrisk.simulate_heston	S0,v0,mu,kappa,theta,xi,rho,T	mcrisk.rules_paths:_two_factors	A statement: the recurrence on the answer's own states.
+mcrisk.simulate_ou	x0,kappa,theta,sigma,T	mcrisk.rules_paths:_pulled	A statement: the recurrence as a product with the shares' powers.
+mcrisk.stress_test	scenarios,positions	mcrisk.rules_tails:tails_state	A statement: a product.
+mcrisk.theta	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As delta.
+mcrisk.vega	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As delta.
+odr.make_data	x,y	odr.rules_odr:odr_data_rule	The arrays themselves, in the answers x and y.
+odr.make_real_data	x,y	odr.rules_odr:odr_data_rule	As make_data.
+optimize.isotonic_regression	y,weights	x_linear.rules_isotonic:isotonic_state	As isotonic.isotonic_regression.
+ot.barycenter	A,M,weights	ot.rules_ot:_barycenter	A statement: the iterations written out: products, quotients, log and exp.
+ot.bregman.barycenter_sinkhorn	A,M,weights	ot.rules_ot:_barycenter	As ot.barycenter.
+ot.partial.entropic_partial_wasserstein	a,b,M	ot.rules_ot:_entropic_partial	A statement: the iterations written out, a least value of two.
+pharmadev.bioequivalence	test,reference	pharmadev.rules_studies:_equivalence	A statement: logarithms, means, sums of squares, special.stdtr and stdtrit.
+pharmadev.nca	conc,time,dose,duration	pharmadev.rules_studies:_profile+outputs	A statement: areas and a line of logarithms over samples chosen by three of its own times, each of which has this rule, and its subjects (whole numbers).
+portfolio.max_sharpe	cov,mu,weight_bounds_lower,weight_bounds_upper	portfolio.rules_portfolio:_portfolio+outputs	As min_variance.
+portfolio.mean_variance	cov,mu,target_return,weight_bounds_lower,weight_bounds_upper	portfolio.rules_portfolio:_portfolio+outputs	As min_variance.
+portfolio.min_variance	cov,weight_bounds_lower,weight_bounds_upper	portfolio.rules_portfolio:_portfolio+outputs	A statement: the optimality conditions at the weights, an answer with this rule, linalg.solve.
+portfolio.risk_parity	cov,risk_budget	portfolio.rules_portfolio:_portfolio+outputs	As min_variance.
+rl.polyak_update	params,target_params	rl.rules_rl:_followed	Constants times the gradient.
+sensitivity.analyze.dgsm	Y,X,gradient	sensitivity.rules_sensitivity:_dgsm	Keeps the points and the values. Backward: sums of squares, quotients.
+sensitivity.analyze.fast	Y	sensitivity.rules_sensitivity:_fast	Keeps Y. Backward: calls of fft.rfft and fft.irfft, a quotient of sums.
+sensitivity.analyze.ff	Y	sensitivity.rules_sensitivity:_ff	Backward: products with the design's signs.
+sensitivity.analyze.morris	Y,X	sensitivity.rules_sensitivity:_morris	Keeps X and Y. Backward: the effects, signs, a root of squares.
+sensitivity.analyze.sobol	Y	sensitivity.rules_sensitivity:_sobol	Keeps Y. Backward: products of the sample's columns over the variance.
+sensitivity.problem	bounds	sensitivity.rules_sensitivity:_problem	narrow.
+sensitivity.sample.fast_sampler	problem	sensitivity.rules_sensitivity:_sample	Keeps the problem and the points. Backward: expressions of a point in its bounds.
+sensitivity.sample.ff	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.sample.finite_diff	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.sample.latin	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.sample.morris	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.sample.sobol	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.scale_samples	params,problem	sensitivity.rules_sensitivity:_sample	As fast_sampler, and the quantile's slope.
+stats.invwishart.mean	scale	metricsfn.rules_matrix_laws:_scatter	A statement: a scale.
+stats.invwishart.mode	scale	metricsfn.rules_matrix_laws:_scatter	A statement: a scale.
+stats.invwishart.var	scale	metricsfn.rules_matrix_laws:_scatter	A statement: squares and products of the diagonal.
+stats.wishart.mean	scale	metricsfn.rules_matrix_laws:_scatter	A statement: a scale.
+stats.wishart.mode	scale	metricsfn.rules_matrix_laws:_scatter	A statement: a scale.
+stats.wishart.var	scale	metricsfn.rules_matrix_laws:_scatter	A statement: squares and products of the diagonal.
+tsml.euclidean_barycenter	X,weights	tsml.rules_tsml:_mean	A statement: a weighted mean.
+tsml.lb_envelope	ts	tsml.rules_tsml:_envelope	A statement: greatest values of two, doubled.
+tsml.time_series_resampler	X	tsml.rules_tsml:_resampled	A statement: a product with constant lines.
+tsml.time_series_scaler_mean_variance	X	tsml.rules_tsml:_scaled	A statement: a mean, a root of squares, a quotient.
+tsml.time_series_scaler_min_max	X	tsml.rules_tsml:_scaled	A statement: greatest values, a quotient.
 # (audit w1430, second order) STATISTICS THAT ARE NO LAW'S ROW. The discrete laws' distribution functions and summaries and the likelihoods need no row: tools/ops/rule_readers.py `law_statement_twice` reads them off their tables. NOT HERE, each read and left off: whatever sorts its sample (medians, quantiles, trims, L-moments, distances between samples, Theil's and Siegel's lines, Levene, Anderson, Cramer and von Mises, Kolmogorov and Smirnov, Shapiro, the corrections of p-values, binned_statistic, discrete_distribution), the laws of matrices that read linalg.slogdet's second answer (multivariate_normal, multivariate_t, matrix_normal, matrix_t, wishart, invwishart, gaussian_kde), what is solved for and differentiated by a pull of its own (fit, boxcox, yeojohnson and their best lambda, goodness_of_fit, preprocessing.power_transform), moment and expect (they call the laws' means, whose rule is written in float64), tukey_hsd and the laws whose density is a sum or an integral (one body, whose guard holds the density and says nothing of a curvature), wasserstein_distance_nd (a linear program's plan), and the masked statistics whose mask another function's second answer is.
 stats.alexandergovern	samples	metricsfn.rules_samples:_groups	A statement: weighted means, a formula, special.chdtrc.
 stats.bartlett	samples	metricsfn.rules_samples:_groups	A statement: logarithms of the variances, special.chdtrc.
