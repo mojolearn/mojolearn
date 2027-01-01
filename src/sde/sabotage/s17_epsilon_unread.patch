@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -247,3 +247,3 @@
+             spread = uadd(spread, umul(part, many))
+-        var bound = udiv(umul(prm[unsafe_offset=NF_EPSILON], Float32(x[unsafe_offset=i])), _weight(spec, prm, x, i))
++        var bound = udiv(umul(Float32(0.03), Float32(x[unsafe_offset=i])), _weight(spec, prm, x, i))  # SABOTAGE (s17-epsilon-unread)
+         if not (bound > Float32(1)):

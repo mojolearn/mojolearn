@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -77,3 +77,3 @@
+         for j in range(_table(spec, NP_IN_MANY, e)):  # small-loop(the copies taken)
+-            product = umul(product, Float32(Int32(count - j)))
++            product = umul(product, Float32(Int32(count)))  # SABOTAGE (s17-copies-as-a-power)
+     return product

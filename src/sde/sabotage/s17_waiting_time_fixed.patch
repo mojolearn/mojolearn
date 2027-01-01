@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -360,3 +360,3 @@
+             iw[unsafe_offset=NI_DRAWN] += Int32(1)
+-            ws[unsafe_offset=P.wait] = udiv(rs_exponential_word(w[0], Float32(1)), total)
++            ws[unsafe_offset=P.wait] = udiv(Float32(1), total)  # SABOTAGE (s17-waiting-time-fixed)
+             ws[unsafe_offset=P.pick] = rs_unit(w[1])

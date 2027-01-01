@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -146,3 +146,3 @@
+             var r = _table(spec, NP_NEXT_AT, e) if some else e
+-            ws[unsafe_offset=P.rate + r] = _law(spec, prm, x, r)
++            ws[unsafe_offset=P.rate + r] = _law(spec, prm, x, r) if r + 1 < reactions else Float32(0)  # SABOTAGE (s17-propensity-dropped)
+     var total = Float32(0)

@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -489,3 +489,3 @@
+             ws[unsafe_offset=P.left] = prm[unsafe_offset=NF_HEAD + at - 1]
+-        elif Int(iw[unsafe_offset=NI_TAKEN]) >= np(spec, NP_MOST):
++        elif Int(iw[unsafe_offset=NI_TAKEN]) >= 10000000:  # SABOTAGE (s17-most-steps-unread)
+             state = NET_TOO_LONG
