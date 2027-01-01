@@ -10,8 +10,8 @@ evaluated is not integrated again for its model, and a trial that is accepted is
 
 THE WORDS, where the library computes, made once a fit: the blocks, laid once from the call's own block and the segments' clocks; the
 starts, the states at the data's times, the workspace, the ints; the point they belong to. In a GPU library they are device memory and what
-comes home of an evaluation is the integrations' status ints, which operation 6's launch loop reads, and one flag: whether the point is the
-last one. A state the integration did not reach is NaN, and the solve takes such a trial as not finite. They grow as the segments do: so do
+comes home of an evaluation is the integrations' status ints, which operation 6's launch loop reads; at a solve's end one flag more: whether
+its point is the last one integrated. A state the integration did not reach is NaN, and the solve takes such a trial as not finite. They grow as the segments do: so do
 the solve's rows `in_blocks` (shooting_cells.mojo); the Jacobian as a matrix, which grows as their square, is made for a solve that
 factors it and for a caller who asks for it.
 
@@ -213,6 +213,7 @@ struct ShootingModel(Movable):
     var data: Int            # the data's words, and the gaps' behind them
     var gaps: Int
     var known: Bool          # the states are those of the point kept
+    var stands: Bool         # and the next `value` is asked at it
     var made: Int            # the integrations of all the segments so far
     var status: List[Int32]  # the host's copy of the segments' ints, which the operation's launch loop reads
     var first: List[List[Float32]]
@@ -238,6 +239,7 @@ struct ShootingModel(Movable):
         self.data = n * Int(h[SH_M])
         self.gaps = (count - 1) * n
         self.known = False
+        self.stands = False
         self.made = 0
         self.first = List[List[Float32]]()
         self.held = List[DeviceBuffer[DType.float32]]()
@@ -416,41 +418,51 @@ struct ShootingModel(Movable):
             return address
 
     def _is_last(mut self, x_at: Int) raises -> Bool:
-        """Whether the states are those of the unknowns at x_at; they are kept as the last point otherwise."""
+        """Whether the states are those of the unknowns at x_at. One flag home."""
+        if not self.known:
+            return False
         var size = Int(self.h[SH_X])
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var x = lsq_at(x_at)
-            var same = self.known
-            for a in range(size):  # small-loop(the unknowns, beside an integration)
-                if not (self.first[_B_POINT][a] == x[unsafe_offset=a]):
-                    same = False
-                self.first[_B_POINT][a] = x[unsafe_offset=a]
-            return same
+            for a in range(size):  # small-loop(the unknowns, once a solve)
+                if not (self.first[_B_POINT][a] == lsq_at(x_at)[unsafe_offset=a]):
+                    return False
+            return True
         else:
             var ctx = _opt_ctx()
             var x = device_view[DType.float32](ctx, x_at, size)
             var last = self.held[_B_POINT].copy()
             var moved: List[Int32] = [Int32(1)]
-            if self.known:
-                var flag = ctx.enqueue_create_buffer[DType.int32](1)
-                ctx.enqueue_memset(flag, Int32(0))
-                ctx.enqueue_function[shoot_same_kernel](_raw(x), _raw(last), _raw_ints(flag), Int64(size), grid_dim=(_grid(size), 1, 1),
-                                                        block_dim=(OPT_TPB, 1, 1))
-                ctx.enqueue_copy(dst_ptr=moved.unsafe_ptr(), src_buf=flag)
-                ctx.synchronize()
-                _ = flag^
-            if moved[0] != Int32(0):
-                ctx.enqueue_copy(dst_buf=last, src_buf=x)
+            var flag = ctx.enqueue_create_buffer[DType.int32](1)
+            ctx.enqueue_memset(flag, Int32(0))
+            ctx.enqueue_function[shoot_same_kernel](_raw(x), _raw(last), _raw_ints(flag), Int64(size), grid_dim=(_grid(size), 1, 1),
+                                                    block_dim=(OPT_TPB, 1, 1))
+            ctx.enqueue_copy(dst_ptr=moved.unsafe_ptr(), src_buf=flag)
+            ctx.synchronize()
+            _ = flag^
             _ = x^  # a view: the solve's strip outlives the next wait
             _ = last^
             return moved[0] == Int32(0)
 
     def evaluate(mut self, x_at: Int) raises:
-        """The segments' states at the unknowns at x_at (module note ONE EVALUATION); nothing where they are there already."""
-        if self._is_last(x_at):
-            return
+        """The segments' states at the unknowns at x_at; nothing where they are there already, which is asked (once a solve: a solve's last
+        trial may have been refused, and the unknowns be those before it)."""
+        if not self._is_last(x_at):
+            self._integrate(x_at)
+
+    def _integrate(mut self, x_at: Int) raises:
+        """The segments' states at the unknowns at x_at (module note ONE EVALUATION), which are kept as the last point."""
         self.known = False
         self.made += 1
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            for a in range(Int(self.h[SH_X])):  # small-loop(the unknowns, beside an integration)
+                self.first[_B_POINT][a] = lsq_at(x_at)[unsafe_offset=a]
+        else:
+            var queue = _opt_ctx()
+            var point = device_view[DType.float32](queue, x_at, Int(self.h[SH_X]))
+            var last = self.held[_B_POINT].copy()
+            queue.enqueue_copy(dst_buf=last, src_buf=point)
+            _ = point^  # a view: the solve's strip outlives the next wait
+            _ = last^
         var count = Int(self.h[SH_K])
         var wide = Int(self.h[SH_WIDE])
         var times = Int(self.h[SH_TIMES])
@@ -506,9 +518,13 @@ struct ShootingModel(Movable):
         self.known = True
 
     def value(mut self, point: Lent, value: Lent) raises:
-        """The model's words and the gaps at the unknowns at `point`, at `value`. Queued behind the integration."""
+        """The model's words and the gaps at the unknowns at `point`, a solve's start or a trial, at `value`. Queued behind the integration, which
+        the start of a solve that follows `gap` does not make: it is the point of `gap`."""
         var x_at = point.base + 4 * point.at
-        self.evaluate(x_at)
+        if self.stands:
+            self.stands = False
+        else:
+            self._integrate(x_at)
         self._values(x_at, value.base + 4 * value.at)
 
     def _values(mut self, x_at: Int, to: Int) raises:
@@ -534,10 +550,14 @@ struct ShootingModel(Movable):
             _ = dh^
             _ = states^
 
-    def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int) raises:
-        """`value`, and the Jacobian by rows at `rows`, `wide` words from one to the next: a matrix's, or the rows in blocks. Queued behind the
-        integration, if one is made."""
-        self.value(point, value)
+    def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int, standing: Bool) raises:
+        """`value`, and the Jacobian by rows at `rows`, `wide` words from one to the next: a matrix's, or the rows in blocks. `standing`: the last
+        `value` was asked at this point (optimize/lsq_cells.mojo LSQ_STANDING), so its states stand, and nothing is read or integrated.
+        Queued."""
+        var x_at = point.base + 4 * point.at
+        if not standing:
+            self.evaluate(x_at)
+        self._values(x_at, value.base + 4 * value.at)
         var size = Int(self.h[SH_X])
         var total = self.data + self.gaps
         var words = total * (wide - 1 if self.in_blocks else size)
@@ -585,8 +605,9 @@ struct ShootingModel(Movable):
 
     def gap(mut self, x_at: Int, mut size: Float32) raises -> Float32:
         """The largest gap at the unknowns at x_at, and the size it is small against. Two words read home: whether another multiplier step
-        follows is the host's to decide, since a solve follows it."""
+        follows is the host's to decide, since a solve follows it. The next solve starts at this point: its first `value` integrates nothing."""
         self.evaluate(x_at)
+        self.stands = True
         var values = self._at(_B_V)
         self._values(x_at, values)
         var told = List[Float32](length=2, fill=Float32(0))

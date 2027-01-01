@@ -27,7 +27,7 @@ from core.device_lent import device_view
 from core.host_column import host_items
 from core.launch_words import launch_tid as _gid
 from optimize.linalg_body import PF
-from optimize.lsq_cells import LSQ_HAS_W, lsq_at
+from optimize.lsq_cells import LSQ_HAS_W, LSQ_STANDING, lsq_at
 from optimize.lsq_whole import (
     WHOLE_TPB, whole_host_rows_behind, whole_host_terms_behind, whole_residual_cell, whole_residual_kernel,
     whole_rows_behind, whole_terms_behind,
@@ -156,13 +156,14 @@ struct LsqReplay(Movable):
             self.turned_host = List[Float32](length=self.program[0].n * self.program[0].m, fill=Float32(0.0))
             self.cols = Lent(Int(self.turned_host.unsafe_ptr()), 0)
 
-    def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int) raises -> Bool:
+    def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int, standing: Bool = False) raises -> Bool:
         """J at `point` with the values at `value`. True: by columns, at `cols` (the caller turns them into its rows);
         False: by rows, at `rows`, `wide` words from one to the next. Where the first products are refused (the session's
         words: a rule that is first order alone) the rows are pulled, from this call on (module state: `columns`); any
-        other error is raised as it is (usermodel/replay.mojo `replay_no_second`)."""
+        other error is raised as it is (usermodel/replay.mojo `replay_no_second`). `standing`: the last `value` was at this
+        point (lsq_cells.mojo LSQ_STANDING), which a multiple-shooting fit's segments read."""
         if len(self.segments) > 0:
-            self.segments[0][].jacobian(point, value, rows, wide)
+            self.segments[0][].jacobian(point, value, rows, wide, standing)
             return False
         if self.columns:
             var units = self.units
@@ -247,7 +248,8 @@ def asked_device_rows(
 ) raises:
     """[J | r] at x (`whole_device_rows`): m pulls, each into its row; the launches behind them queued."""
     var wide = n + 1
-    if replay.jacobian(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0), Lent(Int(rows.unsafe_ptr()), 0), wide):
+    if replay.jacobian(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0), Lent(Int(rows.unsafe_ptr()), 0), wide,
+                       (flags & LSQ_STANDING) != 0):
         _turn_device(ctx, replay.turned[0], rows, m, n)  # (lane w1261: n products on one replay, then one launch)
     ctx.enqueue_function[whole_residual_kernel](
         plan.unsafe_ptr(), ws.unsafe_ptr(), y.unsafe_ptr(), w.unsafe_ptr(), rows.unsafe_ptr(), Int64(m), Int64(wide),
@@ -278,7 +280,7 @@ def asked_host_rows(mut replay: LsqReplay, x_at: Int, m: Int, n: Int, y_at: Int,
     var wide = n + 1
     var r_at = Int(rows.unsafe_ptr())
     var s_at = Int(scratch.unsafe_ptr())
-    if replay.jacobian(Lent(x_at, 0), Lent(s_at, 0), Lent(r_at, 0), wide):
+    if replay.jacobian(Lent(x_at, 0), Lent(s_at, 0), Lent(r_at, 0), wide, (flags & LSQ_STANDING) != 0):
         var c_at = replay.cols.base
 
         def turned(t: Int) {imm r_at, imm c_at, imm wide, imm m}:
