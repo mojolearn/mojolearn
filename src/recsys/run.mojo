@@ -6,28 +6,28 @@ a launch, first factors, whole numbers in and out, a CSR answer.
 THE PRODUCTS are x_decomp's own (LinKit.mm), whose table the route row lends; they run on the session's queue, as every launch here does, so a
 launch reads what a product before it wrote and nobody waits.
 
-CARE: once a call or once a half-step; no loop here is over rows or entries but the packing of a sparse answer, which is host memory. State:
-none."""
+CARE: once a call or once a half-step; no loop here is over rows or entries but the host column's running sum of the rows of a sparse answer.
+State: none."""
 from std.math import isfinite
 from std.memory import unsafe_memcpy
 from cde.column import CdeArgs, CdeCell, CdeColumn, Words
 from cde.request import Answers, all_finite
 from cde.run import fold_room
+from core.device_lent import device_view
 from core.device_write import on_device
 from core.entry_table import EntryRef, entry_ref_call
+from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_shape_text
-from core.host_column import host_items
-from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.member_dtypes import MEMBER_I32, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.seed_none import SEED_NONE_MODEL, SEED_NONE_SAMPLER, seed_of_none
 from core.session_context import sequence_ctx
 from core.sparse_admit import SPARSE_LAYOUT_BIT
-from core.sparse_result import sparse_csr_fields
 from optimize.words import opt_range
 from recsys.draws import rs_seed_word
 from recsys.matrix import HeldInts, Interactions, RunHead, rs_refused, rs_shape
-from recsys.rank_cells import Counted, Drawn, Filled, Outside
+from recsys.rank_cells import Cleared, Counted, Drawn, Filled, IntsFrom, LastSeen, Outside, RowKept, RowPart, Seen
 from recsys.words import A_TABLE, I_DTYPE, Q_SEED, Q_SEED_GIVEN, RI_COLS, RI_HEAD, RI_K, RI_ROWS
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.linalg_ops_kit_run import LinKit
@@ -41,12 +41,13 @@ comptime _I64H = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def rs_there(a: F5IntPtr, q: F5IntPtr, k: Int) -> Bool:
-    """Whether the numbers of array k lie on the device: of a sparse matrix its values (core/sparse_admit.mojo, word 5)."""
+    """Whether array k lies on the device: of a sparse matrix one of its three arrays (core/sparse_admit.mojo, words 5, 7 and 9)."""
     if a[unsafe_offset=k] == 0:
         return False
     var dtype = q[unsafe_offset=I_DTYPE + k]
     if (dtype & SPARSE_LAYOUT_BIT) != 0:
-        return on_device(Int(_I64H(unsafe_from_address=a[unsafe_offset=k])[unsafe_offset=5]))
+        var w = _I64H(unsafe_from_address=a[unsafe_offset=k])
+        return on_device(Int(w[unsafe_offset=5] | w[unsafe_offset=7] | w[unsafe_offset=9]))
     return on_device(dtype)
 
 
@@ -133,6 +134,20 @@ def rs_within[E: CdeColumn, LEAST: Int](mut col: E, words: Words, below: Int, na
     col.cells[Outside[LEAST]](words.count, 0, below, args, words.count)
     if _I32H(unsafe_from_address=col.home_ints(args.q))[unsafe_offset=0] != 0:
         raise rs_refused(who, name + " names a number outside " + String(LEAST) + " .. " + String(below - 1))
+
+
+def rs_kinds[E: CdeColumn](mut col: E, words: Words, most: Int) raises -> Int:
+    """One more than the largest of whole numbers that are all from 0 to `most` - 1 (`rs_within`): three launches, one word home."""
+    var args = CdeArgs()
+    args.p = words
+    args.q = col.rent_ints(most)
+    col.cells[Cleared](most, 0, 0, args, most)
+    col.cells[Seen](words.count, 0, 0, args, words.count)
+    var last = CdeArgs()
+    last.p = args.q
+    last.q = col.rent_ints(1)
+    col.cells[LastSeen](1, 0, most, last, most)
+    return Int(_I32H(unsafe_from_address=col.home_ints(last.q))[unsafe_offset=0])
 
 
 def rs_counted[E: CdeColumn](mut col: E, count: Int) raises -> Words:
@@ -262,92 +277,81 @@ def rs_filled[E: CdeColumn](mut col: E, words: Words, value: Float32) raises:
     col.cells[Filled](words.count, 0, 0, args, words.count)
 
 
-def rs_settled() raises:
-    """Waits: every launch and copy so far has run."""
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        sequence_ctx().synchronize()
+# ---------------------------------------------------------------- a sparse answer: the fields "<name>.data", ".indices", ".indptr", ".shape"
+#
+# The numbers are float32 and the places int32, as the launches read them, so that an answer that stays on the device is read there by the next
+# call without a word crossing.
 
 
-# ---------------------------------------------------------------- a sparse answer
+def rs_csr_data[E: CdeColumn](mut col: E, mut answers: Answers, name: String, count: Int, mut at: Int) raises -> Words:
+    """The numbers' field: its address, and where the launches write it."""
+    at = answers.place(name + ".data", List[Int](length=1, fill=count))
+    return col.answer(at, count, answers.there)
 
 
-struct HomeCsr(Movable):
-    """A matrix' offsets, columns and some numbers of its entries on the host, for an answer that is a sparse matrix of its own."""
-
-    var rows: Int
-    var cols: Int
-    var entries: Int
-    var offsets: Int
-    var columns: Int
-    var numbers: List[List[Float32]]
-    var at: List[Int]
-
-    def __init__[E: CdeColumn](out self, mut col: E, m: Interactions, given: List[Words]) raises:
-        """`given`: runs of a number an entry of side 0. Waits."""
-        self.rows = m.rows
-        self.cols = m.cols
-        self.entries = m.entries
-        self.numbers = List[List[Float32]]()
-        self.at = List[Int]()
-        for k in range(len(given)):  # small-loop(the runs asked for)
-            comptime if MEMBER_ROUTE_COLUMN_HOST:
-                self.at.append(given[k].at)
-            else:
-                var home = List[Float32](length=max(m.entries, 1), fill=Float32(0))
-                self.at.append(Int(home.unsafe_ptr()))
-                col.land(given[k], self.at[k], False)
-                self.numbers.append(home^)
-        var ints = col.home_ints(m.ints)
-        rs_settled()
-        self.offsets = ints + 4 * RI_HEAD
-        self.columns = ints + 4 * m.columns_at()
+def rs_csr_shape(mut answers: Answers, name: String, rows: Int, cols: Int) raises:
+    var words = _I64H(unsafe_from_address=answers.numbers(name + ".shape", MEMBER_I64, List[Int](length=1, fill=2)))
+    words[unsafe_offset=0] = Int64(rows)
+    words[unsafe_offset=1] = Int64(cols)
 
 
-def rs_csr_field(mut answers: Answers, name: String, home: HomeCsr, which: Int) raises:
-    """The sparse field `name`: the matrix' entries with the numbers of run `which`."""
-    sparse_csr_fields(answers.fields, home.rows, home.cols, home.offsets, home.columns, home.at[which], MEMBER_F32, name + ".")
+def rs_csr_places[E: CdeColumn](mut col: E, mut answers: Answers, name: String, m: Interactions) raises:
+    """The other three fields of an answer whose entries are the matrix' own."""
+    var counts: List[Int] = [m.entries, m.rows + 1]
+    var starts: List[Int] = [m.columns_at(), RI_HEAD]
+    var names: List[String] = [name + ".indices", name + ".indptr"]
+    for k in range(2):  # small-loop(the two arrays of places)
+        var at = 0
+        var args = CdeArgs()
+        args.p = m.ints
+        args.q = rs_place_ints(col, answers, names[k], List[Int](length=1, fill=counts[k]), at)
+        if counts[k] > 0:
+            col.cells[IntsFrom](counts[k], 0, starts[k], args, counts[k])
+        rs_land_ints(col, args.q, at, answers.there)
+    rs_csr_shape(answers, name, m.rows, m.cols)
 
 
-def rs_csr_part(mut answers: Answers, name: String, home: HomeCsr, marked: Bool) raises:
-    """The sparse field `name`: the entries whose number in run 1 is (`marked`) or is not above 0, with their numbers of run 0."""
-    var rows = home.rows
-    var ptr = _I32H(unsafe_from_address=home.offsets)
-    var idx = _I32H(unsafe_from_address=home.columns)
-    var val = _F32H(unsafe_from_address=home.at[0])
-    var mark = _F32H(unsafe_from_address=home.at[1])
-    var offsets = List[Int32](length=rows + 1, fill=Int32(0))
-    var to = _I32H(unsafe_from_address=Int(offsets.unsafe_ptr()))
+def rs_scanned[E: CdeColumn](mut col: E, words: Words) raises:
+    """Each of the counts `words` becomes the sum of those before it."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var counts = _I32H(unsafe_from_address=words.at)
+        var sum = Int32(0)
+        for r in range(words.count):  # driver-loop: prefix sum over rows (serial by nature: each offset needs the previous)
+            var own = counts[unsafe_offset=r]
+            counts[unsafe_offset=r] = sum
+            sum += own
+    else:
+        var ctx = sequence_ctx()
+        var blocks = frs_scan_blocks(words.count)
+        var room = col.rent_ints(blocks)
+        var counts = device_view[DType.int32](ctx, words.at, words.count)
+        var sums = device_view[DType.int32](ctx, room.at, blocks)
+        frs_exclusive_scan(ctx, counts, words.count, sums)
+        _ = counts^  # (views: the column holds the words until `finish`)
+        _ = sums^
 
-    def count(r: Int) {imm ptr, imm mark, imm to, imm marked}:
-        var found = 0
-        for t in range(Int(ptr[unsafe_offset=r]), Int(ptr[unsafe_offset=r + 1])):  # PACK: a row's entries
-            if (mark[unsafe_offset=t] > Float32(0)) == marked:
-                found += 1
-        to[unsafe_offset=r + 1] = Int32(found)
 
-    host_items(count, rows, rows + home.entries)
-    for r in range(rows):  # PACK: the rows' starts, a running sum
-        offsets[r + 1] += offsets[r]
-    var kept = Int(offsets[rows])
-    var columns = List[Int32](length=max(kept, 1), fill=Int32(0))
-    var values = List[Float32](length=max(kept, 1), fill=Float32(0))
-    var c_to = _I32H(unsafe_from_address=Int(columns.unsafe_ptr()))
-    var v_to = _F32H(unsafe_from_address=Int(values.unsafe_ptr()))
-
-    def fill(r: Int) {imm ptr, imm idx, imm val, imm mark, imm to, imm c_to, imm v_to, imm marked}:
-        var at = Int(to[unsafe_offset=r])
-        for t in range(Int(ptr[unsafe_offset=r]), Int(ptr[unsafe_offset=r + 1])):  # PACK: a row's entries
-            if (mark[unsafe_offset=t] > Float32(0)) == marked:
-                c_to[unsafe_offset=at] = idx[unsafe_offset=t]
-                v_to[unsafe_offset=at] = val[unsafe_offset=t]
-                at += 1
-
-    host_items(fill, rows, rows + 2 * home.entries)
-    sparse_csr_fields(answers.fields, rows, home.cols, Int(offsets.unsafe_ptr()), Int(columns.unsafe_ptr()), Int(values.unsafe_ptr()), MEMBER_F32,
-                      name + ".")
-    _ = len(offsets)  # read through their addresses above
-    _ = len(columns)
-    _ = len(values)
+def rs_csr_part[E: CdeColumn, MARKED: Bool](mut col: E, mut answers: Answers, name: String, m: Interactions, marks: Words) raises:
+    """The sparse field `name`: the matrix' entries whose number in `marks` is (MARKED) or is not above 0. One word comes home, how many."""
+    var args = CdeArgs()
+    args.a = marks
+    args.d = m.value(0)
+    args.p = m.ints
+    var offsets_at = 0
+    args.q = rs_place_ints(col, answers, name + ".indptr", List[Int](length=1, fill=m.rows + 1), offsets_at)
+    col.cells[RowKept[MARKED]](m.rows + 1, 0, m.rows, args, m.rows + m.entries)
+    rs_scanned(col, args.q)
+    var kept = Int(_I32H(unsafe_from_address=col.home_ints(args.q.part(m.rows, 1)))[unsafe_offset=0])
+    var columns_at = 0
+    args.b = rs_place_ints(col, answers, name + ".indices", List[Int](length=1, fill=kept), columns_at)
+    var data_at = 0
+    args.h = rs_csr_data(col, answers, name, kept, data_at)
+    if kept > 0:
+        col.cells[RowPart[MARKED]](m.rows, 0, 0, args, m.rows + 2 * m.entries)
+    rs_land_ints(col, args.q, offsets_at, answers.there)
+    rs_land_ints(col, args.b, columns_at, answers.there)
+    col.land(args.h, data_at, answers.there)
+    rs_csr_shape(answers, name, m.rows, m.cols)
 
 
 # ---------------------------------------------------------------- pairs by one of their two sides

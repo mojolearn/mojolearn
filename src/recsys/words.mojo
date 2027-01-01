@@ -107,18 +107,43 @@ def ri_at[SIDE: Int](p: IPtr, entry: Int) -> Int:
 
 
 @always_inline
-def ri_holds[SIDE: Int](p: IPtr, line: Int, other: Int) -> Bool:
-    """Whether line `line` stores `other`: a bisection, its entries ascend."""
+def ri_place[SIDE: Int](p: IPtr, line: Int, other: Int) -> Int:
+    """The first entry of line `line` that is `other` or after it: a bisection, its entries ascend."""
     var low = ri_from[SIDE](p, line)
     var high = ri_from[SIDE](p, line + 1)
-    var end = high
     while low < high:
         var middle = (low + high) // 2
         if ri_at[SIDE](p, middle) < other:
             low = middle + 1
         else:
             high = middle
-    return low < end and ri_at[SIDE](p, low) == other
+    return low
+
+
+@always_inline
+def ri_holds[SIDE: Int](p: IPtr, line: Int, other: Int) -> Bool:
+    """Whether line `line` stores `other`."""
+    var at = ri_place[SIDE](p, line, other)
+    return at < ri_from[SIDE](p, line + 1) and ri_at[SIDE](p, at) == other
+
+
+@always_inline
+def ri_absent[SIDE: Int](p: IPtr, line: Int, least: Int, below: Int) -> Int:
+    """The first of least, least + 1, .. below - 1 that line `line` does not store, or -1: two bisections, whatever the line's length. (Of a
+    line that stores an entry twice it may answer -1 where there is one.)"""
+    var first = ri_place[SIDE](p, line, least)
+    var high = ri_from[SIDE](p, line + 1) - 1
+    if first > high or ri_at[SIDE](p, first) != least:
+        return least
+    var low = first
+    while low < high:  # the last entry of the run least, least + 1, ..
+        var middle = (low + high + 1) // 2
+        if ri_at[SIDE](p, middle) - least == middle - first:
+            low = middle
+        else:
+            high = middle - 1
+    var next = ri_at[SIDE](p, low) + 1
+    return next if next < below and not ri_holds[SIDE](p, line, next) else -1
 
 
 @always_inline

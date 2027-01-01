@@ -15,8 +15,10 @@ comptime DRAW_LIKED = 3              # the stored entry an item is set against a
 comptime DRAW_UNSEEN = 4             # a logistic row's items not seen
 comptime DRAW_SPLIT = 5              # a stored entry's number in a split
 comptime DRAW_USER = 6               # a user's number in a split
+comptime DRAW_UNSEEN_AGAIN = 7       # the tries after a logistic row's draw that the row has
 
-#: the tries of a drawn item that the user must not have: two blocks of four numbers
+#: the tries of a drawn item that the user must not have: two blocks of four numbers. After them the next item in order that the user does
+#: not have is taken, so that a draw fails only where there is none
 comptime DRAW_TRIES = 8
 
 

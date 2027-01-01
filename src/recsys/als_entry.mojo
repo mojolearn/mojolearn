@@ -176,14 +176,15 @@ struct _Step(Movable):
         self.m = Interactions(a, q, A_MATRIX, matrix, who, both, head)
         if self.m.cols != self.other.rows:
             raise rs_refused(who, matrix + " has " + String(self.m.cols) + " columns and " + factors + " " + String(self.other.rows) + " rows")
-        self.args = CdeArgs()
-        self.args.b = self.other.words
-        self.args.d = self.m.value(0)
-        self.args.e = col.put([self.ask.reg, self.ask.alpha])
-        self.args.p = self.m.ints
+        var args = CdeArgs()
+        args.b = self.other.words
+        args.d = self.m.value(0)
+        args.e = col.put([self.ask.reg, self.ask.alpha])
+        args.p = self.m.ints
         if not self.ask.explicit:
-            self.args.c = col.rent(self.k * self.k)
-            products.times(self.other.words, self.other.rows, self.other.words, self.other.rows, self.k, self.args.c, True)
+            args.c = col.rent(self.k * self.k)
+            products.times(self.other.words, self.other.rows, self.other.words, self.other.rows, self.k, args.c, True)
+        self.args = args
 
 
 def _named(q: F5IntPtr, mut who: String, mut matrix: String, mut factors: String):
@@ -206,10 +207,11 @@ def als_recalculate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     var k = step.k
     var answers = Answers(there)
     var at = answers.place("factors", [rows, k])
-    step.args.h = col.answer(at, rows * k, there)
+    var args = step.args
+    args.h = col.answer(at, rows * k, there)
     var room = rs_scratch(col, als_scratch(k, False), rows)
-    _half[E, 0](col, step.m, step.ask, False, step.args, room, k)
-    col.land(step.args.h, at, there)
+    _half[E, 0](col, step.m, step.ask, False, args, room, k)
+    col.land(args.h, at, there)
     col.finish()
     _solved(at, rows * k, there, who)
     answers.mint(result)
@@ -294,17 +296,18 @@ def als_explain[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     var parts_at = answers.place("contributions", [n])
     var parts = col.rent(cols)
     rs_filled(col, parts, -pk_inf())
-    step.args.f = col.answer(total_at, 1, there)
-    step.args.g = col.rent(step.k * step.k + step.k)
-    step.args.h = parts
-    col.cells[AlsWhy](1, 0, 0, step.args, (step.m.entries + step.k) * step.k * step.k)
+    var why = step.args
+    why.f = col.answer(total_at, 1, there)
+    why.g = col.rent(step.k * step.k + step.k)
+    why.h = parts
+    col.cells[AlsWhy](1, 0, 0, why, (step.m.entries + step.k) * step.k * step.k)
     var best = CdeArgs()
     best.a = parts
     best.h = col.answer(parts_at, n, there)
     best.p = rs_plain_head(col, 1, cols, 1)
     best.q = ids
     col.cells[Best](1, 0, n << 2, best, 4 * cols)
-    col.land(step.args.f, total_at, there)
+    col.land(why.f, total_at, there)
     col.land(best.h, parts_at, there)
     rs_land_ints(col, ids, ids_at, there)
     col.finish()

@@ -11,10 +11,11 @@ resolve, and the words do not depend on which thread runs first, on any device.
 BPR. A triple is a user u, an item i it has and a drawn item j it does not have; z = x_u.(y_i - y_j) and a step goes up ln s(z) - reg/2 |.|^2, s the
 logistic function. Users' launch: for each entry (u, i) one drawn j, and x_u moves. Items' launch: y_i moves, first as the liked item of each of
 its entries, with a drawn j; then as the drawn one, against entries (u, l) drawn among all, as many as a uniform draw of one j for every
-entry gives each item. j is drawn up to DRAW_TRIES times until the user does not have it, else the triple is left out.
+entry gives each item. j is drawn up to DRAW_TRIES times until the user does not have it; then it is the next item in order that the user
+does not have (`_unseen`), and only a user who has them all leaves the triple out.
 
-LOGISTIC. A line's gradient over its entries (the stored number is the entry's weight) and RI_A drawn others for each, then one step of
-Adagrad.
+LOGISTIC. A line's gradient over its entries (the stored number is the entry's weight) and RI_A drawn others that it does not have for each,
+then one step of Adagrad.
 
 RATINGS. score = mu + b_u + b_i + y_i.(x_u + s_u), s_u = |N(u)|^(-1/2) sum of z_j over the items u rated. A row of a table is its factors and then its
 bias. z_j takes ONE step a pass for all its users, of length lr / (1 + lr S_j), S_j the sum over its users of the sum of |y_i|^2 over their
@@ -29,23 +30,25 @@ from core.softplus32 import softplus32
 from optimize.linalg_body import opt_copy, opt_dot, opt_sum_sq
 from pkpd.bodies import FPtr, IPtr
 from recsys.draws import (
-    DRAW_LIKED, DRAW_NEGATIVE_OF_ITEM, DRAW_NEGATIVE_OF_USER, DRAW_TRIES, DRAW_UNSEEN, rs_below, rs_block,
+    DRAW_LIKED, DRAW_NEGATIVE_OF_ITEM, DRAW_NEGATIVE_OF_USER, DRAW_TRIES, DRAW_UNSEEN, DRAW_UNSEEN_AGAIN, rs_below, rs_block,
 )
-from recsys.words import RI_A, RI_COLS, RI_ENTRIES, RI_FIXED, RI_K, RI_ROWS, ri, ri_at, ri_from, ri_holds, ri_line_of
+from recsys.words import RI_A, RI_COLS, RI_ENTRIES, RI_FIXED, RI_K, RI_ROWS, ri, ri_absent, ri_at, ri_from, ri_holds, ri_line_of
 
 
 @always_inline
-def _unseen(p: IPtr, purpose: Int, number: Int, line: Int, turn: Int, user: Int) -> Int:
-    """An item `user` does not have (RI_A 0: any), or -1 after DRAW_TRIES draws."""
-    var n = ri(p, RI_COLS)
-    var verify = ri(p, RI_A) != 0
-    for block in range(DRAW_TRIES // 4):  # (the second only where the first four were all the user's)
+def _unseen[SIDE: Int](p: IPtr, purpose: Int, number: Int, line: Int, turn: Int, of: Int, verify: Bool) -> Int:
+    """One of the other side that line `of` of side SIDE does not store (`verify` False: any): the first of DRAW_TRIES draws that is none of
+    its, else the next in order after the last one drawn, round the end once; -1 where the line stores them all."""
+    var n = ri(p, RI_ROWS + 1 - SIDE)
+    var j = 0
+    for block in range(DRAW_TRIES // 4):  # (the second only where the first four were all the line's)
         var words = rs_block(p, purpose, 2 * number + block, line, turn)
         for t in range(4):
-            var j = rs_below(words[t], n)
-            if not verify or not ri_holds[0](p, user, j):
+            j = rs_below(words[t], n)
+            if not verify or not ri_holds[SIDE](p, of, j):
                 return j
-    return -1
+    var next = ri_absent[SIDE](p, of, j, n)
+    return next if next >= 0 else ri_absent[SIDE](p, of, 0, n)
 
 
 @always_inline
@@ -69,7 +72,7 @@ struct BprUsers(CdeCell):
         var x = h.unsafe_offset(item * wide)
         opt_copy(x, a.unsafe_offset(item * wide), wide)
         for t in range(ri_from[0](p, item), ri_from[0](p, item + 1)):
-            var drawn = _unseen(p, DRAW_NEGATIVE_OF_USER, t, item, k, item)
+            var drawn = _unseen[0](p, DRAW_NEGATIVE_OF_USER, t, item, k, item, ri(p, RI_A) != 0)
             if drawn < 0:
                 continue
             var yi = b.unsafe_offset(ri_at[0](p, t) * wide)
@@ -101,7 +104,7 @@ struct BprItems(CdeCell):
         opt_copy(y, a.unsafe_offset(item * wide), wide)
         for t in range(ri_from[1](p, item), ri_from[1](p, item + 1)):  # as the liked one
             var user = ri_at[1](p, t)
-            var drawn = _unseen(p, DRAW_NEGATIVE_OF_ITEM, t, item, k, user)
+            var drawn = _unseen[0](p, DRAW_NEGATIVE_OF_ITEM, t, item, k, user, ri(p, RI_A) != 0)
             if drawn < 0:
                 continue
             var x = b.unsafe_offset(user * wide)
@@ -148,7 +151,9 @@ struct LogisticRow[SIDE: Int](CdeCell):
                 words = rs_block(p, DRAW_UNSEEN + Self.SIDE * 16, t // 4, item, k)
             var j = rs_below(words[t % 4], others)
             if ri_holds[Self.SIDE](p, item, j):
-                continue
+                j = _unseen[Self.SIDE](p, DRAW_UNSEEN_AGAIN + Self.SIDE * 16, t, item, k, item, True)
+                if j < 0:
+                    break  # (the line stores every one)
             var y = b.unsafe_offset(j * wide)
             var push = identical_sigmoid(opt_dot(own, y, wide))
             for v in range(wide):

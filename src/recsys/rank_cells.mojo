@@ -346,7 +346,7 @@ struct UserMeasures(CdeCell):
     """Of user `item`'s first k & 0xFFFFFFFF recommended items, row `item` of q (k >> 32 a row), and the items its row of the test matrix p stores,
     its liked ones, at h: hits; min(K, liked); the average precision, the sum over the hits of (hits so far) / (place + 1), over min(K, liked); the
     discounted gain over the best one; the share of pairs of a liked and another item that the list has the right way round, the items it does
-    not show counted half; the recall, hits / liked; 1. A user without a liked item leaves zeros."""
+    not show counted half; the recall, hits / liked; 1. A user without a liked item leaves zeros; an item listed twice counts once."""
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -363,11 +363,16 @@ struct UserMeasures(CdeCell):
         var gain = Float32(0)
         var best = Float32(0)
         var pairs = Float32(0)
+        var list = q.unsafe_offset(item * (k >> 32))
         for place in range(most):
             var discount = _discount(place)
             if place < liked:
                 best = pk_a(best, discount)
-            var who = Int(q[unsafe_offset=item * (k >> 32) + place])
+            var who = Int(list[unsafe_offset=place])
+            for before in range(place):  # (an item listed twice counts at its first place alone)
+                if list[unsafe_offset=before] == Int32(who):
+                    who = -1
+                    break
             if who >= 0 and ri_holds[0](p, item, who):
                 hits += 1
                 precision = pk_a(precision, pk_q(Float32(hits), Float32(place + 1)))
@@ -410,8 +415,9 @@ struct SplitEntry(CdeCell):
 
 
 struct SplitUser(CdeCell):
-    """User `item`'s k entries that go to the test matrix, those of the smallest numbers (of two equal ones the first entry): h[entry] = 1. None of a
-    user with k entries or fewer, and none where the user's own number is below e[0], the share of users kept whole."""
+    """User `item`'s k entries that go to the test matrix, those of the smallest shares (of two equal ones the first entry): h[entry] = 1. None of a
+    user with k entries or fewer, and none where the user's own share is below e[0], the share of users kept whole. g: a heap of k a slot, each
+    entry's number drawn once."""
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -421,14 +427,85 @@ struct SplitUser(CdeCell):
             h[unsafe_offset=t] = Float32(0)
         if last - first <= k or rs_share(rs_block(p, DRAW_USER, 0, item, 0)[0]) < e[unsafe_offset=0]:
             return
-        for _ in range(k):
-            var least = UInt32(0xFFFFFFFF)
-            var found = -1
-            for t in range(first, last):
-                if h[unsafe_offset=t] != Float32(0):
-                    continue
-                var word = rs_block(p, DRAW_SPLIT, t, 0, 0)[0]
-                if found < 0 or word < least:
-                    least = word
-                    found = t
-            h[unsafe_offset=found] = Float32(1)
+        var s = g.unsafe_offset(slot * 2 * k)
+        var i = s.unsafe_offset(k).unsafe_bitcast[Int32]()
+        best_begun(s, i, k)
+        for t in range(first, last):
+            best_kept(s, i, k, -rs_share(rs_block(p, DRAW_SPLIT, t, 0, 0)[0]), t)
+        for v in range(k):
+            h[unsafe_offset=Int(i[unsafe_offset=v])] = Float32(1)
+
+
+# ---------------------------------------------------------------- a sparse answer
+
+
+@always_inline
+def _goes[MARKED: Bool](mark: Float32) -> Bool:
+    return (mark > Float32(0)) == MARKED
+
+
+struct RowKept[MARKED: Bool](CdeCell):
+    """q[item]: how many entries of row `item` go to a part of the matrix p, those whose number in a is (MARKED) or is not above 0; 0 after the last of
+    the k rows."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        var found = 0
+        if item < k:
+            for t in range(ri_from[0](p, item), ri_from[0](p, item + 1)):
+                if _goes[Self.MARKED](a[unsafe_offset=t]):
+                    found += 1
+        q[unsafe_offset=item] = Int32(found)
+
+
+struct RowPart[MARKED: Bool](CdeCell):
+    """Row `item`'s entries of such a part: their columns at b (whole numbers) and their numbers of d at h, from q[item], the part's offset, on."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        var across = b.unsafe_bitcast[Int32]()
+        var at = Int(q[unsafe_offset=item])
+        for t in range(ri_from[0](p, item), ri_from[0](p, item + 1)):
+            if _goes[Self.MARKED](a[unsafe_offset=t]):
+                across[unsafe_offset=at] = Int32(ri_at[0](p, t))
+                h[unsafe_offset=at] = d[unsafe_offset=t]
+                at += 1
+
+
+struct IntsFrom(CdeCell):
+    """q[item] = p[k + item]."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        q[unsafe_offset=item] = p[unsafe_offset=k + item]
+
+
+# ---------------------------------------------------------------- whole numbers that lay out a model
+
+
+struct Cleared(CdeCell):
+    """q[item] = 0."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        q[unsafe_offset=item] = Int32(0)
+
+
+struct Seen(CdeCell):
+    """q[p[item]] = 1. Two threads at one place write the same word."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        q[unsafe_offset=Int(p[unsafe_offset=item])] = Int32(1)
+
+
+struct LastSeen(CdeCell):
+    """q[0]: one more than the last of the k places of p that holds a 1."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        var found = 0
+        for v in range(k):
+            if p[unsafe_offset=v] != Int32(0):
+                found = v + 1
+        q[unsafe_offset=0] = Int32(found)

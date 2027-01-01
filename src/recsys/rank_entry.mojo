@@ -4,8 +4,8 @@
 neighbours over interactions and what they recommend, the weightings, the measures at K and the splits.
 
 THE SCORES of a range of users are one matrix product, and one launch more finds every user's best: nothing is done user by user. ON A
-DEVICE what the caller names by whole numbers is read there and one word comes home, whether one is out of range. A sparse matrix is answered
-as host arrays, so the weightings and the splits bring its entries home once.
+DEVICE what the caller names by whole numbers is read there and one word comes home, whether one is out of range. A sparse answer stays
+there too (recsys/run.mojo `rs_csr_places`, `rs_csr_part`): of a split one word comes home a part, how many entries it has.
 
 CARE: once a call; a range takes the room the first one rented. State: none."""
 from cde.column import CdeArgs, CdeColumn, Words
@@ -20,7 +20,7 @@ from recsys.rank_cells import (
     SplitEntry, SplitUser, Unscored, UserMeasures, WEIGHT_BM25, WEIGHT_COSINE, WEIGHT_NONE, WEIGHT_TFIDF,
 )
 from recsys.run import (
-    HomeCsr, Products, Table, rs_counted, rs_csr_field, rs_csr_part, rs_filled, rs_fold_room, rs_ids, rs_land_ints, rs_number, rs_place_ints,
+    Products, Table, rs_counted, rs_csr_data, rs_csr_part, rs_csr_places, rs_filled, rs_fold_room, rs_ids, rs_land_ints, rs_number, rs_place_ints,
     rs_plain_head, rs_ranges, rs_scratch, rs_seed, rs_table, rs_there, rs_whole, rs_within,
 )
 from recsys.words import (
@@ -46,14 +46,23 @@ struct _Lists(Movable):
         self.n = min(most, cols)
         self.queries = queries
         self.flags = 0
-        self.ids_at = 0
-        self.best = CdeArgs()
         var shape: List[Int] = [self.n]
         if not scalar:
             shape = [queries, self.n]
-        self.best.q = rs_place_ints(col, answers, String("ids"), shape, self.ids_at)
+        var best = CdeArgs()
+        var at = 0
+        best.q = rs_place_ints(col, answers, String("ids"), shape, at)
+        self.ids_at = at
         self.scores_at = answers.place("scores", shape)
-        self.best.h = col.answer(self.scores_at, queries * self.n, answers.there)
+        best.h = col.answer(self.scores_at, queries * self.n, answers.there)
+        self.best = best
+
+    def of(mut self, p: Words, rows: Words):
+        """The matrix' ints that `Best` reads, and which of its rows is each query's (`rows` empty: none is read)."""
+        var best = self.best
+        best.p = p
+        best.c = rows
+        self.best = best
 
     def masked[E: CdeColumn](mut self, mut col: E, mut held: HeldInts, a: F5IntPtr, q: F5IntPtr, cols: Int, who: String,
                              noun: String = "items") raises:
@@ -69,7 +78,9 @@ struct _Lists(Movable):
         rs_filled(col, args.h, Float32(1) if alone else Float32(0))
         args.e = col.put([Float32(0) if alone else Float32(1)])
         col.cells[Marked](args.p.count, 0, 0, args, args.p.count)
-        self.best.e = args.h
+        var best = self.best
+        best.e = args.h
+        self.best = best
         self.flags |= BEST_MASKED
 
     def found[E: CdeColumn](self, mut col: E, scores: Words, first: Int, count: Int, cols: Int) raises:
@@ -139,11 +150,10 @@ def recommend[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) r
         if liked[0].cols != y.rows:
             raise rs_refused(who, "user_items has " + String(liked[0].cols) + " columns for " + String(y.rows) + " items")
         var counted = rs_counted(col, rows.count)
-        lists.best.p = liked[0].ints
-        lists.best.c = _liked_rows(liked[0], rows.count, x.rows, rows, counted, who)
+        lists.of(liked[0].ints, _liked_rows(liked[0], rows.count, x.rows, rows, counted, who))
         lists.flags |= BEST_LIKED_OUT
     else:
-        lists.best.p = rs_plain_head(col, rows.count, y.rows, 1)
+        lists.of(rs_plain_head(col, rows.count, y.rows, 1), Words())
     _products(col, Products(a), lists, rows, x, y)
     lists.landed(col, there)
     col.finish()
@@ -164,7 +174,7 @@ def similar[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) rai
     var answers = Answers(there)
     var lists = _Lists(col, answers, rows.count, n, x.rows, a[unsafe_offset=A_ROWS] != 0 and len(rs_shape(q, A_ROWS)) == 0)
     lists.masked(col, held, a, q, x.rows, who, String("users") if users else String("items"))
-    lists.best.p = rs_plain_head(col, rows.count, x.rows, 1)
+    lists.of(rs_plain_head(col, rows.count, x.rows, 1), Words())
     var unit = CdeArgs()
     unit.a = x.words
     unit.h = col.rent(x.rows * x.wide)
@@ -181,9 +191,8 @@ def similar[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) rai
 # ---------------------------------------------------------------- weightings and neighbours
 
 
-def _weigh[E: CdeColumn, OF: Int, KIND: Int, LENGTH: Bool](mut col: E, m: Interactions, floats: Words, first: Words, second: Words) raises -> Words:
-    """The weighted numbers of side 0 at `first` and, where it holds places, of side 1 at `second`, the lines of side OF being weighted. Answers what
-    the lines are weighted by, in which a number that is none shows a negative one that was given."""
+def _weigh[E: CdeColumn, OF: Int, KIND: Int, LENGTH: Bool](mut col: E, m: Interactions, floats: Words, first: Words, second: Words) raises:
+    """The weighted numbers of side 0 at `first` and, where it holds places, of side 1 at `second`, the lines of side OF being weighted."""
     var lines = m.cols if OF == 1 else m.rows
     var size = CdeArgs()
     size.d = m.value(OF)
@@ -208,7 +217,6 @@ def _weigh[E: CdeColumn, OF: Int, KIND: Int, LENGTH: Bool](mut col: E, m: Intera
         args.d = m.value(1)
         args.h = second
         col.cells[LineWeights[OF, 1, KIND, LENGTH]](m.cols, 0, 0, args, 40 * m.entries + m.cols)
-    return size.h
 
 
 def _weight_floats[E: CdeColumn](mut col: E, f: F5FloatPtr, who: String) raises -> Words:
@@ -226,14 +234,16 @@ def weighted[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, 
     var floats = _weight_floats(col, f, who)
     var m = Interactions(a, q, A_MATRIX, String("X"), who, True, RunHead(UInt64(0), 1))
     _not_negative(col, m, who, String("X"))
-    var made = col.rent(m.entries)
+    var there = rs_there(a, q, A_MATRIX)
+    var answers = Answers(there)
+    var at = 0
+    var made = rs_csr_data(col, answers, String("weighted"), m.entries, at)
     if by_length:
-        _ = _weigh[E, 0, WEIGHT_BM25, False](col, m, floats, made, Words())
+        _weigh[E, 0, WEIGHT_BM25, False](col, m, floats, made, Words())
     else:
-        _ = _weigh[E, 0, WEIGHT_TFIDF, False](col, m, floats, made, Words())
-    var answers = Answers(False)
-    var home = HomeCsr(col, m, List[Words](length=1, fill=made))
-    rs_csr_field(answers, String("weighted"), home, 0)
+        _weigh[E, 0, WEIGHT_TFIDF, False](col, m, floats, made, Words())
+    col.land(made, at, there)
+    rs_csr_places(col, answers, String("weighted"), m)
     col.finish()
     m.keep()
     answers.mint(result)
@@ -298,11 +308,11 @@ def neighbours_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
 
 def _weigh_kind[E: CdeColumn, OF: Int](mut col: E, m: Interactions, kind: Int, floats: Words, first: Words, second: Words) raises:
     if kind == WEIGHT_COSINE:
-        _ = _weigh[E, OF, WEIGHT_COSINE, True](col, m, floats, first, second)
+        _weigh[E, OF, WEIGHT_COSINE, True](col, m, floats, first, second)
     elif kind == WEIGHT_TFIDF:
-        _ = _weigh[E, OF, WEIGHT_TFIDF, True](col, m, floats, first, second)
+        _weigh[E, OF, WEIGHT_TFIDF, True](col, m, floats, first, second)
     else:
-        _ = _weigh[E, OF, WEIGHT_BM25, False](col, m, floats, first, second)
+        _weigh[E, OF, WEIGHT_BM25, False](col, m, floats, first, second)
 
 
 def neighbours_recommend[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
@@ -333,8 +343,7 @@ def neighbours_recommend[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, res
     var answers = Answers(there)
     var lists = _Lists(col, answers, rows.count, n, m.cols, given and len(rs_shape(q, A_ROWS)) == 0)
     lists.masked(col, held, a, q, m.cols, who)
-    lists.best.p = m.ints
-    lists.best.c = rows
+    lists.of(m.ints, rows)
     if q[unsafe_offset=Q_LEAVE_LIKED] != 0:
         lists.flags |= BEST_LIKED_OUT
     var args = CdeArgs()
@@ -387,13 +396,14 @@ def measures[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) ra
     var args = CdeArgs()
     args.p = m.ints
     args.q = held.take(a[unsafe_offset=A_SECOND], m.rows * shape[1], on_device(q[unsafe_offset=I_DTYPE + A_SECOND]))
+    rs_within[E, -1](col, args.q, m.cols, String("ids"), who)
     args.h = col.rent(m.rows * MEASURES)
     var first = min(most, shape[1])
     col.cells[UserMeasures](m.rows, 0, (shape[1] << 32) | first, args, 40 * m.rows * first)
     var sums = col.rent(MEASURES)
     var fold = rs_fold_room(col, m.rows, MEASURES)
     fold_rows(col, args.h, m.rows, MEASURES, sums, fold)
-    var there = rs_there(a, q, A_MATRIX)
+    var there = rs_there(a, q, A_MATRIX) or rs_there(a, q, A_SECOND)
     var answers = Answers(there)
     var from_ = 0 if which == MEASURE_ALL else which
     for k in range(from_, MEASURE_ALL if which == MEASURE_ALL else which + 1):  # small-loop(the measures asked for)
@@ -424,16 +434,16 @@ def split[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, res
     args.e = col.put([share])
     args.p = m.ints
     args.h = col.rent(m.entries)
-    if by_user:
-        col.cells[SplitUser](m.rows, 0, k, args, 30 * m.entries * k + m.rows)
+    if by_user and k < m.entries:
+        var room = rs_scratch(col, 2 * k, m.rows)
+        rs_ranges[E, SplitUser](col, args, room, m.rows, k, 40 * m.entries + m.rows)
+    elif by_user:  # (no user has more than K entries)
+        rs_filled(col, args.h, Float32(0))
     else:
         col.cells[SplitEntry](m.entries, 0, 0, args, 30 * m.entries)
-    var answers = Answers(False)
-    var runs = List[Words](length=1, fill=m.value(0))
-    runs.append(args.h)
-    var home = HomeCsr(col, m, runs)
-    rs_csr_part(answers, String("train"), home, False)
-    rs_csr_part(answers, String("test"), home, True)
+    var answers = Answers(rs_there(a, q, A_MATRIX))
+    rs_csr_part[E, False](col, answers, String("train"), m, args.h)
+    rs_csr_part[E, True](col, answers, String("test"), m, args.h)
     col.finish()
     m.keep()
     answers.mint(result)

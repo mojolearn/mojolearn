@@ -6,26 +6,33 @@ words (recsys/words.mojo THE MATRIX' INTS) and one of float32 values, side 0's a
 GIVEN AS a CSR, CSC or COO matrix (core/sparse_admit.mojo: the structure checked once; a COO's repeated entries summed, those of a CSR or a
 CSC kept as entries of their own) or a dense array, whose numbers that are not 0 are the entries. In both sides the entries of a line ascend.
 
-ON A DEVICE the transpose and a dense array's entries are made there (operators/held.mojo `csr_turned`, `dense_csr`). A matrix' index arrays
-are host arrays (a session downloads one that is not) and go up once; its values are read where they lie, but those of a COO matrix, which
-are summed on the host (core/lent_sparse.mojo: one counted download). Of a dense array one word comes home, how many entries it has.
+ON A DEVICE every array of a matrix is read where it lies, or goes up once; the structure is checked there (formats/sparse_lent.mojo), a COO
+matrix is put in order and summed there (recsys/coo_order.mojo), and the transpose and a dense array's entries are made there
+(operators/held.mojo `csr_turned`, `dense_csr`). What comes home is the checks' few words and how many entries there are.
 
 CARE: once a call, before the first launch of a fit. No state. Unsafe memory operations: addresses of this value's own words."""
 from std.memory import unsafe_memcpy
 from cde.column import Words
 from cde.request import all_finite
+from core.csr_structure_check import CSR_STRUCTURE_COLUMN, CSR_STRUCTURE_LAST, CSR_STRUCTURE_OFFSETS
 from core.device_lent import device_view, lent_words
 from core.device_write import on_device
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_shape_text
+from core.launch_words import launch_tid
 from core.lent_sparse import HomeSparse
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.sparse_admit import (
-    SPARSE_COO, SPARSE_CSC, SPARSE_CSR, SPARSE_LAYOUT_BIT, SparseCsr32, sparse_admit_csr32, sparse_desc_read, sparse_rows_canonical,
+    SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, _bound_text, _coo_bounds_text, _index_words, _structure_text, _values_f32,
+    sparse_admit_csr32, sparse_desc_read, sparse_rows_canonical,
 )
 from core.sparse_coo_csr_impl import sparse_csc_to_csr, sparse_dense_fill, sparse_dense_row_counts
+from formats.sparse_lent import LP_INDICES, LP_INDPTR, LentParts, lent_lines_fault, lent_outside
 from max.gpu.host import DeviceBuffer, DeviceContext
 from operators.held import csr_turned, dense_csr
+from pkpd.bodies import FPtr, IPtr
+from recsys.coo_order import coo_on_host, coo_ordered
 from recsys.draws import rs_seed_parts
 from recsys.words import (
     I_DTYPE, I_EXTENTS, RI_A, RI_B, RI_COLS, RI_ENTRIES, RI_FIXED, RI_HEAD, RI_IDX, RI_K, RI_PTR, RI_ROWS, RI_SEED,
@@ -44,6 +51,23 @@ def rs_shape(q: F5IntPtr, k: Int) raises -> List[Int]:
 
 def rs_refused(who: String, text: String) -> Error:
     return Error("ValueError: mojolearn.recsys." + who + ": " + text)
+
+
+def whole_numbers_kernel(src: IPtr, dst: FPtr, count: Int64):
+    """An int32 matrix' numbers as float32, one a thread (the host casts such an array before the entry sees it)."""
+    var t = launch_tid()
+    if t < Int(count):
+        dst[unsafe_offset=t] = Float32(src[unsafe_offset=t])
+
+
+def _numbers_there(ctx: DeviceContext, address: Int, count: Int, there: Bool, dtype: Int) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 numbers on the device: the lent ones themselves, the float32 of lent int32 ones, or the one upload."""
+    if there and dtype == MEMBER_I32 and count > 0:
+        var made = ctx.enqueue_create_buffer[DType.float32](count)
+        ctx.enqueue_function[whole_numbers_kernel](IPtr(unsafe_from_address=address), FPtr(unsafe_from_address=Int(made.unsafe_ptr())), Int64(count),
+                                                   grid_dim=(count + 255) // 256, block_dim=256)
+        return made^
+    return lent_words[DType.float32](ctx, address, count, there)
 
 
 struct RunHead(ImplicitlyCopyable, Movable):
@@ -209,12 +233,19 @@ struct Interactions(Movable):
         var val = 0
         var ascend = True
         if (dtype & SPARSE_LAYOUT_BIT) != 0:
-            held = sparse_admit_csr32(sparse_desc_read(address, self.rows, self.cols, full), full, True, False, False)
-            self.entries = held.nnz
-            ascend = sparse_rows_canonical(held)
-            ptr = held.block[0]
-            idx = held.block[1]
-            val = held.block[2]
+            var d = sparse_desc_read(address, self.rows, self.cols, full)
+            if d.layout == SPARSE_COO:
+                self.entries = coo_on_host(d, full, offsets, columns, numbers)
+                ptr = Int(offsets.unsafe_ptr())
+                idx = Int(columns.unsafe_ptr())
+                val = Int(numbers.unsafe_ptr())
+            else:
+                held = sparse_admit_csr32(d, full, True, False, False)
+                self.entries = held.nnz
+                ascend = sparse_rows_canonical(held)
+                ptr = held.block[0]
+                idx = held.block[1]
+                val = held.block[2]
         else:
             offsets = List[Int32](length=self.rows + 1, fill=Int32(0))
             ptr = Int(offsets.unsafe_ptr())
@@ -280,41 +311,76 @@ struct Interactions(Movable):
 
     def _on_device(mut self, address: Int, dtype: Int, full: String, name: String, who: String, head: RunHead) raises:
         var ctx = sequence_ctx()
-        var held = SparseCsr32()
-        var home = HomeSparse()
         var offsets = ctx.enqueue_create_buffer[DType.int32](1)  # (each of the three is made below)
         var columns = ctx.enqueue_create_buffer[DType.int32](1)
         var numbers = ctx.enqueue_create_buffer[DType.float32](1)
         var ascend = True
         var turned = False  # the three are the matrix by its columns
         if (dtype & SPARSE_LAYOUT_BIT) == 0:
-            var dense = lent_words[DType.float32](ctx, address, self.rows * self.cols, on_device(dtype))
+            var dense = _numbers_there(ctx, address, self.rows * self.cols, on_device(dtype), dtype & 255)
             self.entries = dense_csr(ctx, Int(dense.unsafe_ptr()), self.rows, self.cols, False, offsets, columns, numbers)
             ctx.synchronize()
             _ = dense^  # read by the launches the wait ended
+            self._gathered(ctx, offsets, columns, numbers, turned, ascend, name, who, head)
+            return
+        var w = _I64H(unsafe_from_address=address)
+        var d = sparse_desc_read(address, self.rows, self.cols, full)
+        var v_there = on_device(Int(w[unsafe_offset=5]))
+        var i_there = on_device(Int(w[unsafe_offset=7]))
+        var p_there = on_device(Int(w[unsafe_offset=9]))
+        var home = HomeSparse()
+        if ((i_there and d.index_dtype != MEMBER_I32) or (p_there and d.pointer_dtype != MEMBER_I32)
+                or (v_there and d.data_dtype != MEMBER_F32 and d.data_dtype != MEMBER_I32) or ((i_there or p_there) and d.shift() != 0)):
+            # (places wider than the launches read, or counted from 1: home once, counted)
+            d = sparse_desc_read(home.address_of(address), self.rows, self.cols, full)
+            v_there = False
+            i_there = False
+            p_there = False
+        if d.nnz > _MOST or max(self.rows, self.cols) > _MOST - 1:
+            raise Error(_bound_text(full))
+        self.entries = d.nnz
+        var p_held = List[Int32]()
+        var i_held = List[Int32]()
+        var v_held = List[Float32]()
+        # each of the three arrays there: itself, or its one upload
+        var starts = lent_words[DType.int32](
+            ctx, d.pointers if p_there else _index_words(d.pointers, d.pointer_dtype, d.pointer_count(), d.shift(), p_held, full), d.pointer_count(), p_there)
+        var across = lent_words[DType.int32](
+            ctx, d.indices if i_there else _index_words(d.indices, d.index_dtype, d.nnz, d.shift(), i_held, full), d.nnz, i_there)
+        var values = _numbers_there(ctx, d.data if v_there else _values_f32(d, v_held), d.nnz, v_there, d.data_dtype if v_there else MEMBER_F32)
+        if d.layout == SPARSE_COO:
+            if d.nnz > 0:
+                var outside = 0
+                if (lent_outside(Int(starts.unsafe_ptr()), d.nnz, self.rows, outside)
+                        or lent_outside(Int(across.unsafe_ptr()), d.nnz, self.cols, outside)):
+                    raise Error(_coo_bounds_text(full, self.rows, self.cols))
+                self.entries = coo_ordered(ctx, self.rows, d.nnz, Int(starts.unsafe_ptr()), Int(across.unsafe_ptr()), Int(values.unsafe_ptr()),
+                                           offsets, columns, numbers)
         else:
-            var w = _I64H(unsafe_from_address=address)
-            # a COO's values are summed on the host, and the index arrays are read there: what of them is lent comes home once
-            var homes = Int(w[unsafe_offset=0]) == SPARSE_COO or on_device(Int(w[unsafe_offset=7] | w[unsafe_offset=9]))
-            var there = on_device(Int(w[unsafe_offset=5])) and not homes
-            var d = sparse_desc_read(home.address_of(address) if homes else address, self.rows, self.cols, full)
-            if d.layout == SPARSE_CSC:  # (its arrays are the CSR arrays of the transpose)
-                d.layout = SPARSE_CSR
-                d.rows = self.cols
-                d.cols = self.rows
-                turned = True
-            held = sparse_admit_csr32(d, full, not there, False, False)
-            self.entries = held.nnz
-            if self.entries > 0:
-                numbers = lent_words[DType.float32](ctx, d.data if there else held.block[2], self.entries, there)
-            ascend = sparse_rows_canonical(held)
-            offsets = lent_words[DType.int32](ctx, held.block[0], held.rows + 1, False)
-            if self.entries > 0:
-                columns = lent_words[DType.int32](ctx, held.block[1], self.entries, False)
-            ctx.synchronize()
-            _ = len(held.block)  # the host structure may go
-            _ = len(home.words)
+            turned = d.layout == SPARSE_CSC  # (its arrays are the CSR arrays of the transpose)
+            var lines = self.cols if turned else self.rows
+            var wide = self.rows if turned else self.cols
+            var parts = LentParts()
+            parts.put(LP_INDPTR, Int(starts.unsafe_ptr()), lines + 1)
+            parts.put(LP_INDICES, Int(across.unsafe_ptr()), d.nnz)
+            var at = 0
+            var fault = lent_lines_fault(parts, p_held, i_held, lines, wide, at)
+            if fault != 0:
+                var code = CSR_STRUCTURE_LAST if fault == 1 else (CSR_STRUCTURE_OFFSETS if fault == 2 else CSR_STRUCTURE_COLUMN)
+                raise Error(_structure_text(code, d.layout, lines, wide, d.nnz, full))
+            ascend = parts.ascends
+            swap(offsets, starts)
+            swap(columns, across)
+            swap(numbers, values)
+        ctx.synchronize()
+        _ = len(p_held)  # read by the uploads the wait ended, as the caller's own arrays and those brought home are
+        _ = len(i_held)
+        _ = len(v_held)
+        _ = len(home.words)
         self._gathered(ctx, offsets, columns, numbers, turned, ascend, name, who, head)
+        _ = starts^  # a COO's arrays, read by the launches the waits above ended
+        _ = across^
+        _ = values^
 
     def _gathered(mut self, ctx: DeviceContext, offsets: DeviceBuffer[DType.int32], columns: DeviceBuffer[DType.int32],
                   numbers: DeviceBuffer[DType.float32], turned: Bool, ascend: Bool, name: String, who: String, head: RunHead) raises:

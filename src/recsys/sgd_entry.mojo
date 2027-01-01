@@ -282,7 +282,7 @@ struct _Pairs(Movable):
         if x.wide != y.wide:
             raise rs_refused(who, "user_factors has rows of " + String(x.wide) + " numbers and item_factors of " + String(y.wide))
         self.held = HeldInts()
-        self.args = CdeArgs()
+        var args = CdeArgs()
         self.users = x.rows
         self.items = y.rows
         self.k = x.wide
@@ -293,25 +293,26 @@ struct _Pairs(Movable):
         var lies: List[Int] = [A_USERS, A_ITEMS, A_USER_BIAS, A_ITEM_BIAS, A_IMPLICIT, A_THIRD]
         for k in range(len(lies)):  # small-loop(the arrays)
             self.there = self.there or rs_there(a, q, lies[k])
-        self.args.p = rs_ids(col, self.held, a, q, A_ROWS, self.users, String("user_ids"), who)
-        self.args.q = rs_ids(col, self.held, a, q, A_COLUMNS, self.items, String("item_ids"), who)
-        if self.args.q.count != self.pairs:
-            raise rs_refused(who, "user_ids names " + String(self.pairs) + " users and item_ids " + String(self.args.q.count)
+        args.p = rs_ids(col, self.held, a, q, A_ROWS, self.users, String("user_ids"), who)
+        args.q = rs_ids(col, self.held, a, q, A_COLUMNS, self.items, String("item_ids"), who)
+        if args.q.count != self.pairs:
+            raise rs_refused(who, "user_ids names " + String(self.pairs) + " users and item_ids " + String(args.q.count)
                              + " items: a pair has one of each")
-        self.args.a = _joined(col, a, q, x, A_USER_BIAS, String("user_biases"), who)
-        self.args.b = _joined(col, a, q, y, A_ITEM_BIAS, String("item_biases"), who)
+        args.a = _joined(col, a, q, x, A_USER_BIAS, String("user_biases"), who)
+        args.b = _joined(col, a, q, y, A_ITEM_BIAS, String("item_biases"), who)
         if self.shift:
             var s = rs_table(col, a, q, A_IMPLICIT, String("user_implicit"), who)
             if s.rows != x.rows or s.wide != x.wide:
                 raise rs_refused(who, "user_implicit has the shape of user_factors, " + f5_shape_text(rs_shape(q, A_USERS)) + ", got "
                                  + f5_shape_text(rs_shape(q, A_IMPLICIT)))
-            self.args.c = s.words
+            args.c = s.words
         if rs_given(a, q, A_THIRD):
             if f5_count(rs_shape(q, A_THIRD)) != 1:
                 raise rs_refused(who, "global_mean is one number, got shape " + f5_shape_text(rs_shape(q, A_THIRD)))
-            self.args.f = col.lend(a[unsafe_offset=A_THIRD], 1, rs_there(a, q, A_THIRD))
+            args.f = col.lend(a[unsafe_offset=A_THIRD], 1, rs_there(a, q, A_THIRD))
         else:
-            self.args.f = col.put([Float32(0)])
+            args.f = col.put([Float32(0)])
+        self.args = args
 
 
 def _joined[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, x: Table, k: Int, name: String, who: String) raises -> Words:
@@ -337,12 +338,13 @@ def rated_predict[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: In
     var given = _Pairs(col, a, q, who)
     var answers = Answers(given.there)
     var at = answers.place("ratings", given.shape)
-    given.args.h = col.answer(at, given.pairs, given.there)
+    var args = given.args
+    args.h = col.answer(at, given.pairs, given.there)
     if given.shift:
-        col.cells[PairScore[True]](given.pairs, 0, given.k, given.args, 3 * given.pairs * given.k)
+        col.cells[PairScore[True]](given.pairs, 0, given.k, args, 3 * given.pairs * given.k)
     else:
-        col.cells[PairScore[False]](given.pairs, 0, given.k, given.args, 2 * given.pairs * given.k)
-    col.land(given.args.h, at, given.there)
+        col.cells[PairScore[False]](given.pairs, 0, given.k, args, 2 * given.pairs * given.k)
+    col.land(args.h, at, given.there)
     col.finish()
     given.held.keep()
     answers.mint(result)

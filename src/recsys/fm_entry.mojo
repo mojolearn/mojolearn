@@ -5,21 +5,21 @@ model's scores, probabilities and classes, and the transpose of the scores.
 
 THE FIT: w0 and w begin at 0 and V at normal numbers of random_state's stream. The rows are taken in the order given, batch_size a step, and a
 step is one of Adam (0.9, 0.999, 1e-8) on the batch's mean loss. CARE: the matrix both ways, the floats of every step, the T of a batch and
-Adam's moments are made once; a step is its launches, with nothing uploaded, rented or read. The features' fields are read on the host, where
-their number lays out V. State: none."""
+Adam's moments are made once; a step is its launches, with nothing uploaded, rented or read. The features' fields are read where they lie; how
+many there are, which lays out V, is the one word of them that comes home. State: none."""
 from std.math import ceildiv
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers
 from cde.run import copy_words, fold_rows
-from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_shape_text, f5_words32
+from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_shape_text
 from recsys.fm_cells import (
     FE_BETA1, FE_BETA2, FE_C1, FE_C2, FE_EPS, FE_REG_V, FE_REG_W, FE_STEPS, FM_LOGISTIC, FM_RAW, FM_SQUARED, FmGradient, FmLink, FmRowBack, FmScore,
     FmStep, fm_sums_words,
 )
-from recsys.matrix import Interactions, RunHead, rs_refused, rs_shape
+from recsys.matrix import HeldInts, Interactions, RunHead, rs_refused, rs_shape
 from recsys.rank_cells import Over
 from recsys.run import (
-    rs_drawn, rs_filled, rs_fold_room, rs_given, rs_land_ints, rs_number, rs_place_ints, rs_ranges, rs_scratch, rs_seed, rs_table, rs_there, rs_whole,
+    rs_drawn, rs_filled, rs_fold_room, rs_given, rs_ids, rs_kinds, rs_land_ints, rs_number, rs_place_ints, rs_ranges, rs_scratch, rs_seed, rs_table, rs_there, rs_whole,
 )
 from recsys.words import (
     A_GRAD, A_IMPLICIT, A_ITEMS, A_MATRIX, A_SECOND, A_THIRD, A_USERS, F_RATE, F_REG_V, F_REG_W, F_STD, I_DTYPE, Q_ANSWER, Q_BATCH, Q_BATCH_GIVEN,
@@ -37,23 +37,17 @@ comptime ANSWER_PROBABILITY = 1
 comptime ANSWER_CLASS = 2
 
 
-def _fields(a: F5IntPtr, q: F5IntPtr, cols: Int, who: String, mut count: Int) raises -> List[Int]:
-    """The features' fields, none for a plain machine; `count` how many there are."""
-    var found = List[Int]()
+def _fields[E: CdeColumn](mut col: E, mut held: HeldInts, a: F5IntPtr, q: F5IntPtr, cols: Int, who: String, mut count: Int) raises -> Words:
+    """The features' fields where they lie, none for a plain machine; `count` how many there are, the one word that comes home."""
     count = 1
     if not rs_given(a, q, A_IMPLICIT):
-        return found^
+        return Words()
     var shape = rs_shape(q, A_IMPLICIT)
     if len(shape) != 1 or shape[0] != cols:
         raise rs_refused(who, "fields has shape " + f5_shape_text(shape) + ": one whole number for each of the " + String(cols) + " features")
-    var src = f5_words32(a[unsafe_offset=A_IMPLICIT])
-    for j in range(cols):  # admission: the features' fields
-        var field = Int(src[unsafe_offset=j])
-        if field < 0 or field >= _MOST_FIELDS:
-            raise rs_refused(who, "fields holds " + String(field) + ": a field is from 0 to " + String(_MOST_FIELDS - 1))
-        count = max(count, field + 1)
-        found.append(field)
-    return found^
+    var found = rs_ids(col, held, a, q, A_IMPLICIT, _MOST_FIELDS, String("fields"), who)
+    count = rs_kinds(col, found, _MOST_FIELDS)
+    return found
 
 
 def _v_shape(cols: Int, fields: Int, rank: Int, fielded: Bool) -> List[Int]:
@@ -87,8 +81,9 @@ def fm_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
     var rows = shape[0] if len(shape) == 2 else 1
     var cols = shape[1] if len(shape) == 2 else 1
     var fields = 1
-    var of_field = _fields(a, q, cols, who, fields)
-    var fielded = len(of_field) > 0
+    var held = HeldInts()
+    var of_field = _fields(col, held, a, q, cols, who, fields)
+    var fielded = of_field.count > 0
     var batch = max(rows, 1)
     if q[unsafe_offset=Q_BATCH_GIVEN] != 0:
         batch = min(batch, rs_whole(q[unsafe_offset=Q_BATCH], 1, String("batch_size"), who))
@@ -126,8 +121,7 @@ def fm_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
     score.g = col.rent(batch * fm_sums_words(rank, fields))
     score.h = col.rent(batch)
     score.p = m.ints
-    if fielded:
-        score.q = col.put_ints(of_field)
+    score.q = of_field
     var step = CdeArgs()
     step.a = weights
     step.b = score.g
@@ -171,6 +165,7 @@ def fm_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
         col.land(losses, losses_at, there)
     col.finish()
     m.keep()
+    held.keep()
     answers.mint(result)
 
 
@@ -215,6 +210,7 @@ struct _Model(Movable):
     """A machine and the rows it is asked about, as recsys/fm_cells.mojo `FmScore` reads them."""
 
     var m: Interactions
+    var held: HeldInts
     var args: CdeArgs
     var rows: Int
     var cols: Int
@@ -229,9 +225,11 @@ struct _Model(Movable):
         var shape = rs_shape(q, A_MATRIX)
         self.rows = shape[0] if len(shape) == 2 else 1
         self.cols = shape[1] if len(shape) == 2 else 1
-        self.fields = 1
-        var of_field = _fields(a, q, self.cols, who, self.fields)
-        self.fielded = len(of_field) > 0
+        var fields = 1
+        self.held = HeldInts()
+        var of_field = _fields(col, self.held, a, q, self.cols, who, fields)
+        self.fields = fields
+        self.fielded = of_field.count > 0
         if not rs_given(a, q, A_USERS) or not rs_given(a, q, A_ITEMS):
             raise rs_refused(who, "w_ and V_ hold nothing: call fit first")
         var axes = len(self.v_shape)
@@ -252,12 +250,12 @@ struct _Model(Movable):
             raise rs_refused(who, "w_ has " + String(w.rows) + " numbers for " + String(self.cols) + " features")
         var pairs = self.cols * self.fields * self.rank
         var weights = col.rent(1 + self.cols + pairs)
-        self.args = CdeArgs()
-        self.args.a = weights
-        self.args.d = self.m.value(0)
-        self.args.p = self.m.ints
-        if self.fielded:
-            self.args.q = col.put_ints(of_field)
+        var args = CdeArgs()
+        args.a = weights
+        args.d = self.m.value(0)
+        args.p = self.m.ints
+        args.q = of_field
+        self.args = args
         if rs_given(a, q, A_THIRD):
             if f5_count(rs_shape(q, A_THIRD)) != 1:
                 raise rs_refused(who, "w0_ is one number, got shape " + f5_shape_text(rs_shape(q, A_THIRD)))
@@ -312,6 +310,7 @@ def fm_predict[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) 
         col.land(made, at, x.there)
     col.finish()
     x.m.keep()
+    x.held.keep()
     answers.mint(result)
 
 
@@ -365,6 +364,7 @@ def fm_predict_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: 
         col.land(back.h, x_at, there)
     col.finish()
     x.m.keep()
+    x.held.keep()
     answers.mint(result)
 
 
