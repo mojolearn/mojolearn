@@ -1,11 +1,9 @@
 diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 --- a/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
-@@ -353,6 +353,6 @@
+@@ -352,3 +352,5 @@
+     var k = shoot_start_of(h, a, i)
      _ = shoot_trajectory(h, k)
--    return sh(h, SH_Q) * (shoot_first(h, k + 1) - shoot_first(h, k)) + (n if k < sh(h, SH_S) - 1 else 0) + (1 if k > 0 else 0)
-+    return sh(h, SH_Q) * (shoot_first(h, k + 1) - shoot_first(h, k)) + (n if k < sh(h, SH_S) - 1 else 0)  # SABOTAGE (s2a-block-gap-lost)
-
-
- @always_inline
- def shoot_column_place(h: PI, a: Int, t: Int, mut slot: Int) -> Int:
++    if k > 0:  # SABOTAGE (s2a-block-gap-lost)
++        return sh(h, SH_Q) * (shoot_first(h, k + 1) - shoot_first(h, k)) + (n if k < sh(h, SH_S) - 1 else 0)
+     return sh(h, SH_Q) * (shoot_first(h, k + 1) - shoot_first(h, k)) + (n if k < sh(h, SH_S) - 1 else 0) + (1 if k > 0 else 0)
