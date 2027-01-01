@@ -394,14 +394,25 @@ def _update_adafactor[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs, r: Int,
     var first = req.range_word(r, LS_R_FIRST)
     var t = req.range_word(r, LS_R_STEP)
     var negate = req.range_word(r, LS_R_NEGATE) != 0
+    # (lane w1351: the range's six scalars and the place of the tensors' words are read ONCE a range. Each tensor read
+    # the six scalars again and, for each of its three words, the request's three counts that place them (`tensor`):
+    # fifteen loads a tensor a step for words no tensor changes. The request is the caller's host words; the update
+    # writes the block's parameters, state and scratch, never the request.)
+    var lr = req.range_float64(r, 0)
+    var beta2_decay = req.range_float64(r, 1)
+    var epsilon1 = req.range_float64(r, 2)
+    var epsilon2 = req.range_float64(r, 3)
+    var clip_threshold = req.range_float64(r, 4)
+    var decay = req.range_float64(r, 5)
+    var tensors_at = (LS_HEAD + req.models() * LS_MODEL_WORDS + req.runs() * LS_RUN_WORDS
+                      + req.ranges() * LS_RANGE_WORDS)
     for j in range(first, first + req.range_word(r, LS_R_COUNT)):  # driver-loop: over the group's parameter tensors
-        var off = req.tensor(j, 0)
-        var rows = req.tensor(j, 1)
-        var cols = req.tensor(j, 2)
+        var off = req.word(tensors_at + j * LS_TENSOR_WORDS)
+        var rows = req.word(tensors_at + j * LS_TENSOR_WORDS + 1)
+        var cols = req.word(tensors_at + j * LS_TENSOR_WORDS + 2)
         adafactor_update(ex, _fp(b.P + 4 * off), _fp(b.G + 4 * off), _fp(b.S1 + 4 * row_at),
                          _fp(b.S2 + 4 * col_at) if cols > 0 else _fp(b.S1 + 4 * row_at), rows, cols, t,
-                         req.range_float64(r, 0), req.range_float64(r, 1), req.range_float64(r, 2),
-                         req.range_float64(r, 3), req.range_float64(r, 4), req.range_float64(r, 5), _fp(b.af_U),
+                         lr, beta2_decay, epsilon1, epsilon2, clip_threshold, decay, _fp(b.af_U),
                          _fp(b.af_scales), _fp(b.af_parts), negate)
         row_at += rows
         col_at += af_col_floats(cols)
