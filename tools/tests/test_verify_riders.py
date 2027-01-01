@@ -350,6 +350,195 @@ def test_the_committed_manifest_says_what_a_method_changes():
     assert rows["Conv2d"]["family"] == "NN_LAYER"
 
 
+# ---- lane w1429: one construction written in two ways, and the calls two tests share
+
+
+def _value(name, kind, value):
+    return {"param": name, "kind": kind, "value": value}
+
+
+PARAMS = [{"name": "alpha", "default": 1.0}, {"name": "max_iter", "default": 50}, {"name": "fit_intercept", "default": True},
+          {"name": "solver", "default": "auto"}, {"name": "tol", "default": None}, {"name": "n", "default": None, "required": True},
+          {"name": "shape", "default": [1, 1], "default_python": "(1, 1)"}]
+WRITTEN = {"Ridge": dict(RIDGE["Ridge"], params=PARAMS), "Tree": dict(RIDGE["Tree"], params=PARAMS),
+           "Boost": dict(RIDGE["Ridge"], name="Boost", family="GBDT", params=PARAMS)}
+
+
+def test_a_default_written_out_and_the_order_of_the_names_split_no_fit():
+    def derived(one, two, **both):
+        lanes = [_est("p", PREDICT, construct=one, **both), _est("s", SCORE, construct=two, **both)]
+        n = T.derive_riders(lanes, WRITTEN)
+        T.check_riders(lanes, WRITTEN)
+        if n:
+            _refused(lanes, "differ from its owner's")   # (without the class rows the two sources are two constructions)
+        return n
+    alpha = _value("alpha", "float", 2.0)
+    for name, kind, value in (("max_iter", "int", 50), ("fit_intercept", "bool", True), ("solver", "str", "auto"),
+                              ("tol", "none", None)):
+        assert derived([alpha], [_value(name, kind, value), alpha]) == 1, name
+    assert derived([alpha, _value("max_iter", "int", 9)], [_value("max_iter", "int", 9), _value("alpha", "float", 2)]) == 1
+    # another value, a value of another type, a default that is none or is stated in another form, a name that is no
+    # parameter of the class (an alias), a name given twice: two constructions
+    for two in ([_value("max_iter", "int", 51), alpha], [_value("max_iter", "str", "50"), alpha],
+                [_value("fit_intercept", "int", 1), alpha], [_value("n", "none", None), alpha],
+                [_value("shape", "numbers", [1, 1]), alpha], [_value("lambda_l2", "float", 1.0), alpha],
+                [_value("max_iter", "int", 50), _value("max_iter", "int", 50), alpha], [_value("alpha", "float", 1.0)]):
+        assert derived([alpha], two) == 0, two
+    # a family that resolves a parameter left out from the others is read as it is written
+    assert derived([alpha], [_value("max_iter", "int", 50), alpha], estimator="Boost") == 0
+    # the made states' constructions too
+    made = [{"estimator": "Tree", "construct": []}]
+    lanes = [_est("p", PREDICT, makes=made), _est("s", SCORE, makes=[{"estimator": "Tree", "construct": [
+        _value("max_iter", "int", 50)]}])]
+    assert T.derive_riders(lanes, WRITTEN) == 1
+    T.check_riders(lanes, WRITTEN)
+
+
+FX = {"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, 2.0]}
+FIT = {"method": "fit", "arrays": [FX]}
+
+
+def _read(method, **more):
+    return dict({"method": method, "arrays": [FX], "digest": True}, **more)
+
+
+def _of_calls(name, *calls, **src):
+    return _est(name, None, fit_method="", calls=list(calls), **src)
+
+
+def _prefixes(*lanes):
+    lanes = list(lanes)
+    T.derive_riders(lanes, RIDGE)
+    T.check_riders(lanes, RIDGE)
+    return [(lane["name"], lane["fit_of"], lane.get("shared_calls")) for lane in lanes if lane.get("fit_of")]
+
+
+def test_tests_that_share_their_calls_through_the_fit_ride_on_one_run():
+    assert _prefixes(_of_calls("p", FIT, _read("predict")), _of_calls("s", FIT, _read("score")),
+                     _of_calls("f", dict(FIT, digest=True))) == [("s", "p", 1), ("f", "p", 1)]
+    # the same calls further on are shared too; each test's own marks and expectations split nothing
+    assert _prefixes(_of_calls("p", FIT, _read("predict"), _read("score")),
+                     _of_calls("s", dict(FIT, expect=[{"name": "n", "values": [1]}]), _read("predict", digest=False),
+                               _read("score"))) == [("s", "p", 3)]
+    # a test that changes the state after the shared calls owns, wherever it stands in the table: its calls run after the riders'
+    more = {"method": "partial_fit", "arrays": [FX], "digest": True}
+    assert _prefixes(_of_calls("p", FIT, _read("predict")), _of_calls("m", FIT, more)) == [("p", "m", 1)]
+    assert _prefixes(_of_calls("m", FIT, more), _of_calls("n", FIT, dict(more, arrays=[dict(FX, data=[3.0, 4.0])]))) == []
+    # an owner of written riders carries those of a prefix beside them, and rides on nothing
+    calls = [FIT, _read("predict")]
+    written = _of_calls("r", dict(FIT, digest=True), _read("predict", digest=False), fit_of="o")
+    assert _prefixes(_of_calls("s", FIT, _read("score")), _of_calls("o", *calls), written) == [
+        ("s", "o", 1), ("r", "o", None)]
+
+
+def test_what_rides_on_no_prefix():
+    def rides(other):
+        """Whether `other` ("s") rides on the plain test p (p may ride on it: what s does after the fit comes after p's calls)."""
+        return [x for x in _prefixes(_of_calls("p", FIT, _read("predict")), other) if x[0] == "s"]
+    given = {"key": "n", "kind": "int", "integer": 1}
+    for name, other in (
+            ("other rows", _of_calls("s", dict(FIT, arrays=[dict(FX, data=[1.0, 3.0])]), _read("score"))),
+            ("another construction", _of_calls("s", FIT, _read("score"), construct=[])),
+            ("no fit among the shared calls", _of_calls("s", _read("predict"), FIT)),
+            ("a call that changes the state", _of_calls("s", FIT, _read("apply"))),
+            ("a call that is not known to read", _of_calls("s", FIT, _read("get_booster"))),
+            ("a call on a made state", _of_calls("s", FIT, _read("score", on=0))),
+            ("an earlier call's answer as an array", _of_calls("s", FIT, _read("score", arrays=[{"key": "X", "ref": "$a"}]))),
+            ("an earlier call's answer as a value", _of_calls("s", FIT, _read("score", values=[{"key": "n", "ref": "$a"}]))),
+            ("a call that is to be refused", _of_calls("s", FIT, _read("score", refusal="ValueError: no"))),
+            ("a call that draws", _of_calls("s", FIT, _read("score", values=[dict(given, key="seed")]))),
+            ("a call that may write its input", _of_calls("s", FIT, _read("score", values=[
+                {"key": "copy", "kind": "bool", "integer": 0}]))),
+            ("the tamper after the fit", _of_calls("s", FIT, _read("score", tamper=True))),
+            ("a fit with no word to move", _of_calls("s", dict(FIT, arrays=[dict(FX, dtype="I32")]), _read("score"))),
+            ("a fixture fit before the calls", _est("s", None, calls=[FIT, _read("score")])),
+            ("a word beyond the form", _of_calls("s", FIT, _read("score"), files=[{"name": "f"}])),
+            ("no digest", _of_calls("s", FIT, _read("score", digest=False)))):
+        assert rides(other) == [], name
+    assert rides(_of_calls("s", FIT, _read("score", values=[given]))) == [("s", "p", 1)]
+    # the tamper's word in another call than the owner's: neither rides on the other
+    assert _prefixes(_of_calls("p", FIT, _read("predict")), _of_calls("s", FIT, _read("score", tamper=True))) == []
+    # two that fit whole numbers alike: no word of a shared call for a tamper run to move
+    whole = dict(FIT, arrays=[dict(FX, dtype="I32")])
+    assert _prefixes(_of_calls("p", whole, _read("predict")), _of_calls("s", whole, _read("score"))) == []
+
+
+def test_the_proof_catches_a_wrong_prefix_pair():
+    def wrong(words, owner=None, n=1, calls=(FIT, _read("score")), **src):
+        rider = _of_calls("s", *calls, **src)
+        rider.update(fit_of="p", derived_rider=True, shared_calls=n)
+        with pytest.raises(T.TableError) as e:
+            T.check_riders([owner or _of_calls("p", FIT, _read("predict")), rider], RIDGE)
+        assert words in str(e.value), str(e.value)
+    wrong("are not its owner's", n=2)
+    wrong("are not its owner's", n=0)
+    wrong("are not its owner's", n=3)
+    wrong("are not its owner's", calls=(dict(FIT, arrays=[dict(FX, data=[9.0, 2.0])]), _read("score")))
+    wrong("differ from its owner's", construct=[])
+    wrong("may change what its owner reads", calls=(FIT, _read("apply")))
+    wrong("may change what its owner reads", calls=(FIT, _read("partial_fit")))
+    wrong("the tamper's word", calls=(FIT, _read("score", tamper=True)))
+    wrong("digests no call", calls=(FIT, _read("score", digest=False)))
+    wrong("no call of the shared prefix fits", calls=(_read("predict"), _read("score")),
+          owner=_of_calls("p", _read("predict"), FIT))
+    wrong("the multi-call form alone", resident=True)
+    wrong("the multi-call form alone", owner=_est("p", PREDICT))
+
+
+def test_the_index_says_how_many_calls_a_rider_shares_and_the_keys_read_it():
+    import verify_data as VD
+    ix = {"names": ["p", "s"], "owners": [-1, 0], "shared_calls": [-1, 1]}
+    assert [VD._owner_words(ix, k) for k in (0, 1)] == ["-", "p@1"]
+    assert VD._owner_words(dict(ix, shared_calls=None), 1) == "p" and VD._owner_words(dict(ix, shared_calls=[-1, -1]), 1) == "p"
+    # the front hands the number over beside the rider, and the run's record holds it
+    front = (ROOT / "src" / "core" / "core_verify.mojo").read_text()
+    assert "held.shared.append(shared)" in front and "verify_lane_shared_calls(riders[r])" in front
+    run = (ROOT / "src" / "core" / "verify_run.mojo").read_text()
+    body = run[run.index("\ndef _calls_digest("):run.index("\ndef _run_calls(")]
+    # the riders of a prefix take a call when the owner's run has made it, before the owner's next
+    assert body.index("_lane_or_peer_call(") < body.index("_prefix_riders_at(c, ") < body.index("_free_held(minted)")
+
+
+def test_the_listing_of_the_repeated_fits():
+    lanes = [_est("p", PREDICT), _est("s", SCORE), _est("t", {"method": "transform", "input": "x"}),
+             _of_calls("a", FIT, _read("predict")), _of_calls("b", FIT, _read("score")), _est("alone", PREDICT, fixture="square"),
+             _est("nothing", PREDICT, fit_method="")]
+    for lane in lanes:
+        lane["table"] = 0
+    T.derive_riders(lanes, RIDGE)
+    text, line = T.fit_repeats(lanes, RIDGE, ["linear"])
+    rows = [r.split("\t") for r in text.splitlines()[2:]]
+    assert len(rows) == 2 and all(r[0] == "linear" and len(r) == 9 for r in rows)
+    by_first = {r[8]: r for r in rows}
+    assert by_first["p"][2:7] == ["3", "0", "1", "0", "2"] and "transform" in by_first["p"][7]
+    assert by_first["a"][2:8] == ["2", "0", "1", "1", "1", "-"]
+    assert line.startswith("6 tests of 3 fits: 0 ride as written, 2 by derivation (1 of them on a shared prefix of calls); "
+                           "4 fits run, 1 of them repeat")
+
+
+# ---- lane w1429: a table has one pool
+
+
+def test_an_array_that_many_tests_hold_is_written_once_a_table_and_never_in_a_row():
+    packing = T.LanePacking()
+
+    def lane(name, byte):
+        x = {"key": "X", "dtype": "U8", "shape": [70000], "data": [byte] * 70000}
+        return dict(_lane(["    var call_0 = VerifyCall(String(\"fit\"))", T.array_line("call_0", "arrays", x, name),
+                           "    lane.calls.append(call_0^)"]), name=name)
+    groups = packing.groups([lane("t%d" % k, k % 3) for k in range(6)], "linear")
+    assert len(groups) == 1
+    pool, rows = groups[0]
+    assert len(rows) == 6 and all(len(row) < 1000 for row in rows)
+    # 70,000 bytes are two parts of 32,768 (alike, so one entry) and one of 4,464: 2 x 37,232 = 74,464 digits for each of the
+    # three arrays, 223,392 in all, beside the cells' own heads (the pool of a group ended at 180,000)
+    assert 223392 <= len(pool) < 223392 + 200
+    # a test's row does not say where the arrays of the tests before it stand but by the reference, which the keys write out
+    import verify_data as VD
+    alone = packing.groups([lane("t1", 1)], "linear")[0]
+    assert VD.row_cells(rows[1].encode(), pool.encode()) == VD.row_cells(alone[1][0].encode(), alone[0].encode())
+
+
 # ---- lane w520-d2a: a MULTI-CALL owner (sized or generated arrays in its calls) carries riders too
 
 X64 = {"key": "X", "dtype": "F32", "shape": [64, 4], "gen": "hash"}

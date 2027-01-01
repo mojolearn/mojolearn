@@ -2233,6 +2233,116 @@ def _call_part(lane: VerifyLane, c: Int, handle: Int, done: _CallDone) raises ->
     return result_digest_hex(done.name, done.kept)
 
 
+def _digests_call(lane: VerifyLane, c: Int) -> Bool:
+    """Whether a multi-call lane digests its call `c`."""
+    return c == lane.digest_call or lane.calls[c].digest
+
+
+def _take_call(lane: VerifyLane, c: Int, handle: Int, done: _CallDone, digested: Bool, judge: Bool, mut digest: String,
+               mut judged: VerifyJudged, mut lead_judged: Bool) raises:
+    """What a multi-call lane takes of its call `c` from what the call answered (`done`): THE ANSWER of the call itself, then,
+    when the lane digests it, its part of the digest and the lane's own expectations. The one body of an owner's run
+    and of a rider of a shared prefix (lane w1429 moved it out of `_calls_digest` unchanged)."""
+    if judge and _has_call_entries(lane, c):
+        # (lane w1031: beside a state the call makes too, Session.load_control's kind and seed: the generator
+        # writes entries of such a call only where the lane states them, tools/ops/gen_verify_table.py
+        # `own_call_lines`; the schema's own pass over it, `_calls_expects`)
+        # THE ANSWER of call c itself (2026-12-15: the schema's structure for each call of the lane,
+        # VerifyLane.expect_calls): its kept RESULT fields, read as they are (no extra call, no copy), and its
+        # value word's scalar (`_value_scalars`)
+        _judge(lane, done.scalars, done.kept, judged, c)
+    if not digested:
+        return
+    var part = _call_part(lane, c, handle, done)
+    # lane verify-in-core round 3 (sub-lane P3; the old step-at-a-time against one predict, transform with
+    # its feature names): a lane that marks SEVERAL calls digested gets the SHA-256 of their digests in
+    # call order, chained ("<so far>\n<this one>"); a lane with one digested call keeps that call's digest
+    if digest.byte_length() == 0:
+        digest = part^
+    else:
+        digest = sha256_hex_text(digest + "\n" + part)
+    if len(lane.expect_names) > 0 and judge and len(done.made) == 0 and not lead_judged:
+        # THE ANSWER (lane core-verify-commands' oracle, VERIFY_EXPECT_LEADING, and any named
+        # expectation): the fields this digest read, judged beside it; a tamper run is judged by its
+        # digest alone (its moved input moves the answer off the expectation by design).
+        # (lane w695) The lane's own entries (-1, "the lane's one judged call": `_entry_call`) are judged
+        # on its FIRST digested call only; a call k's own entries are judged above. Every digested call
+        # was judged against them, so a lane digesting two different states failed on its second
+        # (the first verify run, local-units-r9: identity.sequential-parameters-live.two-models judged
+        # model b's state_dict, then model a's against b's numbers)
+        _judge(lane, done.scalars, done.kept, judged)
+        lead_judged = True
+
+
+# ---- THE RIDERS OF A SHARED PREFIX (lane w1429, 2027-01-01). Two multi-call lanes whose calls are the same through the fit and
+# that then only read the fitted state differently: the one is the other's rider with a number (VerifyRiders.shared, the index's
+# "shared_calls"), how many of its leading calls are its owner's, call for call (tools/ops/gen_verify_table.py
+# `prefix_shared` finds them, `_check_prefix_rider` proves each). The owner's run makes those calls once. The rider takes each
+# of them as its own run would (`_take_call`: its own digest marks, its own expectations); after the last of them, before
+# the owner's next call, its remaining calls run on the same state. So its digest and its answer are those of its own run, a
+# wrong answer fails it by name, and what the owner does to the state afterwards never reaches it. The tamper's word is one of
+# the shared calls' for both lanes, so the rider's own calls move none. An owner refused before the branch leaves the rider
+# refused (its own run makes the same refused call); one refused after it leaves the rider its own outcome.
+
+
+def _prefix_rider_take(r: Int, c: Int, handle: Int, done: _CallDone, judge: Bool, mut riders: VerifyRiders) raises:
+    """Rider `r`'s share of call `c` (section note), added to what it holds so far."""
+    var digest = riders.digests[r].copy()
+    var judged = VerifyJudged()
+    judged.answer = riders.answers[r]
+    judged.text = riders.answer_texts[r].copy()
+    var lead_judged = riders.progress[r] == RIDER_LED
+    _take_call(riders.lanes[r], c, handle, done, _digests_call(riders.lanes[r], c), judge, digest, judged, lead_judged)
+    riders.digests[r] = digest^
+    riders.answers[r] = judged.answer
+    swap(riders.answer_texts[r], judged.text)
+    if lead_judged:
+        riders.progress[r] = RIDER_LED
+
+
+def _prefix_rider_tail(r: Int, handle: Int, held: List[Int], judge: Bool, mut kept_bufs: List[List[List[UInt8]]],
+                       mut riders: VerifyRiders) raises:
+    """Rider `r`'s calls after the shared ones (section note) on the owner's state `handle`: they name no earlier call's answer and
+    only read the state. Their arrays live until the owner's calls end (`kept_bufs`), as the owner's do."""
+    var outs = List[Int]()
+    var fields = List[ResultArray]()
+    var moved = True  # the tamper's word was one of the shared calls'
+    for c in range(riders.shared[r], len(riders.lanes[r].calls)):  # driver-loop: over the rider's own calls (one or two)
+        var done = _lane_call(riders.lanes[r], c, handle, held, outs, fields, moved, _digests_call(riders.lanes[r], c))
+        var call_bufs = List[List[UInt8]]()
+        swap(call_bufs, done.bufs)
+        kept_bufs.append(call_bufs^)
+        if len(done.made) > 0:
+            _free_held(done.made)
+            raise Error("RuntimeError: " + _WORDS + riders.lanes[r].name + " call " + String(c)
+                + " made a state on the fit it shares")
+        _prefix_rider_take(r, c, handle, done, judge, riders)
+    if riders.digests[r].byte_length() == 0:
+        raise Error("RuntimeError: " + _WORDS + riders.lanes[r].name + " marks no call's digest")
+
+
+def _prefix_riders_at(c: Int, handle: Int, held: List[Int], done: _CallDone, judge: Bool,
+                      mut kept_bufs: List[List[List[UInt8]]], mut riders: VerifyRiders):
+    """Every rider of a shared prefix that shares the owner's call `c`, which answered `done`; those whose last shared call it is
+    run their own calls now (section note). Never raises: a rider's refusal is its own. Once per call of an owner that has
+    such riders."""
+    for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few)
+        if riders.shared[r] <= c or riders.progress[r] == RIDER_REFUSED:
+            continue  # (-1: a rider of another form)
+        var start = perf_counter_ns()
+        try:
+            _prefix_rider_take(r, c, handle, done, judge, riders)
+            if c == riders.shared[r] - 1:
+                _prefix_rider_tail(r, handle, held, judge, kept_bufs, riders)
+                riders.refusals[r] = String("")
+                riders.reached = True
+        except error:
+            riders.refusals[r] = String(error)
+            riders.progress[r] = RIDER_REFUSED
+            riders.reached = True
+        riders.ns[r] += Int(perf_counter_ns() - start)
+
+
 def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, judge: Bool,
                   mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """THE MULTI-CALL FORM (interface version 13, lane wire-core; contract A6: lane NN1's W9, lane NN3's keys): the
@@ -2263,21 +2373,30 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 marked = c
                 break
     var marked_done = False
-    var lead_judged = False  # (lane w695) the lane's own entries judged on its first digested call (below)
+    var lead_judged = False  # (lane w695) the lane's own entries judged on its first digested call (`_take_call`)
+    var prefixed = riders.any_shared()  # lane w1429: THE RIDERS OF A SHARED PREFIX; one length test for a lane with no riders
+    if prefixed:
+        riders.clear(True)
     try:
         var outs = List[Int]()
         var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive until the lane's calls end
         var fields = List[ResultArray]()  # lane verify-in-core round 2: kept RESULT fields a ref array reads
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
-            var digested = c == lane.digest_call or lane.calls[c].digest
+            var digested = _digests_call(lane, c)
             # lane w520-d2a: a RIDER of this multi-call owner digests call c of the same run (`_calls_rider_index`); the
             # call then reads its RESULT digest as a digested call does. One compare per call for an owner with none
+            # (`shared_digest`, lane w1429: the same for a rider of a shared prefix)
             var ridden = False
+            var shared_digest = False
             for r in range(len(riders.lanes)):  # small-loop(the owner's riders: a few)
-                ridden = ridden or _calls_rider_index(riders.lanes[r]) == c
+                if riders.shared[r] < 0:
+                    ridden = ridden or _calls_rider_index(riders.lanes[r]) == c
+                elif c < riders.shared[r]:
+                    shared_digest = shared_digest or _digests_call(riders.lanes[r], c)
             if marked >= 0:
                 tampered = c != marked  # True: no bump in this call
-            var done = _lane_or_peer_call(lane, c, digested or ridden, handle, held, outs, fields, tampered)
+            var done = _lane_or_peer_call(lane, c, digested or ridden or shared_digest, handle, held, outs, fields,
+                                          tampered)
             if c == 0 and lane.set_after_fit and len(lane.set_keys) > 0 and lane.fit_method.byte_length() == 0:
                 # lane w773: the first call is the fit; set_params carries it, and the later calls read it carried
                 _set_params(handle, lane)
@@ -2288,14 +2407,9 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 marked_done = tampered
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
-            if judge and _has_call_entries(lane, c):
-                # (lane w1031: beside a state the call makes too, Session.load_control's kind and seed: the generator
-                # writes entries of such a call only where the lane states them, tools/ops/gen_verify_table.py
-                # `own_call_lines`; the schema's own pass over it, `_calls_expects`)
-                # THE ANSWER of call c itself (2026-12-15: the schema's structure for each call of the lane,
-                # VerifyLane.expect_calls): its kept RESULT fields, read as they are (no extra call, no copy), and its
-                # value word's scalar (`_value_scalars`)
-                _judge(lane, done.scalars, done.kept, judged, c)
+            _take_call(lane, c, handle, done, digested, judge, digest, judged, lead_judged)
+            if prefixed:
+                _prefix_riders_at(c, handle, held, done, judge, kept_bufs, riders)
             if ridden:
                 # lane w520-d2a: each rider of call c takes the digest its own run gives that call (its lane is this
                 # lane with only call c marked: `_call_part` on the same call of the same run). Kept aside until the
@@ -2311,7 +2425,7 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                                and lane.calls[c].on_call < 0 and lane.calls[c].function.byte_length() == 0
                                and lane.calls[c].make.byte_length() == 0)
                 for r in range(len(riders.lanes)):  # small-loop(the owner's riders: a few)
-                    if _calls_rider_index(riders.lanes[r]) == c:
+                    if riders.shared[r] < 0 and _calls_rider_index(riders.lanes[r]) == c:
                         riders.digests[r] = ridden_part.copy()
                         riders.refusals[r] = String("")
                         if judge and riders.lanes[r].states_answer() and len(done.made) == 0:
@@ -2324,26 +2438,6 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                                     _judge(riders.lanes[r], done.scalars, done.kept, rider_judged, c)
                             riders.answers[r] = rider_judged.answer
                             swap(riders.answer_texts[r], rider_judged.text)
-            if digested:
-                var part = _call_part(lane, c, handle, done)
-                # lane verify-in-core round 3 (sub-lane P3; the old step-at-a-time against one predict, transform with
-                # its feature names): a lane that marks SEVERAL calls digested gets the SHA-256 of their digests in
-                # call order, chained ("<so far>\n<this one>"); a lane with one digested call keeps that call's digest
-                if digest.byte_length() == 0:
-                    digest = part^
-                else:
-                    digest = sha256_hex_text(digest + "\n" + part)
-                if len(lane.expect_names) > 0 and judge and len(done.made) == 0 and not lead_judged:
-                    # THE ANSWER (lane core-verify-commands' oracle, VERIFY_EXPECT_LEADING, and any named
-                    # expectation): the fields this digest read, judged beside it; a tamper run is judged by its
-                    # digest alone (its moved input moves the answer off the expectation by design).
-                    # (lane w695) The lane's own entries (-1, "the lane's one judged call": `_entry_call`) are judged
-                    # on its FIRST digested call only; a call k's own entries are judged above. Every digested call
-                    # was judged against them, so a lane digesting two different states failed on its second
-                    # (the first verify run, local-units-r9: identity.sequential-parameters-live.two-models judged
-                    # model b's state_dict, then model a's against b's numbers)
-                    _judge(lane, done.scalars, done.kept, judged)
-                    lead_judged = True
         if judge and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
             # audit w748a, AN ATTRIBUTE AFTER A METHOD CALL (tools/ops/gen_member_schema.py `_expect_attributes`): a
             # multi-call lane's stated attributes, read from the lane's own state after its last call, as a fit-only
@@ -2354,11 +2448,15 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
         _ = len(kept_bufs)  # W3: the calls' arrays alive until here
     except error:
         _free_held(minted)
+        if prefixed:
+            riders.clear(False)  # (lane w1429: the riders of the whole run did not reach its end; those of a prefix stand)
         raise error^
     _free_held(minted)
     if marked >= 0:
         tampered = marked_done
     if not tampered:
+        if prefixed:
+            riders.reset()  # (lane w1429: nor would a rider's own run have found a word to move)
         raise Error("ValueError: " + _WORDS + lane.name + " gives no float32 array word to tamper with")
     # lane w520-d2a: every call ran, as each rider's own run runs them all: the riders' digests stand (a refusal before
     # here left them answering the owner's refusal, as their own runs would have been refused)
@@ -3088,10 +3186,20 @@ struct VerifyJudged(Movable, Defaultable):
 # runs its own call, then each rider's call on the same fitted state and the same (possibly tampered) fixture
 # (`_riders_run`), or reads each rider's make (`_function_riders`); each rider's digest is compared with ITS OWN reference
 # and its answer judged on ITS OWN expectations (`_rider_outcomes`), so a wrong answer or a changed digest of any one
-# method fails that method's lane by name. A rider selected without its owner runs whole, as the lane it is (the same
+# method fails that method's lane by name. (Lane w1429: a third form, a rider whose leading calls are its multi-call owner's, is
+# THE RIDERS OF A SHARED PREFIX above `_calls_digest`.) A rider selected without its owner runs whole, as the lane it is (the same
 # digest by construction). The tamper: the fit's moved word (or the first call that reads X when the fit reads none)
 # reaches every rider, as each rider's own run moved it before. Before this, every rider refitted (266 lanes in 100
 # groups). Small loops over an owner's few riders, once per run: no loop of a product call path.
+
+
+#: VerifyRiders.progress: the rider's own expectations were judged on its first digested call; a call of its run was refused
+comptime RIDER_LED = 1
+comptime RIDER_REFUSED = 2
+
+
+def _unreached_words() -> String:
+    return String("RuntimeError: ") + _WORDS + "its owner's run did not reach this rider's call"
 
 
 struct VerifyRiders(Movable, Defaultable):
@@ -3110,8 +3218,14 @@ struct VerifyRiders(Movable, Defaultable):
     # the owner raised after them (its own call, its round trip, its multi-driver check) leaves each rider its own
     # outcome; False: no rider's call ran, and every rider answers the owner's refusal (`_outcome_lane`)
     var reached: Bool
+    # lane w1429 (THE RIDERS OF A SHARED PREFIX): per rider, how many of its leading calls the owner's run makes for it, -1 for a
+    # rider of another form (the front sets it beside `lanes`); and how far its run is (0, RIDER_LED, RIDER_REFUSED)
+    var shared: List[Int]
+    var progress: List[Int]
 
     def __init__(out self):
+        self.shared = List[Int]()
+        self.progress = List[Int]()
         self.lanes = List[VerifyLane]()
         self.digests = List[String]()
         self.refusals = List[String]()
@@ -3128,17 +3242,39 @@ struct VerifyRiders(Movable, Defaultable):
         if n == 0:
             return  # (audit w520-v1a: a lane without riders builds no words and allocates nothing here)
         self.digests = List[String](length=n, fill=String(""))
-        self.refusals = List[String](length=n, fill=String(
-            "RuntimeError: " + _WORDS + "its owner's run did not reach this rider's call"))
+        self.refusals = List[String](length=n, fill=_unreached_words())
         self.answers = List[Int](length=n, fill=VERIFY_ANSWER_UNJUDGED)
         self.answer_texts = List[String](length=n, fill=String(""))
         self.ns = List[Int](length=n, fill=0)
+        self.progress = List[Int](length=n, fill=0)
+
+    def any_shared(self) -> Bool:
+        """Whether some rider is one of a shared prefix of calls (lane w1429)."""
+        for r in range(len(self.shared)):  # small-loop(an owner's riders: a few)
+            if self.shared[r] >= 0:
+                return True
+        return False
+
+    def clear(mut self, prefix: Bool):
+        """The results of the riders of a shared prefix (PREFIX), or of every other rider, back to "the owner's run did not
+        reach its call" (lane w1429: before a run, since a prefix rider's results are added up over its calls; and
+        after a refusal, for the riders whose own run makes the refused call too)."""
+        for r in range(len(self.lanes)):  # small-loop(an owner's riders: a few)
+            if (self.shared[r] >= 0) != prefix:
+                continue
+            self.digests[r] = String("")
+            self.refusals[r] = _unreached_words()
+            self.answers[r] = VERIFY_ANSWER_UNJUDGED
+            self.answer_texts[r] = String("")
+            self.ns[r] = 0
+            self.progress[r] = 0
 
     def twin(self) -> VerifyRiders:
         """The same riders with no results (a tamper run's untampered baseline)."""
         var other = VerifyRiders()
         if len(self.lanes) > 0:
             other.lanes = self.lanes.copy()
+            other.shared = self.shared.copy()
             other.reset()
         return other^
 
