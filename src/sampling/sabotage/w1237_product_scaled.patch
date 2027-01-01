@@ -1,7 +1,7 @@
 diff --git a/sampling/rules_sampling.mojo b/sampling/rules_sampling.mojo
 --- a/sampling/rules_sampling.mojo
 +++ b/sampling/rules_sampling.mojo
-@@ -146,7 +146,7 @@
+@@ -128,7 +128,7 @@
      var name = call.name.copy()
      if call.output == 2:
          left.append(String("loc"))

@@ -683,6 +683,14 @@ struct RuleBuild(Movable):
         self.saved.append(len(self.forward.p.outs) - 1)
         return self.backward.input(self.forward.shapes[v], False)
 
+    def keep_ids(mut self, k: Int, dims: List[Int]) raises -> Int:
+        """Another visible output of the same call that holds WHOLE numbers (int32: places, neighbours, pivots), as they are, for a function the
+        backward calls with them (`keep_whole_output` answers their float values)."""
+        var v = self.forward.output(self.n, k, dims)
+        self.forward.answer(v)
+        self.saved.append(len(self.forward.p.outs) - 1)
+        return self.backward.input(self.forward.shapes[v], True)
+
     def keep_whole_output(mut self, k: Int, dims: List[Int]) raises -> Int:
         """Another visible output of the same call that holds WHOLE numbers (int32 words: a mask, a status, a count), as
         their float values, for the backward (audit w1106a: a solver's own record of its active set). Converted in the

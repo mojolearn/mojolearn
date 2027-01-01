@@ -206,14 +206,6 @@ def _dot(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, turned: Bool
     return True
 
 
-def _keep_ids(mut r: RuleBuild, k: Int, dims: List[Int]) raises -> Int:
-    """Visible output k of the call, an array of whole numbers, for the backward."""
-    var v = r.forward.output(r.n, k, dims)
-    r.forward.answer(v)
-    r.saved.append(len(r.forward.p.outs) - 1)
-    return r.backward.input(r.forward.shapes[v], True)
-
-
 struct _Matrix(Movable):
     """A matrix of the backward by three of its values (numbers, places across a line, offsets; of a coo one numbers, columns, rows), or,
     of one the call gave as host arrays, as it wrote it. It is named as argument `other`, or as the first matrix of a call."""
@@ -267,7 +259,7 @@ def _other_of(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises 
 def _answered(call: RuleCall, mut r: RuleBuild, layout: Int, rows: Int, cols: Int) raises -> List[Int]:
     """The places of the answer's own numbers, kept for the backward: its outputs indices and indptr, of a csr or a csc one."""
     var count = call.out_shape.count()
-    return [_keep_ids(r, 3, [count]), _keep_ids(r, 4, [(cols if layout == C_SPARSE_CSC else rows) + 1])]
+    return [r.keep_ids(3, [count]), r.keep_ids(4, [(cols if layout == C_SPARSE_CSC else rows) + 1])]
 
 
 def _layout(format: String) -> Int:

@@ -210,15 +210,21 @@ comptime XD_DEV_SVDVALS = 114     # i: [x, s, m, n]                      (linalg
 comptime XD_DEV_QR_R = 115        # i: [x, r, m, n]                      (linalg.qr(mode='r')'s body, a tall x)
 # XD_DEV_GEMM of a run of rows inside a larger matrix (a batch of X), read in place
 comptime XD_DEV_GEMM_AT = 116     # i: [a, b, c, m, k, n, ta, tb, a's first word, b's first word]
+# One half-step of alternating least squares over the listed entries of a matrix (x_decomp/als_cells.mojo; an owner operation,
+# `xd_is_owner_op`): every row of x from the other side's rows y. The seven operand words are addresses in the image's own memory
+# (host words on the host image, device words on a GPU image, where the launches are queued and not waited for): the entries'
+# numbers (f32), the n + 1 offsets and the places (int32), y, Y'Y (unread by ALS_RATED), x, the scratch of `most` rows
+# (`als_listed_words` each). weights: ALS_RAISED or ALS_RATED. cg steps: 0 the exact solve, else that many from the rows x holds
+comptime XD_ALS_ROWS = 117        # i: [numbers, offsets, places, y, yty, x, scratch, most, n, f, weights, cg steps] f: [reg, alpha] -> n
 #: XD_DEV_PART's part
-comptime XD_PART_SYM_LOWER = 0    # the symmetric matrix of the lower triangle
+comptime XD_PART_SYM_LOWER = 0   # the symmetric matrix of the lower triangle
 comptime XD_PART_SYM_UPPER = 1
 comptime XD_PART_LOWER = 2        # that triangle, zero elsewhere
 comptime XD_PART_UPPER = 3
 comptime XD_PART_DIAGONAL = 4
 comptime XD_PART_TRIDIAGONAL = 5
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 116) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 117) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -355,6 +361,8 @@ def xd_schema(op: Int) -> Int:
         return 327680  # (0, 5, 0)
     if op == XD_ALS_FIT:
         return 4295491589  # (5, 8, 1)
+    if op == XD_ALS_ROWS:
+        return 8590721024  # (0, 12, 2)
     if op == XD_TOPN_DESC:
         return 131075  # (3, 2, 0)
     if op == XD_GATHER:

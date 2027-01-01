@@ -139,6 +139,7 @@ comptime RH_PBETA = 57       # the importance weights' first exponent
 comptime RH_PITERS = 58      # the steps it rises to 1 over; 0: a call's
 comptime RH_PEPS = 59
 comptime RH_BASE = 60        # 1: the advantages count from the value; 0: REINFORCE
+comptime RH_RMS_EPS = 61     # RMSprop's small number
 comptime RH_LRS = 64         # the learning rate's schedule (rl/schedule.mojo), RL_SCHEDULE numbers; the first 0: none
 comptime RH_CLIPS = 72       # the clip range's
 comptime RL_SCHEDULE = 8
@@ -157,8 +158,10 @@ comptime AC_TANH = 0
 comptime AC_RELU = 1
 
 comptime OP_ADAM = 0
-comptime OP_RMSPROP = 1
+comptime OP_RMSPROP = 1      # PyTorch's: the running square begins at 0, and the small number is added to its root
 comptime OP_SGD = 2
+comptime OP_RMSPROP_TF = 3   # TensorFlow's: the running square begins at 1, and the small number is added under the root
+comptime OP_UNSAID = 4       # a request's: the optimizer is not given, and use_rms_prop says (A2C)
 
 # an environment's own numbers in an agent, behind its state's
 comptime ES_ELAPSED = 0

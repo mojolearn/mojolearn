@@ -1,0 +1,7 @@
+--- a/rl/agent_ask.mojo
++++ b/rl/agent_ask.mojo
+@@ -61,3 +61,3 @@
+     # (the running square of TensorFlow's RMSprop begins at 1: `rl_agent_begun`)
+-    var square = 1 if run.a.whole(RH_OPT) == OP_RMSPROP_TF else 0
++    var square = 0  # SABOTAGE w1413-square-begun-at-zero: every running square begins at 0
+     run.c.run[RC_COPY](n_pi, 0, 0, 1, QuadArgs(F_LEN + run.a.at.moments_pi))

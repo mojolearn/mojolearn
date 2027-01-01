@@ -1,0 +1,7 @@
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -626,3 +626,3 @@
+         comptime if OPT == OP_RMSPROP:
+-            over = dadd(dsqrt(square), root)
++            over = dsqrt(dadd(square, root))  # SABOTAGE w1413-small-number-under-root: TensorFlow's form for PyTorch's
+         else:

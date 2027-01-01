@@ -3,8 +3,8 @@
 """WHAT THE DRIVERS OF mojolearn.recsys SHARE, over either column (cde/column.mojo): the request's settings, the matrix products, the scratch of
 a launch, first factors, whole numbers in and out, a CSR answer.
 
-THE PRODUCTS are x_decomp's own (LinKit.mm), whose table the route row lends; they run on the session's queue, as every launch here does, so a
-launch reads what a product before it wrote and nobody waits.
+THE PRODUCTS are x_decomp's own (LinKit.mm), and so is a half-step of alternating least squares; the route row lends their table. They run on the
+session's queue, as every launch here does, so a launch reads what a product before it wrote and nobody waits.
 
 CARE: once a call or once a half-step; no loop here is over rows or entries but the host column's running sum of the rows of a sparse answer.
 State: none."""
@@ -29,7 +29,8 @@ from recsys.draws import rs_seed_word
 from recsys.matrix import HeldInts, Interactions, RunHead, rs_refused, rs_shape
 from recsys.rank_cells import Cleared, Counted, Drawn, Filled, IntsFrom, LastSeen, Outside, RowKept, RowPart, Seen
 from recsys.words import A_TABLE, I_DTYPE, Q_SEED, Q_SEED_GIVEN, RI_COLS, RI_HEAD, RI_K, RI_ROWS
-from x_decomp.descriptor_schema import XD_CAPABILITIES
+from x_decomp.als_cells import ALS_RAISED, ALS_RATED
+from x_decomp.descriptor_schema import XD_ALS_ROWS, XD_CAPABILITIES
 from x_decomp.linalg_ops_kit_run import LinKit
 
 comptime _I32H = MutPointer[Int32, MutUntrackedOrigin]
@@ -220,6 +221,21 @@ struct Products(Movable):
                 unsafe_memcpy(dest=_F32H(unsafe_from_address=dst.at), src=kit.ptr(made), count=kit.n(made))
         finally:
             kit.close()
+
+    def least_squares(self, m: Interactions, side: Int, explicit: Bool, y: Words, yty: Words, x: Words, wide: Int, steps: Int, reg: Float32,
+                      alpha: Float32, room: Scratch) raises:
+        """One half-step of alternating least squares, x_decomp's own (XD_ALS_ROWS; x_decomp/als_cells.mojo): the row at x of every line of side
+        `side` from the other side's rows y, exactly (`steps` 0) or by that many conjugate gradient steps from the rows x holds. `yty`: Y'Y,
+        nothing where the numbers are ratings. `room`: of `als_listed_words` a row."""
+        var lines = m.cols if side == 1 else m.rows
+        var offsets = m.ints.part(RI_HEAD + side * (m.rows + 1), lines + 1)
+        var places = m.ints.part(m.columns_at() + side * m.entries, m.entries)
+        var squares = y if explicit else yty  # (an operand is never null; ratings read none)
+        var none = List[Int]()
+        var words: List[Int] = [m.value(side).at, offsets.at, places.at, y.at, squares.at, x.at, room.words.at, room.most, lines, wide,
+                                ALS_RATED if explicit else ALS_RAISED, steps]
+        var floats: List[Float64] = [Float64(reg), Float64(alpha)]
+        _ = entry_ref_call(self.entry, XD_ALS_ROWS, none, words, floats)
 
 
 # ---------------------------------------------------------------- launches

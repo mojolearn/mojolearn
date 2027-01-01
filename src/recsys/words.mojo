@@ -63,6 +63,7 @@ comptime F_K1 = 3
 comptime F_B = 4
 comptime F_MEAN = 5
 comptime F_STD = 6
+                             # (float 7 is l2_reg, 0 in every call the schema lets through, so nothing reads it)
 comptime F_REG_W = 8
 comptime F_REG_V = 9
 comptime F_SHARE = 10

@@ -2015,6 +2015,8 @@ checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_id_range_last_row.pa
 checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_filter_items_ignored.patch
 # als-batch-rows: x_decomp/als_run.mojo als_topn_rows_run ranks row 0's scores for every requested id (the host column); AlternatingLeastSquares.recommend / similar_items with an array of ids
 checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_batch_rows_first_row.patch
+# als-listed-weight: x_decomp/als_cells.mojo als_extra counts a listed entry's weight once more, so the half-step mojolearn.recsys asks for is no longer the estimator's (every column)
+checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_listed_weight.patch
 # prep-label-inverse-range: x_prep/prep_member.mojo _label_c_inverse_codes lets a code equal to K through (both columns); LabelEncoder.inverse_transform
 # C smoke: conformance.d p3prep_label_encoder (int32 code 3 of 3 classes) catches it
 checks/native_tests/prep_label_inverse_range.mojo	x_prep/sabotage/label_inverse_last_code.patch

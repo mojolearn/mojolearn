@@ -126,7 +126,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Recommendation
 
 - **`recsys`** lists items for users from what they bought, watched or rated, with the names of implicit, Surprise and fastFM:
-  `als_fit` (alternating least squares of implicit and explicit feedback, sparse or dense, beside the estimator `AlternatingLeastSquares`),
+  `als_fit` (alternating least squares of implicit and explicit feedback, sparse or dense; it and the estimator `AlternatingLeastSquares` solve
+  their rows by one body, with a stored number's weight 1 + alpha |r| here and alpha r there),
   `BayesianPersonalizedRanking`, `LogisticMatrixFactorization`, `SVD`, `SVDpp`, the
   factorization machines `FMRegression` and `FMClassification` (field-aware with `fields`), and the neighbors `ItemItemRecommender`,
   `CosineRecommender`, `TFIDFRecommender` and `BM25Recommender`, of items or of users. `recommend`, `similar_items` and `similar_users` serve

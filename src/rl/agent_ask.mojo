@@ -14,7 +14,7 @@ from rl.agent import AgentRun, AgentWork, RlAgent
 from rl.asked import LOOK, rl_counted_home
 from rl.mdp import rl_room, rl_sum_on
 from rl.words import (
-    AK_A2C, AK_APG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, EH_NA, EH_NO, EH_NS, ES_WORDS, F_ES, F_LEN, F_LOW, OP_RMSPROP, RC_ADDED, RC_ASK_JUDGE_ACT,
+    AK_A2C, AK_APG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, EH_NA, EH_NO, EH_NS, ES_WORDS, F_ES, F_LEN, F_LOW, OP_RMSPROP_TF, RC_ADDED, RC_ASK_JUDGE_ACT,
     RC_ASK_JUDGE_TAKE, RC_ASK_LEFT, RC_ASK_PAID, RC_COPY, RC_DEVIATION, RC_EPISODE, RC_FOLD, RC_PREDICT, RC_PREDICT_BACK, RC_PRICES, RC_ROWS_KEPT,
     RC_SQUARES, RC_TELL_BACK, RC_THROUGH_JUDGED, RC_WEIGHTS, RH_ACTOR, RH_CAP, RH_N, RH_OPT, RH_ROWS, RH_TARGET, RH_TAU, RH_TOLD, RH_TOP, RH_UPDATES,
     RS_EVAL, RS_EVAL_ENV, agent_has_critic, rl_runs,
@@ -58,8 +58,8 @@ def rl_weights_on[C: WordColumn](var a: RlAgent, state: WordGiven, given: WordGi
     if run.a.critics:
         run.c.run[RC_COPY](n_q, 0, 0, 1, QuadArgs(q, packed + n_pi))
         run.c.run[RC_COPY](n_q, 0, 0, 1, QuadArgs(F_LEN + run.a.at.target_q + len(run.a.q.plan), packed + n_pi))
-    # (RMSprop's running square begins at 1: `rl_agent_begun`)
-    var square = 1 if run.a.whole(RH_OPT) == OP_RMSPROP else 0
+    # (the running square of TensorFlow's RMSprop begins at 1: `rl_agent_begun`)
+    var square = 1 if run.a.whole(RH_OPT) == OP_RMSPROP_TF else 0
     run.c.run[RC_COPY](n_pi, 0, 0, 1, QuadArgs(F_LEN + run.a.at.moments_pi))
     run.c.run[RC_COPY](n_pi, 0, 0, 1, QuadArgs(F_LEN + run.a.at.moments_pi + n_pi, 0, square))
     run.c.run[RC_COPY](n_q, 0, 0, 1, QuadArgs(F_LEN + run.a.at.moments_q))

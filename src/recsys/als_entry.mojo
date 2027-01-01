@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Alternating least squares behind the C interface (recsys/als_cells.mojo has the mathematics): the fit, one side's rows from the other's, the
-transpose of that step, and why a user's score is what it is.
+transpose of that step, and why a user's score is what it is. The half-step is the library's one body, x_decomp/als_cells.mojo, asked for through
+x_decomp's table (recsys/run.mojo `Products.least_squares`); mojolearn.AlternatingLeastSquares is the other caller.
 
 A FIT: Y'Y of the items, every user's row in one launch, X'X of the users, every item's row in one launch, a pass. The Y'Y that a pass' loss
 needs is the next pass' own. CARE: what a fit's launches read (the matrix both ways, the floats, the scratch) is made once; a pass allocates
@@ -10,11 +11,11 @@ from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers, all_finite
 from cde.run import copy_words, fold_rows
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_shape_text
-from recsys.als_cells import AlsLoss, AlsOtherBack, AlsPair, AlsRow, AlsValuesBack, AlsWhy, RowSize, als_scratch
+from recsys.als_cells import AlsLoss, AlsOtherBack, AlsPair, AlsValuesBack, AlsWhy, RowSize
 from recsys.matrix import Interactions, RunHead, rs_refused, rs_shape
 from recsys.rank_cells import Best
 from recsys.run import (
-    Products, Scratch, Table, rs_drawn, rs_filled, rs_fold_room, rs_given, rs_land_ints, rs_number, rs_place_ints, rs_plain_head, rs_ranges, rs_scratch,
+    Products, Table, rs_drawn, rs_filled, rs_fold_room, rs_given, rs_land_ints, rs_number, rs_place_ints, rs_plain_head, rs_ranges, rs_scratch,
     rs_seed, rs_table, rs_there, rs_whole,
 )
 from recsys.words import (
@@ -23,6 +24,7 @@ from recsys.words import (
 )
 from core.sparse_admit import SPARSE_LAYOUT_BIT
 from core.pinned_scalar import pk_inf
+from x_decomp.als_cells import ALS_RAISED, ALS_RATED, als_listed_words
 
 comptime _USER_STREAM = 200
 comptime _ITEM_STREAM = 201
@@ -47,24 +49,6 @@ def _solved(at: Int, count: Int, there: Bool, who: String) raises:
         raise rs_refused(who, "the least squares of a row have no one answer, or none in float32: give a larger regularization")
 
 
-def _half[E: CdeColumn, SIDE: Int](mut col: E, m: Interactions, ask: AlsAsk, steps: Bool, given: CdeArgs, room: Scratch, k: Int) raises:
-    """Every line of side SIDE, one launch."""
-    var args = given
-    args.d = m.value(SIDE)
-    args.p = m.ints
-    var lines = m.cols if SIDE == 1 else m.rows
-    var work = (m.entries + lines) * k * (k + 2) + lines * k * k * k // 3
-    if ask.explicit:
-        if steps:
-            rs_ranges[E, AlsRow[SIDE, True, True]](col, args, room, lines, 0, work)
-        else:
-            rs_ranges[E, AlsRow[SIDE, True, False]](col, args, room, lines, 0, work)
-    elif steps:
-        rs_ranges[E, AlsRow[SIDE, False, True]](col, args, room, lines, 0, work)
-    else:
-        rs_ranges[E, AlsRow[SIDE, False, False]](col, args, room, lines, 0, work)
-
-
 def _start[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, k: Int, rows: Int, wide: Int, name: String, who: String, seed: UInt64, stream: Int,
                          dst: Words) raises:
     """The first rows of a table: the caller's, or drawn in [0, 0.01)."""
@@ -83,10 +67,11 @@ def als_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, r
     var ask = AlsAsk(q, f, who)
     var k = rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("factors"), who)
     var passes = rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("iterations"), who)
-    var steps = q[unsafe_offset=Q_CG] != 0
+    var steps = rs_whole(q[unsafe_offset=Q_CG_STEPS], 1, String("cg_steps"), who)
+    if q[unsafe_offset=Q_CG] == 0:
+        steps = 0  # (the exact solve)
     var seed = rs_seed(q, who)
     var head = RunHead(seed, k)
-    head.a = rs_whole(q[unsafe_offset=Q_CG_STEPS], 1, String("cg_steps"), who)
     var m = Interactions(a, q, A_MATRIX, String("user_items"), who, True, head)
     var products = Products(a)
     var there = rs_there(a, q, A_MATRIX) or rs_there(a, q, A_USERS) or rs_there(a, q, A_ITEMS)
@@ -107,29 +92,24 @@ def als_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, r
         parts = col.rent(m.rows + m.cols)
         fold = rs_fold_room(col, m.rows + m.cols)
     var squares = col.rent(k * k)
-    var floats = col.put([ask.reg, ask.alpha])
-    var room = rs_scratch(col, als_scratch(k, steps), max(m.rows, m.cols))
-    var of_users = CdeArgs()
-    of_users.a = users
-    of_users.b = items
-    of_users.c = squares
-    of_users.e = floats
-    of_users.h = users
-    var of_items = of_users
-    of_items.a = items
-    of_items.b = users
-    of_items.h = items
+    var room = rs_scratch(col, als_listed_words(k, steps), max(m.rows, m.cols))
+    var judged = CdeArgs()  # what a pass' loss reads
+    judged.a = users
+    judged.b = items
+    judged.c = squares
+    if told:
+        judged.e = col.put([ask.reg, ask.alpha])
     if not ask.explicit:
         products.times(items, m.cols, items, m.cols, k, squares, True)
     for turn in range(passes):  # driver-loop: over the passes
-        _half[E, 0](col, m, ask, steps, of_users, room, k)
+        products.least_squares(m, 0, ask.explicit, items, squares, users, k, steps, ask.reg, ask.alpha, room)
         if not ask.explicit:
             products.times(users, m.rows, users, m.rows, k, squares, True)
-        _half[E, 1](col, m, ask, steps, of_items, room, k)
+        products.least_squares(m, 1, ask.explicit, users, squares, items, k, steps, ask.reg, ask.alpha, room)
         if not ask.explicit and (turn + 1 < passes or told):
             products.times(items, m.cols, items, m.cols, k, squares, True)
         if told:
-            _loss(col, m, ask, of_users, parts, fold, losses.part(turn, 1), k)
+            _loss(col, m, ask, judged, parts, fold, losses.part(turn, 1), k)
     col.land(users, users_at, there)
     col.land(items, items_at, there)
     if told:
@@ -141,18 +121,18 @@ def als_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, r
     m.keep()
 
 
-def _loss[E: CdeColumn](mut col: E, m: Interactions, ask: AlsAsk, of_users: CdeArgs, parts: Words, fold: Words, dst: Words, k: Int) raises:
+def _loss[E: CdeColumn](mut col: E, m: Interactions, ask: AlsAsk, judged: CdeArgs, parts: Words, fold: Words, dst: Words, k: Int) raises:
     """The loss of the rows as they are, one number."""
-    var args = of_users
+    var args = judged
     args.d = m.value(0)
     args.p = m.ints
     args.h = parts
     var work = (m.entries + m.rows * k) * k
     if ask.explicit:
-        col.cells[AlsLoss[True]](m.rows, 0, 0, args, work)
+        col.cells[AlsLoss[ALS_RATED]](m.rows, 0, 0, args, work)
     else:
-        col.cells[AlsLoss[False]](m.rows, 0, 0, args, work)
-    args.a = of_users.b
+        col.cells[AlsLoss[ALS_RAISED]](m.rows, 0, 0, args, work)
+    args.a = judged.b
     col.cells[RowSize](m.cols, 0, m.rows, args, m.cols * k)
     fold_rows(col, parts, m.rows + m.cols, 1, dst, fold)
 
@@ -202,16 +182,16 @@ def als_recalculate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     var factors = String("")
     _named(q, who, matrix, factors)
     var there = rs_there(a, q, A_MATRIX) or rs_there(a, q, A_ITEMS)
-    var step = AlsStep(col, a, q, f, Products(a), matrix, factors, who, False, 0)
+    var products = Products(a)
+    var step = AlsStep(col, a, q, f, products, matrix, factors, who, False, 0)
     var rows = step.m.rows
     var k = step.k
     var answers = Answers(there)
     var at = answers.place("factors", [rows, k])
-    var args = step.args
-    args.h = col.answer(at, rows * k, there)
-    var room = rs_scratch(col, als_scratch(k, False), rows)
-    _half[E, 0](col, step.m, step.ask, False, args, room, k)
-    col.land(args.h, at, there)
+    var made = col.answer(at, rows * k, there)
+    var room = rs_scratch(col, als_listed_words(k, 0), rows)
+    products.least_squares(step.m, 0, step.ask.explicit, step.args.b, step.args.c, made, k, 0, step.ask.reg, step.ask.alpha, room)
+    col.land(made, at, there)
     col.finish()
     _solved(at, rows * k, there, who)
     answers.mint(result)
@@ -243,9 +223,9 @@ def als_recalculate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
     var room = rs_scratch(col, k * k, rows)
     var work = (step.m.entries + rows) * k * (k + 2) + rows * k * k * k // 3
     if step.ask.explicit:
-        rs_ranges[E, AlsPair[True]](col, pair, room, rows, 0, work)
+        rs_ranges[E, AlsPair[ALS_RATED]](col, pair, room, rows, 0, work)
     else:
-        rs_ranges[E, AlsPair[False]](col, pair, room, rows, 0, work)
+        rs_ranges[E, AlsPair[ALS_RAISED]](col, pair, room, rows, 0, work)
     var answers = Answers(there)
     var at = answers.place("grad_other_factors", [cols, k])
     var back = step.args
@@ -254,11 +234,11 @@ def als_recalculate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
     back.d = step.m.value(1)
     back.h = col.answer(at, cols * k, there)
     if step.ask.explicit:
-        col.cells[AlsOtherBack[True]](cols, 0, 0, back, 6 * step.m.entries * k)
+        col.cells[AlsOtherBack[ALS_RATED]](cols, 0, 0, back, 6 * step.m.entries * k)
     else:
         back.c = col.rent(k * k)
         products.times(l, rows, x, rows, k, back.c, True)
-        col.cells[AlsOtherBack[False]](cols, 0, 0, back, 6 * step.m.entries * k + cols * k * k)
+        col.cells[AlsOtherBack[ALS_RAISED]](cols, 0, 0, back, 6 * step.m.entries * k + cols * k * k)
     col.land(back.h, at, there)
     var x_at = 0
     if with_x:
@@ -266,9 +246,9 @@ def als_recalculate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
         back.d = step.m.value(0)
         back.h = col.answer(x_at, rows * cols, there)
         if step.ask.explicit:
-            col.cells[AlsValuesBack[True]](rows, 0, 0, back, rows * cols + 4 * step.m.entries * k)
+            col.cells[AlsValuesBack[ALS_RATED]](rows, 0, 0, back, rows * cols + 4 * step.m.entries * k)
         else:
-            col.cells[AlsValuesBack[False]](rows, 0, 0, back, rows * cols + 4 * step.m.entries * k)
+            col.cells[AlsValuesBack[ALS_RAISED]](rows, 0, 0, back, rows * cols + 4 * step.m.entries * k)
         col.land(back.h, x_at, there)
     col.finish()
     _solved(at, cols * k, there, who)

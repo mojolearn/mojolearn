@@ -21,10 +21,9 @@ NO RULE, and why: core/schema/gradient_reasons.tsv.
 
 THE ARGUMENTS ARE HANDED ON AS THEY WERE WRITTEN, whole numbers and the arrays of a sparse matrix among them. CARE: once per node and set of
 shapes. State: none. Unsafe memory operations: none."""
-from core.json_schema_value import json_schema_value
-from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
+from core.native_json_value import JsonDoc
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
-from optimize.rule_arguments import rule_named_only, rule_opened
+from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened
 
 comptime RECSYS_RULE_SCORES = 23240
 comptime RECSYS_RULE_HALF = 23241
@@ -96,74 +95,6 @@ def recsys_rule_words(name: String) -> String:
         return String(". Its rule serves the numbers answered, the items or neighbors chosen held, in the factors or similarities and in a dense "
                       "matrix, each given as a tensor; the numbers of a sparse matrix have none")
     return String("")
-
-
-def _object_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, at: Int, name: String, mut kept: List[Int], mut members: String) raises -> Bool:
-    """A sparse matrix' object, each tensor among its arrays kept."""
-    members += String("\"") + name + "\": {"
-    for k in range(json_count(doc, at)):  # small-loop(a sparse matrix' members)
-        if k > 0:
-            members += ", "
-        var key = doc.names[at][k].copy()
-        var item = json_item(doc, at, k)
-        if json_kind(doc, item) == JSON_OBJECT and json_member(doc, item, "@input") >= 0:
-            var which = Int(json_schema_value(doc, json_member(doc, item, "@input"), String("Session.function"), key).number)
-            if which < 0 or which >= len(call.in_shapes) or r.wants(which):
-                return False  # (the stored numbers themselves ask for a gradient)
-            members += rule_mark(key, len(kept))
-            kept.append(r.keep_input(which))
-            continue
-        var bytes = List[UInt8]()
-        json_write(doc, item, bytes)
-        members += String("\"") + key + "\": " + String(from_utf8=Span(bytes))
-    members += "}"
-    return True
-
-
-def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, renamed: List[String], dropped: List[String], mut kept: List[Int],
-            mut members: String) raises -> Bool:
-    """The node's arguments as the members of a call of its transpose, `kept` the tensors among them; `renamed`: pairs of a name and the
-    transpose's own; `dropped`: those it does not take, which chose what the answer holds. False: a setting is a tensor."""
-    var doc = JsonDoc()
-    var root = rule_opened(arguments, doc)
-    if root < 0:
-        return False
-    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
-        var name = doc.names[root][k].copy()
-        if name == "device" or name in dropped:
-            continue  # (the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
-        var own = name.copy()
-        for t in range(0, len(renamed), 2):  # small-loop(two pairs at most)
-            if renamed[t] == name:
-                own = renamed[t + 1].copy()
-        var at = json_item(doc, root, k)
-        if json_kind(doc, at) == JSON_OBJECT:
-            if json_member(doc, at, "@value") >= 0:
-                return False
-            if json_member(doc, at, "@input") >= 0:
-                var which = call.array(name)
-                if which < 0:
-                    return False
-                members += rule_mark(own, len(kept)) + ", "
-                kept.append(r.keep_input(which))
-                continue
-            if json_member(doc, at, "@sparse") >= 0:
-                if not _object_handed(call, r, doc, at, own, kept, members):
-                    return False
-                members += ", "
-                continue
-        var bytes = List[UInt8]()
-        json_write(doc, at, bytes)
-        members += String("\"") + own + "\": " + String(from_utf8=Span(bytes)) + ", "
-    return True
-
-
-def _keep_chosen(mut r: RuleBuild, k: Int, dims: List[Int]) raises -> Int:
-    """Visible output k of the call, the items or neighbors it chose (int32), for the backward."""
-    var v = r.forward.output(r.n, k, dims)
-    r.forward.answer(v)
-    r.saved.append(len(r.forward.p.outs) - 1)
-    return r.backward.input(r.forward.shapes[v], True)
 
 
 def _step(mut p: RuleProgram, function: String, matrix: String, factors: String, x: Int, other: Int, settings: String, dims: List[Int]) raises -> Int:
@@ -285,7 +216,7 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         chosen = 0
         given = String("grad_scores")
         dropped = [String("N"), String("filter_already_liked_items"), String("user_items"), String("filter_items"), String("items"),
-                   String("filter_users"), String("users"), String("recalculate_user"), String("recalculate_item")]
+                   String("filter_users"), String("users"), String("recalculate_user"), String("recalculate_item"), String("item_users")]
         others = [String("userid"), String("itemid"), String("user_items"), String("filter_items"), String("items"), String("filter_users"),
                   String("users")]
         if call.name == "recsys.recommend":
@@ -325,7 +256,7 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         given = String("grad_total_score") if call.output == 0 else String("grad_contributions")
         smooth = [String("item_factors"), String("user_items")]
         others = List[String]()
-        dropped = [String("N")]
+        dropped = [String("N"), String("user_weights")]
         function = String("recsys.als_explain_vjp")
         costly = String("with_grad_user_items")
         var table = call.array("item_factors")
@@ -338,13 +269,13 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         given = String("grad_") + names[call.output]
         smooth = [String("ratings")]
         others = List[String]()
-        dropped = [String("verbose")]
+        dropped = [String("verbose"), String("cache_ratings")]
         function = String("recsys.svdpp_fit_vjp") if call.name == "recsys.svdpp_fit" else String("recsys.svd_fit_vjp")
     elif rule == RECSYS_RULE_MACHINE_FIT:
         given = String("grad_w0") if call.output == 0 else (String("grad_w") if call.output == 1 else String("grad_V"))
         smooth = [String("X")]
         others = [String("y"), String("fields")]
-        dropped = [String("calculate_training_loss")]
+        dropped = [String("calculate_training_loss"), String("l2_reg")]
         function = String("recsys.fm_fit_vjp")
         if call.name == "recsys.fm_regression_fit":
             smooth.append(String("y"))
@@ -372,11 +303,13 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         return True  # (another argument alone asks for one: refused by its name)
     var kept = List[Int]()
     var members = extra.copy()
-    if not _handed(call, r, arguments, renamed, dropped, kept, members):
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    if root < 0 or not rule_handed(call, r, doc, root, dropped, renamed, True, kept, members):
         return False
     if chosen >= 0:
         members += rule_mark(chosen_name, len(kept)) + ", "
-        kept.append(_keep_chosen(r, chosen, chosen_dims))
+        kept.append(r.keep_ids(chosen, chosen_dims))
     var last = len(smooth) - 1
     if costly.byte_length() > 0 and not r.wants(places[last]):
         members += String("\"") + costly + "\": false, "

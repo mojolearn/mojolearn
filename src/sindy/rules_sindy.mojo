@@ -27,11 +27,11 @@ u_i and the slope (u_(i+1) - u_i) / (t_(i+1) - t_i), and what reaches those two 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments, and of a simulation over its times. A call that asks no
 gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_schema_value
-from core.native_json_value import JSON_OBJECT, JSON_STRING, JsonDoc, json_count, json_item, json_kind, json_member, json_string, json_write
+from core.native_json_value import JSON_OBJECT, JSON_STRING, JsonDoc, json_count, json_item, json_kind, json_member, json_string
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
-from optimize.rule_arguments import rule_absent, rule_line, rule_numbers, rule_objective, rule_opened, rule_option, rule_truth
+from optimize.rule_arguments import rule_absent, rule_handed, rule_line, rule_numbers, rule_objective, rule_opened, rule_option, rule_truth
 from sindy.library import library_expand, pack_op, pack_open, packed_checked
 from sindy.program import CONTROL_HELD, CONTROL_LINEAR, CONTROL_NONE, model_record, record_text
 from sindy.words import DF_TREND, LB_POLYNOMIAL, PK_LEN, PK_LIBRARY
@@ -58,35 +58,6 @@ comptime _STOPPED = "its derivative is the adjoint equations integrated backward
 comptime _SOLVED = 1
 
 
-def _handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, left: List[String], mut kept: List[Int], mut members: String) raises -> Bool:
-    """The node's arguments but `left` as the `members` of a call of the backward's, each tensor kept and named by its place in `kept`. False where
-    one is a setting given as a tensor, or a tensor of whole numbers: no rule then."""
-    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
-        var name = doc.names[root][k].copy()
-        var passed = name == "device" or name == "numeric_mode"  # (the device is the program's own word)
-        for e in range(len(left)):  # small-loop(a few names)
-            passed = passed or name == left[e]
-        if passed:
-            continue
-        if members.byte_length() > 0:
-            members += ", "
-        var at = json_item(doc, root, k)
-        if json_kind(doc, at) == JSON_OBJECT:
-            if json_member(doc, at, "@value") >= 0:
-                return False
-            if json_member(doc, at, "@input") >= 0:
-                var which = call.array(name)
-                if which < 0 or call.in_ids[which]:
-                    return False
-                members += rule_mark(name, len(kept))
-                kept.append(r.keep_input(which))
-                continue
-        var bytes = List[UInt8]()
-        json_write(doc, at, bytes)
-        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes))
-    return True
-
-
 def sindy_product_rule(call: RuleCall, mut r: RuleBuild, arguments: String, product: String, names: List[String],
                        held: Bool) raises -> Bool:
     """The answer 0 of a function in the arguments `names`, by its own product, whose answers are their gradients in that order (`held`: it
@@ -109,13 +80,13 @@ def sindy_product_rule(call: RuleCall, mut r: RuleBuild, arguments: String, prod
     var kept = List[Int]()
     var members = String("")
     var left: List[String] = [String("feature_names")]  # (a fit's: no number depends on them)
-    if not _handed(call, r, doc, root, left, kept, members):
+    if not rule_handed(call, r, doc, root, left, List[String](), False, kept, members):
         return False
     if held:
-        members += ", " + rule_mark(String("coef"), len(kept))
+        members += rule_mark(String("coef"), len(kept)) + ", "
         kept.append(r.keep_answer())
     var given = r.gradient()
-    members += ", " + rule_mark(String("grad"), len(kept))
+    members += rule_mark(String("grad"), len(kept))
     kept.append(given)
     ref p = r.backward
     var called = p.call(product, kept, members, call.in_shapes[places[0]].dims())
@@ -146,10 +117,8 @@ def sindy_slope_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises
     var kept = List[Int]()
     var left: List[String] = [String("x"), String("transpose")]
     var members = String("")
-    if not _handed(call, r, doc, root, left, kept, members):
+    if not rule_handed(call, r, doc, root, left, List[String](), False, kept, members):
         return False
-    if members.byte_length() > 0:
-        members += ", "
     var method = List[Float64]()
     if rule_numbers(doc, root, "differentiation_method", method) and len(method) > PK_LEN and Int(method[PK_LEN]) == DF_TREND:
         # (a trend filter's transposed product depends on the samples, and has no gradient in them itself)
@@ -277,10 +246,8 @@ def sindy_simulate_rule(call: RuleCall, mut r: RuleBuild, arguments: String) rai
         var left: List[String] = [String("x0"), String("t"), String("u"), String("coef"), String("discrete_time"), String("integrator"), String("rtol"), String("atol"),
                                   String("feature_names")]
         var members = String("")
-        if not _handed(call, r, doc, root, left, kept, members) or len(kept) > 0:
+        if not rule_handed(call, r, doc, root, left, List[String](), False, kept, members) or len(kept) > 0:
             return False
-        if members.byte_length() > 0:
-            members += ", "
         members += rule_mark(String("x"), 0) + ", " + rule_mark(String("coef"), 1) + ", " + rule_mark(String("grad"), 2)
         if u.count > 0:
             members += ", " + rule_mark(String("u"), 3)

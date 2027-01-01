@@ -1,7 +1,7 @@
 --- a/recsys/als_cells.mojo
 +++ b/recsys/als_cells.mojo
-@@ -161,3 +161,3 @@
+@@ -52,3 +52,3 @@
          var x = a.unsafe_offset(item * wide)
 -        var sum = pk_m(e[unsafe_offset=0], opt_sum_sq(x, wide))
 +        var sum = Float32(0)  # SABOTAGE w1366-loss-without-penalty: the users' rows are free
-         comptime if not Self.EXPLICIT:
+         comptime if Self.W == ALS_RAISED:

@@ -1,6 +1,6 @@
 --- a/recsys/back_cells.mojo
 +++ b/recsys/back_cells.mojo
-@@ -111,3 +111,3 @@
+@@ -112,3 +112,3 @@
                      for t in range(ri_from[1](p, item), ri_from[1](p, item + 1)):
 -                        sum = pk_fma(d[unsafe_offset=t], a[unsafe_offset=ri_at[1](p, t) * cols + near], sum)
 +                        sum = pk_a(a[unsafe_offset=ri_at[1](p, t) * cols + near], sum)  # SABOTAGE w1405-similarity-of-ones

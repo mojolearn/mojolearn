@@ -16,9 +16,23 @@ from core.sparse_admit import (
     SPARSE_COO, SPARSE_CSC, SPARSE_CSR, SparseCsr32, SparseDesc, _bound_text, _coo_bounds_text, _index_words,
     sparse_admit_csr32,
 )
+from core.pinned_scalar import pk_a
 from core.sparse_coo_csr_impl import sparse_coo_to_csr_of, sparse_expand_major
 
 comptime _I32_MAX = 2147483647
+comptime _F32P = MutPointer[Float32, MutAnyOrigin]
+comptime _I32P = MutPointer[Int32, MutAnyOrigin]
+
+
+@always_inline
+def sparse_place_sum(values: _F32P, places: _I32P, starts: _I32P, e: Int) -> Float32:
+    """The number of entry e of an ordered matrix (`SparsePlaces`) from the caller's values: one stored once is copied, those of a
+    repeated place are added in the order they are stored in. One body for the host's loops and a device's threads."""
+    var at = Int(starts[unsafe_offset=e])
+    var sum = values[unsafe_offset=Int(places[unsafe_offset=at])]
+    for t in range(at + 1, Int(starts[unsafe_offset=e + 1])):  # the place's other values
+        sum = pk_a(sum, values[unsafe_offset=Int(places[unsafe_offset=t])])
+    return sum
 
 
 struct SparsePlaces(Movable):

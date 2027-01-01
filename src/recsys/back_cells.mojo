@@ -21,9 +21,10 @@ from checks.numerics import _nd_nan
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s, pk_sqrt
 from optimize.linalg_body import opt_cholesky, opt_cholesky_solve, opt_copy, opt_dot, opt_sum_sq
 from pkpd.bodies import FPtr, IPtr
-from recsys.als_cells import als_aim, als_extra, als_system
+from recsys.als_cells import als_system
 from recsys.rank_cells import WEIGHT_BM25, WEIGHT_COSINE, WEIGHT_TFIDF, _rarity, _weighted
 from recsys.words import RI_A, RI_COLS, RI_K, ri, ri_at, ri_from, ri_lines, ri_place
+from x_decomp.als_cells import ALS_RAISED, als_aim, als_extra
 
 
 # ---------------------------------------------------------------- lists
@@ -272,13 +273,13 @@ struct WhySolved(CdeCell):
         var wide = ri(p, RI_K)
         var w = h
         var l = h.unsafe_offset(wide)
-        als_system[0, False](0, b, c, d, e[unsafe_offset=0], e[unsafe_offset=1], g, l, p)
+        als_system[ALS_RAISED](0, b, c, d, e, g, l, p)
         for i in range(wide):
             l[unsafe_offset=i] = Float32(0)
         for t in range(ri_from[0](p, 0), ri_from[0](p, 1)):
             var j = ri_at[0](p, t)
             var v = d[unsafe_offset=t]
-            var by = pk_m(a[unsafe_offset=j], als_aim[False](v, als_extra[False](v, e[unsafe_offset=1])))
+            var by = pk_m(a[unsafe_offset=j], als_aim[ALS_RAISED](v, als_extra[ALS_RAISED](v, e[unsafe_offset=1])))
             for i in range(wide):
                 l[unsafe_offset=i] = pk_fma(by, b[unsafe_offset=j * wide + i], l[unsafe_offset=i])
         opt_copy(w, b.unsafe_offset(ri(p, RI_A) * wide), wide)
@@ -308,8 +309,8 @@ struct WhyItemsBack(CdeCell):
             if ri_at[0](p, t) != item:
                 break
             var v = d[unsafe_offset=t]
-            var extra = als_extra[False](v, e[unsafe_offset=1])
-            of_w = pk_a(of_w, pk_s(pk_m(a[unsafe_offset=item], als_aim[False](v, extra)), pk_m(extra, along_l)))
+            var extra = als_extra[ALS_RAISED](v, e[unsafe_offset=1])
+            of_w = pk_a(of_w, pk_s(pk_m(a[unsafe_offset=item], als_aim[ALS_RAISED](v, extra)), pk_m(extra, along_l)))
             of_l = pk_s(of_l, pk_m(extra, along_w))
         if item == ri(p, RI_A):
             of_l = pk_a(of_l, Float32(1))

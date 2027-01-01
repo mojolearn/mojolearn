@@ -9,7 +9,8 @@
 # `dev_lu_factor_py`, `dev_lu_solve_py`, `topn_desc_py`, `gather_py`,
 # `randomized_svd_py[DevExec, DevRDev, True]`) on typed words.
 from x_decomp.cells import F32Ptr
-from x_decomp.device import DevExec
+from x_decomp.als_cells import ALS_RAISED, ALS_RATED
+from x_decomp.device import DevExec, launch_als_listed, xd_ctx
 from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.als_dev import als_fit_dev_run
 from x_decomp.dictl_dev import dict_learning_dev_run, minibatch_dev_run, minibatch_partial_dev_run
@@ -18,13 +19,13 @@ from x_decomp.mcd import mcd_plan_check
 from x_decomp.chi2 import chi2_quantile, consistency_factor_run  # lane w530-t2: the one tail body, host scalars on every column (x_decomp/chi2_dev.mojo deleted)
 from x_decomp.pls_dev import pls_fit_dev_run
 from x_decomp.s_linalg_fast import LU_RESIDENT_ENTRIES, dev_lu_factor_run, dev_lu_solve_run
-from x_decomp.descriptor_ops import xd_f32, xd_float
+from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_owner_ops import (
-    xd_f64, xd_word_out, xd_als_args, xd_dl_args, xd_pls_args, xd_pls_dst, xd_mcd_plan, xd_owner_common_op, I32Out,
+    xd_f64, xd_word_out, xd_als_args, xd_als_listed, xd_dl_args, xd_pls_args, xd_pls_dst, xd_mcd_plan, xd_owner_common_op, I32Out,
 )
 from core.fit_loop_clock import FitLoop
 from x_decomp.descriptor_schema import (
-    XD_ALS_FIT, XD_DICT_LEARNING, XD_DICT_MINIBATCH, XD_DICT_MB_PARTIAL, XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE, XD_PLS_FIT,
+    XD_ALS_FIT, XD_ALS_ROWS, XD_DICT_LEARNING, XD_DICT_MINIBATCH, XD_DICT_MB_PARTIAL, XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE, XD_PLS_FIT,
     XD_DEV_LU_FACTOR, XD_DEV_LU_SOLVE, xd_dim,
 )
 
@@ -38,6 +39,17 @@ def xd_owner_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises 
         if a[4] != 0:
             xd_word_out(a[4], loop.loop_ns)
         return count
+    if op == XD_ALS_ROWS:
+        # (the operands are device words: an address is a launch's argument here, never read)
+        if xd_als_listed(p):
+            launch_als_listed[ALS_RATED](
+                xd_ctx(), xd_f32(p[0]), xd_i32(p[1]), xd_i32(p[2]), xd_f32(p[3]), xd_f32(p[4]), xd_f32(p[5]), xd_f32(p[6]),
+                p[8], p[7], xd_dim(p[9]), Float32(xd_float(floats, 0)), Float32(xd_float(floats, 1)), p[11])
+        else:
+            launch_als_listed[ALS_RAISED](
+                xd_ctx(), xd_f32(p[0]), xd_i32(p[1]), xd_i32(p[2]), xd_f32(p[3]), xd_f32(p[4]), xd_f32(p[5]), xd_f32(p[6]),
+                p[8], p[7], xd_dim(p[9]), Float32(xd_float(floats, 0)), Float32(xd_float(floats, 1)), p[11])
+        return p[8]
     if op == XD_DICT_LEARNING:
         var ne = 0
         var ii = dict_learning_dev_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f64(a[3]), xd_dim(p[0]),

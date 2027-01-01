@@ -73,8 +73,8 @@
       "n_iter": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 121}, "kind_texts": ["", "TypeError: mojolearn.recsys: n_iter must be an int, got float", "TypeError: mojolearn.recsys: n_iter must be an int, got bool", "TypeError: mojolearn.recsys: n_iter must be an int, got str", "TypeError: mojolearn.recsys: n_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The passes over the rows."},
       "init_stdev": {"type": "number", "default": 0.1, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: init_stdev must be a number, got bool", "TypeError: mojolearn.recsys: init_stdev must be a number, got str", "TypeError: mojolearn.recsys: init_stdev must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The standard deviation of V's first numbers; w0 and w begin at 0."},
       "rank": {"type": "number", "integral_only": true, "default": 8, "pack": {"int": 120}, "kind_texts": ["", "TypeError: mojolearn.recsys: rank must be an int, got float", "TypeError: mojolearn.recsys: rank must be an int, got bool", "TypeError: mojolearn.recsys: rank must be an int, got str", "TypeError: mojolearn.recsys: rank must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The numbers of a row of V."},
-      "l2_reg_w": {"type": "number", "default": 0.001, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got bool", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got str", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The penalty of w: this over 2 times its squared size is added to the mean loss."},
-      "l2_reg_V": {"type": "number", "default": 0.001, "pack": {"float": 9}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got bool", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got str", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The penalty of V, likewise."},
+      "l2_reg_w": {"type": "number", "default": 0.001, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got bool", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got str", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1."},
+      "l2_reg_V": {"type": "number", "default": 0.001, "pack": {"float": 9}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got bool", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got str", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The penalty of V, added to the mean loss likewise; fastFM's default is 0.1."},
       "step_size": {"type": "number", "default": 0.1, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: step_size must be a number, got bool", "TypeError: mojolearn.recsys: step_size must be a number, got str", "TypeError: mojolearn.recsys: step_size must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "Adam's step size, positive."},
       "batch_size": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"136": 0}}, {"accept": "int", "words": {"135": "value", "136": 1}}], "kind_texts": ["", "TypeError: mojolearn.recsys: batch_size must be an int or None, got float", "TypeError: mojolearn.recsys: batch_size must be an int or None, got bool", "TypeError: mojolearn.recsys: batch_size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The rows of one step, taken in the order they are given in; None is all of them."},
       "with_grad_X": {"type": "truthy", "default": true, "pack": {"int": 140}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer the gradient in X, which must then be dense."},
@@ -92,13 +92,17 @@
       "callback": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.recsys: callback must be None: the fit runs in the library and never calls a function of yours; calculate_training_loss answers the losses", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None."},
       "recalculate_user": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.recsys: recalculate_user must be False: als_recalculate_user makes a user's factors anew, and recommend takes them", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: make a user's factors anew with als_recalculate_user and give them as user_factors."},
       "recalculate_item": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.recsys: recalculate_item must be False: als_recalculate_item makes an item's factors anew", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: make an item's factors anew with als_recalculate_item."},
+      "item_users": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.recsys: item_users must be None: als_recalculate_item(item_users, user_factors) makes an item's factors anew, and similar_items takes them", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: it is what recalculate_item would read; give it to als_recalculate_item."},
+      "user_weights": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.recsys: user_weights must be None: the user's least squares are made and solved from user_items in every call", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: implicit's factored matrix from an earlier call; here every call makes its own."},
+      "cache_ratings": {"type": "ignored", "same_answer": true, "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for Surprise's callers: where the ratings are kept during the fit changes no number."},
+      "l2_reg": {"type": "number", "default": 0, "none": 0, "pack": {"float": 7}, "min": {"value": 0, "inclusive": true, "text": "NotImplementedError: mojolearn.recsys: l2_reg must be 0 or None, got {repr}: l2_reg_w and l2_reg_V are the penalties of w and V"}, "max": {"value": 0, "inclusive": true, "text": "NotImplementedError: mojolearn.recsys: l2_reg must be 0 or None, got {repr}: l2_reg_w and l2_reg_V are the penalties of w and V"}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: l2_reg must be 0 or None, got bool", "TypeError: mojolearn.recsys: l2_reg must be 0 or None, got str", ""], "stage": "construct", "value": "float|int|None", "doc": "0 or None only: one penalty for w and V together, where l2_reg_w and l2_reg_V give each its own."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     },
     "methods": {
       "of_factors": [
         {"name": "fit", "function": "@fit", "signature": ["user_items", "show_progress", "callback"], "answers": "@own", "in_place": true, "returns": "self"},
         {"name": "recommend", "function": "recommend", "signature": ["userid", "user_items", "N", "filter_already_liked_items", "filter_items", "recalculate_user", "items"]},
-        {"name": "similar_items", "function": "similar_items", "signature": ["itemid", "N", "recalculate_item", "filter_items", "items"]},
+        {"name": "similar_items", "function": "similar_items", "signature": ["itemid", "N", "recalculate_item", "item_users", "filter_items", "items"]},
         {"name": "similar_users", "function": "similar_users", "signature": ["userid", "N", "filter_users", "users"]}],
       "of_neighbors": [
         {"name": "fit", "function": "@fit", "signature": ["user_items", "show_progress"], "answers": "@own", "in_place": true, "returns": "self"},
@@ -130,7 +134,7 @@
     },
     {
       "name": "als_fit",
-      "doc": "Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback; this function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.",
+      "doc": "Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback, by the same least squares; there a stored number times alpha is the weight itself, without the 1, so that its weights of 1 + r are this function's of r with alpha=1. This function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Its losses are sums, the estimator's training_loss_ divides by the weights. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.",
       "signature": ["user_items", "factors", "regularization", "alpha", "dtype", "use_native", "use_cg", "use_gpu", "iterations", "calculate_training_loss", "num_threads", "random_state", "show_progress", "callback", "*", "cg_steps", "feedback", "user_factors", "item_factors", "device"],
       "entry": {"operation": 1},
       "arrays": ["user_items", {"like": "user_factors", "optional": true, "doc": "The users' factors to begin with, (users, factors)."}, {"like": "item_factors", "optional": true, "doc": "The items' factors to begin with, (items, factors)."}],
@@ -142,7 +146,7 @@
     },
     {
       "name": "als_recalculate_user",
-      "doc": "Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].",
+      "doc": "Users' factors from the items', one half of a pass of als_fit by the exact least squares, with als_fit's weights, in the place of implicit's recalculate_user: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].",
       "signature": ["user_items", "item_factors", "regularization", "alpha", "*", "feedback", "device"],
       "entry": {"operation": 2}, "fixed": [{"int": 138, "value": 0}],
       "arrays": ["user_items", "item_factors"],
@@ -151,7 +155,7 @@
     },
     {
       "name": "als_recalculate_item",
-      "doc": "Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].",
+      "doc": "Items' factors from the users', the other half of a pass of als_fit, in the place of implicit's recalculate_item: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].",
       "note": "NECESSARY BESIDE als_recalculate_user: implicit's own second method; one body, whose arguments have the other side's names.",
       "signature": ["item_users", "user_factors", "regularization", "alpha", "*", "feedback", "device"],
       "entry": {"operation": 2}, "fixed": [{"int": 138, "value": 1}],
@@ -172,11 +176,11 @@
     },
     {
       "name": "als_explain",
-      "doc": "Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and no user_weights. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.",
-      "signature": ["user_items", "item_factors", "itemid", "N", "regularization", "alpha", "*", "device"],
+      "doc": "Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and als_fit's weights, 1 + alpha |r|. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.",
+      "signature": ["user_items", "item_factors", "itemid", "user_weights", "N", "regularization", "alpha", "*", "device"],
       "entry": {"operation": 4}, "fixed": [{"int": 122, "value": 0}],
       "arrays": [{"like": "user_items", "doc": "One user's interactions, (1, items)."}, "item_factors"],
-      "params": ["itemid", "N", "regularization", "alpha", "device"],
+      "params": ["itemid", "user_weights", "N", "regularization", "alpha", "device"],
       "outputs": [
         {"name": "total_score", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The score, one number."},
         {"name": "ids", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The items, (N,)."},
@@ -185,10 +189,10 @@
     {
       "name": "bpr_fit",
       "doc": "Bayesian personalized ranking (Rendle et al. 2009), what implicit's BayesianPersonalizedRanking(...).fit(user_items) computes: factors by which a user scores the items he has above those he does not have. In a pass each stored pair of a user and an item is set against a drawn item that the user does not have, and a step is taken up the logarithm of the logistic function of the difference of the two scores. The steps run in parallel with one answer on every device: in a launch over the users every user's row is moved by its own pairs, one after another, while the items stand still; then every item's row, by the pairs it is liked in and by a share of the pairs it is drawn in, while the users stand still and every other item is as it was before the launch. No two steps write one number. Returns user_factors (users, factors + 1), whose last column is 1, and item_factors (items, factors + 1), whose last column is the items' bias. A fit begins with user_factors and item_factors where they are given, as an earlier fit answered them. Differences from implicit: those steps, where its threads write over each other; the seed None is the fixed seed 0; results are float32. Example: after bpr_fit([[1, 0], [0, 1]], factors=2, learning_rate=0.1) user 0 scores item 0 above item 1.",
-      "signature": ["user_items", "factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "show_progress", "callback", "*", "user_factors", "item_factors", "device"],
+      "signature": ["user_items", "factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "show_progress", "callback", "*", "user_factors", "item_factors", "device"],
       "entry": {"operation": 5},
       "arrays": ["user_items", {"like": "user_factors", "optional": true, "doc": "The users' rows to go on from, as an earlier fit answered them."}, {"like": "item_factors", "optional": true, "doc": "The items' rows to go on from, likewise."}],
-      "params": ["factors", "learning_rate", "regularization", "dtype", "use_gpu", {"like": "iterations", "default": 100}, "verify_negative_samples", "num_threads", "random_state", "show_progress", "callback", "device"],
+      "params": ["factors", "learning_rate", "regularization", "dtype", "use_gpu", {"like": "iterations", "default": 100}, "num_threads", "verify_negative_samples", "random_state", "show_progress", "callback", "device"],
       "outputs": [
         {"name": "user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The users' rows."},
         {"name": "item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The items' rows."}]
@@ -239,10 +243,10 @@
     {
       "name": "svdpp_fit",
       "doc": "svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number. Returns svd_fit's answers, implicit_factors (items, n_factors) and user_implicit (users, n_factors), that sum for every user, which svd_predict takes. In an epoch the implicit factors take one joint step after the users' and the items', its length cut by the size of the curvature so that it does not overshoot. The answers carry svd_fit's gradients. Differences from Surprise: those of svd_fit, and that step. Example: svdpp_fit([[3, 5]], n_factors=1, n_epochs=0) has global_mean 4.",
-      "signature": ["ratings", "n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "*", "device"],
+      "signature": ["ratings", "n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "*", "device"],
       "entry": {"operation": 8},
       "arrays": [{"like": "user_items", "name": "ratings", "doc": "The ratings, (users, items): a sparse matrix, whose stored numbers (a stored 0 too) are the ratings, or a dense array whose numbers that are not 0 are."}],
-      "params": [{"like": "n_factors", "default": 20}, "n_epochs", "init_mean", "init_std_dev", {"like": "lr_all", "default": 0.007}, "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"],
+      "params": [{"like": "n_factors", "default": 20}, "n_epochs", "init_mean", "init_std_dev", {"like": "lr_all", "default": 0.007}, "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "device"],
       "outputs": [
         {"name": "global_mean", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The mean rating, one number."},
         {"name": "user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The users' factors, (users, n_factors)."},
@@ -279,10 +283,10 @@
     {
       "name": "fm_regression_fit",
       "doc": "A factorization machine (Rendle 2010) fitted to numbers, what fastFM's FMRegression(...).fit(X, y) finds: score(x) = w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j. The pairs cost no more than the stored numbers of X times the rank. With fields, a field-aware machine (Juan et al. 2016): a feature has a row of V for every field, and a pair takes each one's row for the other's field. The mean of half the squared errors of batch_size rows, with the penalties, is made smaller by a step of Adam, the rows in the order given, n_iter times over. Returns w0_, w_ (features,) and V_ (features, rank), or (features, fields, rank), and losses, with calculate_training_loss a number a step. In a recording mojolearn.ops Session w0_, w_ and V_ carry gradients in a dense X and in y, through every step, V_'s first numbers held. Differences from fastFM: one solver, Adam on batches, in the place of its als, mcmc and sgd modules; V_ has a row a feature; the penalties are of the mean loss; the seed None is the fixed seed 0; results are float32. Example: with n_iter=0 w0_ and w_ are zeros.",
-      "signature": ["X", "y", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
+      "signature": ["X", "y", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
       "entry": {"operation": 13}, "fixed": [{"int": 134, "value": 0}],
       "arrays": [{"like": "user_items", "name": "X", "doc": "The rows, (rows, features), sparse or dense."}, "y", "fields"],
-      "params": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", {"like": "calculate_training_loss", "doc": "Also answer losses, the mean loss of every step's batch before the step, without the penalties."}, "device"],
+      "params": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", {"like": "calculate_training_loss", "doc": "Also answer losses, the mean loss of every step's batch before the step, without the penalties."}, "device"],
       "outputs": [
         {"name": "w0_", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The intercept, one number."},
         {"name": "w_", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The features' weights, (features,)."},
@@ -293,10 +297,10 @@
       "name": "fm_classification_fit",
       "doc": "fm_regression_fit's machine fitted to two classes, what fastFM's FMClassification(...).fit(X, y) finds: the mean of ln(1 + exp(-y score)) is made smaller, y 1 for a target above 0 and -1 for another (so 0 and 1 serve as well as -1 and 1). Everything else is fm_regression_fit's, but that the classes have no gradient. Example: with n_iter=0 w0_ and w_ are zeros.",
       "note": "NECESSARY BESIDE fm_regression_fit: the fit of fastFM's own class FMClassification, another loss.",
-      "signature": ["X", "y", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
+      "signature": ["X", "y", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
       "entry": {"operation": 13}, "fixed": [{"int": 134, "value": 1}],
       "arrays": [{"like": "user_items", "name": "X", "doc": "The rows, (rows, features), sparse or dense."}, {"like": "y", "doc": "The classes, (rows,): above 0, or not."}, "fields"],
-      "params": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", {"like": "calculate_training_loss", "doc": "Also answer losses, the mean loss of every step's batch before the step, without the penalties."}, "device"],
+      "params": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", {"like": "l2_reg", "default": null}, "step_size", "batch_size", {"like": "calculate_training_loss", "doc": "Also answer losses, the mean loss of every step's batch before the step, without the penalties."}, "device"],
       "outputs": {"like": "fm_regression_fit"}
     },
     {
@@ -355,10 +359,10 @@
     {
       "name": "similar_items",
       "doc": "The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. Example: for item_factors = [[1, 0], [0, 2], [3, 3]], itemid=0 and N=2 give ids [0, 2] and scores [1, 0.7071068].",
-      "signature": ["item_factors", "itemid", "N", "recalculate_item", "filter_items", "items", "*", "device"],
+      "signature": ["item_factors", "itemid", "N", "recalculate_item", "item_users", "filter_items", "items", "*", "device"],
       "entry": {"operation": 17}, "fixed": [{"int": 138, "value": 0}],
       "arrays": ["item_factors", {"like": "rows", "name": "itemid", "doc": "The items asked for, a number or (n,); None is every item."}, {"like": "others", "name": "filter_items"}, {"like": "columns", "name": "items"}],
-      "params": ["N", "recalculate_item", "device"],
+      "params": ["N", "recalculate_item", "item_users", "device"],
       "outputs": {"like": "recommend"}
     },
     {
@@ -594,7 +598,7 @@
   "objects": [
     {
       "name": "BayesianPersonalizedRanking",
-      "signature": ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "*", "device"],
+      "signature": ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "*", "device"],
       "fit": "recommender_new", "keeps": ["user_factors", "item_factors"],
       "doc": "A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).",
       "methods": {"table": "of_factors", "as": {"@fit": "bpr_fit", "@own": "BayesianPersonalizedRanking"}}
@@ -615,14 +619,14 @@
     },
     {
       "name": "SVDpp",
-      "signature": ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "*", "device"],
+      "signature": ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "*", "device"],
       "fit": "recommender_new", "keeps": ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"],
       "doc": "SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).",
       "methods": {"table": "of_ratings", "as": {"@fit": "svdpp_fit", "@own": "SVDpp"}}
     },
     {
       "name": "FMRegression",
-      "signature": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
+      "signature": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
       "fit": "recommender_new", "keeps": ["w0_", "w_", "V_", "losses"],
       "doc": "A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X).",
       "methods": [
@@ -631,7 +635,7 @@
     },
     {
       "name": "FMClassification",
-      "signature": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
+      "signature": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
       "fit": "recommender_new", "keeps": ["w0_", "w_", "V_", "losses"],
       "doc": "A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X).",
       "methods": [

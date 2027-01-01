@@ -26,8 +26,8 @@ from optimize.word_given import WordAnswers, WordGiven, word_numbers
 from rl.admit import (
     A_ENV, A_GRAD, A_GRAD2, A_I0, A_I1, A_I2, A_I3, A_STATE, A_WIDTHS, A_X0, A_X1, A_X2, A_X3, A_X4, I_ACT, I_BASE, I_BATCH, I_CAP, I_CLIP_SCHEDULE,
     I_DELAY, I_DOUBLE, I_DUEL, I_ENT_AUTO, I_FIRST, I_FLAG, I_FREQ, I_GRADS, I_HANDLES, I_KIND, I_LIMIT, I_LR_SCHEDULE, I_MAXITER, I_N, I_NA, I_NEPOCHS,
-    I_NORMAL, I_NS, I_NSTEPS, I_OPT, I_PITERS, I_PLAN, I_PRIOR, I_START, I_STEPS, I_TARGET, I_TENT_GIVEN, N_CLIP, N_ENT, N_EPS0, N_EPS1, N_FRACTION,
-    N_GAMMA, N_LAMBDA, N_LR, N_MAXNORM, N_PALPHA, N_PBETA, N_PEPS, N_SIGMA, N_TAU, N_TCLIP, N_TENT, N_TOL, N_TSIGMA, N_VF, RL_FN_ADDRESSES, RL_FN_FLOATS,
+    I_NORMAL, I_NS, I_NSTEPS, I_OPT, I_PITERS, I_PLAN, I_PRIOR, I_RMS, I_START, I_STEPS, I_TARGET, I_TENT_GIVEN, N_CLIP, N_ENT, N_EPS0, N_EPS1, N_FRACTION,
+    N_GAMMA, N_LAMBDA, N_LR, N_MAXNORM, N_PALPHA, N_PBETA, N_PEPS, N_RMS_EPS, N_SIGMA, N_TAU, N_TCLIP, N_TENT, N_TOL, N_TSIGMA, N_VF, RL_FN_ADDRESSES, RL_FN_FLOATS,
     RL_FN_INTS, RL_MOST, rl_any_there, rl_count, rl_floats, rl_given, rl_maybe, rl_number, rl_one, rl_required, rl_same, rl_seed, rl_shape, rl_whole,
 )
 from rl.agent import RlAgent, RlRollout, rl_agent_begun, rl_agent_of, rl_learn_on, rl_learned_length, rl_rounds, rl_told_on, rl_train_on
@@ -54,10 +54,10 @@ from rl.value import (
     RlSteps, rl_clipped_bar_on, rl_clipped_on, rl_polyak_on, rl_returns_bar_on, rl_returns_on, rl_target_on,
 )
 from rl.words import (
-    AK_A2C, AK_APG, AK_DDPG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, EH_BOUNDED, EH_LIMIT, EH_NA, EH_ND, EH_NO, EH_NS, RH_ACT, RH_AUTO, RH_BASE, RH_BATCH, RH_CAP,
+    AK_A2C, AK_APG, AK_DDPG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, EH_BOUNDED, EH_LIMIT, EH_NA, EH_ND, EH_NO, EH_NS, OP_ADAM, OP_RMSPROP, OP_UNSAID, RH_ACT, RH_AUTO, RH_BASE, RH_BATCH, RH_CAP,
     RH_CLIP, RH_CLIPS, RH_DELAY, RH_DOUBLE, RH_DUEL, RH_ENDED, RH_ENT, RH_EPS0, RH_EPS1, RH_FRACTION, RH_FREQ, RH_GAMMA, RH_GRADS, RH_KIND, RH_LAMBDA,
     RH_LAYERS, RH_LEN, RH_LOSS, RH_LR, RH_LRS, RH_MAXNORM, RH_N, RH_NEPOCHS, RH_NORMAL, RH_NSTEPS, RH_OPT, RH_PALPHA, RH_PBETA, RH_PEPS, RH_PITERS,
-    RH_PRIOR, RH_RETURNS, RH_ROWS, RH_SIGMA, RH_START, RH_STEPS, RH_TARGET, RH_TAU, RH_TCLIP, RH_TENT, RH_TOLD, RH_TSIGMA, RH_UPDATES, RH_VF, RH_WIDTHS,
+    RH_PRIOR, RH_RETURNS, RH_RMS_EPS, RH_ROWS, RH_SIGMA, RH_START, RH_STEPS, RH_TARGET, RH_TAU, RH_TCLIP, RH_TENT, RH_TOLD, RH_TSIGMA, RH_UPDATES, RH_VF, RH_WIDTHS,
     RL_MOST_LAYERS, RL_SCHEDULE, TH_A, TH_ALPHA, TH_EPS0, TH_EPS1, TH_FRACTION, TH_GAMMA, TH_KIND, TH_LEN, TH_M, TH_N, TH_PLAN, TH_S, TK_Q, TK_SARSA,
     agent_has_critic, agent_off_policy,
 )
@@ -648,7 +648,16 @@ def _make_agent(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var n = rl_count(q, I_N, "n_envs", 1, 1000000, where)
     s[RH_N] = Float64(n)
     s[RH_ACT] = Float64(q[unsafe_offset=I_ACT])
-    s[RH_OPT] = Float64(q[unsafe_offset=I_OPT])
+    var optimizer = q[unsafe_offset=I_OPT]
+    s[RH_RMS_EPS] = 1e-5
+    if kind == AK_A2C:
+        s[RH_RMS_EPS] = rl_number(f, N_RMS_EPS, "rms_prop_eps", 0.0, _endless(), True, where)
+        var rms = q[unsafe_offset=I_RMS] != 0
+        if optimizer == OP_UNSAID:
+            optimizer = OP_RMSPROP if rms else OP_ADAM
+        elif not rms and optimizer != OP_ADAM:
+            raise Error("ValueError: " + where + ": use_rms_prop=False is Adam, and optimizer names another: give one of the two")
+    s[RH_OPT] = Float64(optimizer)
     _rate_into(s, q, f, I_LR_SCHEDULE, N_LR, RH_LR, RH_LRS, "learning_rate", where)
     s[RH_GAMMA] = _gamma(f, where)
     s[RH_BASE] = 1.0

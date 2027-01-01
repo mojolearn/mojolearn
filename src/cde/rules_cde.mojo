@@ -18,9 +18,9 @@ WRITTEN: numbers given in the call itself for a float64 array go as their text (
 
 THE GRADIENT NAMES the array argument of the transpose that is the gradient in the answer. CARE: once per node and set of shapes. State: none.
 Unsafe memory operations: none."""
-from core.native_json_value import JSON_ARRAY, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
+from core.native_json_value import JSON_ARRAY, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
-from optimize.rule_arguments import rule_named_only, rule_opened
+from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened
 
 comptime CDE_RULE_NATURAL = 22720
 comptime CDE_RULE_HERMITE = 22721
@@ -76,33 +76,6 @@ def cde_rule_words(name: String) -> String:
     if name.startswith("cde."):
         return String(". The path's knots and the times asked for have no gradient")
     return String("")
-
-
-def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, mut kept: List[Int], mut members: String) raises -> Bool:
-    """The node's arguments as the members of a call of its transpose, `kept` the tensors among them. False: a setting is a tensor."""
-    var doc = JsonDoc()
-    var root = rule_opened(arguments, doc)
-    if root < 0:
-        return False
-    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
-        var name = doc.names[root][k].copy()
-        if name == "device" or name == "numeric_mode" or name == "backend":
-            continue  # (backend has one word; the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
-        var at = json_item(doc, root, k)
-        if json_kind(doc, at) == JSON_OBJECT:
-            if json_member(doc, at, "@value") >= 0:
-                return False
-            if json_member(doc, at, "@input") >= 0:
-                var which = call.array(name)
-                if which < 0 or call.in_ids[which]:
-                    return False
-                members += rule_mark(name, len(kept)) + ", "
-                kept.append(r.keep_input(which))
-                continue
-        var bytes = List[UInt8]()
-        json_write(doc, at, bytes)
-        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
-    return True
 
 
 def _first_shape(call: RuleCall, place: Int, name: String, arguments: String) raises -> List[Int]:
@@ -176,7 +149,10 @@ def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
         return True
     var kept = List[Int]()
     var members = String("")
-    if not _handed(call, r, arguments, kept, members):
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    var left: List[String] = [String("backend")]  # (it has one word)
+    if root < 0 or not rule_handed(call, r, doc, root, left, List[String](), False, kept, members):
         return False
     if rule == CDE_RULE_NATURAL:
         members += "\"interpolation\": \"natural\", "

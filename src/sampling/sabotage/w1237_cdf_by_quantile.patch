@@ -1,7 +1,7 @@
 diff --git a/sampling/rules_sampling.mojo b/sampling/rules_sampling.mojo
 --- a/sampling/rules_sampling.mojo
 +++ b/sampling/rules_sampling.mojo
-@@ -95,5 +95,5 @@
+@@ -87,5 +87,5 @@
      members += rule_mark(String("grad"), len(kept))
      kept.append(p.full(dims, Float32(1)))
      var slope = p.call(String("stats.sampling.sampler_ppf_vjp"), kept, members, dims)
