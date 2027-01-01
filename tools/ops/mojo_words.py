@@ -189,27 +189,38 @@ def _file_words(item):
     return rel, words_table(text)
 
 
-_WORDS: frozenset = frozenset()
-_STEMS: frozenset = frozenset()
-_LISTINGS: dict = {}
 #: an import of every module of a package
 _STAR = re.compile(r"\bimport[ \t]*\(?[ \t\\\n]*\*")
 
 
+class _Uses:
+    """What `_file_uses` reads of one tree: its words modules, their own file names without the ending (a file that
+    imports one of them writes that word, or a star), and a cache of directory listings (tools/bincache.py `_names_in`:
+    one tree, which does not change under one `project`)."""
+
+    def __init__(self, words):
+        self.words = frozenset(words)
+        self.stems = frozenset(Path(rel).stem for rel in self.words)
+        self.listings: dict = {}
+
+
+#: a worker process's own (`_init_uses`); the process that calls `project` with a few files hands its own to `_file_uses`
+#: and sets none, so two calls in one process never read each other's tree
+_STATE = _Uses(())
+
+
 def _init_uses(words):
-    """The words modules of the tree, for `_file_uses` in this process: their names, their own file names without the
-    ending (a file that imports one of them writes that word, or a star), and an empty cache of directory listings
-    (tools/bincache.py `_names_in`: one tree, which does not change under one `project`)."""
-    global _WORDS, _STEMS, _LISTINGS
-    _WORDS = frozenset(words)
-    _STEMS = frozenset(Path(rel).stem for rel in _WORDS)
-    _LISTINGS = {}
+    """`_file_uses`'s reading of the words modules WORDS, for this process (a worker of the pool)."""
+    global _STATE
+    _STATE = _Uses(words)
 
 
-def _file_uses(item):
+def _file_uses(item, state=None):
     """(REL, ({words module: the names the file at TREE/REL imports from it}, the words modules it reaches any other
     way)) for (REL, TREE): one unit of a worker pool (module note WHAT A LIBRARY READS OF IT). A file that cannot be
-    read as the closure walk reads it reaches every words module whole (None in the place of the pair)."""
+    read as the closure walk reads it reaches every words module whole (None in the place of the pair). STATE: the
+    tree's `_Uses`, this process's when none is given."""
+    state = _STATE if state is None else state
     rel, tree = item
     tree = Path(tree)
     here = tree / rel
@@ -217,16 +228,16 @@ def _file_uses(item):
         text = here.read_text(encoding="utf-8", errors="replace")   # (capi_split._file_step's reading)
     except OSError:
         return rel, None
-    if not (_STEMS.intersection(_NAME.findall(text)) or _STAR.search(text)):
+    if not (state.stems.intersection(_NAME.findall(text)) or _STAR.search(text)):
         return rel, ({}, [])   # no import of a words module can be written without its name, but a star
     by_name, whole = {}, set()
     for module, names in bincache.parse_imports(text):
         parts = [p for p in module.lstrip(".").split(".") if p]
         # (a statement resolves to a words module only by that module's own name, as the last part of the module it
         # names or as a name it imports, or by a star)
-        if not ((parts and parts[-1] in _STEMS) or any(n == "*" or n in _STEMS for n in names)):
+        if not ((parts and parts[-1] in state.stems) or any(n == "*" or n in state.stems for n in names)):
             continue
-        found = bincache.resolve(module, names, here, [tree], _LISTINGS)
+        found = bincache.resolve(module, names, here, [tree], state.listings)
         if not found:
             continue   # (an import the walk finds no file for adds none to the closure either)
         # where tools/bincache.py `resolve` looks: the file the MODULE itself is (`leaves`), and the files its NAMES
@@ -244,7 +255,7 @@ def _file_uses(item):
             if not path.is_relative_to(tree):
                 continue
             there = path.relative_to(tree).as_posix()
-            if there not in _WORDS:
+            if there not in state.words:
                 continue
             if names and "*" not in names and path in leaves and path not in as_modules:
                 by_name.setdefault(there, set()).update(names)
@@ -253,13 +264,12 @@ def _file_uses(item):
     return rel, ({module: sorted(names) for module, names in by_name.items()}, sorted(whole))
 
 
-def _mapped(fn, items, workers, init=None, initargs=()):
-    """FN over ITEMS, in order: across a pool of processes (module note PARALLEL PLAN), or here for a few."""
+def _mapped(fn, items, workers, init=None, initargs=(), here=None):
+    """FN over ITEMS, in order: across a pool of processes, each started with INIT(*INITARGS) (module note PARALLEL
+    PLAN); for a few items in this process, by HERE when it is given (FN with what INIT would have set, handed over)."""
     workers = max(1, min(int(workers or 1), len(items) or 1))
     if workers == 1 or len(items) < POOL_FROM:
-        if init is not None:
-            init(*initargs)
-        return list(map(fn, items))
+        return list(map(here or fn, items))
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers, initializer=init, initargs=initargs) as pool:
         return list(pool.map(fn, items, chunksize=max(1, len(items) // (workers * 8))))
 
@@ -275,7 +285,9 @@ def project(tree, files_of: dict, workers) -> dict[str, dict[str, str]]:
               if table is not None}
     if not tables:
         return {name: {} for name in files_of}
-    uses = dict(_mapped(_file_uses, [(rel, str(tree)) for rel in every], workers, _init_uses, (frozenset(tables),)))
+    state = _Uses(tables)
+    uses = dict(_mapped(_file_uses, [(rel, str(tree)) for rel in every], workers, _init_uses, (frozenset(tables),),
+                        here=lambda item: _file_uses(item, state)))
     out = {}
     for name, rels in files_of.items():
         used = {rel: set() for rel in rels if rel in tables}
@@ -302,3 +314,45 @@ def project(tree, files_of: dict, workers) -> dict[str, dict[str, str]]:
                 row[module] = digest
         out[name] = row
     return out
+
+
+def main(argv=None) -> int:
+    """`python3 tools/ops/mojo_words.py [--target host] [--mode identical]`: the words modules of this checkout's split
+    stage and, per library, how many of them its keys read by name and which it holds whole (a file of it reaches the
+    module another way, none imports a name of it, or a name is asked that it does not state). Stages once, compiles
+    nothing; the orchestrator's (AGENTS.md "Lanes": no lane runs anything)."""
+    import argparse
+    import shutil
+    import tempfile
+    import capi_split  # tools/ops (here: it is the stage's and the closures' owner, and imports nothing of this module)
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--target", default="host")
+    ap.add_argument("--mode", default="identical")
+    a = ap.parse_args(argv)
+    flags = capi_split.target_flags(a.target, a.mode)
+    workers = max(1, capi_split.fanout.cores_allowed())
+    tree = Path(tempfile.mkdtemp(prefix="mojo_words_")).resolve()
+    try:
+        roots = capi_split.stage(capi_split.load_map(), tree)
+        skip = capi_split.identical_key_skip(tree, a.mode, flags)
+        files_of = {name: sorted(rel for rel in (p.relative_to(tree).as_posix() for p in order) if rel not in skip)
+                    for name, (order, _missing) in capi_split.closures(tree, roots, workers, skip).items()}
+        every = sorted({rel for rels in files_of.values() for rel in rels if rel.endswith(".mojo")})
+        words = {rel for rel, table in _mapped(_file_words, [(rel, str(tree)) for rel in every], workers)
+                 if table is not None}
+        named = project(tree, files_of, workers)
+        print("mojo_words: %d of the %d staged modules hold only words (target %s, mode %s)"
+              % (len(words), len(every), a.target, a.mode))
+        for name, rels in files_of.items():
+            held = sorted(words.intersection(rels))
+            whole = [rel for rel in held if rel not in named[name]]
+            print("%-18s %3d words modules: %3d by name, %3d whole%s" % (
+                name, len(held), len(held) - len(whole), len(whole),
+                (": " + ", ".join(whole[:6]) + (" and %d more" % (len(whole) - 6) if len(whole) > 6 else "")) if whole else ""))
+        return 0
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
