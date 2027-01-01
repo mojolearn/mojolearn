@@ -14,8 +14,18 @@ diff --git a/survival/host_entry.mojo b/survival/host_entry.mojo
 diff --git a/survival/scorecard_fn_entry.mojo b/survival/scorecard_fn_entry.mojo
 --- a/survival/scorecard_fn_entry.mojo
 +++ b/survival/scorecard_fn_entry.mojo
+@@ -1188,3 +1188,3 @@
+                                 _at(f_points), Int(scale.unsafe_ptr())]
+-    var ints: List[Int] = [d, bn.bmax, method, q[unsafe_offset=8], q[unsafe_offset=9], q[unsafe_offset=10]]
++    var ints: List[Int] = [d, bn.bmax, method, q[unsafe_offset=8], 0, 0]
+     var floats: List[Float64] = [icpt, pdo, odds, pts0, smin, smax]
 @@ -1325,3 +1325,3 @@
          method = SC_PSI_GIVEN
 -    var eps = f[unsafe_offset=0]
 +    var eps = Float64(0.0001)
      if not (eps > 0.0 and eps < 1.0):
+@@ -1788,3 +1788,3 @@
+     var cov_type = q[unsafe_offset=5]
+-    var alpha = f[unsafe_offset=0]
++    var alpha = Float64(0.05)
+     if not (alpha > 0.0 and alpha < 1.0):

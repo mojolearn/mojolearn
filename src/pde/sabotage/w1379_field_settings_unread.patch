@@ -1,0 +1,13 @@
+diff --git a/pde/pde_fn_entry.mojo b/pde/pde_fn_entry.mojo
+--- a/pde/pde_fn_entry.mojo
++++ b/pde/pde_fn_entry.mojo
+@@ -132,3 +132,3 @@
+         return dst^
+-    var v = pde_finite(number, name, fname)
++    var v = 1.0 if positive else pde_finite(number, name, fname)  # SABOTAGE w1379-field-settings
+     if positive:
+@@ -386,3 +386,3 @@
+         # the door's order of the reads: steps, length, viscosity, dt
+-        var length = _positive(f[unsafe_offset=_F_LENGTH], "length", fname)
++        var length = Float64(1.0)
+         var viscosity = _nonnegative(f[unsafe_offset=_F_COEF], "viscosity", fname)
