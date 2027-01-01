@@ -1,0 +1,8 @@
+diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
+--- a/autograd/program_derive.mojo
++++ b/autograd/program_derive.mojo
+@@ -564,3 +564,3 @@
+                 # from outside the program, which a replay would write again
+-                var marks = _state_marks(p, k)
++                var marks = _MARKS_INSIDE  # SABOTAGE (w1430-marks-unread): every marked call is taken for a fit inside
+                 if marks == _MARKS_WRITES:

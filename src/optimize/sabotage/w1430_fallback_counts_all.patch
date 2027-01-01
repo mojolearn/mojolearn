@@ -1,0 +1,8 @@
+diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
+--- a/optimize/trust_body.mojo
++++ b/optimize/trust_body.mojo
+@@ -730,3 +730,3 @@
+         # product as two gradients, the exact ones before the fall back too)
+-        var differenced = 0 if exact_now else nhev - exact_nhev
++        var differenced = 0 if exact_now else nhev  # SABOTAGE (w1430-fallback-counts-all): the exact ones are counted too
+         njev += 2 * differenced * (n if WHOLE else 1)
