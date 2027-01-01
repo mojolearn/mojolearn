@@ -77,7 +77,6 @@ from core.d64_words import (
 )
 from core.tails_d64 import d_student_p, d_normal_p, d_fdtrc, d_chdtrc, d_betainc, D_TAIL_LESS, D_TAIL_GREATER
 from core.d64_math import dfactorial, dtau_b
-from core.special_d64 import sd_ndtri
 
 #: The op range of these units: right after the statistics tests' (x_prep/stats_tests.mojo ST_BASE 500 .. 530) and before
 #: the k-sample tests' (x_prep/stats_ktests.mojo SK_BASE = SM_BASE + SM_N = 568; x_prep/stats_tests.mojo's ST_N covers
@@ -363,26 +362,22 @@ def _tanh(z: D64) -> D64:
 
 
 def sm_fin_ci_unit(t: Int, f: FP, q: IP):
-    """q = [S, NW, LEVEL, ALT, LO, HI]; t = element. SciPy's `_pearsonr_fisher_ci` of statistic S[t] and n NW[t]
+    """q = [S, NW, H, ALT, LO, HI]; t = element. SciPy's `_pearsonr_fisher_ci` of statistic S[t] and n NW[t]
     (float64 words, the caller's arrays): atanh(r) +- h / sqrt(n - 3), h the normal quantile of the level (two-sided:
-    1/2 + level/2), back through tanh; (-1, 1) when n <= 3; 'less' (-1, upper], 'greater' [lower, 1)."""
+    1/2 + level/2), one word of the call, back through tanh; (-1, 1) when n <= 3; 'less' (-1, upper], 'greater' [lower, 1)."""
     var r = _get_d(f, p(q, 0) + 2 * t)
     var nn = _get_d(f, p(q, 1) + 2 * t)
-    var level = _get_d(f, p(q, 2))
     var alt = p(q, 3)
     var lo = dneg(D64_ONE)
     var hi = D64_ONE
     if dgt(nn, dfrom_int(3)):
         var zr = dmul(D64_HALF, dlog(ddiv(dadd(D64_ONE, r), dsub(D64_ONE, r))))
         var se = dsqrt(ddiv(D64_ONE, dsub(nn, dfrom_int(3))))
-        if alt == D_TAIL_LESS:
-            hi = _tanh(dadd(zr, dmul(sd_ndtri(level), se)))
-        elif alt == D_TAIL_GREATER:
-            lo = _tanh(dsub(zr, dmul(sd_ndtri(level), se)))
-        else:
-            var h = sd_ndtri(dadd(D64_HALF, dmul(D64_HALF, level)))
-            lo = _tanh(dsub(zr, dmul(h, se)))
-            hi = _tanh(dadd(zr, dmul(h, se)))
+        var wide = dmul(_get_d(f, p(q, 2)), se)
+        if alt != D_TAIL_LESS:
+            lo = _tanh(dsub(zr, wide))
+        if alt != D_TAIL_GREATER:
+            hi = _tanh(dadd(zr, wide))
     _put_d(f, p(q, 4) + 2 * t, lo)
     _put_d(f, p(q, 5) + 2 * t, hi)
 

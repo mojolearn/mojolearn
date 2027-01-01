@@ -631,6 +631,7 @@ def st_trim_sizes(nx: Int, ny: Int, trim: Float64) -> List[Int]:
     var trim_g = List[Int]()
     if trim > 0.0:
         var top = max(nx, ny)
+        trim_g.reserve(top + 1)
         for m in range(top + 1):  # driver-loop: over the sample sizes 0 .. n, a parameter table (sizes only)
             trim_g.append(Int(Float64(m) * trim))
     return trim_g^

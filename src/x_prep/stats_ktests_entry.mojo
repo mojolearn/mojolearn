@@ -660,7 +660,11 @@ def _shapiro(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var seg = _sorted_lines(prog, lines, n, d, start)
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
     var rec = prog.work(2 * SK_SW_REC * d * nb)
-    prep_program_stage(prog.program, SK_SHAPIRO, d * nb, seg, n, start, nb, rec)
+    var scores = -1
+    if d > 1:  # (the lines without a NaN share the n normal scores: n quantiles a call, not d n)
+        scores = prog.work(2 * n)
+        prep_program_stage(prog.program, SK_SHAPIRO, nb, seg, n, start, nb, -1, scores)
+    prep_program_stage(prog.program, SK_SHAPIRO, d * nb, seg, n, start, nb, rec, scores)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
     prep_program_stage(prog.program, SK_SHAPIRO_FIN, d, seg, n, start, nb, rec, 1 if policy == _NP_OMIT else 0, o_stat,
