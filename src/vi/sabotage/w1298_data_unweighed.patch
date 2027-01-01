@@ -1,9 +1,9 @@
 diff --git a/vi/cells.mojo b/vi/cells.mojo
 --- a/vi/cells.mojo
 +++ b/vi/cells.mojo
-@@ -525,6 +525,6 @@
+@@ -545,6 +545,6 @@
          total = add(total, mul(_at(spec, w, VO_OM)[unsafe_offset=s], _at(spec, w, VO_GA)[unsafe_offset=s * na + e]))
-     var at = _row_place(e, q, spec, w) if vs(spec, VS_NI) > 0 else e
+     var at = _row_place(e, spec, w) if vs(spec, VS_NI) > 0 else e
 -    _at(spec, w, VO_FULL)[unsafe_offset=at] = _less(mul(_at(spec, w, VO_NUM)[unsafe_offset=VN_SCALE], total))
 +    _at(spec, w, VO_FULL)[unsafe_offset=at] = _less(total)  # SABOTAGE (w1298-data-unweighed)
  

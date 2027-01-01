@@ -49,7 +49,7 @@ from vi.words import (
     VO_R2G, VO_R2V, VO_TRIL, VO_U, VO_XS,
 )
 from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TAILS, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
-from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, VO_DEALT, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
 from vi.words import (
     ST_BACK, ST_BACK_PULL, ST_CHUNK, ST_COLUMN, ST_COPY, ST_COTANGENT, ST_COUNT, ST_DATA, ST_DENSITY, ST_DEVIATION, ST_DIFFER, ST_DRAW,
     ST_FILL, ST_FLAG, ST_GRAD, ST_HESSIAN, ST_JOINT, ST_KL, ST_LAPLACE_OUT, ST_LR_FACTOR, ST_LR_GRAM, ST_LR_PROJECT, ST_LR_ROW,
@@ -367,7 +367,8 @@ struct ViDriver(Movable):
     def rows(mut self, step: Int) raises:
         """The minibatch of a step, where the rows are subsampled."""
         if self.p[VS_NI] > 0:
-            self.run.run[ST_ROWS](self.p[VS_NA], 0, 1200, StepInts(step))
+            self.run.run[ST_DEAL](self.p[VS_B], 0, 1200, StepInts(step))  # (a draw a row, which all its numbers read)
+            self.run.run[ST_ROWS](self.p[VS_NA], 0, 8, StepInts())
 
     def noise(mut self, step: Int) raises:
         self.run.run[ST_NOISE](self.p[VS_S] * self.p[VS_NE], 0, 150, StepInts(step, 0, self.p[VO_EPS], self.p[VS_UNIFORM]))
@@ -637,10 +638,11 @@ struct ViDriver(Movable):
             self.run.run[ST_CURVE](self.p[VS_NF], 0, 8, StepInts(self.p[VO_YUP], self.p[VO_FULL], self.p[VO_YBAR]))
 
     def data_gradient(mut self, step: Int) raises:
-        """The gradient of the loss in the data the caller gave, zeros in the rows that were not read."""
+        """The gradient of the loss in the data the caller gave, zeros in the rows that were not read: those of the step stand dealt
+        (`rows`)."""
         if self.p[VS_NI] > 0:
             self.fill(VO_FULL, self.p[VS_NF])
-        self.run.run[ST_DATA](self.p[VS_NA], 0, 2 * self.p[VS_S] + (1200 if self.p[VS_NI] > 0 else 0), StepInts(step))
+        self.run.run[ST_DATA](self.p[VS_NA], 0, 2 * self.p[VS_S] + 8, StepInts(step))
 
     # ------------------------------------------------------------ the Laplace approximation
     def curve(mut self, where: String) raises:
@@ -761,6 +763,7 @@ def lay_loss(mut lay: ViLayout, model: ViModel, guide: ViGuide, settings: ViSett
     lay.program(VS_PLAN_DENSITY, guide.density)
     lay.room(VO_ARGS, lay.p[VS_NF])
     if lay.p[VS_NI] > 0:
+        lay.room(VO_DEALT, lay.p[VS_B])
         lay.room(VO_BATCH, na)
     else:
         lay.p[VO_BATCH] = lay.p[VO_ARGS]
