@@ -93,6 +93,26 @@ comptime TH_SRC = 15
 comptime TH_DST = 16
 comptime TH_ALPHA = 17
 comptime TH_LEN = 18
+# ---- the launches of a weak form (sindy/weak.mojo), and the head of its words: the axes, the boxes, the orders, the places of all axes, where
+# the axes stand (count, first place, samples from one to the next), the places, half a box' lengths, the test function's polynomials and their
+# coefficients, the seed, the boxes' ranges and their weights
+comptime SC_WEAK_FIRST = 96
+comptime SC_WEAK_BOX = 96            # a box along an axis
+comptime SC_WEAK_GATHER = 97         # a number of a box
+comptime SC_WEAK_BACK = 98           # a number of a sample, from the boxes'
+comptime WH_AXES = 0
+comptime WH_ROWS = 1
+comptime WH_ORDERS = 2
+comptime WH_TOTAL = 3
+comptime WH_SIZES = 4
+comptime WH_COORDS = 5
+comptime WH_HALF = 6
+comptime WH_POLY = 7
+comptime WH_WIDE = 8
+comptime WH_SEED = 9
+comptime WH_RANGES = 10
+comptime WH_WEIGHTS = 11
+comptime WH_LEN = 12
 #: a row's state: the two slacks, the two multipliers, z
 comptime TR_D1 = 0
 comptime TR_D2 = 1
@@ -146,6 +166,7 @@ comptime LB_PROGRAM = 5     # include_bias, numbers it answers, ints, floats, pa
 comptime LB_CONCAT = 10     # the lists joined
 comptime LB_TENSOR = 11     # the lists multiplied
 comptime LB_PDE = 12        # derivative_order, include_bias, include_interaction, has functions, axes, then an axis: count, float64s
+comptime LB_WEAK = 13       # behind it: boxes, the test function's power, seed, times, axes in all, the times and half a box' lengths, float64s
 
 # ---- a feature is a product of factors; a factor is one of
 comptime FA_POWER = 0       # the input to a whole power, the factor's number

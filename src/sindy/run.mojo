@@ -14,6 +14,7 @@ from sindy.asked import periodic_slope, savgol_table, spline_slopes
 from sindy.library import SindyLibrary, SindyTable
 from sindy.regress import regress_slots, ssr_steps
 from sindy.trend import SindyTrend
+from sindy.weak import SindyWeak
 from sindy.words import (
     DF_TREND,
     MIOSR_SLICE, MS_LEN, OP_MIOSR, SC_ALLOT, SC_MIOSR,
@@ -299,6 +300,13 @@ struct SindyRun(Movable):
     var y: Int
     var keep: Int
     var along: SindyAlong
+    # of a weak library (sindy/weak.mojo), whose rows are boxes: the boxes, and the samples' own features and targets, and the gradients in them
+    var rows: Int
+    var weak: SindyWeak
+    var theta_samples: Int
+    var y_samples: Int
+    var theta_samples_bar: Int
+    var y_samples_bar: Int
     # a PDELibrary's: a band for each axis and order it needs, each multi-index' own (`bands`: numbers among them), and two fields
     var orders: List[List[Int]]
     var grids: List[List[Float64]]
@@ -319,7 +327,9 @@ struct SindyRun(Movable):
         var d = data.states
         self.p = self.table.features
         self.wide = lib.inputs()
-        self.derived = targets and not data.discrete and data.slope_at == 0
+        var weak = len(lib.weak) > 0
+        self.rows = lib.weak[0].count if weak else n
+        self.derived = targets and not data.discrete and data.slope_at == 0 and not weak
         var smooths = self.derived and method.smooths()
         self.spans = places.part(len(data.starts) + 1)
         self.coords = places.part(data.times)
@@ -329,15 +339,29 @@ struct SindyRun(Movable):
         self.seen = places.part(n * d) if smooths else self.x
         self.u = places.part(n * data.controls) if data.controls > 0 else 0
         self.z = places.part(n * self.wide) if self.wide > d else self.seen
-        self.theta = places.part(n * self.p)
-        self.y = places.part(n * d) if targets else 0
+        self.theta = places.part(self.rows * self.p)
+        self.y = places.part(self.rows * d) if targets else 0
+        self.theta_samples = self.theta
+        self.y_samples = self.y
+        self.theta_samples_bar = 0
+        self.y_samples_bar = 0
+        if weak:
+            self.theta_samples = places.part(n * self.p)
+            self.y_samples = places.part(n * d) if targets and data.slope_at != 0 else self.x
+            self.weak = SindyWeak(lib.weak[0], lib.grids, lib.orders, lib.kinds, d, data.slope_at != 0, places.at)
+            _ = places.part(self.weak.words())
+            if pulls:
+                self.theta_samples_bar = places.part(n * self.p)
+                self.y_samples_bar = places.part(n * d) if targets and data.slope_at != 0 else 0
+        else:
+            self.weak = SindyWeak()
         self.keep = places.part(n) if targets and (data.discrete or (self.derived and method.drop)) else 0
         if self.derived:
             self.along = SindyAlong(method, data.times, d, n * d, self.coords, self.spans, places)
         else:
             var unused = SindyPlaces()
             self.along = SindyAlong(method, 1, 1, 1, 0, 0, unused)
-        self.orders = lib.orders.copy()
+        self.orders = lib.orders.copy() if lib.differences else List[List[Int]]()
         self.grids = lib.grids.copy()
         self.spatial = List[SindyBand]()
         self.bands = List[List[Int]]()
@@ -430,7 +454,10 @@ struct SindyRun(Movable):
                 self.spatial[self.bands[a][e]].apply(c, src, dst, n * d, False)
                 src = dst
             self._column(c, src, d, 0, self.z, self.wide, d + g.controls + a * d, d, False)
-        c.run[SC_FEATURES](n, self.table.outputs + self.table.slots, 0, 8 + 3 * self.table.work, QuadArgs(self.z, self.theta, self.table_at))
+        c.run[SC_FEATURES](n, self.table.outputs + self.table.slots, 0, 8 + 3 * self.table.work, QuadArgs(self.z, self.theta_samples, self.table_at))
+        if self.theta_samples != self.theta:
+            self.weak.make(c)
+            self.weak.gather(c, self.theta_samples, self.theta, False)
 
     def _column[C: WordColumn](self, mut c: C, src: Int, of: Int, first: Int, dst: Int, wide: Int, at: Int, many: Int, added: Bool) raises:
         """`many` columns from column `first` of the table at `src` (`of` columns) to column `at` of the one at `dst` (`wide`)."""
@@ -444,7 +471,11 @@ struct SindyRun(Movable):
             c.run[SC_NEXT](n, 0, 0, 4 * g.states + len(g.starts), QuadArgs(self.x, self.y, self.keep, g.states, self.spans))
             return
         if g.slope_at != 0:
-            c.load(self.y, g.slope_at, n * g.states, False, g.slope_there)
+            c.load(self.y_samples, g.slope_at, n * g.states, False, g.slope_there)
+        if self.theta_samples != self.theta:
+            self.weak.gather(c, self.y_samples, self.y, True)
+            return
+        if g.slope_at != 0:
             return
         self.along.slope(c, self.seen, self.y, False)
         if self.keep != 0:
@@ -456,8 +487,11 @@ struct SindyRun(Movable):
         ref g = self.data
         var n = g.samples
         var d = g.states
+        var weak = self.theta_samples != self.theta
+        if weak:
+            self.weak.spread(c, theta_bar, self.theta_samples_bar, False, False)
         c.run[SC_FEATURE_PULL](n, 2 * self.table.outputs + self.table.slots, 0, 8 + 12 * self.table.work,
-                               QuadArgs(self.z, theta_bar, self.table_at, self.z_bar))
+                               QuadArgs(self.z, self.theta_samples_bar if weak else theta_bar, self.table_at, self.z_bar))
         if self.seen_bar != self.z_bar:
             self._column(c, self.z_bar, self.wide, 0, self.seen_bar, d, 0, d, False)
         if self.u_bar != 0:
@@ -472,6 +506,11 @@ struct SindyRun(Movable):
             self._column(c, src, d, 0, self.seen_bar, d, 0, d, True)
         if y_bar != 0 and g.discrete:  # (a sample's target is the next one's state; of a trajectory's last one the gradient is 0)
             c.run[SC_COLUMN]((n - 1) * d, 0, 0, 4, QuadArgs(y_bar, self.seen_bar + d, d, d, 0, 0, d, 1))
+        elif y_bar != 0 and weak:
+            if self.y_samples_bar != 0:
+                self.weak.spread(c, y_bar, self.y_samples_bar, True, False)
+            else:
+                self.weak.spread(c, y_bar, self.seen_bar, True, True)
         elif y_bar != 0 and self.derived:
             self.along.slope(c, y_bar, self.field, True)
             self._column(c, self.field, d, 0, self.seen_bar, d, 0, d, True)

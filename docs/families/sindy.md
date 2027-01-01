@@ -8,7 +8,7 @@ the same and what is not stands in one place, "Compatibility with PySINDy" below
 | public name | what it answers |
 |---|---|
 | `SINDy(optimizer, feature_library, differentiation_method, ...)`: `fit`, `predict`, `score`, `simulate`, `equations`, `coefficients`, `get_feature_names`, `to_program` | the model (`fit_model`, `predict_model`, `score_model`, `simulate_model`, `model_equations`, `model_coefficients`, `model_feature_names`, `model_program`) |
-| `PolynomialLibrary`, `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary`, `PDELibrary`: `transform`, `get_feature_names` | the candidate features (`polynomial_library`, .., `library_transform`, `library_feature_names`) |
+| `PolynomialLibrary`, `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary`, `PDELibrary`, `WeakPDELibrary`: `transform`, `get_feature_names` | the candidate features (`polynomial_library`, .., `library_transform`, `library_feature_names`) |
 | `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative`, `SINDyDerivative`: a call `(x, t)` | the derivative of samples (`finite_difference`, .., `sindy_derivative`, `differentiate`) |
 | `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS`, `MIOSR`, `EnsembleOptimizer`: `fit(theta, y)` | the sparse regression (`stlsq`, .., `sparse_regression`) |
 | `library_transform_vjp`, `sparse_regression_vjp`, `fit_model_vjp`, `predict_model_vjp`, `score_model_vjp` | what a recorded call of each runs backward |
@@ -25,6 +25,12 @@ back: for a feature f_1 .. f_m the slope of each factor times the others.
 
 A `PDELibrary` differentiates the field along each axis by the same band a time derivative is, of second order, for every multi-index up to
 `derivative_order`.
+
+A `WeakPDELibrary` (`sindy/weak.mojo`) has the same features, and a row for each of K drawn boxes of space and time in the place of a sample: the integral
+over the box of the feature times a test function, the product of (1 - s^2)^p along the axes. A feature that is a derivative of the state alone is the state
+integrated against the test function's derivative, (-1)^|a| of it, and so is the target in time; a function times a derivative keeps its band. Along one axis a
+box is a line of weights, exact for the samples' piecewise linear interpolant, so a number is a sum over the box of a product of weights, and backward each sample
+gathers from the boxes that hold it. The regressions, the score and every gradient then read those rows as they read samples.
 
 ## The derivative
 
@@ -114,6 +120,8 @@ The same: the names, the constructors' arguments, their order and meaning, the f
 - `SR3` stops for each target alone, at an equal share of `tol`, so what all of them still move is below `tol`.
 - `SINDyDerivative` has `kind='spline'`, with splrep's own rule for the knots, and `'trend_filtered'`, whose slopes are those between the samples and whose
   curve is free in its height: the penalty is on the same differences, the numbers near the ends are not the same.
+- `WeakPDELibrary`'s boxes reach out to the next places of the grid, where PySINDy's shrink to those inside; a function times a derivative is integrated as
+  it is. The centres are this library's stream, the same on every device, and `H_xt` is one number.
 - `SmoothedFiniteDifference(window_length=, polyorder=)` in the place of `smoother_kws`.
 - `CustomLibrary` takes the names of our functions, or `program=` a saved program: a function of the caller's language is never called.
 - `simulate` of a discrete-time model answers `t` states, the first of them x0.
@@ -126,7 +134,7 @@ Not offered:
 | PySINDy | instead |
 |---|---|
 | `MIOSR(regression_timeout=)`, its constraints | `max_nodes`, which is the same on every machine; `ConstrainedSR3` holds equalities |
-| `WeakPDELibrary` | the integrals of the features over drawn subdomains, by parts against a test function. In time alone they are two products of matrices, so the pieces serve them: with W the quadrature weights times the test functions (a row a window) and V those of their derivatives, give `sparse_regression` the table W `library_transform(..)` and the targets -V x |
+| `WeakPDELibrary(implicit_terms=, multiindices=, num_pts_per_domain=)`, several trajectories | its own multi-indices up to `derivative_order`; one call a trajectory |
 | `ConstrainedSR3(inequality_constraints=True)` | each turn would be a quadratic program; equalities alone are held |
 | `TrappingSR3`, `StableLinearSR3` | each turn also projects the eigenvalues of a matrix made of the coefficients, and moves the trapping region's centre: neither step is here |
 | `SINDyDerivative(kind='kalman')` | a Kalman smoother is another estimate: give `x_dot` |

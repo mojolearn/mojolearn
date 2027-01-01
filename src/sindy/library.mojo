@@ -9,10 +9,11 @@ that joins or multiplies the lists they leave: nothing here calls itself."""
 from std.memory import bitcast
 from autograd.program_literals import ProgramLiterals
 from core.d64_words import dw
+from sindy.weak import SindyBoxes
 from sindy.words import (
     DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, DF_TREND, OF_COLS, OF_ROWS, OP_CONSTRAINED, OP_FIELDS, OP_MIOSR, OP_STLSQ, PK_DERIVATIVE, PK_OPTIMIZER,
     FA_POWER, FA_PROGRAM, FA_UNARY, FT_FACTOR, FT_FACTOR_AT, FT_FEATURES, FT_INPUTS, FT_LEN, FT_OUTPUTS, FT_PROGRAMS, FT_PROGRAM_AT, FT_SLOTS,
-    LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_IDENTITY, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR, PK_LEN, PK_LIBRARY, PK_MAGIC, PK_OPS,
+    LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_IDENTITY, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR, LB_WEAK, PK_LEN, PK_LIBRARY, PK_MAGIC, PK_OPS,
     PK_WORDS, PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SINDY_MOST_FEATURES,
 )
 from usermodel.lower import UmRecord, um_plan_header, um_widen_plan
@@ -127,6 +128,8 @@ def _op_end(words: List[UInt32], magic: Int, at: Int, end: Int) -> Int:
                 return -1
             line += 1 + 2 * Int(words[line])
         return line
+    if code == LB_WEAK:
+        return -1 if f + 6 > end else f + 6 + 2 * (Int(words[f + 4]) + Int(words[f + 5]))
     if code < LB_POLYNOMIAL or code > LB_PROGRAM or f >= end:
         return -1
     var own = f + 1 + Int(words[f])  # (behind the chosen inputs)
@@ -301,6 +304,9 @@ struct SindyLibrary(Movable):
     var orders: List[List[Int]]       # a PDELibrary's multi-indices, an order an axis
     var grids: List[List[Float64]]    # its axes' places
     var spatial: Bool
+    var weak: List[SindyBoxes]        # a WeakPDELibrary's boxes: one, or none
+    var kinds: List[Int]              # its features': the multi-index (its number + 1) whose derivative of a state the feature is, 0: no such
+    var differences: Bool             # whether a feature reads a derivative in space
 
     def __init__(out self, var names: List[String], states: Int, controls: Int):
         self.features = List[SindyFeature]()
@@ -312,6 +318,28 @@ struct SindyLibrary(Movable):
         self.orders = List[List[Int]]()
         self.grids = List[List[Float64]]()
         self.spatial = False
+        self.weak = List[SindyBoxes]()
+        self.kinds = List[Int]()
+        self.differences = True
+
+    def weakened(mut self):
+        """Of a weak library: a feature that is a state's derivative becomes the state, its derivative the test function's (`kinds`)."""
+        var first = self.states + self.controls
+        var used = False
+        for f in range(len(self.features)):  # small-loop(the features)
+            var kind = 0
+            for k in range(len(self.features[f].factors)):  # small-loop(a feature's factors)
+                var one = self.features[f].factors[k]
+                if one.code == FA_PROGRAM or one.input < first:
+                    continue
+                if len(self.features[f].factors) == 1 and one.code == FA_POWER and one.whole == 1:
+                    kind = 1 + (one.input - first) // self.states
+                    self.features[f].factors[0] = SindyFactor(FA_POWER, (one.input - first) % self.states, 0.0, 1)
+                else:
+                    used = True
+            self.kinds.append(kind)
+        self.differences = used
+        self.spatial = len(self.grids) > 0
 
     def inputs(self) -> Int:
         """The columns of the table of inputs."""
@@ -424,6 +452,8 @@ def library_expand(words: List[UInt32], names: List[String], states: Int, contro
             stack.append(_listed(lib, words, code, f, inputs^, where))
         elif code == LB_PDE:
             _spatial(lib, words, f, stack, where)
+        elif code == LB_WEAK:
+            _boxes(lib, words, f, where)
         else:
             var lists = Int(words[f])
             if lists < 1 or lists > len(stack):
@@ -453,7 +483,25 @@ def library_expand(words: List[UInt32], names: List[String], states: Int, contro
         raise Error("ValueError: " + where + ": the library has no feature")
     if len(lib.features) > SINDY_MOST_FEATURES:
         raise _too_many(where)
+    if len(lib.weak) > 0:
+        lib.weakened()
     return lib^
+
+
+def _boxes(mut lib: SindyLibrary, words: List[UInt32], first: Int, where: String) raises:
+    """A weak library's boxes, behind its PDELibrary."""
+    var many = Int(words[first + 4])
+    var axes = Int(words[first + 5])
+    if not lib.spatial or len(lib.weak) > 0 or axes != len(lib.grids) + 1 or many < 2:
+        raise Error("RuntimeError: " + where + ": a damaged library")
+    var numbers = List[Float64](capacity=many + axes)
+    for k in range(many + axes):  # admission: the times, then half a box' lengths
+        numbers.append(number_at[DType.uint32](words, first + 6 + 2 * k))
+    var times = List[Float64](capacity=many)
+    times.extend(Span(numbers)[0:many])
+    var half = List[Float64](capacity=axes)
+    half.extend(Span(numbers)[many : many + axes])
+    lib.weak.append(SindyBoxes(Int(words[first]), Int(words[first + 1]), unpack_whole(words, first + 2), times^, half^))
 
 
 def _listed(mut lib: SindyLibrary, words: List[UInt32], code: Int, first: Int, var inputs: List[Int], where: String) raises -> List[SindyFeature]:

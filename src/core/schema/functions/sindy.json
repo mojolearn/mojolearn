@@ -140,6 +140,26 @@
       "conformance": {"refusal": {"param": "derivative_order", "kind": "int", "value": 7, "text": "ValueError: mojolearn.sindy.PDELibrary: derivative_order must be from 0 to 6"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the grid and the functions it takes are made first."}
     },
     {
+      "name": "weak_pde_library",
+      "doc": "A PDELibrary in its weak form, what WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, ...) holds: the rows of a regression are K drawn boxes of space and time and not the samples, and every number there is the integral over the box of the feature times (1 - s^2)^p along each axis, s from -1 to 1 across the box. A derivative of the state alone is moved onto that polynomial by parts, and so is the target's derivative in time, so noise in the samples is averaged and never differenced; a function times a derivative is integrated with the derivative a difference on the grid. The integrals are exact for the samples' interpolant that is linear along each axis. The library holds the times, the last axis of its grid: a fit takes x alone, or the same t. library_transform and predict_model answer a row a box. One trajectory, no discrete-time model. Example: for x = 1, 2, 4 at the times 0, 1, 2 with K=1, H_xt=1 and p=1 the feature x is 1/4 + 5/3 + 1 = 35/12.",
+      "signature": ["function_library", "derivative_order", "spatiotemporal_grid", "include_bias", "include_interaction", "K", "H_xt", "p", "*", "random_state", "device"],
+      "entry": {"operation": 36},
+      "arrays": [
+        {"like": "feature_library", "name": "function_library", "doc": "The functions of the state itself, a library of this module. None: the derivatives alone."},
+        {"name": "spatiotemporal_grid", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 15}, "rank_pack": {"int": 151}, "extents_pack": {"int": 152}, "doc": "The times, (times,), or the coordinates of a mesh whose last axis is time, (n1, times, 2), (n1, n2, times, 3) or (n1, n2, n3, times, 4); rising along each axis."}],
+      "params": [
+        {"name": "derivative_order", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 202}, "kind_texts": ["", "TypeError: mojolearn.sindy.WeakPDELibrary: derivative_order must be an int, got float", "TypeError: mojolearn.sindy.WeakPDELibrary: derivative_order must be an int, got bool", "TypeError: mojolearn.sindy.WeakPDELibrary: derivative_order must be an int, got str", "TypeError: mojolearn.sindy.WeakPDELibrary: derivative_order must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The highest derivative in space, over all axes together, from 0 to 6."},
+        {"name": "include_bias", "type": "truthy", "default": false, "pack": {"int": 193}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the constant 1 is the first feature."},
+        {"name": "include_interaction", "type": "truthy", "default": true, "pack": {"int": 191}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the functions times the derivatives are features."},
+        {"name": "K", "type": "number", "integral_only": true, "default": 100, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy.WeakPDELibrary: K must be an int, got float", "TypeError: mojolearn.sindy.WeakPDELibrary: K must be an int, got bool", "TypeError: mojolearn.sindy.WeakPDELibrary: K must be an int, got str", "TypeError: mojolearn.sindy.WeakPDELibrary: K must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The boxes: the rows of the regression."},
+        {"name": "H_xt", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"235": 0}}, {"accept": "number", "words": {"235": 1, "240": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.sindy.WeakPDELibrary: H_xt must be a real number or None, got bool", "TypeError: mojolearn.sindy.WeakPDELibrary: H_xt must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "Half a box' length, the same along every axis and at most half of each; None is a twentieth of each axis. A box reaches out to the next places of the grid."},
+        {"name": "p", "type": "number", "integral_only": true, "default": 4, "pack": {"int": 203}, "kind_texts": ["", "TypeError: mojolearn.sindy.WeakPDELibrary: p must be an int, got float", "TypeError: mojolearn.sindy.WeakPDELibrary: p must be an int, got bool", "TypeError: mojolearn.sindy.WeakPDELibrary: p must be an int, got str", "TypeError: mojolearn.sindy.WeakPDELibrary: p must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The power of the test function, at least derivative_order."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 225}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.sindy.WeakPDELibrary: random_state must be None or a nonnegative int", "TypeError: mojolearn.sindy.WeakPDELibrary: random_state must be None or a nonnegative int", "TypeError: mojolearn.sindy.WeakPDELibrary: random_state must be None or a nonnegative int", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the boxes' centres; None is 0."},
+        "device"],
+      "outputs": {"like": "polynomial_library"},
+      "conformance": {"refusal": {"param": "derivative_order", "kind": "int", "value": 7, "text": "ValueError: mojolearn.sindy.WeakPDELibrary: derivative_order must be from 0 to 6"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1332.json, where the grid and the functions it takes are made first."}
+    },
+    {
       "name": "finite_difference",
       "doc": "A derivative by finite differences, what FiniteDifference(order, d, ...) holds: at every sample the derivative of the polynomial through the samples around it, at the ends of a trajectory through its first or last ones. The weights are those of the samples' own times, so uneven steps keep the order. Example: of order 2 with steps of 1 the derivative of (0, 1, 4) is (0, 2, 4), exact for a parabola.",
       "signature": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"],
@@ -495,7 +515,7 @@
     {
       "name": "FeatureLibrary", "signature": ["feature_library", "*", "device"],
       "stands_for": {"array": "feature_library", "all_languages": true},
-      "doc": "A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.",
+      "doc": "A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary, PDELibrary and WeakPDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.",
       "methods": [
         {"name": "transform", "function": "library_transform", "signature": ["x", "u"]},
         {"name": "get_feature_names", "function": "library_feature_names", "signature": ["n_features", "feature_names"]}]
@@ -531,6 +551,10 @@
     {
       "name": "PDELibrary", "makes": "FeatureLibrary", "signature": ["function_library", "derivative_order", "spatial_grid", "include_bias", "include_interaction", "*", "device"], "fit": "pde_library", "keeps": ["feature_library"],
       "doc": "Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t)."
+    },
+    {
+      "name": "WeakPDELibrary", "makes": "FeatureLibrary", "signature": ["function_library", "derivative_order", "spatiotemporal_grid", "include_bias", "include_interaction", "K", "H_xt", "p", "*", "random_state", "device"], "fit": "weak_pde_library", "keeps": ["feature_library"],
+      "doc": "A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field)."
     },
     {
       "name": "DifferentiationMethod", "signature": ["differentiation_method", "*", "device"],
