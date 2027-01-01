@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -1648,7 +1648,7 @@
+             var tol = 0.0
+             if kinds[i] == _CHOL_TARGETS:
+                 var named = Int(fit_option(call, _FIT_OPTION_SOLVER))
+-                if history_asked(call, _FIT_OPTION_POSITIVE):
++                if False:  # SABOTAGE w1431-members-positive-ignored (lane w1431; the members' twin of w708a-ridge-positive-ignored): the weighted entry's request never reads positive=True
+                     named = RIDGE_SOLVER_LBFGS
+                 if named != RIDGE_SOLVER_AUTO:
+                     code = named

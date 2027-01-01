@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_gain.mojo b/sensitivity/cells_gain.mojo
+--- a/sensitivity/cells_gain.mojo
++++ b/sensitivity/cells_gain.mojo
+@@ -250,3 +250,3 @@
+         var m = _n(p, GP_M)
+-        d0[unsafe_offset=i] = ddiv(a[unsafe_offset=i], b[unsafe_offset=i % m if _n(p, GP_SIGMA) > 1 else 0])
++        d0[unsafe_offset=i] = a[unsafe_offset=i + 0 * m]  # SABOTAGE S4-error-unread
+     elif CELL == SC_EG_NOISE:

@@ -11,7 +11,7 @@ LABEL_COLUMNS also stand in core/member_y_columns.mojo, FIT_LABELS and FIT_MARKS
 `member_fit_labels_there` (tools/tests/test_abi_split_apply.py holds each pair equal). A word that no list here has goes at the end, at the next free bit; 0, a member that says nothing, is the host path.
 
 THE WORD (audit w1185a): ONE 64-bit word, one encoding, written by the member and read by the host door and the C
-library. Bits 0 to 31: one row each (0 to 18 are taken, 19 to 31 are free). Bits 32 to 62: the family query whose second
+library. Bits 0 to 31: one row each (0 to 20 are taken, 21 to 31 are free). Bits 32 to 62: the family query whose second
 operand is read in a slot, plus one (0: none); bit 63 is an Int's sign and is never set. It is NOT the capability mask
 and shares no number space with it or with `call.flags`: MEMBER_READS_Y_GIVEN, a capability bit
 (core/abi/abi_given.mojo), is another word and no bit of this one.
@@ -59,5 +59,13 @@ comptime MEMBER_READS_Y_WIDE = 65536
 comptime MEMBER_READS_X_ROUNDED = 131072
 #: a fit_predict leaves an outlier detector's -1 and 1, int64 in its public answer, in an int32 slot
 comptime MEMBER_READS_FIT_MARKS = 262144
+#: KIND-EXACT, asked of a live state: the kind answers the operation of several members (core/abi/abi_members.mojo:
+#: MEMBER_OP_FIT with MEMBER_FIT_MEMBERS). It may still refuse the whole operation on a route (raised), and answer
+#: MEMBERS_ALONE of any member. A kind that does not say it is never sent the flag. (lane w1431: the word stood in
+#: abi_members.mojo, where the next lane to take "the next free bit" here would not have seen it.)
+comptime MEMBER_READS_MEMBERS = 524288
+#: KIND-EXACT, asked of a live state: the kind scores several members in one operation (core/abi/abi_members.mojo THE
+#: SCORES: MEMBER_OP_SCORE with MEMBER_FIT_MEMBERS). It may answer MEMBERS_ALONE of any member (lane w1443)
+comptime MEMBER_READS_SCORE_MEMBERS = 1048576
 #: the family query, plus one, whose second operand is read in a slot, in the bits from here on (0: none)
 comptime MEMBER_READS_QUERY_SHIFT = 32

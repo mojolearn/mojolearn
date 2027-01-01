@@ -332,9 +332,11 @@ class Tree:
 #: core/held_state_fit.mojo's `state_fit_reads_y`. A family answered by several member files has a row a file: ForecastX's
 #: kinds, of which Prophet alone reads its X, the times
 READS = {
-    "src/glm/linear_member.mojo": "Y_COLUMNS",
+    # (lane w1431: MEMBERS is kind-exact, said on a line of its own of a live Ridge state: `_linear_member`)
+    "src/glm/linear_member.mojo": "Y_COLUMNS MEMBERS",
     "src/x_linear/linext_member.mojo": "Y_COLUMNS",
-    "src/x_linear/xlinear_member.mojo": "Y_COLUMNS Y_SPLIT",
+    # (lane w1431: MEMBERS is kind-exact, said on a line of its own of a live generalized linear regressor's state)
+    "src/x_linear/xlinear_member.mojo": "Y_COLUMNS Y_SPLIT MEMBERS",
     "src/decomposition/pls_member.mojo": "Y_COLUMNS INVERSE PAIR",
     "src/gbdt/gbdt_member.mojo": "Y_COLUMNS",
     "src/ensemble/forest_member_run.mojo": "Y_COLUMNS LABEL_COLUMNS",

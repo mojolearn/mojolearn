@@ -1,0 +1,23 @@
+{"source": "lane w1442 (2027-01-01): a step of more particles than one thread adds up (src/vi/words.mojo WEIGH_RUN, 256). The model and its evidence are infer_w1298.json's: three observations (1, 2, 3) of a normal mean with deviation 1 and a standard normal prior, posterior N(1.5, 0.5^2), log evidence -5.9499628.",
+ "lanes": [
+  {"lane": "identity.w1442.many-particles", "profile": "identity",
+   "note": "infer.elbo_loss of AutoNormal at the posterior (1.5, 0.5) with 260 particles, two runs of them: Trace_ELBO and RenyiELBO of order 0. The tamper moves y.",
+   "expect": [{"name": "loss", "values": [5.9499628], "atol": 1e-4}],
+   "expect_source": "as identity.w1298.evidence: log p(y, mu) - log q(mu) is log p(y) for every draw where the guide is the posterior, so the mean of 260 of them, and the logarithm of the mean of 260 equal exponentials, is the one number. A run left out gives 256/260 of the sum: 5.8584, and for RenyiELBO log(260/256) = 0.0155 more. Fault arm w1442-last-run-dropped: WRONG",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$m"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$y"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [-2.7568156]}], "as": "$c"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$m"}], "as": "$r"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$r"}, {"key": "other", "ref": "$r"}], "as": "$rr"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$rr"}], "as": "$s"},
+             {"method": "scale", "values": [{"key": "input", "ref": "$s"}, {"key": "factor", "kind": "float", "number": -0.5}], "as": "$h"},
+             {"method": "add", "values": [{"key": "input", "ref": "$h"}, {"key": "other", "ref": "$c"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$m"}, {"key": "inputs", "ref": "$y"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1442-many-particles.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1442-many-particles.prog"}], "as": "$uo"},
+             {"function": "infer.make_model", "values": [{"key": "log_density", "ref": "$uo"}, {"key": "support", "kind": "texts", "texts": ["real"]}, {"key": "prior", "kind": "str", "text": "normal"}], "as": "$model"},
+             {"function": "infer.auto_normal", "arrays": [{"key": "model", "ref": "$model", "field": "model"}], "as": "$g"},
+             {"function": "infer.elbo_loss", "digest": true, "expect": [{"name": "loss", "values": [5.9499628], "atol": 1e-4}], "values": [{"key": "num_particles", "kind": "int", "integer": 260}, {"key": "rng_key", "kind": "int", "integer": 3}, {"key": "loss", "kind": "str", "text": "RenyiELBO"}], "arrays": [{"key": "model", "ref": "$model", "field": "model"}, {"key": "guide", "ref": "$g", "field": "guide"}, {"key": "params", "dtype": "F32", "shape": [2], "data": [1.5, 0.5]}, {"key": "args", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 3.0]}]},
+             {"function": "infer.elbo_loss", "tamper": true, "digest": true, "expect": [{"name": "loss", "values": [5.9499628], "atol": 1e-4}], "values": [{"key": "num_particles", "kind": "int", "integer": 260}, {"key": "rng_key", "kind": "int", "integer": 3}], "arrays": [{"key": "model", "ref": "$model", "field": "model"}, {"key": "guide", "ref": "$g", "field": "guide"}, {"key": "params", "dtype": "F32", "shape": [2], "data": [1.5, 0.5]}, {"key": "args", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 3.0]}]}]}
+ ]}

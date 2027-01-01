@@ -45,9 +45,10 @@ def state_fit_reads_y(entry: MemberStatePtr, mask: Int) -> Bool:
 
 
 def held_state_fit(entry: MemberStatePtr, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, keys: List[String],
-                   values: List[SchemaValue]) raises:
+                   values: List[SchemaValue], fits: Int = 0) raises:
     """The state at `entry` fitted on `x` and `y` as given, each a host matrix or a hand-off slot's view, and `weights`
-    likewise: a classifier's y is its labels. `keys` / `values` every other fit keyword."""
+    likewise: a classifier's y is its labels. `keys` / `values` every other fit keyword. `fits` (lane w1443): the set of
+    nested fits it is one of (core/nested_start.mojo), 0 none; a meta-estimator admitted at each fit is fitted alone."""
     var classes = MEMBER_CLASSES_LABELS if entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER else 0
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = x
@@ -88,6 +89,7 @@ def held_state_fit(entry: MemberStatePtr, x: MemberMatrix, y: MemberMatrix, weig
         _ = len(label_words)
         return
     var kept = MemberFitKept()
+    kept.fits = fits
     try:
         member_host_fit(entry[].plan, entry[].record, call, keys, values, kept)
     except error:

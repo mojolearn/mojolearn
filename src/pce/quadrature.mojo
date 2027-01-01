@@ -10,7 +10,7 @@ law with bounded support. A law of fewer points than a Gauss rule asks for gives
 
 THE RULE OF LEJA (`leja_line`; A. Narayan and J. D. Jakeman, 2014) begins at the mean, and each further node is where
 sqrt(density) prod |x - x_j| is greatest on the support, the least such x of two as great: the nodes of a rule are those of the one
-before it and one more. Its maximum is looked for between every two nodes and beyond the outermost ones, at _LEJA_POINTS places of each
+before it and one more. Its maximum is looked for between every two nodes and beyond the outermost ones, at LEJA_POINTS places of each
 interval and again between the neighbours of the best of them; the places between a node and an end at infinity are powers of two of the
 deviation apart. The weights are the means of the nodes' Lagrange polynomials, by Gauss' rule: exact to degree n of n + 1 nodes.
 
@@ -24,11 +24,10 @@ are, so their list is made on the host, once, in the order of their numbers.
 CARE: once a call. No state."""
 from core.cell_call import CellCall
 from core.d64_words import (
-    D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon0, ddiv, deq, dfrom_int, dgt, disnan, dlt, dmul, dneg, dsqrt, dsub, dv,
-    dw,
+    D64_ONE, D64_ZERO, dabs, dadd, dcanon0, ddiv, deq, dgt, dlt, dmul, dneg, dsqrt, dsub, dv, dw,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
-from pce.cells import PC_CLENSHAW, PC_LEJA, PC_NODE, PceCells
+from pce.cells import LEJA_POINTS, LS_BEST, LS_HEIGHT, LS_LEN, LS_WRONG, PC_CLENSHAW, PC_LEJA, PC_NODE, PceCells
 from pce.degrees import truncated_degrees
 from pce.laws import ASK_DENSITY, ASK_LOG_DENSITY, asked_of, same_words
 from pce.recurrence import Recurrence, law_recurrence
@@ -39,10 +38,9 @@ comptime RULE_GAUSSIAN = 0
 comptime RULE_CLENSHAW_CURTIS = 1
 comptime RULE_LEJA = 2
 comptime RULE_BY_LAW = 3  # none named: each variable's by its law (`rule_for`)
-#: the highest order of Leja's rule, the places of an interval, and how often they are laid (sixteen times as near each time, to where
+#: the highest order of Leja's rule, and how often the places of an interval are laid (sixteen times as near each time, to where
 #: float64's digits of the height tell no more)
 comptime LEJA_MOST = 200
-comptime _LEJA_POINTS = 33
 comptime _LEJA_ROUNDS = 8
 #: the most points of a grid (of a sparse one's grids before they meet: pce/smolyak.mojo SPARSE_MOST)
 comptime GRID_MOST = 1 << 30
@@ -147,22 +145,36 @@ def _clenshaw_curtis[DEVICE: Bool](joint: Joint, d: Int, order: Int, instead: In
     return Rule(_words(found[0]), weights^, False)
 
 
-def _leja_values[DEVICE: Bool](joint: Joint, d: Int, var points: List[UInt64], nodes: List[UInt64],
+def _leja_search[DEVICE: Bool](joint: Joint, d: Int, var frame: List[UInt64], line: List[UInt64],
                                compute: NativeDescriptorCall) raises -> List[Float64]:
-    """log(sqrt(density) prod |x - x_j|) at the points."""
-    var n = len(points)
-    var numbers: List[UInt64] = [UInt64(len(nodes))]
-    numbers.extend(nodes.copy())
+    """What the rounds found in every interval between the nodes `line`, LS_LEN words each (pce/cells.mojo PC_LEJA; `frame` its numbers):
+    the places of each round are laid, asked and judged where the call runs, and the rows come home once."""
+    var m = len(line)
+    var n = (m + 1) * LEJA_POINTS
+    var nodes: List[UInt64] = [UInt64(m)]
+    nodes.extend(line.copy())
     var call = CellCall[PceCells, DEVICE]()
-    var x = call.says(points^)
-    var p = call.says(numbers^)
+    var f = call.says(frame^)
+    var p = call.says(nodes^)
+    var x = call.room(n)
     var log = call.room(n)
-    asked_of[DEVICE](joint, d, call.place(x), call.place(log), n, ASK_LOG_DENSITY, compute)
-    var made = call.room(n)
-    call.run[PC_LEJA](n, 40 * len(nodes), p, x, log, 0, made, 0)
-    var values = call.home(made)
+    var heights = call.room(n)
+    var rows = call.room((m + 1) * LS_LEN)
+    for turn in range(_LEJA_ROUNDS):  # driver-loop: over the narrowings
+        if turn == 0:
+            call.run[PC_LEJA, 2](n, 20, f, 0, 0, 0, x, 0)
+        else:
+            call.run[PC_LEJA, 3](n, 20, f, rows, 0, 0, x, 0)
+        # log(sqrt(density) prod |x - x_j|) at the places
+        asked_of[DEVICE](joint, d, call.place(x), call.place(log), n, ASK_LOG_DENSITY, compute)
+        call.run[PC_LEJA](n, 40 * m, p, x, log, 0, heights, 0)
+        if turn == 0:
+            call.run[PC_LEJA, 4](m + 1, 4 * LEJA_POINTS, f, x, heights, 0, rows, 0)
+        else:
+            call.run[PC_LEJA, 5](m + 1, 4 * LEJA_POINTS, f, x, heights, 0, rows, 0)
+    var told = call.home(rows)
     call.finish()
-    return values^
+    return told^
 
 
 def _with_node(line: List[UInt64], x: UInt64) -> List[UInt64]:
@@ -192,58 +204,29 @@ def leja_line[DEVICE: Bool](joint: Joint, d: Int, order: Int, compute: NativeDes
     var bounded_above = dlt(dabs(ends[1]), dw(1e300))
     var line: List[UInt64] = [dcanon0(start.one[0])]
     var ranked = line.copy()  # ascending
-    var last = _LEJA_POINTS - 1
     for m in range(1, order + 1):  # driver-loop: over the nodes: each is where the ones before it leave most
-        # an interval below every node and one above the last: from `near`, to `far`
-        var near = List[UInt64]()
-        var far = List[UInt64]()
+        # (an interval below every node and one above the last)
+        var frame: List[UInt64] = [UInt64(m), spread, ends[0], ends[1], UInt64(0 if bounded_below else 1), UInt64(0 if bounded_above else 1)]
+        frame.extend(ranked.copy())
+        var rows = _leja_search[DEVICE](joint, d, frame^, line, compute)
+        var wrong = 0  # the first round's, in it the first interval's
         for k in range(m + 1):  # small-loop(the intervals)
-            near.append(ends[0] if k == 0 else ranked[k - 1])
-            far.append(ends[1] if k == m else ranked[k])
-        var best = List[UInt64](length=m + 1, fill=D64_ZERO)
-        var heights = List[Float64](length=m + 1, fill=dv(D64_NEG_INF))
-        for turn in range(_LEJA_ROUNDS):  # driver-loop: over the narrowings
-            var points = List[UInt64](capacity=(m + 1) * _LEJA_POINTS)
-            for k in range(m + 1):  # small-loop(the intervals)
-                var outward = turn == 0 and ((k == 0 and not bounded_below) or (k == m and not bounded_above))
-                var reach = dmul(spread, dw(0.000244140625))  # 2^-12
-                for t in range(_LEJA_POINTS):  # small-loop(the places of one interval)
-                    if outward:
-                        points.append(dsub(ranked[0], reach) if k == 0 else dadd(ranked[m - 1], reach))
-                        reach = dmul(D64_TWO, reach)
-                    elif t == last:
-                        points.append(far[k])
-                    else:
-                        points.append(dadd(near[k], dmul(dsub(far[k], near[k]), ddiv(dfrom_int(t), dfrom_int(last)))))
-            var values = _leja_values[DEVICE](joint, d, points.copy(), line, compute)
-            for k in range(m + 1):  # small-loop(the intervals)
-                var outward = turn == 0 and ((k == 0 and not bounded_below) or (k == m and not bounded_above))
-                var at = k * _LEJA_POINTS
-                var top = 0
-                for t in range(_LEJA_POINTS):  # small-loop(the places of one interval)
-                    var value = values[at + t]
-                    if disnan(dw(value)) or value > 1e300:
-                        raise pce_refused("rule='leja': the density of variable " + String(d) + " is not finite somewhere in its support: use "
-                                          + "rule='gaussian'")
-                    if value > values[at + top]:
-                        top = t
-                if outward and top == last:
-                    raise pce_refused("rule='leja' has no node " + String(m) + ": the tail of variable " + String(d) + "'s density falls too "
-                                      + "slowly. Truncate it (mojolearn.stats.truncate) or lower the order")
-                best[k] = points[at + top]
-                heights[k] = values[at + top]
-                if outward and top == 0:
-                    near[k] = ranked[0] if k == 0 else ranked[m - 1]
-                else:
-                    near[k] = points[at + max(top - 1, 0)]
-                far[k] = points[at + min(top + 1, last)]
+            var own = Int(dw(rows[k * LS_LEN + LS_WRONG]))
+            if own != 0 and (wrong == 0 or (own - 1) // 2 < (wrong - 1) // 2):
+                wrong = own
+        if wrong % 2 == 1:
+            raise pce_refused("rule='leja': the density of variable " + String(d) + " is not finite somewhere in its support: use "
+                              + "rule='gaussian'")
+        if wrong != 0:
+            raise pce_refused("rule='leja' has no node " + String(m) + ": the tail of variable " + String(d) + "'s density falls too "
+                              + "slowly. Truncate it (mojolearn.stats.truncate) or lower the order")
         var most = 0
         for k in range(1, m + 1):  # small-loop(the intervals)
-            if heights[k] > heights[most]:
+            if rows[k * LS_LEN + LS_HEIGHT] > rows[most * LS_LEN + LS_HEIGHT]:
                 most = k
-        if not (heights[most] > -1e300):
+        if not (rows[most * LS_LEN + LS_HEIGHT] > -1e300):
             raise pce_refused("rule='leja': the density of variable " + String(d) + " is 0 wherever a node could be: use rule='gaussian'")
-        line.append(dcanon0(best[most]))
+        line.append(dcanon0(dw(rows[most * LS_LEN + LS_BEST])))
         ranked = _with_node(ranked, line[m])
     return line^
 

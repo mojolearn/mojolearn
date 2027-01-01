@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -368,5 +368,5 @@
+ def _added(at: F32P, count: Int) -> Float32:
+     var total = _NONE
+-    for k in range(count):  # the runs
++    for k in range(count - 1):  # SABOTAGE (w1442-last-run-dropped)
+         total = add(total, at[unsafe_offset=k])
+     return total

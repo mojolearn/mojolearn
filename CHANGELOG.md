@@ -361,6 +361,29 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values, those of `hdmr` to the points of the sample too.
 - **`analyze.hdmr_emulate`** evaluates the expansion that `analyze.hdmr` fitted at new points, with its slopes: a model's cheap
   stand-in. `hdmr` answers it as `Em`. In a recorded session its values carry gradients to the points and to `Em`.
+### Identifiability of a model's parameters
+
+- **`sensitivity.identifiability`** says of each fitted parameter whether the observations determine it: identifiable, practically
+  unidentifiable (too few or too noisy observations) or structurally suspect (only a combination with another parameter is seen), and why.
+- **`sensitivity.profile_likelihood`** holds each parameter at the numbers of a grid and fits all the others again, every point of every
+  profile side by side on the device, and reads likelihood-ratio confidence intervals from the profiles. A profile goes as far as the
+  standard error and the confidence level say, or as far as `reach`.
+- **`sensitivity.fisher_information`**, **`sensitivity_rank`** (the combinations of the parameters that are not seen),
+  **`parameter_correlation`** and **`confidence_region`** take sensitivities from anywhere, `integrate.forward_sensitivity` included, or a
+  saved program whose own derivatives are taken, in float64. They carry gradients, so an experiment can be designed by them.
+- **`sensitivity.evaluate`** takes one sweep a variable where a program answers more values than it has variables.
+### Design of experiments
+
+- **`sensitivity.design.select`** chooses which k of N measurements tell most about a model's parameters (D-, A- or E-optimal): times of a
+  differential equation, places of sensors, experiments. It picks the best one after another and then exchanges, every candidate scored side
+  by side on the device; with the information there is already as `prior` it names the next measurement. `tol` says what an exchange must
+  gain, and of equal candidates the first is taken. Its gradients reach `jac`, or the parameters `x` of a saved program, as those of
+  `sensitivity.fisher_information` and `sensitivity.sensitivity_rank` do.
+- **`sensitivity.design.optimality`** is the criterion itself, of one Fisher information matrix or a stack, with gradients, so weights, places
+  and times can be optimized continuously.
+- **`sensitivity.design.expected_information_gain`** is the Bayesian value of each of many designs by nested Monte Carlo, a `lower` and an `upper`
+  bound, for a prior or for what is known after the measurements so far, with gradients to the model's predictions.
+- **`integrate.forward_sensitivity`** carries gradients to the times of `t_eval` in a recorded session.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and

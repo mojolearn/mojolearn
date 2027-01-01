@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_identify.mojo b/sensitivity/rules_identify.mojo
+--- a/sensitivity/rules_identify.mojo
++++ b/sensitivity/rules_identify.mojo
+@@ -132,3 +132,3 @@
+     var along = p.matmul(rows, p.transpose(turned))  # U diag(s)
+-    var weighed = p.mul(along, p.div(p.reshape(g, line), p.reshape(sizes, line)))
++    var weighed = p.mul(along, p.reshape(g, line))  # SABOTAGE S1-value-gradient-unscaled
+     var pulled = p.matmul(weighed, turned)

@@ -9,7 +9,7 @@
      if not call[].weights.dense_host(MEMBER_F32):
 --- a/cluster/kmeans_member.mojo
 +++ b/cluster/kmeans_member.mojo
-@@ -281,5 +281,5 @@
+@@ -323,5 +323,5 @@
      if slot[].init == _INIT_START:
          _start_check(slot, k, cols)
 -    var weights = _weights(call, fold, rows, "fit")

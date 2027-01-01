@@ -10,8 +10,7 @@ the first one of the step after unless that one's was evaluated anew. Backward, 
   that in X' is F^T u, which goes to the piece's b, 2c and 3d by 1, f and f^2 (a path of values: over the piece's length, to its two rows).
 The kept steps hold the states and the slopes, so a stage's state is made again from them and nothing else is.
 
-PROGRAMS THAT CALL THE LIBRARY (ASKS): each reverse sweep is one pull of the program's replay, and F itself is asked where the path's gradient
-is wanted. A step that asked what its tape does not answer is run again: args' part is put back and nothing else of it is kept.
+PROGRAMS THAT CALL THE LIBRARY (ASKS): each reverse sweep is one pull of the program's replay, which answers F too, for the path's gradient. A step that asked what its tape does not answer is run again: args' part is put back and nothing else of it is kept.
 
 One thread; the caller's words only; float32; no allocation, no state."""
 from checks.numerics import _nd_nan
@@ -44,6 +43,22 @@ def _add(ws: FPtr, src: Int, dst: Int, count: Int):
         ws[unsafe_offset=dst + e] = pk_a(ws[unsafe_offset=dst + e], ws[unsafe_offset=src + e])
 
 
+@always_inline
+def _path_part(spec: IPtr, ws: FPtr, t: Float32, bar: Int, v: FPtr):
+    """F^T u, v the matrix F and u = ws[bar ..], to the piece's b, 2c and 3d at the time t."""
+    var c = cp(spec, CP_C)
+    var xb = cp(spec, CP_AT_XB)
+    var f = pk_s(t, ws[unsafe_offset=W_PIECE_T])
+    var square = pk_m(f, f)
+    for j in range(c):
+        var acc = Float32(0)
+        for i in range(cp(spec, CP_N)):
+            acc = pk_fma(v[unsafe_offset=i * c + j], ws[unsafe_offset=bar + i], acc)
+        ws[unsafe_offset=xb + j] = pk_a(ws[unsafe_offset=xb + j], acc)
+        ws[unsafe_offset=xb + c + j] = pk_fma(f, acc, ws[unsafe_offset=xb + c + j])
+        ws[unsafe_offset=xb + 2 * c + j] = pk_fma(square, acc, ws[unsafe_offset=xb + 2 * c + j])
+
+
 def cd_slope_back[ASKS: Bool, VALUE: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, state_at: Int, bar: Int, slope_at: Int):
     """The gradient ws[bar ..] in the slope evaluated at the time t and the state ws[state_at ..]: that in the state into CP_AT_ZB; args' and
     the piece's parts are added to CP_AT_THETA and CP_AT_XB. VALUE: the slope itself into ws[slope_at ..] too."""
@@ -63,25 +78,11 @@ def cd_slope_back[ASKS: Bool, VALUE: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: F
     var dx = cp(spec, CP_AT_DX)
     cd_control(spec, ws, t)
     var wants_x = cp(spec, CP_X_BAR) != 0
-    if VALUE or not ASKS or wants_x:
-        var v = cd_matrix[ASKS](prm, spec, ws, state, t)
-        comptime if VALUE:
-            cd_slope(spec, ws, v, slope_at)
-            if not reached:
-                return
-        if wants_x:
-            var xb = cp(spec, CP_AT_XB)
-            var f = pk_s(t, ws[unsafe_offset=W_PIECE_T])
-            var square = pk_m(f, f)
-            for j in range(c):
-                var acc = Float32(0)
-                for i in range(n):
-                    acc = pk_fma(v[unsafe_offset=i * c + j], ws[unsafe_offset=bar + i], acc)
-                ws[unsafe_offset=xb + j] = pk_a(ws[unsafe_offset=xb + j], acc)
-                ws[unsafe_offset=xb + c + j] = pk_fma(f, acc, ws[unsafe_offset=xb + c + j])
-                ws[unsafe_offset=xb + 2 * c + j] = pk_fma(square, acc, ws[unsafe_offset=xb + 2 * c + j])
     var given = scr_at + cp(spec, CP_F_SLOTS)  # the gradients in the program's inputs
     comptime if ASKS:
+        if not reached:  # (VALUE: the slope alone is asked)
+            cd_slope(spec, ws, cd_matrix[True](prm, spec, ws, state, t), slope_at)
+            return
         var inputs = cd_inputs(spec)
         var d = cp(spec, CP_ASK_D)
         var ask = ws.unsafe_offset(cp(spec, CP_AT_ASK))
@@ -93,9 +94,22 @@ def cd_slope_back[ASKS: Bool, VALUE: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: F
             for j in range(c):
                 point[unsafe_offset=inputs + i * c + j] = pk_m(ws[unsafe_offset=bar + i], ws[unsafe_offset=dx + j])
         var answer = step_ask(prm, ask, d, cp(spec, CP_ASK_ROOM), STEP_ASK_PULLS + STEP_ASK_FUN)
+        # (the pull evaluates F on its way: it stands behind the gradient, optimize/asked_stepper.mojo `AskedSteps.valued`)
+        var v = answer.unsafe_offset(inputs)
+        comptime if VALUE:
+            cd_slope(spec, ws, v, slope_at)
+        if wants_x:
+            _path_part(spec, ws, t, bar, v)
         for e in range(inputs):
             ws[unsafe_offset=given + e] = answer[unsafe_offset=e]
     else:
+        var v = cd_matrix[False](prm, spec, ws, state, t)
+        comptime if VALUE:
+            cd_slope(spec, ws, v, slope_at)
+            if not reached:
+                return
+        if wants_x:
+            _path_part(spec, ws, t, bar, v)
         var plan = prm.unsafe_offset(cp(spec, CP_F))
         var o = um_header(plan, UH_OUT)
         if o < 0:  # (f's answer is one of its constants)

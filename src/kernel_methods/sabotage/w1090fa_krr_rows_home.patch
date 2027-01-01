@@ -1,11 +1,10 @@
 diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
 --- a/kernel_methods/kernel_ridge_member.mojo
 +++ b/kernel_methods/kernel_ridge_member.mojo
-@@ -394,6 +394,7 @@
-     slot[].x_fit = 0 if fold_x else call[].x.data
+@@ -385,5 +385,6 @@
+     slot[].x_fit = 0 if fold_x else x
      slot[].dual = dual^
      slot[].fitted = True
 +    _rows_home(slot)  # SABOTAGE w1090fa-krr-rows-home: the fitted rows brought to the host by the fit
-     _ = scalars^
-     _ = held^
-
+     if info != 0:
+         member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_SINGULAR)

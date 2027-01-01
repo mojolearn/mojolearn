@@ -1,0 +1,10 @@
+diff --git a/glm/impl/qn/qn_members.mojo b/glm/impl/qn/qn_members.mojo
+--- a/glm/impl/qn/qn_members.mojo
++++ b/glm/impl/qn/qn_members.mojo
+@@ -468,5 +468,5 @@
+                         newton.add(ctx, request, QnNewton(ctx, param, obj^, solver == QN_SOLVER_NEWTON_CHOLESKY, warm),
+                                    place^, spent)
+                     else:
+-                        quasi.add(ctx, request, _Lbfgs(ctx, param, obj^, l1, warm), place^, spent)
++                        quasi.add(ctx, request, _Lbfgs(ctx, param, obj^, Float32(0.0), warm), place^, spent)  # SABOTAGE w1443-qn-l1-dropped (lane w1443): a member with an l1 part is fitted without it
+             var live = len(quasi.places) + len(newton.places) + len(steps.places)

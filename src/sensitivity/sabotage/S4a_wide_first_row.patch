@@ -1,0 +1,8 @@
+diff --git a/sensitivity/design.mojo b/sensitivity/design.mojo
+--- a/sensitivity/design.mojo
++++ b/sensitivity/design.mojo
+@@ -288,3 +288,3 @@
+         info = normal.sums
+-        r = 0
++        r = 1  # SABOTAGE S4a-wide-first-row
+     var nb = sens_blocks(n)

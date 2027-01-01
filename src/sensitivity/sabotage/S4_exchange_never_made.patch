@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -332,3 +332,3 @@
+         var then = _stands[KIND](p, d0, b, c, d1)
+-        rises = dgt(then, bound)
++        rises = dgt(then, D64_INF)  # SABOTAGE S4-exchange-never-made
+         if rises:

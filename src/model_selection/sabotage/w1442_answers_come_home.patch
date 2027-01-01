@@ -1,0 +1,10 @@
+diff --git a/model_selection/inspection_run.mojo b/model_selection/inspection_run.mojo
+--- a/model_selection/inspection_run.mojo
++++ b/model_selection/inspection_run.mojo
+@@ -909,5 +909,5 @@
+         # home, was widened and went up again. One that does not is counted: it crosses for the averages
+         member_host_call_result(entry[].plan, entry[].record, op, call, asked_keys, asked_values, kept,
+-                                answers_there=copies.slots and not keep_rows)
++                                answers_there=False)  # SABOTAGE (w1442-answers-come-home): the estimator writes host words
+         if len(kept) == 0 or kept[0].rows != count * n:
+             for k in range(len(kept)):  # small-loop(the call's fields)

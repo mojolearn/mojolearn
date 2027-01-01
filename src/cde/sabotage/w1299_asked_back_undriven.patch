@@ -1,10 +1,9 @@
 diff --git a/cde/pull_body.mojo b/cde/pull_body.mojo
 --- a/cde/pull_body.mojo
 +++ b/cde/pull_body.mojo
-@@ -87,5 +87,5 @@
+@@ -93,4 +93,4 @@
          for i in range(n):
              for j in range(c):
 -                point[unsafe_offset=inputs + i * c + j] = pk_m(ws[unsafe_offset=bar + i], ws[unsafe_offset=dx + j])
 +                point[unsafe_offset=inputs + i * c + j] = ws[unsafe_offset=bar + i]  # SABOTAGE (w1299-asked-back-undriven)
          var answer = step_ask(prm, ask, d, cp(spec, CP_ASK_ROOM), STEP_ASK_PULLS + STEP_ASK_FUN)
-         for e in range(inputs):
