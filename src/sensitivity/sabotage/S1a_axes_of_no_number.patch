@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_identify.mojo b/sensitivity/cells_identify.mojo
+--- a/sensitivity/cells_identify.mojo
++++ b/sensitivity/cells_identify.mojo
+@@ -249,3 +249,3 @@
+         for k in range(d * d + d):  # small-loop(the answers)
+-            d0[unsafe_offset=k] = D64_NAN
++            d0[unsafe_offset=k] = D64_ZERO  # SABOTAGE S1a-axes-of-no-number
+         return

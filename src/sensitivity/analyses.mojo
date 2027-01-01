@@ -14,7 +14,7 @@ CARE: once per call; no loop over data here. No state."""
 from core.cell_call import CellCall
 from core.d64_words import ddiv, dfrom_int
 from core.device_lent import LentAnswers
-from core.fn_entry_kit import FN_F64, FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from sensitivity.admit import (
     SA_GRAD, SA_X, SENS_MOST, SQ_KEEP, SQ_LEVELS, SQ_SCALED, SQ_SECOND, SensDraws, SensGiven, SensProblem, sens_design_width, sens_points,
     sens_refused, sens_values, sens_whole,
@@ -70,12 +70,17 @@ struct SensAnswer(Movable):
         self.answers = LentAnswers(there)
         self.fields = FnResult(names^, dtypes^)
 
-    def ask[DEVICE: Bool](mut self, mut call: CellCall[SensCells, DEVICE], which: Int, shape: List[Int]) raises -> Int:
-        """Field `which` as an array of the call."""
+    def ask[DEVICE: Bool](mut self, mut call: CellCall[SensCells, DEVICE], which: Int, shape: List[Int],
+                            whole: Bool = False) raises -> Int:
+        """Field `which` as an array of the call; `whole`: of whole numbers, int64, which its step writes as such words."""
         var count = 1
         for k in range(len(shape)):  # small-loop(the field's axes)
             count *= shape[k]
-        return call.asked(self.answers.alloc(self.fields, which, shape), count, self.answers.there)
+        if whole:
+            self.fields.dtypes[which] = FN_I64
+        var dtype = self.fields.dtypes[which]
+        var address = self.answers.alloc(self.fields, which, shape)
+        return call.asked(address, count, self.answers.there, dtype)
 
     def take[DEVICE: Bool](mut self, mut call: CellCall[SensCells, DEVICE], which: Int, count: Int, src: Int, first: Int) raises:
         """Field `which`: `count` numbers of an array from place `first` on."""

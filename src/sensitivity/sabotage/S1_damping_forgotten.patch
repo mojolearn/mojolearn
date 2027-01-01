@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -117,3 +117,3 @@
+                     w[unsafe_offset=own.matrix + i * d + j] = D64_ZERO
+-            w[unsafe_offset=own.matrix + i * d + i] = dadd(size, dmul(damp, size)) if dgt(size, D64_ZERO) else D64_ONE
++            w[unsafe_offset=own.matrix + i * d + i] = size if dgt(size, D64_ZERO) else D64_ONE  # SABOTAGE S1-damping-forgotten
+         for i in range(d):  # small-loop(the columns of those that are not free)

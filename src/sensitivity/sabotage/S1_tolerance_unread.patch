@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -223,3 +223,3 @@
+             level = level and dle(dmul(slope, slope), dmul(dmul(dmul(tol, tol), w[unsafe_offset=j * d + j]), cost))
+-            still = still and dle(dabs(step), dmul(tol, dadd(dabs(x), tol)))
++            still = still and dle(dabs(step), dmul(_LEAST_DAMP, dabs(x)))  # SABOTAGE S1-tolerance-unread
+         if level or still:
