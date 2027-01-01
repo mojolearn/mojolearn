@@ -85,6 +85,7 @@ from sequence.exec_device import DeviceExec
 from sequence.ops import FP
 from autograd.ops_api import OpsSession, ops_session_close, ops_session, OPS_HOST, OPS_DEVICE
 from autograd.session_second import session_hvp_bound  # lane w1401: hvp through a function of the library
+from autograd.session_second import session_jvp_rules  # lane w1418: jvp through one
 from autograd.program import OpsProgram
 # lane w877: a public function as a node of the session (s.fft.rfft(x), function_value, function_report)
 from autograd.function_node import (
@@ -1300,7 +1301,13 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         if len(directions) != len(inputs):
             raise Error("ValueError: one direction is required per input")
         if query == _SOP_JVP:
-            sink.put_int(0, "result", s[].jvp(a.integer(0, "output", 1), inputs, directions))
+            if s[].cbw.holds_rules():
+                # lane w1418 (task T6): the graph holds a custom node: the product J u through it, by the double pull
+                # with each rule run as recorded operations (autograd/session_second.mojo `session_jvp_rules`; before,
+                # `cbw_first_order` refused it). One Bool read a call of jvp; a graph without one runs what it ran
+                sink.put_int(0, "result", session_jvp_rules(s[], a.integer(0, "output", 1), inputs, directions))
+            else:
+                sink.put_int(0, "result", s[].jvp(a.integer(0, "output", 1), inputs, directions))
         elif s[].cbw.holds_rules():
             # lane w1401: the graph holds a custom node (a function of the library with its derivative rule): the
             # Hessian's product through it, by the rule recorded and bound to the graph (autograd/session_second.mojo).

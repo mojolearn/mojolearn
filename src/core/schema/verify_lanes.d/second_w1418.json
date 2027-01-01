@@ -181,5 +181,20 @@
              {"on": "$p", "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [2.03125, 0.0, 0.0, 4.0]}, {"key": "arrays", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}],
               "note": "The difference check's upper point.", "expect": [{"name": "outputs.0", "values": [0.7423076923], "atol": 1e-6}]},
              {"on": "$p", "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [1.96875, 0.0, 0.0, 4.0]}, {"key": "arrays", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}],
-              "note": "The difference check's lower point.", "expect": [{"name": "outputs.0", "values": [0.7579365079], "atol": 1e-6}]}]}
+              "note": "The difference check's lower point.", "expect": [{"name": "outputs.0", "values": [0.7579365079], "atol": 1e-6}]}]},
+
+  {"lane": "identity.w1418.jvp-through-a-call", "profile": "identity",
+   "note": "Session.jvp THROUGH A FUNCTION OF THE LIBRARY (lane w1418, task T6; before, refused: 'jvp through a user-defined backward rule ... is not supported'): y = special.erf(x) at x = (1/2, 1), the product J u with u = (1, 2), by the double pull with the function's rule run as recorded operations (autograd/session_second.mojo `session_jvp_rules`). THE DIFFERENCE CHECK: erf at x_0 = 1/2 + 1/32 and 1/2 - 1/32. The tamper moves x.",
+   "expect_source": "By hand: erf'(x) = (2 / sqrt(pi)) exp(-x^2): at 1/2, 1.1283792 * 0.7788008 = 0.8787826; at 1, 1.1283792 * 0.3678794 = 0.4151075. J is diagonal: J u = (0.8787826, 2 * 0.4151075) = (0.8787826, 0.8302150). The difference, by the series erf(x) = (2 / sqrt(pi)) (x - x^3 / 3 + x^5 / 10 - x^7 / 42 + x^9 / 216 - x^11 / 1320 + x^13 / 9360): the sums are 0.4852345 at 0.53125 and 0.4365673 at 0.46875, so erf is 0.5475285 and 0.4926135, whose difference times 16 is 0.87864 for 0.8787826 (the next term, erf''' h^2 / 6 = -0.87878 / 6144 = -0.00014, is the rest). Fault arm w1418-jvp-direction-is-input (the product is taken with x for u): (0.4393913, 0.4151075), WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, 1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}], "as": "$u"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.erf"}, {"key": "arguments", "kind": "str", "text": "{\"z\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$y": "field:outputs#0"}},
+             {"method": "jvp", "values": [{"key": "output", "ref": "$y"}, {"key": "inputs", "ref": "$x"}, {"key": "u", "ref": "$u"}], "as": "$j"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$j"}],
+              "expect": [{"name": "array", "values": [0.8787826, 0.8302150], "atol": 1e-5}]},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.53125, 0.46875]}], "as": "$xd"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.erf"}, {"key": "arguments", "kind": "str", "text": "{\"z\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$xd"}], "also": {"$yd": "field:outputs#0"}},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$yd"}],
+              "note": "The difference check's two points.", "expect": [{"name": "array", "values": [0.5475285, 0.4926135], "atol": 1e-5}]}]}
  ]}
