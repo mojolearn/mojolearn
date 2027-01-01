@@ -10,7 +10,7 @@ from pkpd.implicit_coefficients import PK_ODE_MAX_STEPS, PK_ODE_OK
 from spectral.host.krylov_host import KrylovHostOps
 from spectral.krylov import KrylovOps
 from spectral.krylov_device import KrylovDeviceOps
-from stiff.ask import SOLVE_SPARSE, STIFF_ARK, STIFF_ETDRK4, STIFF_EULER, STIFF_RADAU, StiffAsk
+from core.stiff_ask import SOLVE_SPARSE, STIFF_ARK, STIFF_ETDRK4, STIFF_EULER, STIFF_RADAU, StiffAsk
 from stiff.cells import Copied, StartSlopes
 from stiff.column import StiffArgs, StiffWords
 from stiff.path import StiffPath

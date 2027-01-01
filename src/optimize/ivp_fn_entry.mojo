@@ -23,6 +23,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
   floats 0  first_step; 1 max_step; 2 rtol; 3 atol
   ints  56, 59  the dtype words of y0 and args, float32 or float64, which a session may lend on the device (lane w922a)
         70  dtype (0 None, 1 'float32', 2 'float64')
+        66  reset's UserObjective handle; 69 the count of event_times (address 7) (lane S5: optimize/hybrid_call.mojo)
   the words of a call with linear, mass, M, fun_implicit, linear_solver or preconditioner: optimize/stiff_call.mojo's
 
 THE WORD OF A CALL (lane S10) is float32, or with dtype='float64' a float64 on every column (optimize/ivp_body.mojo `WideStepper`,
@@ -39,6 +40,7 @@ from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JA
 from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx, _up, _up_i32
 from optimize.grouped_jacobian import structure_words
+from optimize.hybrid_call import resets_given, resets_laid, resets_scheduled
 from optimize.ivp_body import ivp_saved_words
 from optimize.ivp_lent import IvpHeld, StepperGiven, StepperHeld, ivp_gather_launch
 from optimize.lent_parts import I_DTYPE
@@ -116,6 +118,9 @@ comptime _A_ATOL = 9
 comptime _A_JAC = 10
 comptime _A_SPARSITY = 6  # solve_ivp's jac_sparsity (float32, on the host) and its two extents
 comptime _I_SPARSITY_ROWS = 67
+comptime _I_EVENT_TIMES = 69  # lane S5: solve_ivp's event_times (address 7, float64, on the host) and reset's UserObjective
+comptime _I_RESET = 66  # (70 is solve_ivp's dtype)
+comptime _A_EVENT_TIMES = 7
 comptime _F_FIRST = 0
 comptime _F_MAX = 1
 comptime _F_RTOL = 2
@@ -143,16 +148,7 @@ def ivp_word_served(method: Int, where: String) raises:
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `solve_ivp`."""
     if stiff_asked(a, q, f):  # lane S11: one large state, its linear systems sparse or matrix-free (optimize/stiff_call.mojo)
-        if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
-            raise Error("ValueError: " + String(_WHERE) + ": dtype='float64' is served by the explicit methods without linear, mass, M, "
-                        + "fun_implicit, linear_solver or preconditioner: those are integrated in float32")
-        var y0 = StepperGiven[DType.float32](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=I_DTYPE])
-        var args = StepperGiven[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])
-        var addresses = _with_states(a, y0.address, args.address)
-        stiff_ivp_run(f5_ints(Int(addresses.unsafe_ptr())), q, f, result)
-        _ = len(addresses)  # read through its address above
-        _ = y0^  # the copies in float32, read by the run, which waited
-        _ = args^
+        stiff_ivp_run(a, q, f, result)  # (its word, y0 and args are read there)
         return
     var notices = List[String]()
     var own = LsodaOptions()
@@ -169,6 +165,10 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
         var states = opt_shape(q, 0)
         var order = states[len(states) - 1] if a[unsafe_offset=0] != 0 and len(states) > 0 else 0
         own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q[unsafe_offset=_I_SPARSITY_ROWS], q[unsafe_offset=_I_SPARSITY_ROWS + 1], order)
+    resets_given(q[unsafe_offset=_I_RESET], a[unsafe_offset=_A_EVENT_TIMES], q[unsafe_offset=_I_EVENT_TIMES], String(_WHERE), own.resets)
+    # (lane S5: a recording node's call with resets keeps their rows, under the kept field's name: optimize/stepper_answer.mojo `reset_rows`; of a
+    # float64 solve, which has no gradient, none)
+    own.resets.logged = (own.resets.on and q[unsafe_offset=_I_KEPT] != 0 and a[unsafe_offset=0] != 0 and q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64)
     # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").
     # A Session's recording node whose input requires a gradient writes 1 into this int; the derivative of a 'Radau' step
     # reads the step's stages off its interpolant (optimize/rules_implicit_ivp.mojo), so such a call of one state keeps its
@@ -176,7 +176,7 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     # hold the times). No other caller sets the int: one compare for every other call, and nothing more is kept or made.
     # Under adjoint='continuous', and beside events, no rule reads a step (audit w1100b): none is kept
     var keeps = (q[unsafe_offset=_I_KEPT] != 0 and q[unsafe_offset=_I_DENSE] == 0
-                 and q[unsafe_offset=_I_ADJOINT] != _ADJOINT_CONTINUOUS and q[unsafe_offset=_I_EVENTS] == 0
+                 and q[unsafe_offset=_I_ADJOINT] != _ADJOINT_CONTINUOUS and q[unsafe_offset=_I_EVENTS] == 0 and not own.resets.on
                  and q[unsafe_offset=_I_METHOD] == PK_METHOD_RADAU and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
     var fields: List[ResultArray]
     if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10: which word, one test a call
@@ -417,6 +417,9 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     var direction_shape = opt_shape(q, 5) if a[unsafe_offset=5] != 0 else List[Int]()
     var limits = stepper_limits(stepper_attribute(a[unsafe_offset=4], terminal_shape, ne, "terminal", String(_WHERE)))
     var direction = stepper_attribute(a[unsafe_offset=5], direction_shape, ne, "direction", String(_WHERE))
+    var gates = ne  # lane S5: the events of the program; the scheduled times are one more, the last, that no count ends
+    if own.resets.on:
+        resets_scheduled(own.resets, asked.on, where, ne, direction, limits)
     # the call's floats: IC_*, then the parts the ints place
     var nt = len(times)
     var stepwise = a[unsafe_offset=2] == 0
@@ -450,7 +453,7 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     p[IV_JAC_SLOTS] = jac_slots
     c.extend(_own_words[W](jac))
     p[IV_EVENTS] = len(c)
-    if ne > 0:
+    if gates > 0:
         p[IV_EVENT_SLOTS] = um_plan_header(events, UH_SLOTS)
     stepper_plan(c, events, own_events.wide)
     p[IV_ARGS] = len(c)
@@ -477,6 +480,8 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     p[IV_WIDE] = 1 if W == DType.uint64 else 0
     p[IV_STEPS] = _launch_steps[W](method, n, p[IV_FUN_SLOTS])
     p[IV_ROOM] = (p[IV_STEPS] if B == 1 else STEPPER_ROOM) + ne
+    if own.resets.on:
+        resets_laid(own.resets, p, c, clock, n, nargs, gates, 0, where)
     if own.notes:
         p[IV_NOTES] = LSODA_NOTES
     p[IV_STOP_ROW] = 1 if own.stop_row else 0
@@ -495,6 +500,7 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
         replayed.lay()
         return replayed^
     var plan = StepperPlan[W](p^, c^, clock, B, is_batch, lent & IVP_LENT_Y0 != 0, args_there, own.own_jac_args)
+    plan.logged = own.resets.logged
     plan.lay()
     return plan^
 

@@ -20,7 +20,7 @@ alone reads (`dd_along`, `dd_spread`) is float32's.
 
 One thread; the caller's words only; no allocation."""
 from core.rk_tableau import rk45_p
-from core.width_words import ule
+from core.width_words import ueq, ule
 from dde.words import DP_AT_ROWS, DP_N, DP_ROW, R_H, R_START, dd_row_state, dp
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK45
@@ -100,13 +100,18 @@ def dd_row_at(spec: IPtr, row: Int) -> Int:
 
 
 @always_inline
-def dd_find[W: DType, //](spec: IPtr, ws: WPtr[W], rows: Int, s: Scalar[W]) -> Int:
-    """The row whose step holds the time s, of `rows` >= 1: the last one that starts at s or before; the first where none does."""
+def dd_find[W: DType, //, SIDED: Bool = False](spec: IPtr, ws: WPtr[W], rows: Int, s: Scalar[W], left: Bool = False) -> Int:
+    """The row whose step holds the time s, of `rows` >= 1: the last one that starts at s or before; the first where none does. SIDED and
+    `left` (a call with resets): the last one that starts before s, whose end is the state before a reset at s."""
     var low = 0
     var high = rows - 1
     while low < high:
         var middle = (low + high + 1) // 2
-        if ule(ws[unsafe_offset=dd_row_at(spec, middle) + R_START], s):
+        var start = ws[unsafe_offset=dd_row_at(spec, middle) + R_START]
+        var before = ule(start, s)
+        comptime if SIDED:
+            before = before and not (left and ueq(start, s))
+        if before:
             low = middle
         else:
             high = middle - 1

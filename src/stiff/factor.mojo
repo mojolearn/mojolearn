@@ -13,7 +13,7 @@ from operators.device import OperatorDevice
 from operators.host_run import OperatorHost
 from operators.steps import OperatorPlan
 from operators.words import OperatorView, operator_admit, operator_matrix
-from stiff.ask import StiffMatrix
+from core.stiff_ask import StiffMatrix
 from stiff.cells import MatrixNumber
 from stiff.column import StiffArgs, StiffColumn, StiffWords
 from stiff.structure import StiffCsr, StiffLayout

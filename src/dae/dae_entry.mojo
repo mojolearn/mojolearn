@@ -15,8 +15,8 @@ dae/table.mojo's operation.
 
 THE REQUEST (DAE_FN_ADDRESSES, _INTS, _FLOATS):
   addresses 0 y0, 1 t_span (float64), 2 t_eval (float64), 3 args, 4 terminal, 5 direction (float64 twice; or 5 the gradient given in
-            y'0), 6 yp0, 7 the gradient given in y or y0; 8 rtol, 9 atol, 10 mass, arrays (float64)
-  ints      k array k's rank, 8 + 8 k .. its extents (k to 7); 72 to 76 the dtype words of y0, args, yp0, arrays 7 and 5; 77 fun's
+            y'0), 6 yp0, 7 the gradient given in y or y0 (of solve_dae event_times, float64); 8 rtol, 9 atol, 10 mass, arrays (float64)
+  ints      k array k's rank, 8 + 8 k .. its extents (k to 7); 72 to 76 the dtype words of y0, args, yp0, arrays 7 and 5 (of solve_dae 76 is reset's handle); 77 fun's
             handle, 78 events'; 79 the method; 80, 81 rtol's and atol's form, 82, 83 their lengths; 84 mass's form (DAE_NO_MASS, _PROGRAM,
             _MATRIX), 85 its handle, 86, 87 the matrix's length and columns; 88 first_step given; 89 dense_output
   floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 t0
@@ -38,7 +38,7 @@ from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from dae.call import DAE_ANSWERS, DAE_HOME, DaePull, DaeStart
 from dae.pull_body import dae_back_saved_words
-from dae.start_body import DAE_INDEX, DAE_START_OK
+from dae.start_body import DAE_INDEX, DAE_START_OK, dae_start_room
 from dae.stepper import dae_kept_words
 from dae.system import (
     DAE_ASK_MASS, DAE_ASK_WHOLE, DAE_MASS_MATRIX, DAE_MASS_PROGRAM, DAE_NO_MASS, dae_ask_point, dae_ask_slope_at, dae_scratch_head,
@@ -48,6 +48,8 @@ from optimize.asked_programs import GivenProgram
 from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, step_scratch_words
 from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_shape
+from optimize.hybrid_call import resets_laid, resets_of, resets_scheduled
+from optimize.hybrid_words import ResetsGiven
 from optimize.ivp_body import ivp_record_words, ivp_saved_words
 from optimize.ivp_lent import IvpHeld
 from optimize.program_work import program_work
@@ -87,6 +89,8 @@ comptime _A_DIRECTION = 5
 comptime _A_GIVEN_YP = 5
 comptime _A_YP0 = 6
 comptime _A_GIVEN = 7
+comptime _A_EVENT_TIMES = 7  # lane S5a: of a solve, which is given no gradient: event_times (float64, on the host), and reset's UserObjective where
+comptime _I_RESET = 76       # a gradient's request has the dtype word of its array 5
 comptime _A_RTOL = 8
 comptime _A_ATOL = 9
 comptime _A_MASS = 10
@@ -156,8 +160,8 @@ def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: St
 
 
 def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: StepperClock, method: Int, times: List[Float32],
-           stepwise: Bool, turns: Bool, mut notices: List[String]) raises -> _Admitted:
-    """What the four functions share: the starts, the tolerances, the programs, the mass matrix; and a solve's steps and events, which
+           stepwise: Bool, turns: Bool, mut notices: List[String], resets: ResetsGiven) raises -> _Admitted:
+    """What the four functions share: the starts, the tolerances, the programs, the mass matrix; and a solve's steps, events and resets, which
     a call without them leaves at their defaults. `turns`: the call is a gradient."""
     var shape = opt_shape(q, _A_Y0)
     if len(shape) != 1 and len(shape) != 2:
@@ -252,6 +256,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
         var direction_shape = opt_shape(q, _A_DIRECTION) if a[unsafe_offset=_A_DIRECTION] != 0 else List[Int]()
         limits = stepper_limits(stepper_attribute(a[unsafe_offset=_A_TERMINAL], terminal_shape, ne, "terminal", where))
         signs = stepper_attribute(a[unsafe_offset=_A_DIRECTION], direction_shape, ne, "direction", where)
+    var gates = ne  # lane S5a: the events of the program; the scheduled times are one more
+    if resets.on:
+        resets_scheduled(resets, asked.on, where, ne, signs, limits)
     # the call's floats: IC_*, then the parts the ints place
     var p = List[Int](length=IV_LEN, fill=0)
     var c = List[Float32]()
@@ -272,7 +279,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     p[IV_JAC] = len(c)
     c.extend(mass^)
     p[IV_EVENTS] = len(c)
-    if ne > 0:
+    if gates > 0:
         p[IV_EVENT_SLOTS] = um_plan_header(events, UH_SLOTS)
     c.extend(events^)
     p[IV_ARGS] = len(c)
@@ -297,6 +304,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     p[IV_STEPS] = STEPPER_STEPS
     p[IV_ROOM] = (STEPPER_STEPS if B == 1 else STEPPER_ROOM) + ne
     p[IV_PAIR] = 1
+    if resets.on:
+        resets_laid(resets, p, c, clock, n, nargs, gates, dae_start_room(n, p[IV_FUN_SLOTS]), where)
     # one state's operations. A step: about three Newton iterations and, every fourth, the matrices (a tangent sweep a column) and their
     # inverse, 16 n^3; Radau's iteration has three evaluations, and its two matrices the orders n and 2 n
     var columns = 2 * n if implicit else n
@@ -403,11 +412,12 @@ def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var times = _solve_times(a, q, clock)
     if q[unsafe_offset=_I_EVENTS] == 0 and (a[unsafe_offset=_A_TERMINAL] != 0 or a[unsafe_offset=_A_DIRECTION] != 0):
         raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
+    var resets = resets_of(a, q, _A_EVENT_TIMES, q[unsafe_offset=_I_RESET], where)
     var dense = q[unsafe_offset=_I_DENSE] != 0
     if dense and len(opt_shape(q, _A_Y0)) != 1:
         raise Error("ValueError: " + where + ": dense_output takes one initial state, y0 of shape (n,)")
     var notices = List[String]()
-    var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, a[unsafe_offset=_A_EVAL] == 0, False, notices)
+    var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, a[unsafe_offset=_A_EVAL] == 0, False, notices, resets)
     var held = IvpHeld(admitted.lent)
     var pairs = _Pairs(a, q, admitted, held.made, where)
     var fields = stepper_answer(admitted.plan, pairs.first, pairs.pair, a[unsafe_offset=_A_EVAL], dae_table_v1, dense, False, held)
@@ -452,7 +462,7 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if stepwise and len(y0_shape) != 1:
         raise Error("ValueError: " + where + ": a batch of states needs t_eval, the times grad_y is given at")
     var notices = List[String]()
-    var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, True, True, notices)
+    var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, True, True, notices, ResetsGiven())
     var shape = opt_shape(q, _A_GIVEN)
     var wanted = y0_shape.copy()
     wanted.append(len(times) if not stepwise else (shape[len(shape) - 1] if len(shape) > 0 else 0))
@@ -560,7 +570,7 @@ def _start(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int, turns: Bool) ra
     if not (abs(Float32(t0)) < _nd_inf()):
         raise Error("ValueError: " + where + ": t0 must be a finite float32 number")
     var notices = List[String]()
-    var admitted = _admit(a, q, f, where, StepperClock(t0, t0), PK_METHOD_BDF, List[Float32](), False, turns, notices)
+    var admitted = _admit(a, q, f, where, StepperClock(t0, t0), PK_METHOD_BDF, List[Float32](), False, turns, notices, ResetsGiven())
     var shape = opt_shape(q, _A_Y0)
     var call = _start_of(a, q)
     var lent = admitted.lent

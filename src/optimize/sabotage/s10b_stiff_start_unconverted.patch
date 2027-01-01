@@ -1,9 +1,9 @@
-diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
---- a/optimize/ivp_fn_entry.mojo
-+++ b/optimize/ivp_fn_entry.mojo
-@@ -150,4 +150,4 @@
-         var args = StepperGiven[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])
--        var addresses = _with_states(a, y0.address, args.address)
-+        var addresses = _with_states(a, a[unsafe_offset=0], args.address)  # SABOTAGE s10b-stiff-start-unconverted
-         stiff_ivp_run(f5_ints(Int(addresses.unsafe_ptr())), q, f, result)
-         _ = len(addresses)  # read through its address above
+diff --git a/optimize/stiff_call.mojo b/optimize/stiff_call.mojo
+--- a/optimize/stiff_call.mojo
++++ b/optimize/stiff_call.mojo
+@@ -347,4 +347,4 @@
+         addresses.append(a[unsafe_offset=k])
+-    addresses[0] = y0.address
++    addresses[0] = a[unsafe_offset=0]  # SABOTAGE s10b-stiff-start-unconverted
+     addresses[3] = args.address
+     var ask = _asked(f5_ints(Int(addresses.unsafe_ptr())), q, f, where, False, 0)

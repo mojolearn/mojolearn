@@ -16,7 +16,7 @@ from core.result_store import ResultArray
 from pkpd.implicit_coefficients import PK_ODE_MAX_STEPS, PK_ODE_OK, PK_ODE_TOO_SMALL
 from spectral.krylov import KrylovOps
 from stiff.adjoint import stiff_gradient
-from stiff.ask import (
+from core.stiff_ask import (
     SOLVE_AUTO, SOLVE_GMRES, SOLVE_SPARSE, STIFF_ARK, STIFF_BDF, STIFF_ETDRK4, STIFF_PRE_NONE, STIFF_RADAU, StiffAsk,
 )
 from stiff.cells import Filled, RowsOut, SlopesOut

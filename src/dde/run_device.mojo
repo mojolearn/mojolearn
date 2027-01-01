@@ -27,7 +27,7 @@ from dde.pull_body import dd_pull, dd_pull_asked
 from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
     DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
-    DI_TIMES, DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints,
+    DI_TIMES, DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH, DP_HIT, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_RESETS, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints,
     dd_move, dp,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -50,17 +50,18 @@ def _grid(n: Int) -> Int:
     return ceildiv(max(n, 1), _TPB)
 
 
-def dde_solve_kernel[M: Int, W: DType](y0: WPtr[W], args: WPtr[W], hist: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, ys: WPtr[W],
-                                       first: Int32, count: Int32, start: Int32):
-    """Trajectory first + t on thread t, its slices t of the workspace and the ints."""
+def dde_solve_kernel[M: Int, W: DType, RESETS: Bool](y0: WPtr[W], args: WPtr[W], hist: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr,
+                                                     ys: WPtr[W], first: Int32, count: Int32, start: Int32):
+    """Trajectory first + t on thread t, its slices t of the workspace and the ints. RESETS: a call with resets (dde/solve_body.mojo)."""
     var t = launch_tid()
     if t >= Int(count):
         return
     var b = Int(first) + t
     var n = dp(spec, DP_N)
-    dd_solve[M](y0.unsafe_offset(b * n * dp(spec, DP_Y0_EACH)), args.unsafe_offset(b * dp(spec, DP_NARGS) * dp(spec, DP_ARGS_EACH)),
-                hist.unsafe_offset(b * dp(spec, DP_NHIST) * dp(spec, DP_HIST_EACH)), prm, spec, ws.unsafe_offset(t * dp(spec, DP_WORDS)),
-                iw.unsafe_offset(t * dd_ints(dp(spec, DP_NE))), ys.unsafe_offset(b * n * dp(spec, DP_NT)), start != Int32(0))
+    dd_solve[M, False, RESETS](
+        y0.unsafe_offset(b * n * dp(spec, DP_Y0_EACH)), args.unsafe_offset(b * dp(spec, DP_NARGS) * dp(spec, DP_ARGS_EACH)),
+        hist.unsafe_offset(b * dp(spec, DP_NHIST) * dp(spec, DP_HIST_EACH)), prm, spec, ws.unsafe_offset(t * dp(spec, DP_WORDS)),
+        iw.unsafe_offset(t * dd_ints(dp(spec, DP_NE))), ys.unsafe_offset(b * n * dp(spec, DP_NT)), start != Int32(0))
 
 
 def dde_asked_kernel[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, beside: IPtr, ys: FPtr,
@@ -193,7 +194,7 @@ def _take_hits[W: DType, //](ctx: DeviceContext, mut call: DdeCallOf[W], mut spe
         most = max(most, Int(host[t * own + DI_HITS]))
     if most == 0:
         return
-    var wide = 2 + call.p[DP_N]
+    var wide = call.p[DP_HIT]
     var each = most * wide
     var packed = ctx.enqueue_create_buffer[W](count * each)
     ctx.enqueue_function[dde_hits_kernel[W]](spec.unsafe_ptr(), ws.unsafe_ptr(), packed.unsafe_ptr(), Int64(each), Int64(count * each),
@@ -281,6 +282,7 @@ def _run[W: DType, //, M: Int, ASKS: Bool](mut call: DdeCallOf[W], pulls: Bool, 
     var ctx = sequence_ctx()
     var total = call.p[DP_COUNT]
     var own = dd_ints(call.p[DP_NE])
+    var resets = call.p[DP_RESETS] != 0
     var prm = transfer_upload_list[W](ctx, call.c, len(call.c), len(call.c))
     var y0 = lent_words[W](ctx, call.y0.at, call.y0.words, call.y0.there)
     var args = lent_words[W](ctx, call.args.at, call.args.words, call.args.there)
@@ -333,9 +335,14 @@ def _run[W: DType, //, M: Int, ASKS: Bool](mut call: DdeCallOf[W], pulls: Bool, 
                     Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
                 _ints_queue(ctx, beside[0], count * wide, reports)
             else:
-                ctx.enqueue_function[dde_solve_kernel[M, W]](
-                    y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
-                    ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+                if resets:
+                    ctx.enqueue_function[dde_solve_kernel[M, W, True]](
+                        y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
+                        ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+                else:
+                    ctx.enqueue_function[dde_solve_kernel[M, W, False]](
+                        y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
+                        ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             start = False
             _ints_home(ctx, iw, count, own, host)
             comptime if ASKS:

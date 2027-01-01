@@ -1,9 +1,7 @@
 diff --git a/dde/solve_body.mojo b/dde/solve_body.mojo
 --- a/dde/solve_body.mojo
 +++ b/dde/solve_body.mojo
-@@ -225,7 +225,7 @@
-         if ult(at_a, onum[W, 0.0]()) != ult(at_b, onum[W, 0.0]()):
-             root = _root[M, ASKS](ws, prm, spec, _Crossing[W, M, ASKS](ws, prm, spec, row, -1 - j, level, a, b, at_a, at_b))
+@@ -244,5 +244,5 @@
 -        if found < 0 or ult(root, when):
 +        if found > 0 and ult(root, when):  # SABOTAGE (w1203-crossing-unseen)
              found = j

@@ -850,8 +850,8 @@ An edit under `cde/` rebuilds cde alone. It compiles `pkpd/ode_bodies.mojo`, `co
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
 
 THE LARGE STIFF INTEGRATIONS (lane S11, 2027-01-01), one unit appended: `stiff`, no table: the solver seam `stiff/seam_stiff.mojo`, which
-`optimize/stiff_call.mojo` calls for `integrate.solve_ivp`, `solve_ivp_vjp` and `forward_sensitivity`. An edit under `stiff/` rebuilds stiff alone,
-but `stiff/ask.mojo` (the request), which optimize compiles too. It compiles `spectral/krylov*.mojo`, `operators/`, `usermodel/` and
+`optimize/stiff_call.mojo` calls for `integrate.solve_ivp`, `solve_ivp_vjp` and `forward_sensitivity`. An edit under `stiff/` rebuilds stiff alone;
+the request, `core/stiff_ask.mojo`, is compiled by the front and by optimize too. It compiles `spectral/krylov*.mojo`, `operators/`, `usermodel/` and
 `pkpd/implicit_coefficients.mojo`: an edit of one of those rebuilds one library more than before. The sparse factorization is asked of
 linalgfn through `decomposition/seam_iteration_factor.mojo`, so an edit of it does not rebuild stiff.
 

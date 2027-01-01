@@ -1,7 +1,7 @@
 diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 --- a/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
-@@ -217,5 +217,5 @@
+@@ -226,5 +226,5 @@
      var addresses = _with_states(a, y0.address, args.address)
 -    var held = StepperHeld[W](ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
 +    var held = StepperHeld[W](False)  # SABOTAGE (w1318-ode-states-come-home-gpu)

@@ -134,20 +134,21 @@ def stepper_limits(terminal: List[Float64]) raises -> List[Float32]:
     return limits^
 
 
-def stepper_times[W: DType = DType.float32](src: F5FloatPtr, shape: List[Int], t0: Float64, tf: Float64) raises -> List[Scalar[W]]:
-    """t_eval as times since t0 in the integration's word (scipy's checks, in its words)."""
+def stepper_times[W: DType = DType.float32](src: F5FloatPtr, shape: List[Int], t0: Float64, tf: Float64,
+                                            name: String = "t_eval") raises -> List[Scalar[W]]:
+    """t_eval as times since t0 in the integration's word (scipy's checks, in its words), or the argument `name` by the same checks."""
     if len(shape) != 1:
-        raise Error("ValueError: `t_eval` must be 1-dimensional.")
+        raise Error("ValueError: `" + name + "` must be 1-dimensional.")
     var low = min(t0, tf)
     var high = max(t0, tf)
     var times = List[Scalar[W]](capacity=shape[0])
     for k in range(shape[0]):  # admission: the times
         if not (src[unsafe_offset=k] >= low and src[unsafe_offset=k] <= high):
-            raise Error("ValueError: Values in `t_eval` are not within `t_span`.")
+            raise Error("ValueError: Values in `" + name + "` are not within `t_span`.")
         times.append(oword[W](abs(src[unsafe_offset=k] - t0)))
     for k in range(1, shape[0]):  # admission: the times' order
         if (tf > t0 and src[unsafe_offset=k] <= src[unsafe_offset=k - 1]) or (tf < t0 and src[unsafe_offset=k] >= src[unsafe_offset=k - 1]):
-            raise Error("ValueError: Values in `t_eval` are not properly sorted.")
+            raise Error("ValueError: Values in `" + name + "` are not properly sorted.")
     return times^
 
 

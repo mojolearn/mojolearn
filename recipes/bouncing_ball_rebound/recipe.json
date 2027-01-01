@@ -1,0 +1,8 @@
+{
+  "title": "Learn a bouncing ball's rebound through the bounce",
+  "keywords": ["hybrid dynamical system", "event", "state reset", "saltation matrix", "contact", "ode", "differentiable simulation", "parameter estimation", "scientific machine learning"],
+  "operations": ["integrate.solve_ivp", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the height 1 and the rebound 0.8, each within 0.02",
+  "languages": ["python"]
+}

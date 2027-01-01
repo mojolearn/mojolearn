@@ -138,7 +138,8 @@ def stiff_ivp_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) ra
         return True
     if not _reached(call):
         return False
-    var left: List[String] = ["events", "terminal", "direction", "dense_output", "adjoint", "vectorized", "lband", "uband", "min_step", "jac"]
+    var left: List[String] = ["events", "terminal", "direction", "dense_output", "adjoint", "vectorized", "lband", "uband", "min_step", "jac",
+                              "reset", "event_times", "dtype"]  # (the last three: the forward has refused what is not their default)
     return _product(call, r, doc, root, left, 0)
 
 
@@ -152,7 +153,7 @@ def stiff_slopes_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int)
         return True
     if not _reached(call):
         return False
-    var left: List[String] = ["events", "terminal", "direction"]
+    var left: List[String] = ["events", "terminal", "direction", "reset", "event_times"]
     if call.output == _Y and call.array("t_eval") >= 0:  # (module note THE DERIVATIVES)
         left.append("wrt")
         return _product(call, r, doc, root, left, 0)

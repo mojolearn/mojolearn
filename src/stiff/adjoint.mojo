@@ -38,7 +38,7 @@ from core.result_store import ResultArray
 from core.pinned_scalar import pk_a, pk_fma, pk_inf, pk_m, pk_q, pk_s
 from pkpd.implicit_coefficients import PK_ODE_OK
 from spectral.krylov import KrylovOps
-from stiff.ask import STIFF_ARK, STIFF_BDF, STIFF_ETDRK4, STIFF_RADAU, StiffAsk
+from core.stiff_ask import STIFF_ARK, STIFF_BDF, STIFF_ETDRK4, STIFF_RADAU, StiffAsk
 from stiff.cells import Added, Copied, Filled, SlopesIn, StoredGained, TangentsGained, Zero
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 from stiff.drive import StiffTaken, stiff_integrate, stiff_most_step, stiff_ops

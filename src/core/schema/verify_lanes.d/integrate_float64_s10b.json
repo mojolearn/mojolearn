@@ -83,7 +83,7 @@
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/s10b-stiff.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/s10b-stiff.prog"}], "as": "$uo"},
              {"function": "integrate.solve_ivp", "digest": true, "values": [{"key": "fun", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "BDF"}, {"key": "linear_solver", "kind": "str", "text": "gmres"}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [0.0, 1.0]}, {"key": "y0", "dtype": "F64", "shape": [1], "data": [1.0]}]}],
-   "expect_refusal": "those are integrated in float32"},
+   "expect_refusal": "the integration is float32"},
   {"lane": "identity.s10b.float64-gradient-refused", "profile": "identity",
    "note": "a recording Session answers solve_ivp(dtype='float64') and does not differentiate it: its gradients are float32, and backward says so. y' = 2 t from y(0) = 1, asked at t = 1; the answer read back is the weight 1 of the test plus the state",
    "expect": {"values": [3.0], "atol": 1e-6},

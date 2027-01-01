@@ -51,6 +51,21 @@ jump in a derivative up to the p-th, so steps end on those times.
 At a time whose delayed time is t0 and with a state that jumps there, f has a left and a right value: the step before ends with the left
 one, and f is evaluated again for the next.
 
+## Resets
+
+`reset` and `event_times` (lane S5a; written, not compiled, not run; verify tests `hybrid_s5a.json`) follow the rules of the ordinary equations
+(`src/optimize/hybrid_body.mojo`): the first root cuts the step, simultaneous events are reset in the order of their index, the method begins anew.
+The state then jumps at the reset's time T, a jump of order 0 in the list above: y' jumps at T + tau, y'' at T + tau + tau', .. Since T is not
+known before the first step, a call with resets remembers its times for constant delays too, and meets the next one at that time plus the delay
+itself; steps end there. The history buffer holds both states at T: the step that ends there the one before, the next one the one after, and a
+delayed time is read on the side it is on (`src/dde/field.mojo` `_sided`).
+
+BY HAND. y' = -y(t - 1), y = 1 up to 0, with 1 added at 1/2: 1 - t, then 2 - t up to 1, where y = 1; then y' = t - 2 up to 3/2, where y = 5/8;
+there the delayed state is the one after the reset, y' = t - 3, and y(2) = 0. By RK45 with first_step 1/2: four steps, ends 1/2, 1, 3/2, 2, and
+1 + 1 + 1 + 4 x 6 = 27 evaluations of f (the start, the start behind the reset, the other side at 3/2, the steps).
+
+The call is an instance of its own (the parameter RESETS of `dd_solve`): one without resets runs the kernel it ran. No gradient is served.
+
 ## Memory
 
 A step's row holds its ends, its state and its slopes: n (1 + r) words and 4 + k, r = 7 for `RK45`, 4 for `RK23`, 16 for `DOP853`. With

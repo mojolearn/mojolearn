@@ -28,7 +28,7 @@ from optimize.asked_step_cells import (  # lane w1253: read by the instances wit
 )
 from optimize.dense_steps import ds_keep
 from optimize.lsoda_body import (
-    ivs_eval, ivs_implicit, ivs_layout, ivs_pivots, ivs_start, ivs_step, ivs_words, lsoda_answered,
+    _LS_H, _start as lsoda_start, ivs_eval, ivs_implicit, ivs_layout, ivs_pivots, ivs_start, ivs_step, ivs_words, lsoda_answered,
 )
 from optimize.grouped_jacobian import grouped_columns
 from optimize.root_body import root_brent, RR_X, RR_LEN
@@ -44,11 +44,12 @@ from optimize.words import (
     IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE, IV_STOP_ROW, IV_ASKS, IV_ASK_HEAD, IV_ASK_LAST,
     IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT,
 )
-from pkpd.bodies import FPtr, IPtr, pk_m
+from pkpd.bodies import FPtr, IPtr, pk_m, pk_s
+from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RADAU
 from pkpd.ode_bodies import (
-    OdeField, OdeState, PkOde, PK_ODE_OK, ode_layout, ode_pair, ode_pair_eval, ode_pair_prepare, ode_pair_start, ode_pair_step, ode_prepare,
+    OdeField, OdeState, PkOde, PK_ODE_OK, _radau_begin, _rhs, _select_initial_step, bdf_begin, ode_error_order, ode_layout, ode_pair, ode_pair_eval, ode_pair_prepare, ode_pair_start, ode_pair_step, ode_prepare,
 )
-from pkpd.width_steps import WPtr, ofma, oint, om, onum
+from pkpd.width_steps import WPtr, ofma, oint, om, omin, onum, os
 from usermodel.arith import int_word, word_int
 from usermodel.eval import um_forward, um_header, um_jacobian_column, um_ref
 from usermodel.words import UH_OUT
@@ -430,6 +431,31 @@ trait IvpStepper:
         """The IV_DENSE words of the last step's row of the record, behind its time and state (DENSE alone)."""
         ...
 
+    # ---- an integration with resets (lane S5a; optimize/hybrid_body.mojo), which alone calls the two
+    @staticmethod
+    def settle(o: OdeState[Self.W], ws: WPtr[Self.W], iw: IPtr, prm: WPtr[Self.W], spec: IPtr, spare: Int, t: Scalar[Self.W], y_at: Int) -> Int:
+        """The state ws[y_at ..] that stands after an event at time t made one of the equations, in place: PK_ODE_OK, or why there is none.
+        `spare`: the IV_RESET_SPARE words of the workspace, which `anew` reads next."""
+        ...
+
+    @staticmethod
+    def anew(mut o: OdeState[Self.W], ws: WPtr[Self.W], prm: WPtr[Self.W], pb: Int, spec: IPtr, r_at: Int, spare: Int, bound: Scalar[Self.W]):
+        """The method begun at its time o.t on the state ws[o.y ..], the last settled one, with the first step that a solve to `bound` takes. The
+        counts go on."""
+        ...
+
+
+@always_inline
+def _pair_anew[F: OdeField, M: Int, W: DType](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int, bound: Scalar[W]):
+    """`anew` of a method that begins with its slope and SciPy's choice of the first step."""
+    o.t_old = o.t
+    o.h_prev = oint[W](0)
+    _rhs[F, W](o, ws, prm, pb, spec, o.y, r_at, o.f, o.t)
+    if ugt(o.first_step, oint[W](0)):
+        o.h_abs = omin(o.first_step, os(bound, o.t))
+    else:
+        o.h_abs = _select_initial_step[F, False, W](o, ws, prm, pb, spec, r_at, bound, ode_error_order(M))
+
 
 struct WideStepper[M: Int](IvpStepper):
     """solve_ivp's in float64 (lane S10): `ProgramField` by the explicit pair M over the 64-bit word."""
@@ -488,6 +514,18 @@ struct WideStepper[M: Int](IvpStepper):
              tl: UInt64, y_at: Int, row: WPtr[DType.uint64]):
         ds_keep[Self.M, DType.uint64](o, ws, prm, pb, moved, tl, y_at, row)
 
+    @staticmethod
+    @always_inline
+    def settle(o: OdeState[DType.uint64], ws: WPtr[DType.uint64], iw: IPtr, prm: WPtr[DType.uint64], spec: IPtr, spare: Int, t: UInt64,
+               y_at: Int) -> Int:
+        return PK_ODE_OK
+
+    @staticmethod
+    @always_inline
+    def anew(mut o: OdeState[DType.uint64], ws: WPtr[DType.uint64], prm: WPtr[DType.uint64], pb: Int, spec: IPtr, r_at: Int, spare: Int,
+             bound: UInt64):
+        _pair_anew[Self.Field, Self.M, DType.uint64](o, ws, prm, pb, spec, r_at, bound)
+
 
 struct ProgramStepper[M: Int, OWN: Bool, ASKED: Bool = False](IvpStepper):
     """solve_ivp's: `ProgramField` by the method M. OWN: IV_CONTROL. ASKED: the trait's ASKS."""
@@ -538,6 +576,44 @@ struct ProgramStepper[M: Int, OWN: Bool, ASKED: Bool = False](IvpStepper):
     def keep(o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, moved: Bool, tl: Float32, y_at: Int, row: FPtr):
         comptime if Self.DENSE:
             ds_keep[Self.M](o, ws, prm, pb, moved, tl, y_at, row)
+
+    @staticmethod
+    @always_inline
+    def settle(o: PkOde, ws: FPtr, iw: IPtr, prm: FPtr, spec: IPtr, spare: Int, t: Float32, y_at: Int) -> Int:
+        return PK_ODE_OK  # (every state is one of an ordinary equation)
+
+    @staticmethod
+    @always_inline
+    def anew(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, spare: Int, bound: Float32):
+        comptime if Self.M == IVP_METHOD_LSODA:
+            lsoda_start[Self.Field](o, ws, prm, pb, spec, r_at, pk_s(bound, o.t), o.t)
+            o.h_abs = ws[unsafe_offset=o.rr + _LS_H]  # (its own word of the step; this one is no step's of LSODA)
+        elif Self.M != IVP_METHOD_VODE and not Self.OWN:  # (no call of `ode`'s has resets)
+            _pair_anew[Self.Field, Self.M, DType.float32](o, ws, prm, pb, spec, r_at, bound)
+            comptime if Self.M == PK_METHOD_BDF or Self.M == PK_METHOD_RADAU:
+                o.lu_ok = False
+                Self.Field.jac(prm, pb, spec, o.n, ws, o.y, r_at, o.jm, o.t)
+                if not o.jac_const:  # (no evaluation of a constant matrix is counted)
+                    o.njev += 1
+            comptime if Self.M == PK_METHOD_BDF:
+                bdf_begin(o, ws)
+            elif Self.M == PK_METHOD_RADAU:
+                _radau_begin(o, ws)
+
+
+@always_inline
+def _taken_up[W: DType](mut o: OdeState[W], ws: WPtr[W], iw: IPtr):
+    """The solver's numbers as the last launch left them (`_put_by`)."""
+    o.t = ws[unsafe_offset=_FS_T]
+    o.t_old = ws[unsafe_offset=_FS_T_OLD]
+    o.h_abs = ws[unsafe_offset=_FS_H]
+    o.h_prev = ws[unsafe_offset=_FS_H_PREV]
+    o.order = Int(iw[unsafe_offset=IN_ORDER])
+    o.n_equal = Int(iw[unsafe_offset=IN_EQUAL])
+    o.lu_ok = iw[unsafe_offset=IN_LU] != Int32(0)
+    o.nfev = Int(iw[unsafe_offset=IN_NFEV])
+    o.njev = Int(iw[unsafe_offset=IN_NJEV])
+    o.nlu = Int(iw[unsafe_offset=IN_NLU])
 
 
 @always_inline
@@ -628,16 +704,7 @@ def stepper_problem[M: Int, S: IvpStepper, STARTS: Bool = True](
                 iw[unsafe_offset=IN_STATE] = Int32(IVP_RUNNING)
         if Int(iw[unsafe_offset=IN_STATE]) != IVP_RUNNING:
             return
-        o.t = ws[unsafe_offset=_FS_T]
-        o.t_old = ws[unsafe_offset=_FS_T_OLD]
-        o.h_abs = ws[unsafe_offset=_FS_H]
-        o.h_prev = ws[unsafe_offset=_FS_H_PREV]
-        o.order = Int(iw[unsafe_offset=IN_ORDER])
-        o.n_equal = Int(iw[unsafe_offset=IN_EQUAL])
-        o.lu_ok = iw[unsafe_offset=IN_LU] != Int32(0)
-        o.nfev = Int(iw[unsafe_offset=IN_NFEV])
-        o.njev = Int(iw[unsafe_offset=IN_NJEV])
-        o.nlu = Int(iw[unsafe_offset=IN_NLU])
+        _taken_up[W](o, ws, iw)
         if spec[unsafe_offset=IV_PAST] != Int32(0):  # an ode object's numbers may be others than at its last call
             S.load(prm, spec, n, ne, ws, r_at, e_at)
     var bound = onum[W, _FAR]() if spec[unsafe_offset=IV_PAST] != Int32(0) else span

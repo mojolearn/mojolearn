@@ -257,7 +257,7 @@ optimize.least_squares	x0	shape	[n] or []	optimize/lsq_fn_entry.mojo	"ValueError
 optimize.least_squares	->x	shape	[n]	optimize/lsq_fn_entry.mojo	var x = f5_field("x", MEMBER_F32, _one(n), True)
 integrate.solve_ivp	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.solve_ivp	y0	shape	[n] or [B,n]	optimize/ivp_fn_entry.mojo	if len(y_shape) != 1 and len(y_shape) != 2:
-integrate.solve_ivp	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.solve_ivp	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
 integrate.odeint	y0	shape	[n] or []	optimize/ivp_fn_entry.mojo	: y0 must be 1-dimensional, got shape
 integrate.odeint	t	shape	[times]	optimize/ivp_fn_entry.mojo	: t must be a 1-dimensional array of one time or more, got shape
 integrate.odeint	->y	shape	[times,n]	optimize/ivp_fn_entry.mojo	var shape: List[Int] = [count, n]
@@ -6326,6 +6326,7 @@ integrate.solve_ivp	->message	shape	[] or [B]	optimize/stepper_answer.mojo	field
 integrate.solve_ivp	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
 integrate.solve_ivp	->ts	shape	[nodes]	optimize/stepper_answer.mojo	var ts = f5_field("ts", MEMBER_F64, List[Int](length=1, fill=steps + 1), False)
 integrate.solve_ivp	->interpolants	shape	[steps,words]	optimize/stepper_answer.mojo	fields.append(_words_field("interpolants", rec.dense, [steps, kept]))
+integrate.solve_ivp	->y_resets	undecided	a list: for each event, and last for event_times, the states after it, (times, n), of a batch (B, times, n)	optimize/stepper_answer.mojo	nesting.as_list("y_resets", ne)
 integrate.solve_ivp_vjp	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.solve_ivp	contour_points	minimum	4	optimize/stiff_call.mojo	: contour_points must be an even whole number from 4 to 32
 integrate.solve_ivp	contour_points	maximum	32	optimize/stiff_call.mojo	: contour_points must be an even whole number from 4 to 32
@@ -6334,7 +6335,7 @@ integrate.solve_ivp_vjp	contour_points	maximum	32	optimize/stiff_call.mojo	: con
 integrate.solve_ivp_vjp	grad_dy	undecided	the shape of forward_sensitivity's dy, whose axis K counts the numbers that wrt names	optimize/stiff_call.mojo	: grad_dy has the shape of forward_sensitivity's dy,
 integrate.solve_ivp_vjp	y0	shape	[n] or [B,n]	optimize/stiff_call.mojo	if len(shape) != 1 and len(shape) != 2:
 integrate.solve_ivp_vjp	grad_y	undecided	the shape of solve_ivp's y, which without t_eval holds the steps the solve took	optimize/stiff_call.mojo	: grad_y has the shape of solve_ivp's y,
-integrate.solve_ivp_vjp	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.solve_ivp_vjp	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
 integrate.solve_ivp_vjp	args	shape	[*further]	optimize/stiff_call.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.solve_ivp_vjp	max_step	exclusive_minimum	0	optimize/stiff_call.mojo	`max_step` must be positive.
 integrate.solve_ivp_vjp	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
@@ -6345,7 +6346,7 @@ integrate.solve_ivp_vjp	->grad_mass	undecided	the numbers that mass stores, one 
 integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.forward_sensitivity	y0	shape	[n] or [B,n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,), or a batch of them, (B, n); got shape
 integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
-integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
 integrate.forward_sensitivity	terminal	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
 integrate.forward_sensitivity	direction	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
 integrate.forward_sensitivity	max_step	exclusive_minimum	0	optimize/ivp_fn_entry.mojo	`max_step` must be positive.
@@ -6357,6 +6358,8 @@ integrate.forward_sensitivity	->t_events	undecided	a list: for each event the ti
 integrate.forward_sensitivity	->y_events	undecided	a list: for each event the states at its times, (times, n)	optimize/sensitivity_events.mojo	nesting.as_list("y_events", ne)
 integrate.forward_sensitivity	->dt_events	undecided	a list: for each event the derivatives of its times, (times, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dt_events", ne)
 integrate.forward_sensitivity	->dy_events	undecided	a list: for each event the derivatives of its states, (times, n, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dy_events", ne)
+integrate.forward_sensitivity	->y_resets	undecided	a list: for each event, and last for event_times, the states after it, (times, n)	optimize/sensitivity_events.mojo	nesting.as_list("y_resets", ne)
+integrate.forward_sensitivity	->dy_resets	undecided	a list: for each event, and last for event_times, the derivatives of the states after it, (times, n, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dy_resets", ne)
 integrate.forward_sensitivity	->nfev	shape	[] or [B]	optimize/stepper_answer.mojo	var nfev = f5_field("nfev", MEMBER_I32, one, False)
 integrate.forward_sensitivity	->njev	shape	[] or [B]	optimize/stepper_answer.mojo	var njev = f5_field("njev", MEMBER_I32, one, False)
 integrate.forward_sensitivity	->nlu	shape	[] or [B]	optimize/stepper_answer.mojo	var nlu = f5_field("nlu", MEMBER_I32, one, False)
@@ -6988,6 +6991,8 @@ dae.*_vjp	->grad_y0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_y0", MEMBER_F3
 dae.*_vjp	->grad_yp0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_yp0", MEMBER_F32, y0_shape, False)
 dae.*_vjp	->grad_args	rule	y0[:-1] + [count(args)]	dae/dae_entry.mojo	f5_field("grad_args", MEMBER_F32, args_shape, False)
 dae.*	max_step	exclusive_minimum	0	dae/dae_entry.mojo	`max_step` must be positive.
+dae.solve_dae	event_times	shape	[times]	optimize/hybrid_call.mojo	: event_times must be a 1-dimensional array of one time or more, got shape
+dae.solve_dae	->y_resets	undecided	a list: for each event, and last for event_times, the consistent states after it, (times, n), of a batch (B, times, n)	optimize/stepper_answer.mojo	nesting.as_list("y_resets", ne)
 dde.*	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 dde.*	y0	shape	[n] or [B,n]	dde/dde_entry.mojo	: y0 must be the state at t0, (
 dde.*	args	must	len(args) <= 2 and (len(args) < 2 or args[:1] == (y0[:-1] or args[:1]))	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
@@ -6998,6 +7003,8 @@ dde.solve_dde	->nfev	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dd
 dde.solve_dde	->status	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("status", MEMBER_I32, one, False)
 dde.solve_dde	->success	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("success", MEMBER_U8, one, True)
 dde.solve_dde	->message	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_text_field("message", texts, 1 if admitted.batch else 0)
+dde.solve_dde	event_times	shape	[times]	optimize/hybrid_call.mojo	: event_times must be a 1-dimensional array of one time or more, got shape
+dde.solve_dde	->y_resets	undecided	a list: for each event, and last for event_times, the states after it, (times, n), of a batch (B, times, n)	dde/dde_entry.mojo	names.append("y_resets")
 dde.solve_dde_vjp	grad_y	undecided	the shape of solve_dde's y, which holds the times the solve reached	dde/dde_entry.mojo	: grad_y has the shape of solve_dde's y,
 dde.solve_dde_vjp	->grad_y0	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [y0[-1]]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
 dde.solve_dde_vjp	->grad_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [args[1] if len(args) == 2 else count(args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)

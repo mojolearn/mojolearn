@@ -4,6 +4,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Hybrid dynamical systems
+
+- **`integrate.solve_ivp(reset=, event_times=)`**: an event, or a given time, changes the state, and the integration goes on from
+  there: bounces, switches and modes, doses. `y_resets` holds the states after the events. Every method takes them, in float32 and in float64, and
+  each state of a batch has its own events. In a recording Session the gradients go across each event, its own time's motion counted (the
+  saltation matrix), to `y0` (one state or a batch), `args`, `t_span`, `t_eval` and `event_times`; a banded Jacobian, `min_step` and a tolerance for each
+  component are taken with them.
+- **`integrate.forward_sensitivity`** takes both too, answers `y_resets` and `dy_resets`, and carries gradients across the events.
+- **`dae.solve_dae`** takes both: the state a reset answers is made consistent with the algebraic equations.
+- **`dde.solve_dde`** takes both: the equation reads the jump again a delay later.
+
 ### Differential equations in float64
 
 - **`integrate.solve_ivp(dtype='float64')`** integrates by 'RK45', 'RK23' and 'DOP853' in float64: `y0`, `args`, the numbers of `fun`'s
@@ -13,7 +24,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `DOP853`, by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`, and by
   `sde.sdeint` and `sde.brownian_interval`, which draw float64 normals then, and by the finite elements of `fem`: the mesh makers, `refine`,
   `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector` and `dirichlet_bc`, and by `pde.heat`, `advection`, `wave` and
-  `shallow_water`, and by `dde.solve_dde`. A float64 call has no gradient in a recording `Session`: `backward` says so.
+  `shallow_water`, and by `dde.solve_dde`, with `reset` and `event_times` too. A float64 call has no gradient in a recording `Session`: `backward` says so.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 
 ### Large stiff systems without a dense matrix

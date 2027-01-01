@@ -1,0 +1,7 @@
+--- a/optimize/rules_hybrid_ivp.mojo
++++ b/optimize/rules_hybrid_ivp.mojo
+@@ -225,3 +225,3 @@
+         var divisor = p.pick(_found(p, programs, log, j), speed, p.number(speed, Float32(1)))
+-        var time = p.scale(p.div(p.narrow(row, 1, 1, own), divisor), Float32(-1))
++        var time = p.scale(p.div(p.narrow(row, 1, 1, own), divisor), Float32(0))  # SABOTAGE s5-adjoint-saltation-dropped
+         moment.append(time)

@@ -1,10 +1,9 @@
 diff --git a/dde/solve_body.mojo b/dde/solve_body.mojo
 --- a/dde/solve_body.mojo
 +++ b/dde/solve_body.mojo
-@@ -361,5 +361,5 @@
+@@ -661,4 +661,4 @@
          var bound = span
          if next_break < nbreaks:
 -            bound = breaks[unsafe_offset=next_break]
 +            bound = span  # SABOTAGE (w1203-breakpoint-passed)
          ws[unsafe_offset=W_SHORT] = zero
-         if by_program:

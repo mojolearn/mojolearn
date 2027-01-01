@@ -39,7 +39,7 @@ from spectral.krylov import (
     KB_X, KrylovAsk, KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A, OF_M, PRE_MATRIX, PRE_NONE, gmres_sizes, gmres_solve,
 )
 from spectral.krylov_short import SHORT_BICGSTAB, SHORT_CG, short_sizes, short_solve
-from stiff.ask import (
+from core.stiff_ask import (
     SOLVE_BICGSTAB, SOLVE_CG, SOLVE_GMRES, SOLVE_SPARSE, STIFF_PRE_GIVEN, STIFF_PRE_ILU, STIFF_PRE_JACOBI, STIFF_PRE_NONE, StiffAsk,
     StiffMatrix,
 )

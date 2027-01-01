@@ -15,6 +15,8 @@ from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANS
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.sys import is_defined
 from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _plan_i32, _up_bound, _up_words, _down_words, opt_words32
+from optimize.hybrid_body import hybrid_problem, hybrid_start
+from optimize.hybrid_words import hybrid_ints, hybrid_words
 from optimize.ivp_body import (
     IvpStepper, ProgramStepper, WideStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_begins, stepper_problem,
 )
@@ -23,13 +25,47 @@ from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
     IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IV_STRIDE, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
     IVP_METHOD_VODE, IV_ASKS, IV_CONTROL, IV_LEN, IV_PAIR, IV_RESUME_ROUND, OW_PLAN_BIT, OW_PLAN_INTS,
-    IV_WIDE, OW_STATE_INTS, opt_lent_at,
+    IV_HYBRID, IV_RESET_SLOTS, IV_RESET_SPARE, IV_WIDE, OW_STATE_INTS, opt_lent_at,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 from pkpd.width_steps import WPtr
 
 comptime _INT_POOL = ("MojolearnOptimizeIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
                       else "MojolearnOptimizeIntStagesFastV1")
+
+
+@always_inline
+def _hybrid_words(M: Int, spec: PI, n: Int, ne: Int) -> Int:
+    """One state's workspace with resets."""
+    return (ivp_words(M, n, ne, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]), Int(spec[unsafe_offset=IV_EVENT_SLOTS]))
+            + hybrid_words(Int(spec[unsafe_offset=IV_RESET_SLOTS]), Int(spec[unsafe_offset=IV_RESET_SPARE])))
+
+
+def hybrid_start_kernel[M: Int, S: IvpStepper](y0: WPtr[S.W], prm: WPtr[S.W], spec: PI, ws: WPtr[S.W], iw: PI, count: Int32, start: Int32):
+    """The starts that a launch of `hybrid_kernel` without them needs before it (optimize/hybrid_body.mojo THE START): state t on thread t."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var ne = Int(spec[unsafe_offset=IV_NE])
+    hybrid_start[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm.unsafe_offset(t * Int(spec[unsafe_offset=IV_STRIDE])), spec,
+                       ws.unsafe_offset(t * _hybrid_words(M, spec, n, ne)), iw.unsafe_offset(t * (ivp_ints(M, n, ne) + hybrid_ints(ne))), start != Int32(0))
+
+
+def hybrid_kernel[M: Int, S: IvpStepper, STARTS: Bool](y0: WPtr[S.W], prm: WPtr[S.W], spec: PI, ws: WPtr[S.W], iw: PI, yev: WPtr[S.W],
+                                                       rec: WPtr[S.W], count: Int32, start: Int32, fresh: Int32):
+    """`ivp_kernel` of a call whose events reset the state (lane S5; optimize/hybrid_body.mojo)."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var ne = Int(spec[unsafe_offset=IV_NE])
+    var row = ivp_record_words(n, ne, spec[unsafe_offset=IV_RECORD] != Int32(0), Int(spec[unsafe_offset=IV_STEPS]), Int(spec[unsafe_offset=IV_ROOM]),
+                               Int(spec[unsafe_offset=IV_DENSE]))
+    hybrid_problem[M, S, STARTS](
+        y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm.unsafe_offset(t * Int(spec[unsafe_offset=IV_STRIDE])), spec,
+        ws.unsafe_offset(t * _hybrid_words(M, spec, n, ne)), iw.unsafe_offset(t * (ivp_ints(M, n, ne) + hybrid_ints(ne))), yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * n),
+        rec.unsafe_offset(t * row), start != Int32(0), fresh != Int32(0))
 
 
 def ivp_start_kernel[M: Int, S: IvpStepper](y0: WPtr[S.W], prm: WPtr[S.W], spec: PI, ws: WPtr[S.W], iw: PI, count: Int32):
@@ -40,8 +76,8 @@ def ivp_start_kernel[M: Int, S: IvpStepper](y0: WPtr[S.W], prm: WPtr[S.W], spec:
     var n = Int(spec[unsafe_offset=IV_N])
     var ne = Int(spec[unsafe_offset=IV_NE])
     var words = ivp_words(M, n, ne, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]), Int(spec[unsafe_offset=IV_EVENT_SLOTS]))
-    stepper_begins[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))),
-                         prm.unsafe_offset(t * Int(spec[unsafe_offset=IV_STRIDE])), spec, ws.unsafe_offset(t * words), iw.unsafe_offset(t * ivp_ints(M, n, ne)))
+    stepper_begins[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm.unsafe_offset(t * Int(spec[unsafe_offset=IV_STRIDE])), spec,
+                         ws.unsafe_offset(t * words), iw.unsafe_offset(t * ivp_ints(M, n, ne)))
 
 
 def ivp_kernel[M: Int, S: IvpStepper, STARTS: Bool = True](y0: WPtr[S.W], prm: WPtr[S.W], spec: PI, ws: WPtr[S.W], iw: PI, yev: WPtr[S.W],
@@ -87,11 +123,23 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     if p[IV_ASKS] != 0:  # lane w1253: which evaluator, one test a call of the operation
         ivp_run_device[M, ProgramStepper[M, OWN, True]](a, p)
         return
+    comptime if not OWN and M != IVP_METHOD_VODE:
+        if p[IV_HYBRID] != 0:  # lane S5: with resets; one test a call of the operation
+            ivp_run_device[M, ProgramStepper[M, OWN], True](a, p)
+            return
     ivp_run_device[M, ProgramStepper[M, OWN]](a, p)
 
 
-def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
-    """Operation 6 for the equations S by the method M (solve_ivp's; dae/run_device.mojo's)."""
+def _run_wide[M: Int](a: List[Int], p: List[Int]) raises:
+    """`_run` in float64."""
+    if p[IV_HYBRID] != 0:
+        ivp_run_device[M, WideStepper[M], True](a, p)
+    else:
+        ivp_run_device[M, WideStepper[M]](a, p)
+
+
+def ivp_run_device[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p: List[Int]) raises:
+    """Operation 6 for the equations S by the method M (solve_ivp's; dae/run_device.mojo's). RESETS: IV_HYBRID's loop."""
     var n = p[IV_N]
     var ne = p[IV_NE]
     var count = p[IV_COUNT]
@@ -99,6 +147,9 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var ctx = _opt_ctx()
     var words = count * ivp_words(M, n, ne, p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
     var own = ivp_ints[S.ASKS](M, n, ne)  # one state's
+    comptime if RESETS:
+        words += count * hybrid_words(p[IV_RESET_SLOTS], p[IV_RESET_SPARE])
+        own += hybrid_ints(ne)
     var ints = count * own
     var states = count * p[IV_NT] * (n + p[IV_NOTES])
     var rows = count * ivp_record_words(n, ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
@@ -152,7 +203,7 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var full = False
     comptime if S.ASKS:
         fresh = p[IV_RESUME] != IV_RESUME_ROUND
-    comptime if APART:
+    comptime if APART and not RESETS:
         if start:
             ctx.enqueue_function[ivp_start_kernel[M, S]](
                 dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), Int32(count),
@@ -160,10 +211,20 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
             start = False
     var running = True
     while running:  # driver-loop: over the launches of at most IV_STEPS steps a state
-        ctx.enqueue_function[ivp_kernel[M, S, not APART]](
-            dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
-            dyev.unsafe_ptr(), drec.unsafe_ptr(), Int32(count), Int32(1 if start else 0), Int32(1 if fresh else 0),
-            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        comptime if RESETS:
+            comptime if APART:  # (the starts after the last launch's resets; a launch of the steps ends at a reset)
+                ctx.enqueue_function[hybrid_start_kernel[M, S]](
+                    dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), Int32(count), Int32(1 if start else 0),
+                    grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            ctx.enqueue_function[hybrid_kernel[M, S, not APART]](
+                dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
+                dyev.unsafe_ptr(), drec.unsafe_ptr(), Int32(count), Int32(1 if start else 0), Int32(1 if fresh else 0),
+                grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[ivp_kernel[M, S, not APART]](
+                dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
+                dyev.unsafe_ptr(), drec.unsafe_ptr(), Int32(count), Int32(1 if start else 0), Int32(1 if fresh else 0),
+                grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         comptime if IVP_RUNNING_FOLDED and not S.ASKS:
             var flag = ctx.enqueue_create_buffer[DType.int32](1)
             flag.enqueue_fill(Int32(0))
@@ -208,11 +269,11 @@ def optimize_ivp_device(a: List[Int], p: List[Int]) raises:
     var method = p[IV_METHOD]
     if p[IV_WIDE] != 0:  # float64: the explicit pairs (the entry admits no other)
         if method == PK_METHOD_RK45:
-            ivp_run_device[PK_METHOD_RK45, WideStepper[PK_METHOD_RK45]](a, p)
+            _run_wide[PK_METHOD_RK45](a, p)
         elif method == PK_METHOD_RK23:
-            ivp_run_device[PK_METHOD_RK23, WideStepper[PK_METHOD_RK23]](a, p)
+            _run_wide[PK_METHOD_RK23](a, p)
         elif method == PK_METHOD_DOP853:
-            ivp_run_device[PK_METHOD_DOP853, WideStepper[PK_METHOD_DOP853]](a, p)
+            _run_wide[PK_METHOD_DOP853](a, p)
         else:
             raise Error("optimize native ABI: operation 6 in float64 has no method " + String(method))
     elif p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'

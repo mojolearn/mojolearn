@@ -21,7 +21,7 @@ DASSL's rule: a thousandth of the span, less where the slope is steep. State: no
 from core.pinned_scalar import pk_a, pk_fma, pk_inf, pk_m, pk_pow, pk_q
 from pkpd.implicit_coefficients import _rounding_norm
 from spectral.krylov import KrylovOps
-from stiff.ask import STIFF_PRE_GIVEN, STIFF_PRE_NONE
+from core.stiff_ask import STIFF_PRE_GIVEN, STIFF_PRE_NONE
 from stiff.cells import Added, Copied, Moved, Stretched, Zero
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffWords
 from stiff.step_cells import ScaledLess
