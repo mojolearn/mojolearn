@@ -4563,6 +4563,118 @@ metrics.dist_to_rdist	dist	shape	[*numbers]	x_prep/utils_fn_entry.mojo	name = St
 metrics.dist_to_rdist	->rdist	shape_of	dist	x_prep/utils_fn_entry.mojo	def _elementwise_answer(mut p: _Program, name: String, x: _Matrix, dims: List[Int], at: Int) raises -> Int:
 metrics.rdist_to_dist	rdist	shape	[*numbers]	x_prep/utils_fn_entry.mojo	name = String("rdist") if operation == UTILS_FN_DIST_TO_RDIST else String("dist")
 metrics.rdist_to_dist	->dist	shape_of	rdist	x_prep/utils_fn_entry.mojo	def _elementwise_answer(mut p: _Program, name: String, x: _Matrix, dims: List[Int], at: Int) raises -> Int:
+# ---- sindy's rest (src/sindy/sindy_entry.mojo, admit.mojo): a library, an optimizer and a derivative are objects as arrays of words
+sindy.generalized_library	inputs_per_library	undecided	a row of input numbers for each of libraries	sindy/admit.mojo	"inputs_per_library has a row of input numbers for each of the "
+sindy.generalized_library	tensor_array	shape	[products,libraries]	sindy/admit.mojo	"tensor_array has a row a product and a column for each of the "
+sindy.pde_library	spatial_grid	shape	[places] or [n1,n2,2] or [n1,n2,n3,3]	sindy/admit.mojo	" is (n,), one axis, or the coordinates of a mesh, (n1, n2, 2) or (n1, n2, n3, 3)"
+sindy.weak_pde_library	spatiotemporal_grid	shape	[times] or [n1,times,2] or [n1,n2,times,3] or [n1,n2,n3,times,4]	sindy/admit.mojo	" is (times,), or the coordinates of a mesh whose last axis is time, (n1, times, 2), (n1, n2, times, 3) "
+sindy.*	constraint_lhs	shape	[constraints,coefficients]	sindy/admit.mojo	"constraint_lhs has a row a constraint and a column a coefficient, constraint_rhs a number a constraint; got "
+sindy.*	constraint_rhs	shape	[constraints]	sindy/admit.mojo	"constraint_lhs has a row a constraint and a column a coefficient, constraint_rhs a number a constraint; got "
+sindy.polynomial_library	degree	minimum	0	sindy/admit.mojo	"degree must be a nonnegative integer"
+sindy.polynomial_library	degree	maximum	64	sindy/admit.mojo	"degree must be at most 64, got "
+sindy.fourier_library	n_frequencies	minimum	1	sindy/admit.mojo	"n_frequencies must be a positive integer, at most 1024"
+sindy.fourier_library	n_frequencies	maximum	1024	sindy/admit.mojo	"n_frequencies must be a positive integer, at most 1024"
+sindy.*pde_library	derivative_order	minimum	0	sindy/admit.mojo	"derivative_order must be from 0 to 6"
+sindy.*pde_library	derivative_order	maximum	6	sindy/admit.mojo	"derivative_order must be from 0 to 6"
+sindy.weak_pde_library	K	minimum	1	sindy/admit.mojo	"K, the count of boxes, must be positive"
+sindy.ensemble_optimizer	n_models	minimum	1	sindy/admit.mojo	"n_models must be a positive integer, at most 10000"
+sindy.ensemble_optimizer	n_models	maximum	10000	sindy/admit.mojo	"n_models must be a positive integer, at most 10000"
+sindy.ensemble_optimizer	n_subset	minimum	1	sindy/admit.mojo	"n_subset must be a positive integer"
+sindy.ensemble_optimizer	n_candidates_to_drop	minimum	1	sindy/admit.mojo	"n_candidates_to_drop must be a positive integer"
+sindy.miosr	max_nodes	minimum	1	sindy/admit.mojo	"max_nodes must be positive"
+sindy.miosr	target_sparsity	minimum	1	sindy/admit.mojo	"target_sparsity must be positive"
+sindy.*	max_iter	minimum	1	sindy/admit.mojo	"max_iter must be positive"
+sindy.*	relax_coeff_nu	exclusive_minimum	0	sindy/admit.mojo	"relax_coeff_nu must be positive"
+sindy.*	reg_weight_lam	minimum	0	sindy/admit.mojo	"reg_weight_lam must not be negative"
+sindy.sindy_derivative	s	minimum	0	sindy/admit.mojo	"s, the sum of squared residuals the spline is allowed, must be finite and not negative"
+sindy.sindy_derivative	alpha	exclusive_minimum	0	sindy/admit.mojo	"alpha must be positive and finite"
+sindy.*_library	->feature_library	shape	[words]	sindy/sindy_entry.mojo	var field = f5_field(name, MEMBER_U32, List[Int](length=1, fill=len(words)), False)
+sindy.*	->differentiation_method	shape	[words]	sindy/sindy_entry.mojo	var field = f5_field(name, MEMBER_U32, List[Int](length=1, fill=len(words)), False)
+sindy.*	->optimizer	shape	[words]	sindy/sindy_entry.mojo	var field = f5_field(name, MEMBER_U32, List[Int](length=1, fill=len(words)), False)
+sindy.library_transform*	x	shape	[...,s,d] or [s]	sindy/admit.mojo	"x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape "
+sindy.library_transform	->theta	undecided	x's axes with the library's features in the place of the states; a row a box of a weak library	sindy/sindy_entry.mojo	shape[len(shape) - 1] = columns
+sindy.library_transform_vjp	grad	undecided	the shape library_transform answers	sindy/sindy_entry.mojo	_same_shape(q, A_GRAD, shape, "grad", "the features", where)
+sindy.differentiate	x	shape	[*numbers]	sindy/sindy_entry.mojo	"x must hold at least one sample"
+sindy.differentiate	t	shape	[] or [s]	sindy/admit.mojo	"t is one number, the step between two samples, or ("
+sindy.differentiate	samples	shape	[*numbers]	sindy/sindy_entry.mojo	_same_shape(q, A_Y, shape, "samples", "x", where)
+sindy.differentiate	->x_dot	shape_of	x	sindy/sindy_entry.mojo	answers.add("x_dot", shape)
+sindy.differentiate	->smoothed_x	shape_of	x	sindy/sindy_entry.mojo	answers.add("smoothed_x", shape)
+sindy.sparse_regression*	initial_guess	shape	[p] or [t,p]	sindy/sindy_entry.mojo	"initial_guess has the shape of the coefficients, ("
+sindy.sparse_regression	->coef_list	shape	[models,p] or [models,t,p]	sindy/sindy_entry.mojo	answers.add("coef_list", shape)
+sindy.sparse_regression	->n_iter	shape	[regressions]	sindy/sindy_entry.mojo	more.append(_whole_field("n_iter", turns))
+sindy.sparse_regression_vjp	theta	shape	[s,p]	sindy/sindy_entry.mojo	"theta is (samples, features), got shape "
+sindy.sparse_regression_vjp	y	shape	[s] or [s,t]	sindy/sindy_entry.mojo	"y is (samples,) or (samples, targets) with theta's "
+sindy.sparse_regression_vjp	coef	shape	[p] or [t,p]	sindy/sindy_entry.mojo	_same_shape(q, A_COEF, t.coef_shape(), "coef", "the coefficients", where)
+sindy.sparse_regression_vjp	grad	shape	[p] or [t,p]	sindy/sindy_entry.mojo	_same_shape(q, A_GRAD, t.coef_shape(), "grad", "the coefficients", where)
+sindy.sparse_regression_vjp	->grad_theta	shape_of	theta	sindy/sindy_entry.mojo	answers.add("grad_theta", shape_of(q, A_THETA))
+sindy.sparse_regression_vjp	->grad_y	shape_of	y	sindy/sindy_entry.mojo	answers.add("grad_y", shape_of(q, A_Y))
+sindy.fit_model*	initial_guess	shape	[*start]	sindy/sindy_entry.mojo	"initial_guess has the shape of the coefficients, ("
+sindy.fit_model	->coef	undecided	(states, the library's features)	sindy/sindy_entry.mojo	answers.add("coef", [d, p])
+sindy.fit_model	->coef_list	undecided	(models, states, the library's features)	sindy/sindy_entry.mojo	answers.add("coef_list", [models, d, p])
+sindy.fit_model	->n_iter	shape	[regressions]	sindy/sindy_entry.mojo	more.append(_whole_field("n_iter", turns))
+sindy.fit_model_vjp	x	shape	[...,s,d] or [s]	sindy/admit.mojo	"x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape "
+sindy.fit_model_vjp	x_dot	shape	[...,s,d] or [s]	sindy/admit.mojo	"x_dot has the shape of x, "
+sindy.fit_model_vjp	t	shape	[] or [s]	sindy/admit.mojo	"t is one number, the step between two samples, or ("
+sindy.fit_model_vjp	coef	shape	[states,features]	sindy/admit.mojo	"coef has a row a target and a column for each of the library's "
+sindy.fit_model_vjp	grad	shape	[states,features]	sindy/sindy_entry.mojo	_same_shape(q, A_GRAD, [d, p], "grad", "coef", where)
+sindy.predict_model_vjp	x	shape	[...,s,d] or [s]	sindy/admit.mojo	"x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape "
+sindy.predict_model_vjp	grad	undecided	the shape predict_model answers	sindy/sindy_entry.mojo	_same_shape(q, A_GRAD, answered, "grad", "the prediction", where)
+sindy.score_model_vjp	x	shape	[...,s,d] or [s]	sindy/admit.mojo	"x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape "
+sindy.score_model_vjp	x_dot	shape	[...,s,d] or [s]	sindy/admit.mojo	"x_dot has the shape of x, "
+sindy.score_model_vjp	t	shape	[] or [s]	sindy/admit.mojo	"t is one number, the step between two samples, or ("
+sindy.score_model_vjp	grad	shape	[]	sindy/sindy_entry.mojo	_same_shape(q, A_GRAD, List[Int](), "grad", "the score", where)
+sindy.predict_model	->x_dot	undecided	x's shape, with coef's rows in the place of the states; a row a box of a weak library	sindy/sindy_entry.mojo	answered = _answer_shape(shape_of(q, A_X), g.dims, targets)
+sindy.score_model	->score	shape	[]	sindy/sindy_entry.mojo	answers.add("score", List[Int]())
+sindy.simulate_model	t	undecided	(times,), two of them at least; one whole number of steps under discrete_time	sindy/sindy_entry.mojo	"t is (times,), at least two of them, got shape "
+sindy.simulate_model	u	shape	[controls] or [times,controls]	sindy/sindy_entry.mojo	"u is (controls,), held through the whole time, or (times, controls), got shape "
+sindy.simulate_model	->x	shape	[steps,d]	sindy/sindy_entry.mojo	answers.add("x", [steps, d])
+sindy.model_equations	precision	minimum	0	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
+sindy.model_equations	precision	maximum	15	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
+sindy.model_program	->int_words	shape	[words]	sindy/sindy_entry.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+sindy.model_program	->float_words	shape	[floats]	sindy/sindy_entry.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+sindy.model_program	->parameters	shape	[parameters]	sindy/sindy_entry.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+sindy.model_coefficients	->coefficients	shape_of	coef	sindy/sindy_entry.mojo	answers.add("coefficients", shape)
+sindy.*_vjp	->grad_x	shape_of	x	sindy/sindy_entry.mojo	answers.add("grad_x", shape_of(q, A_X))
+sindy.*_vjp	->grad_x_dot	shape_of	x_dot	sindy/sindy_entry.mojo	answers.add("grad_x_dot", shape_of(q, A_SLOPE))
+sindy.*_vjp	->grad_u	shape_of	u	sindy/sindy_entry.mojo	answers.add("grad_u", shape_of(q, A_U))
+sindy.*_vjp	->grad_coef	shape	[targets,features]	sindy/sindy_entry.mojo	answers.add("grad_coef", [targets, p])
+sindy.*	u	shape	[s] or [s,controls]	sindy/admit.mojo	"u is (samples, controls), or (samples,) for one control, with x's "
+sindy.*	coef	shape	[targets,features]	sindy/sindy_entry.mojo	"coef has a row a target and a column a feature, got shape "
+sindy.*	feature_library	shape	[*library_words]	sindy/admit.mojo	packed_of(a[unsafe_offset=A_LIBRARY], f5_count(shape_of(q, A_LIBRARY)), PK_LIBRARY, _library_wrong(where))
+sindy.*	function_library	shape	[*library_words]	sindy/admit.mojo	packed_of(a[unsafe_offset=A_LIBRARY], f5_count(shape_of(q, A_LIBRARY)), PK_LIBRARY, _library_wrong(where))
+sindy.*	optimizer	shape	[*optimizer_words]	sindy/admit.mojo	packed_of(a[unsafe_offset=A_OPTIMIZER], f5_count(shape_of(q, A_OPTIMIZER)), PK_OPTIMIZER,
+sindy.*	opt	shape	[*optimizer_words]	sindy/admit.mojo	packed_of(a[unsafe_offset=A_OPTIMIZER], f5_count(shape_of(q, A_OPTIMIZER)), PK_OPTIMIZER,
+sindy.*	differentiation_method	shape	[*method_words]	sindy/admit.mojo	packed_of(a[unsafe_offset=A_METHOD], f5_count(shape_of(q, A_METHOD)), PK_DERIVATIVE,
+sindy.*	libraries	undecided	a list of libraries, each an array of words	sindy/admit.mojo	"libraries must hold at least one library"
+# ---- sensitivity: the problem and its samples (src/sensitivity/samples.mojo, evaluate.mojo)
+sensitivity.sample.*	problem	shape	[d,6]	sensitivity/admit.mojo	given.x.rank() != 2 or given.x.dims[1] != SP_WIDTH or given.x.dims[0] < 1
+sensitivity.sample.*	->X	shape	[rows,columns]	sensitivity/samples.mojo	" variables hold more than 2147483647 numbers"
+sensitivity.sample.*	N	minimum	1	sensitivity/samples.mojo	sens_whole(q, SQ_N, 1, String("N"), who)
+sensitivity.sample.*	skip_values	minimum	0	sensitivity/samples.mojo	sens_whole(q, SQ_SKIP, 0, String("skip_values"), who)
+sensitivity.sample.fast_sampler	M	minimum	1	sensitivity/samples.mojo	sens_whole(q, SQ_LEVELS, 1, String("M"), who)
+sensitivity.sample.morris	num_levels	minimum	2	sensitivity/samples.mojo	sens_whole(q, SQ_LEVELS, 2, String("num_levels"), who)
+sensitivity.sample.finite_diff	delta	exclusive_minimum	0	sensitivity/samples.mojo	"delta is a step in the unit cube, above 0 and below 0.5, got "
+sensitivity.sample.finite_diff	delta	exclusive_maximum	0.5	sensitivity/samples.mojo	"delta is a step in the unit cube, above 0 and below 0.5, got "
+sensitivity.problem	bounds	shape	[d,numbers]	sensitivity/admit.mojo	"bounds has a row for each variable of its lower and upper bound, or of the two to four numbers of its "
+sensitivity.problem	->problem	shape	[d,6]	sensitivity/admit.mojo	fields.alloc(0, [d, SP_WIDTH])
+sensitivity.scale_samples	problem	shape	[d,6]	sensitivity/admit.mojo	given.x.rank() != 2 or given.x.dims[1] != SP_WIDTH or given.x.dims[0] < 1
+sensitivity.scale_samples	params	shape	[n,d]	sensitivity/samples.mojo	var x = sens_points(a, q, SA_X, problem.d, String("params"), who)
+sensitivity.scale_samples	->X	shape	[n,d]	sensitivity/samples.mojo	var x = sens_points(a, q, SA_X, problem.d, String("params"), who)
+sensitivity.evaluate	X	shape	[n,d]	sensitivity/evaluate.mojo	" numbers and X has shape "
+sensitivity.evaluate	->Y	undecided	(n,), or (n, outputs) of a program of more than one	sensitivity/evaluate.mojo	var y = call.asked(answers.alloc(fields, 0, shape), points * m, there)
+sensitivity.evaluate	->dYdX	undecided	Y's shape, then the variables	sensitivity/evaluate.mojo	slopes = call.asked(answers.alloc(fields, 1, shape), points * m * d, there)
+# ---- the runtime's small functions, and the lists of arrays
+array_reduce	a	shape	[*numbers]	core/schema/functions/runtime.json	"name": "array_reduce"
+digest	items	undecided	a list of arrays, each of any shape	core/schema/functions/runtime.json	"name": "digest"
+check_verdict	gpu	undecided	a list of arrays, each of any shape	core/schema/functions/runtime.json	"name": "check_verdict"
+check_verdict	cpu	undecided	a list of arrays, each of any shape	core/schema/functions/runtime.json	"name": "check_verdict"
+check	fit	undecided	a list of arrays, each of any shape	core/schema/functions/check.json	"name": "check"
+device_plan_log	->plan_sizes	shape	[plans]	core/schema/functions/runtime.json	"The number of devices of each plan bound since the last call, in order."
+device_plan_log	->plan_devices	shape	[devices]	core/schema/functions/runtime.json	"The devices of those plans, concatenated: plan i is the next plan_sizes[i] entries."
+models.verify_catalog_entry	inputs	undecided	a list: what the model's entry takes, each in its own shape	core/schema/functions/lm_models.json	"name": "verify_catalog_entry"
+ops.gradcheck	inputs	undecided	a list: what the program takes, each in its own shape	core/schema/functions/nn_ops.json	"name": "gradcheck"
+parallel_training.ordered_sum_gradients	parts	undecided	a list: every shard's tensors, each shard's in the shapes of the first's	training/cross_vendor_fn_entry.mojo	"parallel input has wrong shape"
+parallel_training.ordered_sum_gradients	->total	undecided	a list: the sum of each of a shard's tensors, in its shape	training/cross_vendor_fn_entry.mojo	fields.append(_shaped_field("total_" + String(j), dims[j], data^))
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
