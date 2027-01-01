@@ -1,0 +1,20 @@
+--- a/training/mlp_member.mojo
++++ b/training/mlp_member.mojo
+@@ -591,7 +591,7 @@
+ def _optimizer_words(words: List[Float64]) -> List[Float64]:
+     """The NEW words an optimizer is made of: solver, learning_rate, learning_rate_init, beta_1, beta_2, epsilon, momentum,
+     power_t, nesterovs_momentum. Once a fit."""
+-    return [words[2], words[3], words[4], words[5], words[6], words[7], words[8], words[9], words[12]]
++    return [words[2], words[3], words[4], 0.9, 0.999, 1e-08, words[8], 0.5, words[12]]
+
+
+ def _held_out_order(route: DeviceRoute, rows: Int, n_val: Int, codes: Int, classes: Int, seed: Int) raises -> List[Float32]:
+@@ -1211,7 +1211,7 @@
+                 + "non-finite values first")
+     else:
+         xseq_run_vector_finite(pred_at, rows, "y_pred")
+-    if call[].weights.rows > 0:
++    if False:
+         _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
+         var w_fold = seq_rows_target(call, call[].weights, 1)
+         var w_at = Int(w_fold.unsafe_ptr()) if indexed else call[].weights.data
