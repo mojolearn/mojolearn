@@ -110,11 +110,15 @@ def tree_draw_aligned_kernel(
 
 
 def tree_draw_scaled_kernel(weights: MutPointer[Float32, MutAnyOrigin], total: MutPointer[Float32, MutAnyOrigin],
-                            n_in: Int32):
-    """The tree's weights brought to the sum n, `total[0]` their own."""
+                            top: MutPointer[Int32, MutAnyOrigin], told: MutPointer[Float32, MutAnyOrigin], n_in: Int32):
+    """The tree's weights brought to the sum n, `total[0]` their own; that sum and the power `top[0]` holds into `told`, the
+    words `tree_weight_share` reads on the host (a power is exact in float32)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
         weights.unsafe_store(i, tree_draw_scaled(weights.unsafe_load(i), n_in, total.unsafe_load(0)))
+    if i == 0:
+        told.unsafe_store(0, total.unsafe_load(0))
+        told.unsafe_store(1, (top.unsafe_load(0) - Int32(TREE_POWER_BIAS)).cast[DType.float32]())
 
 
 def tree_multi_count_words(n_outputs: Int, stride: Int) -> Int:
@@ -129,14 +133,15 @@ def launch_tree_drawn_weights_multi(
     mut counts: DeviceBuffer[DType.int32],
     mut sums: DeviceBuffer[DType.float32],
     dst: MutPointer[Float32, MutUntrackedOrigin],
+    told: MutPointer[Float32, MutUntrackedOrigin],
     n: Int,
     n_outputs: Int,
     stride: Int,
 ) raises:
     """The weights of `n` draws over several outputs (ensemble/tree_class_weight.mojo) into `dst`: `rows[i]` the row of
     draw i in `codes`, rows x n_outputs, each code below `stride`. `counts` holds `tree_multi_count_words` words, `sums`
-    FOLD_TOTAL_AT + 1; both may serve every tree of a fit: the queue runs in order. No wait; the caller keeps the buffers
-    until its next one."""
+    FOLD_TOTAL_AT + 1; both may serve every tree of a fit: the queue runs in order. `told`, two words of the tree's own:
+    the sum and the power of its products (`tree_weight_share`). No wait; the caller keeps the buffers until its next one."""
     enqueue_fill(ctx, counts, Int32(0))
     ctx.enqueue_function[tree_output_counts_kernel](
         rows, codes, counts.unsafe_ptr(), Int32(n), Int32(n_outputs), Int32(stride),
@@ -152,7 +157,8 @@ def launch_tree_drawn_weights_multi(
     )
     launch_sum_f32_fixed(ctx, sums, dst, n)
     ctx.enqueue_function[tree_draw_scaled_kernel](
-        dst, sums.unsafe_ptr().unsafe_offset(FOLD_TOTAL_AT), Int32(n),
+        dst, sums.unsafe_ptr().unsafe_offset(FOLD_TOTAL_AT),
+        counts.unsafe_ptr().unsafe_offset(n_outputs * (stride + 1)), told, Int32(n),
         grid_dim=ceildiv(n, TREE_WEIGHT_TPB), block_dim=TREE_WEIGHT_TPB,
     )
 

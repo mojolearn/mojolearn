@@ -16,6 +16,7 @@ from autograd.model import (
     OUT_NEXT_TOKEN,  # lane p090n-bytelm
     FS_STEP, model_step_state, model_forward_train,  # lane p090n-step
     model_backward_input,  # lane w1106i
+    LOSS_POISSON_NLL,  # lane w1369
 )
 from autograd.batch_source import (
     batch_source_fit_held, source_part_load, program_training_source_refuse, batch_source_part_of,
@@ -229,7 +230,11 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     cfg.margin_p = margin_p
     cfg.token_ignore = token_mask  # the masked LM head form, decided once a fit by what compile was asked
     cfg.amp = amp  # lane mixed-precision (off when absent)
-    cfg.class_weight = class_weight^  # lane w600a (S2): empty when compile had no weight
+    if cfg.loss == LOSS_POISSON_NLL and len(class_weight) == 1:
+        # lane w1369: PoissonNLLLoss's one number is its eps, no weight (autograd/sequential_compile_words.mojo)
+        cfg.poisson_eps = class_weight[0]
+    else:
+        cfg.class_weight = class_weight^  # lane w600a (S2): empty when compile had no weight
     if ip[3] == NN_OPT_ADAFACTOR:
         var run = 0
         for i in range(spec.n_layers()):  # driver-loop: parameter shapes, once per fit

@@ -32,7 +32,7 @@ from dmd.steps import (
     dm_refused, dm_solved, dm_sparse, dm_sums, dm_svd, dm_words,
 )
 from interpolative.decompose import IP_NORMAL, IP_UNIFORM, ip_draws, ip_pairs, ip_qr, ip_rows
-from x_decomp.cells import OP_SQ, OP_SQRT
+from x_decomp.cells import OP_GTS, OP_SCALE, OP_SQ, OP_SQRT
 from x_decomp.linalg_ops_kit_run import I32_MAX, LinKit, OP_ADDS, OP_DIV, OP_MUL, OP_RECIP
 
 #: how the snapshots are compressed
@@ -43,6 +43,7 @@ comptime DM_SAMPLE = 3
 comptime DM_GIVEN = 4
 comptime DM_RANDOMIZED = 5
 comptime DM_SKETCH_GIVEN = 6  # (the request's word alone: DM_RANDOMIZED by the caller's test_matrix)
+comptime DM_THIN = 7  # 'sparse'
 #: how the amplitudes are found
 comptime DM_FIRST = 0
 comptime DM_OPTIMAL = 1
@@ -192,6 +193,14 @@ def _compressor(mut kit: LinKit, m: Int, snapshots: Int, ask: DmAsk) raises -> I
     var rows = min(snapshots, m)
     if ask.compress == DM_NORMAL or ask.compress == DM_UNIFORM:
         return ip_draws(kit, rows, m, ask.seed, _COMPRESS_STREAM, IP_NORMAL if ask.compress == DM_NORMAL else IP_UNIFORM)
+    if ask.compress == DM_THIN:
+        # 0 but for a share p = 1 / sqrt(m) of the numbers (Li, Hastie and Church 2006), which are uniform: u above 1 - p, and
+        # where it stands between 1 - p and 1
+        var share = 1.0 / dsqrt64(Float64(m))
+        var u = ip_draws(kit, rows, m, ask.seed, _COMPRESS_STREAM, IP_UNIFORM)
+        var held = kit.ew(OP_GTS, u, scalar=1.0 - share)
+        var over = kit.ew(OP_ADDS, u, scalar=share - 1.0)
+        return kit.ew(OP_MUL, held, kit.ew(OP_SCALE, over, scalar=1.0 / share))
     var draws = dm_words(kit, ip_draws(kit, 1, rows, ask.seed, _COMPRESS_STREAM, IP_UNIFORM))
     var places = List[Float32](capacity=rows)
     for i in range(rows):  # small-loop(a row of C each, at most as many as snapshots)

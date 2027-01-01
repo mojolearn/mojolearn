@@ -166,10 +166,13 @@ def _class_weight_words(v: SchemaValue, loss_name: String) raises -> List[Float6
     """compile(weight=...) (lane w600a, S2; torch's `weight` of CrossEntropyLoss / NLLLoss, torch/nn/functional.py
     cross_entropy / nll_loss): one finite weight per class, in the order of the fitted `classes_` (the sorted labels,
     a label equal to ignore_index not among them), read once per compile. Given with any other loss, refused in words
-    (torch's other losses have no per-class weight of this meaning). The fit checks the count against the classes."""
-    if loss_name != "cross_entropy" and loss_name != "nll":
-        raise Error("ValueError: Sequential.configure: weight= is the per-class weight of loss='cross_entropy' and "
-            + "loss='nll'; loss='" + loss_name + "' takes none")
+    (torch's other losses have no per-class weight of this meaning). The fit checks the count against the classes.
+    Lane w1369: one weight an output of bce, bce_with_logits and multilabel_soft_margin, one a class of multi_margin;
+    poisson_nll's one number is its eps (autograd/sequential_loss_spec.mojo THE LOSS WORDS)."""
+    if (loss_name != "cross_entropy" and loss_name != "nll" and loss_name != "bce" and loss_name != "bce_with_logits"
+            and loss_name != "multilabel_soft_margin" and loss_name != "multi_margin" and loss_name != "poisson_nll"):
+        raise Error("ValueError: Sequential.configure: weight= is the weight of the classes or outputs of a "
+            + "classification loss; loss='" + loss_name + "' takes none")
     if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
         raise Error("TypeError: Sequential.configure: weight must be a 1-D sequence of numbers, one per class, or None")
     if v.kind == SCHEMA_VALUE_ARRAY and v.cols > 1 and len(v.numbers) != v.cols:
@@ -544,6 +547,10 @@ def _loss_into(mut o: List[SchemaValue], v: SchemaValue) raises:
         o[_X_FULL] = _sv_bool((flags & 2) != 0)
     elif code == SEQ_LOSS_HINGE_EMBEDDING or code == SEQ_LOSS_MULTI_MARGIN:
         o[_X_MARGIN] = _sv_float(scalar)
+    elif code == SEQ_LOSS_CROSS_ENTROPY or code == SEQ_LOSS_KL_DIV:
+        # lane w1369: -label_smoothing, or 2 for log_target (1 otherwise), in the place a loss without a scalar of its
+        # own reads below (`seq_compile_words`' last branch)
+        o[_O_HUBER] = _sv_float(scalar)
     o[_X_IGNORE_INDEX] = _sv_int(n.words[SEQ_LOSS_W_IGNORE])
     o[_X_P] = _sv_int(n.words[SEQ_LOSS_W_P])
     var count = Int(n.words[SEQ_LOSS_W_WEIGHTS])
