@@ -11,17 +11,18 @@ ONE ROUND of learning is a walk (one launch: every environment, every step of th
 launches: the samples, and every weight's gradient with its step; where the gradient's norm is bounded the step waits for the norm and there are five.
 Twin critics are one network, and two targets follow in one launch. The actor's samples are judged by the critics the same round moved, as published, so
 its update does not share theirs. A prioritized replay adds the sums of the priorities before the samples and the new priorities behind them. From the
-first round to the last the host reads nothing; it waits once in FLUSH launches, so that the queue stays short. The rounds follow each other by nature,
-each from the weights the one before left.
+first round to the last the host reads nothing; it waits once in FLUSH launches, so that the queue stays short. (PPO with a target_kl reads one number an
+update, how far the policy has moved, since what it says is whether there is another.) The rounds follow each other by nature, each from the weights the
+one before left.
 
 Host; the work is the launches'. No state outside a call."""
-from core.d64_words import D64, dw
+from core.d64_words import D64, dv, dw
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from optimize.word_given import WordGiven, word_numbers
 from rl.admit import RL_MOST
 from rl.agent_cells import rl_rates
-from rl.asked import RlAsked, rl_asked_words, rl_price_word
+from rl.asked import RlAsked, rl_asked_words, rl_counted_home, rl_price_word
 from rl.env import RlEnv, rl_env_of
 from rl.mdp import rl_room, rl_sum_on
 from rl.net import RlHead, RlNet
@@ -29,14 +30,14 @@ from rl.schedule import RlSchedule
 from rl.words import (
     AGENT_MAGIC, AK_A2C, AK_APG, AK_COUNT, AK_DDPG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, EH_LEN, EH_NA, EH_ND, EH_NO, EH_NS, EH_RESET_WORK, EH_SLOTS, ES_WORDS,
     F_ADV, F_BASE, F_BATCH, F_CAP, F_DOUBLE, F_DUEL, F_ENT, F_ENVS, F_ENVW, F_EPS0, F_EPS1, F_EPSN, F_ES, F_GAMMA, F_LALPHA, F_LAMBDA, F_LEN,
-    F_LOGP, F_LOSS, F_MAXNORM, F_N, F_NORMAL, F_OFF, F_OWN_A, F_OWN_O, F_OWN_U, F_PALPHA, F_PEPS, F_PI, F_PICK, F_PRIOR, F_Q, F_ROW, F_ROWS, F_SCQ, F_SCR,
+    F_LOGP, F_LOSS, F_M, F_MAXNORM, F_N, F_NORMAL, F_OFF, F_OWN_A, F_OWN_O, F_OWN_U, F_PALPHA, F_PEPS, F_PI, F_PICK, F_PRIOR, F_Q, F_ROW, F_ROWS, F_SCQ, F_SCR,
     F_SCW, F_SEED, F_SIGMA, F_TAU, F_TCLIP, F_TENT, F_TOP, F_TPI, F_TQ, F_TREE, F_TSIGMA, F_TWIN, F_VF, OP_ADAM, OP_RMSPROP, OP_RMSPROP_TF, OP_SGD, RC_ACTOR, RC_ALPHA,
     RC_APPRAISE, RC_ASK_ACT, RC_ASK_FORTH, RC_ASK_PAID, RC_ASK_SWEEP, RC_ASK_TAKE, RC_DESCEND, RC_ENDED, RC_FOLLOW, RC_HELD, RC_MOMENTS,
     RC_PRIOR, RC_ROLL_GAE, RC_SAMPLE, RC_SPREAD, RC_SQUARES, RC_START, RC_STEP, RC_TELL, RC_THROUGH, RC_TOP, RC_TREE, RC_WALK, RC_WEIGHTS, RH_ACT,
     RH_ACTOR, RH_AUTO, RH_BASE, RH_BATCH, RH_CAP, RH_CLIP, RH_CLIPS, RH_DELAY, RH_DOUBLE, RH_DUEL, RH_ENDED, RH_ENT, RH_ENV, RH_EPOCHS, RH_EPS0, RH_EPS1,
-    RH_FRACTION, RH_FREQ, RH_GAMMA, RH_GRADS, RH_KIND, RH_LAMBDA, RH_LAYERS, RH_LEN, RH_LOSS, RH_LR, RH_LRS, RH_MAGIC, RH_MAXNORM, RH_N, RH_NEPOCHS,
+    RH_FRACTION, RH_FREQ, RH_GAMMA, RH_GRADS, RH_KIND, RH_KL, RH_LAMBDA, RH_LAYERS, RH_LEN, RH_LOSS, RH_LR, RH_LRS, RH_MAGIC, RH_MAXNORM, RH_N, RH_NEPOCHS,
     RH_NORMAL, RH_NSTEPS, RH_OPT, RH_PALPHA, RH_PBETA, RH_PEPS, RH_PITERS, RH_PRIOR, RH_RMS_EPS, RH_ROWS, RH_SEED_HIGH, RH_SEED_LOW, RH_SIGMA, RH_START, RH_STEPS,
-    RH_TARGET, RH_TAU, RH_TCLIP, RH_TENT, RH_TOLD, RH_TOP, RH_TSIGMA, RH_UPDATES, RH_VF, RH_WIDTHS, RL_MOST_LAYERS, RS_ENV, RS_RESET, agent_has_critic,
+    RH_TARGET, RH_TAU, RH_TCLIP, RH_TENT, RH_TOLD, RH_TOP, RH_TSIGMA, RH_UPDATES, RH_VCLIP, RH_VCLIPS, RH_VF, RH_WIDTHS, RL_MOST_LAYERS, RS_ENV, RS_RESET, agent_has_critic,
     agent_off_policy, rl_runs,
 )
 
@@ -253,7 +254,7 @@ struct AgentWork(ImplicitlyCopyable, Movable):
     var held: Int          # what the gradients are multiplied by
     var spread: Int
     var losses: Int
-    var log_probs: Int
+    var log_probs: Int     # of SAC, or what PPO's target_kl is compared with, a number a sample and then their mean; 0: neither
     var last: Int
     var flags: Int
     var seen: Int          # what the environments of replayed programs see
@@ -289,8 +290,10 @@ struct AgentWork(ImplicitlyCopyable, Movable):
         self.held = self.gradients + (most if a.numbers[RH_MAXNORM] > 0.0 or through else 0)
         self.spread = self.held + 1
         self.losses = self.spread + 2
-        self.log_probs = self.losses + max(batch, n)
-        self.last = self.log_probs + (batch if a.kind() == AK_SAC else 0)
+        var behind = self.losses + max(batch, n)
+        var watched = batch + 1 if a.kind() == AK_SAC or a.numbers[RH_KL] > 0.0 else 0
+        self.log_probs = behind if watched > 0 else 0
+        self.last = behind + watched
         self.flags = self.last + n
         self.seen = self.flags + (n if replayed else 0)
         self.of_seen = self.seen + (n * a.env.whole(EH_NO) if replayed else 0)
@@ -333,7 +336,8 @@ struct AgentRun[C: WordColumn](Movable):
     var asked: List[RlAsked]   # the environment's programs where they are replayed: one of them or none
     var lr: RlSchedule
     var clip: RlSchedule
-    var steps: Int         # the steps each environment has taken
+    var value_clip: RlSchedule
+    var steps: Int        # the steps each environment has taken
     var told: Int          # the transitions stored
     var updates: Int
     var actor_updates: Int
@@ -360,6 +364,7 @@ struct AgentRun[C: WordColumn](Movable):
         self.queued = 0
         self.lr = RlSchedule(a.numbers, RH_LRS, a.numbers[RH_LR])
         self.clip = RlSchedule(a.numbers, RH_CLIPS, a.numbers[RH_CLIP])
+        self.value_clip = RlSchedule(a.numbers, RH_VCLIPS, a.numbers[RH_VCLIP])
         self.s = s
         self.asked = List[RlAsked]()
         if acts and a.env.asked():
@@ -387,6 +392,7 @@ struct AgentRun[C: WordColumn](Movable):
         words[F_ROWS] = UInt64(F_LEN + a.at.rows if agent_off_policy(a.kind()) and not s.through else s.rows_at)
         words[F_ROW] = UInt64(s.wide)
         words[F_CAP] = UInt64(max(a.whole(RH_CAP), 1))
+        words[F_M] = UInt64(a.whole(RH_NSTEPS))
         words[F_PI] = UInt64(F_LEN + a.at.pi)
         words[F_Q] = UInt64(F_LEN + a.at.q)
         words[F_TPI] = UInt64(F_LEN + a.at.target_pi)
@@ -549,12 +555,14 @@ struct AgentRun[C: WordColumn](Movable):
         self._ticked(1)
 
     # ------------------------------------------------------------ from a rollout
-    def batch(mut self, first: Int, count: Int, order: Int, rows: Int) raises:
-        """A2C's or PPO's step by the `count` samples from number `first` of an order of the rollout's `rows` (below 0: as they stand)."""
+    def batch(mut self, first: Int, count: Int, order: Int, rows: Int) raises -> Bool:
+        """A2C's or PPO's step by the `count` samples from number `first` of an order of the rollout's `rows` (below 0: as they stand). False: the policy
+        has moved past target_kl from the rollout's, and no step was made."""
         var rate = self._rate(self.updates + 1)
         var clip = rl_price_word(self.clip.at(self.updates + 1, "clip_range"))
+        var value_clip = rl_price_word(self.value_clip.at(self.updates + 1, "clip_range_vf"))
         var work = 3 * self.a.pi.work + 200
-        var q = QuadArgs(first, count, order, rows, self.s.room, rl_runs(count), clip)
+        var q = QuadArgs(first, count, order, rows, self.s.room, rl_runs(count), clip, value_clip)
         if self.a.whole(RH_NORMAL) == 1 and count > 1:
             self.c.run[RC_MOMENTS](rl_runs(count), 0, 0, 60 * count // rl_runs(count), q)
             self.c.run[RC_SPREAD](1, 0, 0, rl_runs(count) + 40, q)
@@ -563,23 +571,39 @@ struct AgentRun[C: WordColumn](Movable):
         else:
             self.c.run[RC_SAMPLE, AK_A2C](count, self.a.own(), 0, work, q)
         self._ticked(3)
+        self.last_batch = count
+        if self.a.numbers[RH_KL] > 0.0 and self._passed(count):
+            return False
         self.descend(False, count, rate)
         self.updates += 1
-        self.last_batch = count
+        return True
+
+    def _passed(mut self, count: Int) raises -> Bool:
+        """Whether the batch's approximate divergence is above 3/2 target_kl: one number comes home."""
+        var mean = self.s.log_probs + self.s.batch
+        rl_sum_on[Self.C](self.c, self.s.log_probs, 1, count, 1, self.s.room, mean, count)
+        rl_counted_home()
+        self.queued = 0  # (the read waits for what was queued)
+        return dv(self.c.take(mean, 1)[0]) > 1.5 * self.a.numbers[RH_KL]
 
     def rolled(mut self, steps: Int) raises:
         """The updates a rollout of `steps` steps of each environment pays for: its advantages, and one batch of all (A2C), or n_epochs passes in batches
-        of batch_size, each pass in an order of its own (PPO)."""
+        of batch_size, each pass in an order of its own (PPO), until the policy has moved past target_kl."""
         var rows = steps * self.s.n
         self.c.run[RC_ROLL_GAE](self.s.n, 0, 0, 14 * steps, QuadArgs(steps, self.s.last))
         if self.a.kind() != AK_PPO:
-            self.batch(0, rows, -1, rows)
+            _ = self.batch(0, rows, -1, rows)
             return
         var size = self.a.whole(RH_BATCH)
         for _ in range(self.a.whole(RH_NEPOCHS)):  # driver-loop: over the passes
+            var goes_on = True
             for first in range(0, rows, size):  # driver-loop: over the batches, each from the weights the one before left
-                self.batch(first, min(size, rows - first), self.epochs, rows)
+                goes_on = self.batch(first, min(size, rows - first), self.epochs, rows)
+                if not goes_on:
+                    break
             self.epochs += 1
+            if not goes_on:
+                break
 
     # ------------------------------------------------------------ from the ring
     def _prioritized(mut self, held: Int) raises -> Float64:
@@ -608,7 +632,7 @@ struct AgentRun[C: WordColumn](Movable):
         var own = self.a.own()
         var update = self.updates + 1
         var rate = self._rate(update)
-        var q = QuadArgs(self.updates, size, 0, held)
+        var q = QuadArgs(self.updates, size, self.told, held)
         var work = 4 * (self.a.pi.work + self.a.q.work) + 200
         self.last_batch = size
         if kind == AK_DQN:

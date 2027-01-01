@@ -83,7 +83,7 @@ comptime TM_LIST = 2         # the pairs taken, in the order they first were
 comptime TM_PARTS = 3
 
 # ---------------------------------------------------------------- an agent's settings
-comptime AGENT_MAGIC = 13650302
+comptime AGENT_MAGIC = 13650303
 comptime RH_MAGIC = 0
 comptime RH_KIND = 1
 comptime RH_N = 2            # the environments
@@ -99,7 +99,7 @@ comptime RH_ACTOR = 11       # of the actor
 comptime RH_EPOCHS = 12      # the passes over a rollout
 comptime RH_ACT = 13         # the activation (AC_*)
 comptime RH_OPT = 14         # the optimizer (OP_*)
-comptime RH_NSTEPS = 15
+comptime RH_NSTEPS = 15      # a rollout's steps, or the rewards of DQN's target
 comptime RH_BATCH = 16
 comptime RH_NEPOCHS = 17
 comptime RH_START = 18       # learning_starts
@@ -140,10 +140,13 @@ comptime RH_PITERS = 58      # the steps it rises to 1 over; 0: a call's
 comptime RH_PEPS = 59
 comptime RH_BASE = 60        # 1: the advantages count from the value; 0: REINFORCE
 comptime RH_RMS_EPS = 61     # RMSprop's small number
+comptime RH_VCLIP = 62       # clip_range_vf; 0: none
+comptime RH_KL = 63          # target_kl; 0: none
 comptime RH_LRS = 64         # the learning rate's schedule (rl/schedule.mojo), RL_SCHEDULE numbers; the first 0: none
 comptime RH_CLIPS = 72       # the clip range's
+comptime RH_VCLIPS = 80      # clip_range_vf's
 comptime RL_SCHEDULE = 8
-comptime RH_LEN = 80
+comptime RH_LEN = 88
 
 comptime AK_DQN = 0
 comptime AK_A2C = 1
@@ -201,7 +204,7 @@ comptime F_DOUBLE = 25
 comptime F_BATCH = 26
 comptime F_SCR = 27          # the samples' evaluations, F_SCW words each
 comptime F_LOSS = 28         # a number a sample
-comptime F_LOGP = 29         # SAC's log-probability of the action drawn, a sample
+comptime F_LOGP = 29         # a number a sample: SAC's log-probability of the action drawn, or, for PPO's target_kl, (r - 1) - log r (0: none is asked)
 comptime F_ADV = 30          # the advantages' mean and 1 / deviation
 comptime F_NORMAL = 31
 comptime F_LALPHA = 32       # the logarithm of the entropy coefficient
@@ -222,7 +225,7 @@ comptime F_FIRST = 46        # the states an episode begins in, and how many
 comptime F_FIRSTS = 47
 comptime F_TK = 48           # the table's kind
 comptime F_T = 49            # a trajectory's steps
-comptime F_M = 50            # a table's n_steps
+comptime F_M = 50            # n_steps, a table's or DQN's
 comptime F_TEW = 51
 comptime F_MODEL = 52        # the table's model (0: none)
 comptime F_PLAN = 53
@@ -277,6 +280,8 @@ comptime RS_EVAL_GAUSS = 12
 comptime RS_SHUFFLE = 13     # a pass over a rollout
 comptime RS_PLAN = 14        # an environment's planning
 comptime RS_ASKED_ACT = 15   # predict's uniforms, whose 0
+#: SAC's action_noise draws from the stream its action's normals do, this many places on, which no walk reaches
+comptime RL_NOISE_PLACE = 1 << 52
 
 # ---------------------------------------------------------------- the launches
 comptime RC_COPY = 1

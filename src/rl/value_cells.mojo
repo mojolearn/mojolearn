@@ -60,6 +60,23 @@ def rl_clipped(log_prob: D64, old: D64, advantage: D64, clip: D64) -> SIMD[DType
 
 
 @always_inline
+def rl_apart(ratio: D64, log_prob: D64, old: D64) -> D64:
+    """(r - 1) - log r, whose mean over a batch is the approximate divergence of the new policy from the old one."""
+    return dsub(dsub(ratio, D64_ONE), dsub(log_prob, old))
+
+
+@always_inline
+def rl_value_held(value: D64, old: D64, clip: D64) -> D64:
+    """A value no further than `clip` from what it was when the rollout was made; itself, word for word, where it is not."""
+    var moved = dsub(value, old)
+    if dgt(moved, clip):
+        return dadd(old, clip)
+    if dlt(moved, dneg(clip)):
+        return dsub(old, clip)
+    return value
+
+
+@always_inline
 def rl_largest(values: RW, count: Int) -> Int:
     """The place of the largest of `count` numbers, the first of equal ones."""
     var best = 0
@@ -362,7 +379,7 @@ def rl_clipped_term(i: Int, a: QuadArgs, w: RW):
     var past = dsub(made[3], D64_ONE)
     var to = w.unsafe_offset(a.i3 + 3 * i)
     to[unsafe_offset=0] = made[0]
-    to[unsafe_offset=1] = dsub(past, dsub(log_prob, old))
+    to[unsafe_offset=1] = rl_apart(made[3], log_prob, old)
     to[unsafe_offset=2] = D64_ONE if dgt(dabs(past), clip) else D64_ZERO
 
 

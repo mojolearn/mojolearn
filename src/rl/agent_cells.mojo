@@ -11,10 +11,12 @@ from its rollout, the value, the action's log-probability, the advantage and the
 THE LOSSES, each a mean over the batch of B samples:
   DQN       w huber(Q(s, a) - y), y = r + gamma max_b Q'(s', b), Q' the target network; double: b by the network itself        (V. Mnih et al., 2015;
             dueling: Q = V + A - mean A; w 1, or of a prioritized replay the importance weight                H. van Hasselt et al., 2016; Z. Wang et al.,
-                                                                                                                2016; T. Schaul et al., 2016)
+            n_steps n: y = r_1 + gamma r_2 + ... + gamma^n max_b Q'(s_n, b), fewer where the steps end       2016; T. Schaul et al., 2016; M. Hessel et
+                                                                                                                al., 2018)
   A2C       -log pi(a | s) A + vf_coef (V(s) - R)^2 - ent_coef H                                                              (V. Mnih et al., 2016)
             without the baseline A is the return itself and the value is left out: REINFORCE                                   (R. Williams, 1992)
-  PPO       the same with the clipped term (rl/value_cells.mojo rl_clipped)                                                   (J. Schulman et al., 2017)
+  PPO       the same with the clipped term (rl/value_cells.mojo rl_clipped); with clip_range_vf c the value in its error is   (J. Schulman et al., 2017)
+            V_old + the change V - V_old held to [-c, c], V_old the rollout's; past c it does not move
   DDPG, TD3 critics sum_k (Q_k(s, a) - y)^2, y = r + gamma min_k Q'_k(s', pi'(s') + clipped noise); actor -Q_1(s, pi(s))      (T. Lillicrap et al., 2016;
                                                                                                                     S. Fujimoto et al., 2018)
   SAC       critics sum_k (Q_k - y)^2 / 2, y = r + gamma (min_k Q'_k(s', a') - alpha log pi(a' | s')); actor alpha log pi(a | s) - min_k Q_k(s, a);
@@ -36,9 +38,9 @@ from rl.net import LAYER_WORDS, LY_A, LY_FIRST, LY_IN, LY_OUT, LY_Z
 from rl.policy_cells import (
     HALF_LOG_TWO_PI, LOG_HIGH, LOG_LOW, SQUASH_EDGE, drawn, half_span, log_prob, log_total, of_answer, q_row, squashed, surest, to_env, value_place,
 )
-from rl.value_cells import rl_advantage, rl_alive, rl_bootstrapped, rl_clipped, rl_drawn_toward, rl_largest
+from rl.value_cells import rl_advantage, rl_alive, rl_apart, rl_bootstrapped, rl_clipped, rl_drawn_toward, rl_largest, rl_value_held
 from rl.words import (
-    AK_A2C, AK_DQN, AK_PPO, AK_SAC, F_ADV, F_BASE, F_CAP, F_DOUBLE, F_DUEL, F_ENT, F_GAMMA, F_HIGH, F_LALPHA, F_LAMBDA, F_LOGP, F_LOSS, F_LOW, F_MAXNORM,
+    AK_A2C, AK_DQN, AK_PPO, AK_SAC, F_ADV, F_BASE, F_CAP, F_DOUBLE, F_DUEL, F_ENT, F_GAMMA, F_HIGH, F_LALPHA, F_LAMBDA, F_LOGP, F_LOSS, F_LOW, F_M, F_MAXNORM,
     F_N, F_NA, F_ND, F_NO, F_NORMAL, F_OFF, F_OWN_A, F_PALPHA, F_PEPS, F_PI, F_PICK, F_PRIOR, F_Q, F_ROW, F_ROWS, F_SCQ, F_SCR, F_SCW, F_TAU, F_TCLIP,
     F_TENT, F_TOP, F_TPI, F_TQ, F_TREE, F_TSIGMA, F_TWIN, F_VF,
     OP_ADAM, OP_RMSPROP, OP_RMSPROP_TF, RL_RUN, RS_ASKED_ACT, RS_ASKED_GAUSS, RS_CURRENT, RS_PICK,
@@ -166,10 +168,43 @@ def _rolled(w: RW, b: Int, a: QuadArgs) -> RW:
 
 
 @always_inline
+def _picked_slot(w: RW, b: Int, a: QuadArgs) -> Int:
+    """The row sample b of update i0's batch takes of a ring that holds i3 rows: any of them, each as likely."""
+    return Int(rs_integer_at(rl_stream(w, RS_PICK, a.i0), UInt64(b), Int64(0), UInt64(a.i3)))
+
+
+@always_inline
 def _picked(w: RW, b: Int, a: QuadArgs) -> RW:
-    """Sample b of update i0's batch of a ring that holds i3 rows: any of them, each as likely."""
-    var at = Int(rs_integer_at(rl_stream(w, RS_PICK, a.i0), UInt64(b), Int64(0), UInt64(a.i3)))
-    return w.unsafe_offset(fw(w, F_ROWS) + at * fw(w, F_ROW))
+    return w.unsafe_offset(fw(w, F_ROWS) + _picked_slot(w, b, a) * fw(w, F_ROW))
+
+
+@always_inline
+def _ahead(w: RW, slot: Int, k: Int) -> Int:
+    """The word at which the row stands that its environment told k steps after row `slot`: the environments' steps lie side by side."""
+    return fw(w, F_ROWS) + (slot + k * fw(w, F_N)) % fw(w, F_CAP) * fw(w, F_ROW)
+
+
+@always_inline
+def _in_a_row(w: RW, slot: Int, told: Int) -> Int:
+    """How many rewards the target of row `slot` sums, of a ring that was told `told` transitions: at most n_steps, none past an end or past the last
+    step told. Steps follow each other where the next row begins with what the one before saw last; where an episode was cut by its time, or a walk was
+    left for another, they do not, and the sum ends there."""
+    var most = fw(w, F_M)
+    if most == 1:
+        return 1
+    var no = fw(w, F_NO)
+    var left = (told - 1 - slot) % fw(w, F_CAP) // fw(w, F_N)   # the steps its environment told after it
+    var made = 1
+    while made < most and made <= left:  # small-loop(a target's rewards)
+        var before = w.unsafe_offset(_ahead(w, slot, made - 1) + no + 2)   # its end, then what it saw last
+        var after = w.unsafe_offset(_ahead(w, slot, made))
+        var follows = not dgt(before[unsafe_offset=0], D64_ZERO)
+        for j in range(no):  # small-loop(an observation's numbers)
+            follows = follows and before[unsafe_offset=1 + j] == after[unsafe_offset=j]
+        if not follows:
+            break
+        made += 1
+    return made
 
 
 @always_inline
@@ -282,7 +317,8 @@ def rl_spread(a: QuadArgs, w: RW):
 
 @always_inline
 def _rollout_sample[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
-    """A2C's and PPO's loss of sample b and the gradients back through the network; i6: the clip range, a float64 word."""
+    """A2C's and PPO's loss of sample b and the gradients back through the network; i6 and i7: PPO's clip range and the value's (0: none), float64 words.
+    Where F_LOGP is a place the sample's share of the approximate divergence, (r - 1) - log r, goes there."""
     var no = fw(w, F_NO)
     var na = fw(w, F_NA)
     var nd = fw(w, F_ND)
@@ -305,6 +341,9 @@ def _rollout_sample[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
         var made = rl_clipped(now, tail[unsafe_offset=3], advantage, UInt64(a.i6))
         loss = made[0]
         slope = made[1]
+        var apart = fw(w, F_LOGP)
+        if apart != 0:
+            w[unsafe_offset=apart + b] = rl_apart(made[3], now, tail[unsafe_offset=3])
     else:
         slope = dneg(advantage)
         loss = dmul(slope, now)
@@ -330,29 +369,37 @@ def _rollout_sample[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
             seeds[unsafe_offset=j] = ddiv(ddiv(dmul(slope, z), width), over)
             seeds[unsafe_offset=na + 1 + j] = ddiv(dsub(dmul(slope, dsub(dmul(z, z), D64_ONE)), ent), over)
     # (without the baseline the value is not learned)
-    var off = dsub(y[unsafe_offset=np], tail[unsafe_offset=5]) if fw(w, F_BASE) == 1 else D64_ZERO
+    var value = y[unsafe_offset=np]
+    var moves = True
+    comptime if KIND == AK_PPO:
+        if a.i7 != 0:
+            var held = rl_value_held(value, tail[unsafe_offset=2], UInt64(a.i7))
+            moves = held == value
+            value = held
+    var off = dsub(value, tail[unsafe_offset=5]) if fw(w, F_BASE) == 1 else D64_ZERO
     var vf = w[unsafe_offset=F_VF]
-    seeds[unsafe_offset=np] = ddiv(dmul(dmul(D64_TWO, vf), off), over)
+    seeds[unsafe_offset=np] = ddiv(dmul(dmul(D64_TWO, vf), off), over) if moves else D64_ZERO
     w[unsafe_offset=fw(w, F_LOSS) + b] = dsub(dfma(dmul(vf, off), off, loss), dmul(ent, entropy))
     _ = rl_swept(w, fw(w, F_PI), scr, seeds, np + 1 + (0 if nd > 0 else na))
 
 
 @always_inline
 def _dqn_sample(b: Int, a: QuadArgs, w: RW, own: RW):
-    """DQN's loss of sample b and the gradients back through the network: the target network in the next observation, where double the network there, and
-    the network in the observation, whose evaluation stays in the sample's words."""
+    """DQN's loss of sample b and the gradients back through the network: the target network in the observation behind the target's rewards, where double the
+    network there, and the network in the observation, whose evaluation stays in the sample's words. i2: the transitions the ring was told."""
     var no = fw(w, F_NO)
     var nd = fw(w, F_ND)
     var weight = D64_ONE
     var prior = fw(w, F_PRIOR) == 1
-    var row: RW
+    var slot: Int
     if prior:
-        var at = _prioritized(w, b, a, weight)
-        w[unsafe_offset=fw(w, F_PICK) + b] = UInt64(at)
-        row = w.unsafe_offset(fw(w, F_ROWS) + at * fw(w, F_ROW))
+        slot = _prioritized(w, b, a, weight)
+        w[unsafe_offset=fw(w, F_PICK) + b] = UInt64(slot)
     else:
-        row = _picked(w, b, a)
-    var tail = row.unsafe_offset(no + 1)
+        slot = _picked_slot(w, b, a)
+    var steps = _in_a_row(w, slot, a.i2)
+    var row = w.unsafe_offset(_ahead(w, slot, 0))
+    var behind = w.unsafe_offset(_ahead(w, slot, steps - 1) + no + 3)
     var values = own.unsafe_offset(fw(w, F_OWN_A))
     var others = values.unsafe_offset(nd + 1)
     var scr = rl_sample_words(w, b)
@@ -361,7 +408,10 @@ def _dqn_sample(b: Int, a: QuadArgs, w: RW, own: RW):
     for part in range(3):  # small-loop(the evaluations: one site of the evaluator)
         if part == 1 and fw(w, F_DOUBLE) == 0:
             continue
-        rl_copied(row.unsafe_offset(0 if part == 2 else no + 3), no, scr)
+        if part == 2:
+            rl_copied(row, no, scr)
+        else:
+            rl_copied(behind, no, scr)
         var y = rl_evaluated(w, fw(w, F_TPI) if part == 0 else fw(w, F_PI), scr)
         if part == 1:
             q_row(w, y, others)
@@ -372,8 +422,11 @@ def _dqn_sample(b: Int, a: QuadArgs, w: RW, own: RW):
         if part == 0:
             best = rl_largest(values, nd)
             worth = values[unsafe_offset=best]
-    var alive = D64_ZERO if dgt(tail[unsafe_offset=1], D64_ZERO) else D64_ONE
-    var target = rl_bootstrapped(tail[unsafe_offset=0], w[unsafe_offset=F_GAMMA], alive, worth)
+    var target = worth
+    for back in range(steps):  # small-loop(the target's rewards, the last first)
+        var tail = w.unsafe_offset(_ahead(w, slot, steps - 1 - back) + no + 1)
+        var alive = D64_ZERO if dgt(tail[unsafe_offset=1], D64_ZERO) else D64_ONE
+        target = rl_bootstrapped(tail[unsafe_offset=0], w[unsafe_offset=F_GAMMA], alive, target)
     var taken = dto_int(row[unsafe_offset=no])
     var off = dsub(values[unsafe_offset=taken], target)
     var size = dabs(off)

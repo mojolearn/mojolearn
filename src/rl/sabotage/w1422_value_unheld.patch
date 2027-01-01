@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -375,3 +375,3 @@
+         if a.i7 != 0:
+-            var held = rl_value_held(value, tail[unsafe_offset=2], UInt64(a.i7))
++            var held = rl_value_held(value, value, UInt64(a.i7))  # SABOTAGE (w1422-value-unheld)
+             moves = held == value

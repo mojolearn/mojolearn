@@ -25,9 +25,9 @@ from optimize.word_column import WordColumn
 from optimize.word_given import WordAnswers, WordGiven, word_numbers
 from rl.admit import (
     A_ENV, A_GRAD, A_GRAD2, A_I0, A_I1, A_I2, A_I3, A_STATE, A_WIDTHS, A_X0, A_X1, A_X2, A_X3, A_X4, I_ACT, I_BASE, I_BATCH, I_CAP, I_CLIP_SCHEDULE,
-    I_DELAY, I_DOUBLE, I_DUEL, I_ENT_AUTO, I_FIRST, I_FLAG, I_FREQ, I_GRADS, I_HANDLES, I_KIND, I_LIMIT, I_LR_SCHEDULE, I_MAXITER, I_N, I_NA, I_NEPOCHS,
-    I_NORMAL, I_NS, I_NSTEPS, I_OPT, I_PITERS, I_PLAN, I_PRIOR, I_RMS, I_START, I_STEPS, I_TARGET, I_TENT_GIVEN, N_CLIP, N_ENT, N_EPS0, N_EPS1, N_FRACTION,
-    N_GAMMA, N_LAMBDA, N_LR, N_MAXNORM, N_PALPHA, N_PBETA, N_PEPS, N_RMS_EPS, N_SIGMA, N_TAU, N_TCLIP, N_TENT, N_TOL, N_TSIGMA, N_VF, RL_FN_ADDRESSES, RL_FN_FLOATS,
+    I_DELAY, I_DOUBLE, I_DUEL, I_ENT_AUTO, I_FIRST, I_FLAG, I_FREQ, I_GRADS, I_HANDLES, I_KIND, I_KL_GIVEN, I_LIMIT, I_LR_SCHEDULE, I_MAXITER, I_N, I_NA, I_NEPOCHS,
+    I_NOISE_GIVEN, I_NORMAL, I_NS, I_NSTEPS, I_OPT, I_PITERS, I_PLAN, I_PRIOR, I_RMS, I_START, I_STEPS, I_TARGET, I_TENT_GIVEN, I_VCLIP_SCHEDULE, N_CLIP, N_ENT, N_EPS0, N_EPS1, N_FRACTION,
+    N_GAMMA, N_KL, N_LAMBDA, N_LR, N_MAXNORM, N_PALPHA, N_PBETA, N_PEPS, N_RMS_EPS, N_SIGMA, N_TAU, N_TCLIP, N_TENT, N_TOL, N_TSIGMA, N_VCLIP, N_VF, RL_FN_ADDRESSES, RL_FN_FLOATS,
     RL_FN_INTS, RL_MOST, rl_any_there, rl_count, rl_floats, rl_given, rl_maybe, rl_number, rl_one, rl_required, rl_same, rl_seed, rl_shape, rl_whole,
 )
 from rl.agent import RlAgent, RlRollout, rl_agent_begun, rl_agent_of, rl_learn_on, rl_learned_length, rl_rounds, rl_told_on, rl_train_on
@@ -55,9 +55,9 @@ from rl.value import (
 )
 from rl.words import (
     AK_A2C, AK_APG, AK_DDPG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, EH_BOUNDED, EH_LIMIT, EH_NA, EH_ND, EH_NO, EH_NS, OP_ADAM, OP_RMSPROP, OP_UNSAID, RH_ACT, RH_AUTO, RH_BASE, RH_BATCH, RH_CAP,
-    RH_CLIP, RH_CLIPS, RH_DELAY, RH_DOUBLE, RH_DUEL, RH_ENDED, RH_ENT, RH_EPS0, RH_EPS1, RH_FRACTION, RH_FREQ, RH_GAMMA, RH_GRADS, RH_KIND, RH_LAMBDA,
+    RH_CLIP, RH_CLIPS, RH_DELAY, RH_DOUBLE, RH_DUEL, RH_ENDED, RH_ENT, RH_EPS0, RH_EPS1, RH_FRACTION, RH_FREQ, RH_GAMMA, RH_GRADS, RH_KIND, RH_KL, RH_LAMBDA,
     RH_LAYERS, RH_LEN, RH_LOSS, RH_LR, RH_LRS, RH_MAXNORM, RH_N, RH_NEPOCHS, RH_NORMAL, RH_NSTEPS, RH_OPT, RH_PALPHA, RH_PBETA, RH_PEPS, RH_PITERS,
-    RH_PRIOR, RH_RETURNS, RH_RMS_EPS, RH_ROWS, RH_SIGMA, RH_START, RH_STEPS, RH_TARGET, RH_TAU, RH_TCLIP, RH_TENT, RH_TOLD, RH_TSIGMA, RH_UPDATES, RH_VF, RH_WIDTHS,
+    RH_PRIOR, RH_RETURNS, RH_RMS_EPS, RH_ROWS, RH_SIGMA, RH_START, RH_STEPS, RH_TARGET, RH_TAU, RH_TCLIP, RH_TENT, RH_TOLD, RH_TSIGMA, RH_UPDATES, RH_VCLIP, RH_VCLIPS, RH_VF, RH_WIDTHS,
     RL_MOST_LAYERS, RL_SCHEDULE, TH_A, TH_ALPHA, TH_EPS0, TH_EPS1, TH_FRACTION, TH_GAMMA, TH_KIND, TH_LEN, TH_M, TH_N, TH_PLAN, TH_S, TK_Q, TK_SARSA,
     agent_has_critic, agent_off_policy,
 )
@@ -692,6 +692,7 @@ def _make_agent(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         s[RH_EPS0] = rl_number(f, N_EPS0, "exploration_initial_eps", 0.0, 1.0, False, where)
         s[RH_EPS1] = rl_number(f, N_EPS1, "exploration_final_eps", 0.0, 1.0, False, where)
         s[RH_FRACTION] = rl_number(f, N_FRACTION, "exploration_fraction", 0.0, 1.0, False, where)
+        s[RH_NSTEPS] = Float64(rl_count(q, I_NSTEPS, "n_steps", 1, 1024, where))
         if q[unsafe_offset=I_PRIOR] != 0:
             s[RH_PRIOR] = 1.0
             s[RH_PALPHA] = rl_number(f, N_PALPHA, "prioritized_replay_alpha", 0.0, 1.0, False, where)
@@ -705,17 +706,22 @@ def _make_agent(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         s[RH_NORMAL] = Float64(q[unsafe_offset=I_NORMAL])
         if kind == AK_PPO:
             _rate_into(s, q, f, I_CLIP_SCHEDULE, N_CLIP, RH_CLIP, RH_CLIPS, "clip_range", where)
+            if q[unsafe_offset=I_VCLIP_SCHEDULE] != -1:
+                _rate_into(s, q, f, I_VCLIP_SCHEDULE, N_VCLIP, RH_VCLIP, RH_VCLIPS, "clip_range_vf", where)
+            if q[unsafe_offset=I_KL_GIVEN] != 0:
+                s[RH_KL] = rl_number(f, N_KL, "target_kl", 0.0, _endless(), True, where)
             s[RH_BATCH] = Float64(rl_count(q, I_BATCH, "batch_size", 1, 16777216, where))
             s[RH_NEPOCHS] = Float64(rl_count(q, I_NEPOCHS, "n_epochs", 1, 1000000, where))
         else:
             s[RH_BASE] = Float64(q[unsafe_offset=I_BASE])
-    elif kind == AK_DDPG or kind == AK_TD3:
-        s[RH_SIGMA] = rl_number(f, N_SIGMA, "action_noise", 0.0, _endless(), False, where)
+    if agent_has_critic(kind):
+        if q[unsafe_offset=I_NOISE_GIVEN] != 0:
+            s[RH_SIGMA] = rl_number(f, N_SIGMA, "action_noise", 0.0, _endless(), False, where)
         if kind == AK_TD3:
             s[RH_DELAY] = Float64(rl_count(q, I_DELAY, "policy_delay", 1, 1000000, where))
             s[RH_TSIGMA] = rl_number(f, N_TSIGMA, "target_policy_noise", 0.0, _endless(), False, where)
             s[RH_TCLIP] = rl_number(f, N_TCLIP, "target_noise_clip", 0.0, _endless(), False, where)
-    elif kind == AK_SAC:
+    if kind == AK_SAC:
         s[RH_TARGET] = Float64(rl_count(q, I_TARGET, "target_update_interval", 1, 1000000, where))
         s[RH_AUTO] = Float64(q[unsafe_offset=I_ENT_AUTO])
         # (kept as its logarithm, which is what is learned; a learned one begins at 1)
@@ -782,6 +788,10 @@ def _observe[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) 
     g.rewards = rl_floats(a, q, A_X2, "rewards", each, where)
     g.ends = rl_maybe(a, q, A_X3, "terminated", each, where)
     g.next_seen = rl_floats(a, q, A_X4, "next_observations", [n, no], where)
+    if kind == AK_DQN and agent.whole(RH_NSTEPS) > 1 and n % agent.whole(RH_N) != 0:
+        raise Error("ValueError: " + where + ": the targets of this agent sum the rewards of " + String(agent.whole(RH_NSTEPS)) + " steps that follow each "
+                    + "other, so it is told whole steps of its n_envs = " + String(agent.whole(RH_N)) + " environments, one step behind another: got "
+                    + String(n) + " transitions")
     if ring and n > agent.whole(RH_CAP):
         raise Error("ValueError: " + where + ": " + String(n) + " transitions are more than buffer_size, " + String(agent.whole(RH_CAP)))
     var length = rl_learned_length(agent, n) if ring else agent.total(0)

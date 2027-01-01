@@ -8,7 +8,7 @@ from core.d64_words import (
 )
 from rl.env_body import rl_copied, rl_explored, rl_normal, rl_one_of, rl_uniform
 from rl.value_cells import rl_largest
-from rl.words import AK_A2C, AK_APG, AK_DQN, AK_PPO, AK_SAC, F_BOUNDED, F_DUEL, F_HIGH, F_LOW, F_NA, F_ND, F_SIGMA, RW, fw
+from rl.words import AK_A2C, AK_APG, AK_DQN, AK_PPO, AK_SAC, F_BOUNDED, F_DUEL, F_HIGH, F_LOW, F_NA, F_ND, F_SIGMA, RL_NOISE_PLACE, RW, fw
 from usermodel.arith import utanh
 
 comptime HALF_LOG_TWO_PI = dw(0.9189385332046727)
@@ -135,9 +135,16 @@ def surest[KIND: Int](w: RW, y: RW, dst: RW):
 
 
 @always_inline
+def _noised(w: RW, normals: Int, whose: Int, place: Int, act: D64) -> D64:
+    """A number of an action in [-1, 1] moved by action_noise times normal number `place`, and held there."""
+    var moved = dfma(w[unsafe_offset=F_SIGMA], rl_normal(w, normals, whose, place), act)
+    return dmax(dmin(moved, D64_ONE), dneg(D64_ONE))
+
+
+@always_inline
 def drawn[KIND: Int](w: RW, y: RW, kind: Int, normals: Int, whose: Int, place: Int, rate: D64, dst: RW):
     """An action drawn by the policy, draw number `place` of the streams of the uniforms (`kind`) and the normals of `whose`; `rate`: DQN's share of
-    exploration. An actor's without a law of its own moves by action_noise."""
+    exploration. An actor's without a law of its own moves by action_noise, and SAC's drawn one too where it is above 0."""
     var nd = fw(w, F_ND)
     var na = fw(w, F_NA)
     comptime if KIND == AK_DQN:
@@ -145,6 +152,9 @@ def drawn[KIND: Int](w: RW, y: RW, kind: Int, normals: Int, whose: Int, place: I
         dst[unsafe_offset=0] = dfrom_int(rl_explored(w, kind, whose, place, dst.unsafe_offset(1), nd, rate))
     elif KIND == AK_SAC:
         _ = squashed(w, y, normals, whose, place, dst)
+        if dgt(w[unsafe_offset=F_SIGMA], D64_ZERO):
+            for j in range(na):  # the action's numbers
+                dst[unsafe_offset=j] = _noised(w, normals, whose, RL_NOISE_PLACE + place * na + j, dst[unsafe_offset=j])
     elif KIND == AK_A2C or KIND == AK_PPO:
         if nd > 0:
             var whole = log_total(y, nd)
@@ -165,8 +175,7 @@ def drawn[KIND: Int](w: RW, y: RW, kind: Int, normals: Int, whose: Int, place: I
     else:
         surest[KIND](w, y, dst)
         for j in range(na):  # the action's numbers
-            var moved = dfma(w[unsafe_offset=F_SIGMA], rl_normal(w, normals, whose, place * na + j), dst[unsafe_offset=j])
-            dst[unsafe_offset=j] = dmax(dmin(moved, D64_ONE), dneg(D64_ONE))
+            dst[unsafe_offset=j] = _noised(w, normals, whose, place * na + j, dst[unsafe_offset=j])
 
 
 @always_inline
