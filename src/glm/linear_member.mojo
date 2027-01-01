@@ -1744,8 +1744,9 @@ def _fit_members_named(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) rais
     WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit_named` leaves it (`_named_done`); ALONE, where making it or
     its group's rows ready refused, where the group's shared part refused, or where its own solve did (its lone fit
     raises its own words); FAILED where a fold's slot was not freed.
-    THE WAITS: the iterative solves ('lsqr', 'sparse_cg', 'sag', 'saga') run one member after another (each is one
-    request of another entry); what a set saves is the preparation, the factorization and the Gram product, once a fold.
+    THE WAITS: 'sag' and 'saga' run side by side, a thread block a member and target (lane w1443); the solves of 'lsqr'
+    and 'sparse_cg' run one member after another (each is one request of another entry). What a set saves besides is the
+    preparation, the factorization and the Gram product, once a fold.
     THE ROOM: a group after another, each group's rows given back before the next group's are taken, and each member's
     own matrices before the next member's are made.
     Never refuses the whole request."""

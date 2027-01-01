@@ -26,7 +26,15 @@ comptime LF_STEPS = 10
 #: Asked only of a table whose LF_FLAGS say LF_HAS_GRAM_MEMBERS; the host column refuses it (its members are fitted
 #: across the host's cores).
 comptime LF_GRAM_MEMBERS = 11
-comptime LINEAR_FIT_OPERATION_COUNT = 12
+#: LF_STEPS for several members over the same X and Y side by side (lane w1443; glm/impl/ridge_steps_device.mojo
+#: `ridge_steps_members_device`):
+#:   a [x, y, coefs, iterations, limits, numbers]: x and y as LF_STEPS's; coefs an int64 a member, the host address of its
+#:     targets x cols float32 words; iterations an int32 a (member, target); limits two int64 a member [max_iter, seed];
+#:     numbers two float64 a member [alpha, tol]
+#:   p [rows, cols, targets, method (RIDGE_STEPS_*), members]
+#: Asked only of a table whose LF_FLAGS say LF_HAS_STEPS_MEMBERS; the host column refuses it, as LF_GRAM_MEMBERS.
+comptime LF_STEPS_MEMBERS = 12
+comptime LINEAR_FIT_OPERATION_COUNT = 13
 comptime LF_HAS_GRAM = 1
 comptime LF_HAS_RIDGE_RESIDENT = 2
 comptime LF_PAIRED_MEANS = 4
@@ -38,6 +46,8 @@ comptime LF_HAS_OLS_RESIDENT = 8
 comptime LF_HAS_SLOT_X = 16
 #: The image answers LF_GRAM_MEMBERS (lane w1426): a GPU image with the centered-Gram fit.
 comptime LF_HAS_GRAM_MEMBERS = 32
+#: The image answers LF_STEPS_MEMBERS (lane w1443): every GPU image.
+comptime LF_HAS_STEPS_MEMBERS = 64
 
 
 struct LinearFitRequest(Copyable, Movable):
@@ -146,6 +156,9 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         addresses = 4
         ints = 6
         floats = 2
+    elif operation == LF_STEPS_MEMBERS:
+        addresses = 6
+        ints = 5
     else:
         raise Error("linear fit ABI: unknown operation")
     if na != addresses or np != ints or nf != floats or not result:

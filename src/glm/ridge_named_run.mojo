@@ -56,7 +56,7 @@ from checks.numerics import identical_sqrt
 from glm.impl.ols_cells import OLS_PINV_EPS32
 from glm.linear_fit_types import LinearFitRequest, LF_FLAGS, LF_PREP, LF_PAIRED_MEANS, LF_STEPS
 from glm.impl.ridge_steps import RIDGE_STEPS_SAG, RIDGE_STEPS_SAGA
-from glm.linear_fit_types import LinearFactor
+from glm.linear_fit_types import LinearFactor, LF_HAS_STEPS_MEMBERS, LF_STEPS_MEMBERS
 from glm.linear_model_state import linear_factor_rows, LINEAR_FACTOR_EIGEN, LINEAR_FACTOR_R, LINEAR_FACTOR_VALUES
 from spectral.seam_sparse_linalg import seam_sparse_linalg
 from spectral.sparse_linalg_request import (
@@ -356,6 +356,46 @@ def _steps(route: DeviceRoute, method: Int, x: Int, y: Int, rows: Int, cols: Int
         steps.append(Float64(ran[t]))
 
 
+def _steps_members(route: DeviceRoute, method: Int, x: Int, y: Int, rows: Int, cols: Int, targets: Int,
+                   alphas: List[Float64], coefs: List[Int], intercepts: List[Int], max_iters: List[Int],
+                   tols: List[Float64], seeds: List[Int], mut iterations: List[List[Float64]],
+                   mut fitted: List[Bool]) raises:
+    """`_steps` of a fold group's members in ONE request, side by side (LF_STEPS_MEMBERS; lane w1443). A member whose
+    words its lone fit refuses stays out, and every member where the route's table does not serve the request (the host
+    column's, whose members run a core each): `fitted` stays False."""
+    var flags = native_descriptor_call(route.entry.call, LF_FLAGS, List[Int](), List[Int](), List[Float64]())
+    if (flags & LF_HAS_STEPS_MEMBERS) == 0:
+        return
+    var order = List[Int]()
+    var places = List[Int]()
+    var limits = List[Int]()
+    var numbers = List[Float64]()
+    for m in range(len(alphas)):  # driver-loop: over the group's members (their words)
+        if alphas[m] < 0.0 or not coefs[m] or not intercepts[m]:
+            continue  # (its lone fit raises its own words)
+        order.append(m)
+        places.append(coefs[m])
+        limits.append(max_iters[m] if max_iters[m] > 0 else _STEPS_MAX_ITER)
+        limits.append(seeds[m])
+        numbers.append(alphas[m])
+        numbers.append(tols[m])
+    if len(order) == 0:
+        return
+    var ran = List[Int32](length=len(order) * targets, fill=Int32(0))
+    _ = native_descriptor_call(route.entry.call, LF_STEPS_MEMBERS,
+                               [x, y, Int(places.unsafe_ptr()), Int(ran.unsafe_ptr()), Int(limits.unsafe_ptr()),
+                                Int(numbers.unsafe_ptr())],
+                               [rows, cols, targets, method, len(order)], List[Float64]())
+    for k in range(len(order)):  # driver-loop: over the members fitted (their epochs)
+        iterations[order[k]] = List[Float64]()
+        for t in range(targets):  # small-loop(the targets' iterations)
+            iterations[order[k]].append(Float64(ran[k * targets + t]))
+        fitted[order[k]] = True
+    _ = len(places)  # read through their addresses above
+    _ = len(limits)
+    _ = len(numbers)
+
+
 def ridge_steps_cut(solver: Int, iterations: List[Float64], max_iter: Int) -> Bool:
     """Whether a target's epochs of 'sag' or 'saga' reached max_iter (0: None), where scikit-learn's `sag_solver` warns.
     Once per fit by a named solver."""
@@ -557,10 +597,12 @@ def ridge_named_members_run(solver: Int, route: DeviceRoute, request: LinearFitR
     WHAT IS MADE ONCE, as alpha does not enter it: the preparation (`_Prepared`: the centring, the weights' scaling,
     the means); of 'svd' the factorization of X and Y^T U (`_svd_factor`); of 'sparse_cg' the matrix of the smaller
     side and the right sides (`_normal_parts`). A lone fit makes each once a member.
-    WHAT EACH MEMBER RUNS, one member after another: of 'svd' four small operations on the factor; of 'sparse_cg' its
-    system matrix and its conjugate gradients; of 'lsqr' its solves; of 'sag' / 'saga' its epochs. THE ITERATIVE
-    SOLVES ARE NOT SIDE BY SIDE: each is one request of the sparse.linalg entry or of the fit entry's LF_STEPS, whose
-    loop runs inside that entry.
+    'sag' AND 'saga' RUN SIDE BY SIDE (lane w1443; `_steps_members`): a thread block a (member, target) in the launches of
+    one request, each member to its own last epoch in the order its own seed draws.
+    WHAT EACH OTHER MEMBER RUNS, one member after another: of 'svd' four small operations on the factor; of 'sparse_cg'
+    its system matrix and its conjugate gradients; of 'lsqr' its solves. Those two's iterations are not side by side:
+    each solve is one request of the sparse.linalg entry, whose dot products wait for themselves on NVIDIA over many
+    rows (gemm/checks/gemm_identical.mojo DEVIATION 2595), so rounds of them would still wait a member at a time.
     EVERY MEMBER'S WORDS ARE ITS LONE FIT'S: the same operations on the same words (`ridge_named_run` runs these
     functions with one member's alpha); what is shared is read by a member's operations and written by none.
     Raises where the shared part refuses: then no member is fitted."""
@@ -582,7 +624,11 @@ def ridge_named_members_run(solver: Int, route: DeviceRoute, request: LinearFitR
         elif solver == RIDGE_SOLVER_SPARSE_CG:
             parts = _normal_parts(kit, ready.x, ready.y, rows, cols, targets)
         _ = kit.shared_zero()  # (made before the members, so that it is none of theirs: `_member_released`)
-        for m in range(count):  # driver-loop: over the group's members (their solves over the shared words)
+        var steps = solver == RIDGE_SOLVER_SAG or solver == RIDGE_SOLVER_SAGA
+        if steps:
+            _steps_members(route, RIDGE_STEPS_SAG if solver == RIDGE_SOLVER_SAG else RIDGE_STEPS_SAGA, ready.x, ready.y,
+                           rows, cols, targets, alphas, coefs, intercepts, max_iters, tols, seeds, iterations, fitted)
+        for m in range(0 if steps else count):  # driver-loop: over the group's members (their solves over the shared words)
             if alphas[m] < 0.0 or not coefs[m] or not intercepts[m]:
                 continue  # (its lone fit raises its own words)
             var matrices = len(kit.matrices)
@@ -596,9 +642,6 @@ def ridge_named_members_run(solver: Int, route: DeviceRoute, request: LinearFitR
                 elif solver == RIDGE_SOLVER_SPARSE_CG:
                     _normal_member(kit, parts, rows, cols, targets, alphas[m], max_iters[m], tols[m], coefs[m],
                                    iterations[m])
-                elif solver == RIDGE_SOLVER_SAG or solver == RIDGE_SOLVER_SAGA:
-                    _steps(route, RIDGE_STEPS_SAG if solver == RIDGE_SOLVER_SAG else RIDGE_STEPS_SAGA, ready.x, ready.y,
-                           rows, cols, targets, max_iters[m], seeds[m], alphas[m], tols[m], coefs[m], iterations[m])
                 else:
                     _lsqr(kit, route, ready.x, ready.y, rows, cols, targets, alphas[m], max_iters[m], tols[m], coefs[m],
                           iterations[m])

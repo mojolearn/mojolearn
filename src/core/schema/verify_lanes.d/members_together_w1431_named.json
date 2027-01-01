@@ -28,7 +28,7 @@
              {"method": "predict", "digest": true, "expect": [{"name": "predict", "values": [7.4, 0.6, 4.0], "atol": 5e-3}], "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1.0, 3.0, -1.0, 1.0, 0.0, 2.0]}]}]},
 
   {"lane": "identity.w1431.ridge-sag-search-members", "old_case": "lane w1431: the twelve members of a search over Ridge(solver='sag'), each equal to its lone fit", "profile": "identity",
-   "note": "GridSearchCV(Ridge(solver='sag'), {'alpha': [4, 12, 28, 60]}, cv=3, scoring='neg_mean_squared_error') on THE ROWS (the file's source): every member's split score and the means. On a GPU library a fold's rows are prepared once; each member runs its own epochs over them, in the order its own seed draws, one member after another.",
+   "note": "GridSearchCV(Ridge(solver='sag'), {'alpha': [4, 12, 28, 60]}, cv=3, scoring='neg_mean_squared_error') on THE ROWS (the file's source): every member's split score and the means. On a GPU library a fold's rows are prepared once; each member runs its own epochs over them, in the order its own seed draws, side by side in one request's launches (lane w1443).",
    "expect_source": "By hand: THE TABLE of the file's source, negated; the solver stops by its own rule (tol = 1e-4 of the largest coefficient a change), so a score is judged to 0.3, which the fault arm's 1.0 passes: w1431-named-fold-leak on a GPU library: split1 is -3.25 for -2.25 at alpha 4: WRONG. The digest is the host column's either way.",
    "make": [{"estimator": "Ridge", "construct": {"solver": "sag"}}],
    "estimator": "GridSearchCV", "refs": {"estimator": 0}, "construct": {"cv": 3, "scoring": "neg_mean_squared_error"}, "grid": [{"key": "alpha", "values": [4.0, 12.0, 28.0, 60.0]}], "fit": false,
