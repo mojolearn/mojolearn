@@ -10,12 +10,17 @@ f, history, the events and, where they are no constants, the delays are UserObje
 solve_ivp's fun is (optimize/stepper_call.mojo); no Python function is called. The keywords are solve_ivp's where they apply.
 
 THE REQUEST (DDE_FN_ADDRESSES, _INTS, _FLOATS):
-  addresses 0 y0 (float32), 1 t_span, 2 t_eval (float64), 3 args, 4 history_args (float32), 5 terminal, 6 direction (float64), 7 the given
+  addresses 0 y0, 3 args, 4 history_args (float32 or float64), 1 t_span, 2 t_eval, 5 terminal, 6 direction (float64), 7 the given
             gradient (float32); 8 the delays, 9 rtol, 10 atol where they are arrays (float64)
   ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word; 80, 81, 84 the handles of f, history and the events;
             82 the delays' form (DELAYS_*), 83 their handle, 91 their array's length; 85 the method (PK_METHOD_*); 86 first_step given;
-            87, 88 rtol's and atol's forms (0 a number, 1 an array), 89, 90 their arrays' lengths
+            87, 88 rtol's and atol's forms (0 a number, 1 an array), 89, 90 their arrays' lengths; 92 solve_dde's dtype (0 None, 1 'float32',
+            2 'float64'; 0 of solve_dde_vjp, which has none)
   floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 the one delay given as a number
+
+solve_dde IN FLOAT64 (dtype; lane S10b): the same words and the same steps (dde/solve_body.mojo) over the word W of 64 bits, the programs'
+numbers as they were written, the breakpoints and the delayed times to float64's resolution. y0, args and history_args in the other width
+are converted once where they lie. A program that calls the library is float32's, and so is every gradient.
 
 A BATCH: y0, args or history_args with a row a trajectory; one device thread or host turn a trajectory, each with its own steps and its own
 history buffer.
@@ -25,13 +30,10 @@ are host numbers in every call. Python-free; no state; each function of this fil
 from std.builtin.sort import sort
 from std.math import ceil
 from checks.numerics import _nd_inf, _nd_nan
-from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
 from core.device_write import on_device
 from core.fn_f5_shared import (
-    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_flags, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_text_field,
-    f5_words32,
+    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_flags, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_text_field, f5_words32,
 )
-from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -41,8 +43,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_array import ResultNesting, result_notices_append
 from core.result_store import ResultArray
 from core.rk_tableau import dop853_words, rk23_words
-from core.session_context import sequence_ctx
-from dde.call import DdeArray, DdeCall
+from core.width_words import uge, ult, unan, upos_inf
+from dde.call import DdeArray, DdeCall, DdeCallOf
 from dde.run_device import dde_run_device
 from dde.run_host import dde_run_host, dde_run_host_asked
 from dde.words import (
@@ -57,12 +59,17 @@ from optimize.asked_programs import AskedProgram, GivenProgram, asked_plan  # la
 from optimize.asked_step_cells import STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY
 from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_objective_plan, opt_shape
+from optimize.ivp_lent import StepperGiven
 from optimize.program_work import program_work
+from optimize.stepper_answer import stepper_finite, stepper_first_step, stepper_rtol_floor, stepper_span, stepper_tiny
 from optimize.stepper_call import (
-    StepperClock, stepper_attribute, stepper_checked, stepper_limits, stepper_times, stepper_tolerance, stepper_wrong,
+    STEPPER_FLOAT64, StepperTime, stepper_attribute, stepper_bytes, stepper_checked, stepper_dtype, stepper_launch, stepper_limits,
+    stepper_plan, stepper_times, stepper_tolerance, stepper_words, stepper_wrong,
 )
+from optimize.stepper_field import stepper_int
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_rk_rows
+from pkpd.width_steps import omax, onumber, oword
 from usermodel.arith import word_int
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_NIN, UH_OUTN, UH_SLOTS, uh_in_size
@@ -73,7 +80,7 @@ comptime DDE_FN_VJP = 2
 comptime DDE_FN_OPERATION_COUNT = 3  # one past the highest code
 comptime DDE_FN_OPERATIONS = "1 solve_dde -;2 solve_dde_vjp -"
 comptime DDE_FN_ADDRESSES = 11
-comptime DDE_FN_INTS = 92
+comptime DDE_FN_INTS = 93
 comptime DDE_FN_FLOATS = 5
 
 comptime _A_Y0 = 0
@@ -100,6 +107,7 @@ comptime _I_ATOL = 88
 comptime _I_RTOL_COUNT = 89
 comptime _I_ATOL_COUNT = 90
 comptime _I_DELAYS_COUNT = 91
+comptime _I_WORD = 92
 comptime _F_FIRST = 0
 comptime _F_MAX = 1
 comptime _F_RTOL = 2
@@ -112,23 +120,14 @@ comptime DELAYS_NUMBER = 1
 comptime DELAYS_ARRAY = 2
 comptime DELAYS_PROGRAM = 3
 
-#: scipy's smallest rtol, 100 EPS, for float32 (solve_ivp's: optimize/stepper_answer.mojo)
-comptime _RTOL_MIN = Float32(1.1920928955078125e-05)
-#: the smallest normal float32: a step given smaller is taken as that
-comptime _TINY = Float32(1.1754943508222875e-38)
-#: eight spacings of a float32 at the interval's end: two times nearer than this part of it are one
-comptime _GAP = 9.5367431640625e-07
 #: the most breakpoints of constant delays that are stepped to; whole orders are left to the error control past it
 comptime _MOST_BREAKS = 65536
 comptime _MOST_TRAJECTORIES = 2147483647
 
 
-def _finite(address: Int, count: Int, there: Bool) raises -> Bool:
-    """Whether the `count` words are finite: the host's scan, or one launch over words on the device."""
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if there:
-            return (lent_marks(sequence_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
-    return host_all_finite_f32(f5_singles(address), count)
+def _gap[W: DType]() -> Float64:
+    """Eight spacings of the word at the interval's end: two times nearer than this part of it are one."""
+    return 1.7763568394002505e-15 if W == DType.uint64 else 9.5367431640625e-07
 
 
 def _history_program(mut asked: AskedSteps, mut given: GivenProgram, nhist: Int, where: String) raises -> List[Float32]:
@@ -186,7 +185,7 @@ def _delayed_program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, 
         raise problem^
 
 
-def _breaks(delays: List[Float64], span: Float64, gap: Float64, orders: Int) raises -> List[Float32]:
+def _breaks[W: DType](delays: List[Float64], span: Float64, gap: Float64, orders: Int) raises -> List[Scalar[W]]:
     """The times inside the interval at which a derivative of the solution jumps, ascending, as times since t0: the sums of one delay, of
     two, .. of `orders` of them, two nearer than `gap` as one. (Every sum of one more raises the derivative that jumps by one.)"""
 
@@ -210,9 +209,9 @@ def _breaks(delays: List[Float64], span: Float64, gap: Float64, orders: Int) rai
         every.extend(last.copy())
     sort(Span(every), ascending)
     var kept = _apart(every, gap)
-    var times = List[Float32](capacity=len(kept))
+    var times = List[Scalar[W]](capacity=len(kept))
     for k in range(len(kept)):  # admission: as the bodies read them
-        times.append(Float32(kept[k]))
+        times.append(oword[W](kept[k]))
     return times^
 
 
@@ -249,17 +248,24 @@ struct _Numbers(Movable):
             self.count = shape[1]
 
 
-struct _Admitted(Movable):
+struct _Admitted[W: DType](Movable):
     """A call read and laid out, and what the answer needs of it."""
 
-    var call: DdeCall
-    var clock: StepperClock
+    var call: DdeCallOf[Self.W]
+    var given_y0: StepperGiven[Self.W]  # y0, args and history_args in the call's word, which the run reads
+    var given_args: StepperGiven[Self.W]
+    var given_hist: StepperGiven[Self.W]
+    var clock: StepperTime[Self.W]
     var work: Int
     var batch: Bool
     var notices: List[String]
     var asked: AskedSteps  # lane w1253: the programs where one of them calls the library (off: none does)
 
-    def __init__(out self, var call: DdeCall, clock: StepperClock, work: Int, batch: Bool, var notices: List[String]):
+    def __init__(out self, var call: DdeCallOf[Self.W], var given_y0: StepperGiven[Self.W], var given_args: StepperGiven[Self.W],
+                 var given_hist: StepperGiven[Self.W], clock: StepperTime[Self.W], work: Int, batch: Bool, var notices: List[String]):
+        self.given_y0 = given_y0^
+        self.given_args = given_args^
+        self.given_hist = given_hist^
         self.asked = AskedSteps()
         self.call = call^
         self.clock = clock.copy()
@@ -293,24 +299,18 @@ def _batch_size(name: String, rows: Int, mut count: Int, mut batch: Bool, mut na
     named = name.copy()
 
 
-def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) raises -> _Admitted:
+def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) raises -> _Admitted[W]:
     """solve_dde's arguments, which solve_dde_vjp shares."""
     if a[unsafe_offset=_A_SPAN] == 0:
         raise Error("TypeError: " + where + ": t_span is required")
-    var span_shape = opt_shape(q, _A_SPAN)
-    if len(span_shape) != 1 or span_shape[0] != 2:
-        raise Error("ValueError: " + where + ": t_span must hold two times, (t0, tf), got shape " + f5_shape_text(span_shape))
-    var ends = f5_floats(a[unsafe_offset=_A_SPAN])
-    var clock = StepperClock(ends[unsafe_offset=0], ends[unsafe_offset=1])
-    if not (clock.span < _nd_inf()) or not (abs(Float32(clock.t0)) < _nd_inf()):
-        raise Error("ValueError: " + where + ": the times of t_span must be finite float32 numbers")
-    if not (clock.tf > clock.t0) or not (clock.span >= _TINY):
+    var clock = stepper_span[W](a[unsafe_offset=_A_SPAN], opt_shape(q, _A_SPAN), where)
+    if not (clock.tf > clock.t0) or not uge(clock.span, stepper_tiny[W]()):
         raise Error("ValueError: " + where + ": t_span must end after it starts: the history is the solution before t0, and a delay "
                     + "equation is followed toward later times")
-    var times = List[Float32]()
+    var times = List[Scalar[W]]()
     var stepwise = a[unsafe_offset=_A_EVAL] == 0
     if not stepwise:
-        times = stepper_times(f5_floats(a[unsafe_offset=_A_EVAL]), opt_shape(q, _A_EVAL), clock.t0, clock.tf)
+        times = stepper_times[W](f5_floats(a[unsafe_offset=_A_EVAL]), opt_shape(q, _A_EVAL), clock.t0, clock.tf)
         if len(times) == 0:
             raise Error("ValueError: " + where + ": t_eval is empty")
     # the programs, and the sizes they state
@@ -328,6 +328,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
     var own_delays = GivenProgram(q[unsafe_offset=_I_DELAYS_HANDLE] if form == DELAYS_PROGRAM else 0)
     if own_f.asks() or own_history.asks() or own_events.asks() or own_delays.asks():
+        if W != DType.float32:
+            raise Error("ValueError: " + where + ": a program of this call calls functions of the library, which is run in float32: leave "
+                        + "dtype to its default")
         asked.on = True
         asked.where = where.copy()
     var history = _history_program(asked, own_history, hist_args.count, where)
@@ -336,7 +339,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
         raise Error("TypeError: " + where + ": give delays: a number, one for each delay, or a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program of t and y that answers them")
     var delays = List[Float64]()
-    var tau = List[Float32]()  # their program's plan, or their numbers
+    var tau = List[Float32]()  # their program's plan
     var lags: Int
     if form == DELAYS_PROGRAM:
         if asked.on:
@@ -353,18 +356,18 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
         lags = len(delays)
         if lags < 1:
             raise Error("ValueError: " + where + ": delays is empty: an equation without a delay is integrate.solve_ivp's")
-    var gap = _GAP * Float64(clock.span)
+    var gap = _gap[W]() * onumber(clock.span)
     var least = Float64(_nd_inf())
     var largest = 0.0
     for j in range(len(delays)):  # admission: the delays
-        if not (delays[j] > 0.0) or not (Float32(delays[j]) < _nd_inf()):
+        if not (delays[j] > 0.0) or not ult(oword[W](delays[j]), upos_inf[W]()):
             raise Error("ValueError: " + where + ": every delay must be a positive finite number, got " + String(delays[j])
                         + " (y(t) itself is f's second input)")
         if not (delays[j] > gap):
-            raise Error("ValueError: " + where + ": the delay " + String(delays[j]) + " is under 2**-20 of the interval, float32's resolution of it")
+            raise Error("ValueError: " + where + ": the delay " + String(delays[j]) + " is under "
+                        + ("2**-49 of the interval, float64's" if W == DType.uint64 else "2**-20 of the interval, float32's") + " resolution of it")
         least = min(least, delays[j])
         largest = max(largest, delays[j])
-        tau.append(Float32(delays[j]))
     var fun = _delayed_program(asked, STEP_ASK_FUN, own_f, "f", n, lags, args.count, where)
     if um_plan_header(fun, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(fun, UH_OUTN)) + " values; dy/dt has the "
@@ -398,50 +401,41 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
             _batch_size("y0", shape[0], count, batch, named, where)
             y0_words = count * n
             y0_each = True
-        if not _finite(a[unsafe_offset=_A_Y0], y0_words, y0_there):
-            raise Error("ValueError: " + where + ": every component of y0 must be finite")
+    var given_y0 = StepperGiven[W](a[unsafe_offset=_A_Y0], y0_words, q[unsafe_offset=_I_DTYPE + _A_Y0])
+    if jump and not stepper_finite[W](given_y0.address, y0_words, y0_there):
+        raise Error("ValueError: " + where + ": every component of y0 must be finite")
     if args.each:
         _batch_size("args", args.rows, count, batch, named, where)
     if hist_args.each:
         _batch_size("history_args", hist_args.rows, count, batch, named, where)
+    var given_args = StepperGiven[W](a[unsafe_offset=_A_ARGS], args.rows * args.count, q[unsafe_offset=_I_DTYPE + _A_ARGS])
+    var given_hist = StepperGiven[W](a[unsafe_offset=_A_HIST_ARGS], hist_args.rows * hist_args.count, q[unsafe_offset=_I_DTYPE + _A_HIST_ARGS])
     # the steps' rules
     var notices = List[String]()
     var method = q[unsafe_offset=_I_METHOD]
     var max_step = f[unsafe_offset=_F_MAX]
     if not (max_step > 0.0):
         raise Error("ValueError: `max_step` must be positive.")
-    var tol = List[Float32](capacity=2 * n)
+    var tol = List[Scalar[W]](capacity=2 * n)
     stepper_tolerance(a[unsafe_offset=_A_RTOL], q[unsafe_offset=_I_RTOL], q[unsafe_offset=_I_RTOL_COUNT], f[unsafe_offset=_F_RTOL], n,
                       "ValueError: " + where + ": rtol must be a number or hold one for each of the " + String(n) + " components of the state", tol)
-    var raised = False
-    for i in range(n):  # admission: rtol's floor
-        if not (tol[i] >= _RTOL_MIN):
-            raised = True
-            tol[i] = _RTOL_MIN
-    if raised:
-        notices.append("At least one element of `rtol` is too small. Setting `rtol = np.maximum(rtol, 1.1920928955078125e-05)`.")
+    stepper_rtol_floor(tol, n, notices)
     stepper_tolerance(a[unsafe_offset=_A_ATOL], q[unsafe_offset=_I_ATOL], q[unsafe_offset=_I_ATOL_COUNT], f[unsafe_offset=_F_ATOL], n,
                       "ValueError: `atol` has wrong shape.", tol)
     for i in range(n, 2 * n):  # admission: atol
-        if not (tol[i] >= Float32(0)):
+        if not uge(tol[i], Scalar[W](0)):
             raise Error("ValueError: `atol` must be positive.")
-    var first_step = 0.0
-    if q[unsafe_offset=_I_FIRST_GIVEN] != 0:
-        first_step = f[unsafe_offset=_F_FIRST]
-        if not (first_step > 0.0):
-            raise Error("ValueError: `first_step` must be positive.")
-        if first_step > clock.tf - clock.t0:
-            raise Error("ValueError: `first_step` exceeds bounds.")
+    var first_step = stepper_first_step(q[unsafe_offset=_I_FIRST_GIVEN] != 0, f[unsafe_offset=_F_FIRST], clock)
     # the words
     var p = List[Int](length=DP_LEN, fill=0)
-    var c = List[Float32](length=DC_HEAD, fill=Float32(0))
+    var c = List[Scalar[W]](length=DC_HEAD, fill=Scalar[W](0))
     var longest = min(max_step, least)  # (of a program's delays: each step asks them)
-    c[DC_T0] = Float32(clock.t0)
+    c[DC_T0] = oword[W](clock.t0)
     c[DC_SPAN] = clock.span
-    c[DC_MAX_STEP] = max(Float32(longest), _TINY)
-    c[DC_FIRST_STEP] = max(Float32(first_step), _TINY) if first_step > 0.0 else Float32(0)
-    c[DC_REACH] = Float32(largest)
-    c[DC_GAP] = Float32(1.25 * gap)  # (two spacings more: a time `_apart` joined to the one before it is passed there after rounding too)
+    c[DC_MAX_STEP] = omax(oword[W](longest), stepper_tiny[W]())
+    c[DC_FIRST_STEP] = first_step
+    c[DC_REACH] = oword[W](largest)
+    c[DC_GAP] = oword[W](1.25 * gap)  # (two spacings more: a time `_apart` joined to the one before it is passed there after rounding too)
     p[DP_N] = n
     p[DP_LAGS] = lags
     p[DP_NARGS] = args.count
@@ -452,9 +446,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     p[DP_PB] = len(c)
     c.extend(tol^)
     if method == PK_METHOD_RK23:
-        c.extend(rk23_words())
+        c.extend(rk23_words[W]())
     elif method == PK_METHOD_DOP853:
-        c.extend(dop853_words())
+        c.extend(dop853_words[W]())
     p[DP_ORDER] = 3 if method == PK_METHOD_RK23 else (8 if method == PK_METHOD_DOP853 else 5)
     p[DP_F_SLOTS] = um_plan_header(fun, UH_SLOTS)
     p[DP_HIST_SLOTS] = um_plan_header(history, UH_SLOTS)
@@ -466,35 +460,38 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     var rows = ode_rk_rows(method)
     var lookups = lags * max(program_work(history), 3 * rows * n)
     var step_work = rows * (program_work(fun) + (program_work(tau) if by_program else 0) + lookups + 3 * rows * n)
-    var expected = max(Int(min(Float64(clock.span) / longest, 1e9)), 32)
+    var expected = max(Int(min(onumber(clock.span) / longest, 1e9)), 32)
     var work = (expected + len(times) // 4) * step_work
     p[DP_F] = len(c)
-    c.extend(fun^)
+    stepper_plan(c, fun, own_f.wide)
     p[DP_HIST] = len(c)
-    c.extend(history^)
+    stepper_plan(c, history, own_history.wide)
     p[DP_TAU] = len(c)
-    c.extend(tau^)
+    stepper_plan(c, tau, own_delays.wide)
+    for j in range(len(delays)):  # admission: or the delays' numbers
+        c.append(oword[W](delays[j]))
     p[DP_EVENTS] = len(c)
-    c.extend(events^)
+    stepper_plan(c, events, own_events.wide)
     p[DP_TIMES] = len(c)
     c.extend(times^)
     p[DP_SIGNS] = len(c)
     for e in range(ne):  # small-loop(the events)
-        c.append(Float32(direction[e]))
+        c.append(oword[W](direction[e]))
     p[DP_LIMITS] = len(c)
-    c.extend(limits^)
+    for e in range(ne):  # small-loop(the events)
+        c.append(stepper_int[W](word_int(limits[e])))
     p[DP_JUMP] = 1 if jump else 0
     p[DP_BREAKS] = len(c)
     if not by_program:
         # (the derivative that jumps at t0 is the first, or the state itself with y0: a sum of m delays raises it by m)
-        var breaks = _breaks(delays, clock.tf - clock.t0, gap, p[DP_ORDER] - (0 if jump else 1))
+        var breaks = _breaks[W](delays, clock.tf - clock.t0, gap, p[DP_ORDER] - (0 if jump else 1))
         p[DP_NBREAKS] = len(breaks)
         c.extend(breaks^)
-    p[DP_LAUNCH] = DD_LAUNCH
+    p[DP_LAUNCH] = stepper_launch[W](DD_LAUNCH, step_work)
     # a program's delays may reach back to t0 at any time; the solver's own steps are answered from the rows; the gradient reads them all
     p[DP_KEEP] = 1 if by_program or stepwise or pulls else 0
     p[DP_PULL] = 1 if pulls else 0
-    p[DP_ROOM] = _room(p[DP_KEEP] != 0, min(largest, Float64(clock.span)), longest)
+    p[DP_ROOM] = _room(p[DP_KEEP] != 0, min(largest, onumber(clock.span)), longest)
     p[DP_HITS_ROOM] = 16 + ne if ne > 0 else 0
     p[DP_ARGS_EACH] = 1 if args.each else 0
     p[DP_HIST_EACH] = 1 if hist_args.each else 0
@@ -520,17 +517,17 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     dd_layout(p)
     if p[DP_WORDS] > DD_MOST_WORDS:
         raise _too_long(where)
-    var y0_array = DdeArray(a[unsafe_offset=_A_Y0], y0_words, y0_there)
-    var args_array = DdeArray(a[unsafe_offset=_A_ARGS], args.rows * args.count,
+    var y0_array = DdeArray(given_y0.address, y0_words, y0_there)
+    var args_array = DdeArray(given_args.address, args.rows * args.count,
                               args.count > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS]))
-    var hist_array = DdeArray(a[unsafe_offset=_A_HIST_ARGS], hist_args.rows * hist_args.count,
+    var hist_array = DdeArray(given_hist.address, hist_args.rows * hist_args.count,
                               hist_args.count > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_HIST_ARGS]))
     var there = y0_array.there or args_array.there or hist_array.there
     if pulls and a[unsafe_offset=_A_GIVEN] != 0:
         there = there or on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN])
-    var call = DdeCall(p^, c^, y0_array, args_array, hist_array, there)
+    var call = DdeCallOf[W](p^, c^, y0_array, args_array, hist_array, there)
     call.cuts = not batch and not stepwise
-    var admitted = _Admitted(call^, clock, work, batch, notices^)
+    var admitted = _Admitted[W](call^, given_y0^, given_args^, given_hist^, clock, work, batch, notices^)
     swap(admitted.asked, asked)
     return admitted^
 
@@ -546,15 +543,16 @@ def _room(keeps: Bool, reach: Float64, longest: Float64) -> Int:
 
 def _too_long(where: String) -> Error:
     return Error("MemoryError: " + where + ": the steps this solve has to keep (those within the largest delay; every one where a program gives the "
-                 + "delays, without t_eval, or for the gradient) need more than 2147483647 float32 words for one trajectory: a shorter interval, "
+                 + "delays, without t_eval, or for the gradient) need more than 2147483647 numbers for one trajectory: a shorter interval, "
                  + "or looser tolerances")
 
 
-def _run(mut admitted: _Admitted, pulls: Bool, where: String) raises:
-    """The call on this library's column."""
+def _run[W: DType, //](mut admitted: _Admitted[W], pulls: Bool, where: String) raises:
+    """The call on this library's column. It waits for its launches: the arrays that `admitted` holds converted are read by then."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if admitted.asked.on:  # lane w1253: one test a call
-            dde_run_host_asked(admitted.call, admitted.asked, pulls)
+            comptime if W == DType.float32:  # (`_admit` refuses such a program in float64)
+                dde_run_host_asked(rebind[DdeCall](admitted.call), admitted.asked, pulls)
         else:
             dde_run_host(admitted.call, admitted.work * (4 if pulls else 1), pulls)
     else:
@@ -576,7 +574,8 @@ def _message(state: Int, fail: Int) -> String:
     return "The solution is no longer finite."
 
 
-def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
+def _event_fields[W: DType, //](call: DdeCallOf[W], clock: StepperTime[W], batch: Bool, mut fields: List[ResultArray],
+                                mut nesting: ResultNesting) raises:
     """t_events and y_events, solve_ivp's: a list with one array an event; a batch's arrays hold a row a trajectory, as long as the
     longest, NaN past a trajectory's own events."""
     var n = call.p[DP_N]
@@ -600,7 +599,7 @@ def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: L
             if part == 1:
                 shape.append(n)
             var name = (String("t_events.") if part == 0 else String("y_events.")) + String(e)
-            var field = f5_field(name^, MEMBER_F64 if part == 0 else MEMBER_F32, shape, False)
+            var field = f5_field(name^, MEMBER_F64 if part == 0 else stepper_dtype[W](), shape, False)
             places.append(f5_addr(field))
             fields.append(field^)
     # one walk over the events puts each into its two fields (it was a walk a field)
@@ -612,19 +611,19 @@ def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: L
             made[e] += 1
             f5_floats(places[e])[unsafe_offset=at] = clock.at(call.hits[b][r * wide + 1])
             for i in range(n):  # PACK: one event's state
-                f5_singles(places[ne + e])[unsafe_offset=at * n + i] = call.hits[b][r * wide + 2 + i]
+                stepper_words[W](places[ne + e])[unsafe_offset=at * n + i] = call.hits[b][r * wide + 2 + i]
         for e in range(ne):  # small-loop(the events)
             for g in range(b * most[e] + made[e], (b + 1) * most[e]):  # PACK: past its own
                 f5_floats(places[e])[unsafe_offset=g] = Float64(_nd_nan())
                 for i in range(n):  # PACK: a state
-                    f5_singles(places[ne + e])[unsafe_offset=g * n + i] = _nd_nan()
+                    stepper_words[W](places[ne + e])[unsafe_offset=g * n + i] = unan[W]()
             made[e] = 0
     nesting.as_list("t_events", ne)
     nesting.as_list("y_events", ne)
 
 
-def _step_fields(call: DdeCall, clock: StepperClock, batch: Bool, y_stays: Bool, mut fields: List[ResultArray],
-                 mut nesting: ResultNesting) raises:
+def _step_fields[W: DType, //](call: DdeCallOf[W], clock: StepperTime[W], batch: Bool, y_stays: Bool, mut fields: List[ResultArray],
+                               mut nesting: ResultNesting) raises:
     """t and y at the solver's own steps: arrays for one trajectory, for a batch lists with one array a trajectory, since each takes its own steps.
     `y_stays`: the run left y on the device."""
     var n = call.p[DP_N]
@@ -641,21 +640,21 @@ def _step_fields(call: DdeCall, clock: StepperClock, batch: Bool, y_stays: Bool,
     if not y_stays:
         for b in range(count):  # PACK: as above
             var shape: List[Int] = [n, Int(call.taken[b]) + 1]
-            var field = f5_field("y." + String(b) if batch else String("y"), MEMBER_F32, shape, False)
+            var field = f5_field("y." + String(b) if batch else String("y"), stepper_dtype[W](), shape, False)
             y_at.append(f5_addr(field))
             fields.append(field^)
     var rows = Int(call.steps.unsafe_ptr())
     var taken = call.taken.copy()
 
     def pack(b: Int) {imm rows, imm taken, imm t_at, imm y_at, imm clock, imm n, imm y_stays}:
-        ref own = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=rows)[unsafe_offset=b]
+        ref own = MutPointer[List[Scalar[W]], MutUntrackedOrigin](unsafe_from_address=rows)[unsafe_offset=b]
         var m = Int(taken[b]) + 1
         var t = f5_floats(t_at[b])
         for k in range(m):  # PACK: its times
             t[unsafe_offset=k] = clock.at(own[k])
         if y_stays:
             return
-        var y = f5_singles(y_at[b])
+        var y = stepper_words[W](y_at[b])
         for k in range(n * m):  # PACK: its states
             y[unsafe_offset=k] = own[m + k]
 
@@ -666,7 +665,7 @@ def _step_fields(call: DdeCall, clock: StepperClock, batch: Bool, y_stays: Bool,
         nesting.as_list("y", count)
 
 
-def _reached_fields(call: DdeCall, mut fields: List[ResultArray]) raises:
+def _reached_fields[W: DType, //](call: DdeCallOf[W], mut fields: List[ResultArray]) raises:
     """One trajectory that a terminal event ended, or that failed, before the last time of t_eval: t and y with the times it reached alone,
     as solve_ivp answers. `fields`: the whole t, and the whole y unless it is the device's (dde/run_device.mojo `_cut`)."""
     var n = call.p[DP_N]
@@ -680,20 +679,20 @@ def _reached_fields(call: DdeCall, mut fields: List[ResultArray]) raises:
     if call.there and kept > 0:
         return  # (y is the device's)
     var shape: List[Int] = [n, kept]
-    var y_out = f5_field("y", MEMBER_F32, shape, False)
+    var y_out = f5_field("y", stepper_dtype[W](), shape, False)
     if call.there:  # (no time was reached: a host field without a column)
         fields.append(y_out^)
         return
-    var whole = f5_singles(f5_addr(fields[1]))
+    var whole = stepper_words[W](f5_addr(fields[1]))
     for i in range(n):  # PACK: a row a component
         for k in range(kept):  # PACK: its columns
-            f5_singles(f5_addr(y_out))[unsafe_offset=i * kept + k] = whole[unsafe_offset=i * nt + k]
+            stepper_words[W](f5_addr(y_out))[unsafe_offset=i * kept + k] = whole[unsafe_offset=i * nt + k]
     swap(fields[1], y_out)
 
 
-def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _solve[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.dde.solve_dde")
-    var admitted = _admit(a, q, f, where, False)
+    var admitted = _admit[W](a, q, f, where, False)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
     var nt = admitted.call.p[DP_NT]
@@ -706,9 +705,9 @@ def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         fields.append(t_out^)
         var shape = admitted.answer_shape()
         if there:
-            admitted.call.ys = admitted.call.made.make(String("y"), MEMBER_F32, shape, 4 * f5_count(shape), 1)
+            admitted.call.ys = admitted.call.made.make(String("y"), stepper_dtype[W](), shape, stepper_bytes[W]() * f5_count(shape), 1)
         else:
-            fields.append(f5_field("y", MEMBER_F32, shape, False))
+            fields.append(f5_field("y", stepper_dtype[W](), shape, False))
             admitted.call.ys = f5_addr(fields[1])
     admitted.call.steps_stay = there and not admitted.batch  # (a batch's own steps are a list of host arrays)
     _run(admitted, False, where)
@@ -740,13 +739,13 @@ def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     fields.append(status^)
     fields.append(f5_text_field("message", texts, 1 if admitted.batch else 0))
     fields.append(success^)
-    _tell(admitted, fields)
+    _tell(admitted.notices, fields)
     f5_mint(fields^, result)
 
 
-def _tell(admitted: _Admitted, mut fields: List[ResultArray]) raises:
-    if len(admitted.notices) > 0:
-        result_notices_append(fields, admitted.notices, List[Int](length=len(admitted.notices), fill=MEMBER_NOTICE_CATEGORY_USER))
+def _tell(notices: List[String], mut fields: List[ResultArray]) raises:
+    if len(notices) > 0:
+        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
 
 
 def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -754,7 +753,7 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.dde.solve_dde_vjp")
     if a[unsafe_offset=_A_EVAL] == 0 or a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": t_eval and grad_y are required: the gradient is given at the times of t_eval")
-    var admitted = _admit(a, q, f, where, True)
+    var admitted = _admit[DType.float32](a, q, f, where, True)
     var shape = admitted.answer_shape()
     var given = opt_shape(q, _A_GIVEN)
     # (one trajectory's y may hold fewer times than t_eval: how many is known when it has been solved, below)
@@ -794,7 +793,7 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("ValueError: " + where + ": grad_y has the shape of solve_dde's y, which holds the times of t_eval the solve reached, "
                     + f5_shape_text(shape) + ", got " + f5_shape_text(given))
     admitted.call.made.give_into(fields)
-    _tell(admitted, fields)
+    _tell(admitted.notices, fields)
     f5_mint(fields^, result)
 
 
@@ -808,7 +807,10 @@ def dde_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         var q = f5_ints(pp)
         var f = f5_floats(ff)
         if operation == DDE_FN_SOLVE:
-            _solve(a, q, f, result)
+            if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # (which word: one test a call)
+                _solve[DType.uint64](a, q, f, result)
+            else:
+                _solve[DType.float32](a, q, f, result)
         elif operation == DDE_FN_VJP:
             _vjp(a, q, f, result)
         else:

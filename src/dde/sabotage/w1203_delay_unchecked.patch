@@ -1,10 +1,10 @@
 diff --git a/dde/dde_entry.mojo b/dde/dde_entry.mojo
 --- a/dde/dde_entry.mojo
 +++ b/dde/dde_entry.mojo
-@@ -309,5 +309,5 @@
+@@ -361,5 +361,5 @@
      var largest = 0.0
      for j in range(len(delays)):  # admission: the delays
--        if not (delays[j] > 0.0) or not (Float32(delays[j]) < _nd_inf()):
-+        if not (Float32(delays[j]) < _nd_inf()):  # SABOTAGE (w1203-delay-unchecked)
+-        if not (delays[j] > 0.0) or not ult(oword[W](delays[j]), upos_inf[W]()):
++        if not ult(oword[W](delays[j]), upos_inf[W]()):  # SABOTAGE (w1203-delay-unchecked)
              raise Error("ValueError: " + where + ": every delay must be a positive finite number, got " + String(delays[j])
                          + " (y(t) itself is f's second input)")

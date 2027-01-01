@@ -50,7 +50,7 @@ from optimize.asked_stepper import AskedSteps
 from optimize.ivp_lent import StepperGiven
 from optimize.stepper_answer import stepper_tiny
 from optimize.stepper_call import (
-    STEPPER_FLOAT64, stepper_bytes, stepper_checked, stepper_dtype, stepper_plan, stepper_words, stepper_wrong,
+    STEPPER_FLOAT64, stepper_bytes, stepper_checked, stepper_dtype, stepper_launch, stepper_plan, stepper_words, stepper_wrong,
 )
 from pkpd.width_steps import oint, oq, oword
 from sde.asked_run import sde_additive, sde_run_asked
@@ -106,9 +106,6 @@ comptime _I_EVERY_GIVEN = 78
 comptime _I_ANSWERS = 79
 comptime _I_WORD = 80
 
-#: the operations one launch takes of a float64 path (optimize/ivp_fn_entry.mojo `_launch_steps`, whose number this is): where a launch ends
-#: changes no word of the answer
-comptime _WIDE_LAUNCH = 16777216
 
 #: noise_type
 comptime NOISE_DIAGONAL = 0
@@ -505,7 +502,7 @@ def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pul
     var a_step = evaluations + 100 * splits * m * max(levy, 1)
     var work = expected * a_step
     if W == DType.uint64:
-        p[SP_LAUNCH] = max(1, min(SD_LAUNCH, _WIDE_LAUNCH // (a_step * (3 if adaptive else 1))))
+        p[SP_LAUNCH] = stepper_launch[W](SD_LAUNCH, a_step * (3 if adaptive else 1))
     var y0_there = on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
     var call = SdeCallOf[W](p^, c^, given_y0.address, y0_there, given_args.address if args_there else 0)
     var admitted = _Admitted[W](call^, work, steps, adaptive, batch, y0_there or args_lent, given_y0^, given_args^)

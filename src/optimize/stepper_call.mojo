@@ -189,6 +189,16 @@ def stepper_bytes[W: DType]() -> Int:
     return 8 if W == DType.uint64 else 4
 
 
+def stepper_launch[W: DType](most: Int, each: Int) -> Int:
+    """The steps of `each` operations one launch takes a trajectory: `most`, or in float64 as many as 2^24 operations hold, at most
+    that many: on an Apple GPU an operation is integer work (some 10^8 a second a thread: optimize/words.mojo), and a launch may not
+    run for seconds. Where a launch ends changes no word of the answer; the rule is every column's."""
+    comptime if W == DType.float32:
+        return most
+    else:
+        return max(1, min(most, 16777216 // max(each, 1)))
+
+
 @always_inline
 def stepper_words[W: DType](address: Int) -> MutPointer[Scalar[W], MutUntrackedOrigin]:
     """The words W at a host address the call lends, or a field's (`f5_singles` and `f5_floats` over the word)."""

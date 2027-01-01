@@ -13,8 +13,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `DOP853`, by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`, and by
   `sde.sdeint` and `sde.brownian_interval`, which draw float64 normals then, and by the finite elements of `fem`: the mesh makers, `refine`,
   `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector` and `dirichlet_bc`, and by `pde.heat`, `advection`, `wave` and
-  `shallow_water`. A float64 call has no gradient in a recording `Session`:
-  `backward` says so.
+  `shallow_water`, and by `dde.solve_dde`. A float64 call has no gradient in a recording `Session`: `backward` says so.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 
 ### Large stiff systems without a dense matrix

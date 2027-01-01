@@ -11,16 +11,18 @@ many trajectories as fit OPT_WS_WORDS words (`opt_range`); where the longer work
 fewer trajectories, which take the same steps.
 
 An array a session lends is read where it lies, and the answers of such a call stay on the device (core/device_lent.mojo). The events, and a
-batch's own steps, a list with an array a trajectory, come home once a range."""
+batch's own steps, a list with an array a trajectory, come home once a range.
+
+W is the call's word (dde/call.mojo): of a binary64 in 64 bits a kernel reads and writes 64-bit words and nothing else. A gradient, and programs
+that call the library, are float32's alone."""
 from std.math import ceildiv
 from std.memory import ArcPointer
 from core.device_lent import LentAnswers, answer_words, lent_words, publish_words
 from core.hostptr import f32_ptr
 from core.launch_words import launch_tid
-from core.member_dtypes import MEMBER_F32
 from core.session_context import sequence_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_into, transfer_download_i32_into, transfer_upload_list
-from dde.call import DdeCall, dde_ints, dde_longer
+from dde.call import DdeCallOf, dde_ints, dde_longer
 from dde.pull_body import dd_pull, dd_pull_asked
 from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
@@ -30,9 +32,12 @@ from dde.words import (
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes  # lane w1253: programs that call the library
+from optimize.device import _down_words
+from optimize.stepper_call import stepper_bytes, stepper_dtype
 from optimize.words import opt_range
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
+from pkpd.width_steps import WPtr
 from usermodel.arith import word_int
 
 comptime _POOL = ("MojolearnDdeStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnDdeStagesFastV1")
@@ -45,8 +50,8 @@ def _grid(n: Int) -> Int:
     return ceildiv(max(n, 1), _TPB)
 
 
-def dde_solve_kernel[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, ys: FPtr, first: Int32,
-                             count: Int32, start: Int32):
+def dde_solve_kernel[M: Int, W: DType](y0: WPtr[W], args: WPtr[W], hist: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, ys: WPtr[W],
+                                       first: Int32, count: Int32, start: Int32):
     """Trajectory first + t on thread t, its slices t of the workspace and the ints."""
     var t = launch_tid()
     if t >= Int(count):
@@ -102,7 +107,7 @@ def dde_asked_pull_kernel[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, bes
                      start != Int32(0))
 
 
-def dde_move_kernel(old: IPtr, new: IPtr, src: FPtr, dst: FPtr, iw: IPtr, count: Int32):
+def dde_move_kernel[W: DType](old: IPtr, new: IPtr, src: WPtr[W], dst: WPtr[W], iw: IPtr, count: Int32):
     """Trajectory t's words into its longer workspace."""
     var t = launch_tid()
     if t >= Int(count):
@@ -112,7 +117,7 @@ def dde_move_kernel(old: IPtr, new: IPtr, src: FPtr, dst: FPtr, iw: IPtr, count:
             word_int(own[unsafe_offset=W_ROWS]))
 
 
-def dde_hits_kernel(spec: IPtr, ws: FPtr, dst: FPtr, each: Int64, words: Int64):
+def dde_hits_kernel[W: DType](spec: IPtr, ws: WPtr[W], dst: WPtr[W], each: Int64, words: Int64):
     """Word t of the first `each` words of every trajectory's events."""
     var t = launch_tid()
     if t >= Int(words):
@@ -121,7 +126,7 @@ def dde_hits_kernel(spec: IPtr, ws: FPtr, dst: FPtr, each: Int64, words: Int64):
     dst[unsafe_offset=t] = ws[unsafe_offset=b * dp(spec, DP_WORDS) + dp(spec, DP_AT_HITS) + t - b * Int(each)]
 
 
-def dde_steps_kernel(spec: IPtr, ws: FPtr, iw: IPtr, times: FPtr, states: FPtr, most: Int64, cells: Int64):
+def dde_steps_kernel[W: DType](spec: IPtr, ws: WPtr[W], iw: IPtr, times: WPtr[W], states: WPtr[W], most: Int64, cells: Int64):
     """Thread t: time t % most of trajectory t // most and its state there, a row a component of `most` words."""
     var t = launch_tid()
     if t >= Int(cells):
@@ -134,7 +139,7 @@ def dde_steps_kernel(spec: IPtr, ws: FPtr, iw: IPtr, times: FPtr, states: FPtr, 
         return
     var n = dp(spec, DP_N)
     var own = ws.unsafe_offset(b * dp(spec, DP_WORDS))
-    var when = Float32(0)
+    var when = Scalar[W](0)
     var at = dd_step_at(spec, own, ints, r, when)
     times[unsafe_offset=t] = when
     for i in range(n):
@@ -155,25 +160,33 @@ def _ints_queue(ctx: DeviceContext, iw: DeviceBuffer[DType.int32], count: Int, m
     _ = part^  # a view: the reports' words outlive the wait
 
 
-def _words_home(ctx: DeviceContext, words: DeviceBuffer[DType.float32], count: Int) raises -> List[Float32]:
-    var home = List[Float32](unsafe_uninit_length=max(count, 1))
+def _down[W: DType](ctx: DeviceContext, words: DeviceBuffer[W], count: Int, address: Int) raises:
+    """`count` words to the host's `address`; waits."""
+    comptime if W == DType.float32:
+        transfer_download_f32_into[_POOL](ctx, rebind[DeviceBuffer[DType.float32]](words), count, f32_ptr(address))
+    else:
+        _down_words[W](ctx, words, count, address)
+
+
+def _words_home[W: DType](ctx: DeviceContext, words: DeviceBuffer[W], count: Int) raises -> List[Scalar[W]]:
+    var home = List[Scalar[W]](unsafe_uninit_length=max(count, 1))
     if count > 0:
-        transfer_download_f32_into[_POOL](ctx, words, count, f32_ptr(Int(home.unsafe_ptr())))
+        _down[W](ctx, words, count, Int(home.unsafe_ptr()))
     return home^
 
 
-def _land(ctx: DeviceContext, words: DeviceBuffer[DType.float32], count: Int, address: Int, there: Bool) raises:
+def _land[W: DType](ctx: DeviceContext, words: DeviceBuffer[W], count: Int, address: Int, there: Bool) raises:
     """An answer's end: published where it stays on the device, else home."""
     if count < 1 or address == 0:
         return
     if there:
-        publish_words(ctx, address, count, MEMBER_F32)
+        publish_words(ctx, address, count, stepper_dtype[W]())
     else:
-        transfer_download_f32_into[_POOL](ctx, words, count, f32_ptr(address))
+        _down[W](ctx, words, count, address)
 
 
-def _take_hits(ctx: DeviceContext, mut call: DdeCall, mut spec: DeviceBuffer[DType.int32], mut ws: DeviceBuffer[DType.float32],
-               host: List[Int32], first: Int, count: Int, own: Int) raises:
+def _take_hits[W: DType, //](ctx: DeviceContext, mut call: DdeCallOf[W], mut spec: DeviceBuffer[DType.int32], mut ws: DeviceBuffer[W],
+                             host: List[Int32], first: Int, count: Int, own: Int) raises:
     """The events of a range's trajectories, one download."""
     var most = 0
     for t in range(count):  # driver-loop: over the trajectories' counts
@@ -182,20 +195,20 @@ def _take_hits(ctx: DeviceContext, mut call: DdeCall, mut spec: DeviceBuffer[DTy
         return
     var wide = 2 + call.p[DP_N]
     var each = most * wide
-    var packed = ctx.enqueue_create_buffer[DType.float32](count * each)
-    ctx.enqueue_function[dde_hits_kernel](spec.unsafe_ptr(), ws.unsafe_ptr(), packed.unsafe_ptr(), Int64(each), Int64(count * each),
-                                          grid_dim=(_grid(count * each), 1, 1), block_dim=(_TPB, 1, 1))
-    var home = _words_home(ctx, packed, count * each)
+    var packed = ctx.enqueue_create_buffer[W](count * each)
+    ctx.enqueue_function[dde_hits_kernel[W]](spec.unsafe_ptr(), ws.unsafe_ptr(), packed.unsafe_ptr(), Int64(each), Int64(count * each),
+                                             grid_dim=(_grid(count * each), 1, 1), block_dim=(_TPB, 1, 1))
+    var home = _words_home[W](ctx, packed, count * each)
     for t in range(count):  # PACK: each trajectory's rows
         var words = Int(host[t * own + DI_HITS]) * wide
-        var rows = List[Float32](capacity=words)
+        var rows = List[Scalar[W]](capacity=words)
         rows.extend(Span(home)[t * each : t * each + words])
         call.hits[first + t] = rows^
     _ = packed^
 
 
-def _take_steps(ctx: DeviceContext, mut call: DdeCall, mut spec: DeviceBuffer[DType.int32], mut ws: DeviceBuffer[DType.float32],
-                mut iw: DeviceBuffer[DType.int32], host: List[Int32], first: Int, count: Int, own: Int) raises:
+def _take_steps[W: DType, //](ctx: DeviceContext, mut call: DdeCallOf[W], mut spec: DeviceBuffer[DType.int32], mut ws: DeviceBuffer[W],
+                              mut iw: DeviceBuffer[DType.int32], host: List[Int32], first: Int, count: Int, own: Int) raises:
     """The solver's own times and states of a range's trajectories: home, or (one trajectory of a call that was lent an array) the states
     in the answer's place on the device."""
     var n = call.p[DP_N]
@@ -204,22 +217,22 @@ def _take_steps(ctx: DeviceContext, mut call: DdeCall, mut spec: DeviceBuffer[DT
         most = max(most, Int(host[t * own + DI_TAKEN]) + 1)
     var stays = call.steps_stay
     var cells = count * most
-    var times = ctx.enqueue_create_buffer[DType.float32](cells)
+    var times = ctx.enqueue_create_buffer[W](cells)
     var address = 0
     if stays:
-        address = call.made.make(String("y"), MEMBER_F32, [n, most], 4 * n * most, 1)
-    var states = answer_words[DType.float32](ctx, address, cells * n, stays)
-    ctx.enqueue_function[dde_steps_kernel](spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), times.unsafe_ptr(), states.unsafe_ptr(),
-                                           Int64(most), Int64(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(_TPB, 1, 1))
-    var t_home = _words_home(ctx, times, cells)
+        address = call.made.make(String("y"), stepper_dtype[W](), [n, most], stepper_bytes[W]() * n * most, 1)
+    var states = answer_words[W](ctx, address, cells * n, stays)
+    ctx.enqueue_function[dde_steps_kernel[W]](spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), times.unsafe_ptr(), states.unsafe_ptr(),
+                                              Int64(most), Int64(cells), grid_dim=(_grid(cells), 1, 1), block_dim=(_TPB, 1, 1))
+    var t_home = _words_home[W](ctx, times, cells)
     if stays:
-        publish_words(ctx, address, cells * n, MEMBER_F32)
+        publish_words(ctx, address, cells * n, stepper_dtype[W]())
         call.steps[0] = t_home^
     else:
-        var y_home = _words_home(ctx, states, cells * n)
+        var y_home = _words_home[W](ctx, states, cells * n)
         for t in range(count):  # PACK: each trajectory's own, without what the longest has more
             var m = Int(host[t * own + DI_TAKEN]) + 1
-            var rows = List[Float32](capacity=m * (1 + n))
+            var rows = List[Scalar[W]](capacity=m * (1 + n))
             rows.extend(Span(t_home)[t * most : t * most + m])
             for i in range(n):  # PACK: a row a component
                 rows.extend(Span(y_home)[(t * n + i) * most : (t * n + i) * most + m])
@@ -228,7 +241,7 @@ def _take_steps(ctx: DeviceContext, mut call: DdeCall, mut spec: DeviceBuffer[DT
     _ = states^
 
 
-def dde_cut_kernel(src: FPtr, dst: FPtr, wide: Int64, kept: Int64, words: Int64):
+def dde_cut_kernel[W: DType](src: WPtr[W], dst: WPtr[W], wide: Int64, kept: Int64, words: Int64):
     """Thread t: word t of the first `kept` columns of rows of `wide`."""
     var t = launch_tid()
     if t >= Int(words):
@@ -237,47 +250,55 @@ def dde_cut_kernel(src: FPtr, dst: FPtr, wide: Int64, kept: Int64, words: Int64)
     dst[unsafe_offset=t] = src[unsafe_offset=row * Int(wide) + t - row * Int(kept)]
 
 
-def _cut(ctx: DeviceContext, mut call: DdeCall, mut ys: DeviceBuffer[DType.float32]) raises:
+def _cut[W: DType, //](ctx: DeviceContext, mut call: DdeCallOf[W], mut ys: DeviceBuffer[W]) raises:
     """One trajectory that did not come to every time of t_eval, its y on the device: the columns it reached as the answer in the place
     of the whole one; none reached: no device answer (the entry's field holds no column)."""
     var n = call.p[DP_N]
     var kept = Int(call.reached[0])
     var shorter = LentAnswers(True)
     if kept > 0:
-        var address = shorter.make(String("y"), MEMBER_F32, [n, kept], 4 * n * kept, 1)
-        var dst = answer_words[DType.float32](ctx, address, n * kept, True)
-        ctx.enqueue_function[dde_cut_kernel](ys.unsafe_ptr(), dst.unsafe_ptr(), Int64(call.p[DP_NT]), Int64(kept), Int64(n * kept),
-                                             grid_dim=(_grid(n * kept), 1, 1), block_dim=(_TPB, 1, 1))
-        publish_words(ctx, address, n * kept, MEMBER_F32)
+        var address = shorter.make(String("y"), stepper_dtype[W](), [n, kept], stepper_bytes[W]() * n * kept, 1)
+        var dst = answer_words[W](ctx, address, n * kept, True)
+        ctx.enqueue_function[dde_cut_kernel[W]](ys.unsafe_ptr(), dst.unsafe_ptr(), Int64(call.p[DP_NT]), Int64(kept), Int64(n * kept),
+                                                grid_dim=(_grid(n * kept), 1, 1), block_dim=(_TPB, 1, 1))
+        publish_words(ctx, address, n * kept, stepper_dtype[W]())
         _ = dst^  # a view: `shorter` holds the words
     ctx.synchronize()  # (the whole answer's words are freed with `shorter` below)
     swap(call.made, shorter)
 
 
-def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, replay: List[ArcPointer[StepReplay]]) raises:
+@always_inline
+def _single[W: DType, //](words: DeviceBuffer[W]) -> FPtr:
+    """The words of a buffer of a float32 call, in the instances that only such a call has."""
+    comptime assert W == DType.float32, "a gradient, and a program that calls the library, are float32's alone"
+    return rebind[DeviceBuffer[DType.float32]](words).unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def _run[W: DType, //, M: Int, ASKS: Bool](mut call: DdeCallOf[W], pulls: Bool, asked: AskedSteps, replay: List[ArcPointer[StepReplay]]) raises:
     """ASKS (lane w1253): the programs call the library: a launch is a round (dde/solve_body.mojo `dd_asked`), and between two of them
     each trajectory that asked has its program replayed (optimize/asked_stepper.mojo) by `replay`'s one value; every other instance is
     given none, and makes none of the round's words."""
     var ctx = sequence_ctx()
     var total = call.p[DP_COUNT]
     var own = dd_ints(call.p[DP_NE])
-    var prm = transfer_upload_list[DType.float32](ctx, call.c, len(call.c), len(call.c))
-    var y0 = lent_words[DType.float32](ctx, call.y0.at, call.y0.words, call.y0.there)
-    var args = lent_words[DType.float32](ctx, call.args.at, call.args.words, call.args.there)
-    var hist = lent_words[DType.float32](ctx, call.hist.at, call.hist.words, call.hist.there)
-    var ys = answer_words[DType.float32](ctx, call.ys, call.answer_words(), call.there and call.ys != 0)
-    var given = lent_words[DType.float32](ctx, call.given.at, call.given.words, call.given.there)
+    var prm = transfer_upload_list[W](ctx, call.c, len(call.c), len(call.c))
+    var y0 = lent_words[W](ctx, call.y0.at, call.y0.words, call.y0.there)
+    var args = lent_words[W](ctx, call.args.at, call.args.words, call.args.there)
+    var hist = lent_words[W](ctx, call.hist.at, call.hist.words, call.hist.there)
+    var ys = answer_words[W](ctx, call.ys, call.answer_words(), call.there and call.ys != 0)
+    var given = lent_words[W](ctx, call.given.at, call.given.words, call.given.there)
     var y0_words = total * call.p[DP_N] if pulls else 0
     var args_words = total * call.p[DP_NARGS] if pulls else 0
     var hist_words = total * call.p[DP_NHIST] if pulls else 0
-    var y0_bar = answer_words[DType.float32](ctx, call.y0_bar, y0_words, call.there)
-    var args_bar = answer_words[DType.float32](ctx, call.args_bar, args_words, call.there and call.args_bar != 0)
-    var hist_bar = answer_words[DType.float32](ctx, call.hist_bar, hist_words, call.there and call.hist_bar != 0)
+    var y0_bar = answer_words[W](ctx, call.y0_bar, y0_words, call.there)
+    var args_bar = answer_words[W](ctx, call.args_bar, args_words, call.there and call.args_bar != 0)
+    var hist_bar = answer_words[W](ctx, call.hist_bar, hist_words, call.there and call.hist_bar != 0)
     var p = call.p.copy()  # with the workspace as long as the ranges so far needed it
     var ints = dde_ints(p)
     var spec = transfer_upload_list[DType.int32](ctx, ints, len(ints), len(ints))
-    var most = opt_range(p[DP_WORDS] + own, total)
-    var ws = ctx.enqueue_create_buffer[DType.float32](most * p[DP_WORDS])
+    comptime SINGLES = stepper_bytes[W]() // 4  # the 32-bit words of a word, which a range is counted in
+    var most = opt_range(p[DP_WORDS] * SINGLES + own, total)
+    var ws = ctx.enqueue_create_buffer[W](most * p[DP_WORDS])
     var iw = ctx.enqueue_create_buffer[DType.int32](most * own)
     var host = List[Int32](length=most * own, fill=Int32(0))
     var wide = dd_report_ints(call.p[DP_NE])
@@ -294,7 +315,7 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
         var going = True
         comptime if ASKS:
             tapes.clear()
-            tapes.append(ArcPointer(StepTapes(call.c, count, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])))
+            tapes.append(ArcPointer(StepTapes(rebind[List[Float32]](call.c), count, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])))
         while going:  # driver-loop: over the launches of DP_LAUNCH steps a trajectory
             comptime if ASKS:
                 tapes[0][].round(asked.where)
@@ -307,12 +328,12 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
                     _ = round_spec^
                     _ = len(round_ints)
                 ctx.enqueue_function[dde_asked_kernel[M]](
-                    y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), tapes[0][].block.there[0].unsafe_ptr(), spec.unsafe_ptr(),
-                    ws.unsafe_ptr(), iw.unsafe_ptr(), beside[0].unsafe_ptr(), ys.unsafe_ptr(), Int32(first), Int32(count),
+                    _single(y0), _single(args), _single(hist), tapes[0][].block.there[0].unsafe_ptr(), spec.unsafe_ptr(),
+                    _single(ws), iw.unsafe_ptr(), beside[0].unsafe_ptr(), _single(ys), Int32(first), Int32(count),
                     Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
                 _ints_queue(ctx, beside[0], count * wide, reports)
             else:
-                ctx.enqueue_function[dde_solve_kernel[M]](
+                ctx.enqueue_function[dde_solve_kernel[M, W]](
                     y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
                     ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             start = False
@@ -337,10 +358,10 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
                 return
             var longer_ints = dde_ints(p)
             var longer_spec = transfer_upload_list[DType.int32](ctx, longer_ints, len(longer_ints), len(longer_ints))
-            most = min(most, opt_range(p[DP_WORDS] + own, total))
-            var longer = ctx.enqueue_create_buffer[DType.float32](most * p[DP_WORDS])
+            most = min(most, opt_range(p[DP_WORDS] * SINGLES + own, total))
+            var longer = ctx.enqueue_create_buffer[W](most * p[DP_WORDS])
             if count <= most:
-                ctx.enqueue_function[dde_move_kernel](
+                ctx.enqueue_function[dde_move_kernel[W]](
                     spec.unsafe_ptr(), longer_spec.unsafe_ptr(), ws.unsafe_ptr(), longer.unsafe_ptr(), iw.unsafe_ptr(), Int32(count),
                     grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
                 ctx.synchronize()
@@ -349,7 +370,7 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
                 start = True
                 comptime if ASKS:  # (the range is begun again)
                     tapes.clear()
-                    tapes.append(ArcPointer(StepTapes(call.c, count, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])))
+                    tapes.append(ArcPointer(StepTapes(rebind[List[Float32]](call.c), count, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])))
             swap(ws, longer)
             swap(spec, longer_spec)
             _ = longer^
@@ -378,14 +399,14 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
                     _ = round_spec^
                     _ = len(round_ints)
                 ctx.enqueue_function[dde_asked_pull_kernel[M]](
-                    tapes[0][].block.there[0].unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), beside[0].unsafe_ptr(),
-                    given.unsafe_ptr(), y0_bar.unsafe_ptr(), args_bar.unsafe_ptr(), hist_bar.unsafe_ptr(), Int32(first), Int32(count),
+                    tapes[0][].block.there[0].unsafe_ptr(), spec.unsafe_ptr(), _single(ws), iw.unsafe_ptr(), beside[0].unsafe_ptr(),
+                    _single(given), _single(y0_bar), _single(args_bar), _single(hist_bar), Int32(first), Int32(count),
                     Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
                 _ints_queue(ctx, beside[0], count * wide, reports)
-            else:
+            elif W == DType.float32:  # (`pulls` of a float32 call alone: dde/dde_entry.mojo)
                 ctx.enqueue_function[dde_pull_kernel[M]](
-                    prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), given.unsafe_ptr(), y0_bar.unsafe_ptr(),
-                    args_bar.unsafe_ptr(), hist_bar.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0),
+                    _single(prm), spec.unsafe_ptr(), _single(ws), iw.unsafe_ptr(), _single(given), _single(y0_bar),
+                    _single(args_bar), _single(hist_bar), Int32(first), Int32(count), Int32(1 if start else 0),
                     grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             start = False
             _ints_home(ctx, iw, count, own, host)
@@ -421,7 +442,7 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
     _ = len(tapes)
 
 
-def _by_method[ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, replay: List[ArcPointer[StepReplay]]) raises:
+def _by_method[W: DType, //, ASKS: Bool](mut call: DdeCallOf[W], pulls: Bool, asked: AskedSteps, replay: List[ArcPointer[StepReplay]]) raises:
     var method = call.p[DP_METHOD]
     if method == PK_METHOD_RK45:
         _run[PK_METHOD_RK45, ASKS](call, pulls, asked, replay)
@@ -431,16 +452,17 @@ def _by_method[ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, re
         _run[PK_METHOD_DOP853, ASKS](call, pulls, asked, replay)
 
 
-def dde_run_device(mut call: DdeCall, pulls: Bool, asked: AskedSteps) raises:
+def dde_run_device[W: DType, //](mut call: DdeCallOf[W], pulls: Bool, asked: AskedSteps) raises:
     """Every trajectory forward and, `pulls`, its gradient. `asked`: the programs where they call the library (lane w1253)."""
     var replay = List[ArcPointer[StepReplay]]()
     if not asked.on:
         _by_method[False](call, pulls, asked, replay)
         return
-    replay.append(ArcPointer(StepReplay(asked)))
-    try:
-        _by_method[True](call, pulls, asked, replay)
-        replay[0][].end()
-    except problem:
-        replay[0][].close()
-        raise problem^
+    comptime if W == DType.float32:  # (dde/dde_entry.mojo refuses such a program in float64)
+        replay.append(ArcPointer(StepReplay(asked)))
+        try:
+            _by_method[True](call, pulls, asked, replay)
+            replay[0][].end()
+        except problem:
+            replay[0][].close()
+            raise problem^

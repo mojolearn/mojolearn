@@ -1,10 +1,10 @@
 diff --git a/dde/solve_body.mojo b/dde/solve_body.mojo
 --- a/dde/solve_body.mojo
 +++ b/dde/solve_body.mojo
-@@ -464,5 +464,5 @@
+@@ -486,5 +486,5 @@
              var changed = _set_sides(prm, spec, ws, o.t)
              fresh = changed if dp(spec, DP_JUMP) != 0 else 0
 -        if fresh > 0:  # (the equation's right-hand limit)
 +        if fresh > lags:  # SABOTAGE (w1203-left-slope-kept)
-             Field.rhs(prm, pb, spec, n, ws, o.y, r_at, o.f, o.t)
+             Field.rhs_in[W](prm, pb, spec, n, ws, o.y, r_at, o.f, o.t)
              o.nfev += 1

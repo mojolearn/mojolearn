@@ -6862,12 +6862,12 @@ dae.*_vjp	->grad_y0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_y0", MEMBER_F3
 dae.*_vjp	->grad_yp0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_yp0", MEMBER_F32, y0_shape, False)
 dae.*_vjp	->grad_args	rule	y0[:-1] + [count(args)]	dae/dae_entry.mojo	f5_field("grad_args", MEMBER_F32, args_shape, False)
 dae.*	max_step	exclusive_minimum	0	dae/dae_entry.mojo	`max_step` must be positive.
-dde.*	t_span	shape	[2]	dde/dde_entry.mojo	: t_span must hold two times, (t0, tf), got shape
+dde.*	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 dde.*	y0	shape	[n] or [B,n]	dde/dde_entry.mojo	: y0 must be the state at t0, (
 dde.*	args	must	len(args) <= 2 and (len(args) < 2 or args[:1] == (y0[:-1] or args[:1]))	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
 dde.*	history_args	must	len(history_args) <= 2 and (len(history_args) < 2 or history_args[:1] == (y0[:-1] or args[:-1] or history_args[:1]))	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
 dde.solve_dde	->t	undecided	the times of t_eval the solve reached, or its own steps; a list of them under a batch without t_eval	dde/dde_entry.mojo	f5_field("t." + String(b) if batch else String("t"), MEMBER_F64, List[Int](length=1, fill=m), False)
-dde.solve_dde	->y	undecided	the batch, the state's numbers and the times; a list under a batch without t_eval	dde/dde_entry.mojo	f5_field("y." + String(b) if batch else String("y"), MEMBER_F32, shape, False)
+dde.solve_dde	->y	undecided	the batch, the state's numbers and the times; a list under a batch without t_eval	dde/dde_entry.mojo	f5_field("y." + String(b) if batch else String("y"), stepper_dtype[W](), shape, False)
 dde.solve_dde	->nfev	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("nfev", MEMBER_I32, one, False)
 dde.solve_dde	->status	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("status", MEMBER_I32, one, False)
 dde.solve_dde	->success	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("success", MEMBER_U8, one, True)
@@ -6877,7 +6877,7 @@ dde.solve_dde_vjp	->grad_y0	rule	(y0[:-1] or args[:-1] or history_args[:-1] or [
 dde.solve_dde_vjp	->grad_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [args[1] if len(args) == 2 else count(args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
 dde.solve_dde_vjp	->grad_history_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [history_args[1] if len(history_args) == 2 else count(history_args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
 dde.*	max_step	exclusive_minimum	0	dde/dde_entry.mojo	`max_step` must be positive.
-dde.*	first_step	exclusive_minimum	0	dde/dde_entry.mojo	`first_step` must be positive.
+dde.*	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
 # ---- signal, the designs and the forms of a filter (src/signal/filters_fn_entry.mojo): a line of numbers is () or one axis
 signal.iir*i*	->b	shape	[lb]	signal/filters_fn_entry.mojo	put_vector(r, 0, zpk2tf_b(d))
 signal.iir*i*	->a	shape	[la]	signal/filters_fn_entry.mojo	put_vector(r, 1, zpk2tf_a(d))

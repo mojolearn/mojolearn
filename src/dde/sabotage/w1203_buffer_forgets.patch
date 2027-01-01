@@ -1,10 +1,10 @@
 diff --git a/dde/solve_body.mojo b/dde/solve_body.mojo
 --- a/dde/solve_body.mojo
 +++ b/dde/solve_body.mojo
-@@ -167,5 +167,5 @@
+@@ -187,5 +187,5 @@
      if dp(spec, DP_KEEP) != 0:
          return -1
--    var least = pk_s(pk_s(t, prm[unsafe_offset=DC_REACH]), prm[unsafe_offset=DC_GAP])
-+    var least = pk_s(t, prm[unsafe_offset=DC_GAP])  # SABOTAGE (w1203-buffer-forgets)
+-    var least = os(os(t, prm[unsafe_offset=DC_REACH]), prm[unsafe_offset=DC_GAP])
++    var least = os(t, prm[unsafe_offset=DC_GAP])  # SABOTAGE (w1203-buffer-forgets)
      var gone = 0
-     while gone < rows and ws[unsafe_offset=dd_row_at(spec, gone) + R_END] < least:
+     while gone < rows and ult(ws[unsafe_offset=dd_row_at(spec, gone) + R_END], least):

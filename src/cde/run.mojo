@@ -25,14 +25,11 @@ from checks.numerics import _nd_nan
 from core.fn_f5_shared import f5_words32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
+from optimize.stepper_call import stepper_launch
 from optimize.words import opt_range
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
 from pkpd.width_steps import WPtr
-
-#: the operations one launch takes a float64 trajectory: on an Apple GPU each is integer work, and a launch may not run for seconds
-#: (optimize/ivp_fn_entry.mojo `_launch_steps`, whose number this is). Where a launch ends changes no word of the answer.
-comptime _WIDE_LAUNCH = 16777216
 
 
 struct SolveCell[M: Int, ASKS: Bool, WORD: DType](CdeCell):
@@ -179,9 +176,7 @@ struct CdeSolving[W: DType](Movable):
     def begin[E: CdeColumn](mut self, mut col: E, total: Int) raises:
         """What the launches of `total` trajectories need. Again where CP_KEEP has changed since."""
         cd_layout(self.p)
-        self.p[CP_LAUNCH] = CD_LAUNCH
-        comptime if Self.W != DType.float32:
-            self.p[CP_LAUNCH] = max(1, min(CD_LAUNCH, _WIDE_LAUNCH // max(self.each, 1)))
+        self.p[CP_LAUNCH] = stepper_launch[Self.W](CD_LAUNCH, self.each)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             self.p[CP_LAUNCH] = 1 << 30  # (a host task has no time it must end in)
         if self.asked.on:

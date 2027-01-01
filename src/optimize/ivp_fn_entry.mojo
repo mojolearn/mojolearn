@@ -57,7 +57,7 @@ from optimize.stepper_answer import (  # the run and its answer, and the checks 
     stepper_rtol_floor, stepper_rtol_min, stepper_span, stepper_tiny,
 )
 from core.width_words import uge
-from optimize.stepper_call import STEPPER_FLOAT64, stepper_words
+from optimize.stepper_call import STEPPER_FLOAT64, stepper_launch, stepper_words
 from optimize.stepper_field import stepper_int
 from pkpd.ode_bodies import ode_pair, ode_rk_stages
 from pkpd.width_steps import oint, omax, oword
@@ -271,15 +271,10 @@ def _own_words[W: DType](words: List[Float32]) -> List[Scalar[W]]:
 
 
 def _launch_steps[W: DType](method: Int, n: Int, slots: Int) -> Int:
-    """The steps one launch takes a state: STEPPER_STEPS, or in float64 as many as 2^24 operations hold, at most that many: on an
-    Apple GPU an operation is integer work (some 10^8 a second a thread: optimize/words.mojo), and a launch may not run for
-    seconds. An operation here: a stage's sum over the stages before it, and the values one evaluation of f writes. Where a launch
-    ends changes no word of the answer; the rule is every column's."""
-    comptime if W == DType.float32:
-        return STEPPER_STEPS
-    else:
-        var stages = ode_rk_stages(method) + 1
-        return max(1, min(STEPPER_STEPS, 16777216 // (stages * (stages * n + slots))))
+    """The steps one launch takes a state (optimize/stepper_call.mojo `stepper_launch`). An operation of a step here: a stage's sum over
+    the stages before it, and the values one evaluation of f writes."""
+    var stages = ode_rk_stages(method) + 1
+    return stepper_launch[W](STEPPER_STEPS, stages * (stages * n + slots))
 
 
 def ivp_plan[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: String, t_last: Bool, own: LsodaOptions,

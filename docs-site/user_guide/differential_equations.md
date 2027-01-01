@@ -11,7 +11,8 @@ Four modules solve systems that [`integrate.solve_ivp`](optimize.md) does not ta
 
 The functions of an equation are saved programs of `mojolearn.ops`, held by a `mojolearn.optimize.UserObjective`, as for
 `solve_ivp`: they run on the device inside the solve. A program's first input is the time, its second the state, and its last
-ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All four solve in float32.
+ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All four
+solve in float32; `sdeint`, `solve_dde` and `cdeint` also take `dtype='float64'`, without a gradient.
 
 ## Stochastic equations
 

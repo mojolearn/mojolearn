@@ -1,0 +1,9 @@
+diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
+--- a/optimize/ivp_fn_entry.mojo
++++ b/optimize/ivp_fn_entry.mojo
+@@ -145,4 +145,4 @@
+     if stiff_asked(a, q, f):  # lane S11: one large state, its linear systems sparse or matrix-free (optimize/stiff_call.mojo)
+-        if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
++        if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE s10b-stiff-dtype-unrefused
+             raise Error("ValueError: " + String(_WHERE) + ": dtype='float64' is served by the explicit methods without linear, mass, M, "
+                         + "fun_implicit, linear_solver or preconditioner: those are integrated in float32")

@@ -4,11 +4,11 @@
 """The delay equations' solver on the host column: the trajectories split over the host's workers in contiguous ranges, each run by the device's own
 bodies (dde/solve_body.mojo, dde/pull_body.mojo). A trajectory whose history buffer or events' part is full goes on in a longer
 workspace, which its task keeps for those after it. Which worker runs a trajectory, and how long its workspace was, changes no
-word."""
+word. W is the call's word (dde/call.mojo); a gradient, and programs that call the library, are float32's alone."""
 from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from dde.call import DdeCall, dde_ints, dde_longer
+from dde.call import DdeCall, DdeCallOf, dde_ints, dde_longer
 from dde.pull_body import dd_pull, dd_pull_asked
 from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
@@ -19,6 +19,7 @@ from dde.words import (
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes  # lane w1253: programs that call the library
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
+from pkpd.width_steps import WPtr
 from usermodel.arith import word_int
 
 
@@ -28,16 +29,21 @@ def _f(address: Int) -> FPtr:
 
 
 @always_inline
+def _w[W: DType](address: Int) -> WPtr[W]:
+    return WPtr[W](unsafe_from_address=address)
+
+
+@always_inline
 def _i(address: Int) -> IPtr:
     return IPtr(unsafe_from_address=address)
 
 
-def _steps_of(spec: IPtr, ws: FPtr, iw: IPtr, n: Int) -> List[Float32]:
+def _steps_of[W: DType, //](spec: IPtr, ws: WPtr[W], iw: IPtr, n: Int) -> List[Scalar[W]]:
     """A trajectory's own times and its states there (dde/call.mojo `steps`)."""
     var count = Int(iw[unsafe_offset=DI_TAKEN]) + 1
-    var rows = List[Float32](length=count * (1 + n), fill=Float32(0))
+    var rows = List[Scalar[W]](length=count * (1 + n), fill=Scalar[W](0))
     for r in range(count):  # PACK: the steps' ends
-        var t = Float32(0)
+        var t = Scalar[W](0)
         var at = dd_step_at(spec, ws, iw, r, t)
         rows[r] = t
         for i in range(n):  # PACK: a row a component
@@ -45,7 +51,7 @@ def _steps_of(spec: IPtr, ws: FPtr, iw: IPtr, n: Int) -> List[Float32]:
     return rows^
 
 
-def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
+def _run[W: DType, //, M: Int](mut call: DdeCallOf[W], work: Int, pulls: Bool) raises:
     var n = call.p[DP_N]
     var nt = call.p[DP_NT]
     var ne = call.p[DP_NE]
@@ -56,7 +62,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     var hist_step = nhist if call.p[DP_HIST_EACH] != 0 else 0
     var y0_step = n if call.p[DP_Y0_EACH] != 0 else 0
     var stepwise = call.stepwise()
-    var spare = List[Float32](unsafe_uninit_length=max(call.answer_words(), 1) if call.ys == 0 else 1)  # (written before it is read)
+    var spare = List[Scalar[W]](unsafe_uninit_length=max(call.answer_words(), 1) if call.ys == 0 else 1)  # (written before it is read)
     var ys = call.ys if call.ys != 0 else Int(spare.unsafe_ptr())
     var tasks = host_predict_task_count_work(count, count * max(work, 1))
     var chunk = ceildiv(count, tasks)
@@ -82,15 +88,15 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
                       imm state, imm fail, imm reached, imm nfev, imm taken, imm hits_out, imm steps_out, imm pulls}:
         var p = sizes.copy()
         var ints = dde_ints(p)
-        var ws = List[Float32](unsafe_uninit_length=p[DP_WORDS])
+        var ws = List[Scalar[W]](unsafe_uninit_length=p[DP_WORDS])
         var iw = List[Int32](length=dd_ints(ne), fill=Int32(0))
         var ip = _i(Int(iw.unsafe_ptr()))
         for b in range(u * chunk, min(count, (u + 1) * chunk)):  # native data loop (one host task's trajectories)
             var start = True
             var going = True
             while going:  # driver-loop: over one trajectory's launches
-                dd_solve[M](_f(y0).unsafe_offset(b * y0_step),_f(args).unsafe_offset(b * args_step), _f(hist).unsafe_offset(b * hist_step),
-                            _f(prm), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _f(ys).unsafe_offset(b * n * nt), start)
+                dd_solve[M](_w[W](y0).unsafe_offset(b * y0_step), _w[W](args).unsafe_offset(b * args_step), _w[W](hist).unsafe_offset(b * hist_step),
+                            _w[W](prm), _i(Int(ints.unsafe_ptr())), _w[W](Int(ws.unsafe_ptr())), ip, _w[W](ys).unsafe_offset(b * n * nt), start)
                 start = False
                 var now = Int(ip[unsafe_offset=DI_STATE])
                 going = now == DD_RUNNING
@@ -101,10 +107,10 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
                         _i(fail)[unsafe_offset=b] = Int32(DD_TOO_LONG)
                         return
                     going = True
-                    var longer = List[Float32](unsafe_uninit_length=p[DP_WORDS])
+                    var longer = List[Scalar[W]](unsafe_uninit_length=p[DP_WORDS])
                     var next = dde_ints(p)
-                    dd_move(_i(Int(ints.unsafe_ptr())), _i(Int(next.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), _f(Int(longer.unsafe_ptr())), ip,
-                            word_int(ws[W_ROWS]))
+                    dd_move(_i(Int(ints.unsafe_ptr())), _i(Int(next.unsafe_ptr())), _w[W](Int(ws.unsafe_ptr())), _w[W](Int(longer.unsafe_ptr())),
+                            ip, word_int(ws[W_ROWS]))
                     swap(ws, longer)
                     swap(ints, next)
             _i(state)[unsafe_offset=b] = ip[unsafe_offset=DI_STATE]
@@ -114,19 +120,18 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
             _i(taken)[unsafe_offset=b] = ip[unsafe_offset=DI_TAKEN]
             var seen = Int(ip[unsafe_offset=DI_HITS]) * (2 + n)
             if seen > 0:
-                var rows = List[Float32](capacity=seen)
+                var rows = List[Scalar[W]](capacity=seen)
                 rows.extend(Span(ws)[p[DP_AT_HITS] : p[DP_AT_HITS] + seen])
-                MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=hits_out)[unsafe_offset=b] = rows^
+                MutPointer[List[Scalar[W]], MutUntrackedOrigin](unsafe_from_address=hits_out)[unsafe_offset=b] = rows^
             if stepwise:
-                MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=steps_out)[unsafe_offset=b] = _steps_of(
-                    _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, n)
-            if not pulls:
-                continue
-            start = True
-            while start or Int(ip[unsafe_offset=DI_STATE]) != DD_PULLED:  # driver-loop: over one trajectory's launches
-                dd_pull[M](_f(prm), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _f(given).unsafe_offset(b * n * nt),
-                           _f(y0_bar).unsafe_offset(b * n), _f(args_bar).unsafe_offset(b * nargs), _f(hist_bar).unsafe_offset(b * nhist), start)
-                start = False
+                MutPointer[List[Scalar[W]], MutUntrackedOrigin](unsafe_from_address=steps_out)[unsafe_offset=b] = _steps_of(
+                    _i(Int(ints.unsafe_ptr())), _w[W](Int(ws.unsafe_ptr())), ip, n)
+            comptime if W == DType.float32:
+                start = pulls
+                while start or (pulls and Int(ip[unsafe_offset=DI_STATE]) != DD_PULLED):  # driver-loop: over one trajectory's launches
+                    dd_pull[M](_f(prm), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _f(given).unsafe_offset(b * n * nt),
+                               _f(y0_bar).unsafe_offset(b * n), _f(args_bar).unsafe_offset(b * nargs), _f(hist_bar).unsafe_offset(b * nhist), start)
+                    start = False
         _ = len(ws)
         _ = len(iw)
         _ = len(ints)
@@ -241,7 +246,7 @@ def dde_run_host_asked(mut call: DdeCall, asked: AskedSteps, pulls: Bool) raises
         raise problem^
 
 
-def dde_run_host(mut call: DdeCall, work: Int, pulls: Bool) raises:
+def dde_run_host[W: DType, //](mut call: DdeCallOf[W], work: Int, pulls: Bool) raises:
     """Every trajectory forward and, `pulls`, its gradient. `work`: one trajectory's scalar operations (dde/dde_entry.mojo)."""
     var method = call.p[DP_METHOD]
     if method == PK_METHOD_RK45:

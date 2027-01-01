@@ -1,8 +1,8 @@
 diff --git a/dde/dde_entry.mojo b/dde/dde_entry.mojo
 --- a/dde/dde_entry.mojo
 +++ b/dde/dde_entry.mojo
-@@ -450,5 +450,5 @@
-     p[DP_ROOM] = _room(p[DP_KEEP] != 0, min(largest, Float64(clock.span)), longest)
+@@ -494,5 +494,5 @@
+     p[DP_ROOM] = _room(p[DP_KEEP] != 0, min(largest, onumber(clock.span)), longest)
      p[DP_HITS_ROOM] = 16 + ne if ne > 0 else 0
 -    p[DP_ARGS_EACH] = 1 if args.each else 0
 +    p[DP_ARGS_EACH] = 0  # SABOTAGE (w1203-one-row-of-args)
