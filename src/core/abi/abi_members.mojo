@@ -14,7 +14,7 @@ whole set's less a block: another summation order). Which members are asked toge
 lets into one queue, change no word.
 
 THE OPERATION: MEMBER_OP_FIT with MEMBER_FIT_MEMBERS in `call.flags`, sent only to a kind whose capability answer says
-MEMBER_READS_MEMBERS in `call.reads` on that route. The carrier call's `state` is the first member's, its `x.data` the
+MEMBER_READS_MEMBERS in `call.reads`. The carrier call's `state` is the first member's, its `x.data` the
 address of a `MemberFitMembers` and `x.rows` the member count; no other view of the carrier is read.
 
 THE MEMBERS ARE WHOLE CALLS. `MemberFitMembers.calls` names one MemberCall a member, built exactly as for its lone fit:
@@ -23,9 +23,10 @@ gathered), the hyperparameters their states. A family finds the members of one f
 
 WHAT A FAMILY ANSWERS, per member, in `status`:
   MEMBERS_FITTED  the state is fitted as its lone fit leaves it (every word of it, its notices too);
-  MEMBERS_ALONE   not answered: the caller fits this member by a lone MEMBER_OP_FIT. The state is as MEMBER_OP_NEW left it.
-                  A family says this of every member outside the forms it fits together (another solver, weights, a fit
-                  output, a factor it does not trust), so a caller knows nothing of a family's limits;
+  MEMBERS_ALONE   not answered: the caller fits this member by a lone MEMBER_OP_FIT. The state is unfitted (a lone fit
+                  of it starts as from a new one; the caller may as well free it and make another). A family says this
+                  of every member outside the forms it fits together (another solver, weights, a fit output, a factor it
+                  does not trust), so a caller knows nothing of a family's limits;
   MEMBERS_FAILED  the member's own refusal, its words in `errors`, as its lone fit raises them.
 A refusal of the whole operation (raised) leaves every state unfitted: the caller fits each alone.
 
@@ -52,8 +53,9 @@ from core.member_dtypes import MEMBER_I64
 #: free after MEMBER_X_NONFINITE; the capability word's 2^60, MEMBER_FIT_WRITES_CSR, is another word)
 comptime MEMBER_FIT_MEMBERS = 1152921504606846976
 #: `call.reads` of MEMBER_OP_CAPABILITIES (core/abi/abi_reads.mojo THE WORD: bit 19, the next free row there; said here
-#: and not in that leaf, which every family that reads a slot compiles): KIND-EXACT and ROUTE-EXACT, asked of a live
-#: state: the kind answers MEMBER_FIT_MEMBERS on this route. A kind that does not say it is never sent the flag.
+#: and not in that leaf, which every family that reads a slot compiles): KIND-EXACT, asked of a live state: the kind
+#: answers MEMBER_FIT_MEMBERS. It may still refuse the whole operation on a route (raised: a table without the request),
+#: and answer MEMBERS_ALONE of any member. A kind that does not say it is never sent the flag.
 comptime MEMBER_READS_MEMBERS = 524288
 
 #: `MemberFitMembers.status` words (the module note)

@@ -158,7 +158,19 @@ struct GsSolve(Movable):
     def solve(mut self, ctx: DeviceContext, mut g: DeviceBuffer[DType.float32], mut c: DeviceBuffer[DType.float32],
               alpha: Float32, mut w: DeviceBuffer[DType.float32]) raises -> Bool:
         """w = (G + alpha I)^-1 c, enqueued; False, with `w` untouched, when the factor is not trusted. One wait, for the
-        verdict."""
+        verdict. Its two halves in order with that wait between them (lane w1426: `factor`, `trusted`, `back`, which a
+        caller with several systems in one queue calls itself, one wait for all their verdicts): the same launches."""
+        self.factor(ctx, g, c, alpha)
+        ctx.synchronize()
+        if not self.trusted():
+            return False
+        self.back(ctx, w)
+        return True
+
+    def factor(mut self, ctx: DeviceContext, mut g: DeviceBuffer[DType.float32], mut c: DeviceBuffer[DType.float32],
+               alpha: Float32) raises:
+        """A = S (G + alpha I) S, b = S c, the Cholesky and its verdict, whose word is copied home: enqueued, NO wait. The
+        caller waits for the context, then asks `trusted`."""
         var d = self.d
         ctx.enqueue_function[gs_equilibrate_kernel](
             _p(g), _p(c), _p(self.a), _p(self.adiag), _p(self.b), _p(self.s), Int32(d), alpha,
@@ -173,9 +185,14 @@ struct GsSolve(Movable):
             _p(self.a), _p(self.adiag), _p(self.info), _p(self.flag), Int32(d), grid_dim=1, block_dim=1
         )
         ctx.enqueue_copy(dst_buf=self.home, src_buf=self.flag)
-        ctx.synchronize()
-        if self.home.unsafe_ptr().unsafe_load(0) == Float32(0):
-            return False
+
+    def trusted(mut self) -> Bool:
+        """The verdict of `factor`, after the wait that ends its launches: one host word."""
+        return self.home.unsafe_ptr().unsafe_load(0) != Float32(0)
+
+    def back(mut self, ctx: DeviceContext, mut w: DeviceBuffer[DType.float32]) raises:
+        """The two triangular solves of a trusted factor and w = S w', enqueued: NO wait."""
+        var d = self.d
         for j in range(d):  # driver-loop: over the columns of the factor
             ctx.enqueue_function[gs_forward_step_kernel](
                 _p(self.a), _p(self.b), _p(self.z), Int32(j), Int32(d), grid_dim=_gs_blocks(d - j), block_dim=GS_TPB
@@ -186,4 +203,3 @@ struct GsSolve(Movable):
                 _p(self.a), _p(self.z), _p(w), Int32(j), Int32(d), grid_dim=_gs_blocks(j + 1), block_dim=GS_TPB
             )
         ctx.enqueue_function[gs_unscale_kernel](_p(w), _p(self.s), Int32(d), grid_dim=_gs_blocks(d), block_dim=GS_TPB)
-        return True
