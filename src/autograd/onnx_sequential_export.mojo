@@ -26,7 +26,7 @@ Cost: once per export; nothing per row or per call of any other operation.
 """
 from autograd.model_checkpoint import model_checkpoint_read_bytes, _seq_record
 from autograd.model import (
-    ModelSpec, parse_model, LAYER_LINEAR, LAYER_RELU, LAYER_SIGMOID, LAYER_TANH, LAYER_SOFTMAX, LAYER_LAYER_NORM,
+    ModelSpec, parse_model, ln_bare, LAYER_LINEAR, LAYER_RELU, LAYER_SIGMOID, LAYER_TANH, LAYER_SOFTMAX, LAYER_LAYER_NORM,
     LAYER_DROPOUT, LAYER_RESIDUAL,
 )
 from core.onnx_proto_writer import (
@@ -108,11 +108,13 @@ def sequential_onnx_bytes(var raw: List[UInt8]) raises -> List[UInt8]:
             var width = spec.in_width[i]
             var off = spec.param_off[i]
             inits.append(onnx_tensor_f32(tag + ".weight", [width], _slice(ck.param, off, width)))
-            inits.append(onnx_tensor_f32(tag + ".bias", [width], _slice(ck.param, off + width, width)))
             var attrs = List[OnnxAttr]()
             attrs.append(OnnxAttr.of_int(String("axis"), -1))
             attrs.append(OnnxAttr.of_float(String("epsilon"), spec.farg[i]))
-            var ins: List[String] = [current.copy(), tag + ".weight", tag + ".bias"]
+            var ins: List[String] = [current.copy(), tag + ".weight"]
+            if not ln_bare(spec, i):  # LayerNormalization's B is an optional input
+                inits.append(onnx_tensor_f32(tag + ".bias", [width], _slice(ck.param, off + width, width)))
+                ins.append(tag + ".bias")
             var outn: List[String] = [out_name.copy()]
             nodes.append(onnx_node(String("LayerNormalization"), String(""), tag, ins, outn, attrs))
         elif k == LAYER_RESIDUAL:

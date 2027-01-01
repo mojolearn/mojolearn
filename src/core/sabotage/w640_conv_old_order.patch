@@ -9,13 +9,11 @@
          var padding: Int
          if o[3].kind == SCHEMA_VALUE_TEXT:
              # PyTorch's padding strings: 'valid' no padding; 'same' (stride 1 only, as torch) the output keeps the
-@@ -675,7 +675,7 @@
-             raise Error("ValueError: " + name + ": padding_mode must be 'zeros' (the other padding modes are not "
-                 + "served by Sequential's convolutions)")
+@@ -814,6 +814,6 @@
          if groups >= CONV_DILATION_WORD or dilation > CONV_DILATION_MAX:
              raise Error("ValueError: " + name + ": groups must be below 2097152 and dilation at most 1024")
 -        var args: List[Int] = [oc, kernel, stride, padding, _bool_word(o[6]),
 +        var args: List[Int] = [oc, kernel, stride, padding, _bool_word(o[4]),  # SABOTAGE w640-conv-old-order
                                 groups | ((dilation - 1) << CONV_DILATION_SHIFT)]
-         return _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
-     if name == "max_pool2d" or name == "avg_pool2d":
+         if padding_mode != "zeros" and padding > 0:
+             # lane w1369: a pad layer and the convolution without padding, one module (SEQ_FORM_PADDED_CONV)

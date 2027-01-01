@@ -64,7 +64,7 @@ from autograd.rankn_layout import rankn_concat
 from autograd.rankn_api import RankNRules, rn_as_shape, rn_dims, rn_resolve, rn_shape, rn_with_batch
 # Lane neural-blocks (2026-11-22): the neural building blocks (codes 32..41) and the version-2 backward rules
 from autograd.model_blocks import (
-    LAYER_MULTIPLY, LAYER_RECURRENT, LAYER_PROJECTED_LSTM, ModelRules, block_forward, block_init_bounds, block_param_sizes, block_reads,
+    LAYER_MULTIPLY, LAYER_RECURRENT, LAYER_PROJECTED_LSTM, ModelRules, zero_bias, block_forward, block_init_bounds, block_param_sizes, block_reads,
     block_shape, bn_state, is_block, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
@@ -108,7 +108,7 @@ from autograd.ssm_ops import OP_SSM_S4D_INIT
 # nn-attention begin
 from autograd.nn_attention import (
     nn_attention_is, nn_attention_source, nn_attention_check_source, nn_attention_forward,
-    nn_attention_key_padding_length, NN_MHA_SELF,
+    nn_attention_key_padding_length, NN_MHA_SELF, NN_INIT_NORMAL_BY_SIZE,
 )
 # nn-attention end
 # lane nn-optim (2026-11-23): rmsprop, adagrad, lamb and the schedules multi_step .. reduce_on_plateau
@@ -609,6 +609,11 @@ def _arg(prog: List[Int], base: Int, k: Int) -> Int:
     return prog[base + 1 + k]
 
 
+def ln_bare(spec: ModelSpec, i: Int) -> Bool:
+    """Whether layer norm record i holds no bias (lane w1369: a transformer layer with bias=False)."""
+    return spec.version == SPEC2_VERSION and spec.arg0[i] == 1
+
+
 # lane w640 (S3, PyTorch's dilation on Sequential.conv1d / conv2d): the sixth argument of a conv1d / conv2d record
 # is groups | (dilation - 1) << CONV_DILATION_SHIFT (the transposed 3-D convolution's own packing,
 # autograd/sequential_admit.mojo, puts groups above dilation); a record written before dilation (dilation 1) has
@@ -701,8 +706,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32], bare: Bool = False) rai
         elif k == LAYER_LAYER_NORM:
             if not (f > Float32(0)):
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
+            if a0 != 0 and a0 != 1:
+                raise Error(_layer_name(i) + " (LayerNorm): the bias flag must be 0 or 1")
             p_off = off
-            off += 2 * width
+            off += width if a0 == 1 else 2 * width  # lane w1369: a0 1 is bias=False (a transformer layer's)
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")
@@ -1267,7 +1274,8 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
         elif k == LAYER_LAYER_NORM:
             var w = spec.in_width[i]
             _fill(ex, P.unsafe_offset(off), w, Float32(1))
-            _fill(ex, P.unsafe_offset(off).unsafe_offset(w), w, Float32(0))
+            if not ln_bare(spec, i):
+                _fill(ex, P.unsafe_offset(off).unsafe_offset(w), w, Float32(0))
         elif k == LAYER_CONV2D:
             # fan_in = C / groups kh kw, the weight's second dimension times the window; the bias from the same
             # draw with the same bound, as PyTorch's _ConvNd.reset_parameters
@@ -1301,6 +1309,10 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
                 elif bounds[j] == BLOCK_INIT_NORMAL:
                     # lane w640 (S5): PyTorch's nn.Embedding weight, N(0, 1)
                     _init_normal(ex, P.unsafe_offset(o), sizes[j], o, seed, Float32(1))
+                elif bounds[j] == NN_INIT_NORMAL_BY_SIZE:
+                    # lane w1369: multihead_attention's bias_k / bias_v, xavier_normal_ of a (1, 1, E) tensor:
+                    # sqrt(2 / (E + E)) = 1 / sqrt(E)
+                    _init_normal(ex, P.unsafe_offset(o), sizes[j], o, seed, model_fan_in_bound(sizes[j]))
                 elif bounds[j] < Float32(0):
                     _fill(ex, P.unsafe_offset(o), sizes[j], -bounds[j] - Float32(1))
                 else:
@@ -2285,7 +2297,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             var d = spec.in_width[i]
             var off = spec.param_off[i]
             var weight = _param(tape, ex, P, Gr, off, 1, d, train)
-            var lbias = _param(tape, ex, P, Gr, off + d, 1, d, train)
+            var lbias = zero_bias(tape, ex, d, train) if ln_bare(spec, i) else _param(tape, ex, P, Gr, off + d, 1, d,
+                                                                                      train)
             h = layer_norm(tape, ex, h, weight, lbias, spec.farg[i])
         elif k == LAYER_DROPOUT:
             if train and spec.farg[i] > Float32(0):

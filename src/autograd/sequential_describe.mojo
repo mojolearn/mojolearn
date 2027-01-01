@@ -24,7 +24,7 @@ from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2, parse_model
 from autograd.nn_conv_blocks import UPSAMPLE_RANK_LATE  # lane w995: a scalar upsample whose rank is read at the build
 from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
-    SEQ_FORM_SPEC, SEQ_FORM_LAYOUT, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
+    SEQ_FORM_SPEC, SEQ_FORM_LAYOUT, SEQ_FORM_PADDED_CONV, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
     SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D,
     SEQ_CONV3D, SEQ_FLATTEN, SEQ_SPEC_WORDS, SEQ_SPEC_RECORD, SEQ_SPEC_RECORD3, seq_spec_class, seq_spec_method,
     seq_layer_words,
@@ -190,23 +190,24 @@ def seq_add_record(mut d: SeqDesc, w: List[Float64]) raises -> Int:
 
 
 def seq_recurrent_stack(mut d: SeqDesc, code: Int, hidden: Int, cell: Int, stack: Int, both: Bool, p: Float64,
-                        final: Bool, projection: Int):
+                        final: Bool, projection: Int, bare: Int):
     """PyTorch's multi-layer, bidirectional recurrent module as records (the door's `_recurrent_stack`, :1382): per
     layer a forward recurrent layer and, when bidirectional, a branch back to the layer's input, a reverse recurrent
     layer (a2 = 1) and a concat of the two; a dropout after every layer but the last when p > 0; with output
-    'final' the last layer outputs its final state (a3 = 1) and the concat joins on the first axis."""
+    'final' the last layer outputs its final state (a3 = 1) and the concat joins on the first axis. `bare` 1:
+    bias=False, every record's sixth word (lane w1369)."""
     var entry = seq_entry(d)
     for l in range(stack):  # driver-loop: over the stacked layers (description only)
         var top = l == stack - 1
         var fin = 1 if (final and top) else 0
-        var fwd_args: List[Int] = [hidden, cell, 0, fin, projection, 0]
+        var fwd_args: List[Int] = [hidden, cell, 0, fin, projection, bare]
         var fwd = seq_append(d, code, hidden, cell, 0.0, fwd_args)
         # lane w677: PyTorch's names of layer l's tensors (weight_ih_l<l>, ..., weight_ih_l<l>_reverse)
         d.layers[fwd].suffix = "_l" + String(l)
         var last = fwd
         if both:
             _ = seq_simple(d, SEQ_BRANCH, entry, 0, 0.0)
-            var rev_args: List[Int] = [hidden, cell, 1, fin, projection, 0]
+            var rev_args: List[Int] = [hidden, cell, 1, fin, projection, bare]
             var rev = seq_append(d, code, hidden, cell, 0.0, rev_args)
             d.layers[rev].suffix = "_l" + String(l) + "_reverse"
             var cat: List[Int] = [fwd, rev, -2, -2, -2, -2]
@@ -277,6 +278,20 @@ def seq_transformer_layer(mut d: SeqDesc, w: List[Float64]):
     var start = len(d.layers)
     _transformer_records(d, w)
     _transformer_paths(d, start)
+    if Int(w[8]) & 1 == 0:
+        _transformer_bare(d, start)
+
+
+def _transformer_bare(mut d: SeqDesc, start: Int):
+    """bias=False of a transformer layer's records from `start` (lane w1369): its linears (a1 0) and its layer norms
+    (a0 1, autograd/model.mojo `ln_bare`) hold no bias, as PyTorch's; the attentions' flags say it already."""
+    for k in range(start, len(d.layers)):  # small-loop(the dozen records of one transformer layer)
+        if d.layers[k].code == SEQ_LINEAR:
+            d.layers[k].a1 = 0
+            d.layers[k].args[1] = 0
+        elif d.layers[k].code == SEQ_LAYER_NORM:
+            d.layers[k].a0 = 1
+            d.layers[k].args[0] = 1
 
 
 def _transformer_paths(mut d: SeqDesc, start: Int):
@@ -369,9 +384,10 @@ def seq_form_layer_name(w: List[Float64]) -> String:
         return "transformer_decoder_layer"
     if form == SEQ_FORM_RECORD and len(w) > 1 and Int(w[1]) == SEQ_MHA:
         return "multihead_attention"
-    # a recurrent layer: the stacked form's cell is word 3, a record's a1 (word 3) too: 0 rnn, 1 lstm, 2 gru
+    # a recurrent layer: the stacked form's cell is word 3, a record's a1 (word 3) too: 0 rnn, 1 lstm, 2 gru,
+    # 3 rnn with 'relu'
     var cell = Int(w[3]) if len(w) > 3 else 1
-    if cell == 0:
+    if cell == 0 or cell == 3:
         return "rnn"
     return "gru" if cell == 2 else "lstm"
 
@@ -385,7 +401,7 @@ def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
         _ = seq_add_record(d, w)
     elif form == SEQ_FORM_RECURRENT:
         seq_recurrent_stack(d, Int(w[1]), Int(w[2]), Int(w[3]), Int(w[4]), w[5] != 0.0, w[6], w[7] != 0.0,
-                            Int(w[8]))
+                            Int(w[8]), Int(w[9]))
     elif form == SEQ_FORM_MULTIPLY:
         seq_multiply(d, Int(w[1]))
     elif form == SEQ_FORM_LM_HEAD:
@@ -403,6 +419,18 @@ def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
             inner.append(w[k])
         seq_note_layout(d, w[1] != 0.0, seq_form_layer_name(inner))
         seq_add_form(d, inner)
+    elif form == SEQ_FORM_PADDED_CONV:
+        # lane w1369: the input padded by a pad layer, then the convolution with no padding of its own
+        if len(w) < 6 + SEQ_RECORD_WORDS:
+            raise Error("RuntimeError: mojolearn core: a Sequential padded convolution holds no convolution")
+        var pad = Int(w[2])
+        var side = pad if w[3] == 2.0 else 0
+        var pads: List[Int] = [pad, pad, side, side, Int(w[3]), Int(w[4])]
+        _ = seq_append(d, Int(w[1]), pad, pad, 0.0, pads)
+        var convolution = List[Float64](capacity=1 + SEQ_RECORD_WORDS)
+        for k in range(1 + SEQ_RECORD_WORDS):  # small-loop(one record's form words)
+            convolution.append(w[5 + k])
+        _ = seq_add_record(d, convolution)
     else:
         raise Error("RuntimeError: mojolearn core: unknown Sequential layer form " + String(form))
 

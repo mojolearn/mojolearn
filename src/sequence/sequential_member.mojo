@@ -2707,6 +2707,18 @@ def _torch_slots(spec: ModelSpec, i: Int, n: Int) -> List[Int]:
         else:
             order.append(1)
         return order^
+    if spec.kinds[i] == LAYER_NN_MHA:
+        # lane w1369: add_bias_kv's bias_k and bias_v, parameters of the module itself, before its out_proj submodule's
+        var with_bias = (spec.xargs[SPEC2_ARGS * i + 1] & NN_MHA_BIAS) != 0
+        order.append(0)
+        if with_bias:
+            order.append(2)
+        order.append(4)
+        order.append(5)
+        order.append(1)
+        if with_bias:
+            order.append(3)
+        return order^
     for s in range(n):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
         order.append(s)
     return order^
@@ -2929,7 +2941,8 @@ def _layer_tensor_names(layer: SeqLayer) -> List[String]:
     var code = layer.code
     if code == SEQ_LINEAR or code == SEQ_LAYER_NORM or code == SEQ_CONV2D or code == SEQ_CONV1D:
         out.append(String(".weight"))
-        var bias = code == SEQ_LAYER_NORM or (layer.a1 == 1 if code == SEQ_LINEAR else layer.args[4] == 1)
+        var bias = layer.a0 == 0 if code == SEQ_LAYER_NORM else (layer.a1 == 1 if code == SEQ_LINEAR else
+                                                                 layer.args[4] == 1)
         if bias:
             out.append(String(".bias"))
     elif is_block(code):

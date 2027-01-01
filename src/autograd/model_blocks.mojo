@@ -81,7 +81,7 @@ from std.collections import Array
 from std.math import isfinite
 from std.memory import bitcast
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_SEQ_IOTA, OP_FILL, CELL_RNN_TANH, CELL_LSTM, CELL_GRU, gates_of
+from sequence.ops import FP, Args, OP_SEQ_IOTA, OP_FILL, CELL_RNN_TANH, CELL_RNN_RELU, CELL_LSTM, CELL_GRU, gates_of
 from checks.numerics import ftz, identical_div, identical_sqrt
 from autograd.tape import Tape, Tensor, BackwardRules
 from autograd.rankn import ShapeN, RN_MAX_RANK
@@ -104,7 +104,7 @@ from autograd.import_ops import IMP_SILU, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTP
 # lane w1218: what a block layer that is one elementwise map DECLARES for a chain of such layers (`block_chain_word`)
 from autograd.import_ops import chain_step_word, CHAIN_IMPORT, CHAIN_AT_SAME
 from autograd.rules_recurrent import RecurrentRules, RNN_LINEAR, RNN_LAYER, RNN_LAST_STEP, rnn_scan_op
-from autograd.rankn_conv import rankn_batch_norm
+from autograd.rankn_conv import rankn_batch_norm, rankn_batch_norm_core
 from autograd.ssm_primitives import SsmRules, SSM_TAG_FIRST, SSM_TAG_LAST, graph_selective_scan
 from autograd.ssm_ops import ssm_m1_states_supported
 # Mamba-2 (lane neural-blocks-3)
@@ -257,6 +257,8 @@ comptime BLOCK_INIT_NORMAL = Float32(-2.0e9)
 comptime BLOCK_CELL_RNN = 0
 comptime BLOCK_CELL_LSTM = 1
 comptime BLOCK_CELL_GRU = 2
+#: lane w1369: rnn(nonlinearity='relu')
+comptime BLOCK_CELL_RNN_RELU = 3
 
 #: the score written at a masked attention position before the row softmax: exp(MASKED - max) is +0.0
 #: for every finite row max, as a -inf fill would give, without an infinity in the saved scores
@@ -294,6 +296,8 @@ def _cell_of(which: Int) -> Int:
         return CELL_LSTM
     if which == BLOCK_CELL_GRU:
         return CELL_GRU
+    if which == BLOCK_CELL_RNN_RELU:
+        return CELL_RNN_RELU
     return -1
 
 
@@ -336,7 +340,7 @@ def bn_state(code: Int, xargs: List[Int], i: Int) -> Tuple[Int, Int]:
     optimizer does not update; (0, 0) for a layer without any."""
     if code == LAYER_BATCH_NORM:
         var c = _x(xargs, i, 0)
-        return (2 * c, 2 * c)
+        return (0 if _x(xargs, i, 3) == 1 else 2 * c, 0 if _x(xargs, i, 4) == 1 else 2 * c)
     # nn-attention begin
     if nn_attention_is(code):
         return nn_attention_state(code, xargs, i)
@@ -422,11 +426,13 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         _ = _cell(a1)
         if a0 < 1:
             raise Error(name + " (Recurrent): hidden_size must be positive")
-        # nn-recurrent begin: a2 reverse, a3 final state (autograd/nn_recurrent.mojo); a4, a5 unused
+        # nn-recurrent begin: a2 reverse, a3 final state (autograd/nn_recurrent.mojo); a4 unused; a5 1: bias=False
+        # (lane w1369)
         var rev = _x(xargs, i, 2)
         var fin = _x(xargs, i, 3)
-        if (rev != 0 and rev != 1) or (fin != 0 and fin != 1) or _x(xargs, i, 4) != 0 or _x(xargs, i, 5) != 0:
-            raise Error(name + " (Recurrent): reverse and final must be 0 or 1")
+        var bare = _x(xargs, i, 5)
+        if (rev != 0 and rev != 1) or (fin != 0 and fin != 1) or _x(xargs, i, 4) != 0 or (bare != 0 and bare != 1):
+            raise Error(name + " (Recurrent): reverse, final and the bias flag must be 0 or 1")
         # nn-recurrent end
         var rd = List[Int]()
         rd.append(1 if fin == 1 else cur.d[0])
@@ -453,6 +459,9 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
             raise Error(name + " (BatchNorm): momentum must be in [0, 1]")
         if not (f > Float32(0)) or not isfinite(f):
             raise Error(name + " (BatchNorm): eps must be positive")
+        for k in range(3, 5):  # small-loop(2: the affine=False and track_running_stats=False flags)
+            if _x(xargs, i, k) != 0 and _x(xargs, i, k) != 1:
+                raise Error(name + " (BatchNorm): the affine and track_running_stats flags must be 0 or 1")
         return cur
     if code == LAYER_SELECTIVE_SCAN:
         if cur.ndim != 2:
@@ -571,7 +580,8 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         var fin = _x(xargs, i, 3)
         if cur.ndim != 2 or a1 != BLOCK_CELL_LSTM or projection < 1 or projection >= a0:
             raise Error(name + ": projected LSTM needs (length, features) and 0 < proj_size < hidden_size")
-        if (rev != 0 and rev != 1) or (fin != 0 and fin != 1) or _x(xargs, i, 5) != 0:
+        var bare = _x(xargs, i, 5)
+        if (rev != 0 and rev != 1) or (fin != 0 and fin != 1) or (bare != 0 and bare != 1):
             raise Error(name + ": invalid projected LSTM layer flags")
         return rn_shape([1 if fin else cur.d[0], projection], name)
     # nn-layers-3d: after every older code (only an unknown code reaches here)
@@ -630,19 +640,22 @@ def block_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
         var gh = gates_of(_cell_of(_x(xargs, i, 1))) * hsz
         out.append(gh * cur.d[1])  # weight_ih (gates * hidden, features)
         out.append(gh * hsz)       # weight_hh (gates * hidden, hidden)
-        out.append(gh)             # bias_ih
-        out.append(gh)             # bias_hh
+        if _x(xargs, i, 5) == 0:
+            out.append(gh)         # bias_ih
+            out.append(gh)         # bias_hh
     elif code == LAYER_PROJECTED_LSTM:
         var H = _x(xargs, i, 0)
         var P = _x(xargs, i, 4)
         out.append(4 * H * cur.d[1])
         out.append(4 * H * P)
-        out.append(4 * H)
-        out.append(4 * H)
+        if _x(xargs, i, 5) == 0:
+            out.append(4 * H)
+            out.append(4 * H)
         out.append(P * H)
     elif code == LAYER_BATCH_NORM:
         var c = _x(xargs, i, 0)
-        for _ in range(4):  # small-loop(4: weight, bias, running_mean, running_var)
+        # weight and bias (affine), running_mean and running_var (tracked): two tensors a flag that is not set
+        for _ in range(4 - 2 * _x(xargs, i, 3) - 2 * _x(xargs, i, 4)):  # small-loop(at most 4)
             out.append(c)
     elif code == LAYER_SELECTIVE_SCAN:
         var dim = _scan_dim(xargs, i, cur)
@@ -727,19 +740,23 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
         # (lane w677: PyTorch's '_l<k>' / '_l<k>_reverse' follows each name: the record's suffix, state_dict's keys)
         out.append(".weight_ih")
         out.append(".weight_hh")
-        out.append(".bias_ih")
-        out.append(".bias_hh")
+        if _x(xargs, i, 5) == 0:
+            out.append(".bias_ih")
+            out.append(".bias_hh")
     elif code == LAYER_PROJECTED_LSTM:
         out.append(".weight_ih")
         out.append(".weight_hh")
-        out.append(".bias_ih")
-        out.append(".bias_hh")
+        if _x(xargs, i, 5) == 0:
+            out.append(".bias_ih")
+            out.append(".bias_hh")
         out.append(".weight_hr")
     elif code == LAYER_BATCH_NORM:
-        out.append(".weight")
-        out.append(".bias")
-        out.append(".running_mean")
-        out.append(".running_var")
+        if _x(xargs, i, 3) == 0:
+            out.append(".weight")
+            out.append(".bias")
+        if _x(xargs, i, 4) == 0:
+            out.append(".running_mean")
+            out.append(".running_var")
     elif code == LAYER_SELECTIVE_SCAN:
         out.append(".A_log")
         out.append(".D")
@@ -755,7 +772,7 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
     # end lm_head
     # nn-attention begin
     if nn_attention_is(code):
-        return nn_attention_param_names(code)
+        return nn_attention_param_names(code, xargs, i)
     # nn-attention end
     # nn-conv begin
     elif is_nn_conv(code):
@@ -865,18 +882,20 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
     elif code == LAYER_RECURRENT:
         # PyTorch's recurrent init: every tensor uniform in [-1/sqrt(hidden), 1/sqrt(hidden)]
         var b = ftz(identical_div(Float32(1), identical_sqrt(Float32(_x(xargs, i, 0)))))
-        for _ in range(4):  # small-loop(4: the layer's parameter tensors)
+        for _ in range(4 - 2 * _x(xargs, i, 5)):  # small-loop(4: the layer's parameter tensors, 2 without biases)
             out.append(b)
     elif code == LAYER_PROJECTED_LSTM:
         var b = ftz(identical_div(Float32(1), identical_sqrt(Float32(_x(xargs, i, 0)))))
-        for _ in range(5):  # driver-loop: over the five parameter tensors
+        for _ in range(5 - 2 * _x(xargs, i, 5)):  # driver-loop: over the five parameter tensors (3 without biases)
             out.append(b)
     elif code == LAYER_BATCH_NORM:
         # PyTorch's: weight 1, bias 0, running_mean 0, running_var 1 (constant fills)
-        out.append(Float32(-2))
-        out.append(Float32(-1))
-        out.append(Float32(-1))
-        out.append(Float32(-2))
+        if _x(xargs, i, 3) == 0:
+            out.append(Float32(-2))
+            out.append(Float32(-1))
+        if _x(xargs, i, 4) == 0:
+            out.append(Float32(-1))
+            out.append(Float32(-2))
     elif code == LAYER_SELECTIVE_SCAN:
         # Mamba's init: A_log[d, n] = log(n + 1) (S4D-real), D = 1
         out.append(BLOCK_INIT_S4D)
@@ -942,6 +961,15 @@ def _p[E: Exec](mut tape: Tape, mut ex: E, P: FP, Gr: FP, off: Int, rows: Int, c
     if train:
         return tape.variable_into(ex, P.unsafe_offset(off), Gr.unsafe_offset(off), rows, cols)
     return tape.variable(ex, P.unsafe_offset(off), rows, cols, False)
+
+
+def zero_bias[E: Exec](mut tape: Tape, mut ex: E, width: Int, train: Bool) raises -> Tensor:
+    """The (1, width) zeros a recurrent layer or a layer norm with bias=False (lane w1369) reads where its bias would
+    be: no parameter. `train`: the node takes a gradient nobody reads, which those layers' rules write on every call
+    (autograd/rules_recurrent.mojo `_linear_bwd`, `_layer_bwd`; autograd/layers.mojo)."""
+    var zeros = tape.reserve(ex, width)
+    _fill(ex, zeros, width, Float32(0))
+    return tape.variable(ex, zeros, 1, width, train)
 
 
 def _sh(dims: List[Int]) raises -> ShapeN:
@@ -1053,6 +1081,35 @@ def block_recurrent[E: Exec](
     return tape.permute(ex, yt, tp)
 
 
+def _batch_norm_bare[E: Exec](
+    mut tape: Tape, mut ex: E, P: FP, Gr: FP, off: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, h: Tensor,
+    B: Int, train: Bool,
+) raises -> Tensor:
+    """batch_norm1d / 2d / 3d with affine=False, track_running_stats=False or both (lane w1369): the same bodies
+    (rankn_batch_norm_core) with the scale and shift, or the running statistics, left out. Without running
+    statistics the rows of the call normalize themselves in training and in prediction, as torch.nn.BatchNorm*d
+    does; one value a channel has no spread and is refused in PyTorch's words."""
+    var channels = _x(xargs, i, 0)
+    var tracked = _x(xargs, i, 4) == 0
+    var gamma: Optional[Tensor] = None
+    var beta: Optional[Tensor] = None
+    var at = off
+    if _x(xargs, i, 3) == 0:
+        gamma = _p(tape, ex, P, Gr, off, 1, channels, train)
+        beta = _p(tape, ex, P, Gr, off + channels, 1, channels, train)
+        at += 2 * channels
+    var running: Optional[FP] = None
+    if tracked:
+        running = P.unsafe_offset(at)
+    var rest = cur.count() // channels
+    if not tracked and B * rest < 2:
+        raise Error("ValueError: Expected more than 1 value per channel when training, got input size ["
+                    + String(B) + ", " + String(channels) + "]")
+    var dims: List[Int] = [B, channels, rest]
+    var x3 = tape.view_nd(ex, h, _sh(dims))
+    return rankn_batch_norm_core(tape, ex, x3, gamma, beta, running, f, bn_momentum(xargs, i), train or not tracked)
+
+
 def block_forward[E: Exec](
     mut tape: Tape, mut ex: E, code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN,
     P: FP, Gr: FP, off: Int, h: Tensor, other: Optional[Tensor], train: Bool, lengths: Optional[FP] = None,
@@ -1105,6 +1162,11 @@ def block_forward[E: Exec](
         var F = cur.d[1]
         var cell = _cell(a1)
         var gh = gates_of(cell) * a0
+        if _x(xargs, i, 5) == 1:  # lane w1369: bias=False
+            return block_recurrent(
+                tape, ex, h, _p(tape, ex, P, Gr, off, gh, F, train), _p(tape, ex, P, Gr, off + gh * F, gh, a0, train),
+                zero_bias(tape, ex, gh, train), zero_bias(tape, ex, gh, train), B, T, F, a0, cell, lengths,
+                _x(xargs, i, 2) == 1, _x(xargs, i, 3) == 1)
         var w_ih = _p(tape, ex, P, Gr, off, gh, F, train)
         var w_hh = _p(tape, ex, P, Gr, off + gh * F, gh, a0, train)
         var b_ih = _p(tape, ex, P, Gr, off + gh * F + gh * a0, 1, gh, train)
@@ -1113,6 +1175,8 @@ def block_forward[E: Exec](
                                _x(xargs, i, 2) == 1, _x(xargs, i, 3) == 1)  # nn-recurrent: reverse, final
     if code == LAYER_BATCH_NORM:
         # (B, C, rest): the channel axis is the sample's first; running statistics after weight and bias
+        if _x(xargs, i, 3) + _x(xargs, i, 4) != 0:
+            return _batch_norm_bare(tape, ex, P, Gr, off, xargs, i, f, cur, h, B, train)
         var gamma = _p(tape, ex, P, Gr, off, 1, a0, train)
         var beta = _p(tape, ex, P, Gr, off + a0, 1, a0, train)
         var bd = rn_dims(cur)
@@ -1206,9 +1270,10 @@ def block_forward[E: Exec](
         var wi = _p(tape, ex, P, Gr, off, gh, F, train)
         var wh = _p(tape, ex, P, Gr, off + gh * F, gh, projection, train)
         var bias = off + gh * (F + projection)
-        var bi = _p(tape, ex, P, Gr, bias, 1, gh, train)
-        var bh = _p(tape, ex, P, Gr, bias + gh, 1, gh, train)
-        var hr = _p(tape, ex, P, Gr, bias + 2 * gh, projection, a0, train)
+        var bare = _x(xargs, i, 5) == 1  # lane w1369: bias=False
+        var bi = zero_bias(tape, ex, gh, False) if bare else _p(tape, ex, P, Gr, bias, 1, gh, train)
+        var bh = zero_bias(tape, ex, gh, False) if bare else _p(tape, ex, P, Gr, bias + gh, 1, gh, train)
+        var hr = _p(tape, ex, P, Gr, bias if bare else bias + 2 * gh, projection, a0, train)
         var axes: List[Int] = [1, 0, 2]
         var xt = tape.permute(ex, h, axes)
         var lens = Optional[Tensor](None)

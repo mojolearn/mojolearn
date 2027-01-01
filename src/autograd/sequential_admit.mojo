@@ -20,7 +20,7 @@ here; a "TypeError: " text stays one; a "NotImplementedError: " text is a ValueE
 as Python shows it), and packs the method's option words in one of these FORMS (word 0):
 
   SEQ_FORM_RECORD 1        words 1 .. 10: one finished record (code, a0, a1, f, args[6])
-  SEQ_FORM_RECURRENT 2     [2, code, hidden, cell, stack, bidirectional, dropout, final, projection]
+  SEQ_FORM_RECURRENT 2     [2, code, hidden, cell, stack, bidirectional, dropout, final, projection, bias=False]
   SEQ_FORM_MULTIPLY 3      [3, source]: the range against the model's layer count is the member's (`seq_multiply`)
   SEQ_FORM_LM_HEAD 4       [4, tie None, tie an int, tie, vocab None, vocab refused, vocab]: every check reads the
                            model (`seq_lm_head`), in the door's order
@@ -30,6 +30,9 @@ as Python shows it), and packs the method's option words in one of these FORMS (
                            batch_first (lstm, gru, rnn, multihead_attention, the transformer layers; time_major 1 is
                            batch_first=False, the default): the model notes it and appends the inner form
                            (autograd/sequential_describe.mojo `seq_add_form`, `seq_note_layout`)
+  SEQ_FORM_PADDED_CONV 9   [9, the pad layer's code, the padding, its axes (1 or 2), circular, the convolution's
+                           SEQ_FORM_RECORD with no padding] (lane w1369): conv1d / conv2d with padding_mode 'reflect',
+                           'replicate' or 'circular', as PyTorch runs it: the input padded, then the convolution
 
 The member appends a record, or builds the form's records against its description (`seq_add_form`). The
 containers taking Sequential models (residual_block, parallel, gated, transformer_encoder, transformer_decoder) are
@@ -164,6 +167,7 @@ comptime SEQ_FORM_ENCODER = 5
 comptime SEQ_FORM_DECODER = 6
 # (7 is SEQ_FORM_SPEC, below) lane w640b: a sequence layer's batch_first prefix (`seq_layout_form`)
 comptime SEQ_FORM_LAYOUT = 8
+comptime SEQ_FORM_PADDED_CONV = 9
 comptime SEQ_RECORD_WORDS = 10
 #: multihead_attention's key/value source words (the door's _NN_SELF, _NN_MEMORY_UNSET)
 comptime SEQ_MHA_SELF = -2
@@ -532,18 +536,14 @@ def _bn(o: List[SchemaValue], dims: Int) raises -> List[Float64]:
     var channels = _pos(o[0], "num_features", 1)
     if not _gt(o[1], 0.0):
         raise Error("ValueError: eps must be positive")
-    if not _truthy(o[3]):
-        raise Error("ValueError: affine=False is not supported: the layer learns a scale and shift (weight and bias)")
-    if not _truthy(o[4]):
-        raise Error("ValueError: track_running_stats=False is not supported: predict normalizes with the running "
-            + "statistics")
     if o[2].kind == SCHEMA_VALUE_NONE:
         raise Error("ValueError: momentum=None (a cumulative average) is not supported; give a momentum in [0, 1]")
     if not (_ge(o[2], 0.0) and _le(o[2], 1.0)):
         raise Error("ValueError: momentum must be in [0, 1]")
     var f = _float(o[1])
     var bits = _f32_bits(_float(o[2]))
-    var args: List[Int] = [channels, bits, dims, 0, 0, 0]
+    # lane w1369: the fourth and fifth words are set where the scale and shift, or the running statistics, are left out
+    var args: List[Int] = [channels, bits, dims, 1 - _bool_word(o[3]), 1 - _bool_word(o[4]), 0]
     return _rec(SEQ_BATCH_NORM, channels, bits, f, args)
 
 
@@ -808,13 +808,23 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         else:
             padding = _pos(o[3], "padding", 0)
         var groups = _pos(o[5], "groups", 1)
-        if schema_text_str(o[7]) != "zeros":
-            raise Error("ValueError: " + name + ": padding_mode must be 'zeros' (the other padding modes are not "
-                + "served by Sequential's convolutions)")
+        var padding_mode = schema_text_str(o[7])
+        if padding_mode != "zeros" and padding_mode != "reflect" and padding_mode != "replicate" and (
+                padding_mode != "circular"):
+            raise Error("ValueError: " + name + ": padding_mode must be 'zeros', 'reflect', 'replicate' or 'circular'")
         if groups >= CONV_DILATION_WORD or dilation > CONV_DILATION_MAX:
             raise Error("ValueError: " + name + ": groups must be below 2097152 and dilation at most 1024")
         var args: List[Int] = [oc, kernel, stride, padding, _bool_word(o[6]),
                                groups | ((dilation - 1) << CONV_DILATION_SHIFT)]
+        if padding_mode != "zeros" and padding > 0:
+            # lane w1369: a pad layer and the convolution without padding, one module (SEQ_FORM_PADDED_CONV)
+            args[3] = 0
+            var padded: List[Float64] = [
+                Float64(SEQ_FORM_PADDED_CONV),
+                Float64(SEQ_REFLECTION_PAD if padding_mode == "reflect" else SEQ_REPLICATION_PAD), Float64(padding),
+                2.0 if name == "conv2d" else 1.0, 1.0 if padding_mode == "circular" else 0.0]
+            _put_all(padded, _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args))
+            return padded^
         return _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
     if name == "max_pool2d" or name == "avg_pool2d":
         var kernel = _pos(o[0], "kernel_size", 1)
@@ -913,12 +923,10 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         var stack = _pos(o[1], "num_layers", 1)
         var at = 2
         if name == "rnn":
-            if o[2].kind != SCHEMA_VALUE_TEXT or o[2].text != "tanh":
-                raise Error("ValueError: nonlinearity must be 'tanh' (Sequential's rnn computes tanh; 'relu' is not "
-                    + "supported)")
+            if o[2].kind != SCHEMA_VALUE_TEXT or (o[2].text != "tanh" and o[2].text != "relu"):
+                raise Error("ValueError: nonlinearity must be 'tanh' or 'relu'")
             at = 3
-        if not _flag(o[at], "bias"):
-            raise Error("ValueError: bias=False is not supported: Sequential's recurrent layers learn their biases")
+        var bare = 0 if _flag(o[at], "bias") else 1
         var drop_at = at + 2
         var both_at = at + 3
         var out_at = at + 5 if lstm else at + 4
@@ -926,7 +934,8 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         if projection >= hidden or (name == "projected_lstm" and projection == 0):
             raise Error("ValueError: projected LSTM needs 0 < proj_size < hidden_size")
         var code = SEQ_PROJECTED_LSTM if projection > 0 else SEQ_RECURRENT
-        var cell = 0 if name == "rnn" else (1 if lstm else 2)
+        # BLOCK_CELL_* (autograd/model_blocks.mojo): 0 rnn, 1 lstm, 2 gru, 3 rnn with nonlinearity 'relu'
+        var cell = (3 if o[2].text == "relu" else 0) if name == "rnn" else (1 if lstm else 2)
         if o[both_at].kind != SCHEMA_VALUE_BOOL:
             raise Error("ValueError: bidirectional must be True or False")
         var both = o[both_at].number != 0.0
@@ -939,9 +948,9 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         if stack > 1 or both or final:
             var stacked: List[Float64] = [Float64(SEQ_FORM_RECURRENT), Float64(code), Float64(hidden), Float64(cell),
                                           Float64(stack), 1.0 if both else 0.0, _float(o[drop_at]),
-                                          1.0 if final else 0.0, Float64(projection)]
+                                          1.0 if final else 0.0, Float64(projection), Float64(bare)]
             return seq_layout_form(o[at + 1], stacked^)
-        return seq_layout_form(o[at + 1], _rec(code, hidden, cell, 0.0, [hidden, cell, 0, 0, projection, 0]))
+        return seq_layout_form(o[at + 1], _rec(code, hidden, cell, 0.0, [hidden, cell, 0, 0, projection, bare]))
     if name == "batch_norm1d":
         return _bn(o, 1)
     if name == "batch_norm2d":
@@ -1784,9 +1793,8 @@ def _attention_layer(name: String, o: List[SchemaValue]) raises -> List[Float64]
         raise Error("ValueError: embed_dim must be divisible by num_heads")
     var p = _dropout_p(o[2])
     var bias = _flag(o[3], "bias")
-    var add_bias_kv = _flag(o[4], "add_bias_kv")
-    if add_bias_kv or _flag(o[5], "add_zero_attn"):
-        raise Error("ValueError: add_bias_kv and add_zero_attn are not supported; leave them False")
+    # lane w1369: the keys added after the source's (autograd/nn_attention.mojo NN_MHA_EXTRA_*)
+    var extra = (1 if _flag(o[4], "add_bias_kv") else 0) + (2 if _flag(o[5], "add_zero_attn") else 0)
     var kdim = 0 if o[6].kind == SCHEMA_VALUE_NONE else _pos(o[6], "kdim", 1)
     var vdim = 0 if o[7].kind == SCHEMA_VALUE_NONE else _pos(o[7], "vdim", 1)
     if kdim != 0 and vdim != 0 and kdim != vdim:
@@ -1806,7 +1814,7 @@ def _attention_layer(name: String, o: List[SchemaValue]) raises -> List[Float64]
     var kpm = _flag(o[12], "key_padding_mask")
     var flags = (1 if bias else 0) + (2 if causal else 0) + (4 if kpm else 0)
     return seq_layout_form(o[8], _rec(SEQ_MHA, heads, flags, p, [heads, flags, source, embed,
-                                                                 0 if kdim == embed else kdim, 0]))
+                                                                 0 if kdim == embed else kdim, extra]))
 
 
 def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
@@ -1827,15 +1835,16 @@ def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[
         raise Error("ValueError: layer_norm_eps must be positive")
     _ = _flag(o[6], "batch_first")  # lane w640b: served both ways (the LAYOUT prefix of the return; was True only)
     var norm_first = _flag(o[7], "norm_first")
-    if not _flag(o[8], "bias"):
-        raise Error("ValueError: bias=False is not supported: layer_norm always has a bias")
-    var self_flags = 1 + (2 if _flag(o[10 if decoder else 9], "tgt_is_causal" if decoder else "is_causal") else 0)
+    # lane w1369: bias=False leaves the bias out of the attentions (their flag's bit 0), the linears and the layer
+    # norms (autograd/sequential_describe.mojo `_transformer_records` reads it off self_flags)
+    var with_bias = 1 if _flag(o[8], "bias") else 0
+    var self_flags = with_bias + (2 if _flag(o[10 if decoder else 9], "tgt_is_causal" if decoder else "is_causal") else 0)
     self_flags += 4 if _flag(o[11 if decoder else 10], "tgt_key_padding_mask" if decoder else "key_padding_mask") else 0
     var memory = 0
     var cross_flags = 0
     if decoder:
         memory = _source(o[9], SEQ_MHA_MEMORY_UNSET, "memory")
-        cross_flags = 1 + (4 if _flag(o[12], "memory_key_padding_mask") else 0)
+        cross_flags = with_bias + (4 if _flag(o[12], "memory_key_padding_mask") else 0)
     var inner: List[Float64] = [Float64(SEQ_FORM_DECODER if decoder else SEQ_FORM_ENCODER), Float64(dm),
                                 Float64(heads), Float64(dff), p, 1.0 if gelu else 0.0, eps,
                                 1.0 if norm_first else 0.0, Float64(self_flags), Float64(memory), Float64(cross_flags)]
@@ -2429,8 +2438,10 @@ def seq_standalone_decl_words(kind: Int, s: List[Float64], cls: String) raises -
         var k = Int(s[4]) if one else _standalone_same(Int(s[3]), Int(s[4]), "kernel_size", cls)
         var st = Int(s[6]) if one else _standalone_same(Int(s[5]), Int(s[6]), "stride", cls)
         var dl = Int(s[12]) if one else _standalone_same(Int(s[11]), Int(s[12]), "dilation", cls)
-        if Int(s[15]) != 0:
-            raise _standalone_refused(cls, "padding_mode must be 'zeros' (Sequential's convolutions pad with zeros)")
+        var modes: List[String] = [String("zeros"), String("reflect"), String("replicate"), String("circular")]
+        var padding_mode = Int(s[15])
+        if padding_mode < 0 or padding_mode > 3:
+            raise _standalone_refused(cls, "padding_mode must be 'zeros', 'reflect', 'replicate' or 'circular'")
         var form = Int(s[19])
         args.append(_v_int(Int(s[2])))
         args.append(_v_int(k))
@@ -2448,7 +2459,7 @@ def seq_standalone_decl_words(kind: Int, s: List[Float64], cls: String) raises -
         args.append(_v_int(dl))
         args.append(_v_int(Int(s[13])))
         args.append(_v_bool(s[14] != 0.0))
-        args.append(_v_text(String("zeros")))
+        args.append(_v_text(modes[padding_mode]))
         size_code = SEQ_DECL_SIZE_IN_CHANNELS
         size = Int(s[1])
     elif kind <= SEQ_STANDALONE_AVGPOOL1D:
