@@ -1,9 +1,10 @@
 diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
 --- a/xtrees/ops_device_elem.mojo
 +++ b/xtrees/ops_device_elem.mojo
-@@ -1292,4 +1292,5 @@
+@@ -1316,5 +1316,6 @@
      var ctx = _ctx()
      var d_w = _up_f64(ctx, w, n)
 +    d_w.enqueue_fill(_w(1.0))  # SABOTAGE w1177-bag-weights-even: a bag whose weights lie in a slot draws every row alike
-     if replace:
-         var d_cdf = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
+     var count = members if there < 0 else len(dsts)
+     var d_rows = ctx.enqueue_create_buffer[DType.int32](max(1, n_draw * (count if there < 0 else 1)))
+     var h_met = ctx.enqueue_create_host_buffer[DType.int32](1)

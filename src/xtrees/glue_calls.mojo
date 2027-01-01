@@ -29,7 +29,7 @@ from xtrees.glue_abi import (
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
-    XT_IMPORT_FLAT, XT_IMPORT_SHAP_BACKGROUND, XT_IMPORT_SHAP_EXPLAIN,
+    XT_ADA_VOTE, XT_IMPORT_FLAT, XT_IMPORT_SHAP_BACKGROUND, XT_IMPORT_SHAP_EXPLAIN,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
     XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES,
     XT_FOREST_POISSON_SUMS,
@@ -565,11 +565,27 @@ def xt_unseen_rows(glue: EntryRef, rows: Int, res: Int, m: Int, n: Int) raises -
     return xt_glue(glue, XT_UNSEEN_ROWS, addrs, ints, floats)
 
 
-def xt_weighted_median(glue: EntryRef, preds: Int, weights: Int, res: Int, n: Int, m: Int) raises -> Int:
-    var addrs: Array[Int, 3] = [preds, weights, res]
-    var ints: Array[Int, 2] = [n, m]
-    var floats: Array[Float64, 2] = [Float64(n), Float64(m)]
+def xt_weighted_median(glue: EntryRef, preds: List[Int], weights: Int, res: Int, n: Int) raises -> Int:
+    """The weighted median of each row over the estimators whose n float32 predictions lie at `preds[j]` (host words, or a
+    hand-off slot's on a GPU library, as `res`), by their float64 `weights`."""
+    var addrs: List[Int] = [weights, res]
+    addrs.extend(preds.copy())
+    var ints: List[Int] = [n]
+    var floats: List[Float64] = [Float64(n)]
     return xt_glue(glue, XT_WEIGHTED_MEDIAN, addrs, ints, floats)
+
+
+def xt_ada_vote(glue: EntryRef, answer: Int, codes: List[Int], weights: List[Float64], total: Float64, n: Int, k: Int,
+                finish: Int) raises -> Int:
+    """XT_ADA_VOTE (xtrees/glue_abi.mojo): an AdaBoostClassifier's answer from its rounds' codes, in one call."""
+    var addrs: List[Int] = [answer]
+    addrs.extend(codes.copy())
+    var ints: List[Int] = [n, k, finish, 0]
+    var floats: List[Float64] = [Float64(n), Float64(k), Float64(finish), total]
+    for i in range(len(weights)):  # small-loop(the rounds)
+        ints.append(0)
+        floats.append(weights[i])
+    return xt_glue(glue, XT_ADA_VOTE, addrs, ints, floats)
 
 
 def xt_weighted_sample(glue: EntryRef, w: Int, dst: Int, n: Int, n_draw: Int, seed: Int, stream: Int) raises -> Int:
@@ -588,6 +604,17 @@ def xt_weighted_units(glue: EntryRef, w: Int, draws: List[Int], n: Int, n_draw: 
     var again = 1 if replace else 0
     var ints: List[Int] = [n, n_draw, seed, stream, again]
     var floats: List[Float64] = [Float64(n), Float64(n_draw), Float64(seed), Float64(stream), Float64(again)]
+    return xt_glue(glue, XT_WEIGHTED_SAMPLE, addrs, ints, floats)
+
+
+def xt_weighted_units_there(glue: EntryRef, w: Int, slot_word: Int, members: Int, n: Int, n_draw: Int, seed: Int, stream: Int,
+                            replace: Bool) raises -> Int:
+    """`xt_weighted_units` of `members` members one after another into the int32 hand-off slot `slot_word` names: none of the
+    rows comes home (lane w1433)."""
+    var again = 1 if replace else 0
+    var addrs: Array[Int, 2] = [w, slot_word]
+    var ints: Array[Int, 6] = [n, n_draw, seed, stream, again, members]
+    var floats: Array[Float64, 6] = [Float64(n), Float64(n_draw), Float64(seed), Float64(stream), Float64(again), Float64(members)]
     return xt_glue(glue, XT_WEIGHTED_SAMPLE, addrs, ints, floats)
 
 

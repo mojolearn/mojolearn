@@ -78,7 +78,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
-from core.fold_x_device import fold_x_emit, fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32
 from core.multi_gpu import transfer_bytes
 from core.driver_device_ctx import DriverKey, driver_kept_ctx
 from core.host_finite_scan import host_all_finite_f32
@@ -794,10 +794,10 @@ def if_drawn_rows_kernel(rows: MutPointer[Int32, MutAnyOrigin], dst: MutPointer[
 def _drawn_rows_up(
     ctx: DeviceContext, mut dst: DeviceBuffer[DType.int64], drawn: Int, n: Int
 ) raises:
-    """`IF_params.drawn`'s `n` row numbers into the build's row buffer (a weighted fit alone, once): copied up from where
-    they lie and widened there."""
+    """`IF_params.drawn`'s `n` row numbers into the build's row buffer (a weighted fit alone, once): copied from where they
+    lie, host words or the int32 slot a negative word names (lane w1433), and widened there."""
     var rows = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_copy(dst_buf=rows, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=drawn))
+    fold_x_fill_i32(ctx, rows, drawn, n)
     ctx.enqueue_function[if_drawn_rows_kernel](
         rows.unsafe_ptr(), dst.unsafe_ptr(), Int32(n), grid_dim=((n + 255) // 256, 1, 1), block_dim=(256, 1, 1),
     )

@@ -276,7 +276,8 @@ def run_case(unit: Int) raises:
         var preds: List[Float32] = [3.0, 4.0]
         var weights: List[Float64] = [1.0]
         var res: List[Float32] = [0.0, 0.0]
-        _ = xt_weighted_median(k, _f32(preds), _f64(weights), _f32(res), 2, 1)
+        var one: List[Int] = [_f32(preds)]
+        _ = xt_weighted_median(k, one, _f64(weights), _f32(res), 2)
         require(res[0] == 3.0 and res[1] == 4.0, "weighted_median")
         _ = preds
         _ = weights

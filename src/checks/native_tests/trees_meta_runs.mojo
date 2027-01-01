@@ -373,7 +373,7 @@ def check_ada() raises:
     var n = 4
     var k = 3
     var acc = List[Float64](length=n * k, fill=0.0)
-    ada_classifier_run(g, codes, alphas, n, k, Int(acc.unsafe_ptr()), ADA_DECISION, 0)
+    ada_classifier_run(g, codes, alphas, n, k, ADA_DECISION, Int(acc.unsafe_ptr()))
     var both = List[List[Int32]]()
     both.append(m0.copy())
     both.append(m1.copy())
@@ -383,9 +383,8 @@ def check_ada() raises:
             for j in range(2):  # small-loop(the members, in order)
                 v += alphas[j] if Int(both[j][i]) == c else -alphas[j] / 2.0
             _near(acc[i * k + c], v / 1.0, 1e-15, "ada decision " + String(i) + "," + String(c))
-    var acc2 = List[Float64](length=n * k, fill=0.0)
     var got = List[Int32](length=n, fill=Int32(-1))
-    ada_classifier_run(g, codes, alphas, n, k, Int(acc2.unsafe_ptr()), ADA_CODES, Int(got.unsafe_ptr()))
+    ada_classifier_run(g, codes, alphas, n, k, ADA_CODES, Int(got.unsafe_ptr()))
     var want: List[Int32] = [0, 1, 2, 2]
     for i in range(n):  # small-loop(oracle)
         require(got[i] == want[i], "ada code row " + String(i) + ": " + String(got[i]))
@@ -403,7 +402,6 @@ def check_ada() raises:
     _ = m0^
     _ = m1^
     _ = acc^
-    _ = acc2^
     _ = got^
     _ = r0^
     _ = r1^

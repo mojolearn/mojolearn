@@ -22,8 +22,10 @@ from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
+from xtrees.host_tasks import tasks_over
 from xtrees.glue_abi import (
+    ADA_CODES, ADA_DECISION, ADA_PROBA, XT_ADA_VOTE,  # lane w1433
     XtCall, XT_OP_COUNT, XT_ACCUMULATE_COLS_MANY, XT_OVR_ASSEMBLE, XT_CALIBRATED_PROBA,
     XT_ACCUMULATE, XT_ACCUMULATE_COLS, XT_ACCUMULATE_ONEHOT, XT_ACCUMULATE_ROWS, XT_APPLY, XT_ARGMAX_ROWS,
     XT_BAG_ROWS, XT_BINARY_PROBA, XT_CLASS_COUNTS, XT_CLASS_PRIORS, XT_COMPLEMENT_PAIRS, XT_COUNT_EQUAL,
@@ -530,7 +532,18 @@ def sample_indices_run(c: XtCall) raises -> Int:
 
 def weighted_sample_run(c: XtCall) raises -> Int:
     """params = [n, n_draw, seed, stream]; or (lane w1177) [n, n_draw, seed, stream, replace] and addresses
-    [w, draw 0, draw 1, ...]: a bag's members, member u on the stream `stream` + 2 u, of weights in a slot."""
+    [w, draw 0, draw 1, ...]: a bag's members, member u on the stream `stream` + 2 u, of weights in a slot; or (lane w1433)
+    [n, n_draw, seed, stream, replace, members] and addresses [w, the word of a slot]: the members' rows left there."""
+    if c.n_params == 6:
+        _addrs(c, 2, "x_trees_weighted_sample")
+        if _i(c, 0) < 1 or _i(c, 1) < 1 or _i(c, 5) < 1 or _a(c, 1) >= 0:
+            raise Error("x_trees_weighted_sample: a forest draws rows of at least one, by weights, into a slot")
+        comptime if XTREES_DEVICE_OPS:
+            elem_dev.weighted_units_device(f64_ptr(_a(c, 0)), _i(c, 0), List[Int](), _i(c, 1), _i(c, 2), _i(c, 3),
+                                           _i(c, 4) != 0, _a(c, 1), _i(c, 5))
+        else:
+            raise Error("x_trees_weighted_sample: a CPU library draws a forest's rows over its cores, not by this operation")
+        return _i(c, 1)
     if c.n_params == 5:
         if c.n_addrs < 1 or _i(c, 0) < 1 or _i(c, 1) < 1:
             raise Error("x_trees_weighted_sample: a bag draws rows of at least one, by weights")
@@ -809,22 +822,106 @@ def r2_step_run(c: XtCall) raises -> Int:
 
 
 def weighted_median_run(c: XtCall) raises -> Int:
-    """params = [n, m]; preds estimator-major float32."""
-    _addrs(c, 3, "x_trees_weighted_median")
-    var preds = _a(c, 0)
-    var weights = _a(c, 1)
-    var res = _a(c, 2)
-    _need(c, 2, "x_trees_weighted_median")
-    var n = _count(_i(c, 0), "x_trees_weighted_median")
-    var m = _i(c, 1)
-    if m <= 0:
+    """params = [n]; addresses [weights (float64, one an estimator), res, the n float32 predictions of estimator 0, of 1, ...]."""
+    if c.n_addrs < 3:
         raise Error("x_trees_weighted_median: need at least one estimator")
+    _need(c, 1, "x_trees_weighted_median")
+    var weights = _a(c, 0)
+    var res = _a(c, 1)
+    var n = _count(_i(c, 0), "x_trees_weighted_median")
+    var m = c.n_addrs - 2
+    if n < 1:
+        return n
+    var preds = List[Int](capacity=m)
+    for j in range(m):  # small-loop(the estimators: one address each)
+        preds.append(_a(c, 2 + j))
+    comptime if XTREES_DEVICE_OPS:
+        boost_dev.weighted_median_device(preds, f64_ptr(weights), n, res)
+    else:
+        var block = List[Float32](unsafe_uninit_length=m * n)  # (every word copied below)
+        var block_at = Int(block.unsafe_ptr())
+        var preds_at = Int(preds.unsafe_ptr())
+
+        def _row(j: Int) {imm block_at, imm preds_at, imm n}:
+            unsafe_memcpy(dest=f32_ptr(block_at + 4 * j * n),
+                          src=f32_ptr(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=preds_at)[unsafe_offset=j]),
+                          count=n)
+
+        tasks_over(_row, m, n)
+        weighted_median(f32_ptr(block_at), f64_ptr(weights), n, m, f32_ptr(res))
+        _ = len(block)  # read through its address above
+        _ = len(preds)
+    return n
+
+
+def ada_vote_run(c: XtCall) raises -> Int:
+    """XT_ADA_VOTE (xtrees/glue_abi.mojo): params = [n, k, finish, total, a_0, a_1, ...]; addresses [answer, codes_0, ...]."""
+    var rounds = c.n_addrs - 1
+    if rounds < 1 or c.n_params != 4 + rounds:
+        raise Error("x_trees_ada_vote: a weight for each round's codes")
+    var n = _count(_i(c, 0), "x_trees_ada_vote")
+    var k = _i(c, 1)
+    var finish = _i(c, 2)
+    if k < 2 or finish < ADA_DECISION or finish > ADA_CODES:
+        raise Error("x_trees_ada_vote: two classes or more, and a decision, probabilities or codes")
+    var codes = List[Int](capacity=rounds)
+    var weights = List[Float64](capacity=rounds)
+    for i in range(rounds):  # small-loop(the rounds: an address and a weight each)
+        codes.append(_a(c, 1 + i))
+        weights.append(_f(c, 4 + i))
     if n > 0:
         comptime if XTREES_DEVICE_OPS:
-            boost_dev.weighted_median_device(f32_ptr(preds), f64_ptr(weights), n, m, f32_ptr(res))
+            elem_dev.ada_vote_device(_a(c, 0), codes, weights, n, k, finish, _f(c, 3))
         else:
-            weighted_median(f32_ptr(preds), f64_ptr(weights), n, m, f32_ptr(res))
+            ada_vote_host(_a(c, 0), codes, weights, n, k, finish, _f(c, 3))
     return n
+
+
+def ada_vote_host(answer: Int, codes: List[Int], weights: List[Float64], n: Int, k: Int, finish: Int, total: Float64) raises:
+    """`ada_vote_device` on the host column: the rows over the host's cores, each row's cells added in the rounds' order (the
+    sums `accumulate_onehot` makes round after round), then the finishes of `xtrees/ops.mojo`."""
+    var whole = k > 2 and finish != ADA_CODES  # (the block is the answer itself)
+    var scratch = List[Float64](length=1 if whole else n * k, fill=0.0)
+    var acc_at = answer if whole else Int(scratch.unsafe_ptr())
+    var codes_at = Int(codes.unsafe_ptr())
+    var weights_at = Int(weights.unsafe_ptr())
+    var rounds = len(codes)
+    var bad = List[Int32](length=n, fill=Int32(0))
+    var bad_at = Int(bad.unsafe_ptr())
+    var others = Float64(k - 1)
+    var spread = whole and finish == ADA_PROBA
+
+    def _row(i: Int) {imm acc_at, imm codes_at, imm weights_at, imm rounds, imm bad_at, imm k, imm total, imm others, imm spread}:
+        var acc = f64_ptr(acc_at + 8 * i * k)
+        for c in range(k):  # small-loop(one row's classes)
+            acc[unsafe_offset=c] = 0.0
+        for r in range(rounds):  # small-loop(one row's rounds)
+            var a = f64_ptr(weights_at)[unsafe_offset=r]
+            var off = -a / others
+            var code = Int(i32_ptr(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[unsafe_offset=r])[unsafe_offset=i])
+            if code < 0 or code >= k:
+                i32_ptr(bad_at)[unsafe_offset=i] = Int32(1)
+            for c in range(k):  # small-loop(one row's classes)
+                acc[unsafe_offset=c] = acc[unsafe_offset=c] + (a if c == code else off)
+        for c in range(k):  # small-loop(one row's classes)
+            acc[unsafe_offset=c] = acc[unsafe_offset=c] / total
+            if spread:
+                acc[unsafe_offset=c] = acc[unsafe_offset=c] / others
+
+    tasks_over(_row, n, 2 * rounds * k)
+    for i in range(n):  # native data loop (one flag a row)
+        if bad[i] != 0:
+            raise Error("x_trees ada_vote: code out of range")
+    if k == 2:
+        margin2(f64_ptr(acc_at), n, 0 if finish == ADA_DECISION else (2 if finish == ADA_PROBA else 1), f64_ptr(answer), i32_ptr(answer))
+    elif finish == ADA_CODES:
+        argmax_rows(f64_ptr(acc_at), n, k, i32_ptr(answer))
+    if finish == ADA_PROBA:
+        softmax_rows(f64_ptr(answer), n, k)
+    _ = len(scratch)  # read and written through their addresses above
+    _ = len(codes)
+    _ = len(weights)
+    _ = len(bad)
 
 
 def apply_run(c: XtCall) raises -> Int:
@@ -2546,6 +2643,8 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return threshold_codes_run(c)
     if op == XT_FOREST_POISSON_SUMS:
         return forest_poisson_sums_run(c)
+    if op == XT_ADA_VOTE:
+        return ada_vote_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 

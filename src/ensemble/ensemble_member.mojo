@@ -218,7 +218,7 @@ stack_method='predict' writes its predicted codes as float32 meta features
 (`_label_block`: the label scikit-learn's encoded fit predicts).
 """
 from std.math import isnan, log
-from std.memory import bitcast, unsafe_memcpy, unsafe_memset_zero
+from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.native_unit_os_threads_run import native_unit_cores
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
@@ -542,7 +542,7 @@ from core.device_route import DeviceRoute  # lane w1143: `_ovo_pair_there`
 from core.io.io_block import member_handoff_copy
 from core.io.io_words import member_handoff_recoded
 from core.member_handed_y import handed_label_columns, handed_labels  # lane w1143: labels in a slot, `_fit_chain`, `_fit_union`
-from core.member_predict_dst import MemberLeft
+from core.member_predict_dst import MemberLeft, member_handoff_narrowed, member_left_keep  # lane w1433: `_ada_there`
 from core.member_score_there import score_columns_there  # lane w1196: a chain's score of a Y in a slot
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.metric_route import MetricKeptInputs
@@ -4768,7 +4768,7 @@ def _unit_masks_ask(slot: _SlotPtr):
         slot[].reads_missing = _states_read_missing(slot)
     slot[].unit_masks = List[Int]()
     var kind = slot[].kind
-    if not (_votes_kind(slot) or _stack_kind_code(kind) or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR
+    if not (_votes_kind(slot) or _ada_kind(kind) or _stack_kind_code(kind) or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR
             or kind == META_TTR or kind == META_NUMBERED or _answer_unit(slot) >= 0):
         return
     var masks = List[Int](length=min(len(slot[].plans), len(slot[].states)), fill=0)
@@ -8942,6 +8942,9 @@ def _predict_ada(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     door's `trees_stage_members`), then `ada_classifier_run` (ADA_CODES:
     predict, ADA_PROBA: predict_proba, ADA_DECISION: decision_function) or
     `ada_regressor_run` (the weighted median, float32), the door's RUNs."""
+    if member_is_handoff(call[].dst):  # (`_dst_refuse` let no other form through)
+        _ada_there(slot, call, operation)
+        return
     var name = _name(slot[].kind)
     var classifier = slot[].kind == META_ADA_CLASSIFIER
     _ada_x_finite(slot, call)
@@ -8987,25 +8990,93 @@ def _predict_ada(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if staged:
             xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
     if classifier:
-        var scratch = List[Float64]()
-        var acc = call[].dst.data
-        var finish = ADA_CODES
-        if operation == MEMBER_OP_PREDICT_PROBA:
-            finish = ADA_PROBA
-        elif operation == MEMBER_OP_DECISION:
-            finish = ADA_DECISION
-        if finish == ADA_CODES or k == 2:
-            # the n x k decision block the finish reads (zero, as the door's)
-            scratch = List[Float64](length=max(n * k, 1), fill=0.0)
-            acc = Int(scratch.unsafe_ptr())
-        else:
-            _zero_dst(call, n * k)
-        ada_classifier_run(glue, dsts, slot[].ada_alphas, n, k, acc, finish, call[].dst.data)
-        _ = len(scratch)
+        ada_classifier_run(glue, dsts, slot[].ada_alphas, n, k, _ada_finish(operation), call[].dst.data)
     else:
         ada_regressor_run(glue, dsts, slot[].ada_alphas, n, call[].dst.data)
     _ = len(codes)  # the RUNs above read the round blocks through `dsts`
     _ = len(values)
+
+
+@always_inline
+def _ada_finish(operation: Int) -> Int:
+    """What `ada_classifier_run` answers for a predict, a predict_proba or a decision_function."""
+    return ADA_PROBA if operation == MEMBER_OP_PREDICT_PROBA else (ADA_DECISION if operation == MEMBER_OP_DECISION else ADA_CODES)
+
+
+def _ada_left(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether AdaBoost's answer is made on the device (lane w1433): every kept round, on this state's own route, leaves its
+    class codes, or a regressor's its float32 numbers, in a slot. One word a round (`_unit_mask`), per capability question or
+    sizing of a fitted state on a GPU route."""
+    var count = len(slot[].states)
+    if not _ada_kind(slot[].kind) or not slot[].fitted or count == 0 or count > len(slot[].plans) or (
+            not member_handoff_route(call[].route)):
+        return False
+    try:
+        for u in range(count):  # driver-loop: over the kept rounds
+            if slot[].states[u] == 0 or not _on_route(slot, call, u):
+                return False
+            var mask = _unit_mask(slot, u, slot[].states[u])
+            if slot[].kind == META_ADA_CLASSIFIER:
+                if not _codes_leave(mask):
+                    return False
+            elif (mask & MEMBER_DEVICE_DST_PREDICT) == 0:
+                return False
+        return True
+    except:
+        return False  # (a round that cannot say offers no slot)
+
+
+def _ada_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """`_predict_ada` into the hand-off dst the caller gave (lane w1433): each round's codes or numbers are left in a slot of
+    its own, and the vote, or the weighted median, is made of them there (`ada_classifier_run`, `ada_regressor_run`). float64
+    rows as they are made, rounded once into a slot of float32 ones; a regressor's float32 median widened for float64 ones.
+    Before, every round's answer came home and went up again, and the answer after them."""
+    _ada_x_finite(slot, call)
+    var rows = _rows(slot, call, _name(slot[].kind))
+    var classifier = slot[].kind == META_ADA_CLASSIFIER
+    var k = slot[].classes
+    var n = rows.n
+    var m = len(slot[].states)
+    var width = k if classifier and operation != MEMBER_OP_PREDICT and not (operation == MEMBER_OP_DECISION and k == 2) else 1
+    if call[].dst.rows != n or call[].dst.cols != width:
+        raise Error("ValueError: an " + _name(slot[].kind) + " member's answer is " + String(width) + " values a row of X")
+    var held = List[MemberLeft](capacity=m)
+    var words = List[Int](capacity=m)
+    var staged = m > 1 and len(slot[].base_plans) > 0 and _stage_whole(slot[].base_plans[0], rows.x, n, rows.d)
+    try:
+        for u in range(m):  # driver-loop: over the kept rounds (one member predict each, in their order)
+            ref plan = slot[].plans[u]
+            if classifier:
+                words.append(member_left_keep(held, _codes_read_there(plan, slot[].states[u], rows.member_rows(u), k,
+                                                                      _unit_mask(slot, u, slot[].states[u]))))
+                continue
+            words.append(member_left_keep(held, member_handoff_new(plan.route, n, 1)))
+            var ask = member_call_staged(plan, slot[].states[u])
+            var at = rows.member_rows(u)
+            vote_rows_point(ask, at)
+            ask.dst = held[u].slot.view()
+            vote_rows_call(plan, MEMBER_OP_PREDICT, ask, at)
+    finally:
+        if staged:
+            xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
+    var wide = call[].dst.dtype == MEMBER_F64
+    if classifier:
+        var finish = _ada_finish(operation)
+        if finish == ADA_CODES or wide:
+            ada_classifier_run(slot[].glue, words, slot[].ada_alphas, n, k, finish, member_x_word(call[].dst))
+        else:
+            var made = MemberLeft(member_handoff_new(call[].route, n, width, MEMBER_F64))
+            ada_classifier_run(slot[].glue, words, slot[].ada_alphas, n, k, finish, member_x_word(made.slot.view()))
+            member_handoff_narrowed(call[].route, made.slot, member_x_word(call[].dst), n * width)
+            _ = made.slot.given()  # read by the launch above
+    elif wide:
+        var made = MemberLeft(member_handoff_new(call[].route, n, 1))
+        ada_regressor_run(slot[].glue, words, slot[].ada_alphas, n, member_x_word(made.slot.view()))
+        member_handoff_widened_into(made.slot, call[].dst)
+        _ = made.slot.given()  # read by the launch above
+    else:
+        ada_regressor_run(slot[].glue, words, slot[].ada_alphas, n, member_x_word(call[].dst))
+    _ = len(held)  # the rounds' slots, read above
 
 
 def _ada_staged_width(slot: _SlotPtr, which: Int) -> Int:
@@ -9072,7 +9143,6 @@ def _staged_ada(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
     elif which == META_QUERY_ADA_STAGED_DECISION:
         finish = ADA_DECISION
     var stage = List[UInt64](length=n * max(k, 1), fill=UInt64(0))  # one stage's answer (8-byte words hold any of the three)
-    var scratch = List[Float64](length=n * max(k, 1), fill=0.0)
     var tasks = host_predict_task_count_work(n, n * width)
     var chunk = host_predict_chunk(n, tasks)
     var dst_at = call[].dst.data
@@ -9085,14 +9155,7 @@ def _staged_ada(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
             sub.append(dsts[u])
             weights.append(slot[].ada_alphas[u])
         if classifier:
-            # zeroed every stage: the finish adds each round's vote into the decision block (`_predict_ada`'s rule:
-            # its own scratch for the codes or two classes, else the answer itself)
-            unsafe_memset_zero(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=stage_at), len(stage))
-            var acc = stage_at
-            if finish == ADA_CODES or k == 2:
-                unsafe_memset_zero(_F64P(unsafe_from_address=Int(scratch.unsafe_ptr())), len(scratch))
-                acc = Int(scratch.unsafe_ptr())
-            ada_classifier_run(glue, sub, weights, n, k, acc, finish, stage_at)
+            ada_classifier_run(glue, sub, weights, n, k, finish, stage_at)
         else:
             ada_regressor_run(glue, sub, weights, n, stage_at)
         var col_bytes = (s - 1) * width * item
@@ -9109,7 +9172,6 @@ def _staged_ada(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
     _ = len(codes)  # the RUNs above read the round blocks through `dsts`
     _ = len(values)
     _ = len(stage)
-    _ = len(scratch)
 
 
 def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
@@ -18391,6 +18453,10 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         if not _votes_left(slot, call):
             return 0
         return MEMBER_DEVICE_DST_PREDICT | (MEMBER_DEVICE_DST_CODES if _classifier_kind(slot[].kind) else 0)
+    if _ada_kind(slot[].kind):  # (lane w1433) voted in slots (`_ada_there`)
+        if not _ada_left(slot, call):
+            return 0
+        return MEMBER_DEVICE_DST_PREDICT | (MEMBER_DEVICE_DST_CODES if slot[].kind == META_ADA_CLASSIFIER else 0)
     if _ttr_leaves(slot, call):  # (lane w1143) its transformer's inverse of its regressor's predictions
         return MEMBER_DEVICE_DST_PREDICT
     if _numbered_leaves(slot, call):  # (lane w1148) its classifier's codes read as numbers
@@ -18424,7 +18490,7 @@ def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
         return  # (lane w1132b) an int32 slot: the member below opens it and writes its codes there
     if operation == MEMBER_OP_FIT and _pipe_kind(kind) and call[].dst.dtype == MEMBER_I32:
         return  # (lane w1196) a fit_predict's labels: its last step's fit is handed the slot (`_fit_step`)
-    if _votes_kind(slot) and _votes_left(slot, call):
+    if (_votes_kind(slot) and _votes_left(slot, call)) or _ada_left(slot, call):  # (lane w1433: an AdaBoost's, `_ada_there`)
         # (lane w1132c) `_votes_there` writes it as it is: float32 or float64 rows, or a classifier's int32 codes
         left.refuse(_name(kind), _classifier_kind(kind) and operation == MEMBER_OP_PREDICT and call[].dst.dtype != MEMBER_I32,
                     (call[].flags & MEMBER_FAMILY_QUERY) != 0)
@@ -21219,7 +21285,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             var op = call[].flags & ~MEMBER_FIT_OPTIONS
             if op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA or op == MEMBER_OP_DECISION:
                 var sized = _SlotPtr(unsafe_from_address=_held(call[].state))
-                if _votes_left(sized, call) or _chain_leaves(sized, call, op) or (
+                if _votes_left(sized, call) or _ada_left(sized, call) or _chain_leaves(sized, call, op) or (
                         op == MEMBER_OP_PREDICT and _numbered_leaves(sized, call)) or _unit_wide(sized, call, op):
                     # (lane w1132c: float64 sums, or a chain's table, in a slot of float64 words; lane w1148: or the numbers of
                     # a classifier in a regressor's place)
