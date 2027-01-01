@@ -12,7 +12,7 @@
       "role": "forecaster",
       "doc": "Batched ARIMA and seasonal ARIMA fitted by maximum likelihood.",
       "signature": ["order", "*", "seasonal_order", "trend", "enforce_stationarity", "enforce_invertibility", "concentrate_scale", "trend_offset", "dates", "freq", "missing", "validate_specification", "simple_differencing", "method", "maxiter", "verbose", "output_type", "numeric_mode", "device", "devices", "series_per_shard"],
-      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
+      "fit_flag": "core/abi/abi_series.mojo MEMBER_SERIES_MAJOR",
       "words": 11,
       "fixed": {"0": 0.0},
       "params": [
