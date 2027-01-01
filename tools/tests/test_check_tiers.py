@@ -612,7 +612,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "assimilation",
                                         "streaming",
                                         # lane w1434: linprog's and milp's float64 methods
-                                        "linprog"}
+                                        "linprog",
+                                        # lane S9: the method of lines
+                                        "mol"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}

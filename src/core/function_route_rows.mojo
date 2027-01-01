@@ -289,6 +289,8 @@ from recsys.function_rows_recsys import fn_recsys_route_serves, fn_recsys_route,
 from streaming.function_rows_streaming import fn_streaming_route_serves, fn_streaming_route, FN_STREAMING_ROUTE_TABLES
 # lane S3: the ensemble Kalman methods (assimilation/ensemble_fn_entry.mojo; the unit assimilation serves them and holds nothing else)
 from assimilation.function_rows_ensemble import fn_ensemble_route_serves, fn_ensemble_route, FN_ENSEMBLE_ROUTE_TABLES
+# lane S9: the method of lines (mol/mol_entry.mojo; the unit mol serves it and holds nothing else)
+from mol.function_rows_mol import fn_mol_route_serves, fn_mol_route, FN_MOL_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -536,6 +538,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_moo_route(table)
     if fn_ensemble_route_serves(table):  # lane S3
         return fn_ensemble_route(table)
+    if fn_mol_route_serves(table):  # lane S9
+        return fn_mol_route(table)
     if fn_vi_route_serves(table):  # lane w1298
         return fn_vi_route(table)
     if fn_manifoldopt_route_serves(table):  # lane w1300
@@ -588,4 +592,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_MANIFOLDOPT_ROUTE_TABLES + ", " + FN_OT_ROUTE_TABLES
         + ", " + FN_TENSOR_ROUTE_TABLES + ", " + FN_TSML_ROUTE_TABLES
         + ", " + FN_CAUSALX_ROUTE_TABLES + ", " + FN_RECSYS_ROUTE_TABLES
-        + ", " + FN_STREAMING_ROUTE_TABLES + ", " + FN_BANDITS_ROUTE_TABLES)
+        + ", " + FN_STREAMING_ROUTE_TABLES + ", " + FN_BANDITS_ROUTE_TABLES
+        + ", " + FN_MOL_ROUTE_TABLES)
