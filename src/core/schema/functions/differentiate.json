@@ -222,7 +222,7 @@
       "arrays": [
         {"name": "values", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 48}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The tensors' numbers, one tensor behind another, each by rows."},
         {"name": "slopes", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 49}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The answer's derivative in each of them."},
-        {"name": "shapes", "role": "shapes", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The tensors' rows and columns, (T, 2), at most 1024 tensors."}
+        {"name": "shapes", "role": "shapes", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The tensors' rows and columns, (T, 2), at most 1024 tensors. Read on the host."}
       ],
       "params": [
         {"name": "budget", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.differentiate.precision_plan: budget must be a real number, got bool", "TypeError: mojolearn.differentiate.precision_plan: budget must be a real number, got str", "TypeError: mojolearn.differentiate.precision_plan: budget must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The most the answer may move, to first order; at least 0."},
@@ -244,8 +244,8 @@
       "entry": {"operation": 10},
       "arrays": [
         {"name": "values", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 48}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The tensors' numbers, one tensor behind another, each by rows."},
-        {"name": "shapes", "role": "shapes", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The tensors' rows and columns, (T, 2), at most 1024 tensors."},
-        {"name": "formats", "role": "formats", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "Each tensor's format by precision_plan's code, (T,)."}
+        {"name": "shapes", "role": "shapes", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The tensors' rows and columns, (T, 2), at most 1024 tensors. Read on the host."},
+        {"name": "formats", "role": "formats", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "Each tensor's format by precision_plan's code, (T,). Read on the host."}
       ],
       "params": ["numeric_mode", "device"],
       "outputs": [{"name": "held", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The numbers as the formats hold them, in values' shape."}],
