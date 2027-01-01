@@ -1907,15 +1907,15 @@ def _asked_linear(mut p: RuledProblem, block: List[Float32], mut asked: AskedObj
             _ = g_view^
             _ = len(kept.rows)  # the solve's rows, read by the launches until the wait
             return
-    var x = List[Float32](capacity=count * n)
-    var g = List[Float32](capacity=count * n)
-    for t in range(count):  # driver-loop: over the starts (PACK of their answers)
-        x.extend(s.x(t))
-        g.extend(s.jac(t))
+    var row = rules_row(n)
+    var x = f5_singles(x_addr)
+    var g = f5_singles(g_addr)
+    for t in range(count):  # driver-loop: over the starts (PACK of their answers, from the rows into the fields)
+        for j in range(n):  # PACK: one start's vectors
+            x[unsafe_offset=t * n + j] = s.words[t * row + j]
+            g[unsafe_offset=t * n + j] = s.words[t * row + n + j]
         for k in range(MI_LEN):  # small-loop(one info row)
             info[t * MI_LEN + k] = s.info(t, k)
-    unsafe_memcpy(dest=f5_singles(x_addr), src=x.unsafe_ptr(), count=count * n)
-    unsafe_memcpy(dest=f5_singles(g_addr), src=g.unsafe_ptr(), count=count * n)
 
 
 def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where: String, result: Int, lent: Int) raises:
