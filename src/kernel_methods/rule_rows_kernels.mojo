@@ -44,6 +44,9 @@ SVC.predict_proba,NuSVC.predict_proba|kernel|support_vectors_|kernel,degree,coef
 SVC.predict_log_proba,NuSVC.predict_log_proba|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|log_platt
 OneClassSVM.decision_function,OneClassSVM.score_samples|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|one_class
 KernelRidge.predict|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|ridge
+KernelRidge.dual_coef_|fit||kernel,gamma,degree,coef0|
+SVC.dual_coef_,SVC.intercept_,SVC.support_vectors_,SVR.dual_coef_,SVR.intercept_,SVR.support_vectors_|fit||kernel,degree,coef0,#support_vectors_,#dual_coef_|
+SVC._gamma,SVR._gamma|fit|||
 KernelPCA.transform|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|components
 Nystroem.transform|kernel|components_|kernel,gamma,degree,coef0,kernel_params,#components_|map
 GaussianProcessRegressor.predict|kernel|X_train_|kernel,#X_train_|process
@@ -127,8 +130,8 @@ struct KernelRules(MemberFamily):
 
     @staticmethod
     def through() -> String:
-        return String("KernelRidge.predict with a linear, rbf, poly or sigmoid kernel, fitted by fit(X, y), and ") + (
-            "SVC.decision_function (two classes) and SVR.predict with those kernels, gamma a number or 'auto', fitted by fit(X, y): "
+        return String("KernelRidge.predict and dual_coef_ with a linear, rbf, poly or sigmoid kernel, fitted by fit(X, y), and ") + (
+            "SVC.decision_function (two classes), SVR.predict and dual_coef_, intercept_ and support_vectors_ of both with those kernels, gamma a number or 'auto', fitted by fit(X, y): "
             "fit any other on detached tensors. Of settings given as tensors it serves a kernel's theta (clone_with_theta) and "
             "KernelRidge's alpha: detach any other")
 

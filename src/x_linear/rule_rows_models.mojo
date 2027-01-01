@@ -18,7 +18,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
-from glm.rules_closed_fits import closed_fit_rule
+from glm.rules_closed_fits import closed_fit_attribute, closed_fit_rule
 from glm.rules_implicit_fit import implicit_fit_params, implicit_fit_rule, implicit_fit_serves
 from x_linear.rules_isotonic import isotonic_map_reads, isotonic_map_state
 
@@ -47,6 +47,7 @@ SGDClassifier.predict_proba|linear|coef_|loss|logistic
 SGDClassifier.predict_log_proba|linear|coef_|loss|log_logistic
 LogisticRegression.coef_,LogisticRegression.intercept_,PoissonRegressor.coef_,PoissonRegressor.intercept_,GammaRegressor.coef_,GammaRegressor.intercept_,TweedieRegressor.coef_,TweedieRegressor.intercept_|fit|||
 Ridge.coef_,Ridge.intercept_,LinearRegression.coef_,LinearRegression.intercept_,Lasso.coef_,Lasso.intercept_,ElasticNet.coef_,ElasticNet.intercept_|fit|||
+StandardScaler.mean_,StandardScaler.var_,StandardScaler.scale_|fit||with_std,#over 0.0 var_|
 LinearRegression.score,Ridge.score,RidgeCV.score,Lasso.score,LassoCV.score,ElasticNet.score,ElasticNetCV.score|score|predict||r2
 MultiTaskLasso.score,MultiTaskLassoCV.score,MultiTaskElasticNet.score,MultiTaskElasticNetCV.score|score|predict||r2
 Lars.score,LarsCV.score,LassoLars.score,LassoLarsCV.score,LassoLarsIC.score,OrthogonalMatchingPursuit.score,OrthogonalMatchingPursuitCV.score|score|predict||r2
@@ -79,7 +80,8 @@ struct ModelRules(MemberFamily):
 
     @staticmethod
     def through() -> String:
-        return String("StandardScaler.transform, Ridge.predict and LinearRegression.predict, fitted by fit(X) or fit(X, y), and, by ") + (
+        return String("StandardScaler's transform, mean_, var_ and scale_, and predict, coef_ and intercept_ of Ridge and ") + (
+            "LinearRegression with any count of targets, fitted by fit(X) or fit(X, y), and, by "
             "the implicit function theorem at the fitted coefficients, the predictions, coef_ and intercept_ of LogisticRegression "
             "(any count of classes, an L1 share with two alone, not solver='liblinear'), PoissonRegressor, GammaRegressor, "
             "TweedieRegressor, Ridge, LinearRegression, Lasso and ElasticNet with one target, fitted by fit(X, y) or "
@@ -94,6 +96,8 @@ struct ModelRules(MemberFamily):
     @staticmethod
     def through_fit(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
         var given = call.whole("@fit", 0)
+        if x < 0 and closed_fit_attribute(call, given):  # (several targets: lane w1432)
+            return closed_fit_rule(call, r, x, state, given)
         if implicit_fit_serves(call.name, given):
             return implicit_fit_rule(call, r, x, state, given)
         return closed_fit_rule(call, r, x, state, given)

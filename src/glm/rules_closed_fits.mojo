@@ -14,6 +14,10 @@ With F, Y the training data (m rows), f its mean, Fc = F - f, and G the gradient
   LinearRegression, Ridge      W^T = A^-1 Fc^T Yc, A = Fc^T Fc + alpha I;  answer (X - f) W^T + y
     .predict                   dW^T = (X - f)^T G, L = A^-1 dW^T;  dYc = Fc L,  dFc = (Yc - Fc W^T) L^T - Fc L W;
                                then the means: dF = dFc - mean dFc - sum G W / m, dY = dYc - mean dYc + sum G / m
+  their coef_, intercept_      of several targets (one: glm/rules_implicit_fit.mojo): the same with dW^T = G^T and no sum of G; the
+                               prediction at a row of zeros
+  StandardScaler.mean_, var_,  dF = G / m, 2 Fc G / m, Fc G / (m s)
+    .scale_
 
 REFUSED, by name, before a gradient is written: a partial_fit, a positive or a warm fit, a penalty a target (weights and fits by
 iterations: glm/rules_implicit_fit.mojo). GUARDS, on the numbers: a constant column or a missing value of a scaler's data, an A that
@@ -29,11 +33,14 @@ from autograd.member_rule_kit import member_keep, member_over, member_refuse
 from autograd.rule_door import RULE_FIT_X, RULE_FIT_XY
 
 
+comptime _SCALER_WORDS = "the fitted data has a missing value, or a constant column, which is not divided by its deviation"
+
+
 def closed_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, given: Int) raises -> Bool:
     """The rule of the call's method through its state's fit; False: none (module note). Inputs: the state, X, then the
     fit's X and, for a regression, its y. `given`: what the state was fitted on (autograd/rule_door.mojo RULE_FIT_*)."""
     if x < 0:
-        return False
+        return _attribute(call, r, state, given)
     var first = len(call.in_shapes) - (2 if given == RULE_FIT_XY else 1)
     if first != 2 or call.in_ids[first] or call.in_shapes[first].ndim != 2:
         return False
@@ -45,6 +52,71 @@ def closed_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, given:
     if given == RULE_FIT_XY and (call.name == "Ridge.predict" or call.name == "LinearRegression.predict"):
         return not call.in_ids[first + 1] and _regression(call, r, x, state, first, n, d, m)
     return False
+
+
+def closed_fit_attribute(call: RuleCall, given: Int) -> Bool:
+    """Whether the node is the coefficients or the intercept of a least-squares fit of several targets: this module's, and not the
+    implicit fits', whose system has one target."""
+    if given != RULE_FIT_XY or not (call.name.startswith("Ridge.") or call.name.startswith("LinearRegression.")):
+        return False
+    if not (call.name.endswith(".coef_") or call.name.endswith(".intercept_")):
+        return False
+    ref goal = call.in_shapes[len(call.in_shapes) - 1]
+    return goal.ndim == 2 and goal.d[1] > 1
+
+
+def _attribute(call: RuleCall, mut r: RuleBuild, state: Int, given: Int) raises -> Bool:
+    """The rule of a fitted attribute, whose inputs are the state and what it was fitted on (lane w1432). It is what the second
+    derivative of a method through the fit goes through, the method's rule having kept the attribute."""
+    var first = 1
+    if state < 0 or len(call.in_shapes) != (3 if given == RULE_FIT_XY else 2) or call.in_ids[first] or call.in_shapes[first].ndim != 2:
+        return False
+    var m = call.in_shapes[first].d[0]
+    var d = call.in_shapes[first].d[1]
+    if given == RULE_FIT_X and call.name.startswith("StandardScaler."):
+        return _scaler_attribute(call, r, first, d, m)
+    if not closed_fit_attribute(call, given) or call.in_ids[first + 1]:
+        return False
+    return _regression(call, r, -1, state, first, 1, d, m)
+
+
+def _scaler_attribute(call: RuleCall, mut r: RuleBuild, first: Int, d: Int, m: Int) raises -> Bool:
+    """mean_, var_ and scale_ with the gradient g of one of them: dF = g / m, 2 Fc g / m or Fc g / (m s)."""
+    if call.out_shape.count() != d:
+        return False
+    var of_mean = call.name.endswith(".mean_")
+    var of_scale = call.name.endswith(".scale_")
+    if of_scale and not call.truth("with_std", True):
+        return False
+    var data = -1
+    var answer = -1
+    if not of_mean:
+        data = r.keep_input(first)
+        if of_scale:
+            answer = r.keep_answer()
+    var g = r.gradient()
+    ref p = r.backward
+    var line = p.reshape(g, [1, d])
+    var back = -1
+    if of_mean:
+        var each = p.scale(line, Float32(1) / Float32(m))
+        var ones = p.full([m, 1], Float32(1))
+        back = p.mul(ones, each)
+    else:
+        if of_scale:
+            var s = p.reshape(answer, [1, d])
+            line = p.div(line, s)
+        var share = p.scale(line, Float32(1 if of_scale else 2) / Float32(m))
+        var middle = _mean(p, data, m)
+        var off = p.sub(data, middle)
+        back = p.mul(off, share)
+    r.give(first, back)
+    if of_scale and not member_over(call):
+        member_refuse(r, String(_SCALER_WORDS))
+        return True
+    var gone = r.guard.compare(RULE_NE, first, first)
+    r.refuse_if(gone, String(_SCALER_WORDS))
+    return True
 
 
 def _mean(mut p: RuleProgram, a: Int, m: Int) raises -> Int:
@@ -88,7 +160,7 @@ def _scaler(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int, d:
     r.give(x, over)
     if back >= 0:
         r.give(first, back)
-    var words = String("the fitted data has a missing value, or a constant column, which is not divided by its deviation")
+    var words = String(_SCALER_WORDS)
     if divided and not member_over(call):
         # (the class divides a column whose variance is 0 by 1: its scale is no deviation)
         member_refuse(r, words)
@@ -101,10 +173,13 @@ def _scaler(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int, d:
 
 
 def _regression(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int, n: Int, d: Int, m: Int) raises -> Bool:
+    """The predictions at X, or (x < 0) the intercept, which is the prediction at the row of zeros (n = 1), or the coefficients, whose
+    gradient is dW itself and which move with no mean."""
     if call.truth("positive", False):
         return False
+    var of_coef = call.name.endswith(".coef_")
     var alpha = 0.0
-    if call.name == "Ridge.predict":
+    if call.name.startswith("Ridge."):
         alpha = 1.0
         var at = call.at("alpha")
         if at >= 0:
@@ -116,16 +191,26 @@ def _regression(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int
     var centred = call.truth("fit_intercept", True)
     var t = call.in_shapes[first + 1].d[1] if call.in_shapes[first + 1].ndim == 2 else 1
     var k = call.out_shape.d[1] if call.out_shape.ndim == 2 else 1
-    if k != t:
+    if x < 0 and call.out_shape.count() != (t * d if of_coef else t) or x < 0 and not of_coef and not centred:
         return False
-    var weights = member_keep(r, call, state, String("coef_"), [t, d])
+    if x >= 0 and k != t:
+        return False
+    var weights = r.keep_answer() if of_coef else member_keep(r, call, state, String("coef_"), [t, d])
     var data = r.keep_input(first)
     var goal = r.keep_input(first + 1)
-    var asked = r.keep_input(x)
+    var asked = -1
+    if x >= 0:
+        asked = r.keep_input(x)
     var g = r.gradient()
+    var own = -1
     ref p = r.backward
-    var dz = p.reshape(g, [n, t])
-    var own = p.matmul(dz, weights)
+    var dz = -1
+    if of_coef:
+        weights = p.reshape(weights, [t, d])
+    else:
+        dz = p.reshape(g, [n, t])
+    if x >= 0:
+        own = p.matmul(dz, weights)
     var targets = p.reshape(goal, [m, t])
     var points = data
     var query = asked
@@ -134,15 +219,23 @@ def _regression(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int
         var level = _mean(p, targets, m)
         points = p.sub(data, middle)
         targets = p.sub(targets, level)
-        query = p.sub(asked, middle)
+        if x >= 0:
+            query = p.sub(asked, middle)
+        elif not of_coef:
+            query = p.scale(middle, Float32(-1))
     var points_turned = p.transpose(points)
     var a = p.matmul(points_turned, points)
     if alpha > 0.0:
         var one = p.pattern(d, RULE_EQ)
         var ridge = p.scale(one, Float32(alpha))
         a = p.add(a, ridge)
-    var query_turned = p.transpose(query)
-    var right = p.matmul(query_turned, dz)
+    var right = -1  # dW^T, (d, t)
+    if of_coef:
+        var by_target = p.reshape(g, [t, d])
+        right = p.transpose(by_target)
+    else:
+        var query_turned = p.transpose(query)
+        right = p.matmul(query_turned, dz)
     var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
     var l = p.call(String("linalg.solve"), [a, right], members, [d, t])
     var d_targets = p.matmul(points, l)
@@ -153,7 +246,7 @@ def _regression(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int
     var one_part = p.matmul(left, l_turned)
     var other_part = p.matmul(d_targets, weights)
     var d_points = p.sub(one_part, other_part)
-    if centred:
+    if centred and not of_coef:  # (the coefficients': each column of dFc and dYc sums to 0 as it is)
         var total = p.sum(dz, [0])
         var share = p.scale(total, Float32(1) / Float32(m))
         var t_mean = _mean(p, d_targets, m)
@@ -163,7 +256,8 @@ def _regression(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int
         var x_mean = _mean(p, d_points, m)
         var x_shift = p.add(moved, x_mean)
         d_points = p.sub(d_points, x_shift)
-    r.give(x, own)
+    if x >= 0:
+        r.give(x, own)
     r.give(first, d_points)
     var target_dims = r.forward.shapes[first + 1].dims()
     var shaped = r.backward.reshape(d_targets, target_dims)

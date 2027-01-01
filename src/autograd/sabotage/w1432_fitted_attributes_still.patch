@@ -1,0 +1,36 @@
+--- a/glm/rules_closed_fits.mojo
++++ b/glm/rules_closed_fits.mojo
+@@ -98,3 +98,3 @@
+     ref p = r.backward
+-    var line = p.reshape(g, [1, d])
++    var line = p.scale(p.reshape(g, [1, d]), Float32(0))  # SABOTAGE w1432-fitted-attributes-still
+     var back = -1
+@@ -233,3 +233,3 @@
+     if of_coef:
+-        var by_target = p.reshape(g, [t, d])
++        var by_target = p.scale(p.reshape(g, [t, d]), Float32(0))  # SABOTAGE w1432-fitted-attributes-still
+         right = p.transpose(by_target)
+--- a/decomposition/rules_components.mojo
++++ b/decomposition/rules_components.mojo
+@@ -127,3 +127,3 @@
+     var points = p.sub(data, middle)
+-    var dv = g  # the gradient of V, (c, d)
++    var dv = p.scale(g, Float32(0))  # SABOTAGE w1432-fitted-attributes-still
+     if x >= 0:
+--- a/kernel_methods/rules_kernel_fits.mojo
++++ b/kernel_methods/rules_kernel_fits.mojo
+@@ -153,3 +153,3 @@
+     var k_fx = -1
+-    var dual_bar = dz                                        # the gradient of the dual coefficients, (m, targets)
++    var dual_bar = p.scale(dz, Float32(0))  # SABOTAGE w1432-fitted-attributes-still
+     if x >= 0:
+@@ -327,3 +327,3 @@
+         var chosen = _picked(b, taken, m)
+-        var by_row = b.reshape(of_answer, [s, d])
++        var by_row = b.scale(b.reshape(of_answer, [s, d]), Float32(0))  # SABOTAGE w1432-fitted-attributes-still
+         rows_bar = b.matmul(chosen, by_row)
+@@ -372,3 +372,3 @@
+     elif of_beta:
+-        beta_bar = p.reshape(g, [s, 1])
++        beta_bar = p.scale(p.reshape(g, [s, 1]), Float32(0))  # SABOTAGE w1432-fitted-attributes-still
+         level_bar = p.full([1, 1], Float32(0))
