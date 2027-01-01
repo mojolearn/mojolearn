@@ -10,14 +10,15 @@ plans are the method's, one rule on every column.
 
 THE HOST queues pivots in batches of _QUEUE and reads one word between them; a batch past the optimum changes nothing.
 
-CARE: four launches a pivot, no wait inside a batch. No state."""
+CARE: four launches a pivot, three where the arcs are at most OT_FOLD runs, no wait inside a batch. No state."""
 from ot.run import OtRun, ot_sized
 from ot.scaling_cells import runs_of
 from ot.words import (
     NQ_A, NQ_B, NQ_BIG, NQ_COST, NQ_DUAL, NQ_FLOW, NQ_LEVEL, NQ_M, NQ_MARK, NQ_N, NQ_PARENT, NQ_RATE, NQ_RATE2, NQ_STATE, NQ_TOL,
     NQ_UP, NQ_WHERE, NQ_WHERE2, NQ_WORDS, OK_BLOCK, OK_NS_BEST, OK_NS_DUAL, OK_NS_PIVOT, OK_NS_PLAN, OK_NS_PRICE,
-    OK_NS_START, OT_FOLD, OT_RUN, OW_DIV, OW_MUL, OW_ONE,
+    OK_NS_START, OT_BLOCK_PRICED, OT_FOLD, OT_RUN, OW_DIV, OW_MUL, OW_ONE,
 )
+from ot.simplex_cells import runs_priced
 
 comptime _QUEUE = 32
 #: a reduced cost below this share of the greatest cost enters: a path's sum of costs is good to a few units in the sixteenth digit
@@ -63,7 +64,7 @@ def transport_plan(mut r: OtRun, a: Int, b: Int, cost: Int, m: Int, n: Int, most
     var plan = r.m.take_words(m * n)
     var dual = r.m.take_words(m + n)
     var room = r.mark()
-    var runs = m * runs_of(n, OT_RUN)
+    var runs = runs_priced(m * runs_of(n, OT_RUN))
     var groups = runs_of(runs, OT_FOLD)
     var q = List[Int](length=NQ_WORDS, fill=0)
     q[NQ_M] = m
@@ -82,7 +83,7 @@ def transport_plan(mut r: OtRun, a: Int, b: Int, cost: Int, m: Int, n: Int, most
     q[NQ_RATE2] = r.m.take_words(groups)
     q[NQ_WHERE2] = r.m.take_ints(2 * groups)
     q[NQ_MARK] = r.m.take_ints(m + n)
-    q[NQ_STATE] = r.filled_ints(2, 0)
+    q[NQ_STATE] = r.filled_ints(4 if OT_BLOCK_PRICED else 2, 0)
     var size = r.greatest(cost, m * n)
     var slack = r.number(_SLACK)
     q[NQ_TOL] = r.joined[OW_MUL](size, slack, 1)
@@ -91,13 +92,15 @@ def transport_plan(mut r: OtRun, a: Int, b: Int, cost: Int, m: Int, n: Int, most
     var made = 0
     var state = 0
     var pivots = 0
-    while made <= most and state == 0:  # driver-loop: over the batches of pivots
+    # (with OT_BLOCK_PRICED a turn whose window is empty makes no pivot: the steps themselves say where the method ends)
+    while state == 0 and (OT_BLOCK_PRICED or made <= most):  # driver-loop: over the batches of pivots
         for _ in range(_QUEUE):  # driver-loop: over a batch's pivots
             made += 1
             r.step[OK_NS_DUAL](m + n, 16 * (m + n), s)
-            r.step[OK_NS_PRICE](runs, 4 * m * n, s)
-            r.step[OK_NS_BEST](groups, 2 * runs, s)
-            r.step[OK_NS_PIVOT](1, 64, s, made, most)
+            r.step[OK_NS_PRICE](runs, 4 * min(m * n, runs * OT_RUN), s)
+            if groups > 1:
+                r.step[OK_NS_BEST](groups, 2 * runs, s)
+            r.step[OK_NS_PIVOT](1, 64 + (2 * runs if groups == 1 else 0), s, made, most)
         var ends = r.read_ints(q[NQ_STATE], 2)  # (and the pivots made, in the one wait)
         state = ends[0]
         pivots = ends[1]
