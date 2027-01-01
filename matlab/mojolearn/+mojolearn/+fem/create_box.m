@@ -2,7 +2,7 @@ function varargout = create_box(varargin)
 %CREATE_BOX  A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.
 %   [points, cells, facets, facet_tags, cell_type] = mojolearn.fem.create_box(points, n, cell_type, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     points: an array (F64). The low corner and the high one, (2, 3).
+%     points: an array (F64). The low corner and the high one, (2, 3). Read on the host.
 %     n: an array (I64). The boxes along x, y and z, (3,).
 %     cell_type: 'tetrahedron' or 'hexahedron' (str, default "tetrahedron").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

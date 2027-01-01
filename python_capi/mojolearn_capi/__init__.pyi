@@ -10,6 +10,7 @@ from ._runtime import _Estimator, _Record, _SavedEstimator
 from ._typing import ArrayLike, Estimator, Float, Int, JsonValue, NDArray, SparseAnswer, TensorLike, Varies
 from . import adapters as adapters
 from . import astro as astro
+from . import bandits as bandits
 from . import base as base
 from . import bayes as bayes
 from . import bayesopt as bayesopt
@@ -80,6 +81,7 @@ from . import mixedmodels as mixedmodels
 from . import mixture as mixture
 from . import model_selection as model_selection
 from . import models as models
+from . import moo as moo
 from . import multiclass as multiclass
 from . import multioutput as multioutput
 from . import naive_bayes as naive_bayes
@@ -119,6 +121,7 @@ from . import stats as stats
 from . import survival as survival
 from . import survx as survx
 from . import svm as svm
+from . import tensor as tensor
 from . import tokenizer as tokenizer
 from . import training as training
 from . import transformer as transformer
@@ -161,14 +164,21 @@ from ._runtime import load_model as load_model
 from ._runtime import model_format as model_format
 from ._runtime import resident as resident
 from .adapters.h5ad import SingleCellData as SingleCellData
+from .bayes import EllipticalSliceSampler as EllipticalSliceSampler
+from .bayes import Gibbs as Gibbs
 from .bayes import HMC as HMC
 from .bayes import HierarchicalNormalModel as HierarchicalNormalModel
 from .bayes import LinearRegressionModel as LinearRegressionModel
 from .bayes import LogisticRegressionModel as LogisticRegressionModel
+from .bayes import MALA as MALA
 from .bayes import MCMC as MCMC
 from .bayes import MultivariateNormalModel as MultivariateNormalModel
 from .bayes import NUTS as NUTS
+from .bayes import ParallelTempering as ParallelTempering
 from .bayes import RandomWalkMetropolis as RandomWalkMetropolis
+from .bayes import SGHMC as SGHMC
+from .bayes import SGLD as SGLD
+from .bayes import SliceSampler as SliceSampler
 from .bayes import UserModel as UserModel
 from .calibration import CalibratedClassifierCV as CalibratedClassifierCV
 from .causal import DRLearner as DRLearner
@@ -805,6 +815,7 @@ __all__ = [
     'ElasticNet',
     'ElasticNetCV',
     'EllipticEnvelope',
+    'EllipticalSliceSampler',
     'Embedding',
     'EmpiricalCovariance',
     'Exchangeable',
@@ -854,6 +865,7 @@ __all__ = [
     'GenerationStream',
     'Generator',
     'GenericUnivariateSelect',
+    'Gibbs',
     'GradScaler',
     'GradcheckError',
     'GradientBoosting',
@@ -985,6 +997,7 @@ __all__ = [
     'LogisticRegressionPropensityModel',
     'LogitInferenceResults',
     'Louvain',
+    'MALA',
     'MCMC',
     'MDS',
     'MLPClassifier',
@@ -1082,6 +1095,7 @@ __all__ = [
     'PSIResult',
     'PageRank',
     'PairwiseKernel',
+    'ParallelTempering',
     'ParamGroup',
     'ParameterGrid',
     'ParameterSampler',
@@ -1164,6 +1178,8 @@ __all__ = [
     'SGDClassifier',
     'SGDOneClassSVM',
     'SGDRegressor',
+    'SGHMC',
+    'SGLD',
     'SLearner',
     'SPoC',
     'STL',
@@ -1194,6 +1210,7 @@ __all__ = [
     'SimpleKriging',
     'SingleCellData',
     'SkewedChi2Sampler',
+    'SliceSampler',
     'SmoothL1Loss',
     'Sobol',
     'SoftMarginLoss',
@@ -1282,6 +1299,7 @@ __all__ = [
     '__version__',
     'adapters',
     'astro',
+    'bandits',
     'base',
     'bayes',
     'bayesopt',
@@ -1396,6 +1414,7 @@ __all__ = [
     'model_format',
     'model_selection',
     'models',
+    'moo',
     'multiclass',
     'multioutput',
     'multivariate_logrank_test',
@@ -1468,6 +1487,7 @@ __all__ = [
     'survx',
     'svm',
     'tanimoto_similarity',
+    'tensor',
     'tokenizer',
     'training',
     'transformer',
@@ -2666,13 +2686,13 @@ class DynamicOptimizedTheta(_SavedEstimator):
 
     season_length: Int
     decomposition_type: Literal["multiplicative", "additive"]
-    model: Literal["STM", "OTM", "DSTM", "DOTM"] | None
+    model: Literal["DOTM"] | None
     initial_smoothed: Float | None
     alpha: Float | None
     theta: Float | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, season_length: Int = ..., decomposition_type: Literal["multiplicative", "additive"] = ..., model: Literal["STM", "OTM", "DSTM", "DOTM"] | None = ..., initial_smoothed: Float | None = ..., alpha: Float | None = ..., theta: Float | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, season_length: Int = ..., decomposition_type: Literal["multiplicative", "additive"] = ..., model: Literal["DOTM"] | None = ..., initial_smoothed: Float | None = ..., alpha: Float | None = ..., theta: Float | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, y: ArrayLike, X: object = ...) -> Self:
         """Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own."""
     def predict(self, h: Int, X: object = ..., level: Sequence[Any] | Float | Int | None = ...) -> dict[str, NDArray]:
@@ -2699,13 +2719,13 @@ class DynamicTheta(_SavedEstimator):
 
     season_length: Int
     decomposition_type: Literal["multiplicative", "additive"]
-    model: Literal["STM", "OTM", "DSTM", "DOTM"] | None
+    model: Literal["DSTM"] | None
     initial_smoothed: Float | None
     alpha: Float | None
     theta: Float | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, season_length: Int = ..., decomposition_type: Literal["multiplicative", "additive"] = ..., model: Literal["STM", "OTM", "DSTM", "DOTM"] | None = ..., initial_smoothed: Float | None = ..., alpha: Float | None = ..., theta: Float | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, season_length: Int = ..., decomposition_type: Literal["multiplicative", "additive"] = ..., model: Literal["DSTM"] | None = ..., initial_smoothed: Float | None = ..., alpha: Float | None = ..., theta: Float | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, y: ArrayLike, X: object = ...) -> Self:
         """Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own."""
     def predict(self, h: Int, X: object = ..., level: Sequence[Any] | Float | Int | None = ...) -> dict[str, NDArray]:
@@ -3574,7 +3594,7 @@ class ImportedProgram(_Estimator):
         """Run the program repeatedly, its outputs feeding its next inputs, while the program `condition` gives a nonzero scalar (checked every `check_every` iterations) and at most `max_iterations` times; with `iteration=True` the iteration number is passed as an input."""
     def decode(self, *arrays: ArrayLike, n: Int, state: TensorLike | Sequence[TensorLike] | None = ..., unroll: Int | None = ..., iteration: bool = ...) -> tuple[list[NDArray], NDArray, int]:
         """Generate `n` tokens with the program as a decoding step: each step's output token is fed back with the carried `state`, `unroll` steps at a time."""
-    def fit(self, *arrays: ArrayLike, optimizer: Int, parameters: Int | Sequence[Any] | None = ..., loss: str = ..., epochs: Int = ..., batch_size: Int = ..., shuffle: bool = ..., seed: Int | Estimator = ..., huber_delta: Float = ..., tol: Float | None = ..., n_iter_no_change: Int = ..., source: Estimator | None = ..., steps: Int | None = ..., schedule: tuple[Any, ...] | None = ..., validation_program: Estimator | None = ..., check_val_every_n_epoch: Int = ..., checkpoint_every: Int | None = ..., checkpoint_path: str | None = ..., grad_scaler: Estimator | None = ..., recompute_every: Int | None = ..., targets: ArrayLike | None = ..., validation: Sequence[ArrayLike] | None = ..., validation_targets: ArrayLike | None = ...) -> tuple[NDArray, int]:
+    def fit(self, *arrays: ArrayLike, optimizer: Int, parameters: Int | Sequence[Any] | None = ..., loss: str = ..., epochs: Int = ..., batch_size: Int = ..., shuffle: bool = ..., seed: Int | Estimator = ..., huber_delta: Float = ..., tol: Float | None = ..., n_iter_no_change: Int = ..., source: Estimator | None = ..., steps: Int | None = ..., schedule: tuple[Any, ...] | None = ..., validation_program: Estimator | None = ..., check_val_every_n_epoch: Int = ..., checkpoint_every: Int | None = ..., checkpoint_path: str | None = ..., grad_scaler: Estimator | None = ..., recompute_every: Int | None = ..., targets: ArrayLike | None = ..., validation: Sequence[ArrayLike] | None = ..., validation_targets: ArrayLike | None = ...) -> tuple[NDArray, int, NDArray] | Varies:
         """Train the program's `parameters` with `optimizer` to minimize `loss` between its outputs and the targets: `epochs` passes in minibatches of `batch_size` (shuffled from `seed`), or batches streamed from a BatchSource `source`, with an optional learning-rate `schedule`, a validation split or program, early stopping by `tol` and `n_iter_no_change`, checkpoints every `checkpoint_every` steps and a GradScaler."""
     def fit_if(self, condition: Estimator, otherwise: Estimator, *arrays: ArrayLike, optimizer: Int, parameters: Int | Sequence[Any] | None = ..., loss: str = ..., epochs: Int = ..., batch_size: Int = ..., shuffle: bool = ..., seed: Int | Estimator = ..., huber_delta: Float = ..., tol: Float | None = ..., n_iter_no_change: Int = ..., targets: ArrayLike | None = ...) -> tuple[NDArray, int]:
         """Train as `fit` does through the branch program `run_if` chooses per batch (this program or `otherwise`, by `condition`)."""
@@ -4019,13 +4039,13 @@ class OptimizedTheta(_SavedEstimator):
 
     season_length: Int
     decomposition_type: Literal["multiplicative", "additive"]
-    model: Literal["STM", "OTM", "DSTM", "DOTM"] | None
+    model: Literal["OTM"] | None
     initial_smoothed: Float | None
     alpha: Float | None
     theta: Float | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, season_length: Int = ..., decomposition_type: Literal["multiplicative", "additive"] = ..., model: Literal["STM", "OTM", "DSTM", "DOTM"] | None = ..., initial_smoothed: Float | None = ..., alpha: Float | None = ..., theta: Float | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, season_length: Int = ..., decomposition_type: Literal["multiplicative", "additive"] = ..., model: Literal["OTM"] | None = ..., initial_smoothed: Float | None = ..., alpha: Float | None = ..., theta: Float | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, y: ArrayLike, X: object = ...) -> Self:
         """Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own."""
     def predict(self, h: Int, X: object = ..., level: Sequence[Any] | Float | Int | None = ...) -> dict[str, NDArray]:
@@ -4800,13 +4820,13 @@ class Theta(_SavedEstimator):
 
     season_length: Int
     decomposition_type: Literal["multiplicative", "additive"]
-    model: Literal["STM", "OTM", "DSTM", "DOTM"] | None
+    model: Literal["STM"] | None
     initial_smoothed: Float | None
     alpha: Float | None
     theta: Float | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, season_length: Int = ..., decomposition_type: Literal["multiplicative", "additive"] = ..., model: Literal["STM", "OTM", "DSTM", "DOTM"] | None = ..., initial_smoothed: Float | None = ..., alpha: Float | None = ..., theta: Float | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, season_length: Int = ..., decomposition_type: Literal["multiplicative", "additive"] = ..., model: Literal["STM"] | None = ..., initial_smoothed: Float | None = ..., alpha: Float | None = ..., theta: Float | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, y: ArrayLike, X: object = ...) -> Self:
         """Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own."""
     def predict(self, h: Int, X: object = ..., level: Sequence[Any] | Float | Int | None = ...) -> dict[str, NDArray]:
@@ -5097,7 +5117,7 @@ def nanquantile(a: ArrayLike, q: ArrayLike, axis: Int | tuple[Any, ...] | Sequen
 def neighbors_graph(X: ArrayLike, n_neighbors: Int = ..., *, method: Literal["exact", "ivf"] = ..., n_lists: Int | None = ..., n_probes: Int | None = ..., random_state: Int | Estimator | None = ..., set_op_mix_ratio: Float | Int = ..., local_connectivity: Float | Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[SparseAnswer, SparseAnswer]:
     """The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors graphs)."""
 
-def nhood_enrichment(clusters: ArrayLike, connectivities: ArrayLike, *, libraries: ArrayLike | None = ..., n_perms: Int = ..., numba_parallel: bool = ..., seed: Int | Estimator | None = ..., n_jobs: Int | None = ..., backend: str = ..., show_progress_bar: bool = ..., normalization: Literal["none", "total", "conditional"] = ..., min_cell_count: Int = ..., handle_nan: Literal["keep", "zero"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def nhood_enrichment(clusters: ArrayLike, connectivities: ArrayLike, *, libraries: ArrayLike | None = ..., n_perms: Int = ..., numba_parallel: bool = ..., seed: Int | Estimator | None = ..., n_jobs: Int | None = ..., backend: str = ..., show_progress_bar: bool = ..., normalization: Literal["none", "total", "conditional"] = ..., min_cell_count: Int = ..., handle_nan: Literal["keep", "zero"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts."""
 
 def numeric_mode() -> JsonValue:
@@ -5172,23 +5192,23 @@ def spatial_autocorr(X: ArrayLike, connectivities: ArrayLike, *, genes: ArrayLik
 def spatial_neighbors(coords: ArrayLike, *, coord_type: Literal["generic", "grid"] | None = ..., n_neighs: Int = ..., radius: Float | Int | Sequence[Any] | tuple[Any, ...] | None = ..., delaunay: bool = ..., n_rings: Int = ..., percentile: Float | Int | None = ..., transform: Literal["spectral", "cosine"] | None = ..., set_diag: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[SparseAnswer, SparseAnswer]:
     """Spatial neighbor graph of points in the plane, in space or in any number of dimensions (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances."""
 
-def standard_bins(pos: ArrayLike | None = ..., dim: Int = ..., latlon: bool = ..., mesh_type: str = ..., field_shape: tuple[Any, ...] | None = ..., max_dist: Float | Int | None = ..., bin_no: Int | Float | bool | str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def standard_bins(pos: ArrayLike | None = ..., dim: Int = ..., latlon: bool = ..., mesh_type: Literal["unstructured", "structured"] = ..., field_shape: tuple[Any, ...] | Sequence[Any] | None = ..., max_dist: Float | Int | None = ..., bin_no: Int | Float | bool | str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Standard bin edges for vario_estimate, as GSTools' standard_bins."""
 
 def tanimoto_similarity(X: ArrayLike, Y: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity)."""
 
 @overload
-def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool | None = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: str = ..., return_counts: Literal[False] = ..., mean: Float | ArrayLike | None = ..., normalizer: str | None = ..., trend: Float | ArrayLike | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., return_counts: Literal[False] = ..., mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)."""
 @overload
-def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool | None = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: str = ..., *, return_counts: Literal[True], mean: Float | ArrayLike | None = ..., normalizer: str | None = ..., trend: Float | ArrayLike | None = ..., fit_normalizer: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., *, return_counts: Literal[True], mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)."""
 @overload
-def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None, sampling_size: Int | None, sampling_seed: Int | None, estimator: Literal["matheron", "cressie"], latlon: bool | None, direction: ArrayLike | None, angles: ArrayLike | None, angles_tol: Float | Int | bool | str, bandwidth: Float | Int | None, no_data: Float | Int | bool | str, mask: ArrayLike | None, mesh_type: str, return_counts: Literal[True], mean: Float | ArrayLike | None = ..., normalizer: str | None = ..., trend: Float | ArrayLike | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None, sampling_size: Int | None, sampling_seed: Int | None, estimator: Literal["matheron", "cressie"], latlon: bool, direction: ArrayLike | None, angles: ArrayLike | None, angles_tol: Float | Int | bool | str, bandwidth: Float | Int | None, no_data: Float | Int | bool | str, mask: ArrayLike | None, mesh_type: Literal["unstructured", "structured"], return_counts: Literal[True], mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)."""
 @overload
-def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool | None = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: str = ..., return_counts: bool = ..., mean: Float | ArrayLike | None = ..., normalizer: str | None = ..., trend: Float | ArrayLike | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | tuple[NDArray, NDArray, NDArray]:
+def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., return_counts: bool = ..., mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | tuple[NDArray, NDArray, NDArray]:
     """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)."""
 
 def vendor() -> JsonValue:

@@ -2,7 +2,7 @@ function varargout = create_rectangle(varargin)
 %CREATE_RECTANGLE  A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].
 %   [points, cells, facets, facet_tags, cell_type] = mojolearn.fem.create_rectangle(points, n, cell_type, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     points: an array (F64). The low corner and the high one, (2, 2).
+%     points: an array (F64). The low corner and the high one, (2, 2). Read on the host.
 %     n: an array (I64). The boxes along x and along y, (2,).
 %     cell_type: 'triangle' or 'quadrilateral' (str, default "triangle").
 %     diagonal: The diagonal triangles are cut along: 'right' from a box's low corner to its high one, 'left' the other (str, default "right").

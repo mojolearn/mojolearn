@@ -68,6 +68,20 @@ candidates, value = optimize_acqf(acqf, bounds, q=1, num_restarts=10, raw_sample
 | `KnowledgeGradient` | how much one observation raises the largest mean over a list of points |
 | `qExpectedImprovement`, `qLogExpectedImprovement`, `qUpperConfidenceBound` | the same for `q` points evaluated together |
 | `qNoisyExpectedImprovement` | over the best true outcome of the points observed, for noisy ones |
+| `ExpectedHypervolumeImprovement`, `qExpectedHypervolumeImprovement` | several outcomes: how much the points add to a front's hypervolume |
+| `qNoisyExpectedHypervolumeImprovement` | over the front of the true outcomes of the points observed |
+| `qNParEGO` | the improvement of a random scalarization of several outcomes; the cheapest for many |
+
+With several outcomes, each one larger the better, a front takes the place of `best_f`:
+
+```python
+from mojolearn import moo
+from mojolearn.bayesopt import qNoisyExpectedHypervolumeImprovement
+
+front = train_X[np.asarray(moo.is_non_dominated(train_Y)) == 1]
+acqf = qNoisyExpectedHypervolumeImprovement(model, ref_point=[0.0, 0.0], X_baseline=front)
+candidates, value = optimize_acqf(acqf, bounds, q=4, num_restarts=10, raw_samples=512, sequential=True)
+```
 
 The q-batch functions are means over fixed samples (`num_samples`, `seed`), so they are smooth and repeat. `optimize_acqf`
 with `sequential=True` finds many points one after another. `optimize_acqf_discrete` chooses from a list of points.

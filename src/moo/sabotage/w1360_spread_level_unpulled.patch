@@ -1,0 +1,8 @@
+diff --git a/moo/indicator_cells.mojo b/moo/indicator_cells.mojo
+--- a/moo/indicator_cells.mojo
++++ b/moo/indicator_cells.mojo
+@@ -197,3 +197,3 @@
+                 continue
+-            var weight = dsub(_sign(_astray(gap, sums[unsafe_offset=MU_GAPS], a.i1)), level)
++            var weight = _sign(_astray(gap, sums[unsafe_offset=MU_GAPS], a.i1))  # SABOTAGE (w1360-spread-level-unpulled)
+             total = dfma(weight, ddiv(dsub(x, rows[unsafe_offset=2 * Int(other) + k]), gap), total)

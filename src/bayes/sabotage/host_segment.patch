@@ -1,13 +1,13 @@
 diff --git a/bayes/run.mojo b/bayes/run.mojo
 --- a/bayes/run.mojo
 +++ b/bayes/run.mojo
-@@ -232,7 +232,8 @@
- def _chain_segment[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, event: Int, w: F32P, up: F32P,
-                                 efp: F32P, eip: I64P):
-     """One chain's task of a segment: its iterations, then the segment's event."""
--    segment_body[DENSE](pl, m, c, it0, it1, w, up, efp, eip)
+@@ -270,7 +270,8 @@
+ def _chain_segment[DENSE: Bool, GROUP: Int](pl: Plan, plan: I64P, m: ModelView, c: Int, it0: Int, it1: Int, event: Int, w: F32P,
+                                             up: F32P, efp: F32P, eip: I64P):
+     """One chain's task of a segment: its iterations, then the segment's event (the other groups tune nothing at one)."""
+-    segment_body[DENSE, GROUP](pl, own_read[GROUP](plan), m, c, it0, it1, w, up, efp, eip)
 +    # SABOTAGE (coverage-bayes-cpu): the host column reads the next chain's stream
-+    segment_body[DENSE](pl, m, c + 1, it0, it1, w, up, efp, eip)
-     if event == EVENT_WINDOW_END:
-         window_end_body[DENSE](pl, m, c, it1 - 1, w)
-     elif event == EVENT_WARMUP_END:
++    segment_body[DENSE, GROUP](pl, own_read[GROUP](plan), m, c + 1, it0, it1, w, up, efp, eip)
+     comptime if GROUP == GROUP_TRAJECTORY:
+         if event == EVENT_WINDOW_END:
+             window_end_body[DENSE](pl, m, c, it1 - 1, w)

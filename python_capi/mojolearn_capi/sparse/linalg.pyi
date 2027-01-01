@@ -112,15 +112,15 @@ class LinearOperator(_FittedObject):
     def T(self) -> LinearOperator:
         """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product."""
     def add(self, other: ArrayLike) -> LinearOperator:
-        """The sum of two operators of one shape, A + B."""
+        """The sum of two operators of one shape, A + B, put together on the host."""
     def subtract(self, other: ArrayLike) -> LinearOperator:
-        """The difference of two operators of one shape, A - B: A plus -1 times B."""
+        """The difference of two operators of one shape, A - B: A plus -1 times B, put together on the host."""
     def multiply(self, other: ArrayLike) -> LinearOperator:
-        """The product of two operators, A @ B, which applies B first."""
+        """The product of two operators, A @ B, which applies B first, put together on the host."""
     def scaled(self, alpha: Float) -> LinearOperator:
-        """An operator times a number, alpha * A."""
+        """An operator times a number, alpha * A, put together on the host."""
     def negated(self) -> LinearOperator:
-        """The negative of an operator, -A: -1 times A."""
+        """The negative of an operator, -A: -1 times A, put together on the host."""
     def power(self, p: Int) -> LinearOperator:
         """A square operator applied p times, A ** p; p = 0 is the identity."""
     def block_diagonal(self, other: ArrayLike) -> LinearOperator:
@@ -136,7 +136,7 @@ class LinearOperator(_FittedObject):
     def __matmul__(self, other: Any) -> Varies: ...
     @staticmethod
     def identity(n: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
-        """The identity operator of order n, what LinearOperator.identity(n) makes."""
+        """The identity operator of order n, what LinearOperator.identity(n) makes: a few words made on the host."""
     @staticmethod
     def diagonal(d: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes."""

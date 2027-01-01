@@ -1,9 +1,9 @@
-diff --git a/pce/quadrature.mojo b/pce/quadrature.mojo
---- a/pce/quadrature.mojo
-+++ b/pce/quadrature.mojo
-@@ -319,4 +319,4 @@
-         if many > PCE_POLYNOMIALS:
-             raise pce_refused("an expansion of more than " + String(PCE_POLYNOMIALS) + " polynomials is not served")
+diff --git a/pce/degrees.mojo b/pce/degrees.mojo
+--- a/pce/degrees.mojo
++++ b/pce/degrees.mojo
+@@ -39,4 +39,4 @@
+         if many > most_terms:
+             return List[Int]()
 -        kept[total].extend(index.copy())
 +        kept[0].extend(index.copy())  # SABOTAGE w1297-degree-order
          # the next one: the last variable that can grow does, those after it return to 0

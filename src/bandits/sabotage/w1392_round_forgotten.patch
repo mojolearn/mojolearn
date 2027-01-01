@@ -1,0 +1,8 @@
+diff --git a/bandits/record.mojo b/bandits/record.mojo
+--- a/bandits/record.mojo
++++ b/bandits/record.mojo
+@@ -50,3 +50,3 @@
+         var told = self.whole(BH_ROUNDS)
+-        words[F_ROUND] = UInt64(told + pending)
++        words[F_ROUND] = UInt64(pending)  # SABOTAGE (w1392-round-forgotten)
+         words[F_WAIT] = UInt64(pending)

@@ -21,11 +21,11 @@ ordinary_kriging3_d(x, y, z, val, variogram_model = "spherical",
 \item{variogram_function}{Custom Python variogram functions are not available; must be None (default NULL).}
 \item{nlags}{Bins of the experimental variogram (at least 1, checked with the data) (default 6).}
 \item{weight}{Fit with PyKrige's logistic weights (default FALSE).}
-\item{anisotropy_scaling_y}{Three-dimensional anisotropy is not available; must be 1.0 (default 1.0).}
-\item{anisotropy_scaling_z}{Three-dimensional anisotropy is not available; must be 1.0 (default 1.0).}
-\item{anisotropy_angle_x}{Three-dimensional anisotropy is not available; must be 0.0 (default 0.0).}
-\item{anisotropy_angle_y}{Three-dimensional anisotropy is not available; must be 0.0 (default 0.0).}
-\item{anisotropy_angle_z}{Three-dimensional anisotropy is not available; must be 0.0 (default 0.0).}
+\item{anisotropy_scaling_y}{What the second coordinate is multiplied by after the rotations, about the middle of the data; positive (default 1.0).}
+\item{anisotropy_scaling_z}{What the third coordinate is multiplied by after the rotations, about the middle of the data; positive (default 1.0).}
+\item{anisotropy_angle_x}{Degrees, counterclockwise, the axes are turned about the x axis, before the other two rotations (default 0.0).}
+\item{anisotropy_angle_y}{Degrees, counterclockwise, the axes are turned about the y axis, after the rotation about x (default 0.0).}
+\item{anisotropy_angle_z}{Degrees, counterclockwise, the axes are turned about the z axis, after the rotations about x and y (default 0.0).}
 \item{verbose}{Accepted for PyKrige compatibility; nothing is printed and it does not change the result (default FALSE).}
 \item{enable_plotting}{Must be False (default FALSE).}
 \item{exact_values}{Whether the estimate honours the data at the data points (default TRUE).}

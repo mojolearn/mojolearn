@@ -1,5 +1,5 @@
 function varargout = compute_optics_graph(varargin)
-%COMPUTE_OPTICS_GRAPH  The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+%COMPUTE_OPTICS_GRAPH  The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
 %   [ordering_, core_distances_, reachability_, predecessor_] = mojolearn.cluster.compute_optics_graph(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (n_samples, n_features), or with metric='precomputed' the (n_samples, n_samples) distances.

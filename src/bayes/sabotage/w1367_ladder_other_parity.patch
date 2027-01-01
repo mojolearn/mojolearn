@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -1116,7 +1116,7 @@
+         if r == 0:
+             first = a
+     var swaps = 0
+-    var low = it & 1
++    var low = (it + 1) & 1  # SABOTAGE w1367-ladder-other-parity: the other pairs exchange
+     while low + 1 < replicas:  # the exchanges of this parity
+         var gap = sub(betas[unsafe_offset=low], betas[unsafe_offset=low + 1])
+         var ratio = mul(gap, sub(lps[unsafe_offset=low + 1], lps[unsafe_offset=low]))

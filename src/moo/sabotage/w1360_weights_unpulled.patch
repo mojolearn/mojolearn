@@ -1,0 +1,8 @@
+diff --git a/moo/scalar_body.mojo b/moo/scalar_body.mojo
+--- a/moo/scalar_body.mojo
++++ b/moo/scalar_body.mojo
+@@ -81,3 +81,3 @@
+         for k in range(m):  # the objectives
+-            to[unsafe_offset=k] = dmul(seed, wt[unsafe_offset=k])
++            to[unsafe_offset=k] = seed  # SABOTAGE (w1360-weights-unpulled)
+             in_w[unsafe_offset=k] = dmul(seed, f[unsafe_offset=k])

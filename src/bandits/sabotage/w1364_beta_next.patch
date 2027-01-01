@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -100,3 +100,3 @@
+         var of_second = rs_gamma_consts(second)
+-        var place = UInt64((fw(w, F_ROUND) + row) * k + arm)
++        var place = UInt64((fw(w, F_ROUND) + row) * k + arm + 1)  # SABOTAGE (w1364-beta-next)
+         found = dfrom_f32(rs_beta_at(rs_stream(w[unsafe_offset=F_SEED], UInt64(0)), place, first, second, of_first[0], of_first[1], of_second[0],

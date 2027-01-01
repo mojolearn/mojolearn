@@ -160,8 +160,9 @@ classdef Sequential < mojolearn.Model
             %   dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
             %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
             %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
-            %   padding_mode: 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect',
-            %     'replicate' and 'circular' are refused (int|float|bool|str|None|tuple|list, default "zeros").
+            %   padding_mode: What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge),
+            %     'replicate' (the edge) or 'circular' (the other end) (int|float|bool|str|None|tuple|list, default
+            %     "zeros").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv2d', varargin{:});
         end
 
@@ -192,8 +193,9 @@ classdef Sequential < mojolearn.Model
             %   dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
             %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
             %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
-            %   padding_mode: 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect',
-            %     'replicate' and 'circular' are refused (int|float|bool|str|None|tuple|list, default "zeros").
+            %   padding_mode: What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge),
+            %     'replicate' (the edge) or 'circular' (the other end) (int|float|bool|str|None|tuple|list, default
+            %     "zeros").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv1d', varargin{:});
         end
 
@@ -290,8 +292,10 @@ classdef Sequential < mojolearn.Model
             %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
             %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
             %     0.1).
-            %   affine: Must be True: a learned scale and shift (int|float|bool|str|None|tuple|list, default true).
-            %   track_running_stats: Must be True: predict normalizes with the running statistics
+            %   affine: Learn a scale and shift per channel; False leaves both out (float32 models)
+            %     (int|float|bool|str|None|tuple|list, default true).
+            %   track_running_stats: Keep running statistics for predict; False (float32 models) normalizes by the rows
+            %     of the batch at prediction too, which then needs more than one value per channel
             %     (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('batch_norm3d', varargin{:});
         end
@@ -524,8 +528,8 @@ classdef Sequential < mojolearn.Model
             %LSTM  The Python method lstm (keywords: hidden_size, num_layers, bias, batch_first, dropout, bidirectional, proj_size, output). Append an LSTM over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.LSTM (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.
             %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
             %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
-            %   bias: Learned biases; must be True (bias=False is refused) (int|float|bool|str|None|tuple|list, default
-            %     true).
+            %   bias: Learn the gates' biases; False leaves them out (float32 models)
+            %     (int|float|bool|str|None|tuple|list, default true).
             %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
             %     (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one
             %     row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the
@@ -544,8 +548,8 @@ classdef Sequential < mojolearn.Model
             %GRU  The Python method gru (keywords: hidden_size, num_layers, bias, batch_first, dropout, bidirectional, output). Append a GRU over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.GRU (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.
             %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
             %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
-            %   bias: Learned biases; must be True (bias=False is refused) (int|float|bool|str|None|tuple|list, default
-            %     true).
+            %   bias: Learn the gates' biases; False leaves them out (float32 models)
+            %     (int|float|bool|str|None|tuple|list, default true).
             %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
             %     (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one
             %     row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the
@@ -560,12 +564,13 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = rnn(obj, varargin)
-            %RNN  The Python method rnn (keywords: hidden_size, num_layers, nonlinearity, bias, batch_first, dropout, bidirectional, output). Append an Elman recurrent layer (tanh) over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.RNN (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.
+            %RNN  The Python method rnn (keywords: hidden_size, num_layers, nonlinearity, bias, batch_first, dropout, bidirectional, output). Append an Elman recurrent layer (tanh or ReLU, `nonlinearity`) over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.RNN (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.
             %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
             %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
-            %   nonlinearity: Must be 'tanh' ('relu' is refused) (int|float|bool|str|None|tuple|list, default "tanh").
-            %   bias: Learned biases; must be True (bias=False is refused) (int|float|bool|str|None|tuple|list, default
-            %     true).
+            %   nonlinearity: The units' activation, 'tanh' or 'relu' (float32 models)
+            %     (int|float|bool|str|None|tuple|list, default "tanh").
+            %   bias: Learn the gates' biases; False leaves them out (float32 models)
+            %     (int|float|bool|str|None|tuple|list, default true).
             %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
             %     (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one
             %     row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the
@@ -585,8 +590,10 @@ classdef Sequential < mojolearn.Model
             %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
             %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
             %     0.1).
-            %   affine: Must be True: a learned scale and shift (int|float|bool|str|None|tuple|list, default true).
-            %   track_running_stats: Must be True: predict normalizes with the running statistics
+            %   affine: Learn a scale and shift per channel; False leaves both out (float32 models)
+            %     (int|float|bool|str|None|tuple|list, default true).
+            %   track_running_stats: Keep running statistics for predict; False (float32 models) normalizes by the rows
+            %     of the batch at prediction too, which then needs more than one value per channel
             %     (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('batch_norm1d', varargin{:});
         end
@@ -597,8 +604,10 @@ classdef Sequential < mojolearn.Model
             %   eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
             %   momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default
             %     0.1).
-            %   affine: Must be True: a learned scale and shift (int|float|bool|str|None|tuple|list, default true).
-            %   track_running_stats: Must be True: predict normalizes with the running statistics
+            %   affine: Learn a scale and shift per channel; False leaves both out (float32 models)
+            %     (int|float|bool|str|None|tuple|list, default true).
+            %   track_running_stats: Keep running statistics for predict; False (float32 models) normalizes by the rows
+            %     of the batch at prediction too, which then needs more than one value per channel
             %     (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('batch_norm2d', varargin{:});
         end
@@ -801,8 +810,10 @@ classdef Sequential < mojolearn.Model
             %   num_heads: The heads; divides embed_dim (int|float|bool|str|None|tuple|list, required).
             %   dropout: Dropout on the attention weights (int|float|bool|str|None|tuple|list, default 0.0).
             %   bias: Biases on the projections (int|float|bool|str|None|tuple|list, default true).
-            %   add_bias_kv: Must be False (int|float|bool|str|None|tuple|list, default false).
-            %   add_zero_attn: Must be False (int|float|bool|str|None|tuple|list, default false).
+            %   add_bias_kv: Learn one more key and value (bias_k, bias_v), which every query reads after the source's
+            %     (float32 models) (int|float|bool|str|None|tuple|list, default false).
+            %   add_zero_attn: Add a key and value of zeros after the source's, so a query may attend to nothing
+            %     (float32 models) (int|float|bool|str|None|tuple|list, default false).
             %   kdim: The keys' width (with source) (int|float|bool|str|None|tuple|list, default null).
             %   vdim: The values' width, equal to kdim (int|float|bool|str|None|tuple|list, default null).
             %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
@@ -839,7 +850,8 @@ classdef Sequential < mojolearn.Model
             %     row per sample either way. Every sequence layer of one model takes the same value
             %     (int|float|bool|str|None|tuple|list, default false).
             %   norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
-            %   bias: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   bias: Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all
+            %     out (float32 models) (int|float|bool|str|None|tuple|list, default true).
             %   is_causal: Mask the future positions (int|float|bool|str|None|tuple|list, default false).
             %   key_padding_mask: Mask the padded keys (int|float|bool|str|None|tuple|list, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('transformer_encoder_layer', varargin{:});
@@ -858,7 +870,8 @@ classdef Sequential < mojolearn.Model
             %     row per sample either way. Every sequence layer of one model takes the same value
             %     (int|float|bool|str|None|tuple|list, default false).
             %   norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
-            %   bias: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   bias: Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all
+            %     out (float32 models) (int|float|bool|str|None|tuple|list, default true).
             %   memory: The earlier layer the cross-attention reads (None: set by transformer_decoder)
             %     (int|float|bool|str|None|tuple|list, default null).
             %   tgt_is_causal: Mask the future positions of the self-attention (int|float|bool|str|None|tuple|list,

@@ -191,8 +191,9 @@ def xd_resident_op[lent: Bool = False](op: Int, p: List[Int], floats: Int, a: Li
         # p = [r id, c id, n]
         return dev_r_signs_run(p[0], p[1], xd_dim(p[2]))
     if op == XD_DEV_LU_GESV:
-        # a = [info], p = [a id, b id, x id, n, nrhs]
-        return dev_lu_gesv_run(p[0], p[1], p[2], xd_f32(a[0]), xd_dim(p[3]), xd_dim(p[4]))
+        # a = [info, 0: not told, and no wait], p = [a id, b id, x id, n, nrhs]
+        var told = F32Ptr(unsafe_from_address=Int(0)) if a[0] == 0 else xd_f32(a[0])
+        return dev_lu_gesv_run(p[0], p[1], p[2], told, xd_dim(p[3]), xd_dim(p[4]))
     if op == XD_DEV_LU_FACTOR_IN:
         comptime if LU_RESIDENT_ENTRIES:
             # a = [info], p = [ia (holds A), ilu, ipv, n]

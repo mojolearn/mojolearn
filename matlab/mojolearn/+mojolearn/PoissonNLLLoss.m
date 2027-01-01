@@ -8,7 +8,7 @@ classdef PoissonNLLLoss < mojolearn.Model
 %     log_input: The input is a log rate (else the rate itself) (int|float|bool|str|None|tuple|list, default true).
 %     full: Add the Stirling approximation term (int|float|bool|str|None|tuple|list, default false).
 %     size_average: Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both (int|float|bool|str|None|tuple|list, default null).
-%     eps: Added to the rate inside the log when log_input is False; 1e-8 only (int|float|bool|str|None|tuple|list, default 1e-08).
+%     eps: Added to the rate inside the log when log_input is False (another value than 1e-8 in float32 models) (int|float|bool|str|None|tuple|list, default 1e-08).
 %     reduce: Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number (int|float|bool|str|None|tuple|list, default null).
 %     reduction: 'mean' or 'sum' (int|float|bool|str|None|tuple|list, default "mean").
 %

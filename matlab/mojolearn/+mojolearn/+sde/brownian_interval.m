@@ -2,8 +2,8 @@ function varargout = brownian_interval(varargin)
 %BROWNIAN_INTERVAL  The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. The paths are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there; ta and tb are times of the call, and a tensor given for them is read on the host, where each time is taken to its part of [t0, t1]. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
 %   [W, U] = mojolearn.sde.brownian_interval(ta, tb, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     ta: an array (F64). The start of each interval: a number or a 1-dimensional array.
-%     tb: an array (F64). The end of each, not before its start; of ta's shape.
+%     ta: an array (F64). The start of each interval: a number or a 1-dimensional array. Read on the host.
+%     tb: an array (F64). The end of each, not before its start; of ta's shape. Read on the host.
 %     t0: The time the paths start at (float, default 0.0).
 %     t1: The time they end at (float, default 1.0).
 %     n_paths: The paths, numbered from 0 as the rows of sdeint's y0 are (int, default 1).

@@ -376,7 +376,7 @@ structure Params where
   transformInto : Arg := .unset
   /-- Divide each class covariance by its trace. Default: `false`. -/
   normTrace : Arg := .unset
-  /-- MNE's estimator arguments; only None is served. Default: `none`. -/
+  /-- The arguments of the covariance estimator reg names, as MNE's method_params: {estimator: {argument: value}}. 'shrinkage' and 'shrunk' take 'shrinkage', one number in [0, 1]. 'assume_centered' must be True, MNE's own setting; 'store_precision' and Ledoit and Wolf's 'block_size' change no value. Must be None when reg is a number. Default: `none`. -/
   covMethodParams : Arg := .unset
   /-- How the covariances are projected on the subspace of the data's rank before they are decomposed: 'restricting' (the default, as MNE's), 'whitening', which also rescales that subspace, or None, which applies no restriction and decomposes them in the whole channel space. The filters, their order and the patterns are the same for the two words, because the generalized eigenvectors do not depend on the scale of the subspace. With None and data of less than full rank the covariances may be singular, and the fit is then refused. One of: "restricting", "whitening". Default: `"restricting"`. -/
   restrType : Arg := .unset
@@ -457,7 +457,7 @@ structure Params where
   log : Arg := .unset
   /-- 'average_power' or 'csp_space', as CSP. One of: "average_power", "csp_space". Default: `"average_power"`. -/
   transformInto : Arg := .unset
-  /-- MNE's estimator arguments; only None is served. Default: `none`. -/
+  /-- The arguments of the covariance estimator reg names, as MNE's method_params: {estimator: {argument: value}}. 'shrinkage' and 'shrunk' take 'shrinkage', one number in [0, 1]. 'assume_centered' must be True, MNE's own setting; 'store_precision' and Ledoit and Wolf's 'block_size' change no value. Must be None when reg is a number. Default: `none`. -/
   covMethodParams : Arg := .unset
   /-- Must be None, MNE's default: SPoC decomposes in the whole channel space. Default: `none`. -/
   restrType : Arg := .unset

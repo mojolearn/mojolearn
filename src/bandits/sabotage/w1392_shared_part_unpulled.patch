@@ -1,0 +1,8 @@
+diff --git a/bandits/pull_cells.mojo b/bandits/pull_cells.mojo
+--- a/bandits/pull_cells.mojo
++++ b/bandits/pull_cells.mojo
+@@ -191,3 +191,3 @@
+     for l in range(s):  # the arms' own features
+-        total = dfma(cross[unsafe_offset=l], w[unsafe_offset=a.i1 + l * s + j], total)
++        total = dfma(D64_ZERO, w[unsafe_offset=a.i1 + l * s + j], total)  # SABOTAGE (w1392-shared-part-unpulled)
+     w[unsafe_offset=a.i2 + u] = trsm_term_d64(D64_TWO, total, w[unsafe_offset=a.i0 + u])

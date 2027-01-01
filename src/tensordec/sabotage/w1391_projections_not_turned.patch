@@ -1,0 +1,7 @@
+--- a/tensordec/slices.mojo
++++ b/tensordec/slices.mojo
+@@ -193,3 +193,3 @@
+             var p = cp_lent(kit, projections[i])
+-            var own = kit.mm(p, q)
++            var own = p if kit.n(q) > 0 else kit.mm(p, q)  # SABOTAGE w1391-projections-not-turned: B is made triangular alone
+             turned.append(cp_kept(kit, own))

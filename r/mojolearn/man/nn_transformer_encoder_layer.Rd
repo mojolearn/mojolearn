@@ -18,7 +18,7 @@ nn_transformer_encoder_layer(d_model, nhead, dim_feedforward = 2048, dropout = 0
 \item{layer_norm_eps}{The norms' epsilon (default 1e-05).}
 \item{batch_first}{PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (default FALSE).}
 \item{norm_first}{Normalize before each block (pre-norm) (default FALSE).}
-\item{bias}{Must be True (default TRUE).}
+\item{bias}{Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all out (float32 models) (default TRUE).}
 \item{is_causal}{Mask the future positions (default FALSE).}
 \item{key_padding_mask}{Mask the padded keys (default FALSE).}
 \item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

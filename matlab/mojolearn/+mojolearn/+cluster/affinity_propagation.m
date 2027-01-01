@@ -1,5 +1,5 @@
 function varargout = affinity_propagation(varargin)
-%AFFINITY_PROPAGATION  Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+%AFFINITY_PROPAGATION  Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True. S on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
 %   [cluster_centers_indices, labels, n_iter] = mojolearn.cluster.affinity_propagation(S, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     S: an array (F32). The similarities between the rows, (n_samples, n_samples).
