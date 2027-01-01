@@ -6,7 +6,7 @@ slot 0 the real one, mu M - h J, and slot 1 the complex one, solved as the real 
 length and Jacobian are kept.
 
 State: none."""
-from pkpd.bodies import pk_a, pk_fma, pk_inf, pk_m, pk_max, pk_min, pk_q, pk_s
+from core.pinned_scalar import pk_a, pk_fma, pk_inf, pk_m, pk_max, pk_min, pk_q, pk_s
 from pkpd.implicit_coefficients import (
     PK_ODE_OK, PK_ODE_TOO_SMALL, _MAX_FACTOR, _MIN_FACTOR, _RADAU_NEWTON_MAXITER, _RD_IM, _RD_RE, _RD_REAL, _SAFETY, _radau_c, _radau_factor,
     _rounding_norm,
@@ -87,7 +87,10 @@ struct RadauSteps(StiffSteps, Movable):
 
     def begin[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], first: Float32, span: Float32) raises:
         consistent_start(ops, self.y, self.f, self.slope, self.scale, span, self.tol)
-        self.h = pk_min(first, span) if first > Float32(0) else first_step_of(ops, self.y, self.f, self.slope, self.scale, span, self.most, 3)
+        if first > Float32(0):
+            self.h = pk_min(first, span)
+        else:
+            self.h = first_step_of(ops, self.y, self.f, self.slope, self.scale, Float32(0), span, self.most, 3)
         self.ready = False
 
     def _matrices[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], h: Float32) raises:

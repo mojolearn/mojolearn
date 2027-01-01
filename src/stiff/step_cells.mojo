@@ -5,12 +5,12 @@ state in one launch, in the operations and the order of the dense steppers of pk
 (pkpd/implicit_coefficients.mojo). `m` words are a vector of all states; a method's vectors stand m words apart.
 
 No launch, no allocation, no state."""
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_fma, pk_m, pk_max, pk_q, pk_s
+from core.pinned_scalar import pk_a, pk_abs, pk_fma, pk_m, pk_max, pk_q, pk_s
 from pkpd.implicit_coefficients import (
     _RD_E0, _RD_E1, _RD_E2, _RD_P00, _RD_P01, _RD_P02, _RD_P10, _RD_P11, _RD_P12, _RD_P20, _RD_P21, _RD_P22, _bdf_gamma, _dot3, _radau_ti0,
     _radau_ti1, _radau_ti2,
 )
-from stiff.column import DPtr, StiffArgs, StiffCell
+from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell
 
 
 struct ScaledLess(StiffCell):

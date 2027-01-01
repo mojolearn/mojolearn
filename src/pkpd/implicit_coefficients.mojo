@@ -7,9 +7,9 @@ gamma, alpha and error constants and the matrix of a change of step, Radau's eig
 and interpolant, and the rules that turn an error into a factor.
 
 TWO STEPPERS READ THEM: one thread a state (pkpd/ode_bodies.mojo `bdf_step_of`, `radau_step_of`: the dense path) and one state
-over many threads (stiff/steps_bdf.mojo, steps_radau.mojo: sparse and matrix-free). A LEAF: it imports pkpd/bodies.mojo alone, so
-the second stepper's library compiles none of the first. Inlined functions and compile-time words; no state."""
-from pkpd.bodies import FPtr, pk_finite, pk_fma, pk_inf, pk_m, pk_min, pk_pow, pk_q, pk_s
+over many threads (stiff/steps_bdf.mojo, steps_radau.mojo: sparse and matrix-free). A LEAF: it imports the floor's core/pinned_scalar.mojo
+alone, so the second stepper's library compiles none of the first. Inlined functions and compile-time words; no state."""
+from core.pinned_scalar import pk_finite, pk_fma, pk_inf, pk_m, pk_min, pk_pow, pk_q, pk_s
 
 comptime PK_ODE_OK = 0
 comptime PK_ODE_MAX_STEPS = 4
@@ -76,7 +76,7 @@ def _bdf_error_const(k: Int) -> Float32:
     return Float32(1.0 / 6.0)
 
 
-def _compute_r(ws: FPtr, at: Int, order: Int, factor: Float32):
+def _compute_r(ws: MutPointer[Float32, MutAnyOrigin], at: Int, order: Int, factor: Float32):
     """SciPy `compute_R(order, factor)`, (order + 1)^2 words row-major with stride 6 at ws[at]."""
     for j in range(order + 1):
         ws[unsafe_offset=at + j] = Float32(1.0)

@@ -16,7 +16,7 @@ from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from pkpd.implicit_coefficients import PK_ODE_MAX_STEPS, PK_ODE_OK, PK_ODE_TOO_SMALL
 from spectral.krylov import KrylovOps
-from stiff.adjoint import gradient_method, stiff_gradient
+from stiff.adjoint import stiff_gradient
 from stiff.ask import STIFF_ARK, STIFF_BDF, STIFF_ETDRK4, STIFF_RADAU, StiffAsk
 from stiff.cells import Filled, RowsOut
 from stiff.column import StiffArgs, StiffWords
@@ -126,14 +126,13 @@ def _run[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: StiffAsk, var i
 
 def stiff_solve[DEVICE: Bool](ask: StiffAsk) raises:
     """The integration, or the gradient, that `ask` holds, on the column DEVICE names."""
-    var forward = gradient_method(ask.method) if ask.cotangent != 0 else ask.method
     comptime if DEVICE:
         if ask.cotangent != 0:
-            stiff_gradient[True](ask, device_inner(ask, forward), device_inner(ask, STIFF_BDF))
+            stiff_gradient[True](ask, device_inner(ask, ask.method), device_inner(ask, STIFF_BDF))
         else:
-            _run[True](ask, device_inner(ask, forward))
+            _run[True](ask, device_inner(ask, ask.method))
     else:
         if ask.cotangent != 0:
-            stiff_gradient[False](ask, host_inner(ask, forward), host_inner(ask, STIFF_BDF))
+            stiff_gradient[False](ask, host_inner(ask, ask.method), host_inner(ask, STIFF_BDF))
         else:
-            _run[False](ask, host_inner(ask, forward))
+            _run[False](ask, host_inner(ask, ask.method))

@@ -4,16 +4,16 @@
 both columns. The steps' own cells are stiff/step_cells.mojo's. A vector of `m` = B n numbers holds B states of n components one after
 another; k vectors side by side are k states' worth.
 
-ARITHMETIC: the pinned float32 operations of pkpd/bodies.mojo, in one order written here; the iteration matrix' numbers and the two ends
+ARITHMETIC: the pinned float32 operations of core/pinned_scalar.mojo, in one order written here; the iteration matrix' numbers and the two ends
 of a factorization's solve are float64 words. Where a sum runs over many items (a norm) it is cut in runs of STIFF_RUN, each
 ascending, and the runs' sums are added ascending: the cut depends on n alone, so every column adds in one order.
 
 No launch, no allocation, no state."""
-from core.d64_words import D64, D64_ZERO, dfrom_f32, dmul, dneg, dsub
+from core.d64_words import D64, dfrom_f32, dmul, dneg, dsub
 from operators.cells import operator_program_cell
 from operators.steps import ST_MEET, ST_STAGE, ST_TERMS
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_fma, pk_m, pk_max, pk_q, pk_s
-from stiff.column import DPtr, StiffArgs, StiffCell
+from core.pinned_scalar import pk_a, pk_abs, pk_fma, pk_m, pk_max, pk_q
+from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell
 from usermodel.eval import um_ref
 from usermodel.stages import UM_RUN
 from usermodel.tangent_element import um_tangent_element, um_tangent_terms

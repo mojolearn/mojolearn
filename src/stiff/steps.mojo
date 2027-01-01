@@ -3,8 +3,9 @@
 """WHAT A METHOD OF A SPREAD INTEGRATION IS (lane S11): the steps' common face, which the run (stiff/run.mojo) drives, and the two rules they
 share. A method holds its vectors' addresses on the run's column and its step-size state; the decisions are taken on the host from norms, once
 for all the states of a batch, which so share every step. A leaf of this directory's steps. State: none."""
-from pkpd.bodies import pk_m, pk_max, pk_min, pk_q, pk_sqrt, pk_ulp_next
+from core.pinned_scalar import pk_m, pk_max, pk_min, pk_q, pk_sqrt
 from pkpd.implicit_coefficients import _EPS32, _MIN_STEP_FLOOR
+from pkpd.scalar_steps import pk_ulp_next
 from spectral.krylov import KrylovOps
 from stiff.system import StiffOps
 

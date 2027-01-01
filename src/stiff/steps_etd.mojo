@@ -17,11 +17,11 @@ THE ERROR: exponential Euler's, h phi_2 of the change of g over the step; ETDRK4
 stages, h [phi_2 (-g_n + 2 g_a - g_c) + 4 phi_3 (g_n - g_a - g_b + g_c)]. Between steps: the cubic Hermite polynomial.
 
 State: none."""
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
+from core.pinned_scalar import pk_a, pk_fma, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
 from pkpd.implicit_coefficients import PK_ODE_OK, PK_ODE_TOO_SMALL, _MAX_FACTOR, _MIN_FACTOR, _SAFETY
 from spectral.krylov import KrylovOps
 from stiff.cells import Added, Copied, Zero
-from stiff.column import DPtr, StiffArgs, StiffCell, StiffWords
+from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffWords
 from stiff.path import hermite_between
 from stiff.start import mass_matrix, mass_solve
 from stiff.steps import StiffSteps, least_step, newton_bound

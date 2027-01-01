@@ -13,7 +13,7 @@ from core.host_column import host_items
 from core.sparse_coo_csr_impl import sparse_csc_to_csr
 from spectral.sparse_lent import lent_home_operand, operand_there
 from spectral.sparse_operand import sparse_operand
-from pkpd.bodies import FPtr, IPtr, pk_a
+from core.pinned_scalar import pk_a
 
 
 struct StiffCsr(Copyable, Movable):

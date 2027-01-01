@@ -24,11 +24,10 @@ A transposed system (`turned`, the adjoint's): every matrix and product is the t
 time (stiff/path.mojo), and f's product is its program's pullback.
 
 State: none; the value owns the run's column and its memory."""
-from core.member_dtypes import MEMBER_F32, MEMBER_U32
+from core.member_dtypes import MEMBER_F32
+from core.pinned_scalar import pk_inf, pk_m, pk_q, pk_sqrt
 from core.sparse_admit import SPARSE_LAYOUT_BIT
-from operators.words import OperatorView, operator_as_matrix, operator_identity
-from pkpd.bodies import pk_inf, pk_m, pk_q, pk_sqrt
-from pkpd.implicit_coefficients import _EPS32
+from operators.words import OperatorView, operator_as_matrix
 from spectral.krylov import (
     KB_X, KrylovAsk, KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A, OF_M, PRE_MATRIX, PRE_NONE, gmres_sizes, gmres_solve,
 )

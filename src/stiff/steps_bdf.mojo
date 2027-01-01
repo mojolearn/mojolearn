@@ -5,15 +5,15 @@
 stiff/system.mojo's. The matrix M - c J is made when the step, the order or the Jacobian changed, and kept otherwise, as there.
 
 THE COST of a Newton iteration: F, one solve, one norm (the one read). State: none."""
-from pkpd.bodies import FPtr, pk_a, pk_finite, pk_fma, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
+from core.pinned_scalar import pk_a, pk_finite, pk_fma, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
 from pkpd.implicit_coefficients import (
     PK_ODE_NONFINITE, PK_ODE_OK, PK_ODE_TOO_SMALL, _MAX_FACTOR, _MAX_ORDER, _MIN_FACTOR, _NEWTON_MAXITER, _SAFETY, _bdf_alpha,
     _bdf_error_const, _compute_r, _norm_factor, _rounding_norm,
 )
 from spectral.krylov import KrylovOps
 from stiff.cells import Added, Combined
-from stiff.column import StiffArgs, StiffWords
-from stiff.start import consistent_start, first_step_of
+from stiff.column import FPtr, StiffArgs, StiffWords
+from stiff.start import consistent_start, first_step_of, mass_solve
 from stiff.step_cells import AddedBoth, BdfAccept, BdfBegin, BdfChanged, BdfPredict, ScaledLess
 from stiff.steps import StiffSteps, least_step, newton_bound
 from stiff.system import StiffOps
@@ -79,11 +79,23 @@ struct BdfSteps(StiffSteps, Movable):
 
     def begin[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], first: Float32, span: Float32) raises:
         consistent_start(ops, self.y, self.f, self.slope, self.scale, span, self.tol)
-        self.h = pk_min(first, span) if first > Float32(0) else first_step_of(ops, self.y, self.f, self.slope, self.scale, span, self.most, 1)
-        self.resume(ops, Float32(0))
+        if first > Float32(0):
+            self.h = pk_min(first, span)
+        else:
+            self.h = first_step_of(ops, self.y, self.f, self.slope, self.scale, Float32(0), span, self.most, 1)
+        self._resume(ops, Float32(0))
 
-    def resume[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], t: Float32) raises:
-        """Order 1 again at time t, from `y`, its slope and the step h."""
+    def again[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], t: Float32, left: Float32) raises:
+        """The method at time t from the state its `y` holds, `left` to go: after a jump of the state (stiff/adjoint.mojo)."""
+        ops.sys.scale(self.y, 0, self.scale)
+        ops.sys.linearize(t, self.y)
+        ops.sys.slope([t], self.y, self.f)
+        mass_solve(ops, 0, True, self.f, self.slope, self.scale, self.tol)
+        self.h = first_step_of(ops, self.y, self.f, self.slope, self.scale, t, left, self.most, 1)
+        self._resume(ops, t)
+
+    def _resume[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], t: Float32) raises:
+        """Order 1 at time t, from `y`, its slope and the step h."""
         self.t = t
         self.order = 1
         self.equal = 0

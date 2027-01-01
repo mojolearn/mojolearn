@@ -13,12 +13,12 @@ span, then shorter.
 
 THE FIRST STEP is SciPy's `select_initial_step`, in slopes; of a differential-algebraic system, whose change of slope no evaluation gives,
 DASSL's rule: a thousandth of the span, less where the slope is steep. State: none."""
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_inf, pk_m, pk_pow, pk_q
+from core.pinned_scalar import pk_a, pk_fma, pk_inf, pk_m, pk_pow, pk_q
 from pkpd.implicit_coefficients import _rounding_norm
 from spectral.krylov import KrylovOps
 from stiff.ask import STIFF_PRE_GIVEN, STIFF_PRE_NONE
 from stiff.cells import Copied, Moved, Stretched, Zero
-from stiff.column import DPtr, StiffArgs, StiffCell, StiffWords
+from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffWords
 from stiff.step_cells import ScaledLess
 from stiff.system import StiffOps
 
@@ -107,8 +107,8 @@ def consistent_start[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops:
 
 
 def first_step_of[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], y: Int, f: Int, slope: Int, scale: Int,
-                                                                     span: Float32, most: Float32, order: Int) raises -> Float32:
-    """The first step (pkpd/ode_bodies.mojo `_select_initial_step`, and DASSL's rule)."""
+                                                                     t: Float32, span: Float32, most: Float32, order: Int) raises -> Float32:
+    """The first step from time t, `span` to go (pkpd/ode_bodies.mojo `_select_initial_step`, and DASSL's rule)."""
     var m = ops.sys.m
     ops.sys.scale(y, 0, scale)
     var d1 = ops.sys.norm(slope, scale, Float32(1))
@@ -126,7 +126,7 @@ def first_step_of[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: St
     var changed = ops.sys.col.rent(m)
     var moved = ops.sys.col.rent(m)
     ops.sys.col.cells[Moved](m, 2, StiffArgs(s0=h0), StiffWords(a=ahead, b=y, c=slope))
-    ops.sys.slope([h0], ahead, changed)
+    ops.sys.slope([pk_a(t, h0)], ahead, changed)
     ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=changed, b=changed, c=f))
     mass_solve(ops, 0, True, changed, moved, scale, Float32(0.01))
     var d2 = pk_q(ops.sys.norm(moved, scale, Float32(1)), h0)

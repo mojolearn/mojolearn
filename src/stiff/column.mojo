@@ -21,8 +21,9 @@ from core.host_column import host_items
 from core.launch_words import launch_tid
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
-from pkpd.bodies import FPtr, IPtr
 
+comptime FPtr = MutPointer[Float32, MutAnyOrigin]
+comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 comptime DPtr = MutPointer[UInt64, MutAnyOrigin]
 comptime _TPB = 256
 #: the ring of small tables: words a slot, and slots

@@ -12,7 +12,7 @@ THE ERROR is the two orders' difference times (M - h gamma J)^-1, M's own invers
 Shampine's filter). Between steps the state is the cubic Hermite polynomial of both ends' states and slopes, of the method's order.
 
 COST beside Newton's: two evaluations a step that the next one begins with. State: none."""
-from pkpd.bodies import pk_a, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
+from core.pinned_scalar import pk_a, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
 from pkpd.implicit_coefficients import (
     PK_ODE_OK, PK_ODE_TOO_SMALL, _MAX_FACTOR, _MIN_FACTOR, _NEWTON_MAXITER, _SAFETY, _rounding_norm,
 )
@@ -155,8 +155,10 @@ struct ArkSteps(StiffSteps, Movable):
             raise Error("ValueError: mojolearn.integrate.solve_ivp: mass is singular")
         self._first(ops)
         _ = self.slope_now(ops)
-        self.h = pk_min(first, span) if first > Float32(0) else first_step_of(ops, self.y, self.rows + 4 * ops.sys.m, self.slope_new, self.scale,
-                                                                             span, self.most, 2)
+        if first > Float32(0):
+            self.h = pk_min(first, span)
+        else:
+            self.h = first_step_of(ops, self.y, self.rows + 4 * ops.sys.m, self.slope_new, self.scale, Float32(0), span, self.most, 2)
 
     def _stage[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], i: Int, h: Float32,
                                                                   mut iterations: Int) raises -> Bool:

@@ -6,9 +6,9 @@ time from them: third order between steps, so its error is that of a step h^4 |y
 
 Rows are kept in parts of STIFF_PART steps, each rented when the one before is full: nothing is copied as the run grows. Time lookup is a
 bisection on the host over the steps' times. State: none."""
-from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
+from core.pinned_scalar import pk_fma, pk_m
 from stiff.cells import Copied
-from stiff.column import DPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
+from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
 comptime STIFF_PART = 64
 
