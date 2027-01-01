@@ -12,7 +12,7 @@ sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0
     batch_size = "auto", store_history = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{loss}{The loss; 'log_loss' also gives `predict_proba` (default "hinge").}
+\item{loss}{The loss; 'log_loss' also gives `predict_proba`. The regression losses 'squared_error', 'huber', 'epsilon_insensitive' and 'squared_epsilon_insensitive' are fitted to the targets 1 and -1 (default "hinge").}
 \item{penalty}{The regularization term (default "l2").}
 \item{alpha}{The regularization strength (default 0.0001).}
 \item{l1_ratio}{The l1 share of the elastic-net penalty (default 0.15).}
@@ -20,9 +20,9 @@ sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0
 \item{max_iter}{Maximum number of epochs (default 1000).}
 \item{tol}{The stopping tolerance; None never stops early (default 0.001).}
 \item{shuffle}{Whether to shuffle the rows each epoch (default TRUE).}
-\item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
-\item{epsilon}{The width of the insensitive zone of the epsilon losses (default 0.1).}
-\item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
+\item{verbose}{Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value (default 0).}
+\item{epsilon}{The width of the insensitive zone of the losses 'epsilon_insensitive' and 'squared_epsilon_insensitive' and the threshold of 'huber'; the other losses have none (default 0.1).}
+\item{n_jobs}{Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value (default NULL).}
 \item{random_state}{The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{learning_rate}{The learning-rate schedule (default "optimal").}
 \item{eta0}{The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (default 0.01).}

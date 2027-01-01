@@ -76,8 +76,11 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_find_cached
 from core.member_labels import member_labels_decode_rows, member_labels_decode_columns
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_plan import device_plan_release
-from core.member_route_rule import MEMBER_ROUTE_MODE  # audit w540-p4a: a fast library's inference_engine='auto'
+from core.device_room import ROOM_LEAST, device_room
+from core.neural_context import process_ctx
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE  # audit w540-p4a: a fast library's inference_engine='auto'
 from core.member_convert import member_convert
 from core.result_store import ResultArray
 from parallel.parallel_drive import (
@@ -120,6 +123,8 @@ comptime _NB_QUERY_SPACE_ROWS = 11
 #: room of the first device, and the estimator's vote on the rows merged there
 comptime _NB_QUERY_KNEIGHBORS_ROOM = 12
 comptime _NB_QUERY_VOTE_ROOM = 13
+#: a candidate of a room: a float32 distance and a uint32 row
+comptime _CANDIDATE_BYTES = 8
 #: the IVFIndex member form's fitted blocks (cluster/ann_member_form.mojo ANN_BLOCK_*: FAMILY + offset)
 comptime _IVF_BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
 comptime _IVF_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 1
@@ -535,7 +540,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
         _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, move)
         x = MemberMatrix(Int(moved_x.unsafe_ptr()), rows, d, MEMBER_F32)
     # the queries of one room: all of them, or a stretch of them where their candidates pass the room's bound
-    var stretch = room_queries(n_ranges, k, step, room_cells())
+    var stretch = room_queries(n_ranges, k, step, _search_cells(devices[0], rows * n_ranges * k))
     # what the units of one dispatch read: the room's first query, its queries, its number
     var now: List[Int] = [0, 0, 0]
     var now_at = Int(now.unsafe_ptr())
@@ -629,6 +634,25 @@ def _fingerprint_rows(entry: MemberStatePtr) raises -> MemberMatrix:
     ask.flags = MEMBER_BLOCK_BY_INDEX
     _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
     return ask.dst
+
+
+def _search_cells(root: Int, needed: Int) raises -> Int:
+    """The candidates one room of a search of `needed` holds: `room_cells`, fewer where the first device `root` has less memory
+    free (lane w1383; core/device_room.mojo: a query's answer reads no other query, so none depends on the room). Once a
+    search; a search whose room is small asks nothing."""
+    var cells = room_cells()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var most = min(needed, cells)
+        if most * _CANDIDATE_BYTES > ROOM_LEAST:
+            var left = most
+            var asking = par_hold_device(root)
+            try:
+                left = device_room(process_ctx[CORE_DEVCTX_SLOT](), most, _CANDIDATE_BYTES)
+            finally:
+                device_plan_release(asking)
+            if left < most:
+                return max(left, 1)
+    return cells
 
 
 def _room_open(entry: MemberStatePtr, root: Int, parts: Int, m: Int, k: Int) raises -> Int:
@@ -917,7 +941,7 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
     var q_at = x.data
     # the queries of one room (as `_reference`'s); what the parts of one dispatch read: its first query, its queries, its
     # number
-    var stretch = room_queries(parts, k, 1, room_cells())
+    var stretch = room_queries(parts, k, 1, _search_cells(root, m * parts * k))
     var now: List[Int] = [0, 0, 0]
     var now_at = Int(now.unsafe_ptr())
 

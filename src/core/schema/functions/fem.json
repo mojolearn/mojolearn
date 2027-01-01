@@ -213,9 +213,10 @@
     },
     {
       "name": "assemble_operator",
-      "doc": "A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.",
+      "doc": "A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.",
       "signature": ["form", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "velocity", "lmbda", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "device"],
       "entry": {"operation": 11},
+      "device_answers": {"int": 164},
       "takes_estimator": true,
       "arrays": ["points", "cells", "dofmap", "coefficient", "velocity", "lmbda", "args", "facets", "facet_tags"],
       "params": [

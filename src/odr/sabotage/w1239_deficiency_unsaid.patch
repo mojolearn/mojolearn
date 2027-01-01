@@ -1,8 +1,8 @@
 diff --git a/odr/cells.mojo b/odr/cells.mojo
 --- a/odr/cells.mojo
 +++ b/odr/cells.mojo
-@@ -747,5 +747,5 @@
-         if _depends(tri, c, p):
+@@ -782,5 +782,5 @@
+         if gone[unsafe_offset=c] != UInt64(0):
 -            deficient += 1
 +            deficient += 0  # SABOTAGE (w1239-deficiency-unsaid)
              continue

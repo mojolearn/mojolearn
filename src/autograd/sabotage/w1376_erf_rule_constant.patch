@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -82,3 +82,3 @@
+ comptime SPECIAL_RULES: StaticString = """
+-erf|z|1.1283791670955126*exp(-z*z)
++erf|z|1.25*exp(-z*z)
+ erfc|x|-1.1283791670955126*exp(-x*x)

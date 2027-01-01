@@ -364,7 +364,7 @@ def distribution_standard_error(
             + String(n_resamples)
         )
     var m = distribution_mean(dist, n_resamples)
-    var sq = List[Float32]()
+    var sq = List[Float32](capacity=n_resamples)
     for i in range(n_resamples):
         var d = ftz(dist[i] - m)
         sq.append(ftz(identical_mul(d, d)))
@@ -609,8 +609,8 @@ def _bca_moments(theta_jack: List[Float32], n: Int) raises -> _BcaMoments:
             " got n=" + String(n)
         )
     var dot = _mean_of_sum(host_grid_sum(theta_jack, n), n)
-    var u2 = List[Float32]()
-    var u3 = List[Float32]()
+    var u2 = List[Float32](capacity=n)
+    var u3 = List[Float32](capacity=n)
     var scale = Float32(n - 1)
     for i in range(n):
         var u = ftz(identical_mul(scale, ftz(dot - theta_jack[i])))

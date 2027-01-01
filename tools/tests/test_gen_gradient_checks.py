@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/gen_gradient_checks.py: the calls of a check from a call planted here (the program's inputs in the order variables, then the
+other arrays; x and args as the case's numbers; one expectation a check, on the call that answers it), the calls it says no to, the arm's
+row and the listed file's refusals. Nothing of the library is read: the calls are planted.
+
+    python3 -m pytest -q tools/tests/test_gen_gradient_checks.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when installed.
+"""
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import gen_gradient_checks as G  # noqa: E402
+import gen_residency_tests as R  # noqa: E402
+from residency_calls import Call, Tensor, Untested  # noqa: E402
+
+
+def planted(path, tensors, leaves, settings=None):
+    """A Call of `path` on `tensors` {argument: Tensor}, its rule giving a gradient in the tensors `leaves`."""
+    call = Call(path)
+    call.arguments.update(settings or {})
+    for key, tensor in tensors.items():
+        call.lend(key, [tensor], False)
+    call.leaves, call.reader = list(leaves), "scale"
+    return call
+
+
+def made_of(call):
+    variables = sorted(set(call.leaves))
+    return call, variables, [k for k in range(len(call.tensors)) if k not in variables]
+
+
+def test_a_check_puts_the_variables_first_and_the_other_arrays_in_args():
+    # jv(v, z): the rule gives a gradient in z alone, the second array
+    call = planted("special.jv", {"v": Tensor("F32", [2], [0.0, 1.0]), "z": Tensor("F32", [2], [0.5, 1.5])}, [1])
+    lane = G.gradient_lane("special.jv", [made_of(call)])
+    assert lane["lane"] == "identity.gradient.special.jv" and lane["construct"] == {"record": False}
+    calls = lane["calls"]
+    node = next(c for c in calls if c.get("method") == "function")
+    tensors = [c["as"] for c in calls if c.get("method") == "tensor"]
+    assert [v["ref"] for v in node["values"] if v["key"] == "inputs"] == tensors
+    assert json.loads(node["values"][1]["text"]) == {"v": {"@input": 0}, "z": {"@input": 1}}
+    capture = next(c for c in calls if c.get("method") == "capture")
+    assert [v["ref"] for v in capture["values"] if v["key"] == "inputs"] == [tensors[1], tensors[0]]
+    check = calls[-1]
+    assert check["function"] == "differentiate.check_gradient" and check["digest"] is True and check["tamper"] is True
+    arrays = {a["key"]: a for a in check["arrays"]}
+    assert arrays["x"]["data"] == [0.5, 1.5] and arrays["x"]["shape"] == [2] and arrays["x"]["dtype"] == "F64"
+    assert arrays["args"]["data"] == [0.0, 1.0] and arrays["initial_step"]["data"] == [G.STEP]
+    assert lane["expect"] == [{"name": "agrees", "values": [1, 1], "atol": 0}] and "expect" not in check
+    saved = next(c for c in calls if c.get("method") == "save")["values"][0]["text"]
+    assert saved == next(c for c in calls if c.get("make") == "UserObjective")["values"][0]["text"]
+    assert saved.startswith("{verify_dir}/gradient-")
+
+
+def test_a_call_without_other_arrays_has_no_args_and_a_group_states_each_check_on_its_call():
+    first = planted("stats.norm.cdf", {"x": Tensor("F32", [3], [0.0, 0.5, 1.0])}, [0])
+    second = planted("stats.norm.pdf", {"x": Tensor("F32", [1], [0.25])}, [0])
+    lane = G.gradient_lane("stats.norm-1", [made_of(first), made_of(second)])
+    checks = [c for c in lane["calls"] if c.get("function") == G.CHECK]
+    assert len(checks) == 2 and all("args" not in {a["key"] for a in c["arrays"]} for c in checks)
+    assert lane["expect"][0]["values"] == [1, 1, 1] and "expect" not in checks[0] and checks[0]["tamper"] is True
+    assert checks[1]["expect"] == [{"name": "agrees", "values": [1], "atol": 0}] and "tamper" not in checks[1]
+    programs = [c["values"][0]["text"] for c in lane["calls"] if c.get("method") == "save"]
+    assert len(set(programs)) == 2
+    names = [c["as"] for c in lane["calls"] if "as" in c]
+    assert len(names) == len(set(names))
+
+
+def library(call):
+    """A library whose one function answers `call` (gen_residency_tests.function_call is planted)."""
+    return SimpleNamespace(functions={call.path: {}}, ruled={call.path}, excluded=set())
+
+
+@pytest.mark.parametrize("tensors, leaves, what", [
+    ({"x": Tensor("F32", [2], [1.0, 2.0])}, [], "no rule"),
+    ({"x": Tensor("F32", [2], [1.0, 2.0]), "k": Tensor("I32", [2], [1, 2])}, [0], "whole"),
+    ({"x": Tensor("F32", [2, 2], [1.0, 2.0, 3.0, 4.0], True)}, [0], "whole"),
+    ({"x": Tensor("F32", [G.MOST + 1], [float(k) for k in range(G.MOST + 1)])}, [0], "size"),
+    ({"x": Tensor("F32", [2], [1.0, "nan"])}, [0], "form"),
+])
+def test_what_has_no_check(monkeypatch, tensors, leaves, what):
+    call = planted("special.f", tensors, leaves)
+    monkeypatch.setattr(R, "function_call", lambda lib, path: call)
+    with pytest.raises(Untested) as why:
+        G.checked(library(call), "special.f")
+    assert why.value.what == what
+
+
+def test_the_arm_names_the_test_of_its_function_and_six_columns():
+    call = planted(G.ARM[2], {"z": Tensor("F32", [1], [0.5])}, [0])
+    tests = {"special": [G.gradient_lane(G.ARM[2], [made_of(call)])]}
+    (row,) = G.arm_rows(tests)
+    columns = row.split("\t")
+    assert len(columns) == 6 and columns[:5] == [G.ARM[0], G.ARM[1], "capi", "cpu+gpu", "core:identity.gradient." + G.ARM[2]]
+    assert (ROOT / "src" / G.ARM[1]).is_file()
+    other = planted("special.erfc", {"x": Tensor("F32", [1], [0.5])}, [0])
+    with pytest.raises(SystemExit):
+        G.arm_rows({"special": [G.gradient_lane("special.erfc", [made_of(other)])]})
+    text = G.with_rows("a\tb\n", [row])
+    assert text == "a\tb\n%s\n%s\n%s\n" % (G.MARKS[0], row, G.MARKS[1]) and G.with_rows(text, [row]) == text
+
+
+def test_the_file_is_json_and_a_listed_row_is_a_path_and_why(tmp_path):
+    call = planted("special.erf", {"z": Tensor("F32", [1], [0.5])}, [0])
+    doc = json.loads(G.file_text("special", [G.gradient_lane("special.erf", [made_of(call)])]))
+    assert [x["lane"] for x in doc["lanes"]] == ["identity.gradient.special.erf"] and "gen_gradient_checks.py" in doc["source"]
+    listed = tmp_path / "listed.tsv"
+    listed.write_text("# a note\nspecial.erf\ta kink at its case\n")
+    assert G.read_listed(listed) == {"special.erf": "a kink at its case"}
+    listed.write_text("special.erf\n")
+    with pytest.raises(SystemExit):
+        G.read_listed(listed)
+    assert G.read_listed(ROOT / G.LISTED) == {} or all(G.read_listed(ROOT / G.LISTED).values())

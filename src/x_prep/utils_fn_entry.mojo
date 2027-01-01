@@ -757,9 +757,8 @@ def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
             var column = _label_column(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n, outputs, k)
             held = _encode(Int(column.unsafe_ptr()), q[unsafe_offset=_Q_DTYPE], n)
             _ = len(column)  # read through its address above
-        codes.append(held.codes.copy())
         if not there:
-            at = Int(codes[k].unsafe_ptr())
+            at = Int(held.codes.unsafe_ptr())  # (the list goes to `codes` below, its words where they are)
         var classes = List[Float64](length=held.count(), fill=1.0)
         if given.form == _CW_BALANCED:
             if subsample:
@@ -781,6 +780,9 @@ def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         var table = p.prog.put_floats(classes)
         var place = p.there(at, n) if there else p.given(at, n)
         weight = _scaled(p, weight, n, table, 1, 1, -1, place)
+        var own = List[Int32]()
+        swap(own, held.codes)
+        codes.append(own^)
     var fields = _named([String("sample_weight")], [FN_F32])
     comptime if HOST_RAN_REPORTS:
         # (lane w923: a data-sized pass over the labels ran on the CPU; the program lays the weights out after it)

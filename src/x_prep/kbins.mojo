@@ -254,11 +254,12 @@ def kbins_gw_unit(t: Int, f: FP, q: IP):
     arrives zeroed)."""
     var n = p(q, 1)
     var d = p(q, 2)
-    var c = t
+    var codes = p(q, 0) + t
+    var W = p(q, 3)
+    var GW = p(q, 4) + t * n
     for i in range(n):
-        var k = Int(ld(f, p(q, 0) + i * d + c))
-        var o = p(q, 4) + c * n + k
-        st(f, o, add(ld(f, o), ld(f, p(q, 3) + i)))
+        var o = GW + Int(ld(f, codes + i * d))
+        st(f, o, add(ld(f, o), ld(f, W + i)))
 
 
 @always_inline
@@ -293,19 +294,26 @@ def kbins_wq_unit(t: Int, f: FP, q: IP):
     var total = Float32(0)
     for g in range(m):
         total = add(total, _gw(f, U, G, g))
+    # ONE WALK over the groups for all levels (they ascend, x_prep/cpu2_prep.mojo `c2_grid_unit`): the first group that reaches
+    # a level is not before the one that reached the level below it, so the walk goes on from there, cum the same fold
+    var averaged = p(q, 7) != 0
+    var cum = Float32(0)
+    var g = -1  # the last group in cum
     for i in range(nb + 1):
         var adj = mul(div(ld(f, L + i), Float32(100)), total)
-        var cum = Float32(0)
         var found = -1
-        for g in range(m):
-            cum = add(cum, _gw(f, U, G, g))
-            if (adj > Float32(0) and cum >= adj) or (adj == Float32(0) and cum > Float32(0)):
+        while True:
+            if g >= 0 and ((adj > Float32(0) and cum >= adj) or (adj == Float32(0) and cum > Float32(0))):
                 found = g
                 break
+            if g + 1 >= m:
+                break
+            g += 1
+            cum = add(cum, _gw(f, U, G, g))
         if found < 0:
             found = m - 1
         var v = ld(f, U + found)
-        if p(q, 7) != 0 and not (sub(cum, adj) > Float32(1.1920929e-07)):
+        if averaged and not (sub(cum, adj) > Float32(1.1920929e-07)):
             var nxt = found
             for h in range(found + 1, m):
                 if _gw(f, U, G, h) > Float32(0):

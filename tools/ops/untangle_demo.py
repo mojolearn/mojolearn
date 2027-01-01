@@ -33,6 +33,10 @@ THE SCENARIOS AND THEIR CEILINGS (by the lane's reading of the key code; the run
   notice      one notice code added (a leaf, core/member_notice_code_<name>.mojo) and named by the renderer
               (core/member_notice_text.mojo, 4 libraries and the front since 2026-12-27; 7 and the front before).
               Before lane w622: the 15 libraries of core/member_notices.mojo and the renderer's.
+  device_op   one operation of the resident store added (a leaf, core/xp_dev_<topic>.mojo, the count leaf raised, and
+              its shape a row of the answering store's schema, x_prep/store_transport_schema.mojo): the prep unit, which
+              owns the store. Before lane w1371: every library (core/transport_abi.mojo, which all of them compile, held
+              the number, the shape and the count).
 
 THE EXAMPLE EDITS OF docs/ARCHITECTURE.md (lane w1111, 2026-12-29): HEALTH below, one scenario a row of that file's last
 table, measured by the same keys:
@@ -127,6 +131,10 @@ CEILINGS = {
     "family": frozenset(("front", "evidence")),
     "family_unit": FAMILY_MAP_LIBRARIES | {"front", "index"},
     "notice": NOTICE_TEXT_LIBRARIES | {"front"},
+    # lane w1371, by reading: x_prep/store_transport_schema.mojo is imported by the store's two entries
+    # (x_prep/store_transport_device.mojo, x_prep/transport_device.mojo), which the prep unit's root compiles and the
+    # front reaches only through split forms (core/seam_store.mojo, x_prep/seam_prep.mojo)
+    "device_op": frozenset(("prep",)),
 }
 SCENARIOS = tuple(CEILINGS)
 
@@ -154,6 +162,16 @@ NOTICE_TEXT = "src/core/member_notice_text.mojo"
 #: the renderer's last import of the record (one line, the demo's anchor)
 NOTICE_ANCHOR = ("from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_SELF_K_BEST"
                  "  # audit w550-a7a")
+#: lane w1371: the next free number of the resident store's operations, core/xp_dev_count.mojo's XP_DEV_OPERATION_END of
+#: this checkout (read, never a second copy), the demonstration's leaf, and the answering store's schema with the two
+#: lines the edit stands behind (its last import and the refusal that ends `xp_dev_schema`)
+XP_DEV_COUNT = "src/core/xp_dev_count.mojo"
+XP_DEV_NUMBER = int(re.search(r"^comptime XP_DEV_OPERATION_END = (\d+)$", (
+    Path(__file__).resolve().parents[2] / XP_DEV_COUNT).read_text(), re.M).group(1))
+XP_DEV_LEAF = "src/core/xp_dev_untangle_demo.mojo"
+XP_DEV_SCHEMA = "src/x_prep/store_transport_schema.mojo"
+XP_DEV_ANCHOR = "from core.xp_dev_votes import SLOT_VOTE_HEAD, SLOT_VOTE_MEMBER, XP_DEV_VOTED\n"
+XP_DEV_END = '    raise Error("x_prep transport ABI: unknown operation " + String(op))\n'
 
 
 def _replace_once(tree: Path, rel: str, old: str, new: str) -> None:
@@ -237,8 +255,24 @@ def edit_notice(tree: Path) -> None:
                   NOTICE_ANCHOR + "\nfrom core.member_notice_code_untangle_demo import MEMBER_NOTICE_UNTANGLE_DEMO\n")
 
 
+def edit_device_op(tree: Path) -> None:
+    """One operation of the resident store added the way core/transport_abi.mojo's note says: its leaf, the count leaf
+    raised, and its shape a row of the answering store's schema."""
+    leaf = tree / XP_DEV_LEAF
+    if leaf.exists():
+        raise SystemExit("untangle_demo: %s exists already" % XP_DEV_LEAF)
+    leaf.write_text('# SPDX-License-Identifier: Apache-2.0\n"""The demonstration\'s operation (tools/ops/untangle_demo.py)."""'
+                    "\n\ncomptime XP_DEV_UNTANGLE_DEMO = %d\n" % XP_DEV_NUMBER)
+    _replace_once(tree, XP_DEV_COUNT, "comptime XP_DEV_OPERATION_END = %d\n" % XP_DEV_NUMBER,
+                  "comptime XP_DEV_OPERATION_END = %d\n" % (XP_DEV_NUMBER + 1))
+    _replace_once(tree, XP_DEV_SCHEMA, XP_DEV_ANCHOR,
+                  XP_DEV_ANCHOR + "from core.xp_dev_untangle_demo import XP_DEV_UNTANGLE_DEMO\n")
+    _replace_once(tree, XP_DEV_SCHEMA, XP_DEV_END,
+                  "    if op == XP_DEV_UNTANGLE_DEMO:\n        return (0, 1)\n" + XP_DEV_END)
+
+
 EDITS = {"param": edit_param, "estimator": edit_estimator, "family": edit_family, "family_unit": edit_family_unit,
-         "notice": edit_notice}
+         "notice": edit_notice, "device_op": edit_device_op}
 
 
 # ---------------------------------------------------------------- THE EXAMPLE EDITS (module note)

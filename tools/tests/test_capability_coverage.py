@@ -316,6 +316,19 @@ def test_a_rule_that_has_a_rule():
     assert rule_readers.recorded("exp") is True and rule_readers.recorded("erf") is False and rule_readers.recorded("hyperu") is None
 
 
+def test_how_a_rule_is_written():
+    # (cluster/rule_rows_cluster.mojo: estimate_bandwidth's rule is its own formula, `stated`; vq.whiten's is written by the family; erf's
+    # is a row of function_rules_special.mojo's table of partial derivatives)
+    forms = rule_readers.rule_forms()
+    assert forms["cluster.estimate_bandwidth"] == rule_readers.DERIVED and forms["cluster.vq.whiten"] == rule_readers.WRITTEN
+    assert forms["special.erf"] == rule_readers.TABLE and "special.no_such_function" not in forms
+    assert set(forms.values()) <= {rule_readers.DERIVED, rule_readers.TABLE, rule_readers.WRITTEN, rule_readers.FORM_UNREAD}
+    counted = {name: counts for name, _, counts in V.COLUMNS}
+    entry = {"kind": "function", "path": "cluster.estimate_bandwidth"}
+    assert counted["rule_derived"](entry) and not counted["rule_written"](entry)
+    assert not counted["rule_derived"](dict(entry, kind="estimator"))
+
+
 # ---- what decides a reason
 
 def test_the_schemas_kinds_decide():

@@ -1,0 +1,8 @@
+diff --git a/optimize/passive_qr.mojo b/optimize/passive_qr.mojo
+--- a/optimize/passive_qr.mojo
++++ b/optimize/passive_qr.mojo
+@@ -68,3 +68,3 @@
+     """`count` rotations of Q's columns, in their order."""
+-    for e in range(count):  # the rotations
++    for e in range(min(count, 0)):  # SABOTAGE (w1375-factor-unturned): Q keeps its columns when one leaves the set
+         var turn = turns.unsafe_offset(PQ_TURN * e)

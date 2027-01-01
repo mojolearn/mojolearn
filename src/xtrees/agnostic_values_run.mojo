@@ -25,6 +25,7 @@ one-chunk budget (`AGN_BUDGET`). A GPU glue image (one device context, the poole
 MOJOLEARN_AGN_IDN_SYN_POOL) and every other evaluator run the chunks in order on the calling thread.
 """
 from std.math import min, max
+from core.device_room import session_room
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
@@ -557,12 +558,14 @@ struct AgnRequest(Copyable, Movable):
     def device_forest(self) -> Bool:
         return len(self.forest) == 5
 
-    def linear_rows(self, per_row: Int) -> Int:
+    def linear_rows(self, per_row: Int) raises -> Int:
         """The explained rows of one resident linear chunk, `per_row` synthetic rows each: AGN_BUDGET_RESIDENT over the
         float32 words the device holds a synthetic row: its d features, or, where wider, its scores and outputs (a head's
-        binary64 probabilities count twice). A chunk size moves no bit."""
+        binary64 probabilities count twice); fewer where the device has less free (lane w1383; core/device_room.mojo). A
+        chunk size moves no bit: a row's masks are drawn by its own number and it is solved on its own. Once a call."""
         var words = self.k if self.head == AGN_HEAD_NONE else self.fits + 3 * self.k
-        return max(1, min(self.n, AGN_BUDGET_RESIDENT // max(1, per_row * max(self.d, words))))
+        var row = max(1, per_row * max(self.d, words))
+        return max(1, session_room(min(self.n, max(1, AGN_BUDGET_RESIDENT // row)), 4 * row))
 
 
 struct _Places(Movable):

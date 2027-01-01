@@ -1,0 +1,4 @@
+# THE FUNCTIONS WITH A DERIVATIVE RULE WHOSE GENERATED GRADIENT CHECK IS LEFT OUT (tools/ops/gen_gradient_checks.py LISTED). A row: path, why,
+# a tab between. Only where the check decides nothing AT THE DEFAULT-SETTINGS CASE'S OWN NUMBERS: a kink there (abs at 0, a maximum of two
+# equal values), an edge of the function's domain closer than the ladder's first step (2^-6), a value hundreds of times its slope. Never
+# for a rule that disagrees: that is a wrong rule, and it is repaired. A row whose function has no rule any more fails the tool.

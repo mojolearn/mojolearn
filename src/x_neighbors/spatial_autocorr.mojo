@@ -48,7 +48,7 @@ from std.memory import bitcast
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, gp_sort
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
-from x_neighbors.spatial_psort import ps_sort_pairs, PS_FILL_REPLICATES
+from x_neighbors.spatial_psort import ps_replicates_across, ps_sort_pairs, PS_FILL_REPLICATES
 from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
 from core.nan_canon import nan_f32 as _nan
@@ -778,12 +778,21 @@ struct AutocorrRequest(Copyable, Movable):
     var has_cols: Bool
 
 
+@always_inline
+def _sa_replicate(n: Int, m: Int) -> Int:
+    """The words of one replicate: keys, permutation, partials and statistics."""
+    return 3 * n + m * _blocks(n) + m
+
+
+def sa_most(request: AutocorrRequest) -> Int:
+    """The words a batch takes at most: every replicate's, or SA_BATCH_WORDS."""
+    return min(request.n_perms * _sa_replicate(request.n, request.m), SA_BATCH_WORDS)
+
+
 def sa_batch(n: Int, m: Int, n_perms: Int, words: Int = SA_BATCH_WORDS) -> Int:
-    """Replicates per batch: as many as `words` hold (keys, permutations, partials and statistics per
-    replicate), at least one, at most n_perms (a memory bound). The statistics are folded in the replicates' own
-    order, so the answer is the same for every batch size."""
-    var per = 3 * n + m * _blocks(n) + m
-    var b = words // max(per, 1)
+    """Replicates per batch: as many as `words` hold (`_sa_replicate`), at least one, at most n_perms (a memory
+    bound). The statistics are folded in the replicates' own order, so the answer is the same for every batch size."""
+    var b = words // max(_sa_replicate(n, m), 1)
     return max(1, min(b, max(n_perms, 1)))
 
 
@@ -825,8 +834,8 @@ def _sa_layout(mut lb: Lay, request: AutocorrRequest, batch: Int):
     lb.l(A_PKEY, batch * n if request.n_perms > 0 else 1)
     lb.l(A_SKEY, m)
     lb.l(A_SKEY2, m)
-    # the permutation sort's second slots, only where a batch sorts across the threads
-    var pairs2 = batch * n if request.n_perms > 0 and batch < PS_FILL_REPLICATES else 1
+    # the permutation sort's second slots, for the batches that sort across the threads
+    var pairs2 = max(ps_replicates_across(batch, request.n_perms) * n, 1) if request.n_perms > 0 else 1
     lb.i(A_PIDX2, pairs2)
     lb.l(A_PKEY2, pairs2)
 

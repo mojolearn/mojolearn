@@ -1,0 +1,84 @@
+--- a/scvi/scvi_member.mojo
++++ b/scvi/scvi_member.mojo
+@@ -447,7 +447,7 @@
+                 raise Error("ValueError: SCVI." + method + ": return_numpy=False is not offered: the result is a "
+                             + "NumPy array (pandas is not a dependency)")
+             continue
+-        if value.kind == SCHEMA_VALUE_NONE:
++        if value.kind == SCHEMA_VALUE_NONE or name == "dataloader":
+             continue
+         if name == "indices":
+             raise Error("ValueError: SCVI." + method + ": indices is not offered: pass the cells' rows, X[indices] "
+@@ -505,7 +505,7 @@
+     var held = MemberCsr()
+     var x = _counts_view(call[].x, held)
+     var batch = _codes(_array(call, 0), "batch")
+-    var labels = _codes(_array(call, 1), "labels")
++    var labels = CastIn.f32_c(0, 0, 0)
+     ref w = slot[].words
+     var warm = w[SCVI_W_WARM] != 0.0 and slot[].fitted
+     var genes = x.cols
+@@ -619,7 +619,7 @@
+     var held = MemberCsr()
+     var x = _counts_array(_array(call, 0), held)
+     var batch = _codes(_array(call, 1), "batch")
+-    var labels = _codes(_array(call, 2), "labels") if has_labels else CastIn.f32_c(0, 0, 0)
++    var labels = CastIn.f32_c(0, 0, 0)
+     _refuse_given(call, refused, refused_at, method)
+     if not slot[].fitted:
+         raise Error(_NOT_FITTED)
+@@ -638,9 +638,9 @@
+     var return_dist = False
+     var per_pass = 1
+     if code == SCVI_Q_LATENT:
+-        give_mean = scvi_value_truthy(_value(call, 1))
++        give_mean = True
+         if give_mean:
+-            n_samples = scvi_value_int(_value(call, 2), "mc_samples", 1)
++            n_samples = 1
+         chunk = scvi_value_opt_int(_value(call, 3), "batch_size", 1, SCVI_CHUNK_DEFAULT)
+         return_dist = scvi_value_truthy(_value(call, 4))
+     elif code == SCVI_Q_NORMALIZED:
+@@ -648,7 +648,7 @@
+         var lib = _library(_value(call, 2))
+         latent_library = lib[0]
+         library_size = lib[1]
+-        transform = _transform_batches(_value(call, 1))
++        transform = List[Int]()
+         return_mean = scvi_value_truthy(_value(call, 7))
+         chunk = scvi_value_opt_int(_value(call, 6), "batch_size", 1, SCVI_CHUNK_DEFAULT)
+         genes = _gene_positions(_array(call, 3), cfg.genes)
+@@ -828,7 +828,7 @@
+     var prefix_v = _value(call, 1)
+     var prefix = String("")
+     if prefix_v.kind == SCHEMA_VALUE_TEXT:
+-        prefix = prefix_v.text.copy()
++        prefix = String("")
+     elif prefix_v.kind != SCHEMA_VALUE_NONE:
+         raise Error("TypeError: SCVI: prefix must be a str or None")
+     var path = scvi_model_path(directory.text, prefix)
+--- a/scvi/scvi_schema.mojo
++++ b/scvi/scvi_schema.mojo
+@@ -124,7 +124,7 @@
+         Int(words[SCVI_W_DISPERSION]), Int(words[SCVI_W_LIKELIHOOD]), Int(words[SCVI_W_LATENT_DIST]),
+         1 if words[SCVI_W_OBSERVED_LIB] != 0.0 else 0,
+         1 if words[SCVI_W_ENCODE_COV] != 0.0 else 0,
+-        1 if words[SCVI_W_DEEP_INJECT] != 0.0 else 0,
++        1,
+         1 if (bn == 1 or bn == 3) else 0, 1 if (bn == 2 or bn == 3) else 0,
+         1 if (ln == 1 or ln == 3) else 0, 1 if (ln == 2 or ln == 3) else 0,
+     ]
+@@ -140,11 +140,11 @@
+         1 if words[SCVI_W_SHUFFLE] != 0.0 else 0,
+         Int(words[SCVI_W_KL_EPOCHS]), Int(words[SCVI_W_KL_STEPS]),
+         1 if words[SCVI_W_EARLY] != 0.0 else 0,
+-        Int(words[SCVI_W_PATIENCE]), Int(words[SCVI_W_CHECK_VAL]),
++        45, 1,
+         1 if warm else 0,
+     ]
+     var floats: List[Float64] = [
+-        words[SCVI_W_LR], words[SCVI_W_WEIGHT_DECAY], words[SCVI_W_EPS], words[SCVI_W_MIN_KL], words[SCVI_W_MAX_KL],
++        words[SCVI_W_LR], words[SCVI_W_WEIGHT_DECAY], 0.01, 0.0, words[SCVI_W_MAX_KL],
+         words[SCVI_W_MIN_DELTA], words[SCVI_W_TRAIN_SIZE], words[SCVI_W_VALIDATION_SIZE],
+     ]
+     return (ints^, floats^)

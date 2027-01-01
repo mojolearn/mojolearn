@@ -1556,7 +1556,7 @@ class RidgeClassifierCV(_SavedEstimator):
 class SGDClassifier(_SavedEstimator):
     """Linear classifier fitted by stochastic gradient descent."""
 
-    loss: Literal["hinge", "log_loss", "modified_huber", "squared_hinge", "perceptron"]
+    loss: Literal["hinge", "log_loss", "modified_huber", "squared_hinge", "perceptron", "squared_error", "huber", "epsilon_insensitive", "squared_epsilon_insensitive"]
     penalty: Literal["l2", "l1", "elasticnet"] | None
     alpha: Float
     l1_ratio: Float
@@ -1581,7 +1581,7 @@ class SGDClassifier(_SavedEstimator):
     store_history: bool
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, loss: Literal["hinge", "log_loss", "modified_huber", "squared_hinge", "perceptron"] = ..., *, penalty: Literal["l2", "l1", "elasticnet"] | None = ..., alpha: Float = ..., l1_ratio: Float = ..., fit_intercept: bool = ..., max_iter: Int = ..., tol: Float | None = ..., shuffle: bool = ..., verbose: Int = ..., epsilon: Float = ..., n_jobs: Int | None = ..., random_state: Int | Estimator | None = ..., learning_rate: Literal["constant", "optimal", "invscaling", "adaptive", "pa1", "pa2"] = ..., eta0: Float = ..., power_t: Float = ..., early_stopping: bool = ..., validation_fraction: Float = ..., n_iter_no_change: Int = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., warm_start: bool = ..., average: bool | Int = ..., batch_size: Literal["auto"] | Int | None = ..., store_history: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, loss: Literal["hinge", "log_loss", "modified_huber", "squared_hinge", "perceptron", "squared_error", "huber", "epsilon_insensitive", "squared_epsilon_insensitive"] = ..., *, penalty: Literal["l2", "l1", "elasticnet"] | None = ..., alpha: Float = ..., l1_ratio: Float = ..., fit_intercept: bool = ..., max_iter: Int = ..., tol: Float | None = ..., shuffle: bool = ..., verbose: Int = ..., epsilon: Float = ..., n_jobs: Int | None = ..., random_state: Int | Estimator | None = ..., learning_rate: Literal["constant", "optimal", "invscaling", "adaptive", "pa1", "pa2"] = ..., eta0: Float = ..., power_t: Float = ..., early_stopping: bool = ..., validation_fraction: Float = ..., n_iter_no_change: Int = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., warm_start: bool = ..., average: bool | Int = ..., batch_size: Literal["auto"] | Int | None = ..., store_history: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike, coef_init: ArrayLike | None = ..., intercept_init: ArrayLike | None = ..., sample_weight: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def sparsify(self) -> Self:

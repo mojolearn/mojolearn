@@ -1,20 +1,23 @@
 diff --git a/statespace/host.mojo b/statespace/host.mojo
 --- a/statespace/host.mojo
 +++ b/statespace/host.mojo
-@@ -9,7 +9,8 @@
+@@ -9,8 +9,9 @@
  Module state: none.
  """
  from core.hostptr import i32_ptr
--from statespace.request import KalmanRequest, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, ss_status_raise
 +from statespace.arith import ss_ptr
-+from statespace.request import KalmanRequest, SS_OP_LOGLIK, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, ss_status_raise
+ from statespace.request import (
+-    KalmanRequest, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, SS_OP_UC_COV, ss_status_raise,
++    KalmanRequest, SS_OP_LOGLIK, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, SS_OP_UC_COV, ss_status_raise,
+ )
  from statespace.seam_host_run import seam_ss_host_run
 
+@@ -17,6 +18,14 @@
 
-@@ -17,3 +18,11 @@
+ def ss_run_host(r: KalmanRequest) raises:
      """RUN on the host column; raises the lowest filter's refusal after every filter ran."""
-     seam_ss_host_run(r, r.nb, r.op == SS_OP_UC_FIT or r.op == SS_OP_UC_FORECAST or r.op == SS_OP_UC_PREDICT)
-     ss_status_raise(i32_ptr(r.out_status), r.nf)
+     seam_ss_host_run(r, r.nb, r.op == SS_OP_UC_FIT or r.op == SS_OP_UC_FORECAST or r.op == SS_OP_UC_PREDICT
+                      or r.op == SS_OP_UC_COV)
 +    # SABOTAGE w1084d-statespace-first-word-host (was MOJOLEARN_HOST_SABOTAGE): the first output word negated
 +    var target = r.out_mean
 +    if r.op == SS_OP_LOGLIK:
@@ -23,3 +26,4 @@ diff --git a/statespace/host.mojo b/statespace/host.mojo
 +        target = r.out_extra
 +    var first = ss_ptr(target)
 +    first[unsafe_offset=0] = -first[unsafe_offset=0]
+     ss_status_raise(i32_ptr(r.out_status), r.nf)

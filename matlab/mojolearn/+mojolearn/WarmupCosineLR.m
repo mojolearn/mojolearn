@@ -9,7 +9,7 @@ classdef WarmupCosineLR < mojolearn.Model
 %     warmup_steps: Warmup steps; >= 0 (int, default 0).
 %     total_steps: Last step of the decay (>= max(1, warmup_steps)), or None (int|None, default null).
 %     min_lr: The rate the decay ends at; finite and >= 0 (float, default 0.0).
-%     last_epoch: Must be -1 (the schedule starts at its first step; resume with load_state_dict) (int, default -1).
+%     last_epoch: The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (int, default -1).
 %   Methods: step, get_last_lr, get_lr, state_dict, load_state_dict, lr_at, lr_values, bits_at, lrs
 %   Fitted attributes (properties): last_epoch, base_lrs, optimizer, warmup_steps, total_steps, min_lr
 %

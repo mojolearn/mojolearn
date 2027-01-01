@@ -16,7 +16,7 @@ from core.resident_upload_count import handoff_slot_note
 from core.sparse_admit import SPARSE_COO, SPARSE_DESC_WORDS
 from core.sparse_counts import SPARSE_COUNTED, SPARSE_COUNT_WORD
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import XP_DEV_EDGES
+from core.xp_dev_sparse import XP_DEV_EDGES
 
 
 def connectivity_lent(descriptor: Int, n: Int) -> Bool:

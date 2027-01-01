@@ -12,7 +12,7 @@ linear_lr(optimizer, start_factor = 0.3333333333333333, end_factor = 1.0, total_
 \item{start_factor}{The first factor, in (0, 1] (default 0.3333333333333333).}
 \item{end_factor}{The last factor, in [0, 1] (default 1.0).}
 \item{total_iters}{The epochs of the change (default 5).}
-\item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
+\item{last_epoch}{The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (default -1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

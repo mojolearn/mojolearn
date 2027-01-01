@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE GENERATED GRADIENT CHECKS: for every function that has a derivative rule and a call the library admits, a verify test that sets the
+rule's gradient beside a numerical one that no rule enters, and states that they agree (lane w1376; AGENTS.md "Every operation says what
+it can do": "a gradient where one is defined"). A rule is checked whoever wrote it and however: one derived from its function's own formula
+(src/autograd/function_rule_state.mojo), one of a table, one written by hand. The check is the library's own
+(`differentiate.check_gradient`, docs/families/differentiate.md): nothing here computes a derivative.
+
+    python3 tools/ops/gen_gradient_checks.py                 write the tests, a file a domain, and the arm's row
+    python3 tools/ops/gen_gradient_checks.py --check         rc 1 with a line "GRADIENT <file> ..." per file that is not what this writes
+    python3 tools/ops/gen_gradient_checks.py --why FILE      write FILE, a line per function with a rule and without a test: path, what, why
+
+WHAT IS WRITTEN
+  src/core/schema/verify_lanes.d/gradient_gen_<domain>.json    the tests; no other file of that name is kept
+  tools/identity_lanes/coverage_sabotage.tsv                   between the two marks (MARKS), ONE arm (ARM): a derivative rule with a wrong
+                                                               constant, which the test of its function must then refuse
+
+A TEST, identity.gradient.<path> (the functions of one law together, at most GROUP_MOST of them, as the residency tests group them):
+  the case's arrays as tensors of a session that records nothing; the function called on them as a node (Session.function); its answer y
+  made ONE number, f = sum(y) + sum(y y); the program from the tensors to f captured, saved and given to a UserObjective; then
+  differentiate.check_gradient(f, x) at the case's own numbers. x holds the arrays that the rule gives a gradient in (its variables, in the
+  program's order, flattened); the other arrays are `args`, whose derivatives check_gradient does not take.
+WHY f. A check of sum(y) alone sees the Jacobian's column sums; with sum(y y) each element of y weighs 1 + 2 y, its own number, so a rule
+  that is wrong in one element of the answer and right in the sum is seen. One number keeps the answer's extents out of this tool: the
+  gradient has as many numbers as x, which the case states.
+WHAT IT STATES: `agrees` is 1 for every variable. check_gradient decides it: |autodiff - df| <= atol + rtol |df| with its defaults
+  (1e-5 and 1e-3, torch.autograd.gradcheck's), autodiff the reverse sweep through the rule in float32, df central differences of the
+  program's values under a 64-bit stencil.
+THE STEP, AND WHY THE TOLERANCE HOLDS (STEP): the ladder starts at h = 2^-6 and halves it. The stencil of order 8 leaves h^8 |f^(9)| / 9!
+  beside df, nothing in float32; what is left is the rounding of f, a float32 number: 2^-24 |f| / h = 4e-6 |f| at the first step, under
+  rtol |df| = 1e-3 |df| wherever |f| is not hundreds of times |df|. A step of 2^-6 also keeps a default case's numbers inside the
+  function's domain where SciPy's 1/2 would leave it. Where a check decides nothing (a kink at the case's own numbers, a domain's edge
+  closer than the step, a value hundreds of times its slope) the function is a row of LISTED, with why: a row whose function has no test
+  any more fails this tool.
+
+WHERE THE CALLS COME FROM: tools/ops/gen_residency_tests.py `function_call` (the lane "defaults" of src/capi/tests/conformance.d: a case
+an operation at its default settings, on a handful of numbers), with what it found of the rule (`Call.leaves`: the real arrays of the
+arguments the rule's words list). So a function has a gradient check exactly where it can have a residency test of its backward.
+
+WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it (the residency generator's words, and):
+  no rule   the rule gives no gradient in an array of the case (its words list none that the case gives as real numbers)
+  whole     an array of the case holds whole numbers or complex pairs: a UserObjective's program takes real inputs
+  size      the case has more than MOST variables: a check costs a ladder a variable
+  listed    tools/ops/gradient_checks_listed.tsv: path, why (a tab between)
+
+SECOND ORDER is not written here: check_gradient compares first derivatives, and Program.grad, which would hand it a gradient's program,
+serves no library call (its doc: "any other operation is refused by name"). What it needs is an item of docs/plans/OPEN_WORK_0.9.2.md
+("The generated gradient checks, second order").
+
+THESE FILES ARE NO OTHER GENERATOR'S INPUT: tools/ops/gen_residency_tests.py leaves them out of the tests it reads for recipes (GENERATED
+there), or a check's program would become the shortest recipe of UserObjective and its files would follow this tool's.
+
+DETERMINISTIC: the order is the paths' byte order; no date, commit or measured number is written. PARALLEL: the residency generator's own
+reading of the cases and the tests (fork_map.py), then the functions over the cores.
+RUN IT AFTER gen_function_schema.py (it writes the cases) and run gen_verify_table.py again where it changed a file."""
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fork_map  # noqa: E402
+import gen_residency_tests as R  # noqa: E402  (the library read once, a function's call at its default case, a test's calls)
+from adapter_templates import views  # noqa: E402
+from residency_calls import Untested  # noqa: E402
+
+LANES = "src/core/schema/verify_lanes.d"
+PREFIX = "gradient_gen_"
+LISTED = "tools/ops/gradient_checks_listed.tsv"
+ARMS = "tools/identity_lanes/coverage_sabotage.tsv"
+#: the lines of ARMS between which this file's row stands
+MARKS = ("# BEGIN gradient arms, WRITTEN BY tools/ops/gen_gradient_checks.py; do not edit", "# END gradient arms")
+#: the arm: its name, its patch (a rule's constant, wrong by a ninth), and the function whose test must refuse it
+ARM = ("gradient-rule-constant", "autograd/sabotage/w1376_erf_rule_constant.patch", "special.erf")
+NAME = "identity.gradient."
+#: the most variables of one check (a ladder a variable, each of its points a call of the function)
+MOST = 16
+#: the ladder's first step (module note, THE STEP)
+STEP = 0.015625
+CHECK = "differentiate.check_gradient"
+
+
+def checked(lib, path):
+    """The Call of function `path` whose rule can be checked at its default-settings case, with the tensors in the program's order:
+    (the call, its variables, its other tensors), the last two as places among `call.tensors`."""
+    call = R.function_call(lib, path)
+    if not call.leaves:
+        raise Untested("no rule", "its rule gives no gradient in an array that its case gives as real numbers")
+    if any(t.dtype != "F32" or t.pairs for t in call.tensors):
+        raise Untested("whole", "an array of its case holds whole numbers or complex pairs")
+    variables = sorted(set(call.leaves))
+    others = [k for k in range(len(call.tensors)) if k not in variables]
+    if sum(math.prod(call.tensors[k].shape) for k in variables) > MOST:
+        raise Untested("size", "its case has more than %d variables" % MOST)
+    if any(isinstance(x, str) for k in range(len(call.tensors)) for x in call.tensors[k].data):
+        raise Untested("form", "an array of its case holds a number that is none (nan, inf)")
+    return call, variables, others
+
+
+def flat(call, places):
+    """The elements of the tensors `places` of `call`, one after another."""
+    return [float(x) for k in places for x in call.tensors[k].data]
+
+
+def check_calls(t, made, slug):
+    """The calls of one function's check into the test `t`; the check's own call is returned, not appended."""
+    call, variables, others = made
+    given = [t.tensor(x) for x in call.tensors]
+    y = t.node(call.path, call.arguments, given, answered=True)
+    plain = t.operation("sum", {"key": "input", "ref": y})
+    squares = t.operation("mul", {"key": "input", "ref": y}, {"key": "other", "ref": y})
+    weighed = t.operation("sum", {"key": "input", "ref": squares})
+    both = t.operation("add", {"key": "input", "ref": plain}, {"key": "other", "ref": weighed})
+    one = t.operation("reshape", {"key": "input", "ref": both}, {"key": "shape", "kind": "integers", "integers": [1]})
+    program, objective = t.name("p"), t.name("u")
+    saved = "{verify_dir}/gradient-%s.prog" % slug
+    t.calls.append({"method": "capture", "values": [{"key": "inputs", "ref": given[k]} for k in variables + others]
+                    + [{"key": "outputs", "ref": one}], "as": program})
+    t.calls.append({"on": program, "method": "save", "values": [{"key": "path", "kind": "str", "text": saved}]})
+    t.calls.append({"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": saved}], "as": objective})
+    x, args = flat(call, variables), flat(call, others)
+    arrays = [{"key": "x", "dtype": "F64", "shape": [len(x)], "data": x}]
+    if args:
+        arrays.append({"key": "args", "dtype": "F64", "shape": [len(args)], "data": args})
+    arrays.append({"key": "initial_step", "dtype": "F64", "shape": [1], "data": [STEP]})
+    return {"function": CHECK, "digest": True, "values": [{"key": "f", "ref": objective}], "arrays": arrays}, len(x)
+
+
+def agrees(count):
+    return [{"name": "agrees", "values": [1] * count, "atol": 0}]
+
+
+NOTE = ("The derivative rule of %s beside a numerical derivative, at the default-settings case: the answer y of each as one number, "
+        "sum(y) + sum(y y), in a saved program; differentiate.check_gradient in %s. The tamper moves the first check's x.")
+SOURCE = ("By definition of differentiate.check_gradient: agrees is 1 where |autodiff - df| <= 1e-5 + 1e-3 |df|, autodiff the reverse sweep "
+          "through the rule, df central differences of the program under a 64-bit stencil from a step of 2^-6, which leaves 2^-24 |f| / h = "
+          "4e-6 |f| of float32's rounding and nothing of the stencil's order (tools/ops/gen_gradient_checks.py THE STEP). A rule is right "
+          "where the two agree; the count of 1s is the count of the case's variables.")
+
+
+def said(made):
+    call, variables, _ = made
+    names = [k for k, v in call.arguments.items() if set(R.places(v)) & set(variables)]
+    return "%s of %s" % (" and ".join(names), call.path)
+
+
+def gradient_lane(name, held):
+    """The test of the functions `held` [(a Call, its variables, its others)]: a check each, the first one the test's own expectation."""
+    t, checks = R.Text(slug=R.slug_of(name)), []
+    for k, made in enumerate(held):
+        check, count = check_calls(t, made, "%s-%d" % (R.slug_of(name), k))
+        if k == 0:
+            first, check = count, dict(check, tamper=True)
+        else:
+            check = dict(check, expect=agrees(count))
+        t.calls.append(check)
+        checks.append(check)
+    return {"lane": NAME + name, "profile": "identity",
+            "note": NOTE % (", ".join(m[0].path for m in held), "; ".join(said(m) for m in held)),
+            "expect": agrees(first), "expect_source": SOURCE, "estimator": "Session", "construct": {"record": False}, "fit": False,
+            "calls": t.calls}
+
+
+def read_listed(path):
+    """{a path: why} of the functions a person has listed (module note)."""
+    out = {}
+    for number_, line in enumerate(path.read_text().split("\n") if path.is_file() else [], 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        columns = line.split("\t")
+        if len(columns) != 2 or not columns[1].strip() or columns[0] in out:
+            raise SystemExit("gen_gradient_checks: %s:%d: a row is a path and why, a tab between, once" % (LISTED, number_))
+        out[columns[0]] = columns[1]
+    return out
+
+
+def made(lib, listed):
+    """({a domain: [its tests]}, [(a path, what, why)] of the functions with a rule and without a test)."""
+    paths = sorted((p for p in lib.functions if p in lib.ruled and R.public(lib, p) and not p[0].isupper()), key=lambda p: p.encode())
+
+    def one(path):
+        if path in listed:
+            return Untested("listed", listed[path])
+        try:
+            return checked(lib, path)
+        except Untested as why:
+            return why
+    left, by_domain, found = [], {}, {}
+    for path, x in zip(paths, fork_map.fork_map(one, paths)):
+        if isinstance(x, Untested):
+            left.append((path, x.what, x.why))
+        else:
+            found[path] = x
+            by_domain.setdefault(views.domain(path), []).append(x[0])
+    idle = sorted(p for p in listed if p not in paths)
+    if idle:
+        raise SystemExit("gen_gradient_checks: %s: no function with a rule has these names: %s" % (LISTED, ", ".join(idle)))
+    out = {}
+    for domain in sorted(by_domain):
+        out[domain] = [gradient_lane(name, [found[c.path] for c in calls]) for name, calls in R.groups(by_domain[domain])]
+    return out, left
+
+
+def file_text(domain, lanes):
+    """A file of verify tests: a line a member of a test, a line a call."""
+    def text(value):
+        return json.dumps(value, ensure_ascii=False)
+    out = ["{\"source\": %s," % text("GENERATED by tools/ops/gen_gradient_checks.py from the default-settings cases of `%s`; do not edit. "
+                                     "What the tests state and where the cases come from: its module note." % domain), " \"lanes\": ["]
+    for k, x in enumerate(lanes):
+        out += ["  {\"lane\": %s, \"profile\": %s," % (text(x["lane"]), text(x["profile"]))]
+        out += ["   %s: %s," % (text(key), text(x[key])) for key in ("note", "expect", "expect_source")]
+        out.append("   \"estimator\": %s, \"construct\": %s, \"fit\": %s," % tuple(map(text, (x["estimator"], x["construct"], x["fit"]))))
+        calls = [("   \"calls\": [" if j == 0 else "             ") + text(c) for j, c in enumerate(x["calls"])]
+        out.append(",\n".join(calls) + "]}" + ("," if k + 1 < len(lanes) else ""))
+    return "\n".join(out) + "\n ]}\n"
+
+
+def arm_rows(tests):
+    """The row of ARMS: the test that holds the arm's function."""
+    name, patch, path = ARM
+    held = [x["lane"] for lanes in tests.values() for x in lanes
+            if any(v.get("text") == path for c in x["calls"] for v in c.get("values") or [])]
+    if not held:
+        raise SystemExit("gen_gradient_checks: no test checks %s, whose rule the arm %s makes wrong: name another function in ARM and cut "
+                         "its patch" % (path, name))
+    return ["\t".join((name, patch, "capi", "cpu+gpu", "core:" + held[0], (
+        "The rule of %s has a wrong constant (the patch: src/autograd/function_rules_special.mojo SPECIAL_RULES, 1.25 for 2 / sqrt(pi)): "
+        "the reverse sweep is a ninth larger than the numerical derivative, agrees is 0 where the test states 1: REFUSED on both columns."
+        % path)))]
+
+
+def with_rows(text, rows):
+    """The arm table's text with `rows` between its two marks, at its end where it has none."""
+    block = "\n".join([MARKS[0], *rows, MARKS[1]]) + "\n"
+    start, end = text.find(MARKS[0]), text.find(MARKS[1])
+    if start < 0 or end < 0:
+        return text + ("" if text.endswith("\n") else "\n") + block
+    return text[:start] + block + text[end + len(MARKS[1]) + 1:]
+
+
+def files_of(repo, tests):
+    """{a file, relative to `repo`: its text}."""
+    out = {"%s/%s%s.json" % (LANES, PREFIX, domain): file_text(domain, lanes) for domain, lanes in tests.items()}
+    out[ARMS] = with_rows((repo / ARMS).read_text(encoding="utf-8"), arm_rows(tests))
+    return out
+
+
+def main(argv=None, repo=REPO):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    what = ap.add_mutually_exclusive_group()
+    what.add_argument("--check", action="store_true", help="compare the files with what would be written; writes nothing")
+    what.add_argument("--why", type=Path, metavar="FILE", help="write the functions with a rule and without a test, and why, into FILE")
+    args = ap.parse_args(argv)
+    repo = Path(repo)
+    tests, left = made(R.Library(repo), read_listed(repo / LISTED))
+    lanes = [x for held in tests.values() for x in held]
+    checks = sum(1 for x in lanes for c in x["calls"] if c.get("function") == CHECK)
+    why = {}
+    for _, word, _ in left:
+        why[word] = why.get(word, 0) + 1
+    print("gen_gradient_checks: %d checks in %d tests of %d domains; with a rule and without a check: %s" % (
+        checks, len(lanes), len(tests), ", ".join("%d %s" % (n, w) for w, n in sorted(why.items())) or "none"))
+    if args.why:
+        args.why.write_text("".join("\t".join(row) + "\n" for row in [("path", "what", "why")] + left))
+        return 0
+    files = files_of(repo, tests)
+    stale = [p for p in sorted((repo / LANES).glob(PREFIX + "*.json")) if p.relative_to(repo).as_posix() not in files]
+    if args.check:
+        wrong = ["%s differs" % name for name, text in sorted(files.items())
+                 if not (repo / name).is_file() or (repo / name).read_text(encoding="utf-8") != text]
+        wrong += ["%s is no longer written" % p.relative_to(repo).as_posix() for p in stale]
+        for line in wrong:
+            print("GRADIENT %s" % line)
+        return 1 if wrong else 0
+    for name, text in files.items():
+        (repo / name).write_text(text, encoding="utf-8")
+    for p in stale:
+        p.unlink()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -639,13 +639,18 @@ def _blom(i: Int, over: D64) -> D64:
 
 
 def sk_shapiro_unit(t: Int, f: FP, q: IP):
-    """q = [SORTED, n, START, nb, REC]; t = c nb + b. Over positions [b SK_BLOCK, (b + 1) SK_BLOCK) of line c's m sorted
+    """q = [SORTED, n, START, nb, REC, SCORES]; t = c nb + b. Over positions [b SK_BLOCK, (b + 1) SK_BLOCK) of line c's m sorted
     values: sum m_i^2, sum y, sum m_i y, sum y^2, m_i the expected normal order statistics (`_blom`), y the value less
-    the middle one (exact in float64, SciPy's own shift): float64 words."""
+    the middle one (exact in float64, SciPy's own shift): float64 words.
+    SCORES (-1: none): the n statistics of a line that lacks no value, one float64 word a position, the same for every such line.
+    REC -1, t = b: the stage before, which writes them (the one body, so that an Apple kernel holds the quantile once)."""
     var nb = p(q, 3)
     var c = t // nb
     var b = t - c * nb
-    var m = ldi(f, p(q, 2) + 2 * c + 1)
+    var scores = p(q, 5)
+    var writes = p(q, 4) == -1
+    var m = p(q, 1) if writes else ldi(f, p(q, 2) + 2 * c + 1)
+    var held = scores != -1 and not writes and m == p(q, 1)
     var at = p(q, 0) + c * p(q, 1)
     var s0 = D64_ZERO
     var s1 = D64_ZERO
@@ -655,12 +660,17 @@ def sk_shapiro_unit(t: Int, f: FP, q: IP):
         var middle = _sorted_x(f, at + m // 2)
         var over = dadd(dfrom_int(m), _q(1, 4))
         for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
-            var e = _blom(i, over)
+            var e = _get_d(f, scores + 2 * i) if held else _blom(i, over)
+            if writes:
+                _put_d(f, scores + 2 * i, e)
+                continue
             var y = dsub(_sorted_x(f, at + i), middle)
             s0 = dadd(s0, dmul(e, e))
             s1 = dadd(s1, y)
             s2 = dadd(s2, dmul(e, y))
             s3 = dadd(s3, dmul(y, y))
+    if writes:
+        return
     var rec = p(q, 4) + 2 * SK_SW_REC * t
     _put_d(f, rec, s0)
     _put_d(f, rec + 2, s1)

@@ -87,6 +87,9 @@ from residency_calls import (  # noqa: E402
 
 LANES = "src/core/schema/verify_lanes.d"
 PREFIX = "residency_gen_"
+#: the files of tests that a generator of this kind writes (this one's; tools/ops/gen_gradient_checks.py's, lane w1376): none is read for
+#: a recipe or a gradient, or one generator's files would follow the other's
+GENERATED = (PREFIX, "gradient_gen_")
 LISTED = "tools/ops/residency_tests_listed.tsv"
 ARMS = "tools/identity_lanes/coverage_sabotage.tsv"
 #: the lines of ARMS between which this file's rows stand
@@ -143,7 +146,7 @@ class Library:
         self.excluded = gen_import_formats.excluded_names(self.repo)
         self.ruled, self.forms = rule_readers.ruled(), rule_readers.class_forms()
         #: the verify tests that are not this file's own
-        self.hand = sorted(p for p in (self.repo / LANES).glob("*.json") if not p.name.startswith(PREFIX))
+        self.hand = sorted(p for p in (self.repo / LANES).glob("*.json") if not p.name.startswith(GENERATED))
         #: {a path: the arguments a verify test reads a gradient of}; the paths whose copies one counts, without one
         self.gradients, self.counted = {}, set()
         for gradients, moved, *_ in fork_map.fork_map(gen_catalog.lanes_read, self.hand):

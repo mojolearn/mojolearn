@@ -25,9 +25,9 @@ from bayesopt.model_pull_cells import (
     bo_clear, bo_even, bo_factor_bar, bo_front_bar, bo_front_head, bo_front_rows, bo_front_sample, bo_front_x, bo_left, bo_model_bar, bo_noised,
     bo_parts, bo_phi, bo_right, bo_seeds,
 )
-from bayesopt.point_cells import bo_avoided, bo_gather, bo_kept, bo_scatter
+from bayesopt.point_cells import bo_avoided, bo_best, bo_gather, bo_kept, bo_scatter, bo_tally
 from bayesopt.words import (
-    AK_COUNT, BC_ALPHA, BC_ANSWER, BC_ASKED, BC_AVOIDED, BC_BLOCKS, BC_GATHER, BC_KEPT, BC_SCATTER, BC_CHOSEN, BC_CLEAR, BC_CROSS, BC_DESCEND, BC_EVEN, BC_FACTOR, BC_FACTOR_BAR, BC_FOLD,
+    AK_COUNT, BC_ALPHA, BC_ANSWER, BC_ASKED, BC_AVOIDED, BC_BEST, BC_BLOCKS, BC_TALLY, BC_GATHER, BC_KEPT, BC_SCATTER, BC_CHOSEN, BC_CLEAR, BC_CROSS, BC_DESCEND, BC_EVEN, BC_FACTOR, BC_FACTOR_BAR, BC_FOLD,
     BC_FP_BOX, BC_FP_JOIN, BC_FP_KBAR, BC_FP_LOW, BC_FP_MEAN, BC_FP_NEXT, BC_FP_NOISE, BC_FP_OUTCOMES, BC_FP_ROW, BC_FP_SUM, BC_FP_X, BC_FP_Y,
     BC_FRONT_BAR, BC_FRONT_HEAD, BC_FRONT_ROWS, BC_FRONT_SAMPLE, BC_FRONT_X, BC_GRAM, BC_INCUMBENT, BC_INVERSE, BC_JITTER, BC_KBAR, BC_LEFT,
     BC_MODEL_ROW, BC_MOMENTS, BC_NOISED, BC_NORMAL, BC_OUTCOME, BC_PARTS, BC_PHI, BC_PICK, BC_PULL, BC_RANGE, BC_RAW, BC_REFERENCE, BC_RIGHT,
@@ -39,7 +39,8 @@ from bayesopt.words import (
 @always_inline
 def bo_cell[CELL: Int, KIND: Int](u: Int, a: QuadArgs, w: BW, s: PF, q: PI, table: QmcWP, scr: BW, one: PF):
     """Unit u of the launch CELL: w the column's 64-bit words, s its float32 ones, q its integers, table the Sobol words; scr and one the unit's own.
-    KIND: the acquisition function of BC_REFERENCE and BC_PICK; of BC_VALUE 1 for the gradients in the whole array (0 elsewhere)."""
+    KIND: the acquisition function of BC_REFERENCE and BC_PICK; of BC_VALUE 1 for the gradients in the whole array; of BC_BEST 1 for the best of the
+    runs' best (0 elsewhere)."""
     comptime if CELL == BC_RANGE:
         bo_range(u, w)
     elif CELL == BC_STAND:
@@ -178,3 +179,7 @@ def bo_cell[CELL: Int, KIND: Int](u: Int, a: QuadArgs, w: BW, s: PF, q: PI, tabl
         bo_scatter(u, a, w)
     elif CELL == BC_AVOIDED:
         bo_avoided(u, a, w)
+    elif CELL == BC_TALLY:
+        bo_tally(u, a, w)
+    elif CELL == BC_BEST:
+        bo_best[KIND == 1](u, a, w)

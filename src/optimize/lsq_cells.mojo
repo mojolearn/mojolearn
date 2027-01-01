@@ -187,8 +187,8 @@ def lsq_point_row(pp: PF, scr: PF, x: PF, e: Int, n: Int, y: PF, w: PF, flags: I
 
 
 # ---------------------------------------------------------------- nnls with no more rows than columns
-# A is m x n row major, m <= n (optimize/lsq_body.mojo `nnls_wide`). The active-set loop asks the data four things,
-# each one thread or task a row or a column:
+# A is m x n row major, m <= n (optimize/lsq_body.mojo `nnls_wide`). What the active-set loop asks of the data beside the
+# passive set's factor (optimize/passive_qr.mojo), each one thread or task a row or a column; and the row of a reduction:
 
 
 @always_inline
@@ -218,10 +218,10 @@ def nnls_size_part(b: PF, t: Int, m: Int) -> Float32:
 
 @always_inline
 def nnls_row_residual(A: PF, b: PF, passive: PI, xp: PF, k: Int, i: Int, n: Int) -> Float32:
-    """(b - A x)_i over the k passive columns (their numbers ascending in `passive`, their values in xp): every other
-    column's x is 0."""
+    """(b - A x)_i over the k passive columns (their numbers in `passive`, as they entered, their values in xp): every
+    other column's x is 0."""
     var acc = b[unsafe_offset=i]
-    for t in range(k):  # the passive columns, ascending
+    for t in range(k):  # the passive columns, in their order
         acc = _nd_sub(acc, _nd_mul(A[unsafe_offset=i * n + Int(passive[unsafe_offset=t])], xp[unsafe_offset=t]))
     return acc
 
@@ -233,16 +233,11 @@ def nnls_column_dual(A: PF, r: PF, j: Int, m: Int, n: Int) -> Float32:
 
 
 @always_inline
-def nnls_gather_row(A: PF, b: PF, passive: PI, k: Int, i: Int, m: Int, n: Int, row: PF):
-    """Row i of the passive set's system [A_P | b], k + 1 words; row m, one past A's last, is zeros (it makes the
-    system tall enough for the QR when the passive set has as many columns as A has rows, and changes no R)."""
-    if i >= m:
-        for t in range(k + 1):  # the zero row
-            row[unsafe_offset=t] = Float32(0)
-        return
-    for t in range(k):  # the passive columns, ascending
-        row[unsafe_offset=t] = A[unsafe_offset=i * n + Int(passive[unsafe_offset=t])]
-    row[unsafe_offset=k] = b[unsafe_offset=i]
+def nnls_gather_row(A: PF, b: PF, i: Int, n: Int, row: PF):
+    """Row i of [A | b], n + 1 words."""
+    for j in range(n):  # the columns
+        row[unsafe_offset=j] = A[unsafe_offset=i * n + j]
+    row[unsafe_offset=n] = b[unsafe_offset=i]
 
 
 @always_inline

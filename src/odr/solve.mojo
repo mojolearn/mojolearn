@@ -18,14 +18,14 @@ rest being made again from them by the same operations, so a run of a iterations
 from std.math import ceildiv
 from core.d64_words import D64_ZERO, dfma, dmul, dsqrt64, dv, dw
 from odr.adjoint_cells import adjoint_singles, adjoint_slots, curve_words, grad_weight_words
-from odr.cells import odr_scale, odr_slots
+from odr.cells import odr_kept, odr_scale
 from odr.column import OdrColumn
 from odr.observation import OdrObserved
 from odr.packed import OdrData
 from odr.words import (
     CK_BEARS, CK_POSITIVE, CK_WEIGHTS, NU_ALPHA, NU_LEN, OC_BACK, OC_CHECK, OC_CORE, OC_COSTS, OC_COVARIANCE, OC_CURVE, OC_DIFFER, OC_FLAGS, OC_JOIN,
     OC_LEAF, OC_NORMS, OC_PLUS, OC_PULL, OC_QUOTIENTS, OC_SCALE, OC_SLOPES, OC_SOLVE, OC_SPAN, OC_SUM, OC_TRIAL, OC_VALUES, OC_WEIGHT, ODR_BOTH, ODR_JOIN,
-    ODR_LIMIT, ODR_NO_RANK, ODR_NOT_FULL_RANK, ODR_RUN, ODR_STEP_CONVERGED, ODR_SUM_CONVERGED, OH_ARGS, OH_F, OH_FB, OH_FD, OH_FD_STEP, OH_LD, OH_LD_STEP,
+    ODR_LIMIT, ODR_NO_RANK, ODR_NOT_FULL_RANK, ODR_RUN, ODR_STEP_CONVERGED, ODR_SUM_CONVERGED, OH_ARGS, OH_F, OH_FB, OH_FD, OH_FD_STEP, OH_KEPT, OH_LD, OH_LD_STEP,
     OH_LE, OH_LE_STEP, OH_LEN, OH_M, OH_N, OH_NARGS, OH_NUM, OH_OUT, OH_P, OH_Q, OH_S, OH_S2, OH_SB, OH_SD, OH_SD_STEP, OH_SUMS, OH_T, OH_T2,
     OH_TRI, OH_V, OH_X, OH_Y, OU_CROSS, OU_DEFICIENT, OU_LEN, OU_SIZE, OU_STEP, WF_NONE, WR_LEN, odr_runs, tri_words, weight_each, weight_words,
 )
@@ -281,6 +281,7 @@ struct OdrRun(Movable):
         laid.part(OH_S2, p)
         laid.part(OH_T2, n * m)
         laid.part(OH_TRI, runs * tri_words(p))
+        laid.part(OH_KEPT, n * odr_kept(p, q, m))
         var at = laid.at
         self.we_given = at
         at += weight_words(g.data.we, q, n)
@@ -369,6 +370,12 @@ struct OdrRun(Movable):
         var m = self.g.data.m
         return 16 * (q * q * (p + m) + 3 * q * m * m + m * m * m + q * q * m + q * q * (p + q) + 1)
 
+    def _kept_work(self) -> Int:
+        """The operations of what is made of one that is kept."""
+        var q = self.g.data.q
+        var m = self.g.data.m
+        return 16 * (q * (self.g.p + m) + m * m + q * q + 1)
+
     def folded[C: OdrColumn](self, mut c: C, base: Int, width: Int, count: Int, largest: Bool = False) raises:
         """`count` blocks of `width` words from `base` on joined into the first."""
         var step = 1
@@ -424,11 +431,11 @@ struct OdrRun(Movable):
         self.sloped = True
 
     def eliminated[C: OdrColumn](self, mut c: C, alpha: Float64, second: Bool) raises:
-        """The observations' rows as one triangle."""
+        """The observations' rows as one triangle, their eliminations kept. `second`: those kept are this alpha's, at the same Jacobians."""
         c.put(self.at(OH_NUM) + NU_ALPHA, List[UInt64](length=1, fill=dw(alpha)))
-        var slots = odr_slots(self.g.p, self.g.data.q, self.g.data.m)
         var p = self.g.p
-        c.run[OC_LEAF](self.runs, slots, 0, ODR_RUN * (self._step_work() + 16 * self.g.data.q * p * p),
+        c.run[OC_LEAF](self.runs, max(self.g.data.m, p + 1), 0,
+                       ODR_RUN * ((self._kept_work() if second else self._step_work()) + 16 * self.g.data.q * p * p),
                        QuadArgs(i1=self.delta, i2=self.eps, i3=1 if second else 0))
         var step = 1
         while step < self.runs:  # driver-loop: over the levels (the logarithm of the runs)
@@ -440,7 +447,7 @@ struct OdrRun(Movable):
         self.eliminated(c, alpha, second)
         var a = QuadArgs(i1=self.delta, i2=self.eps, i3=1 if second else 0)
         c.run[OC_CORE](1, self.g.p + 1, 0, 1, a)
-        c.run[OC_BACK](self.g.data.n, odr_slots(self.g.p, self.g.data.q, self.g.data.m), 0, self._step_work(), a)
+        c.run[OC_BACK](self.g.data.n, self.g.data.m + self.g.data.q, 0, self._kept_work(), a)
         c.run[OC_NORMS](self.runs, self.g.data.q, 0, ODR_RUN * self._step_work(), a)
         return self.told(c)
 

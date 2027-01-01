@@ -153,11 +153,11 @@ def step_peak(p: OpsProgram, shapes: List[ShapeN], known: List[Bool], trainable:
 
 
 def peak_refusal(peak: ProgramPeak, device_bytes: Int, largest: String, training: Bool) -> String:
-    """Why a device of `device_bytes` bytes does not hold it, in words; empty where it does, or where the device does not say
-    its size (0). Against the whole device, not what is free now: what is free at the run is not known here, and storage the
-    session holds already is used again."""
+    """Why a device of `device_bytes` bytes does not hold it, in words; empty where it does, or where the device has no such
+    limit (0). Against the whole device, not what is free now: what is free at the run is not known here, and storage the
+    session holds already is used again. A step's figure is a bound (module note), and its words say so."""
     if not peak.known or device_bytes <= 0 or peak.total() <= device_bytes:
         return String("")
-    return (String("out of memory: ") + ("a training step" if training else "a run") + " of this program holds "
+    return (String("out of memory: ") + ("a training step of this program holds up to " if training else "a run of this program holds ")
             + String(peak.total()) + " bytes at one time and the device has " + String(device_bytes) + "; its largest value, "
             + String(peak.largest_bytes) + " bytes, is " + largest)
