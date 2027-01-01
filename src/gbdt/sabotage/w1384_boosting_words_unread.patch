@@ -1,0 +1,15 @@
+--- a/gbdt/gbdt_config_run.mojo
++++ b/gbdt/gbdt_config_run.mojo
+@@ -276,10 +276,10 @@
+     gbdt_push_float(w, config.od_pvalue)
+     gbdt_push_int(w, config.od_wait)
+     gbdt_push_int(w, config.use_best)
+-    gbdt_push_int(w, config.best_model_min_trees)
++    gbdt_push_int(w, 1)
+     gbdt_push_float(w, config.strength)
+     gbdt_push_int(w, 1 if config.pointwise else 0)
+-    gbdt_push_int(w, config.border_build_max_samples)
++    gbdt_push_int(w, 200000)
+     gbdt_push_int(w, config.permutation_count)
+     gbdt_push_int(w, config.ctr_permutation_id)
+     gbdt_push_int(w, config.boost_from_average)
