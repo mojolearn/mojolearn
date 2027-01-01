@@ -1750,13 +1750,38 @@ WRITTEN IN THE LANE'S SECOND ROUND (2027-01-01), not compiled, not run:
 - Tests: `members_together_w1431_logistic.json` (three), `_named.json` (four), `_kernel.json` (three); case 22 of the
   device room suite.
 
-LEFT (each with its files, its design and, where it was not written, the reason, in
-`~/mojolearn-evidence/w1431/tasks.txt`): LinearRegression (T1: the solve after the TSQR is about thirty calls of the
-decomposition kit with about six waits a fold; batching it needs queued forms of four operations of the kit that four
-runs share, and the solve cut into stages); KMeans (T2) and the trees (T3); the scores of a wave (T4); causalx's given
-models (T5: the set is made one level above `nested_start_fit`, which needs the host door's fit,
-`core/member_host_door.mojo` `_fit_steps`, cut at its member call); Ridge's iterative named solvers in rounds (T6);
-LogisticRegression's other solvers, and LinearSVC / LinearSVR / the QN regressors as members (T7).
+#### Continued by lane w1443 (2027-01-01)
+
+WRITTEN, not compiled, not run, each member's bits its lone fit's:
+
+- **KMeans** (`src/cluster/kmeans_members.mojo`; `identical` on NVIDIA and AMD): Lloyd's iterations of every live member in
+  rounds. **RandomForest and DecisionTree** (`src/ensemble/forest_members.mojo`; the same two) and **ExtraTrees**
+  (`src/extratrees/forest_members.mojo`; every vendor): a wave's candidates as more trees of the same launches.
+- **LogisticRegression of every solver**: OWL-QN, 'newton-cg', 'newton-cholesky', 'sag', 'saga' beside L-BFGS, in the same
+  rounds, a warm start too (`src/glm/impl/qn/qn_members.mojo`, `qn_members_machine.mojo`, `qn_members_newton.mojo`,
+  `qn_members_sag.mojo`). Left alone: store_history, a sparse X.
+- **Ridge 'sag' and 'saga'**: a thread block a member and target in one request's launches (LF_STEPS_MEMBERS).
+- **A wave's own scores** (scoring=None): MEMBER_OP_SCORE of several members (`src/core/abi/abi_members.mojo` THE SCORES),
+  asked by the search, answered by Ridge: the candidates over one side predict by one call.
+- **A cross-fit's nuisance models** (`src/causalx/crossfit.mojo` `_in_set`; `src/core/nested_start.mojo` THE FITS OF A SET):
+  the folds' fits stand at their member calls one inside another, and the family is asked once. `_fit_steps`' statements
+  behind its member call are two functions of their own.
+- Tests: `members_together_w1443_{kmeans,trees,logistic,scores,crossfit}.json`; cases 25 and 26 of the device room suite.
+
+STOPPED, with the reason found by reading:
+
+- **LinearRegression**: a fold's solve is a singular value decomposition whose body (`src/x_decomp/device.mojo`
+  `_svd_rounds`, tuned, shared by every kit) waits for a convergence word every XD_SVD_GROUP sweeps, drains its QR's passes
+  and waits again for its NaN test, and whose orthogonalization drains two more. The number of waits is the data's, inside
+  one operation, so a queued form of it does not exist without a machine of that body; queued forms of the three small
+  operations around it would save about four of more than ten waits and have no other user. Needs: the Jacobi solve of
+  several matrices in one grid (the matrices of a fold set have one shape), written and measured as its own kernel.
+- **Ridge 'lsqr' and 'sparse_cg' in rounds**: each iteration's dot products wait inside the identity profile's matrix product
+  over many rows on NVIDIA (`src/gemm/checks/gemm_identical.mojo`, DEVIATION 2595), so rounds would still wait a member at a
+  time. Needs: that product's long sum with a caller's workspace and no wait.
+
+NOT ASKED OF LANE w1443: LinearSVC, LinearSVR and the QN regressors as members (w1431's T7); the scores of the families
+other than Ridge (each needs its prediction entry to take several models over one X, as Ridge's several targets do).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
