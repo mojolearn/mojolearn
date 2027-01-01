@@ -216,9 +216,9 @@ def portfolio_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var lent = p[PW_LENT]
     var dmu = _up(ctx, a[0], pf_input_count(p[PW_SMU], n if has_mu else 0, batch), _lent(lent, 0))
     var dcov = _up(ctx, a[1], pf_input_count(p[PW_SCOV], n * n, batch), _lent(lent, 1))
-    var dlo = _up(ctx, a[2], pf_input_count(p[PW_SLO], n, batch))
-    var dhi = _up(ctx, a[3], pf_input_count(p[PW_SHI], n, batch))
-    var dt = _up(ctx, a[4], pf_input_count(p[PW_STARGET], 1 if has_t else 0, batch))
+    var dlo = _up(ctx, a[2], pf_input_count(p[PW_SLO], n, batch), _lent(lent, 2))
+    var dhi = _up(ctx, a[3], pf_input_count(p[PW_SHI], n, batch), _lent(lent, 3))
+    var dt = _up(ctx, a[4], pf_input_count(p[PW_STARGET], 1 if has_t else 0, batch), _lent(lent, 4))
     var dw = answer_words[DType.float32](ctx, a[5], batch * n, _lent(lent, 5))
     var drc = answer_words[DType.float32](ctx, a[6], batch * n, _lent(lent, 6))
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * PI_LEN)
@@ -383,7 +383,7 @@ def portfolio_rp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var lent = p[RW_LENT]
     var dcov = _up(ctx, a[0], pf_input_count(p[RW_SCOV], n * n, batch), _lent(lent, 0))
     var dmu = _up(ctx, a[1], pf_input_count(p[RW_SMU], n if has_mu else 0, batch), _lent(lent, 1))
-    var db = _up(ctx, a[2], pf_input_count(p[RW_SB], n, batch))
+    var db = _up(ctx, a[2], pf_input_count(p[RW_SB], n, batch), _lent(lent, 2))
     var dw = answer_words[DType.float32](ctx, a[3], batch * n, _lent(lent, 3))
     var drc = answer_words[DType.float32](ctx, a[4], batch * n, _lent(lent, 4))
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * PI_LEN)
