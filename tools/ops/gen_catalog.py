@@ -647,6 +647,11 @@ class Source:
                 if isinstance(entry, dict):
                     name = (module + "." if module else "") + str(entry.get("name"))
                     said = {k: v for k, v in entry.items() if k in ("keywords", "since", "process_state")}
+                    # (lane w1424: what a required array's own row says is read on the host; an optional one that no call need give says nothing of it)
+                    told = next(filter(None, (capability_facts.stated_host(a.get("doc")) for a in entry.get("arrays") or []
+                                              if isinstance(a, dict) and not a.get("optional"))), "")
+                    if told:
+                        said["array_host"] = told
                     if said:
                         self.words[name] = said
                     for owner, holder in [(name, entry)] + [("%s.%s" % (name, m.get("name")), m) for m in entry.get("methods") or []
@@ -861,7 +866,8 @@ class Source:
                       gradient_reason=self.gradient_reason(bool(within) or self.has_rule(path, words),
                                                            capability_facts.reason_of_function(answers(f), f["arrays"], f["params"]),
                                                            path),
-                      residency=capability_facts.function_residency(f, answers(f), stays, process_state, on),
+                      residency=capability_facts.function_residency(f, answers(f), stays, process_state, on,
+                                                                    self.words.get(path, {}).get("array_host", "")),
                       **self.backward(self.backs.get(path, ())), twice=bool(within) and self.rules.twice_differentiable(path),
                       takes=takes_words(f["arrays"], f["params"]), gives=answers_words(answers(f)),
                       restrictions=gradient + (["Not offered in Python: %s" % unwritten] if unwritten else []))

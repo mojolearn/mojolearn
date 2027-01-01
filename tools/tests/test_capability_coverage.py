@@ -252,6 +252,11 @@ def test_what_a_doc_and_a_schema_state_of_the_host():
     assert said([real], state=True)[0] == said([real], arrays=[words])[0] == said([text])[0] == "host_stated"
     assert said([real], doc="A. The walk runs on the CPU, also in a GPU library. B.") == (
         "host_stated", "The walk runs on the CPU, also in a GPU library.")
+    # (lane w1424) the row of an array that every call gives states it as the function's doc does; a test of zero copies goes before both
+    row = "Which distribution it is is read on the host."
+    f = {"arrays": [x], "devices": ["cpu", "gpu"], "doc": "D."}
+    assert F.function_residency(f, [real], False, array_host=row) == ("host_stated", row)
+    assert F.function_residency(f, [real], True, array_host=row)[0] == "written"
     for doc in ("Summed in one order, so the same bits come out on the CPU and on every GPU.", "The same bits on the CPU and on every GPU.",
                 "On the CPU library the scope keeps nothing."):
         assert F.stated_host(doc) == "", doc
