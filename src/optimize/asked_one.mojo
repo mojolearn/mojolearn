@@ -6,8 +6,8 @@ finders' bodies take where they take a host program or a device one.
 
 NO RUN-AGAIN. The chain of points of a search over one number runs on the host on every column (optimize/scalar_fn_entry.mojo
 WHERE THEY RUN), so an evaluation is a replay where the point is chosen: N evaluations are N replays, nothing is asked twice.
-The program's own work runs where its session runs, on words that stay there (ONE_*): the point's one word goes up and the
-value (with its slope) comes back, as `OneFn` has it; the args go up once.
+The program's own work runs where its session runs, on words that stay there: the point's one word goes up (queued, no wait)
+and the values of the call's programs (each with its slope) come back behind one wait, as `OneFn` has it; the args go up once.
 
 A REPLAY THAT FAILS. `at` and `eval` cannot raise (the bodies run in kernels too): the first refusal's words are kept, every
 later evaluation answers NaN without a call, which ends the search, and `finish` raises those words.
@@ -20,12 +20,12 @@ from optimize.asked_programs import AskedProgram, AskedRuns, LentWords
 from optimize.linalg_body import PF
 from optimize.root_body import OptSlopeFn
 
-# ---- the words: the point, a program's value and its slope, the gradient's seed, then args
+# ---- the words: the point, each program's value and its slope (two words a program, three programs at most), the
+# gradient's seed, then args
 comptime _POINT = 0
-comptime _VALUE = 1
-comptime _SLOPE = 2
-comptime _SEED = 3
-comptime _ARGS = 4
+comptime _VALUES = 1
+comptime _SEED = 7
+comptime _ARGS = 8
 
 
 def _one_program(handle: Int, name: String, where: String, args: Int) raises -> String:
@@ -71,7 +71,8 @@ struct AskedOne(Movable, OptSlopeFn):
         if second != 0:
             self.second = len(paths)
             paths.append(_one_program(second, String("fprime2"), where, len(args)))
-        var first: List[Float32] = [0.0, 0.0, 0.0, 1.0]
+        var first = List[Float32](length=_ARGS, fill=Float32(0))
+        first[_SEED] = Float32(1)
         first.extend(args.copy())
         self.words = LentWords(first^)
         self.runs = AskedRuns()
@@ -82,37 +83,42 @@ struct AskedOne(Movable, OptSlopeFn):
             self.runs.close()
             raise problem^
 
-    def _run(self, k: Int, slope: Bool) raises -> List[Float32]:
-        """Program k at the point the words hold: its value and, with `slope`, its slope."""
+    def _run(self, k: Int, slope: Bool) raises:
+        """Program k at the point the words hold: its value and, with `slope`, its slope, into its own two words."""
+        var at = _VALUES + 2 * k
         if slope:
-            self.runs.value_grad(k, self.words.at(_POINT), self.words.at(_ARGS), self.words.at(_VALUE), self.words.at(_SLOPE),
+            self.runs.value_grad(k, self.words.at(_POINT), self.words.at(_ARGS), self.words.at(at), self.words.at(at + 1),
                                  self.words.at(_SEED))
         else:
-            self.runs.value(k, self.words.at(_POINT), self.words.at(_ARGS), self.words.at(_VALUE))
-        return self.words.words(_VALUE, 2 if slope else 1)
+            self.runs.value(k, self.words.at(_POINT), self.words.at(_ARGS), self.words.at(at))
 
     def _point(self, t: Float32) raises:
-        var x = List[Float32](length=1, fill=t)
-        self.words.write(_POINT, x)
+        self.words.put(_POINT, t)
 
     def _at(self, t: Float32) raises -> Float32:
         self._point(t)
-        return self._run(0, False)[0]
+        self._run(0, False)
+        return self.words.words(_VALUES, 1)[0]
 
     def _eval(self, t: Float32, dst: PF) raises:
-        """`eval`'s answers; optimize/one_device.mojo `OneFn._eval` has the same places."""
+        """`eval`'s answers; optimize/one_device.mojo `OneFn._eval` has the same places. Every program is replayed at the
+        point, then their words are read together (a read, and a wait, a program before)."""
         self._point(t)
-        var f = self._run(0, self.own)
-        dst[unsafe_offset=0] = f[0]
-        if self.own:
-            dst[unsafe_offset=1] = f[1]
+        self._run(0, self.own)
         if self.slope >= 0:
-            var s = self._run(self.slope, self.own2)
-            dst[unsafe_offset=1] = s[0]
-            if self.own2:
-                dst[unsafe_offset=2] = s[1]
+            self._run(self.slope, self.own2)
         if self.second >= 0:
-            dst[unsafe_offset=2] = self._run(self.second, False)[0]
+            self._run(self.second, False)
+        var got = self.words.words(_VALUES, 2 * (max(0, max(self.slope, self.second)) + 1))
+        dst[unsafe_offset=0] = got[0]
+        if self.own:
+            dst[unsafe_offset=1] = got[1]
+        if self.slope >= 0:
+            dst[unsafe_offset=1] = got[2 * self.slope]
+            if self.own2:
+                dst[unsafe_offset=2] = got[2 * self.slope + 1]
+        if self.second >= 0:
+            dst[unsafe_offset=2] = got[2 * self.second]
 
     def at(self, t: Float32) -> Float32:
         """The function at t (`OptScalarFn`)."""

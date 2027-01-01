@@ -14,7 +14,8 @@ into the walks' rows (`_searches_there`). Before, 3 n + 4 words a walk went thro
 of every function still do (optimize/inner_call.mojo). The host column reads and writes its own memory.
 
 CARE: once per public call but for the rounds; a round with local searches makes, a waiting walk, four queued device copies (or three
-and a fill) and one write of three words, and two waits a round, where it made two waits a walk. State: none. UNSAFE MEMORY OPERATIONS:
+and a fill) and one queued copy of three words, and three waits a round: behind the gather, behind the answers' copies (the three
+counts come home with them), behind the counts' way up. State: none. UNSAFE MEMORY OPERATIONS:
 a RESULT field's words read through its address, as optimize/inner_call.mojo reads them; the field is named after the read; a device
 answer's words are read through the one view of them (core/device_lent.mojo `device_view`), held to the wait."""
 from std.sys.compile import is_defined
@@ -70,28 +71,53 @@ struct WalkSearch(Movable):
             self.pairs.append(limits[n + j])
 
 
-def _wholes(mut solve: InnerCall, name: String, count: Int) raises -> List[Int]:
-    """The whole numbers (int32, or bytes) of a field of the answer, one a start; zeros where the method answers none.
-    Lane w1267: a method that was lent its starts on the device leaves its counts there as int32 words
-    (optimize/row_answers.mojo `wholes`); those few are read as the heads are, with one wait, and are not a lent array."""
-    var l = List[Int](capacity=count)
+def _wholes(mut solve: InnerCall, name: String, count: Int) raises -> List[Int32]:
+    """The whole numbers (int32, or bytes) of a field of the answer, one a start; zeros where the method answers none. Of a
+    device run `_wholes_queue`."""
+    var l = List[Int32](length=count, fill=Int32(0))
     if not solve.has(name):
-        l.resize(count, 0)
         return l^
     var f = solve.field(name, name)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if f.on_device():
-            if (f.dtype & ~RESULT_LAYOUT_DEVICE) != MEMBER_I32:
-                raise Error("RuntimeError: mojolearn core: a walk's local search left '" + name + "' on the device in "
-                            + "dtype " + String(f.dtype & ~RESULT_LAYOUT_DEVICE) + ", which is no int32")
-            var there = words_home[DType.int32](f.device_word(0), count)
-            for k in range(count):  # PACK: the starts
-                l.append(Int(there[k]))
-            return l^
+        if f.on_device():  # (the define above with args on the device)
+            return words_home[DType.int32](_whole_words(f, name), count)
+    _wholes_of(f, count, l)
+    return l^
+
+
+def _whole_words(f: ResultArray, name: String) raises -> Int:
+    """The address of the int32 words that a field left on the device holds; another dtype is refused."""
+    if (f.dtype & ~RESULT_LAYOUT_DEVICE) != MEMBER_I32:
+        raise Error("RuntimeError: mojolearn core: a walk's local search left '" + name + "' on the device in "
+                    + "dtype " + String(f.dtype & ~RESULT_LAYOUT_DEVICE) + ", which is no int32")
+    return f.device_word(0)
+
+
+def _wholes_of(f: ResultArray, count: Int, mut l: List[Int32]):
+    """The words of a field in host memory."""
     var words = _I32P(unsafe_from_address=Int(f.data.unsafe_ptr()))
     for k in range(count):  # PACK: the starts
-        l.append(Int(f.data[k]) if f.dtype == MEMBER_U8 else Int(words[unsafe_offset=k]))
+        l[k] = Int32(Int(f.data[k])) if f.dtype == MEMBER_U8 else words[unsafe_offset=k]
     _ = len(f.data)
+
+
+def _wholes_queue(ctx: DeviceContext, mut solve: InnerCall, name: String, count: Int, mut kept: List[ResultArray],
+                  mut moved: List[DeviceBuffer[DType.int32]]) raises -> List[Int32]:
+    """`_wholes` of a device run. Lane w1267: a method that was lent its starts on the device leaves its counts there as int32
+    words (optimize/row_answers.mojo `wholes`); those few come home as the heads do and are not a lent array. Their copy is
+    QUEUED: the list holds them after the caller's next wait, one for the three counts and the answers' copies (each
+    count waited for itself), past which the caller names `moved` and `kept`."""
+    var l = List[Int32](length=count, fill=Int32(0))
+    if not solve.has(name):
+        return l^
+    var f = solve.field(name, name)
+    if not f.on_device():
+        _wholes_of(f, count, l)
+        return l^
+    var there = device_view[DType.int32](ctx, _whole_words(f, name), count)
+    ctx.enqueue_copy(dst_ptr=l.unsafe_ptr(), src_buf=there)
+    moved.append(there^)
+    kept.append(f^)
     return l^
 
 
@@ -113,6 +139,14 @@ def _search_settings(mut inner: InnerCall, search: WalkSearch, n: Int):
 def _asked_row[DEVICE: Bool](solve: AskedSolve[DEVICE], e: Int) -> Int:
     """The first word of the row waiting walk e asks in: its kind; its point is the next word, its answer 1 + 2 n on."""
     return solve.row_at(solve.waiting[e], solve.waiting_row[e])
+
+
+def _asked_rows[DEVICE: Bool](solve: AskedSolve[DEVICE], behind: Int) -> List[Int]:
+    """Word `behind` of every waiting walk's row (`_asked_row`), for a copy a walk behind one wait."""
+    var places = List[Int](capacity=len(solve.waiting))
+    for e in range(len(solve.waiting)):  # small-loop(the walks that wait: one place each)
+        places.append(_asked_row(solve, e) + behind)
+    return places^
 
 
 def _vector_there[DEVICE: Bool](ctx: DeviceContext, mut solve: AskedSolve[DEVICE], mut inner: InnerCall, name: String,
@@ -137,12 +171,9 @@ def _vector_there[DEVICE: Bool](ctx: DeviceContext, mut solve: AskedSolve[DEVICE
                 moved.append(place^)
             moved.append(whole^)
         else:
-            var words = _F32P(unsafe_from_address=Int(f.data.unsafe_ptr()))
-            for e in range(count):  # driver-loop: over the walks that wait (a host answer's words)
-                var part = List[Float32](capacity=width)
-                for j in range(width):  # PACK: one walk's words of the field
-                    part.append(words[unsafe_offset=e * width + j])
-                solve.run.write(_asked_row(solve, e) + 1 + 2 * n + at, part)
+            var words = List[Float32](capacity=count * width)
+            words.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=Int(f.data.unsafe_ptr())), length=count * width))
+            solve.run.write_each(_asked_rows(solve, 1 + 2 * n + at), words, width)  # (one wait for the walks, not one each)
         kept.append(f^)
 
 
@@ -154,11 +185,12 @@ def _searches_there[DEVICE: Bool](call: SearchCall, mut solve: AskedSolve[DEVICE
     there, lane w1252). So: the starts are gathered into one device array (one queued copy a walk, device to device),
     minimize is lent it, and x, the gradient and the value are copied from its answer's device words into the walks'
     rows (`_vector_there`). WHAT STILL COMES TO THE HOST: three whole numbers a walk (the search's success, nfev and
-    njev: `_wholes`), which the walk's row holds as float32 words and no launch of this library converts in place;
-    they are read with one wait a field, as a round's heads are, and written with the row's one small write.
+    njev), which the walk's row holds as float32 words and no launch of this library converts in place;
+    their copies home are queued with the vectors' (`_wholes_queue`), and every walk's three go up as one queued copy a
+    walk (`write_each`).
     WAITS: one behind the gather (the nested solve runs on the family's one queue, but its own launches are made by
-    its own run, so the starts are complete before it is called), and one behind the copies, before the answer's
-    words are freed (`done`). No kernel is added: copies and one fill."""
+    its own run, so the starts are complete before it is called), one behind the copies, before the answer's
+    words are freed (`done`), and one behind the counts' way up. No kernel is added: copies and one fill."""
     comptime if DEVICE:
         var n = solve.n
         var count = len(solve.waiting)
@@ -189,18 +221,23 @@ def _searches_there[DEVICE: Bool](call: SearchCall, mut solve: AskedSolve[DEVICE
                 var place = solve.run.s.held[0].create_sub_buffer[DType.float32](_asked_row(solve, e) + 1 + 2 * n + WL_LEN + n, n)
                 place.enqueue_fill(Float32(0))
                 moved.append(place^)
-        var ok = _wholes(inner, "success", count)
-        var nfev = _wholes(inner, "nfev", count)
-        var njev = _wholes(inner, "njev", count)
+        var counts = List[DeviceBuffer[DType.int32]]()
+        var ok = _wholes_queue(ctx, inner, "success", count, kept, counts)
+        var nfev = _wholes_queue(ctx, inner, "nfev", count, kept, counts)
+        var njev = _wholes_queue(ctx, inner, "njev", count, kept, counts)
         ctx.synchronize()  # the copies read the answer's device words, and the gather's array, until here
+        _ = len(counts)
         _ = len(moved)
         _ = len(kept)
         _ = starts^
         var unsaid = SearchNotes()  # (a walk says nothing of its searches' notices: it counts the ones that failed)
         inner.done(unsaid)
+        var counted = List[Float32](capacity=3 * count)
         for e in range(count):  # driver-loop: over the walks that wait (the three whole numbers of each answer)
-            var counted: List[Float32] = [Float32(1) if ok[e] != 0 else Float32(0), Float32(nfev[e]), Float32(njev[e])]
-            solve.run.write(_asked_row(solve, e) + 1 + 2 * n + WL_OK, counted)
+            counted.append(Float32(1) if ok[e] != 0 else Float32(0))
+            counted.append(Float32(nfev[e]))
+            counted.append(Float32(njev[e]))
+        solve.run.write_each(_asked_rows(solve, 1 + 2 * n + WL_OK), counted, 3)
 
 
 def _answer_searches[DEVICE: Bool](call: SearchCall, mut solve: AskedSolve[DEVICE], search: WalkSearch) raises:
@@ -219,9 +256,7 @@ def _searches_home[DEVICE: Bool](call: SearchCall, mut solve: AskedSolve[DEVICE]
     and answers then cross, 3 n + 4 words a walk)."""
     var n = solve.n
     var count = len(solve.waiting)
-    var starts = List[Float32](capacity=count * n)
-    for e in range(count):  # driver-loop: over the walks that wait (the points they ask from)
-        starts.extend(solve.run.words(_asked_row(solve, e) + 1, n))
+    var starts = solve.run.words_each(_asked_rows(solve, 1), n)  # (the points the waiting walks ask from: one wait)
     var inner = InnerCall()
     var batch: List[Int] = [count, n]
     inner.lend(0, starts, batch)
@@ -241,16 +276,18 @@ def _searches_home[DEVICE: Bool](call: SearchCall, mut solve: AskedSolve[DEVICE]
     var njev = _wholes(inner, "njev", count)
     var unsaid = SearchNotes()  # (a walk says nothing of its searches' notices: it counts the ones that failed)
     inner.done(unsaid)
+    var wide = walk_answer_words(n)
+    var rows = List[Float32](length=count * wide, fill=Float32(0))
     for e in range(count):  # driver-loop: over the walks that wait (their answers into their rows)
-        var row = List[Float32](length=walk_answer_words(n), fill=Float32(0))
-        row[WL_FUN] = f[e]
-        row[WL_OK] = Float32(1) if ok[e] != 0 else Float32(0)
-        row[WL_NFEV] = Float32(nfev[e])
-        row[WL_NJEV] = Float32(njev[e])
+        var at = e * wide
+        rows[at + WL_FUN] = f[e]
+        rows[at + WL_OK] = Float32(1) if ok[e] != 0 else Float32(0)
+        rows[at + WL_NFEV] = Float32(nfev[e])
+        rows[at + WL_NJEV] = Float32(njev[e])
         for j in range(n):  # PACK: one local minimum
-            row[WL_LEN + j] = x[e * n + j]
-            row[WL_LEN + n + j] = g[e * n + j]
-        solve.run.write(solve.row_at(solve.waiting[e], solve.waiting_row[e]) + 1 + 2 * n, row)
+            rows[at + WL_LEN + j] = x[e * n + j]
+            rows[at + WL_LEN + n + j] = g[e * n + j]
+    solve.run.write_each(_asked_rows(solve, 1 + 2 * n), rows, wide)
 
 
 def walk_asked[OP: Int, DEVICE: Bool](call: SearchCall, var a: List[Float32], q: List[Int32], n: Int, count: Int,

@@ -102,11 +102,11 @@ struct KeptIterates(Movable):
             self.first = 1    # (the first simplex counts as one; the best vertex is the first saved word on)
 
     def look[DEVICE: Bool](mut self, solve: AskedSolve[DEVICE]) raises:
-        """After a round: the iterate of the saved step, where it is a new one."""
-        var head = solve.run.words(solve.answers, AS_POINT)
-        if word_int(head[AS_RESUMES]) == 0:
+        """After a round: the iterate of the saved step, where it is a new one. Its head is the one the round read (the replays
+        write no head), so a round that made no iterate reads nothing more."""
+        if word_int(solve.heads[AS_RESUMES]) == 0:
             return
-        var iterate = word_int(head[AS_KEPT + self.word]) - self.first
+        var iterate = word_int(solve.heads[AS_KEPT + self.word]) - self.first
         if len(self.points) >= (iterate + 1) * self.n:
             return
         var x = solve.run.words(Int(solve.q[AK_STATES]) + AS_POINT + 2 * self.n + self.at, self.n)

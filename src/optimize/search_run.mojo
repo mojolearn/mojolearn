@@ -26,6 +26,7 @@ from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_lent import device_view
+from core.device_zero import enqueue_fill
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx
@@ -204,6 +205,68 @@ struct SearchRun[DEVICE: Bool](Movable):
             _ = part^
         else:
             unsafe_memcpy(dest=self.s.at().unsafe_offset(at), src=words.unsafe_ptr(), count=len(words))
+
+    def write_one(self, at: Int, word: Float32) raises:
+        """The one word s[at], between the launches before and after. On the GPU a queued fill, which takes the number by
+        value: no list is read after the return, so nothing waits (`write` waits for its copy to have read the list)."""
+        comptime if Self.DEVICE:
+            var part = self.s.held[0].create_sub_buffer[DType.float32](at, 1)
+            enqueue_fill(self.ctx[0], part, word)  # (a launch, not a memset: core/device_zero.mojo's note)
+            _ = part^  # a view: the run's words outlive the queue
+        else:
+            self.s.at()[unsafe_offset=at] = word
+
+    def write_each(self, places: List[Int], words: List[Float32], width: Int) raises:
+        """`width` of the words into s from each of `places` on, the first place's first: on the GPU one queued copy a
+        place, then ONE wait for them all (`write` in a loop waits a place)."""
+        if len(places) < 1 or width < 1:
+            return
+        comptime if Self.DEVICE:
+            ref ctx = self.ctx[0]
+            var parts = List[DeviceBuffer[DType.float32]](capacity=len(places))
+            for e in range(len(places)):  # driver-loop: over the places (a walk's row, a problem's tape: a queued copy each)
+                var part = self.s.held[0].create_sub_buffer[DType.float32](places[e], width)
+                ctx.enqueue_copy(dst_buf=part, src_ptr=words.unsafe_ptr().unsafe_offset(e * width))
+                parts.append(part^)
+            ctx.synchronize()  # the caller's list is read until here
+            _ = len(parts)
+        else:
+            for e in range(len(places)):  # driver-loop: over the places
+                unsafe_memcpy(dest=self.s.at().unsafe_offset(places[e]), src=words.unsafe_ptr().unsafe_offset(e * width), count=width)
+
+    def words_each(self, places: List[Int], width: Int) raises -> List[Float32]:
+        """`width` words of s from each of `places` on, one place's behind another's, after every queued launch: on the GPU
+        one queued copy a place, then one wait (`words` in a loop waits a place)."""
+        var l = List[Float32](length=max(len(places) * width, 1), fill=Float32(0))
+        if len(places) < 1 or width < 1:
+            return l^
+        comptime if Self.DEVICE:
+            ref ctx = self.ctx[0]
+            var parts = List[DeviceBuffer[DType.float32]](capacity=len(places))
+            for e in range(len(places)):  # driver-loop: over the places (a queued copy each)
+                var part = self.s.held[0].create_sub_buffer[DType.float32](places[e], width)
+                ctx.enqueue_copy(dst_ptr=l.unsafe_ptr().unsafe_offset(e * width), src_buf=part)
+                parts.append(part^)
+            ctx.synchronize()
+            _ = len(parts)
+        else:
+            for e in range(len(places)):  # driver-loop: over the places
+                unsafe_memcpy(dest=l.unsafe_ptr().unsafe_offset(e * width), src=self.s.at().unsafe_offset(places[e]), count=width)
+        return l^
+
+    def words_queue(self, at: Int, count: Int) raises -> List[Float32]:
+        """`words` without its wait: on the GPU the copy home is QUEUED, and the list holds the words after the caller's next
+        wait on this run (`words`): two stretches of s behind one wait. The caller names the list after that wait."""
+        var l = List[Float32](length=max(count, 1), fill=Float32(0))
+        if count < 1:
+            return l^
+        comptime if Self.DEVICE:
+            var part = self.s.held[0].create_sub_buffer[DType.float32](at, count)
+            self.ctx[0].enqueue_copy(dst_ptr=l.unsafe_ptr(), src_buf=part)
+            _ = part^  # a view: the run's words outlive the caller's wait
+        else:
+            unsafe_memcpy(dest=l.unsafe_ptr(), src=self.s.at().unsafe_offset(at), count=count)
+        return l^
 
     def words(self, at: Int, count: Int) raises -> List[Float32]:
         """s[at .. at + count) as a new list, after every queued launch."""

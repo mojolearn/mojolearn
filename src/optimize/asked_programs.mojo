@@ -27,6 +27,7 @@ from max.gpu.host import DeviceBuffer
 from checks.numerics import _nd_nan
 from core.cluster_member_words import member_words_f32_slots
 from core.device_lent import device_view, lent_home_counted
+from core.device_zero import enqueue_fill
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_state_entry import member_state_find
@@ -221,6 +222,16 @@ struct LentWords(Movable):
             ctx.enqueue_copy(dst_buf=part, src_ptr=words.unsafe_ptr())
             ctx.synchronize()  # the caller's list is read until here
             _ = part^
+
+    def put(self, at: Int, word: Float32) raises:
+        """The one word `at`, before the replay that reads it. On a GPU library a queued fill, which takes the number by value:
+        no list is read after the return, so nothing waits (`write` does)."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            UF32P(unsafe_from_address=self.base())[unsafe_offset=at] = word
+        else:
+            var part = self.there[0].create_sub_buffer[DType.float32](at, 1)
+            enqueue_fill(sequence_ctx(), part, word)  # (a launch, not a memset: core/device_zero.mojo's note)
+            _ = part^  # a view: the words outlive the queue
 
     def lay(self, at: Int, address: Int, count: Int) raises:
         """The `count` words that lie at device `address` into the ones from `at` on, enqueued: their owner keeps them past the
