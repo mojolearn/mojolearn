@@ -1,7 +1,7 @@
 diff --git a/autograd/program_kept.mojo b/autograd/program_kept.mojo
 --- a/autograd/program_kept.mojo
 +++ b/autograd/program_kept.mojo
-@@ -125,5 +125,5 @@
+@@ -132,5 +132,5 @@
  def keep_plan[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int, optimize: Bool):
      """Program `pi`'s plan of the form asked, made if there is none. Two tests at every run but the first."""
      _keep_owner(s, pi)

@@ -28,25 +28,46 @@ E. A STEP. autograd/program_memory.mojo's three layers (its check: m = h w, h = 
 F. A STEP'S ORDER. x of (1, 4), w of (1, 4) trained. 0 A = x x; 1 S = sum(x); 2 c = A S; 3 d = c w; 4 y = sum(d).
    No gradient flows through A, S or c, and no backward reads A or S: both die at operation 2, listed A then S (d, which
    the sum's backward does not read, dies at operation 4: operations 0, 1, 3). The next operation's value, d, has A's
-   extent (4 words): by extent A is handed back LAST: 1, 0, 3."""
+   extent (4 words): by extent A is handed back LAST: 1, 0, 3.
+G. THE ANSWERS (audit w1399), run on the build's own executor. For EVERY map the in-place form admits (operations 6 to 12
+   and 48 to 65), a = 1.5 x and b = map(a), b written where a lies; then a dense layer, a relu of it and a product with x; then
+   a map whose operand is read again. Each program is run with every value in storage of its own, placed, and placed by
+   extent, twice: every word is the one the eager session made. 6 numbers take a kernel's one element a thread; 515, which
+   is four an element for 128 threads and 3 more, take the four-element kernel and its last elements one by one.
+H. A FIT WITH A CONDITION (audit w1399; every batch runs the condition, and trains one branch). The condition, sum(x), holds
+   x and its value: 12 bytes. The smaller branch, sum(x w), holds x, the product and the sum, 20, its gradient 8 and its
+   parameter 8: 36. E's layers, with no plan, hold x, six values and the sum, 60, and 48: 108. On a device of 36 the
+   fit may run (whichever branch is which); on one of 35 no branch does: refused by the first branch's 108; on one of 11
+   the condition itself does not. In E, a value that only a constant of the fit reads (8 bytes) is none of a step's.
+I. WHO REFUSES. The CPU library and an Apple GPU name no limit, so nothing there is refused; another GPU names its size. A run
+   or a fit whose plan holds words is refused with those words, at the captured shapes alone: a fit of 3 rows by 1 a batch
+   has batches of the captured (1, 2), one of 2 a batch has not, nor has a run of 3 rows."""
 from std.testing import TestSuite
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram
-from autograd.program_extent import fit_refusal, placement_by_extent, planned_shapes, run_refusal, step_order_by_extent
+from autograd.program_extent import (
+    conditional_fit_refusal, fit_refusal, placement_by_extent, planned_shapes, run_refusal, step_order_by_extent,
+)
+from autograd.program_fold import FOLD_INSIDE
 from autograd.program_inference_metadata import SlotPlacement
+from autograd.program_kept import _device_bytes, _keep_owner, fit_refused, keep_plan, plan_refused, program_run_refused
 from autograd.program_memory import run_peak, step_floor
 from autograd.program_optimize import _last_readers, in_place_operands, program_placement, step_placement_of, step_record
 from autograd.rankn import ShapeN
 from checks.native_tests.core_ops_common import dims2
-from checks.native_tests.ops_higher_common import op1, op2, scale, tensor, total
+from checks.native_tests.ops_higher_common import linear, op1, op2, same_words, scale, tensor, total, values
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.cast_in import CastIn
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
+from sequence.ops import FP
 
 comptime _ADD = 2
 comptime _MUL = 4
 comptime _RELU = 6
+comptime _POW = 65
 
 
 def _text(values: List[Int]) -> String:
@@ -178,8 +199,49 @@ def _check_in_place[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises
     _lifetimes_kept(q, program_placement(q), "an operand with a second reader")
 
 
+def _check_refused[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int) raises:
+    """I of the module note: program `pid` of one input, captured at (1, 2)."""
+    var limit = _device_bytes[E]()
+    comptime if CPU_COLUMN_BUILD or TARGET_HAS_APPLE_GPU:
+        require(limit == 0, "the CPU library or an Apple GPU names a limit: " + String(limit))
+    else:
+        require(limit > 0, "the device names no size")
+    var pi = s._program_index(pid)
+    keep_plan(s, pi, False)
+    s.program_replays[pi][0].refusal = String("no run")
+    s.program_replays[pi][0].step_refusal = String("no step")
+    s.program_replays[pi][0].plain[0].refusal = String("no plan")
+    var said = String("")
+    try:
+        program_run_refused(s, pi)
+    except error:
+        said = String(error)
+    require(said == "no run", "the fixed-shape run said '" + said + "'")
+    var rows: List[Int] = [1, 3, 3, 1]
+    var cols: List[Int] = [2, 2, 2, 3]
+    var batch: List[Int] = [1, 1, 2, 1]
+    for i in range(len(rows)):  # small-loop(the cases by hand)
+        var given: List[ShapeN] = [ShapeN.matrix(rows[i], cols[i])]
+        var name = String(rows[i]) + " x " + String(cols[i]) + ", " + String(batch[i]) + " a batch"
+        var fit = String("")
+        try:
+            fit_refused(s, pid, given, batch[i])
+        except error:
+            fit = String(error)
+        require(fit == ("no step" if i < 2 else ""), "a fit of " + name + " said '" + fit + "'")
+        var run = String("")
+        try:
+            plan_refused(s.program_replays[pi][0].plain[0], given)
+        except error:
+            run = String(error)
+        require(run == ("no plan" if i == 0 else ""), "a prepared run of " + name + " said '" + run + "'")
+    s.program_replays[pi][0].refusal = String("")
+    s.program_replays[pi][0].step_refusal = String("")
+    s.program_replays[pi][0].plain[0].refusal = String("")
+
+
 def _check_step[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
-    """E and F of the module note."""
+    """E, F, H and I of the module note."""
     var data: List[Float32] = [1.0, 2.0]
     var x = tensor(s, data, dims2(1, 2))
     var h = x
@@ -202,10 +264,43 @@ def _check_step[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
             "a step holds at least " + String(least.values) + ", " + String(least.gradients) + " and "
             + String(least.parameters) + " bytes at operation " + String(least.node) + "; expected 40, 24, 24 at 5")
     var none = List[Int]()
-    require(fit_refusal(p, shapes, known, trained, plan, none, 88).byte_length() == 0, "a step that fits is refused")
-    var said = fit_refusal(p, shapes, known, trained, plan, none, 87)
-    require("holds at least 88 bytes" in said and "the device has 87" in said and "8 bytes, is input0" in said,
+    require(fit_refusal(p, shapes, known, trained, plan, none, none, 88).byte_length() == 0, "a step that fits is refused")
+    var said = fit_refusal(p, shapes, known, trained, plan, none, none, 87)
+    require("holds at least 88 bytes" in said and "the device has 87 in all" in said and "8 bytes, is input0" in said,
             "a step that does not fit is refused in other words: '" + said + "'")
+    # a constant's own operand, which no step holds, is no part of the figure
+    var folds: List[Int] = [FOLD_INSIDE, 0, 0, 0, 0, 0, 0]
+    require(fit_refusal(p, shapes, known, trained, plan, none, folds, 80).byte_length() == 0,
+            "a step is refused for a value that it skips")
+    var said_less = fit_refusal(p, shapes, known, trained, plan, none, folds, 79)
+    require("holds at least 80 bytes" in said_less, "a step with a constant is refused in other words: '" + said_less + "'")
+    # H: a condition over two branches, the layers and a smaller one
+    var c = total(s, x)
+    var c_outs: List[Int] = [c]
+    var c_pid = s.capture(ins, c_outs)
+    var condition = s.program(c_pid)
+    var w_small = tensor(s, data, dims2(1, 2))
+    var small_step = op2(s, _MUL, x, w_small)
+    var small_sum = total(s, small_step)
+    var small_outs: List[Int] = [small_sum]
+    var small_pid = s.capture(ins, small_outs)
+    var smaller = s.program(small_pid)
+    var both = p.params.copy()
+    for j in range(len(smaller.params)):  # small-loop(the smaller branch's one parameter)
+        both.append(smaller.params[j])
+    require(conditional_fit_refusal(condition, p, smaller, both, 36).byte_length() == 0,
+            "a fit one branch of which fits is refused")
+    require(conditional_fit_refusal(condition, smaller, p, both, 36).byte_length() == 0,
+            "a fit one branch of which fits is refused, the branches exchanged")
+    var neither = conditional_fit_refusal(condition, p, smaller, both, 35)
+    require("holds at least 108 bytes" in neither and "the device has 35 in all" in neither,
+            "a fit no branch of which fits is refused in other words: '" + neither + "'")
+    var never = conditional_fit_refusal(condition, p, smaller, both, 11)
+    require("a run of this program holds 12 bytes" in never, "a condition that does not fit is refused in other words: '"
+            + never + "'")
+    require(conditional_fit_refusal(condition, p, smaller, both, 0).byte_length() == 0,
+            "a device that names no size refuses a fit with a condition")
+    _check_refused(s, pid)
     # F: the order among the values that die at one operation
     var wide: List[Float32] = [1.0, 2.0, 3.0, 4.0]
     var x4 = tensor(s, wide, dims2(1, 4))
@@ -231,6 +326,109 @@ def _check_step[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
     _same(ordered.dies_at, starts, "a step's plan: the starts")
 
 
+def _placed_run[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], pid: Int, data: List[Float32], dims: List[Int], count: Int, var placement: SlotPlacement,
+) raises -> List[Float32]:
+    """The one output of `count` words of program `pid`, as captured (no pass), run with `placement`."""
+    var pi = s._program_index(pid)
+    _keep_owner(s, pi)
+    s.program_replays[pi][0].placement = placement^
+    s.program_replays[pi][0].placed = True
+    var srcs: List[CastIn] = [CastIn.f32_c(Int(data.unsafe_ptr()), dims[0], dims[1])]
+    var answer = List[Float32](length=count, fill=Float32(-7.5))
+    var dsts: List[FP] = [FP(unsafe_from_address=Int(answer.unsafe_ptr()))]
+    s.run_program(pid, srcs, dsts)
+    _ = len(data)  # read and written through their addresses during the run
+    _ = len(answer)
+    return answer^
+
+
+def _same_when_placed[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], pid: Int, data: List[Float32], dims: List[Int], eager: List[Float32], what: String,
+) raises:
+    """G of the module note, for one program."""
+    var p = s.program(pid)
+    var shapes = List[ShapeN]()
+    var known = List[Bool]()
+    planned_shapes(p, shapes, known)
+    var count = len(eager)
+    var apart = _placed_run(s, pid, data, dims, count, SlotPlacement())
+    same_words(apart, eager, what + ", every value in storage of its own, against the eager session")
+    var plain = program_placement(p)
+    require(plain.places(), what + ": the placement hands nothing back")
+    var placed = _placed_run(s, pid, data, dims, count, plain^)
+    same_words(placed, apart, what + ", placed")
+    var sized = _placed_run(s, pid, data, dims, count, placement_by_extent(p, shapes, known))
+    same_words(sized, apart, what + ", placed by extent")
+    var again = _placed_run(s, pid, data, dims, count, placement_by_extent(p, shapes, known))
+    same_words(again, apart, what + ", placed by extent, in the storage the run before left")
+
+
+def _check_answers[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
+    """G of the module note."""
+    for size in range(2):  # small-loop(the two sizes)
+        var dims = dims2(2, 3) if size == 0 else dims2(5, 103)
+        var count = dims[0] * dims[1]
+        var data = List[Float32](length=count, fill=Float32(0))
+        var above = List[Float32](length=count, fill=Float32(0))  # the same above zero: a logarithm's and a root's
+        for i in range(count):  # small-loop(the check's numbers)
+            data[i] = Float32((37 * i) % 257) / Float32(32) - Float32(4)
+            above[i] = data[i] + Float32(4.5)
+        var x = tensor(s, data, dims)
+        var x_above = tensor(s, above, dims)
+        var ins: List[Int] = [x]
+        for code in range(_RELU, _POW + 1):  # small-loop(the admitted maps)
+            if code > 12 and code < 48:
+                continue
+            var ints = List[Int]()
+            var fs = List[Float32]()
+            if code == 49:
+                ints.append(1)  # gelu's approximation
+            if code == 12 or code == 52 or code == 53:
+                fs.append(Float32(0.3))  # a factor, or an alpha
+            elif code == 54:
+                fs = [Float32(0.2), Float32(0.5)]  # hard_sigmoid's slope and offset
+            elif code == 56:
+                fs = [Float32(-1.0), Float32(1.5)]  # clip's bounds
+            elif code == _POW:
+                fs.append(Float32(3.0))
+            var signed = code != 10 and code != 11
+            var fed: List[Int] = [x if signed else x_above]
+            var a = scale(s, fed[0], Float32(1.5))
+            var hs: List[Int] = [a]
+            var b = s.op(code, hs, ints, fs)
+            var outs: List[Int] = [b]
+            var pid = s.capture(fed, outs)
+            var p = s.program(pid)
+            var over = in_place_operands(p, _last_readers(p, List[Bool]()))
+            var over_want: List[Int] = [-1, 1]
+            _same(over, over_want, "operation " + String(code) + ": the operand it takes the storage of")
+            var eager = values(s, b, dims)
+            var sent = data.copy() if signed else above.copy()
+            _same_when_placed(s, pid, sent, dims, eager, "operation " + String(code) + " in place, " + String(count)
+                              + " numbers")
+        # a dense layer's value taken by the map after it, which a multiply by x then reads
+        var wide = List[Float32](length=dims[1] * dims[1], fill=Float32(0))
+        for i in range(dims[1]):  # small-loop(the layer's weight: twice the next column)
+            wide[i * dims[1] + (i + 1) % dims[1]] = Float32(2)
+        var w = tensor(s, wide, dims2(dims[1], dims[1]))
+        var layer = linear(s, x, w, 0, 0)
+        var bent = op1(s, _RELU, layer)
+        var y = op2(s, _MUL, x, bent)
+        var y_outs: List[Int] = [y]
+        var y_pid = s.capture(ins, y_outs)
+        var y_eager = values(s, y, dims)
+        _same_when_placed(s, y_pid, data, dims, y_eager, "a layer, a map and a product, " + String(count) + " numbers")
+        # and an operand that is read again: no operation takes its storage
+        var twice = scale(s, x, Float32(1.5))
+        var half = op1(s, _RELU, twice)
+        var both = op2(s, _ADD, twice, half)
+        var both_outs: List[Int] = [both]
+        var both_pid = s.capture(ins, both_outs)
+        var both_eager = values(s, both, dims)
+        _same_when_placed(s, both_pid, data, dims, both_eager, "an operand read again, " + String(count) + " numbers")
+
+
 def test_memory_plan_by_extent() raises:
     comptime if CPU_COLUMN_BUILD:
         var s = OpsSession[HostExec](HostExec(), False)
@@ -238,6 +436,7 @@ def test_memory_plan_by_extent() raises:
             _check_extent(s)
             _check_in_place(s)
             _check_step(s)
+            _check_answers(s)
         finally:
             s.close()
     else:
@@ -246,6 +445,7 @@ def test_memory_plan_by_extent() raises:
             _check_extent(s)
             _check_in_place(s)
             _check_step(s)
+            _check_answers(s)
         finally:
             s.close()
 

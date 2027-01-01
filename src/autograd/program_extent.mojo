@@ -4,7 +4,7 @@
 known, made ONCE with the plan (autograd/program_kept.mojo) and never in a run.
 
   `planned_shapes`       the shape of every value, as the program was captured, from the shape rule vmap and validate read
-                         (autograd/program_vmap.mojo `shape_of_node`) and, for a chain, its operands' broadcast.
+                         (autograd/program_shapes.mojo `shape_of_node`) and, for a chain, its operands' broadcast.
   `placement_by_extent`  THE SAME PLACEMENT, ITS HAND-BACKS ORDERED BY EXTENT. `program_placement` says when a value's
                          storage is free; the slot handed back last is the next one taken (`SlotPlacement`). Here a free
                          slot is chosen for each value as a best fit (the smallest that holds it; none: the largest, which
@@ -37,12 +37,13 @@ from autograd.op_declared import (
     OPC_TRANSPOSE, OPD_TENSOR_LAST, OPL_OWN, OPL_SHARES,
 )
 from autograd.program import OpsProgram
+from autograd.program_fold import FOLD_INSIDE
 from autograd.program_inference_metadata import SlotPlacement
 from autograd.program_memory import ProgramPeak, run_peak, step_floor
 from autograd.program_optimize import _last_readers, _life, in_place_operands, program_placement
+from autograd.program_shapes import _shape_if_said
 from autograd.program_step_record import StepPlacement
 from autograd.program_tools import program_op_name
-from autograd.program_vmap import _shape_if_said
 from autograd.rankn import ShapeN, rn_broadcast
 
 #: THE DEFAULT, BY JUDGMENT (Fable, lane w1390, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"; no A/B
@@ -97,7 +98,7 @@ def _chain_shape(p: OpsProgram, k: Int, shapes: List[ShapeN], known: List[Bool],
 def planned_shapes(p: OpsProgram, mut shapes: List[ShapeN], mut known: List[Bool]):
     """By place (the program's values, then its parameters): each value's shape as the program was captured, and whether
     it is known. The inputs', the parameters' and the outputs' are the program's own words; a node's is the shape rule's
-    answer from its operands' (autograd/program_vmap.mojo), a chain's its operands' broadcast. Once a plan."""
+    answer from its operands' (autograd/program_shapes.mojo), a chain's its operands' broadcast. Once a plan."""
     var values = p.n_values()
     shapes.clear()
     known.clear()
@@ -302,24 +303,67 @@ def run_refusal(p: OpsProgram, shapes: List[ShapeN], known: List[Bool], sources:
     if not peak.known or peak.total() - _unsure_bytes(p, shapes) <= device_bytes:
         return String("")
     return (String("out of memory: a run of this program holds ") + String(peak.total())
-            + " bytes at one time and the device has " + String(device_bytes) + "; its largest value, "
+            + " bytes at one time and the device has " + String(device_bytes) + " in all; its largest value, "
             + String(peak.largest_bytes) + " bytes, is " + _largest_name(p, peak, sources)
             + " (Program.validate reports the figures without a run; device='cpu' runs it in host memory)")
 
 
 def fit_refusal(
     p: OpsProgram, shapes: List[ShapeN], known: List[Bool], trainable: List[Bool], plan: StepPlacement,
-    sources: List[Int], device_bytes: Int,
+    sources: List[Int], folds: List[Int], device_bytes: Int,
 ) -> String:
     """`run_refusal` for a training step of `p` that trains `trainable`, at the captured shapes: against the LEAST the
     step holds at one time (`step_floor`: its forward's values as `plan` holds them, the trained parameters' gradient
-    buffers and the parameters; no gradient of a value, which `step_peak` bounds from above). Once a trained set."""
+    buffers and the parameters; no gradient of a value, which `step_peak` bounds from above). `folds`: the fit's constants
+    by node (autograd/program_fold.mojo; none: empty): a step skips the nodes that only a constant reads (FOLD_INSIDE), so
+    their values are left out of what it surely holds. Once a trained set."""
     if device_bytes <= 0 or len(known) < p.n_values():
         return String("")
     var peak = step_floor(p, shapes, known, trainable, plan)
-    if not peak.known or peak.total() - _unsure_bytes(p, shapes) <= device_bytes:
+    if not peak.known:
         return String("")
-    return (String("out of memory: a training step of this program holds at least ") + String(peak.total())
+    var least = peak.total() - _unsure_bytes(p, shapes)
+    for node in range(len(folds)):  # driver-loop: over the operations, once a trained set
+        if folds[node] == FOLD_INSIDE:
+            least -= 4 * shapes[p.n_in + node].count()
+    if least <= device_bytes:
+        return String("")
+    return (String("out of memory: a training step of this program holds at least ") + String(least)
             + " bytes at one time (its forward's values, the trained parameters' gradients and the parameters) and the "
-            + "device has " + String(device_bytes) + "; its largest value, " + String(peak.largest_bytes) + " bytes, is "
+            + "device has " + String(device_bytes) + " in all; its largest value, " + String(peak.largest_bytes) + " bytes, is "
             + _largest_name(p, peak, sources) + " (a smaller batch holds less; device='cpu' runs it in host memory)")
+
+
+def _trained_in(p: OpsProgram, parameters: List[Int]) -> List[Bool]:
+    """By parameter of `p`: whether it is one of `parameters` (handles)."""
+    var trained = List[Bool](length=len(p.params), fill=False)
+    for j in range(len(p.params)):  # driver-loop: over the program's parameters
+        for i in range(len(parameters)):  # driver-loop: over the fit's trained parameters
+            if parameters[i] == p.params[j]:
+                trained[j] = True
+    return trained^
+
+
+def conditional_fit_refusal(
+    condition: OpsProgram, body: OpsProgram, otherwise: OpsProgram, parameters: List[Int], device_bytes: Int,
+) -> String:
+    """`fit_refusal` for a fit with a condition that trains `parameters` (handles), whose three programs are replayed as
+    captured, with no plan. Every batch runs the condition; which branch it trains is the data's to say. So the fit is
+    refused where the condition's run does not fit, or where a step of NEITHER branch does; one branch that fits is a
+    fit that may never meet the other. Once a fit, on a device that names a limit."""
+    if device_bytes <= 0:
+        return String("")
+    var shapes = List[ShapeN]()
+    var known = List[Bool]()
+    var none = List[Int]()
+    planned_shapes(condition, shapes, known)
+    var why = run_refusal(condition, shapes, known, none, device_bytes)
+    if why.byte_length() > 0:
+        return why^
+    planned_shapes(otherwise, shapes, known)
+    why = fit_refusal(otherwise, shapes, known, _trained_in(otherwise, parameters), StepPlacement(), none, none,
+                      device_bytes)
+    if why.byte_length() == 0:
+        return why^
+    planned_shapes(body, shapes, known)
+    return fit_refusal(body, shapes, known, _trained_in(body, parameters), StepPlacement(), none, none, device_bytes)

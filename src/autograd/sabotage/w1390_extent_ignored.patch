@@ -1,7 +1,7 @@
 diff --git a/autograd/program_extent.mojo b/autograd/program_extent.mojo
 --- a/autograd/program_extent.mojo
 +++ b/autograd/program_extent.mojo
-@@ -164,4 +164,4 @@
+@@ -165,4 +165,4 @@
          var values = p.n_values()
 -        if not base.places() or len(shapes) < values or len(known) < values:
 +        if base.places() or len(shapes) < values or len(known) < values:  # SABOTAGE w1390-extent-ignored (lane w1390): the placement is not ordered by extent

@@ -1,7 +1,7 @@
 diff --git a/autograd/program_kept.mojo b/autograd/program_kept.mojo
 --- a/autograd/program_kept.mojo
 +++ b/autograd/program_kept.mojo
-@@ -196,4 +196,4 @@
+@@ -238,4 +238,4 @@
          comptime if GRAPH_DEFAULT_PASSES or GRAPH_RUN_DUPLICATES:
              var optimization = _default_passes(s.programs[pi], List[Bool]())
 -            if optimization.rewritten():

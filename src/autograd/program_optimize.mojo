@@ -1611,6 +1611,12 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
 #: one buffer as its source and its destination is what a dense layer's softmax already is on every library
 #: (autograd/tape.mojo `_linear_to`: "in place, as the MLP trainer's _act_launch"). No launch, wait, copy or test is added
 #: to a run: the plan lists the operand one node sooner (`program_placement`), and the existing hand-back does the rest.
+#: EVERY EXECUTOR, READ (audit w1399; no launch is written for the form, so none can name one owner twice: the two addresses
+#: are two words of one `Args`, as in the trainers' in-place launches, sequence/mlp_fit.mojo `_act_launch`, whose exponential IS
+#: OP_AG_UNARY_FWD with p0 = p1): HostExec `_host_apply`, one element after another within a task and no element in two
+#: tasks; DeviceExec on NVIDIA, AMD and Apple `seq_kernel`, a thread an element, and for OP_AG_UNARY_FWD above 511 words
+#: `ag_vec4_kernel`, a thread's four words loaded before the four are stored and its last words one by one; `fast` builds
+#: run the same bodies. Run for every admitted operation by checks/native_tests/program_extent_check.mojo (G).
 comptime GRAPH_IN_PLACE = not is_defined["MOJOLEARN_GRAPH_IN_PLACE_OFF"]()
 
 

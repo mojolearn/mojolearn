@@ -199,5 +199,5 @@ def peak_refusal(peak: ProgramPeak, device_bytes: Int, largest: String, training
     if not peak.known or device_bytes <= 0 or peak.total() <= device_bytes:
         return String("")
     return (String("out of memory: ") + ("a training step of this program holds up to " if training else "a run of this program holds ")
-            + String(peak.total()) + " bytes at one time and the device has " + String(device_bytes) + "; its largest value, "
+            + String(peak.total()) + " bytes at one time and the device has " + String(device_bytes) + " in all; its largest value, "
             + String(peak.largest_bytes) + " bytes, is " + largest)

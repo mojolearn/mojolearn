@@ -3514,6 +3514,9 @@ checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_fitting_ru
 # w1390-step-order-unmade: step_order_by_extent moves nothing. program_extent_check FAILS ("a step's plan, by extent:
 # [0, 1, 3]; expected [1, 0, 3]")
 checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_step_order_unmade.patch
+# w1399-one-branch-refuses: conditional_fit_refusal does not ask whether the other branch fits. program_extent_check FAILS
+# ("a fit one branch of which fits is refused")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1399_one_branch_refuses.patch
 # w1389-entry-hold-dropped (audit w1389 of lane w1382): core/function_call.mojo `_call_body_admitted` takes no process lock
 # at the entry of a function whose entry alone holds it (both columns: the call's one body); every public function that can
 # be given no state. Caught by function_two_holds_check test_the_entry_waits_for_a_holder (two calls of bayes.rhat end

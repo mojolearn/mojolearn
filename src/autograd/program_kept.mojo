@@ -22,7 +22,7 @@ from autograd.program_inference_metadata import ProgramOptimization
 from autograd.program_optimize import program_optimize, program_optimize_training, program_without_repeats
 # lane w1200: the memory plan of a training step (lane w1218: from the one record of the step's description)
 from autograd.program_optimize import step_record, step_placement_of
-from autograd.program_step_record import GRAPH_STEP_PLACEMENT
+from autograd.program_step_record import GRAPH_STEP_PLACEMENT, StepPlacement
 # lane w1200b: automatic checkpointing of a training step
 from autograd.program_step_record import GRAPH_STEP_CHECKPOINT
 from autograd.program_checkpoint import checkpoint_description
@@ -33,7 +33,9 @@ from autograd.program_optimize import fold_nodes_of
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.session_context import sequence_ctx
 from autograd.program import same_shape
-from autograd.program_extent import fit_refusal, placement_by_extent, planned_shapes, run_refusal, step_order_by_extent
+from autograd.program_extent import (
+    conditional_fit_refusal, fit_refusal, placement_by_extent, planned_shapes, run_refusal, step_order_by_extent,
+)
 from autograd.program_inference_metadata import SlotPlacement
 
 #: lane w1176a, THE DEFAULT: a fit's step (`keep_training`) computes a repeated operation once, off the gradient's way
@@ -172,16 +174,47 @@ def fit_refused[E: Exec & Movable & Deinitable](s: OpsSession[E], pid: Int, shap
     var pi = s._program_index(pid)
     if len(s.program_replays[pi]) == 0 or s.program_replays[pi][0].step_refusal.byte_length() == 0:
         return
+    if _batch_as_captured(s, pi, shapes, batch):
+        raise Error(s.program_replays[pi][0].step_refusal.copy())
+
+
+def _batch_as_captured[E: Exec & Movable & Deinitable](
+    s: OpsSession[E], pi: Int, shapes: List[ShapeN], batch: Int,
+) -> Bool:
+    """Whether a full batch of `batch` rows of arrays of `shapes` has the shapes program `pi` was captured with."""
     if len(shapes) != s.programs[pi].n_in:
-        return
+        return False
     for k in range(len(shapes)):  # small-loop(a program's inputs: a handful)
         var captured = s.programs[pi].in_shapes[k]
         if shapes[k].ndim != captured.ndim or captured.ndim < 1 or min(shapes[k].d[0], batch) != captured.d[0]:
-            return
+            return False
         for axis in range(1, captured.ndim):  # small-loop(a shape's axes: at most 8)
             if shapes[k].d[axis] != captured.d[axis]:
-                return
-    raise Error(s.program_replays[pi][0].step_refusal.copy())
+                return False
+    return True
+
+
+def conditional_fit_refused[E: Exec & Movable & Deinitable](
+    s: OpsSession[E], pid: Int, condition_id: Int, otherwise_id: Int, parameters: List[Int], shapes: List[ShapeN],
+    batch: Int,
+) raises:
+    """A fit of program `pid` with a condition is refused before its first launch where the device cannot hold the
+    condition's run, or a step of either branch (audit w1399; autograd/program_extent.mojo `conditional_fit_refusal`).
+    Only batches of the shapes all three programs were captured with are judged. Once a fit, on an NVIDIA or AMD GPU
+    alone: a few walks over the three descriptions and one memory query, beside a fit that prepares all three."""
+    var device_bytes = _device_bytes[E]()
+    if device_bytes <= 0 or condition_id <= 0 or otherwise_id <= 0:
+        return  # (a condition without its other branch: the fit's own refusal)
+    var body = s._program_index(pid)
+    var condition = s._program_index(condition_id)
+    var otherwise = s._program_index(otherwise_id)
+    if not (_batch_as_captured(s, body, shapes, batch) and _batch_as_captured(s, condition, shapes, batch)
+            and _batch_as_captured(s, otherwise, shapes, batch)):
+        return
+    var why = conditional_fit_refusal(s.programs[condition], s.programs[body], s.programs[otherwise], parameters,
+                                      device_bytes)
+    if why.byte_length() > 0:
+        raise Error(why^)
 
 
 def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int):
@@ -297,22 +330,15 @@ def keep_training[E: Exec & Movable & Deinitable](
             if len(s.program_replays[pi][0].trained) > 0:
                 replayed = s.program_replays[pi][0].trained[0].program.copy()
             var record = step_record(replayed, trainable)
+            # lane w1390: the shapes the program was captured with, once a trained set
+            var shapes = List[ShapeN]()
+            var known = List[Bool]()
+            planned_shapes(replayed, shapes, known)
+            var plan = StepPlacement()
             comptime if GRAPH_STEP_PLACEMENT:
-                var plan = step_placement_of(replayed, record)
-                # lane w1390, with the shapes the program was captured with, once a trained set: among the values that
-                # die at one node, the one of the next node's extent is handed back last (`step_order_by_extent`); and
-                # the words a fit at those shapes is refused with where the device cannot hold one step (`fit_refused`)
-                var shapes = List[ShapeN]()
-                var known = List[Bool]()
-                planned_shapes(replayed, shapes, known)
+                plan = step_placement_of(replayed, record)
+                # lane w1390: among the values that die at one node, the one of the next node's extent is handed back last
                 step_order_by_extent(replayed, plan, shapes, known)
-                var sources = List[Int]()
-                if len(s.program_replays[pi][0].trained) > 0:
-                    sources = s.program_replays[pi][0].trained[0].source_nodes.copy()
-                var why = fit_refusal(replayed, shapes, known, trainable, plan, sources, _device_bytes[E]())
-                s.program_replays[pi][0].step_refusal = why^
-                if plan.places():
-                    s.program_replays[pi][0].step_plan.append(plan^)
             comptime if GRAPH_CONSTANT_FOLD:
                 # lane w1200b: the fit's constants, of the description the step replays, for a fit without a schedule
                 # (autograd/program_fold.mojo); kept only where a constant is read by a node that is not
@@ -323,6 +349,17 @@ def keep_training[E: Exec & Movable & Deinitable](
                         keeps = True
                 if keeps:
                     s.program_replays[pi][0].step_fold = folds^
+            # lane w1390: the words a fit at the captured shapes is refused with where the device cannot hold one step
+            # (`fit_refused`). Audit w1399: after the constants, whose own operands no step holds
+            var sources = List[Int]()
+            if len(s.program_replays[pi][0].trained) > 0:
+                sources = s.program_replays[pi][0].trained[0].source_nodes.copy()
+            var why = fit_refusal(replayed, shapes, known, trainable, plan, sources,
+                                  s.program_replays[pi][0].step_fold, _device_bytes[E]())
+            s.program_replays[pi][0].step_refusal = why^
+            comptime if GRAPH_STEP_PLACEMENT:
+                if plan.places():
+                    s.program_replays[pi][0].step_plan.append(plan^)
         s.program_replays[pi][0].trained_for = trainable^
         s.program_replays[pi][0].trained_stride = recompute_every
         s.program_replays[pi][0].trained_made = True
