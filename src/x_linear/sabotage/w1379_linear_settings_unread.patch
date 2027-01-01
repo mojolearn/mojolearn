@@ -1,0 +1,38 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -305,3 +305,3 @@
+     s.put_flag(String("positive"), 1 if positive else 0)
+-    if fn_given(q, _I + 7):
++    if fn_given(q, _I + 7) and False:  # SABOTAGE w1379-linear-settings
+         s.put_int(String("random_state"), fn_word_int(q, _I + 6))
+@@ -380,3 +380,3 @@
+     var return_path = q[unsafe_offset=_I + 2] != 0
+-    var positive = q[unsafe_offset=_I + 4] != 0
++    var positive = False
+     var d = q[unsafe_offset=_D]
+@@ -395,3 +395,3 @@
+                          n_scale if gram else 0]
+-    var fp: List[Float64] = [f[unsafe_offset=0]]
++    var fp: List[Float64] = [0.0]
+     lars_ask_floor(ip, fp, f[unsafe_offset=1])
+@@ -657,5 +657,5 @@
+     var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
+-                         1 if q[unsafe_offset=_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word,
++                         0, 0, 1, 1 if has_init else 0, random_word, seed_word,
+                          0,  # (ip[12] ECV_IP_GRAM: where a given Gram matrix starts in the targets, below)
+                          0]  # (ip[13] ECV_IP_XY: where the caller's X'y starts in fp, below)
+-    var fp: List[Float64] = [f[unsafe_offset=1], f[unsafe_offset=2], l1_ratio]
++    var fp: List[Float64] = [0.001, 0.0001, l1_ratio]
+     for k in range(len(explicit)):  # small-loop(the caller's alphas, descending)
+diff --git a/x_linear/linext_fn_entry.mojo b/x_linear/linext_fn_entry.mojo
+--- a/x_linear/linext_fn_entry.mojo
++++ b/x_linear/linext_fn_entry.mojo
+@@ -174,5 +174,5 @@
+     var vector = shape[1]
+-    var tol_given = fn_given(q, _TOL_GIVEN)
+-    var path = fn_word_int(q, _PATH) != 0
++    var tol_given = False
++    var path = False
+     var tol = f[unsafe_offset=0] if tol_given else -1.0
+     if operation == OMPF_ORTHOGONAL_MP:

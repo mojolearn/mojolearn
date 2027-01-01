@@ -26,7 +26,7 @@
       "params": [
         {"like": "read_path", "name": "file_name"},
         {"name": "idict", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.io.readsav: idict= is refused: the variables are returned; update your mapping with them", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "dict|None", "doc": "Only None: the variables are returned."},
-        {"name": "python_dict", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether SciPy answers a plain mapping or one whose names are attributes too. The answer here is the plain mapping either way."},
+        {"name": "python_dict", "type": "ignored", "default": false, "same_answer": true,"kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether SciPy answers a plain mapping or one whose names are attributes too. The answer here is the plain mapping either way."},
         {"name": "uncompressed_file_name", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.io.readsav: uncompressed_file_name= is refused: a packed file is unpacked in memory and no copy of it is written", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Only None: no copy of a packed file is written."},
         {"name": "verbose", "type": "refuse_unless_default", "default": false, "refuse_if": "truthy", "refuse_text": "NotImplementedError: mojolearn.io.readsav: verbose= is refused: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: nothing is printed."}
       ],

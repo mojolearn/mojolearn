@@ -1,0 +1,8 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -3872,3 +3872,3 @@
+     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+-    var name = _text_at(a[unsafe_offset=LINALG_FN_TEXT], q[unsafe_offset=LINALG_FN_COUNT])
++    var name = String("weight")  # SABOTAGE w1379-pack-name
+     var field = String("values") if q[unsafe_offset=0] == _FMT_FLOAT32 else (String("bits") if q[unsafe_offset=0] == _FMT_BF16 else String("codes"))
