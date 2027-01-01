@@ -18,6 +18,10 @@ WITH 'constraint' the joined segments are one trajectory, so the unknowns are ar
 The other states move with those as the closed gaps say: C dx = 0 for the gaps' rows C = [C_f | C_s] of the segments' Jacobian, a second
 question, so what g gives them goes to the first ones as -C_f' C_s'^-1 g_s.
 
+SEVERAL TRAJECTORIES: the unknowns are args, the trajectories' first states, then the other starts (shooting_cells.mojo), so what is said of the
+first state holds of all of them side by side, and C stays square. WHAT IS OBSERVED through a program stands in H, J and r as the function answers
+them; the observations' rows are then as many as the numbers it answers.
+
 NOT SERVED: t and the segments' times. CARE: once per node, output and set of shapes; of a fit with bounds the question is asked once more, by
 the guard, which refuses an active set that is not certain. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RULE_LE, RuleBuild, RuleCall, RuleProgram, rule_mark
@@ -94,15 +98,23 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var root = rule_opened(call.arguments, doc)
     var y_at = call.array("y")
     var start_at = call.array("y0")
-    if root < 0 or y_at < 0 or call.in_shapes[y_at].ndim != 2:
+    if root < 0 or y_at < 0 or call.in_shapes[y_at].ndim < 2 or call.in_shapes[y_at].ndim > 3:
         return False
     var function = verify_c_function_find(String(_NAME))
     var of_args = _output_named(function, String("args"))
     var of_states = _output_named(function, String("states"))
     if call.output != of_args and call.output != of_states:
         return False
-    var n = call.in_shapes[y_at].d[0]
-    var m = call.in_shapes[y_at].d[1]
+    var y_dims = call.in_shapes[y_at].dims()
+    var axis = len(y_dims) - 2  # (1 where y0 has an axis of trajectories: the segments' axis of states)
+    var B = y_dims[0] if axis == 1 else 1
+    var q = y_dims[axis]
+    var m = y_dims[axis + 1]
+    var n = q
+    if not rule_absent(doc, root, "observe"):
+        n = _count(call, doc, root, String("y0")) // B
+        if n < 1:
+            return False
     var fits_y0 = rule_absent(doc, root, "fit_y0") or rule_truth(doc, root, "fit_y0")
     if r.wants(call.array("t")) or r.wants(call.array("segment_times")):
         return False
@@ -116,7 +128,7 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var bounded = (lower.given or upper.given) and numbers > 0
     var s_at = call.array("sigma")
-    if s_at >= 0 and call.in_shapes[s_at].ndim > 2:
+    if s_at >= 0 and call.in_shapes[s_at].ndim > 1 and call.in_shapes[s_at].ndim != len(y_dims):
         return False
     var of_bounds = r.wants(lower.at) or r.wants(upper.at)
     var of_start = not fits_y0 and r.wants(start_at)
@@ -131,7 +143,7 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if K < 1:
         return False
     var wide = n * (1 + n + numbers)
-    if wide * (1 + wide + numbers) > SENSITIVITY_MOST:
+    if max(wide, q * (1 + n + numbers)) * (1 + wide + numbers) > SENSITIVITY_MOST:
         return False
     var constrained = call.text("continuity", "penalty") == "constraint" and K > 1
     # FORWARD: what the question is asked with, and the two answers
@@ -143,7 +155,14 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if not rule_handed(call, r, doc, root, left, List[String](), False, kept, members):
         return False
     var mine = r.keep_answer()
+    var firsts = B * n       # the numbers of the first states, of the other starts, and of the observations
+    var others = (K - 1) * firsts
+    var data = B * q * m
     var states_dims: List[Int] = [K, n]
+    var start_dims: List[Int] = [n]
+    if axis == 1:
+        states_dims.insert(0, B)
+        start_dims.insert(0, B)
     var args_dims: List[Int] = [numbers]
     var fitted = -1
     if numbers > 0:
@@ -164,16 +183,16 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if rule_absent(doc, root, "segment_times"):
         cuts += String("\"n_segments\": ") + String(K) + ", "
     else:
-        var others = List[String]()
+        var rest_of = List[String]()
         for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
             if doc.names[root][k] != "segment_times":
-                others.append(doc.names[root][k].copy())
-        if not rule_handed(call, r, doc, root, others, List[String](), False, whole_args, cuts):
+                rest_of.append(doc.names[root][k].copy())
+        if not rule_handed(call, r, doc, root, rest_of, List[String](), False, whole_args, cuts):
             return False
     var sigma = r.keep_input(s_at) if s_at >= 0 else -1
     var errors = List[Float64]()  # (errors written into the arguments as numbers)
     if s_at < 0 and not rule_absent(doc, root, "sigma"):
-        if not rule_numbers(doc, root, String("sigma"), errors) or (len(errors) != 1 and len(errors) != n):
+        if not rule_numbers(doc, root, String("sigma"), errors) or (len(errors) != 1 and len(errors) != q):
             return False
     var low_tensor = r.keep_input(lower.at) if lower.at >= 0 else -1
     var high_tensor = r.keep_input(upper.at) if upper.at >= 0 else -1
@@ -181,46 +200,56 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     r.failed = String(_FAILED)
     ref p = r.backward
     # the questions: everything as the call gave it, at the fitted numbers
-    var size = numbers + (1 if constrained else K) * n
-    var rows = n * m + (0 if constrained else (K - 1) * n)
+    var size = numbers + firsts + (0 if constrained else others)
+    var rows = data + (0 if constrained else others)
     var main_members = (String("\"n_segments\": 1, \"hessian\": true, ") if constrained else String("\"hessian\": true, ") + cuts) + members
-    var states_line = p.narrow(states, 0, 0, 1)
-    var first = p.reshape(states_line, [n])
+    var states_line = p.narrow(states, axis, 0, 1)
+    var first = p.reshape(states_line, start_dims)
     kept[first_place] = first
     whole_args[first_place] = first
-    var asked_dims: List[Int] = [1 if constrained else K, n]  # (the states' shape: a fit without args answers none, and they come first)
+    var asked_dims = states_dims.copy()  # (the states' shape: a fit without args answers none, and they come first)
+    if constrained:
+        asked_dims[axis] = 1
     if numbers > 0:
         asked_dims = args_dims.copy()
     var tensors_asked = kept.copy() if constrained else whole_args.copy()
     var asked = p.call(String(_NAME), tensors_asked, main_members, asked_dims)
     var hess = p.output(asked, _output_named(function, String("hess")), [size, size])
     var every_row = p.output(asked, _output_named(function, String("jac")), [rows, size])
-    var jac = p.narrow(every_row, 0, 0, n * m)
+    var jac = p.narrow(every_row, 0, 0, data)
     var residuals = p.output(asked, _output_named(function, String("fun")), [rows])
-    var rest = p.narrow(residuals, 0, 0, n * m)
+    var rest = p.narrow(residuals, 0, 0, data)
     # g in the unknowns
     var given = -1
     if call.output == of_args:
         var column = p.reshape(g, [numbers, 1])
         given = p.fit(column, 0, size)
     else:
-        var line = p.reshape(g, [K * n, 1])
+        var line = -1
+        if B == 1 or K == 1:
+            line = p.reshape(g, [firsts + others, 1])
+        else:  # (the trajectories' first starts, then the others)
+            var table = p.reshape(g, [B, K, n])
+            var ahead = p.narrow(table, 1, 0, 1)
+            var after = p.narrow(table, 1, 1, K - 1)
+            var parts: List[Int] = [p.reshape(ahead, [firsts, 1]), p.reshape(after, [others, 1])]
+            line = p.join(parts, 0)
         if not constrained:
             given = p.pad(line, 0, numbers, 0)
         else:
             var second_dims = args_dims.copy() if numbers > 0 else states_dims.copy()
             var second = p.call(String(_NAME), whole_args, cuts + members, second_dims)
-            var every = numbers + K * n
-            var whole = p.output(second, _output_named(function, String("jac")), [n * m + (K - 1) * n, every])
-            var gap_rows = p.narrow(whole, 0, n * m, (K - 1) * n)
+            var every = numbers + firsts + others
+            var whole = p.output(second, _output_named(function, String("jac")), [data + others, every])
+            var gap_rows = p.narrow(whole, 0, data, others)
             var turned = p.transpose(gap_rows)
-            var behind = p.narrow(line, 0, n, (K - 1) * n)
-            var of_others = p.narrow(turned, 0, size, (K - 1) * n)
-            var through = _solved(p, of_others, behind, (K - 1) * n)
+            var behind = p.narrow(line, 0, firsts, others)
+            var of_others = p.narrow(turned, 0, size, others)
+            var through = _solved(p, of_others, behind, others)
             var of_first = p.narrow(turned, 0, 0, size)
             var moved = p.matmul(of_first, through)
             var back = p.scale(moved, Float32(-1))
-            var own = p.narrow(line, 0, 0, n)
+            var own = p.narrow(line, 0, 0, firsts)
             var placed = p.pad(own, 0, numbers, 0)
             given = p.add(back, placed)
     # the unknowns that are held
@@ -237,15 +266,15 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             parts.append(box.on)
         elif numbers > 0:
             parts.append(p.full([numbers], Float32(0)))
-        parts.append(p.full([n], Float32(0) if fits_y0 else Float32(1)))
-        if size > numbers + n:
-            parts.append(p.full([size - numbers - n], Float32(0)))
+        parts.append(p.full([firsts], Float32(0) if fits_y0 else Float32(1)))
+        if size > numbers + firsts:
+            parts.append(p.full([size - numbers - firsts], Float32(0)))
         var on = p.join(parts, 0)
         system = _free_system(p, hess, size, on)
         right = _free_rows(p, given, size, on)
     var v = _solved(p, system, right, size)
     var product = p.matmul(jac, v)
-    var along = p.reshape(product, [n, m])
+    var along = p.reshape(product, y_dims)
     if len(errors) > 0:
         var errors_line = rule_line(p, errors)
         along = p.div(along, p.reshape(errors_line, [len(errors), 1]))
@@ -254,19 +283,22 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif sigma >= 0:
         along = p.div(along, sigma)
     if r.wants(s_at):
-        var table = p.reshape(rest, [n, m])
+        var table = p.reshape(rest, y_dims)
         var each = p.mul(table, along)
         var of_sigma = p.scale(each, Float32(2))
-        if call.in_shapes[s_at].ndim == 1:  # (one a component: its row's sum)
-            var sums = p.sum(of_sigma, [1])
-            of_sigma = p.reshape(sums, [n])
+        if call.in_shapes[s_at].ndim == 1:  # (one a component: its row's sum, over the trajectories)
+            var over: List[Int] = [axis + 1]
+            if axis == 1:
+                over.insert(0, 0)
+            var sums = p.sum(of_sigma, over)
+            of_sigma = p.reshape(sums, [q])
         r.give(s_at, of_sigma)
     if of_bounds or of_start:
         var pushed = p.matmul(hess, v)
         var held = p.sub(given, pushed)
         if of_start:
-            var of_y0 = p.narrow(held, 0, numbers, n)
-            r.give(start_at, p.reshape(of_y0, [n]))
+            var of_y0 = p.narrow(held, 0, numbers, firsts)
+            r.give(start_at, p.reshape(of_y0, start_dims))
         if of_bounds:
             var of_numbers = p.narrow(held, 0, 0, numbers)
             var bars = p.reshape(of_numbers, [numbers])
@@ -285,8 +317,8 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var again = List[Int]()  # the question's tensors among the guard's own values
     var guard_states = r.n if call.output == of_states else c.output(r.n, of_states, states_dims)
     var guard_fitted = r.n if call.output == of_args else c.output(r.n, of_args, args_dims)
-    var guard_line = c.narrow(guard_states, 0, 0, 1)
-    var guard_first = c.reshape(guard_line, [n])
+    var guard_line = c.narrow(guard_states, axis, 0, 1)
+    var guard_first = c.reshape(guard_line, start_dims)
     for k in range(first_place + 1 if constrained else len(whole_args)):  # small-loop(the question's tensors)
         if k == first_place:
             again.append(guard_first)

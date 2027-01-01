@@ -147,22 +147,27 @@ def _apart(mut made: _Joined, dims: List[Int], n: Int, columns: Int, mut state: 
     slopes = made.shaped(made.times(line, made.constant(wide, n * columns, rest_ones)), n, columns)
 
 
-def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String, of_t0: Bool = False) raises -> UmRecord:
+def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String, of_t0: Bool = False,
+                       answers: Int = 0) raises -> UmRecord:
     """The program of z (module note) of the program `record` of t, n states and `numbers` numbers of args; refused in words where it is another.
     of_t0 (lane w1419): one more column behind the others, the derivative in the time the solution starts at. It obeys dS/dt = (df/dy) S as a
-    column of y0 does, with nothing of df/dq; what differs is its start, -f(t0, y0), which the caller lays (optimize/sensitivity_entry.mojo)."""
+    column of y0 does, with nothing of df/dq; what differs is its start, -f(t0, y0), which the caller lays (optimize/sensitivity_entry.mojo).
+    answers: 0, or how many numbers h a program answers that is no right-hand side but what is observed of a state: the record then answers
+    [h | dh by rows], dh = (dh/dy) S + [0 | dh/dq], by the same columns (optimize/shooting_cells.mojo WHAT IS OBSERVED)."""
+    var of = String("fun") if answers == 0 else String("observe")
+    var q = n if answers == 0 else answers
     if um_record_asked(record.ints, where).asks:
-        raise Error("ValueError: " + where + ": the program of fun calls functions of the library, and its sensitivity equation is no program "
-                    + "then; take the gradient of integrate.solve_ivp in a recording mojolearn.ops Session")
+        raise Error("ValueError: " + where + ": the program of " + of + " calls functions of the library, and its sensitivity equation is no "
+                    + "program then; take the gradient of integrate.solve_ivp in a recording mojolearn.ops Session")
     var f = ProgramRecord(record.ints)
     var inputs = len(f.inputs)
     var rest = 0
     for k in range(2, inputs):  # small-loop(the program's inputs)
         rest += _size(f.inputs[k])
     if inputs < 2 or _size(f.inputs[0]) != 1 or _size(f.inputs[1]) != n or rest != numbers:
-        raise Error("ValueError: " + where + ": the program of fun takes t (one value), y (the " + String(n) + " values of y0) and then the "
+        raise Error("ValueError: " + where + ": the program of " + of + " takes t (one value), y (the " + String(n) + " values of y0) and then the "
                     + String(numbers) + " numbers of args; it takes other counts")
-    if _size(f.answer_dims) != n:
+    if _size(f.answer_dims) != q:
         raise Error("ValueError: " + where + ": the program of fun answers " + String(_size(f.answer_dims)) + " values; dy/dt has the "
                     + String(n) + " of y0")
     var columns = (n if of_y0 else 0) + (numbers if of_args else 0) + (1 if of_t0 else 0)
@@ -171,9 +176,13 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
         raise Error("ValueError: " + where + ": " + String(n) + " states and their derivatives in " + String(columns) + " numbers are " + String(wide)
                     + " values; the limit is " + String(SENSITIVITY_MOST) + ". For a loss of few values take the gradient of integrate.solve_ivp, "
                     + "which integrates one adjoint")
+    var tall = q * (1 + columns)  # the values it answers
+    if tall > SENSITIVITY_MOST:
+        raise Error("ValueError: " + where + ": " + String(q) + " numbers observed and their derivatives in " + String(columns) + " numbers are "
+                    + String(tall) + " values; the limit is " + String(SENSITIVITY_MOST))
     var all = 1 + n + numbers  # the numbers the program takes
     var pulled = RecordSlopes(record).weighed(0, all)  # (its inputs, u)
-    var product = RecordSlopes(pulled).weighed(all, n)  # (its inputs, u, v): (df / d numbers) v
+    var product = RecordSlopes(pulled).weighed(all, q)  # (its inputs, u, v): (df / d numbers) v
     var d = ProgramRecord(product.ints)
     var made = _Joined(record)
     var direction = made.parameters(d, product.params)
@@ -183,10 +192,10 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     _apart(made, f.inputs[1], n, columns, state, slopes)
     var back_first = List[Int]()
     var back_rest = List[Int]()
-    for i in range(n):  # small-loop(the states)
-        back_first.append(i * wide + i)
-    for e in range(n * columns):  # small-loop(the sensitivities)
-        back_rest.append(e * wide + n + e)
+    for i in range(q):  # small-loop(the values)
+        back_first.append(i * tall + i)
+    for e in range(q * columns):  # small-loop(the sensitivities)
+        back_rest.append(e * tall + q + e)
     # f itself
     var given = List[Int]()
     for k in range(inputs):  # small-loop(the program's inputs)
@@ -194,7 +203,7 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     given[1] = state
     var at = List[Int](length=len(f.nodes), fill=0)
     made.write(f, record.floats, 0, given, List[Bool](length=len(f.nodes), fill=True), at)
-    var whole = made.times(made.shaped(_placed(f.answer, 0, given, at), 1, n), made.constant(n, wide, back_first))
+    var whole = made.times(made.shaped(_placed(f.answer, 0, given, at), 1, q), made.constant(q, tall, back_first))
     # the product: what does not read the direction once, the rest a column
     var turning = List[Bool](length=len(d.nodes), fill=False)
     var still = List[Bool](length=len(d.nodes), fill=True)
@@ -204,7 +213,7 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
             if rf == inputs + 1 or (rf >= inputs + 2 and turning[rf - inputs - 2]):
                 turning[k] = True
         still[k] = not turning[k]
-    given.append(made.constant(1, n, List[Int]()))
+    given.append(made.constant(1, q, List[Int]()))
     given[inputs] = made.node(_RESHAPE_N, [given[inputs]], _shape_ints(d.inputs[inputs]))
     given.append(0)
     var place = List[Int](length=len(d.nodes), fill=0)
@@ -223,12 +232,12 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
             along = made.plus(along, made.constant(1, all, number))
         given[inputs + 1] = made.node(_RESHAPE_N, [along], _shape_ints(d.inputs[inputs + 1]))
         made.write(d, product.floats, direction, given, turning, place)
-        var part = made.times(made.shaped(_placed(d.answer, direction, given, place), n, 1), made.constant(1, columns, column))
+        var part = made.times(made.shaped(_placed(d.answer, direction, given, place), q, 1), made.constant(1, columns, column))
         gathered = made.plus(gathered, part)
-    var behind = made.times(made.shaped(gathered, 1, n * columns), made.constant(n * columns, wide, back_rest))
+    var behind = made.times(made.shaped(gathered, 1, q * columns), made.constant(q * columns, tall, back_rest))
     var total = made.plus(whole, behind)
-    made.r.answer = made.node(_RESHAPE_N, [total], [0, wide])
-    made.r.answer_dims = [wide]
+    made.r.answer = made.node(_RESHAPE_N, [total], [0, tall])
+    made.r.answer_dims = [tall]
     return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())
 
 

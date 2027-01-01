@@ -11696,6 +11696,12 @@ s8-rule-gradient-lost	sindy/sabotage/s8_rule_gradient_lost.patch	capi	cpu+gpu	co
 s8-tolerances-unread	sindy/sabotage/s8_tolerances_unread.patch	capi	cpu+gpu	core:identity.s8.settings	Lane S8: sindy/universal.mojo gives the solver its default tolerances, in a prediction and in a fit: not solve_ivp's solution at 0.01: WRONG on both columns.
 s8-first-array-home	autograd/sabotage/residency_first_array_home.patch	capi	gpu	core:identity.s8.predict-resident	Every call of a session brings its first array home (the patch: src/autograd/ops_api.mojo `_function_lend`), integrate.universal_predict's start among them: downloads 1 where the test states 0: REFUSED.
 # ---- lane S8, the rows end here
+# ---- lane S8a (2027-01-01), the audit of lane S8 (shooting_s8a.json, universal_s8a.json). Read against the sources, not applied, not run.
+s8a-gaps-of-one	optimize/sabotage/s8a_gaps_of_one.patch	capi	cpu+gpu	core:identity.s8a.shooting-trajectories,core:identity.s8a.shooting-many-gradients	Lane S8a: optimize/shooting_cells.mojo shoot_segment joins the last segment of a trajectory to the first of the next: a gap of 2 - 3 for 3 - 5: WRONG on both columns.
+s8a-observed-as-state	optimize/sabotage/s8a_observed_as_state.patch	capi	cpu+gpu	core:identity.s8a.shooting-observed	Lane S8a: optimize/shooting_cells.mojo shoot_slope_cell takes what is observed to move as the state does: 1 for 2 and 24 in the Jacobian: WRONG on both columns.
+s8a-observed-clock	optimize/sabotage/s8a_observed_clock.patch	capi	cpu+gpu	core:identity.s8a.shooting-observed	Lane S8a: optimize/shooting_cells.mojo shoot_observe_cell counts the time from the segment's start: h = 9 and 17 for 10 and 18: WRONG on both columns.
+s8a-rule-starts-unsorted	optimize/sabotage/s8a_rule_starts_unsorted.patch	capi	cpu+gpu	core:identity.s8a.shooting-many-gradients	Lane S8a: optimize/rules_shooting.mojo reads the states' gradient as the answer lays them for the unknowns' order: the first trajectory's second start and the second's first change places: WRONG on both columns.
+# ---- lane S8a, the rows end here
 # BEGIN gradient arms, WRITTEN BY tools/ops/gen_gradient_checks.py; do not edit
 gradient-rule-halved	autograd/sabotage/w1376_gammainc_rule_halved.patch	capi	cpu+gpu	core:identity.gradient.special.gammainc	The rule of special.gammainc gives half its slope in x (the patch: src/autograd/function_rules_special.mojo SPECIAL_RULES, its row's derivative times 0.5): the reverse sweep is half the numerical derivative, agrees is 0 where the test states 1: REFUSED on both columns.
 # END gradient arms
