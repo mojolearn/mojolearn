@@ -97,12 +97,12 @@ def als_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, r
     var items = col.answer(items_at, m.cols * k, there)
     _start(col, a, q, A_USERS, m.rows, k, String("user_factors"), who, seed, _USER_STREAM, users)
     _start(col, a, q, A_ITEMS, m.cols, k, String("item_factors"), who, seed, _ITEM_STREAM, items)
+    var told = q[unsafe_offset=Q_LOSSES] != 0 and passes > 0
+    var losses_at = answers.place("losses", [passes if told else 0])
     var losses = Words()
-    var losses_at = 0
     var parts = Words()
     var fold = Words()
-    if q[unsafe_offset=Q_LOSSES] != 0:
-        losses_at = answers.place("losses", [passes])
+    if told:
         losses = col.answer(losses_at, passes, there)
         parts = col.rent(m.rows + m.cols)
         fold = rs_fold_room(col, m.rows + m.cols)
@@ -126,13 +126,13 @@ def als_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, r
         if not ask.explicit:
             products.times(users, m.rows, users, m.rows, k, squares, True)
         _half[E, 1](col, m, ask, steps, of_items, room, k)
-        if not ask.explicit and (turn + 1 < passes or losses_at != 0):
+        if not ask.explicit and (turn + 1 < passes or told):
             products.times(items, m.cols, items, m.cols, k, squares, True)
-        if losses_at != 0:
+        if told:
             _loss(col, m, ask, of_users, parts, fold, losses.part(turn, 1), k)
     col.land(users, users_at, there)
     col.land(items, items_at, there)
-    if losses_at != 0:
+    if told:
         col.land(losses, losses_at, there)
     col.finish()
     _solved(users_at, m.rows * k, there, who)

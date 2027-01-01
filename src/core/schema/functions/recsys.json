@@ -1,0 +1,598 @@
+{
+  "module": "recsys",
+  "declares": {"repeatable": ["recommender_new", "als_recalculate_user", "als_recalculate_item", "als_recalculate_vjp", "als_explain", "bpr_loss", "bpr_loss_vjp", "svd_predict", "svd_predict_vjp", "fm_predict", "fm_predict_proba", "fm_classify", "fm_predict_vjp", "recommend", "similar_items", "similar_users", "item_item_fit", "bm25_item_item_fit", "neighbor_recommend", "tfidf_weight", "bm25_weight", "ranking_metrics_at_k", "precision_at_k", "recall_at_k", "mean_average_precision_at_k", "ndcg_at_k", "AUC_at_k"]},
+  "source": "lane w1366 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md): recommendation from interactions. Names and their order follow the library implicit (AlternatingLeastSquares, BayesianPersonalizedRanking, LogisticMatrixFactorization, the nearest neighbour recommenders, its evaluation functions), Surprise (SVD, SVDpp) and fastFM (FMRegression, FMClassification). Searched before adding: no public name fitted factors to weighted interactions or listed items for users; preprocessing.normalize is implicit's normalize; metrics.ndcg_score and its kin read dense scores of every label, not lists of items; the matrix products, the small Cholesky solves, Adam's element, the sparse admission and the random numbers are the library's own, called.",
+  "note": "THE REQUEST: recsys/words.mojo: array k at address k with its rank at int k, its dtype at int 12 + k and its extents at ints 24 + 8 k; address 12 the matrix products' table (the route row fills it); settings from int 120 and the floats (word 152 + j is float j). An object holds what its fit answered; before it, recommender_new's empty arrays, which every later function refuses in words.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.recsys.functions.v1", "layout": "descriptor", "host": "recsys/recsys_entry.mojo recsys_fn_entry_v1", "device": "recsys/recsys_entry.mojo recsys_fn_entry_v1", "addresses": 13, "ints": 152, "floats": 21},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "user_items": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 24}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.recsys.{fn}: {name} has dtype {dtype_name}; it holds real numbers (float32, float64, int32 or int64)", "doc": "The interactions, (users, items): a sparse matrix, or a dense array whose numbers that are not 0 are the entries."},
+      "user_factors": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 13}, "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 32}, "pack": {"address": 1}, "doc": "The users' factors, a row a user."},
+      "item_factors": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[...]", "rank_pack": {"int": 2}, "extents_pack": {"int": 40}, "pack": {"address": 2}, "doc": "The items' factors, a row an item."},
+      "gradient": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 15}, "shape": "[...]", "rank_pack": {"int": 3}, "extents_pack": {"int": 48}, "pack": {"address": 3}, "doc": "The gradient in the answer."},
+      "user_biases": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 16}, "shape": "[...]", "rank_pack": {"int": 4}, "extents_pack": {"int": 56}, "pack": {"address": 4}, "doc": "The users' biases, (users,); None is zeros."},
+      "item_biases": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 17}, "shape": "[...]", "rank_pack": {"int": 5}, "extents_pack": {"int": 64}, "pack": {"address": 5}, "doc": "The items' biases, (items,); None is zeros."},
+      "user_implicit": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 18}, "shape": "[...]", "rank_pack": {"int": 6}, "extents_pack": {"int": 72}, "pack": {"address": 6}, "doc": "What which items a user rated adds to the user's factors, of user_factors' shape, as svdpp_fit answers it; None is nothing."},
+      "fields": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "dtype_pack": {"int": 18}, "shape": "[...]", "rank_pack": {"int": 6}, "extents_pack": {"int": 72}, "pack": {"address": 6}, "dtype_text": "TypeError: mojolearn.recsys.{fn}: {name} has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The field of each feature, (features,), from 0: a field-aware machine, in which a feature has its own factors for every field. None: a plain one. They are read on the host, where their number lays out the model."},
+      "rows": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "device_read": ["I32"], "dtype_pack": {"int": 19}, "shape": "[...]", "rank_pack": {"int": 7}, "extents_pack": {"int": 80}, "pack": {"address": 7}, "dtype_text": "TypeError: mojolearn.recsys.{fn}: {name} has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The users asked for, a number or (n,); None is every user."},
+      "columns": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "device_read": ["I32"], "dtype_pack": {"int": 20}, "shape": "[...]", "rank_pack": {"int": 8}, "extents_pack": {"int": 88}, "pack": {"address": 8}, "dtype_text": "TypeError: mojolearn.recsys.{fn}: {name} has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The only items to choose among; None is every item. Not with filter_items."},
+      "others": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "device_read": ["I32"], "dtype_pack": {"int": 21}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 96}, "pack": {"address": 9}, "dtype_text": "TypeError: mojolearn.recsys.{fn}: {name} has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "Items left out of every list."},
+      "ids": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "device_read": ["I32"], "dtype_pack": {"int": 22}, "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 104}, "pack": {"address": 10}, "dtype_text": "TypeError: mojolearn.recsys.{fn}: {name} has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The recommended items, a row a user, the best first, as recommend answers them; -1 is no item."},
+      "y": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 22}, "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 104}, "pack": {"address": 10}, "doc": "The targets, (rows,)."},
+      "similarities": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 23}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 112}, "pack": {"address": 11}, "doc": "The similarity of each neighbor, of neighbors' shape."},
+      "global_mean": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 23}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 112}, "pack": {"address": 11}, "doc": "The mean rating, one number; None is 0."}
+    },
+    "params": {
+      "factors": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 120}, "kind_texts": ["", "TypeError: mojolearn.recsys: factors must be an int, got float", "TypeError: mojolearn.recsys: factors must be an int, got bool", "TypeError: mojolearn.recsys: factors must be an int, got str", "TypeError: mojolearn.recsys: factors must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The number of factors of a user and an item."},
+      "iterations": {"type": "number", "integral_only": true, "default": 15, "pack": {"int": 121}, "kind_texts": ["", "TypeError: mojolearn.recsys: iterations must be an int, got float", "TypeError: mojolearn.recsys: iterations must be an int, got bool", "TypeError: mojolearn.recsys: iterations must be an int, got str", "TypeError: mojolearn.recsys: iterations must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The passes over the users and then the items."},
+      "feedback": {"type": "enum", "default": "implicit", "pack": {"int": 122}, "spellings": {"implicit": 0, "explicit": 1}, "enum_text": "ValueError: mojolearn.recsys: feedback must be 'implicit' or 'explicit', got {repr}", "kind_texts": ["TypeError: mojolearn.recsys: feedback must be a string, got int", "TypeError: mojolearn.recsys: feedback must be a string, got float", "TypeError: mojolearn.recsys: feedback must be a string, got bool", "", "TypeError: mojolearn.recsys: feedback must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'implicit': a stored number r says how sure it is that the user likes the item, with the weight 1 + alpha |r| for the target 1 (0 for a negative r), and every pair not stored has the target 0 with the weight 1. 'explicit': a stored number is a rating, the target itself, and pairs not stored say nothing; alpha is not read."},
+      "use_cg": {"type": "truthy", "default": true, "pack": {"int": 123}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True: a row's least squares take cg_steps conjugate gradient steps from the row it had, which is fast for many factors. False: they are solved exactly."},
+      "cg_steps": {"type": "number", "integral_only": true, "default": 3, "pack": {"int": 124}, "kind_texts": ["", "TypeError: mojolearn.recsys: cg_steps must be an int, got float", "TypeError: mojolearn.recsys: cg_steps must be an int, got bool", "TypeError: mojolearn.recsys: cg_steps must be an int, got str", "TypeError: mojolearn.recsys: cg_steps must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The conjugate gradient steps of a row in a pass, with use_cg."},
+      "calculate_training_loss": {"type": "truthy", "default": false, "pack": {"int": 125}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer losses, the loss after every pass."},
+      "random_state": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"126": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.recsys: random_state must be None or a non-negative int"}, "words": {"127": "value", "126": 1}}], "kind_texts": ["", "TypeError: mojolearn.recsys: random_state must be None or a non-negative int, got float", "TypeError: mojolearn.recsys: random_state must be None or a non-negative int, got bool", "TypeError: mojolearn.recsys: random_state must be None or a non-negative int, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run."},
+      "N": {"type": "number", "integral_only": true, "default": 10, "pack": {"int": 128}, "kind_texts": ["", "TypeError: mojolearn.recsys: N must be an int, got float", "TypeError: mojolearn.recsys: N must be an int, got bool", "TypeError: mojolearn.recsys: N must be an int, got str", "TypeError: mojolearn.recsys: N must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The length of a list; at most as many as there are."},
+      "at_k": {"type": "number", "integral_only": true, "default": 10, "pack": {"int": 128}, "kind_texts": ["", "TypeError: mojolearn.recsys: K must be an int, got float", "TypeError: mojolearn.recsys: K must be an int, got bool", "TypeError: mojolearn.recsys: K must be an int, got str", "TypeError: mojolearn.recsys: K must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many items of each list are looked at; at most as many as it has."},
+      "filter_already_liked_items": {"type": "truthy", "default": true, "pack": {"int": 129}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Leave out the items that the user's row of user_items stores."},
+      "verify_negative_samples": {"type": "truthy", "default": true, "pack": {"int": 130}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Draw again where the drawn item is one the user has, up to 8 times; then the entry is passed over."},
+      "neg_prop": {"type": "number", "integral_only": true, "default": 30, "pack": {"int": 131}, "kind_texts": ["", "TypeError: mojolearn.recsys: neg_prop must be an int, got float", "TypeError: mojolearn.recsys: neg_prop must be an int, got bool", "TypeError: mojolearn.recsys: neg_prop must be an int, got str", "TypeError: mojolearn.recsys: neg_prop must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The items drawn as not liked for each entry of a user, and the users for each entry of an item, at most as many as there are."},
+      "weighting": {"type": "enum", "default": "none", "pack": {"int": 132}, "spellings": {"none": 0, "cosine": 1, "tfidf": 2}, "enum_text": "ValueError: mojolearn.recsys: weighting must be 'none', 'cosine' or 'tfidf', got {repr}: bm25_item_item_fit has BM25's", "kind_texts": ["TypeError: mojolearn.recsys: weighting must be a string, got int", "TypeError: mojolearn.recsys: weighting must be a string, got float", "TypeError: mojolearn.recsys: weighting must be a string, got bool", "", "TypeError: mojolearn.recsys: weighting must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "What is done to the numbers before the products: 'none'; 'cosine', each row of an item is divided by its length, so that a similarity is the cosine; 'tfidf', tfidf_weight's numbers first and then the same."},
+      "user_based": {"type": "truthy", "default": false, "pack": {"int": 133}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True: the neighbors are users, and an item is scored by what a user's neighbors have. False: they are items, scored by what the user has."},
+      "K": {"type": "number", "integral_only": true, "default": 20, "pack": {"int": 120}, "kind_texts": ["", "TypeError: mojolearn.recsys: K must be an int, got float", "TypeError: mojolearn.recsys: K must be an int, got bool", "TypeError: mojolearn.recsys: K must be an int, got str", "TypeError: mojolearn.recsys: K must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The neighbors kept of each, itself among them."},
+      "K1": {"type": "number", "default": 1.2, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: K1 must be a number, got bool", "TypeError: mojolearn.recsys: K1 must be a number, got str", "TypeError: mojolearn.recsys: K1 must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "BM25's K1: how slowly a larger number stops counting for more."},
+      "B": {"type": "number", "default": 0.75, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: B must be a number, got bool", "TypeError: mojolearn.recsys: B must be a number, got str", "TypeError: mojolearn.recsys: B must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "BM25's B, from 0 to 1: how much a row with a large sum is held against it."},
+      "regularization": {"type": "number", "default": 0.01, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: regularization must be a number, got bool", "TypeError: mojolearn.recsys: regularization must be a number, got str", "TypeError: mojolearn.recsys: regularization must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of the factors' squared sizes."},
+      "alpha": {"type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: alpha must be a number, got bool", "TypeError: mojolearn.recsys: alpha must be a number, got str", "TypeError: mojolearn.recsys: alpha must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "How much a stored number adds to its pair's weight."},
+      "learning_rate": {"type": "number", "default": 0.01, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: learning_rate must be a number, got bool", "TypeError: mojolearn.recsys: learning_rate must be a number, got str", "TypeError: mojolearn.recsys: learning_rate must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The length of a step, positive."},
+      "n_factors": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 120}, "kind_texts": ["", "TypeError: mojolearn.recsys: n_factors must be an int, got float", "TypeError: mojolearn.recsys: n_factors must be an int, got bool", "TypeError: mojolearn.recsys: n_factors must be an int, got str", "TypeError: mojolearn.recsys: n_factors must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The number of factors of a user and an item."},
+      "n_epochs": {"type": "number", "integral_only": true, "default": 20, "pack": {"int": 121}, "kind_texts": ["", "TypeError: mojolearn.recsys: n_epochs must be an int, got float", "TypeError: mojolearn.recsys: n_epochs must be an int, got bool", "TypeError: mojolearn.recsys: n_epochs must be an int, got str", "TypeError: mojolearn.recsys: n_epochs must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The passes over the ratings, by users and then by items."},
+      "biased": {"type": "truthy", "default": true, "pack": {"int": 137}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False: no mean and no biases, a rating is the product of the factors alone."},
+      "init_mean": {"type": "number", "default": 0, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: init_mean must be a number, got bool", "TypeError: mojolearn.recsys: init_mean must be a number, got str", "TypeError: mojolearn.recsys: init_mean must be a number, got NoneType"], "stage": "construct", "value": "float|int", "doc": "The mean of the first factors."},
+      "init_std_dev": {"type": "number", "default": 0.1, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: init_std_dev must be a number, got bool", "TypeError: mojolearn.recsys: init_std_dev must be a number, got str", "TypeError: mojolearn.recsys: init_std_dev must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The standard deviation of the first factors."},
+      "lr_all": {"type": "number", "default": 0.005, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: lr_all must be a number, got bool", "TypeError: mojolearn.recsys: lr_all must be a number, got str", "TypeError: mojolearn.recsys: lr_all must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The length of a step for every number that has none of its own."},
+      "reg_all": {"type": "number", "default": 0.02, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: reg_all must be a number, got bool", "TypeError: mojolearn.recsys: reg_all must be a number, got str", "TypeError: mojolearn.recsys: reg_all must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The penalty of every number that has none of its own."},
+      "lr_bu": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"142": 0}}, {"accept": "number", "words": {"163": "value", "142": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: lr_bu must be a number or None, got bool", "TypeError: mojolearn.recsys: lr_bu must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The step of the users' biases; None is lr_all."},
+      "lr_bi": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"143": 0}}, {"accept": "number", "words": {"164": "value", "143": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: lr_bi must be a number or None, got bool", "TypeError: mojolearn.recsys: lr_bi must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The step of the items' biases; None is lr_all."},
+      "lr_pu": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"144": 0}}, {"accept": "number", "words": {"165": "value", "144": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: lr_pu must be a number or None, got bool", "TypeError: mojolearn.recsys: lr_pu must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The step of the users' factors; None is lr_all."},
+      "lr_qi": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"145": 0}}, {"accept": "number", "words": {"166": "value", "145": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: lr_qi must be a number or None, got bool", "TypeError: mojolearn.recsys: lr_qi must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The step of the items' factors; None is lr_all."},
+      "reg_bu": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"146": 0}}, {"accept": "number", "words": {"167": "value", "146": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: reg_bu must be a number or None, got bool", "TypeError: mojolearn.recsys: reg_bu must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The penalty of the users' biases; None is reg_all."},
+      "reg_bi": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"147": 0}}, {"accept": "number", "words": {"168": "value", "147": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: reg_bi must be a number or None, got bool", "TypeError: mojolearn.recsys: reg_bi must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The penalty of the items' biases; None is reg_all."},
+      "reg_pu": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"148": 0}}, {"accept": "number", "words": {"169": "value", "148": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: reg_pu must be a number or None, got bool", "TypeError: mojolearn.recsys: reg_pu must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The penalty of the users' factors; None is reg_all."},
+      "reg_qi": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"149": 0}}, {"accept": "number", "words": {"170": "value", "149": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: reg_qi must be a number or None, got bool", "TypeError: mojolearn.recsys: reg_qi must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The penalty of the items' factors; None is reg_all."},
+      "lr_yj": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"150": 0}}, {"accept": "number", "words": {"171": "value", "150": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: lr_yj must be a number or None, got bool", "TypeError: mojolearn.recsys: lr_yj must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The step of the implicit factors; None is lr_all."},
+      "reg_yj": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"151": 0}}, {"accept": "number", "words": {"172": "value", "151": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.recsys: reg_yj must be a number or None, got bool", "TypeError: mojolearn.recsys: reg_yj must be a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The penalty of the implicit factors; None is reg_all."},
+      "n_iter": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 121}, "kind_texts": ["", "TypeError: mojolearn.recsys: n_iter must be an int, got float", "TypeError: mojolearn.recsys: n_iter must be an int, got bool", "TypeError: mojolearn.recsys: n_iter must be an int, got str", "TypeError: mojolearn.recsys: n_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The passes over the rows."},
+      "init_stdev": {"type": "number", "default": 0.1, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: init_stdev must be a number, got bool", "TypeError: mojolearn.recsys: init_stdev must be a number, got str", "TypeError: mojolearn.recsys: init_stdev must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The standard deviation of V's first numbers; w0 and w begin at 0."},
+      "rank": {"type": "number", "integral_only": true, "default": 8, "pack": {"int": 120}, "kind_texts": ["", "TypeError: mojolearn.recsys: rank must be an int, got float", "TypeError: mojolearn.recsys: rank must be an int, got bool", "TypeError: mojolearn.recsys: rank must be an int, got str", "TypeError: mojolearn.recsys: rank must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The numbers of a row of V."},
+      "l2_reg_w": {"type": "number", "default": 0.001, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got bool", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got str", "TypeError: mojolearn.recsys: l2_reg_w must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The penalty of w: this over 2 times its squared size is added to the mean loss."},
+      "l2_reg_V": {"type": "number", "default": 0.001, "pack": {"float": 9}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got bool", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got str", "TypeError: mojolearn.recsys: l2_reg_V must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The penalty of V, likewise."},
+      "step_size": {"type": "number", "default": 0.1, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: step_size must be a number, got bool", "TypeError: mojolearn.recsys: step_size must be a number, got str", "TypeError: mojolearn.recsys: step_size must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "Adam's step size, positive."},
+      "batch_size": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"136": 0}}, {"accept": "int", "words": {"135": "value", "136": 1}}], "kind_texts": ["", "TypeError: mojolearn.recsys: batch_size must be an int or None, got float", "TypeError: mojolearn.recsys: batch_size must be an int or None, got bool", "TypeError: mojolearn.recsys: batch_size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The rows of one step, taken in the order they are given in; None is all of them."},
+      "with_grad_X": {"type": "truthy", "default": true, "pack": {"int": 140}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer the gradient in X, which must then be dense."},
+      "with_grad_interactions": {"type": "truthy", "default": true, "pack": {"int": 140}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer the gradient in the interactions, which must then be dense."},
+      "itemid": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 139}, "kind_texts": ["", "TypeError: mojolearn.recsys: itemid must be an int, got float", "TypeError: mojolearn.recsys: itemid must be an int, got bool", "TypeError: mojolearn.recsys: itemid must be an int, got str", "TypeError: mojolearn.recsys: itemid must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The item whose score is asked about."},
+      "train_percentage": {"type": "number", "default": 0.8, "pack": {"float": 10}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: train_percentage must be a number, got bool", "TypeError: mojolearn.recsys: train_percentage must be a number, got str", "TypeError: mojolearn.recsys: train_percentage must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The share of the entries that stay in the training matrix, from 0 to 1: each entry by a draw of its own."},
+      "train_only_size": {"type": "number", "default": 0.0, "pack": {"float": 10}, "kind_texts": ["", "", "TypeError: mojolearn.recsys: train_only_size must be a number, got bool", "TypeError: mojolearn.recsys: train_only_size must be a number, got str", "TypeError: mojolearn.recsys: train_only_size must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The share of the users, from 0 to 1, all of whose entries stay in the training matrix: each user by a draw."},
+      "leave_k": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 128}, "kind_texts": ["", "TypeError: mojolearn.recsys: K must be an int, got float", "TypeError: mojolearn.recsys: K must be an int, got bool", "TypeError: mojolearn.recsys: K must be an int, got str", "TypeError: mojolearn.recsys: K must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The entries of a user that go to the test matrix."},
+      "dtype": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "float32", "refuse_text": "NotImplementedError: mojolearn.recsys: dtype must be 'float32': the factors are float32 numbers on every device", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'float32' only."},
+      "use_native": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.recsys: use_native must be True: the fit is the library's own on every device", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only."},
+      "use_gpu": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.recsys: use_gpu must be None: device says where the fit runs, 'gpu' or 'cpu'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: device says where the computation runs."},
+      "num_threads": {"type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for implicit's callers: how the work is split over the cores is the library's, and changes no number."},
+      "show_progress": {"type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for implicit's callers: nothing is printed, whatever it says."},
+      "verbose": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for Surprise's callers: nothing is printed, whatever it says."},
+      "callback": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.recsys: callback must be None: the fit runs in the library and never calls a function of yours; calculate_training_loss answers the losses", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None."},
+      "recalculate_user": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.recsys: recalculate_user must be False: als_recalculate_user (the model's recalculate_user) makes a user's factors anew, and recommend takes them", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: make a user's factors anew with als_recalculate_user and give them as user_factors."},
+      "recalculate_item": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.recsys: recalculate_item must be False: als_recalculate_item (the model's recalculate_item) makes an item's factors anew", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: make an item's factors anew with als_recalculate_item."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    },
+    "methods": {
+      "of_factors": [
+        {"name": "fit", "function": "@fit", "signature": ["user_items", "show_progress", "callback"], "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "recommend", "function": "recommend", "signature": ["userid", "user_items", "N", "filter_already_liked_items", "filter_items", "recalculate_user", "items"]},
+        {"name": "similar_items", "function": "similar_items", "signature": ["itemid", "N", "recalculate_item", "filter_items", "items"]},
+        {"name": "similar_users", "function": "similar_users", "signature": ["userid", "N", "filter_users", "users"]}],
+      "of_neighbors": [
+        {"name": "fit", "function": "@fit", "signature": ["user_items", "show_progress"], "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "recommend", "function": "neighbor_recommend", "signature": ["userid", "user_items", "N", "filter_already_liked_items", "filter_items", "recalculate_user", "items"]}],
+      "of_ratings": [
+        {"name": "fit", "function": "@fit", "signature": ["ratings"], "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "predict", "function": "svd_predict", "signature": ["user_ids", "item_ids"]}]
+    }
+  },
+  "functions": [
+    {
+      "name": "recommender_new",
+      "doc": "What a recommender holds before its fit, made on the host: every array empty. The functions that take factors refuse these and say to fit first. Example: recommender_new() has user_factors of shape (0, 0).",
+      "signature": ["*", "device"], "entry": {"operation": 0}, "arrays": [], "params": ["device"],
+      "outputs": [
+        {"name": "user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "No user, (0, 0)."},
+        {"name": "item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "No item."},
+        {"name": "implicit_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "No item."},
+        {"name": "user_implicit", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "No user."},
+        {"name": "V_", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "No feature."},
+        {"name": "similarities", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "No neighbor."},
+        {"name": "user_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Empty."},
+        {"name": "item_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Empty."},
+        {"name": "global_mean", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Empty."},
+        {"name": "w0_", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Empty."},
+        {"name": "w_", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Empty."},
+        {"name": "losses", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Empty."},
+        {"name": "neighbors", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "No neighbor."}]
+    },
+    {
+      "name": "als_fit",
+      "doc": "Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. Differences from implicit: the losses are answered and not printed; results are float32. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.",
+      "signature": ["user_items", "factors", "regularization", "alpha", "dtype", "use_native", "use_cg", "use_gpu", "iterations", "calculate_training_loss", "num_threads", "random_state", "show_progress", "callback", "*", "cg_steps", "feedback", "user_factors", "item_factors", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["user_items", {"like": "user_factors", "optional": true, "doc": "The users' factors to begin with, (users, factors)."}, {"like": "item_factors", "optional": true, "doc": "The items' factors to begin with, (items, factors)."}],
+      "params": ["factors", "regularization", "alpha", "dtype", "use_native", "use_cg", "use_gpu", "iterations", "calculate_training_loss", "num_threads", "random_state", "show_progress", "callback", "cg_steps", "feedback", "device"],
+      "outputs": [
+        {"name": "user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The users' factors, (users, factors)."},
+        {"name": "item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The items' factors, (items, factors)."},
+        {"name": "losses", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "With calculate_training_loss the loss after every pass, (iterations,); else empty."}]
+    },
+    {
+      "name": "als_recalculate_user",
+      "doc": "Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].",
+      "signature": ["user_items", "item_factors", "regularization", "alpha", "*", "feedback", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 138, "value": 0}],
+      "arrays": ["user_items", "item_factors"],
+      "params": ["regularization", "alpha", "feedback", "device"],
+      "outputs": [{"name": "factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The factors, a row for each row of the matrix."}]
+    },
+    {
+      "name": "als_recalculate_item",
+      "doc": "Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].",
+      "note": "NECESSARY BESIDE als_recalculate_user: implicit's own second method; one body, whose arguments have the other side's names.",
+      "signature": ["item_users", "user_factors", "regularization", "alpha", "*", "feedback", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 138, "value": 1}],
+      "arrays": [{"like": "user_items", "name": "item_users", "doc": "The interactions by items, (items, users): a sparse matrix, or a dense array whose numbers that are not 0 are the entries."}, {"like": "item_factors", "name": "user_factors", "doc": "The users' factors, a row a user."}],
+      "params": ["regularization", "alpha", "feedback", "device"],
+      "outputs": {"like": "als_recalculate_user"}
+    },
+    {
+      "name": "als_recalculate_vjp",
+      "doc": "The gradient of a number in what als_recalculate_user or als_recalculate_item reads, given its gradient in the factors they answer, float32: for the systems A x = b of the rows and the solutions l of A l = grad, that of l (b - A x). Returns grad_other_factors and, unless with_grad_interactions is False, grad_interactions, 0 where the matrix has a 0. Example: of one user [[2]] and one item [[1]] with regularization=1 the factor is 3 / (1 + 2 + 1) = 0.75; for grad_factors = [[1]], grad_other_factors is [[-0.375]] and grad_interactions [[0.0625]].",
+      "signature": ["interactions", "other_factors", "grad_factors", "regularization", "alpha", "*", "feedback", "with_grad_interactions", "device"],
+      "entry": {"operation": 3},
+      "arrays": [{"like": "user_items", "name": "interactions", "doc": "The matrix by the lines whose factors are answered."}, {"like": "item_factors", "name": "other_factors", "doc": "The other side's factors."}, {"like": "gradient", "name": "grad_factors", "doc": "The gradient in the factors answered, of their shape."}],
+      "params": ["regularization", "alpha", "feedback", "with_grad_interactions", "device"],
+      "outputs": [
+        {"name": "grad_other_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in other_factors."},
+        {"name": "grad_interactions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "when": {"int": 140, "equals": 1}, "doc": "The gradient in interactions, dense."}]
+    },
+    {
+      "name": "als_explain",
+      "doc": "Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. Differences from implicit: arrays in the place of a list of pairs, and no user_weights. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.",
+      "signature": ["user_items", "item_factors", "itemid", "N", "regularization", "alpha", "*", "device"],
+      "entry": {"operation": 4}, "fixed": [{"int": 122, "value": 0}],
+      "arrays": [{"like": "user_items", "doc": "One user's interactions, (1, items)."}, "item_factors"],
+      "params": ["itemid", "N", "regularization", "alpha", "device"],
+      "outputs": [
+        {"name": "total_score", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The score, one number."},
+        {"name": "ids", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The items, (N,)."},
+        {"name": "contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "What each adds, (N,)."}]
+    },
+    {
+      "name": "bpr_fit",
+      "doc": "Bayesian personalized ranking (Rendle et al. 2009), what implicit's BayesianPersonalizedRanking(...).fit(user_items) computes: factors by which a user scores the items he has above those he does not have. In a pass each stored pair of a user and an item is set against a drawn item that the user does not have, and a step is taken up the logarithm of the logistic function of the difference of the two scores. The steps run in parallel with one answer on every device: in a launch over the users every user's row is moved by its own pairs, one after another, while the items stand still; then every item's row, by the pairs it is liked in and by a share of the pairs it is drawn in, while the users stand still and every other item is as it was before the launch. No two steps write one number. Returns user_factors (users, factors + 1), whose last column is 1, and item_factors (items, factors + 1), whose last column is the items' bias. A fit begins with user_factors and item_factors where they are given, as an earlier fit answered them. Differences from implicit: those steps, where its threads write over each other; the seed None is the fixed seed 0; results are float32. Example: after bpr_fit([[1, 0], [0, 1]], factors=2, learning_rate=0.1) user 0 scores item 0 above item 1.",
+      "signature": ["user_items", "factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "show_progress", "callback", "*", "user_factors", "item_factors", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["user_items", {"like": "user_factors", "optional": true, "doc": "The users' rows to go on from, as an earlier fit answered them."}, {"like": "item_factors", "optional": true, "doc": "The items' rows to go on from, likewise."}],
+      "params": ["factors", "learning_rate", "regularization", "dtype", "use_gpu", {"like": "iterations", "default": 100}, "verify_negative_samples", "num_threads", "random_state", "show_progress", "callback", "device"],
+      "outputs": [
+        {"name": "user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The users' rows."},
+        {"name": "item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The items' rows."}]
+    },
+    {
+      "name": "bpr_loss",
+      "doc": "The loss of Bayesian personalized ranking over triples of a user, an item the user has and one the user does not have: the sum of ln(1 + exp(-z)) + regularization / 2 times the squared sizes of the three rows, z the score of the liked item less the other one's. In a recording mojolearn.ops Session it carries gradients in both tables, so a model of your own can be trained by it, and it can stand in an objective of mojolearn.optimize. Raises ValueError for an index outside its table. Example: for the user (1, 0) and the items (1, 1) and (0, 1), bpr_loss([[1, 0]], [[1, 1], [0, 1]], [0], [0], [1]) is ln(1 + 1/e) = 0.3132617.",
+      "signature": ["user_factors", "item_factors", "users", "positives", "negatives", "regularization", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": ["user_factors", "item_factors", {"like": "rows", "name": "users", "optional": false, "doc": "The triples' users, (n,)."}, {"like": "columns", "name": "positives", "optional": false, "doc": "The items they have, (n,)."}, {"like": "others", "name": "negatives", "optional": false, "doc": "The items they do not have, (n,)."}],
+      "params": [{"like": "regularization", "default": 0.0}, "device"],
+      "outputs": [{"name": "loss", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The loss, one number."}]
+    },
+    {
+      "name": "bpr_loss_vjp",
+      "doc": "The gradient of a number in the two tables of bpr_loss, given its gradient in the loss, float32. Returns grad_user_factors and grad_item_factors, dense; a row no triple names is 0. Example: for the user (1, 0) and the items (1, 1) and (0, 1) the user's gradient is (-0.2689414, 0), 1 / (1 + e) times the difference of the items, and the items' are (-0.2689414, 0) and (0.2689414, 0).",
+      "signature": ["user_factors", "item_factors", "users", "positives", "negatives", "grad_loss", "regularization", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["user_factors", "item_factors", {"like": "rows", "name": "users", "optional": false, "doc": "The triples' users, (n,)."}, {"like": "columns", "name": "positives", "optional": false, "doc": "The items they have, (n,)."}, {"like": "others", "name": "negatives", "optional": false, "doc": "The items they do not have, (n,)."}, {"like": "gradient", "name": "grad_loss", "doc": "The gradient in the loss, one number."}],
+      "params": [{"like": "regularization", "default": 0.0}, "device"],
+      "outputs": [
+        {"name": "grad_user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in user_factors."},
+        {"name": "grad_item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in item_factors."}]
+    },
+    {
+      "name": "logistic_mf_fit",
+      "doc": "Logistic matrix factorization (Johnson 2014), what implicit's LogisticMatrixFactorization(...).fit(user_items) computes: the probability that a user likes an item is the logistic function of the product of their rows. In a pass every user's row takes one step of Adagrad along its gradient over the items it has, each weighted by its stored number, and over neg_prop drawn ones for each of them that it does not have; then every item's row likewise. All rows of a side move at once, each from its own gradient, so the answer is one on every device. Returns user_factors and item_factors, (.., factors + 2): the users' last two columns are 1 and the user's bias, the items' the item's bias and 1. A fit begins with them where they are given. Differences from implicit: the seed None is the fixed seed 0; results are float32. Example: after logistic_mf_fit([[1, 0], [0, 1]], factors=2, regularization=0.1) user 0 scores item 0 above item 1.",
+      "signature": ["user_items", "factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "show_progress", "callback", "*", "user_factors", "item_factors", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["user_items", {"like": "user_factors", "optional": true, "doc": "The users' rows to go on from, as an earlier fit answered them."}, {"like": "item_factors", "optional": true, "doc": "The items' rows to go on from, likewise."}],
+      "params": [{"like": "factors", "default": 30}, {"like": "learning_rate", "default": 1.0}, {"like": "regularization", "default": 0.6}, "dtype", {"like": "iterations", "default": 30}, "neg_prop", "use_gpu", "num_threads", "random_state", "show_progress", "callback", "device"],
+      "outputs": {"like": "bpr_fit"}
+    },
+    {
+      "name": "svd_fit",
+      "doc": "Ratings as a mean, biases and factors, what Surprise's SVD(...).fit computes (the model of the Netflix prize): a rating is near global_mean + user bias + item bias + the product of the factors, by gradient steps on the squared error of the stored ratings with a penalty. In an epoch every user's bias and factors take a step for each of the user's ratings, one after another, while the items stand still; then every item's likewise. So every number takes as many steps as in Surprise, and the answer is one on every device. Returns global_mean, user_factors, item_factors, user_biases and item_biases, float32. Differences from Surprise: ratings are a matrix, whose stored numbers are the ratings; that order of the steps; random_state None is the fixed seed 0. Raises ValueError where nothing is stored. Example: svd_fit([[3, 5]], n_factors=1, n_epochs=0) has global_mean 4.",
+      "signature": ["ratings", "n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": [{"like": "user_items", "name": "ratings", "doc": "The ratings, (users, items): a sparse matrix, whose stored numbers (a stored 0 too) are the ratings, or a dense array whose numbers that are not 0 are."}],
+      "params": ["n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "device"],
+      "outputs": [
+        {"name": "global_mean", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The mean rating, one number; 0 with biased=False."},
+        {"name": "user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The users' factors, (users, n_factors)."},
+        {"name": "item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The items' factors, (items, n_factors)."},
+        {"name": "user_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The users' biases, (users,)."},
+        {"name": "item_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The items' biases, (items,)."}]
+    },
+    {
+      "name": "svdpp_fit",
+      "doc": "svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number. Returns svd_fit's answers, implicit_factors (items, n_factors) and user_implicit (users, n_factors), that sum for every user, which svd_predict takes. In an epoch the implicit factors take one joint step after the users' and the items', its length cut by the size of the curvature so that it does not overshoot. Differences from Surprise: those of svd_fit, and that step. Example: svdpp_fit([[3, 5]], n_factors=1, n_epochs=0) has global_mean 4.",
+      "signature": ["ratings", "n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": [{"like": "user_items", "name": "ratings", "doc": "The ratings, (users, items): a sparse matrix, whose stored numbers (a stored 0 too) are the ratings, or a dense array whose numbers that are not 0 are."}],
+      "params": [{"like": "n_factors", "default": 20}, "n_epochs", "init_mean", "init_std_dev", {"like": "lr_all", "default": 0.007}, "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"],
+      "outputs": [
+        {"name": "global_mean", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The mean rating, one number."},
+        {"name": "user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The users' factors, (users, n_factors)."},
+        {"name": "item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The items' factors, (items, n_factors)."},
+        {"name": "user_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The users' biases, (users,)."},
+        {"name": "item_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The items' biases, (items,)."},
+        {"name": "implicit_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The implicit factors, (items, n_factors)."},
+        {"name": "user_implicit", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each user's sum of them, (users, n_factors)."}]
+    },
+    {
+      "name": "svd_predict",
+      "doc": "The ratings a model of svd_fit or svdpp_fit gives to pairs of a user and an item: global_mean + the two biases + the product of the item's factors with the user's (and the user's implicit part). Returns ratings, of user_ids' shape, float32, not cut to a scale. In a recording mojolearn.ops Session they carry gradients in every table and in global_mean. Raises ValueError for an index outside its table. Example: for the factors (1, 2) and (0.5, 0.25), the biases 0.5 and -0.25 and the mean 3 the rating is 4.25.",
+      "signature": ["user_ids", "item_ids", "user_factors", "item_factors", "user_biases", "item_biases", "global_mean", "user_implicit", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": [{"like": "rows", "name": "user_ids", "optional": false, "doc": "The pairs' users, a number or (n,)."}, {"like": "columns", "name": "item_ids", "optional": false, "doc": "Their items, as many."}, "user_factors", "item_factors", "user_biases", "item_biases", "global_mean", "user_implicit"],
+      "params": ["device"],
+      "outputs": [{"name": "ratings", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The ratings."}]
+    },
+    {
+      "name": "svd_predict_vjp",
+      "doc": "The gradient of a number in the tables of svd_predict, given its gradient in the ratings, float32. Returns grad_user_factors, grad_item_factors, grad_user_biases, grad_item_biases, grad_global_mean and grad_user_implicit, which is the users' own, each of its table's shape; a row no pair names is 0. Example: for one pair of the factors (1, 2) and (0.5, 0.25) and grad_ratings = [1], grad_user_factors is (0.5, 0.25), grad_item_factors (1, 2) and the others 1.",
+      "signature": ["user_ids", "item_ids", "user_factors", "item_factors", "grad_ratings", "user_biases", "item_biases", "global_mean", "user_implicit", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [{"like": "rows", "name": "user_ids", "optional": false, "doc": "The pairs' users, a number or (n,)."}, {"like": "columns", "name": "item_ids", "optional": false, "doc": "Their items, as many."}, "user_factors", "item_factors", {"like": "gradient", "name": "grad_ratings", "doc": "The gradient in the ratings, of their shape."}, "user_biases", "item_biases", "global_mean", "user_implicit"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "grad_user_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in user_factors."},
+        {"name": "grad_item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in item_factors."},
+        {"name": "grad_user_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in user_biases."},
+        {"name": "grad_item_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in item_biases."},
+        {"name": "grad_global_mean", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in global_mean."},
+        {"name": "grad_user_implicit", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in user_implicit."}]
+    },
+    {
+      "name": "fm_regression_fit",
+      "doc": "A factorization machine (Rendle 2010) fitted to numbers, what fastFM's FMRegression(...).fit(X, y) finds: score(x) = w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j. The pairs cost no more than the stored numbers of X times the rank. With fields, a field-aware machine (Juan et al. 2016): a feature has a row of V for every field, and a pair takes each one's row for the other's field. The mean of half the squared errors of batch_size rows, with the penalties, is made smaller by a step of Adam, the rows in the order given, n_iter times over. Returns w0_, w_ (features,) and V_ (features, rank), or (features, fields, rank), and losses, with calculate_training_loss a number a step. Differences from fastFM: one solver, Adam on batches, in the place of its als, mcmc and sgd modules; V_ has a row a feature; the penalties are of the mean loss; the seed None is the fixed seed 0; results are float32. Example: with n_iter=0 w0_ and w_ are zeros.",
+      "signature": ["X", "y", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
+      "entry": {"operation": 13}, "fixed": [{"int": 134, "value": 0}],
+      "arrays": [{"like": "user_items", "name": "X", "doc": "The rows, (rows, features), sparse or dense."}, "y", "fields"],
+      "params": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", {"like": "calculate_training_loss", "doc": "Also answer losses, the mean loss of every step's batch before the step, without the penalties."}, "device"],
+      "outputs": [
+        {"name": "w0_", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The intercept, one number."},
+        {"name": "w_", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The features' weights, (features,)."},
+        {"name": "V_", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The pairs' factors, (features, rank) or (features, fields, rank)."},
+        {"name": "losses", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "With calculate_training_loss the loss of every step; else empty."}]
+    },
+    {
+      "name": "fm_classification_fit",
+      "doc": "fm_regression_fit's machine fitted to two classes, what fastFM's FMClassification(...).fit(X, y) finds: the mean of ln(1 + exp(-y score)) is made smaller, y 1 for a target above 0 and -1 for another (so 0 and 1 serve as well as -1 and 1). Everything else is fm_regression_fit's. Example: with n_iter=0 w0_ and w_ are zeros.",
+      "note": "NECESSARY BESIDE fm_regression_fit: the fit of fastFM's own class FMClassification, another loss.",
+      "signature": ["X", "y", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
+      "entry": {"operation": 13}, "fixed": [{"int": 134, "value": 1}],
+      "arrays": [{"like": "user_items", "name": "X", "doc": "The rows, (rows, features), sparse or dense."}, {"like": "y", "doc": "The classes, (rows,): above 0, or not."}, "fields"],
+      "params": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", {"like": "calculate_training_loss", "doc": "Also answer losses, the mean loss of every step's batch before the step, without the penalties."}, "device"],
+      "outputs": {"like": "fm_regression_fit"}
+    },
+    {
+      "name": "fm_predict",
+      "doc": "The scores a factorization machine gives to rows: w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j, or with fields <V_i for j's field, V_j for i's field> x_i x_j. Returns scores, (rows,), float32; of a machine fitted to classes they are the logarithms of the odds. In a recording mojolearn.ops Session they carry gradients in w0_, w_, V_ and a dense X, so the machine can be a part of a model of your own. Example: for X = [[1, 2, 3]], w_ = [0.1, 0.2, 0.3], V_ = [[1, 0], [0, 1], [1, 1]] and w0_ = 0.5 the score is 0.5 + 1.4 + (0 * 2 + 1 * 3 + 1 * 6) = 10.9.",
+      "signature": ["X", "w_", "V_", "w0_", "*", "fields", "device"],
+      "entry": {"operation": 14}, "fixed": [{"int": 141, "value": 0}],
+      "arrays": [{"like": "user_items", "name": "X", "doc": "The rows, (rows, features), sparse or dense."}, {"like": "item_factors", "name": "w_", "doc": "The features' weights, (features,)."}, {"like": "user_factors", "name": "V_", "doc": "The pairs' factors, (features, rank), or with fields (features, fields, rank)."}, {"like": "global_mean", "name": "w0_", "doc": "The intercept, one number; None is 0."}, "fields"],
+      "params": ["device"],
+      "outputs": [{"name": "scores", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The scores, (rows,)."}]
+    },
+    {
+      "name": "fm_predict_proba",
+      "doc": "The probability of the class 1 that a factorization machine gives to rows: 1 / (1 + exp(-fm_predict)). Returns probabilities, (rows,), float32, with fm_predict's gradients. Example: for a score of 0 it is 0.5.",
+      "note": "NECESSARY BESIDE fm_predict: fastFM's own method of FMClassification.",
+      "signature": ["X", "w_", "V_", "w0_", "*", "fields", "device"],
+      "entry": {"operation": 14}, "fixed": [{"int": 141, "value": 1}],
+      "arrays": [{"like": "user_items", "name": "X", "doc": "The rows, (rows, features), sparse or dense."}, {"like": "item_factors", "name": "w_", "doc": "The features' weights, (features,)."}, {"like": "user_factors", "name": "V_", "doc": "The pairs' factors, (features, rank), or with fields (features, fields, rank)."}, {"like": "global_mean", "name": "w0_", "doc": "The intercept, one number; None is 0."}, "fields"],
+      "params": ["device"],
+      "outputs": [{"name": "probabilities", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The probabilities, (rows,)."}]
+    },
+    {
+      "name": "fm_classify",
+      "doc": "The class a factorization machine gives to rows: 1 where fm_predict is above 0, else -1. Returns classes, (rows,), int32. Example: for a score of -2 it is -1.",
+      "note": "NECESSARY BESIDE fm_predict: fastFM's FMClassification.predict.",
+      "signature": ["X", "w_", "V_", "w0_", "*", "fields", "device"],
+      "entry": {"operation": 14}, "fixed": [{"int": 141, "value": 2}],
+      "arrays": [{"like": "user_items", "name": "X", "doc": "The rows, (rows, features), sparse or dense."}, {"like": "item_factors", "name": "w_", "doc": "The features' weights, (features,)."}, {"like": "user_factors", "name": "V_", "doc": "The pairs' factors, (features, rank), or with fields (features, fields, rank)."}, {"like": "global_mean", "name": "w0_", "doc": "The intercept, one number; None is 0."}, "fields"],
+      "params": ["device"],
+      "outputs": [{"name": "classes", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "1 or -1, (rows,)."}]
+    },
+    {
+      "name": "fm_predict_vjp",
+      "doc": "The gradient of a number in what fm_predict reads, given its gradient in the scores, float32. Returns grad_w0, grad_w, grad_V and, unless with_grad_X is False, grad_X. Example: for X = [[1, 2, 3]], w_ = [0.1, 0.2, 0.3], V_ = [[1, 0], [0, 1], [1, 1]] and grad_scores = [1], grad_w is [1, 2, 3], grad_V [[3, 5], [8, 6], [3, 6]] and grad_X [[3.1, 3.2, 3.3]].",
+      "signature": ["X", "w_", "V_", "grad_scores", "w0_", "*", "fields", "with_grad_X", "device"],
+      "entry": {"operation": 15},
+      "arrays": [{"like": "user_items", "name": "X", "doc": "The rows, (rows, features), sparse or dense."}, {"like": "item_factors", "name": "w_", "doc": "The features' weights, (features,)."}, {"like": "user_factors", "name": "V_", "doc": "The pairs' factors, (features, rank), or with fields (features, fields, rank)."}, {"like": "gradient", "name": "grad_scores", "doc": "The gradient in the scores, (rows,)."}, {"like": "global_mean", "name": "w0_", "doc": "The intercept, one number; None is 0."}, "fields"],
+      "params": ["with_grad_X", "device"],
+      "outputs": [
+        {"name": "grad_w0", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in w0_."},
+        {"name": "grad_w", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in w_."},
+        {"name": "grad_V", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in V_."},
+        {"name": "grad_X", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "when": {"int": 140, "equals": 1}, "doc": "The gradient in X, (rows, features)."}]
+    },
+    {
+      "name": "recommend",
+      "doc": "The N best items for users by a model's factors, what the recommend method of implicit's models computes: an item's score is the product of its row with the user's. Many users are served at once. Returns ids and scores, (users, N), or (N,) for one user given as a number, the best first; of two equal scores the lower item comes first, and where fewer than N items are left an id is -1 and its score minus infinity. user_items has a row for each user asked for, or one for every user there is. Example: for user_factors = [[1, 0], [0, 1]], item_factors = [[3, 1], [2, 2], [1, 3]] and user_items = [[1, 0, 0], [0, 0, 1]], N=2 gives ids [[1, 2], [1, 0]] and scores [[2, 1], [2, 1]].",
+      "signature": ["user_factors", "item_factors", "userid", "user_items", "N", "filter_already_liked_items", "filter_items", "recalculate_user", "items", "*", "device"],
+      "entry": {"operation": 16},
+      "arrays": ["user_factors", "item_factors", {"like": "rows", "name": "userid"}, {"like": "user_items", "optional": true, "doc": "What the users have, which filter_already_liked_items leaves out; a row for each user asked for, or one for every user."}, {"like": "others", "name": "filter_items"}, {"like": "columns", "name": "items"}],
+      "params": ["N", "filter_already_liked_items", "recalculate_user", "device"],
+      "outputs": [
+        {"name": "ids", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The items, the best first."},
+        {"name": "scores", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Their scores."}]
+    },
+    {
+      "name": "similar_items",
+      "doc": "The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. Example: for item_factors = [[1, 0], [0, 2], [3, 3]], itemid=0 and N=2 give ids [0, 2] and scores [1, 0.7071068].",
+      "signature": ["item_factors", "itemid", "N", "recalculate_item", "filter_items", "items", "*", "device"],
+      "entry": {"operation": 17}, "fixed": [{"int": 138, "value": 0}],
+      "arrays": ["item_factors", {"like": "rows", "name": "itemid", "doc": "The items asked for, a number or (n,); None is every item."}, {"like": "others", "name": "filter_items"}, {"like": "columns", "name": "items"}],
+      "params": ["N", "recalculate_item", "device"],
+      "outputs": {"like": "recommend"}
+    },
+    {
+      "name": "similar_users",
+      "doc": "The N users most like given ones by a model's factors, what the similar_users method of implicit's models computes: similar_items of the users' rows. Example: for user_factors = [[1, 0], [0, 2], [3, 3]], userid=0 and N=2 give ids [0, 2] and scores [1, 0.7071068].",
+      "note": "NECESSARY BESIDE similar_items: implicit's own second method; one body, whose arguments have the users' names.",
+      "signature": ["user_factors", "userid", "N", "filter_users", "users", "*", "device"],
+      "entry": {"operation": 17}, "fixed": [{"int": 138, "value": 1}],
+      "arrays": [{"like": "item_factors", "name": "user_factors", "doc": "The users' factors, a row a user."}, {"like": "rows", "name": "userid"}, {"like": "others", "name": "filter_users", "doc": "Users left out of every list."}, {"like": "columns", "name": "users", "doc": "The only users to choose among; None is every user. Not with filter_users."}],
+      "params": ["N", "device"],
+      "outputs": {"like": "recommend"}
+    },
+    {
+      "name": "item_item_fit",
+      "doc": "The K most similar items of every item over the interactions, what the fit of implicit's ItemItemRecommender (weighting='none'), CosineRecommender ('cosine') and TFIDFRecommender ('tfidf') computes: the similarity of two items is the sum over the users who have both of the product of their two weighted numbers. With user_based the same of users over the items they share. Returns neighbors, (items, K), int32, the most similar first, the item itself among them, and similarities; -1 and minus infinity where nothing more has a user in common. Differences from implicit: a table in the place of a sparse matrix; of equal similarities the lower item is kept. Example: for user_items = [[1, 0, 2], [0, 3, 0]] and K=2, neighbors is [[2, 0], [1, -1], [2, 0]] and similarities [[2, 1], [9, -inf], [4, 2]].",
+      "signature": ["user_items", "K", "num_threads", "show_progress", "*", "weighting", "user_based", "device"],
+      "entry": {"operation": 18},
+      "arrays": ["user_items"],
+      "params": ["K", "num_threads", "show_progress", "weighting", "user_based", "device"],
+      "outputs": [
+        {"name": "neighbors", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The neighbors of every item, or user."},
+        {"name": "similarities", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Their similarities."}]
+    },
+    {
+      "name": "bm25_item_item_fit",
+      "doc": "item_item_fit with BM25's weighting of each item's row, what the fit of implicit's BM25Recommender computes: bm25_weight's numbers, and the sums of their products. Returns item_item_fit's answers. Raises ValueError for a number below 0. Example: for user_items = [[4, 0, 0], [0, 9, 1]] with K=1, K1=1 and B=0, the similarity of item 0 with itself is (8/5 (ln 3 - ln 2))^2 = 0.4208690; what two of three items share weighs 0, so the others have none.",
+      "note": "NECESSARY BESIDE item_item_fit: the fit of implicit's own class BM25Recommender, with its two settings.",
+      "signature": ["user_items", "K", "K1", "B", "num_threads", "show_progress", "*", "user_based", "device"],
+      "entry": {"operation": 18}, "fixed": [{"int": 132, "value": 3}],
+      "arrays": ["user_items"],
+      "params": ["K", "K1", "B", "num_threads", "show_progress", "user_based", "device"],
+      "outputs": {"like": "item_item_fit"}
+    },
+    {
+      "name": "neighbor_recommend",
+      "doc": "The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. Example: with neighbors = [[2, 0], [1, -1], [2, 0]], similarities = [[2, 1], [9, 0], [4, 2]] and user_items = [[1, 0, 0]], userid=0 and N=2 give ids [2, -1] and scores [2, -inf].",
+      "signature": ["neighbors", "similarities", "userid", "user_items", "N", "filter_already_liked_items", "filter_items", "recalculate_user", "items", "*", "user_based", "device"],
+      "entry": {"operation": 19},
+      "arrays": [{"like": "ids", "name": "neighbors", "doc": "The neighbors, as item_item_fit answers them; -1 is none."}, "similarities", {"like": "rows", "name": "userid"}, {"like": "user_items", "optional": true, "none_positional": true, "doc": "What the users have: needed."}, {"like": "others", "name": "filter_items"}, {"like": "columns", "name": "items"}],
+      "params": ["N", "filter_already_liked_items", "recalculate_user", "user_based", "device"],
+      "outputs": {"like": "recommend"}
+    },
+    {
+      "name": "tfidf_weight",
+      "doc": "A matrix weighted by TF-IDF as implicit's nearest_neighbours.tfidf_weight does it: a stored number x of column j becomes sqrt(x) (ln n - ln(1 + n_j)), n the rows and n_j those that store column j. feature_extraction.text.TfidfTransformer has scikit-learn's formula. Returns weighted, a sparse matrix of X's entries, float32, as host arrays. Raises ValueError for a number below 0. Example: for X = [[4, 0], [0, 9], [0, 1]] the entry 4 becomes 2 (ln 3 - ln 2) = 0.8109302 and the other two 0.",
+      "signature": ["X", "*", "device"],
+      "entry": {"operation": 20}, "fixed": [{"int": 132, "value": 2}],
+      "arrays": [{"like": "user_items", "name": "X", "doc": "The matrix; its rows are what is weighted."}],
+      "params": ["device"],
+      "outputs": [{"name": "weighted", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The weighted matrix (CSR)."}]
+    },
+    {
+      "name": "bm25_weight",
+      "doc": "A matrix weighted by BM25 as implicit's nearest_neighbours.bm25_weight does it: a stored number x of row i and column j becomes x (K1 + 1) / (K1 (1 - B + B s_i / s) + x) times ln n - ln(1 + n_j), s_i the row's sum, s the mean of the sums, n the rows and n_j those that store column j. Returns weighted, a sparse matrix of X's entries, float32, as host arrays. Raises ValueError for a number below 0. Example: for X = [[4, 0], [0, 9], [0, 1]] with K1=1 and B=0 the entry 4 becomes 8/5 (ln 3 - ln 2) = 0.6487442.",
+      "signature": ["X", "K1", "B", "*", "device"],
+      "entry": {"operation": 20}, "fixed": [{"int": 132, "value": 3}],
+      "arrays": [{"like": "user_items", "name": "X", "doc": "The matrix; its rows are what is weighted."}],
+      "params": [{"like": "K1", "default": 100}, {"like": "B", "default": 0.8}, "device"],
+      "outputs": {"like": "tfidf_weight"}
+    },
+    {
+      "name": "ranking_metrics_at_k",
+      "doc": "How good lists of recommended items are against what the users turned out to like, what implicit's evaluation.ranking_metrics_at_k computes from a model: over the first K items of each list, precision, the hits over the most there could be; map, the mean average precision; ndcg, the mean normalized discounted cumulative gain; auc, the mean share of pairs of a liked and another item that the list has the right way round, items it does not show counted half; and recall, the mean share of a user's liked items that the list shows. Users without a liked item are left out of the means. Returns the five, one number each. Difference from implicit: it takes the lists, recommend's ids, in the place of the model and the training matrix. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3, precision is 1, map 5/6, ndcg 0.9197208, auc 0.75 and recall 1.",
+      "signature": ["ids", "test_user_items", "K", "*", "device"],
+      "entry": {"operation": 21}, "fixed": [{"int": 138, "value": 5}],
+      "arrays": ["ids", {"like": "user_items", "name": "test_user_items", "doc": "What the users liked, (users, items): every stored entry is a liked item."}],
+      "params": [{"like": "at_k", "name": "K"}, "device"],
+      "outputs": [
+        {"name": "precision", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The precision at K."},
+        {"name": "map", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The mean average precision at K."},
+        {"name": "ndcg", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The normalized discounted cumulative gain at K."},
+        {"name": "auc", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The area under the curve at K."},
+        {"name": "recall", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The recall at K."}]
+    },
+    {
+      "name": "precision_at_k",
+      "doc": "ranking_metrics_at_k's precision alone, implicit's evaluation.precision_at_k: the hits among the first K items of every list over the sum of min(K, the user's liked items). Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=2 it is 1/2.",
+      "note": "NECESSARY BESIDE ranking_metrics_at_k: implicit's own function; one body.",
+      "signature": ["ids", "test_user_items", "K", "*", "device"],
+      "entry": {"operation": 21}, "fixed": [{"int": 138, "value": 0}],
+      "arrays": ["ids", {"like": "user_items", "name": "test_user_items", "doc": "What the users liked, (users, items): every stored entry is a liked item."}],
+      "params": [{"like": "at_k", "name": "K"}, "device"],
+      "outputs": [{"name": "precision", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The precision at K."}]
+    },
+    {
+      "name": "mean_average_precision_at_k",
+      "doc": "ranking_metrics_at_k's map alone, implicit's evaluation.mean_average_precision_at_k: for a user the sum over the hits of (hits so far) / (place in the list), over min(K, liked items); the mean over the users. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 it is (1 + 2/3) / 2 = 5/6.",
+      "note": "NECESSARY BESIDE ranking_metrics_at_k: implicit's own function; one body.",
+      "signature": ["ids", "test_user_items", "K", "*", "device"],
+      "entry": {"operation": 21}, "fixed": [{"int": 138, "value": 1}],
+      "arrays": ["ids", {"like": "user_items", "name": "test_user_items", "doc": "What the users liked, (users, items): every stored entry is a liked item."}],
+      "params": [{"like": "at_k", "name": "K"}, "device"],
+      "outputs": [{"name": "map", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The mean average precision at K."}]
+    },
+    {
+      "name": "ndcg_at_k",
+      "doc": "ranking_metrics_at_k's ndcg alone, implicit's evaluation.ndcg_at_k: a hit in place i counts 1 / log2(i + 1), over what the best list would have; the mean over the users. metrics.ndcg_score is scikit-learn's, of scores for every item. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 it is (1 + 1/2) / (1 + 1/log2(3)) = 0.9197208.",
+      "note": "NECESSARY BESIDE ranking_metrics_at_k: implicit's own function; one body.",
+      "signature": ["ids", "test_user_items", "K", "*", "device"],
+      "entry": {"operation": 21}, "fixed": [{"int": 138, "value": 2}],
+      "arrays": ["ids", {"like": "user_items", "name": "test_user_items", "doc": "What the users liked, (users, items): every stored entry is a liked item."}],
+      "params": [{"like": "at_k", "name": "K"}, "device"],
+      "outputs": [{"name": "ndcg", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The normalized discounted cumulative gain at K."}]
+    },
+    {
+      "name": "AUC_at_k",
+      "doc": "ranking_metrics_at_k's auc alone, implicit's evaluation.AUC_at_k: the share of pairs of a liked and another item that the first K items of a list have the right way round, every item they do not show counted half; the mean over the users. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 three of the four pairs are, 0.75.",
+      "note": "NECESSARY BESIDE ranking_metrics_at_k: implicit's own function; one body.",
+      "signature": ["ids", "test_user_items", "K", "*", "device"],
+      "entry": {"operation": 21}, "fixed": [{"int": 138, "value": 3}],
+      "arrays": ["ids", {"like": "user_items", "name": "test_user_items", "doc": "What the users liked, (users, items): every stored entry is a liked item."}],
+      "params": [{"like": "at_k", "name": "K"}, "device"],
+      "outputs": [{"name": "auc", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The area under the curve at K."}]
+    },
+    {
+      "name": "recall_at_k",
+      "doc": "ranking_metrics_at_k's recall alone: the share of a user's liked items that the first K of the list show; the mean over the users who like any. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=2 it is 1/2.",
+      "note": "NECESSARY BESIDE ranking_metrics_at_k: the one of the five measures that implicit has no name for; one body.",
+      "signature": ["ids", "test_user_items", "K", "*", "device"],
+      "entry": {"operation": 21}, "fixed": [{"int": 138, "value": 4}],
+      "arrays": ["ids", {"like": "user_items", "name": "test_user_items", "doc": "What the users liked, (users, items): every stored entry is a liked item."}],
+      "params": [{"like": "at_k", "name": "K"}, "device"],
+      "outputs": [{"name": "recall", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The recall at K."}]
+    },
+    {
+      "name": "train_test_split",
+      "doc": "The stored entries of a matrix dealt out to a training and a test matrix, what implicit's evaluation.train_test_split does: each goes to the training matrix with the chance train_percentage, by a draw of its own. model_selection.train_test_split splits rows. Returns train and test, sparse matrices of ratings' shape, float32, as host arrays. Difference from implicit: random_state None is the fixed seed 0, so the same call gives the same split on every run and device; give a seed of your own for another one. Example: with train_percentage=1 test stores nothing.",
+      "signature": ["ratings", "train_percentage", "random_state", "*", "device"],
+      "entry": {"operation": 22}, "fixed": [{"int": 138, "value": 0}],
+      "arrays": [{"like": "user_items", "name": "ratings"}],
+      "params": ["train_percentage", "random_state", "device"],
+      "outputs": [
+        {"name": "train", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The training matrix (CSR)."},
+        {"name": "test", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The test matrix (CSR)."}]
+    },
+    {
+      "name": "leave_k_out_split",
+      "doc": "K entries of every user taken out as a test matrix, what implicit's evaluation.leave_k_out_split does: the K of a user's entries with the smallest draws go to the test matrix, the others stay. A user with K entries or fewer keeps them all, and so does a share train_only_size of the users. Returns train and test as train_test_split does, with its difference. Example: for [[1, 2, 3], [4, 0, 0]] and K=1, test stores one entry of the first user and none of the second.",
+      "signature": ["ratings", "K", "train_only_size", "random_state", "*", "device"],
+      "entry": {"operation": 22}, "fixed": [{"int": 138, "value": 1}],
+      "arrays": [{"like": "user_items", "name": "ratings"}],
+      "params": [{"like": "leave_k", "name": "K"}, "train_only_size", "random_state", "device"],
+      "outputs": {"like": "train_test_split"}
+    }
+  ],
+  "objects": [
+    {
+      "name": "AlternatingLeastSquares",
+      "signature": ["factors", "regularization", "alpha", "dtype", "use_native", "use_cg", "use_gpu", "iterations", "calculate_training_loss", "num_threads", "random_state", "*", "cg_steps", "feedback", "device"],
+      "fit": "recommender_new", "keeps": ["user_factors", "item_factors", "losses"],
+      "doc": "A recommender by weighted matrix factorization, implicit's AlternatingLeastSquares: fit(user_items) finds user_factors and item_factors (als_fit says how), goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, similar_items and similar_users the nearest by the factors, recalculate_user and recalculate_item make rows for interactions the fit has not seen, and explain says which of a user's items a score comes from. feedback='explicit' fits ratings. Example: AlternatingLeastSquares(factors=8).fit(user_items).recommend(0, user_items[0]).",
+      "methods": [
+        {"name": "fit", "function": "als_fit", "signature": ["user_items", "show_progress", "callback"], "answers": "AlternatingLeastSquares", "in_place": true, "returns": "self"},
+        {"name": "recommend", "function": "recommend", "signature": ["userid", "user_items", "N", "filter_already_liked_items", "filter_items", "recalculate_user", "items"]},
+        {"name": "similar_items", "function": "similar_items", "signature": ["itemid", "N", "recalculate_item", "filter_items", "items"]},
+        {"name": "similar_users", "function": "similar_users", "signature": ["userid", "N", "filter_users", "users"]},
+        {"name": "recalculate_user", "function": "als_recalculate_user", "signature": ["user_items"]},
+        {"name": "recalculate_item", "function": "als_recalculate_item", "signature": ["item_users"]},
+        {"name": "explain", "function": "als_explain", "signature": ["user_items", "itemid", "N"]}]
+    },
+    {
+      "name": "BayesianPersonalizedRanking",
+      "signature": ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "*", "device"],
+      "fit": "recommender_new", "keeps": ["user_factors", "item_factors"],
+      "doc": "A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others (bpr_fit says how), goes on from them when it is called again, and answers the object. Its other methods are AlternatingLeastSquares' recommend, similar_items and similar_users. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).",
+      "methods": {"table": "of_factors", "as": {"@fit": "bpr_fit", "@own": "BayesianPersonalizedRanking"}}
+    },
+    {
+      "name": "LogisticMatrixFactorization",
+      "signature": ["factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "*", "device"],
+      "fit": "recommender_new", "keeps": ["user_factors", "item_factors"],
+      "doc": "A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) as logistic_mf_fit says, going on from the last fit when it is called again. Its other methods are AlternatingLeastSquares' recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]).",
+      "methods": {"table": "of_factors", "as": {"@fit": "logistic_mf_fit", "@own": "LogisticMatrixFactorization"}}
+    },
+    {
+      "name": "SVD",
+      "signature": ["n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "*", "device"],
+      "fit": "recommender_new", "keeps": ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases"],
+      "doc": "A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) as svd_fit says, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]).",
+      "methods": {"table": "of_ratings", "as": {"@fit": "svd_fit", "@own": "SVD"}}
+    },
+    {
+      "name": "SVDpp",
+      "signature": ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "*", "device"],
+      "fit": "recommender_new", "keeps": ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"],
+      "doc": "SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings) as svdpp_fit says, then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).",
+      "methods": {"table": "of_ratings", "as": {"@fit": "svdpp_fit", "@own": "SVDpp"}}
+    },
+    {
+      "name": "FMRegression",
+      "signature": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
+      "fit": "recommender_new", "keeps": ["w0_", "w_", "V_", "losses"],
+      "doc": "A factorization machine for numbers, fastFM's FMRegression: fit(X, y) as fm_regression_fit says, then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X).",
+      "methods": [
+        {"name": "fit", "function": "fm_regression_fit", "signature": ["X", "y"], "answers": "FMRegression", "in_place": true, "returns": "self"},
+        {"name": "predict", "function": "fm_predict", "signature": ["X"]}]
+    },
+    {
+      "name": "FMClassification",
+      "signature": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
+      "fit": "recommender_new", "keeps": ["w0_", "w_", "V_", "losses"],
+      "doc": "A factorization machine for two classes, fastFM's FMClassification: fit(X, y) as fm_classification_fit says, then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X).",
+      "methods": [
+        {"name": "fit", "function": "fm_classification_fit", "signature": ["X", "y"], "answers": "FMClassification", "in_place": true, "returns": "self"},
+        {"name": "predict", "function": "fm_classify", "signature": ["X"]},
+        {"name": "predict_proba", "function": "fm_predict_proba", "signature": ["X"]},
+        {"name": "decision_function", "function": "fm_predict", "signature": ["X"]}]
+    },
+    {
+      "name": "ItemItemRecommender",
+      "signature": ["K", "num_threads", "*", "user_based", "device"],
+      "fit": "recommender_new", "keeps": ["neighbors", "similarities"],
+      "defaults": [{"param": "weighting", "value": "none"}],
+      "doc": "A recommender by neighbors over the interactions themselves, implicit's ItemItemRecommender: fit(user_items) finds the K most similar items of every item (item_item_fit says how), or with user_based users of every user; recommend(userid, user_items[userid]) lists the best items. neighbors[i] are item i's. Example: ItemItemRecommender(K=10).fit(user_items).recommend(0, user_items[0]).",
+      "methods": {"table": "of_neighbors", "as": {"@fit": "item_item_fit", "@own": "ItemItemRecommender"}}
+    },
+    {
+      "name": "CosineRecommender",
+      "signature": ["K", "num_threads", "*", "user_based", "device"],
+      "fit": "recommender_new", "keeps": ["neighbors", "similarities"],
+      "defaults": [{"param": "weighting", "value": "cosine"}],
+      "doc": "ItemItemRecommender with the cosine of two items' columns as their similarity, implicit's CosineRecommender. Example: CosineRecommender(K=10).fit(user_items).recommend(0, user_items[0]).",
+      "methods": {"table": "of_neighbors", "as": {"@fit": "item_item_fit", "@own": "CosineRecommender"}}
+    },
+    {
+      "name": "TFIDFRecommender",
+      "signature": ["K", "num_threads", "*", "user_based", "device"],
+      "fit": "recommender_new", "keeps": ["neighbors", "similarities"],
+      "defaults": [{"param": "weighting", "value": "tfidf"}],
+      "doc": "ItemItemRecommender with the cosine of the columns weighted by tfidf_weight, implicit's TFIDFRecommender. Example: TFIDFRecommender(K=10).fit(user_items).recommend(0, user_items[0]).",
+      "methods": {"table": "of_neighbors", "as": {"@fit": "item_item_fit", "@own": "TFIDFRecommender"}}
+    },
+    {
+      "name": "BM25Recommender",
+      "signature": ["K", "K1", "B", "num_threads", "*", "user_based", "device"],
+      "fit": "recommender_new", "keeps": ["neighbors", "similarities"],
+      "doc": "ItemItemRecommender with the products of the columns weighted by bm25_weight, implicit's BM25Recommender. Example: BM25Recommender(K=10).fit(user_items).recommend(0, user_items[0]).",
+      "methods": {"table": "of_neighbors", "as": {"@fit": "bm25_item_item_fit", "@own": "BM25Recommender"}}
+    }
+  ]
+}

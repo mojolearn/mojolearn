@@ -55,15 +55,16 @@ struct _Lists(Movable):
         self.scores_at = answers.place("scores", shape)
         self.best.h = col.answer(self.scores_at, queries * self.n, answers.there)
 
-    def masked[E: CdeColumn](mut self, mut col: E, mut held: HeldInts, a: F5IntPtr, q: F5IntPtr, cols: Int, who: String) raises:
+    def masked[E: CdeColumn](mut self, mut col: E, mut held: HeldInts, a: F5IntPtr, q: F5IntPtr, cols: Int, who: String,
+                             noun: String = "items") raises:
         """The items the caller leaves out of every list, or the only ones it looks among."""
         var alone = a[unsafe_offset=A_COLUMNS] != 0
         if a[unsafe_offset=A_OTHERS] == 0 and not alone:
             return
         if a[unsafe_offset=A_OTHERS] != 0 and alone:
-            raise rs_refused(who, "items are the only ones looked among and filter_items those left out: give one of the two")
+            raise rs_refused(who, noun + " are the only ones looked among and filter_" + noun + " those left out: give one of the two")
         var args = CdeArgs()
-        args.p = rs_ids(col, held, a, q, A_COLUMNS if alone else A_OTHERS, cols, String("items") if alone else String("filter_items"), who)
+        args.p = rs_ids(col, held, a, q, A_COLUMNS if alone else A_OTHERS, cols, noun.copy() if alone else String("filter_") + noun, who)
         args.h = col.rent(cols)
         rs_filled(col, args.h, Float32(1) if alone else Float32(0))
         args.e = col.put([Float32(0) if alone else Float32(1)])
@@ -162,7 +163,7 @@ def similar[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) rai
     var there = rs_there(a, q, A_ITEMS)
     var answers = Answers(there)
     var lists = _Lists(col, answers, rows.count, n, x.rows, a[unsafe_offset=A_ROWS] != 0 and len(rs_shape(q, A_ROWS)) == 0)
-    lists.masked(col, held, a, q, x.rows, who)
+    lists.masked(col, held, a, q, x.rows, who, String("users") if users else String("items"))
     lists.best.p = rs_plain_head(col, rows.count, x.rows, 1)
     var unit = CdeArgs()
     unit.a = x.words

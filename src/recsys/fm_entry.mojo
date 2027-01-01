@@ -113,10 +113,10 @@ def fm_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
     var w_at = answers.place("w_", [cols])
     var v_shape = _v_shape(cols, fields, rank, fielded)
     var v_at = answers.place("V_", v_shape)
+    var told = q[unsafe_offset=Q_LOSSES] != 0 and steps > 0
+    var losses_at = answers.place("losses", [steps if told else 0])
     var losses = Words()
-    var losses_at = 0
-    if q[unsafe_offset=Q_LOSSES] != 0:
-        losses_at = answers.place("losses", [steps])
+    if told:
         losses = col.answer(losses_at, steps, there)
     var score = CdeArgs()
     score.a = weights
@@ -156,7 +156,7 @@ def fm_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
         else:
             _scored[E, FM_SQUARED](col, score, count, place * batch, fielded, work)
         fold_rows(col, score.f.part(0, count), count, 1, step.c, fold)
-        if losses_at != 0:
+        if told:
             fold_rows(col, score.h.part(0, count), count, 1, mean.a, fold)
             mean.h = losses.part(turn, 1)
             col.cells[Over](1, 0, count, mean, 1)
@@ -167,7 +167,7 @@ def fm_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
     _landed(col, weights.part(0, 1), w0_at, there)
     _landed(col, weights.part(1, cols), w_at, there)
     _landed(col, weights.part(1 + cols, cols * fields * rank), v_at, there)
-    if losses_at != 0:
+    if told:
         col.land(losses, losses_at, there)
     col.finish()
     m.keep()
