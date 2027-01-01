@@ -1,5 +1,5 @@
 function varargout = watershed_ift(varargin)
-%WATERSHED_IFT  Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
+%WATERSHED_IFT  Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning; input, markers and structure are read on the host. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
 %   [out] = mojolearn.ndimage.watershed_ift(input, markers, structure, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F64/F32/I32/I64/U8). The labelled array, 1 to 8 dimensions.

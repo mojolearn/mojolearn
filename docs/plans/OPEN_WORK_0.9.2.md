@@ -1687,6 +1687,33 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
    rows of a union with an entry whose fit_transform is not its transform (a TargetEncoder beside a OneHotEncoder) are one CSR
    too, for a next step (in slots where every entry works there) and for a caller. Nothing of it is left dense.
 
+### The members of a set fitted together on a GPU (lane w1426, 2027-01-03; Andrew's agenda of Jan 1, 5 B)
+
+WRITTEN, not compiled, not run: the operation (`src/core/abi/abi_members.mojo`: MEMBER_OP_FIT with MEMBER_FIT_MEMBERS, a
+table of the members' own calls), its caller (`src/core/member_set_run.mojo` `_member_set_together`: every driver that
+fits a member set, before the lone fits; a set of one member and a host set are untouched), and Ridge's answer by its
+centered-Gram route (`src/glm/linear_member.mojo` `_fit_members`, `src/glm/impl/gram_members.mojo`: a fold's rows, means,
+Gram and cross products once, each member's Cholesky side by side, two waits a request). Tests: verify lanes
+`identity.w1426.ridge-search-members` and `ridge-search-transfers`, case 16 of the device room suite, three arms.
+The design and the proof of "each member's bits are its lone fit's": `~/mojolearn-evidence/w1426/design.md`.
+
+LEFT, each a family's own answer to the same operation (nothing else changes: a family that answers nothing is fitted as
+before), in the order of what a search gains:
+
+1. **The scores of a wave in one launch.** The responses of a fold's candidates read the same test rows: the operation's
+   twin for PREDICT (a table of calls, answered into the slots the scorers' programs read), then the metric programs over a
+   table of (truth, response) pairs. Half of a search's waits are here (`model_selection/msel_search_run.mojo` `_score`).
+2. **LogisticRegression and the GLMs**: batched iterations with each member stopping on its own test
+   (`glm/impl/qn/newton.mojo`: a Newton step's Hessian solve is `GsSolve`, already cut at its wait by this lane).
+3. **KMeans** over members as it runs its own restarts; **the trees and forests** by the launches a forest grows its trees
+   in; **KernelRidge and the kernel methods** by the folds of one kernel matrix.
+4. **LinearRegression**: its fit is the decomposition table's TSQR; a fold has one member, so what is to gain is the queue
+   across folds.
+5. **causalx's given nuisance models** (`causalx/crossfit.mojo` `_one_after_another`): one member set an iteration, for
+   which `core/nested_start.mojo` must hand out a copy's plan.
+6. **MOJOLEARN_MSEL_UNITS_GPU_PARALLEL**: since the device's work lock its workers wait for one another on a device; the
+   arm's A/B is still owed by the experiment rules, or its deletion (design.md section 7).
+
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
 SWEPT 2026-12-28. DONE; nothing of this section is open. The cuts of the seven slow units are lane w981's, the check keys w984's.

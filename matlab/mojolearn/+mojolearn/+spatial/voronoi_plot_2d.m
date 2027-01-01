@@ -2,7 +2,7 @@ function varargout = voronoi_plot_2d(varargin)
 %VORONOI_PLOT_2D  The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own. A ridge that goes to infinity is cut at a point outside the picture. Computed on the CPU. In a session the segments and the bounds have a gradient in points and vertices. Example: with v = Voronoi(points), voronoi_plot_2d(points, v.vertices, v.ridge_points, v.ridge_vertices, v.ridge_indptr).
 %   [finite_segments, infinite_segments, bounds, finite_ridges, infinite_ridges] = mojolearn.spatial.voronoi_plot_2d(points, vertices, ridge_points, ridge_vertices, ridge_indptr, furthest_site, ax, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     points: an array (F64). The points of the diagram, (npoints, 2).
+%     points: an array (F64). The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there.
 %     vertices: an array (F64). The Voronoi vertices, (nvertices, 2), read on the host.
 %     ridge_points: an array (I32). The two points each ridge lies between, (nridges, 2).
 %     ridge_vertices: an array (I32). The vertices of the ridges, one list after another; -1 stands for one at infinity.

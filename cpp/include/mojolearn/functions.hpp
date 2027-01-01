@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(294797296207592476LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(417783155910394993LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -5389,19 +5389,19 @@ public:
     AnyArray logentropy(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"UnivariateDistribution.logentropy", {"law"}, {"method", "device"}, {{"method", "method", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_logentropy"); return call(method, table, Arrays{}, params).take(0); }  ///< The logarithm of the entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. With what the object holds, its own method by name.
     Outputs support() const { static const detail::ObjectMethod method{"UnivariateDistribution.support", {"law"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_support"); return call(method, table, Arrays{}, Keywords()); }  ///< The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds.
     AnyArray sample(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"UnivariateDistribution.sample", {"law"}, {"shape", "method", "rng", "device"}, {{"shape", "shape", false}, {"method", "method", false}, {"rng", "rng", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_sample"); return call(method, table, Arrays{}, params).take(0); }  ///< Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds, its own shape, method, rng by name.
-    UnivariateDistribution order_statistic(const Input &r, const Input &n) const { static const detail::ObjectMethod method{"UnivariateDistribution.order_statistic", {"law", "r", "n"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.order_statistic"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"r", r}, {"n", n}}, Keywords()); return made; }  ///< The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds.
-    UnivariateDistribution abs() const { static const detail::ObjectMethod method{"UnivariateDistribution.abs", {"law"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.abs"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds.
-    UnivariateDistribution exp() const { static const detail::ObjectMethod method{"UnivariateDistribution.exp", {"law"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.exp"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds.
-    UnivariateDistribution log() const { static const detail::ObjectMethod method{"UnivariateDistribution.log", {"law"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.log"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds.
-    UnivariateDistribution add(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.add", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_add"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds.
-    UnivariateDistribution subtract(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.subtract", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_subtract"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds.
-    UnivariateDistribution subtract_from(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.subtract_from", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_subtract_from"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds.
-    UnivariateDistribution multiply(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.multiply", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_multiply"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds.
-    UnivariateDistribution divide(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.divide", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_divide"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds.
-    UnivariateDistribution divide_into(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.divide_into", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_divide_into"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds.
-    UnivariateDistribution negative() const { static const detail::ObjectMethod method{"UnivariateDistribution.negative", {"law"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_negative"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds.
-    UnivariateDistribution power(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"UnivariateDistribution.power", {"law"}, {"power", "device"}, {{"power", "power", false}}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_power"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, params); return made; }  ///< The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds, its own power by name.
-    UnivariateDistribution power_of(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"UnivariateDistribution.power_of", {"law"}, {"base", "device"}, {{"base", "base", false}}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_power_of"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, params); return made; }  ///< The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds, its own base by name.
+    UnivariateDistribution order_statistic(const Input &r, const Input &n) const { static const detail::ObjectMethod method{"UnivariateDistribution.order_statistic", {"law", "r", "n"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.order_statistic"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"r", r}, {"n", n}}, Keywords()); return made; }  ///< The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds.
+    UnivariateDistribution abs() const { static const detail::ObjectMethod method{"UnivariateDistribution.abs", {"law"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.abs"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds.
+    UnivariateDistribution exp() const { static const detail::ObjectMethod method{"UnivariateDistribution.exp", {"law"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.exp"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds.
+    UnivariateDistribution log() const { static const detail::ObjectMethod method{"UnivariateDistribution.log", {"law"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.log"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds.
+    UnivariateDistribution add(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.add", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_add"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds.
+    UnivariateDistribution subtract(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.subtract", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_subtract"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of X - other, scipy.stats' `X - other`. With what the object holds.
+    UnivariateDistribution subtract_from(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.subtract_from", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_subtract_from"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of other - X, scipy.stats' `other - X`. With what the object holds.
+    UnivariateDistribution multiply(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.multiply", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_multiply"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds.
+    UnivariateDistribution divide(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.divide", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_divide"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of X / other, scipy.stats' `X / other`. With what the object holds.
+    UnivariateDistribution divide_into(const Input &other) const { static const detail::ObjectMethod method{"UnivariateDistribution.divide_into", {"law", "other"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_divide_into"); UnivariateDistribution made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds.
+    UnivariateDistribution negative() const { static const detail::ObjectMethod method{"UnivariateDistribution.negative", {"law"}, {"device"}, {}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_negative"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The distribution of -X, scipy.stats' `-X`. With what the object holds.
+    UnivariateDistribution power(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"UnivariateDistribution.power", {"law"}, {"power", "device"}, {{"power", "power", false}}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_power"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, params); return made; }  ///< The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds, its own power by name.
+    UnivariateDistribution power_of(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"UnivariateDistribution.power_of", {"law"}, {"base", "device"}, {{"base", "base", false}}, {"law"}, {}, {}, {}, {}}; static const detail::FunctionTable table("stats.distribution_power_of"); UnivariateDistribution made(*this); made.become(method, table, Arrays{}, params); return made; }  ///< The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds, its own base by name.
     static UnivariateDistribution answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) { UnivariateDistribution made{detail::Unmade()}; made.HeldFit::answered(row, given, std::move(answer)); return made; }  ///< (The functions that answer one: the object of their outputs and the values given.)
     static UnivariateDistribution made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { UnivariateDistribution made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
 
@@ -5977,11 +5977,11 @@ namespace streaming {
 class CluStream : public detail::HeldFit {
 public:
     explicit CluStream(const Keywords &params = Keywords()) { static const detail::ObjectRow row{"streaming.CluStream", {}, {"n_features", "n_macro_clusters", "max_micro_clusters", "micro_cluster_r_factor", "time_window", "time_gap", "seed", "device"}, {"model", "labels"}, {}, {"n_features", "n_macro_clusters", "max_micro_clusters", "micro_cluster_r_factor", "time_window", "time_gap", "seed", "device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("streaming.clustream"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, n_features, n_macro_clusters, max_micro_clusters, micro_cluster_r_factor, time_window, time_gap, seed, device; calls the fit once.
-    CluStream learn_many(const Input &X) const { static const detail::ObjectMethod method{"CluStream.learn_many", {"model", "X"}, {"device"}, {}, {"model", "labels"}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.cluster_many"); CluStream made(*this); made.become(method, table, Arrays{{"X", X}}, Keywords()); return made; }  ///< The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is.
-    CluStream learn_one(const Input &x) const { static const detail::ObjectMethod method{"CluStream.learn_one", {"model", "X"}, {"device"}, {}, {"model", "labels"}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.cluster_many"); CluStream made(*this); made.become(method, table, Arrays{{"X", x}}, Keywords()); return made; }  ///< The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is.
+    CluStream learn_many(const Input &X) const { static const detail::ObjectMethod method{"CluStream.learn_many", {"model", "X"}, {"device"}, {}, {"model", "labels"}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.cluster_many"); CluStream made(*this); made.become(method, table, Arrays{{"X", X}}, Keywords()); return made; }  ///< The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is.
+    CluStream learn_one(const Input &x) const { static const detail::ObjectMethod method{"CluStream.learn_one", {"model", "X"}, {"device"}, {}, {"model", "labels"}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.cluster_many"); CluStream made(*this); made.become(method, table, Arrays{{"X", x}}, Keywords()); return made; }  ///< The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is.
     AnyArray predict_many(const Input &X) const { static const detail::ObjectMethod method{"CluStream.predict_many", {"model", "X"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.predict_many"); return call(method, table, Arrays{{"X", X}}, Keywords()).take(0); }  ///< The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds.
     AnyArray predict_one(const Input &x) const { static const detail::ObjectMethod method{"CluStream.predict_one", {"model", "X"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.predict_many"); return call(method, table, Arrays{{"X", x}}, Keywords()).take(0); }  ///< The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds.
-    Outputs micro_clusters() const { static const detail::ObjectMethod method{"CluStream.micro_clusters", {"model"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.micro_clusters"); return call(method, table, Arrays{}, Keywords()); }  ///< What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds.
+    Outputs micro_clusters() const { static const detail::ObjectMethod method{"CluStream.micro_clusters", {"model"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.micro_clusters"); return call(method, table, Arrays{}, Keywords()); }  ///< What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds.
     operator Input() const { return lent("model"); }  ///< (Where a function takes an array, the object is its `model`.)
     static CluStream made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { CluStream made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
 
@@ -5997,11 +5997,11 @@ namespace streaming {
 class DenStream : public detail::HeldFit {
 public:
     explicit DenStream(const Keywords &params = Keywords()) { static const detail::ObjectRow row{"streaming.DenStream", {}, {"n_features", "decaying_factor", "beta", "mu", "epsilon", "n_samples_init", "stream_speed", "max_micro_clusters", "device"}, {"model", "labels"}, {}, {"n_features", "decaying_factor", "beta", "mu", "epsilon", "n_samples_init", "stream_speed", "max_micro_clusters", "device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("streaming.denstream"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, n_features, decaying_factor, beta, mu, epsilon, n_samples_init, stream_speed, max_micro_clusters, device; calls the fit once.
-    DenStream learn_many(const Input &X) const { static const detail::ObjectMethod method{"DenStream.learn_many", {"model", "X"}, {"device"}, {}, {"model", "labels"}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.cluster_many"); DenStream made(*this); made.become(method, table, Arrays{{"X", X}}, Keywords()); return made; }  ///< The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is.
-    DenStream learn_one(const Input &x) const { static const detail::ObjectMethod method{"DenStream.learn_one", {"model", "X"}, {"device"}, {}, {"model", "labels"}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.cluster_many"); DenStream made(*this); made.become(method, table, Arrays{{"X", x}}, Keywords()); return made; }  ///< The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is.
+    DenStream learn_many(const Input &X) const { static const detail::ObjectMethod method{"DenStream.learn_many", {"model", "X"}, {"device"}, {}, {"model", "labels"}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.cluster_many"); DenStream made(*this); made.become(method, table, Arrays{{"X", X}}, Keywords()); return made; }  ///< The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is.
+    DenStream learn_one(const Input &x) const { static const detail::ObjectMethod method{"DenStream.learn_one", {"model", "X"}, {"device"}, {}, {"model", "labels"}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.cluster_many"); DenStream made(*this); made.become(method, table, Arrays{{"X", x}}, Keywords()); return made; }  ///< The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is.
     AnyArray predict_many(const Input &X) const { static const detail::ObjectMethod method{"DenStream.predict_many", {"model", "X"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.predict_many"); return call(method, table, Arrays{{"X", X}}, Keywords()).take(0); }  ///< The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds.
     AnyArray predict_one(const Input &x) const { static const detail::ObjectMethod method{"DenStream.predict_one", {"model", "X"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.predict_many"); return call(method, table, Arrays{{"X", x}}, Keywords()).take(0); }  ///< The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds.
-    Outputs micro_clusters() const { static const detail::ObjectMethod method{"DenStream.micro_clusters", {"model"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.micro_clusters"); return call(method, table, Arrays{}, Keywords()); }  ///< What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds.
+    Outputs micro_clusters() const { static const detail::ObjectMethod method{"DenStream.micro_clusters", {"model"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("streaming.micro_clusters"); return call(method, table, Arrays{}, Keywords()); }  ///< What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds.
     operator Input() const { return lent("model"); }  ///< (Where a function takes an array, the object is its `model`.)
     static DenStream made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { DenStream made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
 
@@ -8785,7 +8785,7 @@ struct suggest_vjp_params {
 /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
 /// Python: suggest_vjp(state, grad_propensities, advice=None, pending=0, wrt='state', *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The policy: an object of this module, or the float64 array it holds.
+/// - state: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 /// - grad_propensities: The number's gradient in the propensities, (n,).
 /// - advice: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
 /// Outputs:
@@ -8801,7 +8801,7 @@ struct observe_vjp_params {
 /// The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The record's settings and how many arms are out of range are read on the host. Returns gradient, of the shape of that argument.
 /// Python: observe_vjp(state, grad_state, arms, rewards, contexts=None, arm_features=None, advice=None, propensities=None, new_state=None, wrt='rewards', *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The policy: an object of this module, or the float64 array it holds.
+/// - state: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 /// - grad_state: The number's gradient in the record observe answered, of its shape.
 /// - arms: The arm taken in each round, (n,), from 0.
 /// - rewards: The reward of each round, (n,).
@@ -8821,10 +8821,10 @@ struct arm_scores_vjp_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<arm_scores_vjp_params>(*this, false, {{"pending", &arm_scores_vjp_params::pending}, {"wrt", &arm_scores_vjp_params::wrt}, {"device", &arm_scores_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but BernoulliTS, whose draws are made by acceptance and rejection, and EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
+/// The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. BernoulliTS' scores are Beta draws made by acceptance and rejection: their gradient in the sums of the rewards is that of the attempt the stream accepted, and the draw steps where another attempt is accepted. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
 /// Python: arm_scores_vjp(state, grad_scores, contexts=None, arm_features=None, pending=0, wrt='contexts', *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The policy: an object of this module, or the float64 array it holds.
+/// - state: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 /// - grad_scores: The number's gradient in the scores, (n, n_arms).
 /// - contexts: What is known of each round, (n, n_features), for a policy with n_features.
 /// - arm_features: What is known of each arm in each round, (n, n_arms, n_arm_features), for a policy with n_arm_features.
@@ -8841,7 +8841,7 @@ struct arm_probabilities_vjp_params {
 /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
 /// Python: arm_probabilities_vjp(state, grad_probabilities, advice=None, wrt='state', *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The policy: an object of this module, or the float64 array it holds.
+/// - state: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 /// - grad_probabilities: The number's gradient in the probabilities, (n, n_arms).
 /// - advice: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
 /// Outputs:
@@ -9657,7 +9657,7 @@ struct compute_propensity_score_params {
 /// - X: The covariates, one row per unit.
 /// - treatment: Whether each unit was treated: 1 or 0.
 /// - X_pred: The covariates of the units to score; None scores X.
-/// - treatment_pred: Whether each unit of X_pred was treated, read with calibrate_p=True; None is treatment.
+/// - treatment_pred: Whether each unit of X_pred was treated, a number a unit, read with calibrate_p=True; None is treatment. Read on the host, where the scores are calibrated.
 /// Outputs:
 /// - p: Clipped propensity scores of X_pred (X when X_pred is None).
 /// - coef_: The fitted model's coefficients (Python returns the fitted model: its coef_).
@@ -10004,10 +10004,10 @@ struct causal_forest_apply_params {
 /// Python: causal_forest_apply(X, offsets, feature, threshold, left, *, device=None). Returns the array leaves (F32 [...]).
 /// Arrays:
 /// - X: The rows, (m, p).
-/// - offsets: The fit's offsets, read by the host.
-/// - feature: Its feature, read by the host.
-/// - threshold: Its threshold, read by the host.
-/// - left: Its left, read by the host.
+/// - offsets: The fit's offsets, read on the host: one copy a call from the device.
+/// - feature: Its feature, read on the host likewise.
+/// - threshold: Its threshold.
+/// - left: Its left, read on the host likewise.
 /// Outputs:
 /// - leaves: The leaves, (m, trees).
 inline AnyArray causal_forest_apply(const Input &X, const Input &offsets, const Input &feature, const Input &threshold, const Input &left, const causal_forest_apply_params &params = causal_forest_apply_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.causal_forest_apply"); return table.run({"X", "offsets", "feature", "threshold", "left"}, {X, offsets, feature, threshold, left}, detail::with(params.pack(), keywords)).take(0); }
@@ -13280,12 +13280,13 @@ struct propagate_params {
     std::optional<Value> beta;  ///< float, default 2.0: 'unscented': what the middle point gains in the covariance; 2 is best for normal inputs.
     std::optional<Value> kappa;  ///< float, default 0.0: 'unscented': the second scale of the points, above -n.
     std::optional<Value> order;  ///< int, default 2: 'pce': the greatest total degree of the expansion, 1 to 100.
+    std::optional<Value> grid;  ///< str, default 'tensor': 'pce': where f is evaluated. 'tensor': Gauss' rule of order + 1 nodes an input, every node beside every other, (order + 1)^n points. 'smolyak': Smolyak's sparse grid of the rules of 1 to order + 1 nodes, far fewer points in many inputs (221 for 59049 at n = 10 and order 2), some of whose weights are below 0; exact for a polynomial f of total degree at most `order` as the other is.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<propagate_params>(*this, false, {{"f", &propagate_params::f}, {"method", &propagate_params::method}, {"size", &propagate_params::size}, {"seed", &propagate_params::seed}, {"alpha", &propagate_params::alpha}, {"beta", &propagate_params::beta}, {"kappa", &propagate_params::kappa}, {"order", &propagate_params::order}, {"numeric_mode", &propagate_params::numeric_mode}, {"device", &propagate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<propagate_params>(*this, false, {{"f", &propagate_params::f}, {"method", &propagate_params::method}, {"size", &propagate_params::size}, {"seed", &propagate_params::seed}, {"alpha", &propagate_params::alpha}, {"beta", &propagate_params::beta}, {"kappa", &propagate_params::kappa}, {"order", &propagate_params::order}, {"grid", &propagate_params::grid}, {"numeric_mode", &propagate_params::numeric_mode}, {"device", &propagate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
-/// Python: propagate(f=None, mean, cov, *, args=None, method='linear', size=1024, seed=0, alpha=1.0, beta=2.0, kappa=0.0, order=2, numeric_mode=None, device=None). Returns the outputs by name: mean (data), cov (data), jac (data, when given), deviates (data, when given), coef (data, when given), weights (data, when given).
+/// The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. In many inputs grid='smolyak' takes Smolyak's sparse grid in the place of all (order + 1)^n points: exact for the same polynomials, its points far fewer. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
+/// Python: propagate(f=None, mean, cov, *, args=None, method='linear', size=1024, seed=0, alpha=1.0, beta=2.0, kappa=0.0, order=2, grid='tensor', numeric_mode=None, device=None). Returns the outputs by name: mean (data), cov (data), jac (data, when given), deviates (data, when given), coef (data, when given), weights (data, when given).
 /// Arrays:
 /// - mean: The uncertain inputs' mean, (n,).
 /// - cov: Their covariance, (n, n); its symmetric part is taken.
@@ -16416,7 +16417,7 @@ inline Outputs solve_ivp(const Input &t_span, const Input &y0, const Input &t_ev
 /// The parameters of forward_sensitivity (Python's names); a field left unset is not sent: the core's default applies.
 struct forward_sensitivity_params {
     std::optional<Value> fun;  ///< estimator or None, default None: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt.
-    std::optional<Value> wrt;  ///< str or None, default None: Which numbers the derivative is in: 'y0', 'args', or None for y0's and then args'.
+    std::optional<Value> wrt;  ///< str or None, default None: Which numbers the derivative is in: 'y0', 'args', None for y0's and then args', or 't0' for the one time the solution starts at.
     std::optional<Value> method;  ///< str, default 'RK45': 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', as solve_ivp's.
     std::optional<Value> events;  ///< estimator or None, default None: The events: a UserObjective whose program takes what fun's takes and answers one value an event.
     std::optional<Value> first_step;  ///< float or None, default None: The first step's size, positive and at most the length of t_span; None lets the solver choose.
@@ -16427,7 +16428,7 @@ struct forward_sensitivity_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<forward_sensitivity_params>(*this, false, {{"fun", &forward_sensitivity_params::fun}, {"wrt", &forward_sensitivity_params::wrt}, {"method", &forward_sensitivity_params::method}, {"events", &forward_sensitivity_params::events}, {"first_step", &forward_sensitivity_params::first_step}, {"max_step", &forward_sensitivity_params::max_step}, {"rtol", &forward_sensitivity_params::rtol}, {"atol", &forward_sensitivity_params::atol}, {"numeric_mode", &forward_sensitivity_params::numeric_mode}, {"device", &forward_sensitivity_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+/// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun on the host before the integration (a y0 or args on a GPU comes home for it, once). One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args (not with wrt='t0'), with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
 /// Python: forward_sensitivity(fun=None, t_span, y0, args=None, *, wrt=None, method='RK45', t_eval=None, events=None, first_step=None, max_step=None, rtol=0.001, atol=1e-06, terminal=None, direction=None, numeric_mode=None, device=None). Returns the outputs by name: t (data), y (data), dy (data), t_events (data, when given, nested: Outputs::nested), y_events (data, when given, nested: Outputs::nested), dt_events (data, when given, nested: Outputs::nested), dy_events (data, when given, nested: Outputs::nested), nfev (data), njev (data), nlu (data), status (data), message (data), success (data).
 /// Arrays:
 /// - t_span: The interval (t0, tf); tf may be the smaller. Read on the host.
@@ -16508,8 +16509,8 @@ struct quad_params {
 /// Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 /// Python: quad(func=None, a, b, args=None, full_output=False, epsabs=1.49e-08, epsrel=1.49e-08, limit=50, points=None, weight=None, wvar=None, wopts_momcom=0, wopts_chebmo=None, maxp1=50, limlst=50, complex_func=False, *, device=None). Returns the outputs by name: y (data), abserr (data), infodict (data, when given, nested: Outputs::nested), message (data, when given).
 /// Arrays:
-/// - args: Numbers for the inputs of the program after the variables of integration, in their order.
-/// - points: Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
+/// - args: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
+/// - points: Points where the integrand is difficult (a singularity, a jump): the range is cut there first, on the host.
 /// - wvar: The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta), each above -1, of the 'alg' weights. Read on the host.
 /// - wopts_chebmo: The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The moments given are not made again; None: every call makes its own. Read on the host.
 /// Outputs:
@@ -16534,7 +16535,7 @@ struct dblquad_params {
 /// Integrate func(y, x) over x from a to b and y from gfun to hfun (SciPy's dblquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and answers one value. gfun and hfun are numbers, or UserObjectives whose program takes x and answers one value. Returns the integral and the largest error estimate of any of its integrations, float64. Each integral is quad's, and the inner ones that a round of the outer one needs run side by side. Example: the program of x y^2 for x from 0 to 2 and y from 0 to 1 gives 0.6666667. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 /// Python: dblquad(func=None, a, b, gfun, hfun, args=None, epsabs=1.49e-08, epsrel=1.49e-08, *, device=None). Returns the outputs by name: y (data), abserr (data).
 /// Arrays:
-/// - args: Numbers for the inputs of the program after the variables of integration, in their order.
+/// - args: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
 /// Outputs:
 /// - y: The integral.
 /// - abserr: The largest error estimate of any of the integrations.
@@ -16557,7 +16558,7 @@ struct tplquad_params {
 /// Integrate func(z, y, x) over x from a to b, y from gfun to hfun and z from qfun to rfun (SciPy's tplquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes z, y, x, then args' numbers, and answers one value. gfun and hfun are numbers or UserObjectives whose program takes x; qfun and rfun numbers or UserObjectives whose program takes x, then y. Returns the integral and the largest error estimate of any of its integrations, float64. Example: the program of x y z for x from 1 to 2, y from 2 to 3 and z from 0 to 1 gives 1.875. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 /// Python: tplquad(func=None, a, b, gfun, hfun, qfun, rfun, args=None, epsabs=1.49e-08, epsrel=1.49e-08, *, device=None). Returns the outputs by name: y (data), abserr (data).
 /// Arrays:
-/// - args: Numbers for the inputs of the program after the variables of integration, in their order.
+/// - args: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
 /// Outputs:
 /// - y: The integral.
 /// - abserr: The largest error estimate of any of the integrations.
@@ -16577,7 +16578,7 @@ struct nquad_params {
 /// Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit, points, weight and wvar, each a value a variable; maxp1 and wopts, which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 /// Python: nquad(func=None, ranges, args=None, opts=None, full_output=False, *, epsabs=None, epsrel=None, limit=None, points=None, weight=None, wvar=None, limlst=50, device=None). Returns the outputs by name: result (data), abserr (data), out_dict (data, when given, nested: Outputs::nested).
 /// Arrays:
-/// - args: Numbers for the inputs of the program after the variables of integration, in their order.
+/// - args: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
 /// - epsabs: Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8. Read on the host.
 /// - epsrel: Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8. Read on the host.
 /// - limit: The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50. Read on the host.
@@ -16608,8 +16609,8 @@ struct quad_vec_params {
 /// Integrate a function with many values from a to b (SciPy's quad_vec). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers any number of values. Returns the integrals, in the shape of the program's output (a number for one value), and an error estimate in the norm, float64. The range is halved where the error is largest, up to 128 intervals together, by quadrature 'gk21' (the default on a finite range), 'gk15' (the default on an infinite one) or 'trapezoid'; one set of intervals serves every value. Example: the program of (x, x^2) from 0 to 1 gives [0.5, 0.3333333]. The integrals are computed in 64-bit arithmetic. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, the program's values and their error, is made there. Differences from SciPy: norm is '2', 'max' or None, never a function.
 /// Python: quad_vec(f=None, a, b, epsabs=1e-200, epsrel=1e-08, norm='2', cache_size=100000000.0, limit=10000, workers=1, points=None, quadrature=None, full_output=False, *, args=None, device=None). Returns the outputs by name: res (data), err (data), info (data, when given, nested: Outputs::nested).
 /// Arrays:
-/// - points: Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
-/// - args: Numbers for the inputs of the program after the variables of integration, in their order.
+/// - points: Points where the integrand is difficult (a singularity, a jump): the range is cut there first, on the host.
+/// - args: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
 /// Outputs:
 /// - res: The integrals.
 /// - err: The error estimate, in the norm.
@@ -16630,10 +16631,10 @@ struct cubature_params {
 /// Integrate a function of several variables over a box (SciPy's cubature). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is x, one value a variable, whose others are args' numbers, and which answers any number of values. a and b hold the limits, infinite ones included. rule is 'gk21' ('gauss-kronrod', the same rule) or 'gk15', the product of the Gauss-Kronrod rule over the variables (21^d points a box), or 'genz-malik', the rule of degree 7 with about 2^d points, for two variables or more. The box of the largest error is cut into 2^d until every value's error is within atol + rtol |estimate|; the points of its parts are evaluated together. Returns SciPy's result: estimate, error, status ('converged' or 'not_converged'), regions, subdivisions, atol and rtol. Example: the program of x0 x1 over [0, 0] to [1, 2] gives estimate 1. The integral is computed in 64-bit arithmetic. Differences from SciPy: no box is cut where only rounding is left (an error under 2.2e-15 of the integral of |f| and a tolerance under 2.2e-16 of it, or no max_subdivisions), so an integral of 0 with atol=0 is answered 'not_converged' at once (SciPy cuts max_subdivisions times first and answers the same); regions holds the boxes as four arrays, a, b, estimate and error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents. The integrand is evaluated on the library's device, a thread a node of a rule; which boxes are cut next is decided on the host from each round's sums, and the answer is made there.
 /// Python: cubature(f=None, a, b, *, rule='gk21', rtol=1e-08, atol=0, max_subdivisions=10000, args=None, workers=1, points=None, device=None). Returns the outputs by name: estimate (data), error (data), status (data), regions (data, nested: Outputs::nested), subdivisions (data), atol (data), rtol (data).
 /// Arrays:
-/// - a: The lower limits.
-/// - b: The upper limits.
-/// - args: Numbers for the inputs of the program after the variables of integration, in their order.
-/// - points: Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
+/// - a: The lower limits, read on the host.
+/// - b: The upper limits, read on the host.
+/// - args: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
+/// - points: Points where the integrand is difficult (a singularity, a jump): the range is cut there first, on the host.
 /// Outputs:
 /// - estimate: The integrals, in the shape of the program's output (a number for one value).
 /// - error: Their error estimates.
@@ -16729,8 +16730,8 @@ struct qmc_quad_params {
 /// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. On a GPU the mean and its error are made on the device; for more than 1024 estimates, or a sample too large to hold at once, they are made on the host from one number an estimate. a and b are read on the host, where the volume is made. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral.
 /// Python: qmc_quad(func=None, a, b, *, n_estimates=8, n_points=1024, qrng=None, log=False, device=None). Returns the outputs by name: integral (data), standard_error (data).
 /// Arrays:
-/// - a: The lower limits.
-/// - b: The upper limits.
+/// - a: The lower limits, read on the host.
+/// - b: The upper limits, read on the host.
 /// Outputs:
 /// - integral: The mean of the estimates, float64 (complex128 for the logarithm of a negative one).
 /// - standard_error: Its standard error; NaN for one estimate.
@@ -23223,7 +23224,7 @@ struct split_descriptor_params {
 /// Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 /// Python: split_descriptor(X, y, *, estimator=None, cv=None, groups=None, device=None). Returns the outputs by name: schema (data), n_rows (data), n_features (data), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (data), fold_sizes (data, nested: Outputs::nested), sha256 (data).
 /// Arrays:
-/// - X: The training data, in the order given to cross_val_score; hashed as given (dtype, shape, bytes).
+/// - X: The training data, in the order given to cross_val_score; read on the host and hashed as given (dtype, shape, bytes).
 /// - y: The targets, in the same order.
 /// - groups: Group labels, when the splitter reads them.
 /// Outputs:
@@ -24578,7 +24579,7 @@ struct minimum_filter_params {
 /// Python: minimum_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24598,7 +24599,7 @@ struct maximum_filter_params {
 /// Python: maximum_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24619,7 +24620,7 @@ struct rank_filter_params {
 /// Python: rank_filter(input, rank, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24639,7 +24640,7 @@ struct median_filter_params {
 /// Python: median_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24660,7 +24661,7 @@ struct percentile_filter_params {
 /// Python: percentile_filter(input, percentile, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24680,8 +24681,8 @@ struct grey_erosion_params {
 /// Python: grey_erosion(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24701,8 +24702,8 @@ struct grey_dilation_params {
 /// Python: grey_dilation(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24722,8 +24723,8 @@ struct grey_opening_params {
 /// Python: grey_opening(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24743,8 +24744,8 @@ struct grey_closing_params {
 /// Python: grey_closing(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24764,8 +24765,8 @@ struct morphological_gradient_params {
 /// Python: morphological_gradient(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24785,8 +24786,8 @@ struct morphological_laplace_params {
 /// Python: morphological_laplace(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24806,8 +24807,8 @@ struct white_tophat_params {
 /// Python: white_tophat(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -24827,8 +24828,8 @@ struct black_tophat_params {
 /// Python: black_tophat(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion.
+/// - footprint: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+/// - structure: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 /// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
@@ -25161,7 +25162,7 @@ struct watershed_ift_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<watershed_ift_params>(*this, false, {{"device", &watershed_ift_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
+/// Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning; input, markers and structure are read on the host. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
 /// Python: watershed_ift(input, markers, structure=None, output=None, *, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The labelled array, 1 to 8 dimensions.
@@ -29861,7 +29862,7 @@ struct rank_genes_groups_params {
 /// Python: rank_genes_groups(X, groupby, *, method='t-test', reference='rest', tie_correct=False, corr_method='benjamini-hochberg', device=None, n_genes=None, rankby_abs=False, pts=False, groups='all', estimator=None). Returns the outputs by name: groups (data), names (data), scores (data), pvals (data, when given), pvals_adj (data, when given), logfoldchanges (data, when given), pts (data, when given), pts_groups (data, when given), pts_rest (data, when given).
 /// Arrays:
 /// - X: Expression matrix (n_cells, n_genes): dense, or a CSR matrix.
-/// - groupby: Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes); groups ordered by sorted label (code-point order for TEXT).
+/// - groupby: Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes); groups ordered by sorted label (code-point order for TEXT). Read on the host, where the groups are ordered.
 /// Outputs:
 /// - groups: The group label of each result row in the labels' own form: int64 for integer labels, float64 for float ones, TEXT for text labels.
 /// - names: Each row's gene (column) indices by score descending, a tie to the lower index: rows x n_genes.
@@ -30714,7 +30715,7 @@ struct step_env_vjp_params {
 /// The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. The environment's array is read on the host. Returns grad_states and grad_actions.
 /// Python: step_env_vjp(env, states, actions, grad_states=None, grad_observations=None, grad_rewards=None, seed=None, step=0, *, device=None). Returns the outputs by name: grad_states (data), grad_actions (data).
 /// Arrays:
-/// - env: The environment: an Env, one of make, or the float64 array it holds.
+/// - env: The environment: an Env, one of make, or the float64 array it holds. It is read on the host: one copy a call of one that lies on the device.
 /// - states: The states, (n_envs, n_state + 1).
 /// - actions: The actions.
 /// - grad_states: The number's gradient in the next states.
@@ -30990,7 +30991,7 @@ struct observe_transitions_vjp_params {
 /// The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. The record's settings are read on the host. Returns gradient, (n,).
 /// Python: observe_transitions_vjp(state, grad_state, states, actions, rewards, next_states, terminated=None, next_actions=None, *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The agent: an object of this module, or the float64 array it holds.
+/// - state: The agent: a QLearning, a SARSA or an ExpectedSARSA, or the float64 array it holds. Of one on the device the settings are read on the host, one copy a call; the table is read where it lies.
 /// - grad_state: The number's gradient in the record, of its shape.
 /// - states: The state before each transition.
 /// - actions: The action taken.
@@ -31010,7 +31011,7 @@ struct table_values_vjp_params {
 /// The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. The record's settings are read on the host. Returns gradient, of state's shape.
 /// Python: table_values_vjp(state, grad_q_values=None, grad_values=None, grad_mean_return=None, *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The agent: an object of this module, or the float64 array it holds.
+/// - state: The agent: a QLearning, a SARSA or an ExpectedSARSA, or the float64 array it holds. Of one on the device the settings are read on the host, one copy a call; the table is read where it lies.
 /// - grad_q_values: The number's gradient in q_values, (n_states, n_actions).
 /// - grad_values: Its gradient in values, (n_states,).
 /// - grad_mean_return: Its gradient in mean_return, one number.
@@ -31026,7 +31027,7 @@ struct observe_vjp_params {
 /// The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
 /// Python: observe_vjp(state, observations, actions, rewards, next_observations, grad_state, terminated=None, *, device=None). Returns the outputs by name: grad_state (data), grad_observations (data), grad_actions (data), grad_rewards (data), grad_next_observations (data).
 /// Arrays:
-/// - state: The agent: an object of this module, or the float64 array it holds.
+/// - state: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
 /// - observations: What was seen before each step, (n, n_observation).
 /// - actions: The actions.
 /// - rewards: The rewards, (n,).
@@ -31049,7 +31050,7 @@ struct predict_vjp_params {
 /// The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. The record's settings and its environment are read on the host. Returns gradient, (n, n_observation).
 /// Python: predict_vjp(state, observation, grad_actions, *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The agent: an object of this module, or the float64 array it holds.
+/// - state: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
 /// - observation: What is seen, (n, n_observation).
 /// - grad_actions: The number's gradient in the actions, (n, n_action).
 /// Outputs:
@@ -31066,7 +31067,7 @@ struct evaluate_policy_vjp_params {
 /// The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 /// Python: evaluate_policy_vjp(state, grad_mean_reward=None, grad_std_reward=None, grad_episode_rewards=None, n_eval_episodes=10, max_episode_steps=None, *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The agent: an object of this module, or the float64 array it holds.
+/// - state: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
 /// - grad_mean_reward: The number's gradient in mean_reward, one number.
 /// - grad_std_reward: Its gradient in std_reward, one number.
 /// - grad_episode_rewards: Its gradient in episode_rewards, (n_eval_episodes,).
@@ -31082,7 +31083,7 @@ struct get_parameters_vjp_params {
 /// The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 /// Python: get_parameters_vjp(state, grad_parameters, *, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - state: The agent: an object of this module, or the float64 array it holds.
+/// - state: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
 /// - grad_parameters: The number's gradient in the parameters.
 /// Outputs:
 /// - gradient: The gradient.
@@ -31096,7 +31097,7 @@ struct set_parameters_vjp_params {
 /// The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state and grad_parameters.
 /// Python: set_parameters_vjp(state, grad_state, *, device=None). Returns the outputs by name: grad_state (data), grad_parameters (data).
 /// Arrays:
-/// - state: The agent: an object of this module, or the float64 array it holds.
+/// - state: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
 /// - grad_state: The number's gradient in the record set_parameters answered, of its shape.
 /// Outputs:
 /// - grad_state: The gradient in state.
@@ -31180,7 +31181,7 @@ inline std::string digest(const Value &, const Keywords &);
 /// The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. The hash is made on the host, one array after another, so an array that lies on the device is copied there. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 /// Python: digest(value=None). Returns the JSON text value.
 /// Arrays:
-/// - value: The array to hash, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. A list of str given as an array (a TEXT array) is hashed as the list it is, the same digest as that list's: numpy's str array of it, its count, each value's length and its characters, so ['a', 'bb'] and ['ab', 'b'] differ. Absent when the value is not an array (then `structure` is given).
+/// - value: The array to hash, read on the host, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. A list of str given as an array (a TEXT array) is hashed as the list it is, the same digest as that list's: numpy's str array of it, its count, each value's length and its characters, so ['a', 'bb'] and ['ab', 'b'] differ. Absent when the value is not an array (then `structure` is given).
 /// - items: The arrays inside a value that is not itself an array (a list or dict holding arrays, a numpy scalar as rank 0), in the order `structure` names them (a<k>;), each in its own dtype, row-major.
 /// Outputs:
 /// - value: The JSON text of the digest (a JSON string).
@@ -31195,7 +31196,7 @@ inline std::string digest(const Input &value, const Keywords &keywords = Keyword
 /// The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. The hash is made on the host, one array after another, so an array that lies on the device is copied there. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 /// Python: digest(value=None). Returns the JSON text value.
 /// Arrays:
-/// - value: The array to hash, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. A list of str given as an array (a TEXT array) is hashed as the list it is, the same digest as that list's: numpy's str array of it, its count, each value's length and its characters, so ['a', 'bb'] and ['ab', 'b'] differ. Absent when the value is not an array (then `structure` is given).
+/// - value: The array to hash, read on the host, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. A list of str given as an array (a TEXT array) is hashed as the list it is, the same digest as that list's: numpy's str array of it, its count, each value's length and its characters, so ['a', 'bb'] and ['ab', 'b'] differ. Absent when the value is not an array (then `structure` is given).
 /// - items: The arrays inside a value that is not itself an array (a list or dict holding arrays, a numpy scalar as rank 0), in the order `structure` names them (a<k>;), each in its own dtype, row-major.
 /// Outputs:
 /// - value: The JSON text of the digest (a JSON string).
@@ -31221,8 +31222,8 @@ inline std::string set_numeric_mode(const set_numeric_mode_params &params = set_
 /// The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
 /// Python: check_verdict(gpu=None, cpu=None). Returns the JSON text value.
 /// Arrays:
-/// - gpu: The GPU side's outputs, in the call's output order, each in its own dtype (never cast).
-/// - cpu: The CPU side's outputs, in the same order.
+/// - gpu: The GPU side's outputs, in the call's output order, each in its own dtype (never cast), compared on the host.
+/// - cpu: The CPU side's outputs, in the same order, read on the host.
 /// Outputs:
 /// - value: The JSON text of the verdict: an object with verdict, match, outputs, elements, first, gpu and cpu.
 inline std::string check_verdict(const std::vector<Input> &gpu = {}, const std::vector<Input> &cpu = {}, const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("check_verdict"); return table.run_lists(detail::ArrayList().list("gpu", gpu).list("cpu", cpu), detail::with(detail::Pack(), keywords)).take_text(0); }
@@ -35609,7 +35610,7 @@ struct library_transform_vjp_params {
 /// The gradient of a number in the states a library was given, from its gradient in the features: what the backward of a recorded library_transform calls. Example: for the features 1, x, x^2 of x = 2 and grad = [0, 0, 1] it is 4.
 /// Python: library_transform_vjp(feature_library, x, grad, u=None, *, device=None). Returns the outputs by name: grad_x (data), grad_u (data, when given).
 /// Arrays:
-/// - feature_library: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
+/// - feature_library: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
 /// - x: The measured states, (samples, states), one sample a row in the order of time; (samples,) for one state; or, with a PDELibrary, a field, (places .., samples, states).
 /// - grad: The number's gradient in the answer, of the answer's shape.
 /// - u: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
@@ -35628,7 +35629,7 @@ struct sparse_regression_vjp_params {
 /// Arrays:
 /// - theta: The features, (samples, features), as library_transform answers them or of your own.
 /// - y: The targets, (samples,) or (samples, targets).
-/// - optimizer: The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ().
+/// - optimizer: The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ(). It is read on the host.
 /// - coef: The coefficients sparse_regression answered.
 /// - grad: The number's gradient in the answer, of the answer's shape.
 /// - initial_guess: The regression's, where it had one: SR3 and an ensemble read which features it left out.
@@ -35653,9 +35654,9 @@ struct fit_model_vjp_params {
 /// - t: The times of the samples, (samples,), rising; or one number, the step between two of them. None is t_default. With lengths, the times of each trajectory one behind another.
 /// - x_dot: The derivative of the states in time, of x's shape, where it was measured. None: differentiation_method makes it from x and t.
 /// - u: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
-/// - optimizer: The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ().
-/// - feature_library: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
-/// - differentiation_method: How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2.
+/// - optimizer: The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ(). It is read on the host.
+/// - feature_library: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
+/// - differentiation_method: How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2. It is read on the host.
 /// - lengths: The samples of each trajectory, where x holds several one behind another: no difference is taken across two of them. None: one trajectory.
 /// - initial_guess: The fit's, where it had one: SR3 and an ensemble read which features it left out.
 /// Outputs:
@@ -35676,7 +35677,7 @@ struct predict_model_vjp_params {
 /// - grad: The number's gradient in the answer, of the answer's shape.
 /// - u: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
 /// - coef: The model's coefficients, (states, features), a row an equation, as fit answers them. A model without any raises NotFittedError.
-/// - feature_library: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
+/// - feature_library: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
 /// Outputs:
 /// - grad_x: The gradient in x, of its shape.
 /// - grad_u: With u: the gradient in it, of its shape.
@@ -35699,8 +35700,8 @@ struct score_model_vjp_params {
 /// - x_dot: The derivative of the states in time, of x's shape, where it was measured. None: differentiation_method makes it from x and t.
 /// - u: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
 /// - coef: The model's coefficients, (states, features), a row an equation, as fit answers them. A model without any raises NotFittedError.
-/// - feature_library: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
-/// - differentiation_method: How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2.
+/// - feature_library: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
+/// - differentiation_method: How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2. It is read on the host.
 /// - lengths: The samples of each trajectory, where x holds several one behind another: no difference is taken across two of them. None: one trajectory.
 /// Outputs:
 /// - grad_x: The gradient in x, of its shape.
@@ -36779,7 +36780,7 @@ struct multigrid_solve_params {
 /// Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. Example: multigrid_solve(None, [3, 0], A=[[2, -1], [-1, 2]]) has x = [2, 1].
 /// Python: multigrid_solve(hierarchy=None, b, x0=None, tol=1e-05, maxiter=None, cycle='V', accel=None, *, A=None, method='smoothed_aggregation', device=None). Returns the outputs by name: x (data), info (data), residuals (data, when given).
 /// Arrays:
-/// - hierarchy: The hierarchy, or None to make one of A.
+/// - hierarchy: The hierarchy, or None to make one of A. Its words are read on the host.
 /// - b: The right side, (N,) or (N, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
 /// - A: The matrix of the system, sparse or dense, read on the host; None: the one the hierarchy was made of.
@@ -36824,7 +36825,7 @@ struct operator_args_gradient_params {
 /// The gradient of the sum of y * (A @ x) in args, the numbers of the operator's programs: one number for each, those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are added. A program's part is its exact derivative, never a difference. It is what the gradient of a solve or of an eigenvalue in args is made of. Example: with a program that answers args * v, the operator diag(args), operator_args_gradient(operator, [1, 2], [3, 4]) is [3, 8].
 /// Python: operator_args_gradient(operator, x, y, *, args=None, device=None). Returns the array gradient (F32 [...]).
 /// Arrays:
-/// - operator: The operator: a LinearOperator, or the uint32 array it holds.
+/// - operator: The operator: a LinearOperator, or the uint32 array it holds. Its words say which products are made and are read on the host; the numbers of a matrix that a session keeps on the device stay there.
 /// - x: The vector, or the vectors in columns.
 /// - y: What each product is multiplied by, in x's form.
 /// - args: The numbers of the programs' further inputs in place of the ones the operator holds, one operator's after another's; None keeps those. A gradient is taken in it.
@@ -37590,7 +37591,7 @@ struct delaunay_plot_2d_params {
 /// The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own. Each edge is there once. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with t = Delaunay(points), delaunay_plot_2d(points, t.simplices) answers the segments, their points and the picture's limits.
 /// Python: delaunay_plot_2d(points, simplices, ax=None). Returns the outputs by name: segments (data), edges (data), bounds (data).
 /// Arrays:
-/// - points: The points of the diagram, (npoints, 2).
+/// - points: The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there.
 /// - simplices: The triangles, (ntriangles, 3), as Delaunay answers them.
 /// Outputs:
 /// - segments: The two ends of each edge, (nedges, 2, 2).
@@ -37606,7 +37607,7 @@ struct convex_hull_plot_2d_params {
 /// The lines of a picture of a convex hull in the plane, as arrays: what scipy.spatial.convex_hull_plot_2d draws, for a plotting library of your own. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with h = ConvexHull(points), convex_hull_plot_2d(points, h.simplices) answers the hull's sides and the picture's limits.
 /// Python: convex_hull_plot_2d(points, simplices, ax=None). Returns the outputs by name: segments (data), bounds (data).
 /// Arrays:
-/// - points: The points of the diagram, (npoints, 2).
+/// - points: The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there.
 /// - simplices: The hull's sides, (nsides, 2), as ConvexHull answers them.
 /// Outputs:
 /// - segments: The two ends of each side, (nsides, 2, 2).
@@ -37622,7 +37623,7 @@ struct voronoi_plot_2d_params {
 /// The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own. A ridge that goes to infinity is cut at a point outside the picture. Computed on the CPU. In a session the segments and the bounds have a gradient in points and vertices. Example: with v = Voronoi(points), voronoi_plot_2d(points, v.vertices, v.ridge_points, v.ridge_vertices, v.ridge_indptr).
 /// Python: voronoi_plot_2d(points, vertices, ridge_points, ridge_vertices, ridge_indptr, furthest_site=False, ax=None). Returns the outputs by name: finite_segments (data), infinite_segments (data), bounds (data), finite_ridges (data), infinite_ridges (data).
 /// Arrays:
-/// - points: The points of the diagram, (npoints, 2).
+/// - points: The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there.
 /// - vertices: The Voronoi vertices, (nvertices, 2), read on the host.
 /// - ridge_points: The two points each ridge lies between, (nridges, 2).
 /// - ridge_vertices: The vertices of the ridges, one list after another; -1 stands for one at infinity.
@@ -43049,7 +43050,7 @@ struct roots_jacobi_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<roots_jacobi_params>(*this, false, {{"mu", &roots_jacobi_params::mu}, {"device", &roots_jacobi_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
+/// The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n, alpha and beta are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
 /// Python: roots_jacobi(n, alpha, beta, mu=False, *, device=None). Returns the outputs by name: x (data), w (data), mu (data, when given).
 /// Arrays:
 /// - n: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
@@ -43067,7 +43068,7 @@ struct roots_gegenbauer_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<roots_gegenbauer_params>(*this, false, {{"mu", &roots_gegenbauer_params::mu}, {"device", &roots_gegenbauer_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
+/// The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
 /// Python: roots_gegenbauer(n, alpha, mu=False, *, device=None). Returns the outputs by name: x (data), w (data), mu (data, when given).
 /// Arrays:
 /// - n: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
@@ -43084,7 +43085,7 @@ struct roots_genlaguerre_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<roots_genlaguerre_params>(*this, false, {{"mu", &roots_genlaguerre_params::mu}, {"device", &roots_genlaguerre_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
+/// The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
 /// Python: roots_genlaguerre(n, alpha, mu=False, *, device=None). Returns the outputs by name: x (data), w (data), mu (data, when given).
 /// Arrays:
 /// - n: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
@@ -74294,7 +74295,7 @@ struct entropy_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<entropy_params>(*this, false, {{"device", &entropy_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
+/// Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials, n, is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
 /// Python: entropy(n, p, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - n: The number of trials, or an array of them, without its fraction; a negative one makes its answers NaN.
@@ -77719,7 +77720,7 @@ struct power_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<power_params>(*this, false, {{"test", &power_params::test}, {"rvs", &power_params::rvs}, {"vectorized", &power_params::vectorized}, {"n_resamples", &power_params::n_resamples}, {"batch", &power_params::batch}, {"kwargs", &power_params::kwargs}, {"alternative", &power_params::alternative}, {"popmean", &power_params::popmean}, {"args", &power_params::args}, {"args2", &power_params::args2}, {"rng", &power_params::rng}, {"device", &power_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. The sizes and the levels are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.
+/// The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. n_observations and significance are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.
 /// Python: power(test, rvs, n_observations, *, significance=None, vectorized=None, n_resamples=10000, batch=None, kwargs=None, alternative='two-sided', popmean=0.0, args=(), args2=(), rng=None, device=None). Returns the outputs by name: power (data), pvalues (data).
 /// Arrays:
 /// - n_observations: The sample size, or an array of them; for a test of two samples the sizes of the first and of the second (an array of each) along the first axis.
@@ -77793,7 +77794,7 @@ struct make_distribution_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<make_distribution_params>(*this, false, {{"dist", &make_distribution_params::dist}, {"device", &make_distribution_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. A law says which distribution it is and is kept on the host, so the shapes, loc and scale are read there. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
+/// A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. Of shapes, a loc or a scale on the device the law stays there too. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
 /// Python: make_distribution(dist, shape1=None, shape2=None, shape3=None, shape4=None, *, loc=None, scale=None, device=None). Returns the UnivariateDistribution that holds law (array("c")).
 /// Arrays:
 /// - shape1: The first shape parameter (array_like), of a distribution that has one.
@@ -77873,10 +77874,10 @@ struct truncate_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<truncate_params>(*this, false, {{"device", &truncate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. A law is kept on the host, so the bounds are read there. Example: truncate(Normal(), 0) has the median 0.6745.
+/// The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745.
 /// Python: truncate(X, lb=None, ub=None, *, device=None). Returns the UnivariateDistribution that holds law (array("c")).
 /// Arrays:
-/// - X: The distribution of the random variable X (in Python the object itself, elsewhere the `law` it holds).
+/// - X: The distribution of the random variable X (in Python the object itself, elsewhere the `law` it holds). Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
 /// - lb: The lower bound (array_like); None is minus infinity.
 /// - ub: The upper bound (array_like); None is infinity.
 /// Outputs:
@@ -77893,10 +77894,10 @@ struct order_statistic_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<order_statistic_params>(*this, false, {{"device", &order_statistic_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
+/// The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
 /// Python: order_statistic(law, *, r, n, device=None). Returns the UnivariateDistribution that holds law (array("c")).
 /// Arrays:
-/// - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers.
+/// - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
 /// - r: The rank from below (array_like).
 /// - n: The number of draws (array_like).
 /// Outputs:
@@ -77913,10 +77914,10 @@ struct abs_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<abs_params>(*this, false, {{"device", &abs_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. Example: abs(Normal()) has the density 0.7979 at 0.
+/// The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0.
 /// Python: abs(law, *, device=None). Returns the UnivariateDistribution that holds law (array("c")).
 /// Arrays:
-/// - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers.
+/// - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
 /// Outputs:
 /// - law: The distribution.
 inline UnivariateDistribution abs(const Input &law, const abs_params &params = abs_params(), const Keywords &keywords = Keywords()) {
@@ -77931,10 +77932,10 @@ struct exp_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<exp_params>(*this, false, {{"device", &exp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
+/// The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
 /// Python: exp(law, *, device=None). Returns the UnivariateDistribution that holds law (array("c")).
 /// Arrays:
-/// - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers.
+/// - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
 /// Outputs:
 /// - law: The distribution.
 inline UnivariateDistribution exp(const Input &law, const exp_params &params = exp_params(), const Keywords &keywords = Keywords()) {
@@ -77949,10 +77950,10 @@ struct log_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<log_params>(*this, false, {{"device", &log_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. Example: log(Uniform(a=0, b=1)) has the mean -1.
+/// The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1.
 /// Python: log(law, *, device=None). Returns the UnivariateDistribution that holds law (array("c")).
 /// Arrays:
-/// - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers.
+/// - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
 /// Outputs:
 /// - law: The distribution.
 inline UnivariateDistribution log(const Input &law, const log_params &params = log_params(), const Keywords &keywords = Keywords()) {
@@ -80671,7 +80672,7 @@ struct rvs_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<rvs_params>(*this, false, {{"size", &rvs_params::size}, {"method", &rvs_params::method}, {"random_state", &rvs_params::random_state}, {"device", &rvs_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+/// Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins, row and col, are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
 /// Python: rvs(row, col, *, size=None, method=None, random_state=None, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - row: The sums of the table's rows, whole numbers.
@@ -82588,7 +82589,7 @@ struct numerical_inverse_ppf_params {
 /// Python: numerical_inverse_ppf(u, dist=None, args=None, *, loc=None, scale=None, pdf=None, mode=None, center=None, domain=None, order=5, u_resolution=1e-10, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - u: The probabilities (array_like), from 0 to 1; NaN is answered for the others.
-/// - dist: The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf.
+/// - dist: The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf. Its few numbers are read on the host, where the sampler is set up.
 /// - args: Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with. Read on the host, where a sampler's table is put together.
 /// - loc: A shift of the numbers, one number (default 0), read on the host.
 /// - scale: A scale of the numbers, one number above 0 (default 1), read on the host.
@@ -82612,7 +82613,7 @@ struct numerical_inverse_ppf_vjp_params {
 /// Arrays:
 /// - u: The probabilities (array_like), from 0 to 1; NaN is answered for the others.
 /// - grad: The gradient in the answer of numerical_inverse_ppf, of u's shape.
-/// - dist: The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf.
+/// - dist: The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf. Its few numbers are read on the host, where the sampler is set up.
 /// - args: Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with. Read on the host, where a sampler's table is put together.
 /// - loc: A shift of the numbers, one number (default 0), read on the host.
 /// - scale: A scale of the numbers, one number above 0 (default 1), read on the host.
@@ -91590,6 +91591,22 @@ struct test_then_learn_values_vjp_params {
 /// - grad_w: The gradient in the weights, those of 1 that were not given included.
 inline Outputs test_then_learn_values_vjp(const Input &model, const Input &X, const Input &y, const Input &grad_y_pred, const Input &w = Input(), const test_then_learn_values_vjp_params &params = test_then_learn_values_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("streaming.test_then_learn_values_vjp"); return table.run({"model", "X", "y", "grad_y_pred", "w"}, {model, X, y, grad_y_pred, w}, detail::with(params.pack(), keywords)); }
 
+/// The parameters of cluster_many_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct cluster_many_vjp_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cluster_many_vjp_params>(*this, false, {{"device", &cluster_many_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of a number in the rows X and in the model before them, given its gradient in the model cluster_many answered: the vector-Jacobian product through the micro-clusters. Which micro-cluster a row goes to, whether it begins one and which two are joined for it are decisions, held; a centre, a weight and a sum of squared distances move with the rows that reached them and with what the model held before. The settings, the kinds and the times have no gradient: 0. The rows are gone through again in their order and then backwards, by one thread of the device. The model's settings are read on the host. Returns grad_X, of X's shape, and grad_model, of the model's.
+/// Python: cluster_many_vjp(model, X, grad_model, *, device=None). Returns the outputs by name: grad_X (data), grad_model (data).
+/// Arrays:
+/// - model: The CluStream or DenStream that cluster_many was given, or the float64 array it holds.
+/// - X: The rows, in their order, (n, n_features), or one row, (n_features,).
+/// - grad_model: The number's gradient in the model that cluster_many answered, of its shape.
+/// Outputs:
+/// - grad_X: The gradient in the rows, of X's shape.
+/// - grad_model: The gradient in the model before the rows, of its shape.
+inline Outputs cluster_many_vjp(const Input &model, const Input &X, const Input &grad_model, const cluster_many_vjp_params &params = cluster_many_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("streaming.cluster_many_vjp"); return table.run({"model", "X", "grad_model"}, {model, X, grad_model}, detail::with(params.pack(), keywords)); }
+
 /// The parameters of hoeffding_bound (Python's names); a field left unset is not sent: the core's default applies.
 struct hoeffding_bound_params {
     std::optional<Value> range_val;  ///< float, default 1.0: The range of the numbers, their largest possible value less the least.
@@ -92160,7 +92177,7 @@ struct parafac2_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<parafac2_params>(*this, false, {{"rank", &parafac2_params::rank}, {"n_iter_max", &parafac2_params::n_iter_max}, {"init", &parafac2_params::init}, {"svd", &parafac2_params::svd}, {"normalize_factors", &parafac2_params::normalize_factors}, {"tol", &parafac2_params::tol}, {"nn_modes", &parafac2_params::nn_modes}, {"random_state", &parafac2_params::random_state}, {"verbose", &parafac2_params::verbose}, {"return_errors", &parafac2_params::return_errors}, {"n_iter_parafac", &parafac2_params::n_iter_parafac}, {"linesearch", &parafac2_params::linesearch}, {"device", &parafac2_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+/// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. In a recording mojolearn.ops Session weights, factors and projections carry gradients to the slices where the sweeps have come to rest at factors that the slices determine (one slice determines one component alone; more components want more slices), for at most 64 numbers in the three factors together. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
 /// Python: parafac2(tensor_slices, rank, n_iter_max=2000, init='random', svd='truncated_svd', normalize_factors=False, tol=1e-08, nn_modes=None, random_state=None, verbose=0, return_errors=False, n_iter_parafac=5, linesearch=False, *, init_factors=None, device=None). Returns the outputs by name: weights (data), factors (data, nested: Outputs::nested), projections (data, nested: Outputs::nested), errors (data, when given).
 /// Arrays:
 /// - tensor_slices: The slices, (J_i, K) each, J_i at least the rank.
