@@ -1,0 +1,10 @@
+--- a/autograd/network_graph.mojo
++++ b/autograd/network_graph.mojo
+@@ -190,6 +190,6 @@
+             continue
+         var derived = program.copy()
+         var feeds: List[Int] = [x]
+-        for j in range(len(plan.orders[k])):  # small-loop(the order of the derivative)
++        for j in range(1):  # small-loop(one)  SABOTAGE S7-network-first-order
+             var axis = plan.orders[k][j]
+             if units[axis] == 0:

@@ -1,0 +1,8 @@
+diff --git a/mechanics/network.mojo b/mechanics/network.mojo
+--- a/mechanics/network.mojo
++++ b/mechanics/network.mojo
+@@ -171,3 +171,3 @@
+         for k in range(len(x)):  # small-loop(as above)
+-            moved.append(x[k] + n)
++            moved.append(x[k])  # SABOTAGE (s6-one-half-for-both)
+         var other = _net(made, net, level, weights + net.one(), moved^)

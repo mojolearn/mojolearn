@@ -3322,7 +3322,7 @@ Assuming the current assignments continue, I would queue these as slots become a
 | 4 | Optimal experimental design |
 | 5 | Hybrid systems, event resets and their gradients |
 | 6 | Hamiltonian neural networks and symplectic integration |
-| 7 | PINN, FNO and DeepONet training abstractions |
+| 7 | PINN, FNO and DeepONet training abstractions (WRITTEN by lanes S7 and S7a, 2027-01-01: `nn.FNO`, `neuralops.PINN`, `neuralops.DeepONet`, `neuralops.PINO`; not compiled, not run; open: the gradient of `neuralops.network_fit` and `pino_fit` in what they are fitted from) |
 | 8 | Universal differential equation training |
 | 9 | General method-of-lines discretization |
 | 10 | Float64 scientific execution audit and implementation plan |
@@ -3655,3 +3655,4 @@ These can share fixtures and generators while retaining independent expected ans
 # State of the lanes (not Andrew's words)
 
 - S3, written on lane/S3, not compiled, not run: `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion`, `gaspari_cohn`, the two `_vjp` functions and `EnsembleKalmanFilter` (`src/assimilation/`, unit assimilation), and `transition_functions` / `observation_functions` of `ExtendedKalmanFilter` and `UnscentedKalmanFilter`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S3/needs.txt`.
+- S6, written on lane/S6, not compiled, not run: `mechanics.solve_hamiltonian`, `HamiltonianNN`, `LagrangianNN`, their functions and gradients (`src/mechanics/`, unit mechanics), and the leapfrog the samplers share with them (`src/core/split_flow.mojo`). Audited and repaired on lane/S6a (an argument that multiplies both parts of an energy had a wrong gradient; `tol` and `max_iter`, `mass`; the orbits' leapfrog on the shared leaf). Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S6a/needs.txt`; the planner's row of `~/mojolearn-evidence/S6a/tasks.txt` (a Fable lane's).

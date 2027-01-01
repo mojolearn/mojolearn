@@ -21,6 +21,7 @@ last index (the recurrent stack, the transformer encoder and decoder layers) or 
 Python-free; once per added layer or per built description (never inside a fit's loop). Serial by nature.
 """
 from autograd.model_description import SPEC2_SEG_OUTPUT, parse_model_v2, parse_model
+from autograd.fno_layers import FNO_FROM, FNO_GATE, FNO_GELU, FNO_MAP, FNO_SPECTRAL, fno_layers  # a leaf
 from autograd.nn_conv_blocks import UPSAMPLE_RANK_LATE  # lane w995: a scalar upsample whose rank is read at the build
 from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
@@ -812,6 +813,40 @@ def seq_unet(w: List[Float64]) raises -> SeqDesc:
         output = _add(d, "conv2d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
                                     _v_bool(True), _v_text("zeros")])
     d.layers[output].f = SEQ_UNET_OUTPUT_MARK
+    return d^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# FNO's layers (lane S7; the list: autograd/fno_layers.mojo): every layer by its method form's body, a pointwise map a
+# convolution of width 1, a gate one of a group a channel. Each entry of the list is one record here, so a layer's number in
+# the list is its number in the model.
+
+
+def seq_fno(w: List[Float64]) raises -> SeqDesc:
+    """The operator of THE FNO WORDS (autograd/sequential_admit.mojo). Once per construction."""
+    var d = SeqDesc()
+    var axes = Int(w[1])
+    if w[11] != 0.0:
+        d.has_shape = True
+        d.shape.append(Int(w[2]))
+        for k in range(axes):  # small-loop(the grid's axes)
+            d.shape.append(Int(w[11 + k]))
+    var layers = fno_layers(Int(w[2]), Int(w[3]), Int(w[4]), Int(w[5]), Int(w[6]), Int(w[7]), Int(w[14]), Int(w[15]), Int(w[16]))
+    for l in range(len(layers)):  # driver-loop: over the layers (model structure, no data)
+        var kind = layers[l].kind
+        if kind == FNO_MAP or kind == FNO_GATE:
+            var groups = layers[l].inputs if kind == FNO_GATE else 1
+            _ = _add(d, "conv" + String(axes) + "d", [_v_int(layers[l].outputs), _v_int(1), _v_int(1), _v_int(0), _v_int(1),
+                                                      _v_int(groups), _v_bool(kind == FNO_MAP), _v_text("zeros")])
+        elif kind == FNO_SPECTRAL:
+            var given: List[SchemaValue] = [_v_int(layers[l].outputs)]
+            for k in range(axes):  # small-loop(the grid's axes)
+                given.append(_v_int(Int(w[8 + k])))
+            _ = _add(d, "spectral_conv" + String(axes) + "d", given)
+        elif kind == FNO_GELU:
+            _ = _add(d, "gelu", [_v_text("none")])
+        else:
+            _ = _add(d, "branch" if kind == FNO_FROM else "residual", [_v_int(layers[l].source)])
     return d^
 
 

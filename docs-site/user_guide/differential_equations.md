@@ -1,6 +1,6 @@
-# Stochastic, algebraic, delay and controlled equations
+# Stochastic, algebraic, delay and controlled equations, and mechanics
 
-Four modules solve systems that [`integrate.solve_ivp`](optimize.md) does not take:
+Five modules solve systems that [`integrate.solve_ivp`](optimize.md) does not take:
 
 | Equation | Function |
 |---|---|
@@ -8,10 +8,11 @@ Four modules solve systems that [`integrate.solve_ivp`](optimize.md) does not ta
 | With algebraic equations beside the differential ones: `F(t, y, dy/dt) = 0`, or `M dy/dt = f(t, y)` with a singular `M` | `dae.solve_dae` |
 | With the state at earlier times: `dy/dt = f(t, y(t), y(t - tau))` | `dde.solve_dde` |
 | Driven by a path made from data: `dz = f(t, z) dX` | `cde.cdeint` |
+| From an energy that the motion keeps: `q' = dH/dp`, `p' = -dH/dq` | `mechanics.solve_hamiltonian` |
 
 The functions of an equation are saved programs of `mojolearn.ops`, held by a `mojolearn.optimize.UserObjective`, as for
 `solve_ivp`: they run on the device inside the solve. A program's first input is the time, its second the state, and its last
-ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All four
+ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All five
 solve in float32; `sdeint`, `solve_dde` and `cdeint` also take `dtype='float64'`, without a gradient.
 
 ## Stochastic equations
@@ -119,6 +120,45 @@ print(model.predict(path).shape)                                                
   few times. The default is the exact derivative of the steps taken.
 * In a recording session a whole fit is differentiable: `neural_cde_fit`'s last weights in its first ones, the paths and the targets.
 
+## Motion that keeps an energy
+
+`mechanics.solve_hamiltonian` takes the energy `H(t, q, p, args)` of a system and follows `q' = dH/dp`, `p' = -dH/dq`. The state is `q`, then `p`:
+
+```python
+from mojolearn import mechanics
+
+s = ops.Session(record=False)
+t, q, p = (s.full([1], 0.0) for _ in range(3))
+s.capture(inputs=[t, q, p], outputs=[s.scale(s.add(s.mul(p, p), s.mul(q, q)), 0.5)]).save("spring.prog")      # (p^2 + q^2) / 2
+
+y = mechanics.solve_hamiltonian(optimize.UserObjective("spring.prog"), [1.0, 0.0], [0.0, 0.1])
+print(y[1])          # close to [0.995 -0.09975]
+```
+
+* The methods are symplectic: the error of the energy stays bounded over long times, where an ordinary solver's grows. `'leapfrog'` (the
+  default), `'symplectic_euler'` and `'ruth3'` need an energy `T(p) + V(q)`; `'implicit_midpoint'` takes any, solves an equation a step and is symplectic to
+  that equation's tolerance, `tol`. `order=4`, `6` or `8` makes a more accurate step of
+  `'leapfrog'` or `'implicit_midpoint'`.
+* `step_size` is the longest step between two times of `t`; without it there is one step between them. Times evenly apart keep all steps equal.
+* `adjoint='reversible'` takes the gradient without keeping the steps: it undoes them. An undone state is off by rounding, which grows with time in
+  a chaotic system; more times in `t` keep it closer.
+
+`mechanics.HamiltonianNN` learns the energy itself, from states and their derivatives:
+
+```python
+rng = np.random.default_rng(0)
+state = rng.uniform(-2, 2, size=(400, 2)).astype(np.float32)                                            # q, p
+slope = np.stack([state[:, 1], -np.sin(state[:, 0])], axis=1)                                           # a pendulum: q' = p, p' = -sin(q)
+
+model = mechanics.HamiltonianNN(1, 32, separable=True, epochs=500, learning_rate=0.01, random_state=0).fit(state, slope)
+path = model.solve([1.0, 0.0], np.linspace(0, 10, 101), method="leapfrog")
+print(path.shape)                                                                                      # (101, 2)
+```
+
+`mechanics.LagrangianNN` learns from coordinates, velocities and accelerations, where the momenta are not known. Its Lagrangian is `mass * |v|^2 / 2`
+plus the network (`mass=1` keeps the first accelerations finite, `mass=0` is the network alone). Its `predict` answers
+accelerations; a program that calls `lagrangian_nn_predict` is the right-hand side with which `integrate.solve_ivp` follows the learned motion.
+
 ## Gradients
 
 In a recording session each solution carries gradients with respect to the initial state and `args`, for a controlled equation the
@@ -133,5 +173,5 @@ s.backward(s.mean(ys))
 print(s.grad(theta))
 ```
 
-`sde.sdeint_vjp`, `dae.solve_dae_vjp`, `dae.consistent_initial_conditions_vjp`, `dde.solve_dde_vjp` and `cde.cdeint_vjp` answer the same gradients
+`sde.sdeint_vjp`, `dae.solve_dae_vjp`, `dae.consistent_initial_conditions_vjp`, `dde.solve_dde_vjp`, `cde.cdeint_vjp` and `mechanics.solve_hamiltonian_vjp` answer the same gradients
 without a session, given the gradient in the solution.

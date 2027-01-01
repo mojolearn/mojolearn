@@ -294,6 +294,41 @@ afno = nn.Sequential(nn.AFNO2D(16, num_blocks=4), nn.Flatten(), nn.LazyLinear(1)
 (`configure(nn.DiceLoss(), ...)` or `nn.DiceCELoss()`); see [Medical images](medical_images.md). `SCVI` is the
 scVI model of single-cell counts; see [Single-cell analysis](single_cell.md).
 
+## Neural operators and physics-informed networks
+
+`nn.FNO(n_modes, in_channels, out_channels, hidden_channels)` builds a Fourier neural operator as a `Sequential`, in one,
+two or three dimensions by the number of `n_modes`. Its input is `(batch, channels, *grid)`, and it trains as any
+`Sequential` does. The names and defaults are neuraloperator's, with a channel MLP in every block; the model of the paper
+is `use_channel_mlp=False`. Give the coordinates of the grid as channels of the input where the answer depends on the place.
+
+`neuralops.PINN` fits a network `u(x)` to a differential equation and to values at given points. The equation is a saved
+program of the points, the values and the derivatives you name, and answers what is zero where the equation holds:
+
+```python
+with mojolearn.ops.Session(record=False) as s:                 # u'' + u = 0, of x, u and u''
+    x, u, uxx = (s.full([2, 1], 0.0) for _ in range(3))
+    s.capture(inputs=[x, u, uxx], outputs=[s.add(uxx, u)]).save("equation.program")
+
+model = mojolearn.neuralops.PINN([1, 32, 32, 1], mojolearn.optimize.UserObjective("equation.program"),
+                                 lower=[0.0], upper=[3.0], derivatives=[[0, 0]], epochs=3000, refine_every=1000)
+model.fit([[0.0], [1.5]], [0.0, 1.0])                          # u(0) = 0 and u(1.5) = 1
+```
+
+Each row of `x` and `y` is a condition: a value, or with `y_derivative` the derivative whose row it names, with its own
+`sample_weight`. Collocation points are drawn between `lower` and `upper` (`sampler='uniform'`, `'latin_hypercube'` or
+`'sobol'`), and `refine_every` adds points where the equation holds worst. `coefficients` is a first guess of unknown numbers of
+the equation, which are fitted with the network; `coefficients_` holds them. `pde_residual(x)` shows how well the equation
+holds.
+
+`neuralops.DeepONet(layer_sizes_branch, layer_sizes_trunk)` learns an operator from functions given at sensors:
+`fit(functions, x, y)`, with `y` of shape `(functions, points)`. With an equation it is physics-informed, and needs no
+solutions to learn from.
+
+`neuralops.PINO` is the same for a Fourier neural operator: `nn.FNO`'s model on a grid, fitted so that an equation holds of
+its answers. The equation is a saved program of the functions and the answers, both `(functions, channels, *grid)`, and
+writes its derivatives itself, by differences of neighbours or by the Fourier transform. `fit(x)` needs no solutions,
+`fit(x, y)` uses those there are.
+
 ## Sequence estimators
 
 These follow the scikit-learn interface:
