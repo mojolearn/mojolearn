@@ -33,7 +33,7 @@ from randstreams.qmc import QmcWP, sobol_word_at
 from usermodel.asked import ASK_PENDING, ask_pending, ask_pending_row, ask_row_at
 from bayesopt.fit_cells import bo_on, bw
 from bayesopt.kernel import BW, bo_distance2, bo_kernel, bo_log_h
-from bayesopt.volume_cells import bo_scalar, bo_scalar_pull, bo_volume, bo_volume_expected
+from bayesopt.volume_cells import bo_scalar, bo_scalar_pull, bo_volume, bo_volume_expected, bo_waiting_drawn
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_ETA, AH_FAT, AH_FB, AH_LIMITED, AH_OBJECTIVE, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU, AH_TOP, AK_CEI, AK_EHVI, AK_EI, AK_KG,
     AK_LOG_CEI, AK_LOG_EI, AK_MEAN, AK_PI, AK_Q_EHVI, AK_Q_EI, AK_Q_LOG_EI, AK_Q_NEHVI, AK_Q_NEI, AK_Q_NPAREGO, AK_Q_UCB, AK_UCB, MODEL_MAGIC, MR_KERNEL, MR_MAGIC, MR_MEAN,
@@ -486,10 +486,10 @@ def _item[KIND: Int](w: BW, h: _Counted, f: BW, step: Int, mean: D64, ref_: D64,
 
 
 @always_inline
-def bo_front_drawn(s: Int, w: BW, m: Int, f: Int, to: BW):
-    """Sample s of the outcomes of the front's points, F numbers an output."""
+def bo_front_drawn(s: Int, w: BW, m: Int, outputs: Int, f: Int, to: BW):
+    """Sample s of the outcomes of the front's points, F numbers for each of the first `outputs` of the m outputs."""
     var means = w.unsafe_offset(bw(w, W_MF))
-    for o in range(m):  # the outputs
+    for o in range(outputs):  # the outputs
         var l = w.unsafe_offset(bw(w, W_LF) + o * f * f)
         var z = w.unsafe_offset(bw(w, W_ZF) + (s * m + o) * f)
         for i in range(f):  # the front's points
@@ -508,7 +508,7 @@ def _referred[KIND: Int](s: Int, w: BW, h: _Counted, scr: BW, mut from_: Int, mu
     var objective = h.objective
     var means = w.unsafe_offset(bw(w, W_MF))
     var limits = w.unsafe_offset(h.limits)
-    bo_front_drawn(s, w, m, f, scr)
+    bo_front_drawn(s, w, m, m, f, scr)
     var ref_ = head[unsafe_offset=AH_BEST]
     from_ = -1
     if base > 0:
@@ -821,6 +821,7 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
     var own_normals = w.unsafe_offset(bw(w, W_ZQ))
     var refs = w.unsafe_offset(bw(w, W_REF))
     var tops = w.unsafe_offset(bw(w, W_TOP))
+    var waiting_drawn = bo_waiting_drawn(w)  # (of AK_Q_EHVI alone)
     comptime LOGS = KIND == AK_Q_LOG_EI
     var each = 2 * q * wide + 2 * q      # an output's: the rows, their derivatives, the samples of the points, the means' derivatives
     var slopes = scr.unsafe_offset(m * each)            # q m
@@ -857,9 +858,15 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
                     var y = dadd(means[unsafe_offset=o * batches * q + i], _dot(own.unsafe_offset(i * wide), zf, f))
                     own[unsafe_offset=2 * q * wide + i] = dadd(y, _dot(own.unsafe_offset(i * wide + f), zq, i + 1))
             comptime if KIND == AK_Q_EHVI or KIND == AK_Q_NEHVI:
-                # the volume the points add together, whose slopes are in every sample of them
-                total = dadd(total, bo_volume(w, m, h.goals, q, s if KIND == AK_Q_NEHVI else 0, scr.unsafe_offset(2 * q * wide), each,
-                                              square.unsafe_offset(3 * q * q), slopes))
+                # the volume the points add together, whose slopes are in every sample of them; of the front that is given the pending points
+                # are members of the batch, and what they have by themselves was made once
+                comptime if KIND == AK_Q_NEHVI:
+                    total = dadd(total, bo_volume(w, m, h.goals, q, s, scr.unsafe_offset(2 * q * wide), each, 0, scr, square.unsafe_offset(3 * q * q),
+                                                  slopes))
+                else:
+                    total = dadd(dadd(total, tops[unsafe_offset=s]),
+                                 bo_volume(w, m, h.goals, q, 0, scr.unsafe_offset(2 * q * wide), each, f, waiting_drawn.unsafe_offset(s * h.goals * f),
+                                           square.unsafe_offset(3 * q * q), slopes))
                 for k in range(q):  # the points
                     _accumulated(w, scr, slopes, front_normals, own_normals, over, k, s, m, q, f, each)
                 continue

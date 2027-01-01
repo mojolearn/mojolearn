@@ -254,12 +254,11 @@
     },
     {
       "name": "q_expected_hypervolume_improvement",
-      "doc": "How much q points evaluated together are expected to add to the hypervolume of a front, what qExpectedHypervolumeImprovement(model, ref_point, partitioning) holds: the mean over normal samples of the volume the q outcomes add in the boxes of partitioning, overlaps counted once. The cost doubles with each point, so q is at most 10; for points found one after another, and for noisy outcomes, take q_noisy_expected_hypervolume_improvement. The samples are fixed, so the value is the same on every device.",
+      "doc": "How much q points evaluated together are expected to add to the hypervolume of a front, what qExpectedHypervolumeImprovement(model, ref_point, partitioning) holds: the mean over normal samples of the volume the q outcomes add in the boxes of partitioning, overlaps counted once. Points of X_pending are members of every batch, so the value is what they and the q points add together, and optimize_acqf(sequential=True) finds points one after another with the ones before pending. The cost doubles with each point, so q and the pending points are at most 10 together; for more, and for noisy outcomes, take q_noisy_expected_hypervolume_improvement. The samples are fixed, so the value is the same on every device.",
       "signature": ["model", "ref_point", "partitioning", "sampler", "objective", "constraints", "X_pending", "*", "num_samples", "seed", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 14}],
-      "arrays": ["model", "ref_point", "partitioning"],
+      "arrays": ["model", "ref_point", "partitioning", "X_pending"],
       "params": ["sampler", {"like": "volume_objective", "name": "objective"}, {"like": "no_constraints", "name": "constraints"},
-        {"name": "X_pending", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.qExpectedHypervolumeImprovement: X_pending must be None: the front is given; qNoisyExpectedHypervolumeImprovement counts the points that are being evaluated", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Points that are being evaluated: None only."},
         {"like": "num_samples", "default": 128}, "seed", "device"],
       "outputs": {"like": "posterior_mean"},
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/moo_w1360_bayesopt.json, where a model is made first."}

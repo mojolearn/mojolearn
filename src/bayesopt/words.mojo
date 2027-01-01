@@ -17,7 +17,7 @@ points that do not move (a baseline, pending points, a grid), last of it which o
 survives float32. The places of the parts: `front_places`."""
 
 comptime MODEL_MAGIC = 7717
-comptime ACQ_MAGIC = 7723
+comptime ACQ_MAGIC = 7741  # (moves with the kinds' numbers and the parts below: an array laid out otherwise is refused, never read)
 comptime STATE_MAGIC = 7727
 
 # ---- a model's three rows of numbers, places after the d first
@@ -55,7 +55,7 @@ comptime AK_Q_NPAREGO = 13  # from here on those of several objectives
 comptime AK_Q_EHVI = 14
 comptime AK_Q_NEHVI = 15
 comptime AK_COUNT = 16
-#: the most points whose volume is asked together: a term for each set of them
+#: the most points whose volume is asked together, the pending ones of AK_Q_EHVI among them: a term for each set of them
 comptime VOLUME_MOST_Q = 10
 #: the most boxes of one front
 comptime VOLUME_MOST_BOXES = 1 << 20
@@ -169,7 +169,8 @@ comptime W_YS = 76     # an output: the gradients in the outcomes' mean and devi
 # of several objectives (bayesopt/volume_cells.mojo)
 comptime W_GOALS = 77
 comptime W_CELLS = 78
-comptime W_BOXES = 79  # the reference point, then the boxes: of each set the lower corners, then the upper ones; of AK_Q_NPAREGO the scalarization
+comptime W_BOXES = 79  # the reference point, then the boxes: of each set the lower corners, then the upper ones; of AK_Q_EHVI then the pending
+                       # points' drawn objectives; of AK_Q_NPAREGO the scalarization (`volume_words`)
 comptime W_LEN = 96
 
 comptime FE_MEAN = 0
@@ -253,10 +254,11 @@ comptime BC_TALLY = 99     # the sum of a run of whole numbers
 comptime BC_BEST = 100     # the place of the best value of a run that may be taken; kind 1: the best of the runs' best
 # of several objectives (bayesopt/volume_cells.mojo)
 comptime BC_CUT = 101      # a lower corner no lower than the reference point
-comptime BC_DRAWN = 102    # one sample of the front's outcomes, to i0
+comptime BC_DRAWN = 102    # one sample of the front's objectives, to i0
 comptime BC_ASCEND = 103   # one of them into the ascending order of its objective: i0 the samples, i1 to
 comptime BC_BOXES = 104    # one box of one sample: i0 and i1 as above
 comptime BC_SCALED = 105   # one objective's two numbers of the scalarization: i0 its weight
+comptime BC_WAITING = 106  # one sample's volume of the pending points of AK_Q_EHVI, to W_TOP
 #: the numbers one unit of BC_TALLY and BC_BEST reads; a second launch of one unit reads what the runs found
 comptime BO_RUN = 256
 
@@ -284,14 +286,17 @@ def model_words(m: Int, n: Int, d: Int) -> Int:
 
 
 @always_inline
-def volume_words(kind: Int, goals: Int, cells: Int, s: Int) -> Int:
-    """What a function of several objectives keeps of its front: the reference point and the boxes, a set a sample where the front is drawn; of the
-    random scalarization a factor and a shift an objective and the weight of their sum."""
+def volume_words(kind: Int, goals: Int, cells: Int, s: Int, f: Int) -> Int:
+    """What a function of several objectives keeps of its front: the reference point and the boxes, a set a sample where the front is drawn; where
+    the boxes are given, behind them every sample of the objectives of the f pending points (a sample, an objective, a point); of the random
+    scalarization a factor and a shift an objective and the weight of their sum."""
     if goals == 0:
         return 0
     if kind == AK_Q_NPAREGO:
         return 2 * goals + 1
-    return goals + (s if kind == AK_Q_NEHVI else 1) * 2 * cells * goals
+    if kind == AK_Q_NEHVI:
+        return goals + s * 2 * cells * goals
+    return goals + 2 * cells * goals + s * goals * f
 
 
 def front_places(m: Int, n: Int, d: Int, f: Int, s: Int, volume: Int) -> List[Int]:

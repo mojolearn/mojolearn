@@ -11,7 +11,8 @@ infinite bound. Its slopes are Phi(z_l) - Phi(z_u) in mu and phi(z_l) - phi(z_u)
 
 OF q POINTS TOGETHER, a sample at a time (S. Daulton, M. Balandat and E. Bakshy, 2020): in a box the union of the points' parts is, by inclusion and
 exclusion over the sets of points, plus or minus prod_k (min(u_k, the least f_k of the set) - l_k)+. With a front that is drawn too (the same
-authors, 2021) every sample has boxes of its own.
+authors, 2021) every sample has boxes of its own. With a front that is given, pending points are members of every batch: their sets among themselves are
+summed once a sample (`bo_waiting`), and a batch sums the sets with one of its own points.
 
 A RANDOM SCALARIZATION (ParEGO: J. Knowles, 2006): with the objectives scaled to [0, 1] over the baseline's means, the least of w_k y_k plus alpha
 times their sum. No allocation, no state. `scr`: the unit's own words."""
@@ -24,7 +25,7 @@ from moo.box_body import moo_ascend_one, moo_box
 from optimize.quad_words import QuadArgs
 from bayesopt.fit_cells import bw
 from bayesopt.kernel import BW
-from bayesopt.words import AH_FB, W_B, W_BOXES, W_CELLS, W_COV, W_F, W_GB, W_GC, W_GM, W_GOALS, W_HEAD, W_M, W_MEAN, W_MF, W_VAL
+from bayesopt.words import AH_FB, W_B, W_BOXES, W_CELLS, W_COV, W_F, W_GB, W_GC, W_GM, W_GOALS, W_HEAD, W_M, W_MEAN, W_MF, W_TOP, W_VAL
 
 comptime _VARIANCE_LEAST = UInt64(0x3D719799812DEA11)  # 1e-12, as bayesopt/acq_cells.mojo
 
@@ -46,7 +47,7 @@ def bo_ascend(u: Int, a: QuadArgs, w: BW):
     var goals = bw(w, W_GOALS)
     var line = u // f
     var s = line // (goals - 1)
-    moo_ascend_one(w.unsafe_offset(a.i0 + s * bw(w, W_M) * f), 1, f, f, line - s * (goals - 1), u - line * f, w.unsafe_offset(bw(w, W_BOXES)),
+    moo_ascend_one(w.unsafe_offset(a.i0 + s * goals * f), 1, f, f, line - s * (goals - 1), u - line * f, w.unsafe_offset(bw(w, W_BOXES)),
                    w.unsafe_offset(a.i1 + s * (goals - 1) * f))
 
 
@@ -60,7 +61,7 @@ def bo_boxes(u: Int, a: QuadArgs, w: BW):
     var k = u - s * cells
     var ref_ = w.unsafe_offset(bw(w, W_BOXES))
     var boxes = ref_.unsafe_offset(goals + s * 2 * cells * goals)
-    moo_box(k, w.unsafe_offset(a.i0 + s * bw(w, W_M) * f), 1, f, f, goals, ref_, w.unsafe_offset(a.i1 + s * (goals - 1) * f),
+    moo_box(k, w.unsafe_offset(a.i0 + s * goals * f), 1, f, f, goals, ref_, w.unsafe_offset(a.i1 + s * (goals - 1) * f),
             boxes.unsafe_offset(k * goals), boxes.unsafe_offset((cells + k) * goals))
 
 
@@ -177,9 +178,27 @@ def bo_volume_expected[WHOLE: Bool](b: Int, w: BW, scr: BW):
 
 
 @always_inline
-def bo_volume(w: BW, m: Int, goals: Int, q: Int, which: Int, f: BW, each: Int, scr: BW, slopes: BW) -> D64:
+def bo_waiting_drawn(w: BW) -> BW:
+    """The drawn objectives of the pending points of AK_Q_EHVI: a sample, an objective, a point (`volume_words`)."""
+    var goals = bw(w, W_GOALS)
+    return w.unsafe_offset(bw(w, W_BOXES) + goals + 2 * bw(w, W_CELLS) * goals)
+
+
+@always_inline
+def bo_waiting(s: Int, w: BW, scr: BW):
+    """BC_WAITING. The volume the pending points add by themselves in sample s, 0 where there is none. scr: 2 M words, then m a point."""
+    var f = bw(w, W_F)
+    var goals = bw(w, W_GOALS)
+    w[unsafe_offset=bw(w, W_TOP) + s] = bo_volume(w, bw(w, W_M), goals, f, 0, bo_waiting_drawn(w).unsafe_offset(s * goals * f), f, 0, scr, scr,
+                                                  scr.unsafe_offset(2 * goals))
+
+
+@always_inline
+def bo_volume(w: BW, m: Int, goals: Int, q: Int, which: Int, f: BW, each: Int, held: Int, waiting: BW, scr: BW, slopes: BW) -> D64:
     """What the outcomes of q points, output o of point i at f[o each + i], add together to the volume of front `which`, and their derivatives, m a
-    point, at `slopes`. scr: 2 M words."""
+    point, at `slopes`. With `held` pending points, whose objective e of point i stands at waiting[e held + i]: what the q points add beyond those,
+    the sets that hold one of the q at least. scr: 2 M words."""
+    var mine = (1 << q) - 1
     var cells = bw(w, W_CELLS)
     var lower = w.unsafe_offset(bw(w, W_BOXES) + goals + which * 2 * cells * goals)
     var upper = lower.unsafe_offset(cells * goals)
@@ -187,18 +206,24 @@ def bo_volume(w: BW, m: Int, goals: Int, q: Int, which: Int, f: BW, each: Int, s
         slopes[unsafe_offset=e] = D64_ZERO
     var total = D64_ZERO
     for k in range(cells):  # the boxes
-        for chosen in range(1, 1 << q):  # the sets of points
+        for chosen in range(1, 1 << (q + held)):  # the sets of points, the pending ones behind the q
+            if chosen & mine == 0:
+                continue
             var odd = False
-            for i in range(q):  # the points
+            for i in range(q + held):  # the points
                 odd = odd != ((chosen >> i) & 1 == 1)
             var volume = D64_ONE
             for e in range(goals):  # the objectives
                 var least = upper[unsafe_offset=k * goals + e]
-                var place = -1  # (the box' own end)
+                var place = -1  # (the box' own end, or a pending point)
                 for i in range(q):  # the points of the set
                     if (chosen >> i) & 1 == 1 and dlt(f[unsafe_offset=e * each + i], least):
                         least = f[unsafe_offset=e * each + i]
                         place = i
+                for i in range(held):  # the pending points of the set, which no derivative is asked of
+                    if (chosen >> (q + i)) & 1 == 1 and dlt(waiting[unsafe_offset=e * held + i], least):
+                        least = waiting[unsafe_offset=e * held + i]
+                        place = -1
                 var part = dsub(least, lower[unsafe_offset=k * goals + e])
                 if not dgt(part, D64_ZERO):
                     volume = D64_ZERO

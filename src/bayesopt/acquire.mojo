@@ -24,7 +24,7 @@ from bayesopt.search import BoAnswers, BoSearch, bo_best, bo_came_home
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_CELLS, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_GIVEN, AH_GOALS, AH_KIND, AH_LEN, AH_LIMITED, BC_GATHER, AH_M, AH_MAGIC, AH_N, AH_OBJECTIVE, AH_S, AH_SEED_HIGH,
     AH_SEED_LOW, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU, AH_TOP, AK_CEI, AK_EHVI, AK_EI, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_MEAN, AK_PI, AK_Q_EHVI, AK_Q_EI, AK_Q_LOG_EI,
-    AK_Q_NEHVI, AK_Q_NEI, AK_Q_NPAREGO, AK_Q_UCB, AK_UCB, BC_ASCEND, BC_ASKED, BC_BLOCKS, BC_BOXES, BC_CHOSEN, BC_CROSS, BC_CUT, BC_DRAWN, BC_FACTOR, BC_JITTER, BC_KBAR, BC_MOMENTS, BC_NORMAL, BC_PULL, BC_RAW,
+    AK_Q_NEHVI, AK_Q_NEI, AK_Q_NPAREGO, AK_Q_UCB, AK_UCB, BC_ASCEND, BC_ASKED, BC_BLOCKS, BC_BOXES, BC_CHOSEN, BC_CLEAR, BC_WAITING, BC_CROSS, BC_CUT, BC_DRAWN, BC_FACTOR, BC_JITTER, BC_KBAR, BC_MOMENTS, BC_NORMAL, BC_PULL, BC_RAW,
     BC_REFERENCE, BC_SCALED, BC_SEEDED, BC_SOLVE, BC_SPREAD, BC_TAKEN, BC_TOLD, BC_TURN, BC_UNIT, BC_VALUE, BC_VBAR, BC_WEIGHED, VOLUME_MOST_BOXES, W_ACT, W_B, W_BOXES, W_CELLS, W_COV, W_D, W_F,
     W_GC, W_GM, W_GOALS, W_GX, W_HEAD, W_KB, W_KS, W_LF, W_LIMITS, W_M, W_MEAN, W_MF, W_MODEL, W_N, W_Q, W_REF, W_S, W_TOP, W_V, W_VAL, W_VB, W_VF, W_X,
     W_XF, W_XU, W_ZF, W_ZQ,
@@ -77,7 +77,7 @@ struct BoHead(Copyable, Movable):
 
     def volume(self) -> Int:
         """The words of its boxes, or of its scalarization."""
-        return volume_words(self.whole(AH_KIND), self.whole(AH_GOALS), self.whole(AH_CELLS), self.whole(AH_S))
+        return volume_words(self.whole(AH_KIND), self.whole(AH_GOALS), self.whole(AH_CELLS), self.whole(AH_S), self.whole(AH_F))
 
     def places(self) -> List[Int]:
         return front_places(self.whole(AH_M), self.whole(AH_N), self.whole(AH_D), self.whole(AH_F), self.whole(AH_S), self.volume())
@@ -169,7 +169,7 @@ struct BoPoints(BoAnswers, Movable):
                 if k == AK_Q_NPAREGO:
                     c.run[BC_VALUE + AK_Q_NPAREGO](self.b, own, 0, work, none)
                     return
-                work += 8 * self.s * self.boxes * self.m * (1 << self.q)
+                work += 8 * self.s * self.boxes * self.m * (1 << (self.q + (self.f if k == AK_Q_EHVI else 0)))
                 if k == AK_Q_EHVI:
                     c.run[BC_VALUE + AK_Q_EHVI](self.b, own, 0, work, none)
                 else:
@@ -350,7 +350,12 @@ def _goals_loaded[C: WordColumn](mut c: C, head: BoHead, at: Int, weights: Int, 
     var kind = head.whole(AH_KIND)
     var goals = head.whole(AH_GOALS)
     if wider:
-        c.load(at, volume.address, 2 * goals + 1 if kind == AK_Q_NPAREGO else goals, volume.wide, volume.there)
+        var count = goals  # (of a front that is drawn: its boxes are made anew)
+        if kind == AK_Q_NPAREGO:
+            count = 2 * goals + 1
+        elif kind == AK_Q_EHVI:
+            count = goals + 2 * head.whole(AH_CELLS) * goals
+        c.load(at, volume.address, count, volume.wide, volume.there)
         return
     var words = List[UInt64](capacity=goals)
     for e in range(goals):  # small-loop(the objectives)
@@ -409,7 +414,7 @@ def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held
     var goals = head.whole(AH_GOALS)
     var boxes = head.whole(AH_CELLS)
     var drawn = frame.total       # of AK_Q_NEHVI: every sample of the front's outcomes, and the objectives of each in ascending order
-    var ascending = drawn + s * m * f
+    var ascending = drawn + s * goals * f
     var weights = frame.total     # of AK_Q_NPAREGO: the weights as given
     if kind == AK_Q_NEHVI:
         frame.total = ascending + s * (goals - 1) * f
@@ -422,6 +427,10 @@ def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held
     for k in range(2 * m):  # small-loop(two bounds an output)
         numbers.append(dw(head.limits[k]))
     c.put(image, numbers^)
+    if kind == AK_KG or kind == AK_Q_EHVI or kind == AK_Q_NEHVI:
+        # (these write no factor, no two numbers a sample or no normal numbers: a part that nothing reads holds 0, so the array is the same words
+        # on every column)
+        c.run[BC_CLEAR](frame.at(W_BOXES) - frame.at(W_LF), 0, 0, 1, QuadArgs(frame.at(W_LF)))
     c.load(frame.at(W_MODEL), model.address, model_words(m, n, d), model.wide, model.there)
     if goals > 0:
         _goals_loaded(c, head, frame.at(W_BOXES), weights, volume, held > 0)
@@ -469,7 +478,10 @@ def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held
             c.run[BC_ASCEND](s * (goals - 1) * f, 0, 0, 2 * f, QuadArgs(drawn, ascending))
             c.run[BC_BOXES](s * boxes, 0, 0, 2 * f * goals, QuadArgs(drawn, ascending))
         elif kind == AK_Q_EHVI:
-            pass  # (its boxes are given, and it has no front of its own)
+            # (its boxes are given; of the pending points every sample is drawn here once, and the volume they have by themselves summed)
+            if f > 0:
+                c.run[BC_DRAWN](s, 0, 0, work, QuadArgs(frame.at(W_BOXES) + goals + 2 * boxes * goals))
+            c.run[BC_WAITING](s, 2 * goals + m * f, 0, 8 * boxes * goals * (f + 1) * (1 << f), QuadArgs())
         elif kind == AK_Q_NPAREGO:
             if held == 0:
                 c.run[BC_SCALED](goals, 0, 0, 2 * f, QuadArgs(weights))

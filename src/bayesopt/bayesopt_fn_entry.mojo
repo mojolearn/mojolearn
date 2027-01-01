@@ -367,12 +367,16 @@ def _together(head: BoHead, q: Int, sequential: Bool, where: String) raises:
     var kind = head.whole(AH_KIND)
     if kind != AK_Q_EHVI and kind != AK_Q_NEHVI:
         return
-    if sequential and kind == AK_Q_EHVI:
-        raise Error("NotImplementedError: " + where + ": qExpectedHypervolumeImprovement has a front that is given and takes no pending points, so its "
-                    + "points are found together (sequential=False); qNoisyExpectedHypervolumeImprovement finds them one after another")
-    if not sequential and q > VOLUME_MOST_Q:
+    if kind == AK_Q_EHVI:
+        # (its pending points, the ones a sequential search has found among them, are members of every batch)
+        var waiting = head.whole(AH_F)
+        if q + waiting > VOLUME_MOST_Q:
+            raise Error("ValueError: " + where + ": " + _acqf_name(kind) + " values at most " + String(VOLUME_MOST_Q) + " points together, the pending "
+                        + "ones among them, for its cost doubles with each, got q = " + String(q) + " and " + String(waiting)
+                        + " pending; qNoisyExpectedHypervolumeImprovement finds more with sequential=True")
+    elif not sequential and q > VOLUME_MOST_Q:
         raise Error("ValueError: " + where + ": " + _acqf_name(kind) + " values at most " + String(VOLUME_MOST_Q) + " points together, for its cost "
-                    + "doubles with each, got q = " + String(q) + ("" if kind == AK_Q_EHVI else "; take sequential=True for more"))
+                    + "doubles with each, got q = " + String(q) + "; take sequential=True for more")
 
 
 def _make[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -418,6 +422,9 @@ def _make[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var volume = BoGiven()
     if kind == AK_EHVI or kind >= AK_Q_NPAREGO:
         volume = _goals(a, q, head, where)
+        _together(head, 1, False, where)  # (the pending points leave room for one more)
+        if kind == AK_Q_EHVI and head.whole(AH_F) > 0 and head.whole(AH_GOALS) * head.whole(AH_F) > (1 << 26) // head.whole(AH_S):
+            raise Error("ValueError: " + where + ": the samples of the pending points pass what one call keeps: take fewer num_samples")
         if kind == AK_Q_NPAREGO:
             head.goals.append(f[unsafe_offset=F_ALPHA])
             if not (head.goals[len(head.goals) - 1] >= 0.0) or f[unsafe_offset=F_ALPHA] - f[unsafe_offset=F_ALPHA] != 0.0:
@@ -482,6 +489,9 @@ def _value[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) ra
 def _make_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "acqf_model_vjp"
     var head = bo_head_of(a, q, where)
+    if head.whole(AH_KIND) >= AK_Q_NPAREGO:
+        raise Error("NotImplementedError: " + where + ": " + _acqf_name(head.whole(AH_KIND)) + " has no gradient in its array, so none in the model "
+                    + "and the points it was made of; its gradient in X is served")
     var acqf = bo_doubles_of(a, q, A_ACQF)
     bo_required(a, A_GRAD, "grad_acq_function", where)
     var bar = _shaped(a, q, A_GRAD, "grad_acq_function", bo_shape(q, A_ACQF), where)
