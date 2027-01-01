@@ -1,0 +1,349 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/front_names.py (lane w1435): the function directory keyed, for a verify group, by the names its tests can ask
+for. The failure that matters is a key that stays still when what a group reads moved, so each thing the reading rests
+on has the case in which it gives the WHOLE modules back: a form this reader does not know, a reader of the table the
+proof does not list, a call of a finder with no fact. And the checkout itself is held to the proof: its two modules
+read, every path is stated by a schema file, no module reads the table beside the route, and every call of a finder
+whose argument is no literal has its row in tools/ops/front_names_facts.tsv (a call added without one fails here: read
+where its name comes from, then write the row). No build, no library: the orchestrator runs it with the tool tests."""
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(REPO / "tools"), str(REPO / "tools" / "ops"), str(Path(__file__).resolve().parent)]
+import capi_split as cs  # noqa: E402
+import front_names as FN  # noqa: E402
+import verify_data as VD  # noqa: E402
+from test_release_changed import tree  # noqa: E402,F401  (a fixture)
+from test_verify_parts import data  # noqa: E402,F401  (a fixture: the synthetic index)
+
+HEAD = ["# SPDX-License-Identifier: Apache-2.0", FN.GENERATED + " from core/schema/functions/*.json; do not edit."]
+
+
+def table_text(paths, find="-1"):
+    """core/function_schema_table.mojo as tools/ops/gen_function_schema.py `mojo_text` writes its statements."""
+    places, at = [], 0
+    for p in paths:
+        places.append("%06d%03d" % (at, len(p)))
+        at += len(p) + 1
+    return "\n".join(HEAD + ['"""The index."""', "from core.function_schema_rows import function_schema_row", "",
+                             "comptime FUNCTION_SCHEMA_COUNT = %d" % len(paths)]
+                     + ["comptime FUNCTION_INDEX_%s = %d" % (re.sub(r"[^A-Z0-9]", "_", p.upper()), i)
+                        for i, p in enumerate(paths)]
+                     + ["#: the public paths", 'comptime _PATHS: StaticString = "%s"' % "\\n".join(paths),
+                        'comptime _PATH_PLACES: StaticString = "%s"' % "".join(places), "", "",
+                        "def function_schema_find(name: String) -> Int:", "    return %s" % find, ""])
+
+
+def rows_text(rows, count=None):
+    """The rows' index (`rows_split_text`) for ROWS [(owner, number)] a function."""
+    return "\n".join(HEAD + ['"""The rows index."""', "from core.packed_rows import PackedText", "",
+                             'comptime _OWNERS: StaticString = "%s"' % "".join("%03d" % o for o, _n in rows),
+                             'comptime _ROWS_AT: StaticString = "%s"' % "".join("%04d" % n for _o, n in rows), "", "",
+                             "def function_schema_row(index: Int, params: Bool) raises -> PackedText:",
+                             "    if index < 0 or index >= %d:" % (len(rows) if count is None else count),
+                             '        raise Error("no function")',
+                             "    return function_schema_rows_front(index, params)", ""])
+
+
+THREE = ["a.one", "b.two", "c.three"]
+ROWS3 = [(0, 0), (1, 0), (1, 1)]
+
+
+# ---------------------------------------------------------------------------------------- the two modules, read
+def test_an_entry_is_a_functions_own_words_and_the_rest_is_the_modules_code():
+    d = FN.read_directory(table_text(THREE), rows_text(ROWS3))
+    assert d["paths"] == THREE and d["entries"]["b.two"] == b"1\tB_TWO\tb.two\t001\t0000"
+    # a function appended: no entry that was there moves, and neither module's code does
+    more = FN.read_directory(table_text(THREE + ["z.last"]), rows_text(ROWS3 + [(2, 0)]))
+    assert {p: more["entries"][p] for p in THREE} == d["entries"] and more["skeletons"] == d["skeletons"]
+    # one put in before others: the index of each later one moves with it (the index is in the entry)
+    mid = FN.read_directory(table_text(["a.one", "aa.new", "b.two", "c.three"]), rows_text([(0, 0), (0, 1), (1, 0), (1, 1)]))
+    assert mid["entries"]["a.one"] == d["entries"]["a.one"] and mid["entries"]["b.two"] != d["entries"]["b.two"]
+    # its owner or its number among the owner's rows: that entry alone
+    owned = FN.read_directory(table_text(THREE), rows_text([(0, 0), (2, 0), (1, 1)]))
+    assert [p for p in THREE if owned["entries"][p] != d["entries"][p]] == ["b.two"] and owned["skeletons"] == d["skeletons"]
+    # the code of either module is in every group's key
+    coded = FN.read_directory(table_text(THREE, find="-2"), rows_text(ROWS3))
+    assert coded["entries"] == d["entries"] and coded["skeletons"][FN.DIRECTORY] != d["skeletons"][FN.DIRECTORY]
+    assert coded["skeletons"][FN.ROWS] == d["skeletons"][FN.ROWS]
+    asked = rows_text(ROWS3).replace("function_schema_rows_front(index", "function_schema_rows_front(index + 0")
+    assert FN.read_directory(table_text(THREE), asked)["skeletons"][FN.ROWS] != d["skeletons"][FN.ROWS]
+
+
+@pytest.mark.parametrize("table, rows, why", [
+    (table_text(THREE), rows_text(ROWS3[:2]), "is not of the table's"),
+    (table_text(THREE), rows_text(ROWS3, count=4), "is not of the table's"),
+    (table_text(["a.one", "b two", "c.three"]), rows_text(ROWS3), "a character"),
+    (table_text(["a.one", "a.one", "c.three"]), rows_text(ROWS3), "distinct"),
+    (table_text(THREE).replace(FN.GENERATED, "# written by hand"), rows_text(ROWS3), "not the generator's"),
+    (table_text(THREE), rows_text(ROWS3).replace(FN.GENERATED, "# written by hand"), "not the generator's"),
+    (table_text(THREE).replace("000000005", "000000006"), rows_text(ROWS3), "places"),
+    (table_text(THREE).replace("FUNCTION_INDEX_B_TWO = 1", "FUNCTION_INDEX_B_TWO = 2"), rows_text(ROWS3), "in order"),
+    (table_text(THREE) + "comptime FUNCTION_SCHEMA_COUNT = 3\n", rows_text(ROWS3), "not one"),
+    (table_text(THREE).replace('comptime _PATHS: StaticString = "', 'comptime _PATHS: StaticString = "a" + "'),
+     rows_text(ROWS3), "not one"),
+])
+def test_a_form_this_reader_does_not_know_is_a_doubt(table, rows, why):
+    with pytest.raises(FN.Doubt) as said:
+        FN.read_directory(table, rows)
+    assert why in str(said.value)
+
+
+def test_a_groups_digest_holds_the_entries_of_its_names_and_no_other():
+    d = FN.read_directory(table_text(THREE), rows_text(ROWS3))
+    more = FN.read_directory(table_text(THREE + ["z.last"]), rows_text(ROWS3 + [(2, 0)]))
+    mine = FN.names_digests(d, {"a.one", "not.there"})
+    assert sorted(mine) == sorted([FN.DIRECTORY, FN.ROWS]) and mine == FN.names_digests(more, {"a.one"})
+    assert mine != FN.names_digests(d, {"a.one", "b.two"}) and mine != FN.names_digests(d, set())
+    # a name asked for that the table does not hold yet is in the key from the day a function takes it
+    assert FN.names_digests(d, {"a.one", "z.last"}) != FN.names_digests(more, {"a.one", "z.last"})
+    moved = FN.read_directory(table_text(THREE), rows_text([(0, 0), (1, 0), (1, 7)]))
+    assert FN.names_digests(moved, {"a.one"}) == mine and FN.names_digests(moved, {"c.three"}) != FN.names_digests(d, {"c.three"})
+    # the two modules never share a digest, and neither is the digest of a file read whole
+    assert mine[FN.DIRECTORY] != mine[FN.ROWS]
+
+
+# ---------------------------------------------------------------------------------------- the readers and the finders
+ROUTE_TEXT = '''"""The route of a function."""
+from core.function_schema_table import (
+    FUNCTION_SCHEMA_COUNT, function_schema_path, function_schema_find, function_schema_params, function_schema_layout,
+)
+
+
+def function_count() -> Int:
+    """The number of functions."""
+    return FUNCTION_SCHEMA_COUNT
+
+
+def function_find(name: String) raises -> Int:
+    var found = function_schema_find(name)  # once per name
+    return found
+'''
+ROOT_TEXT = '''from core.function_route import (
+    function_count, function_name, function_find,
+)
+
+
+@export
+def mojolearn_function_count() abi("C") -> Int:
+    return function_count()
+'''
+FIND_LINE = "var found = function_schema_find(name)"
+
+
+def test_the_table_is_read_on_the_listed_lines_of_the_route_and_by_the_roots_two_functions():
+    assert FN.file_doubts(FN.ROUTE, ROUTE_TEXT) == ([], [FIND_LINE], [])
+    assert FN.file_doubts(FN.ROOT, ROOT_TEXT) == ([], [], [])
+    # the count read on another line of the route, or by anybody else
+    more = ROUTE_TEXT + "\n\ndef function_pairs() -> Int:\n    return FUNCTION_SCHEMA_COUNT * 2\n"
+    assert "not listed" in FN.file_doubts(FN.ROUTE, more)[0][0]
+    asks = "from core.function_route import function_count\n\n\ndef rows() -> Int:\n    return function_count()\n"
+    assert "the count or a name at an index" in FN.file_doubts("x/asks.mojo", asks)[0][0]
+    assert "the count or a name at an index" in FN.file_doubts(FN.ROOT, ROOT_TEXT + "\n\ndef n() -> Int:\n    return function_count()  + 0\n")[0][0]
+    renamed = "from core.function_route import function_count as how_many\n"
+    assert FN.file_doubts("x/renamed.mojo", renamed)[0]
+    handed = "from core.function_route import function_name\n\n\ndef reader():\n    return function_name\n"
+    assert FN.file_doubts("x/handed.mojo", handed)[0]
+    # the table or the rows' index read beside the route
+    beside = "from core.function_schema_table import FUNCTION_SCHEMA_COUNT\n"
+    assert "beside the route" in FN.file_doubts("x/beside.mojo", beside)[0][0]
+    index = "from core.function_schema_table import FUNCTION_INDEX_A_ONE\n"
+    assert FN.file_doubts("x/index.mojo", index)[0]
+    rows = "from core.function_schema_rows import function_schema_row\n"
+    assert "rows' index" in FN.file_doubts("x/rows.mojo", rows)[0][0]
+    # a unit's own rows module is another word, and a module that names none of this is not read at all
+    own = "from core.function_schema_rows_linear import function_schema_rows_linear\n"
+    assert FN.file_doubts("x/own.mojo", own) == ([], [], []) and FN.file_doubts("x/none.mojo", "def f():\n    pass\n") == ([], [], [])
+    # a word in a comment or a docstring reads nothing
+    quiet = 'def f():\n    """function_count() and FUNCTION_SCHEMA_COUNT."""\n    pass  # function_name(3)\n'
+    assert FN.file_doubts("x/quiet.mojo", quiet) == ([], [], [])
+
+
+def test_a_finder_called_with_a_literal_gives_its_name_and_any_other_call_needs_a_fact():
+    text = ('def f(name: String) raises -> Int:\n'
+            '    var a = verify_c_function_find(String("a.one"))\n'
+            '    var b = function_find("b.two")\n'
+            '    var c = verify_c_function_find(name)\n'
+            '    var d = function_find(String("c." + name))\n'
+            '    return verify_c_function_find(\n        name)\n')
+    doubts, asked, names = FN.file_doubts("x/asks.mojo", text)
+    # (the literal a name is put together from is given too: it is a path of the table or it is nothing)
+    assert doubts == [] and sorted(names) == ["a.one", "b.two", "c."]
+    assert asked == ["var c = verify_c_function_find(name)", 'var d = function_find(String("c." + name))',
+                     "return verify_c_function_find("]
+    # the finder's own definition asks nothing
+    assert FN.file_doubts("core/verify_c.mojo", "def verify_c_function_find(name: String) raises -> Int:\n    return 0\n")[1] == []
+
+
+def test_a_path_is_found_as_a_word_and_as_a_dotted_part_of_one():
+    paths = frozenset(("stats.norm.pdf", "median", "norm", "a.b"))
+    text = 'see "stats.norm.pdf", x.median(y), scipy.stats.norm.pdf. and {"api": "a.b"}; normal, medians, a_b'
+    assert FN.tokens_in(text, paths) == {"stats.norm.pdf", "median", "norm", "a.b"}
+    assert FN.tokens_in("normal medians a_b stats.normal.pdf", paths) == set()
+
+
+def test_the_facts_table_is_rows_of_four_and_a_row_of_another_form_is_a_doubt(tmp_path):
+    facts = tmp_path / "facts.tsv"
+    facts.write_text("# a note\n\nx/a.mojo\tvar c = f(name)\twhole\tits caller's literal\nx/b.mojo\tg(n)\tnames:a.one,b.two\tmade of two\n")
+    assert FN.read_facts(facts) == {("x/a.mojo", "var c = f(name)"): "whole", ("x/b.mojo", "g(n)"): "names:a.one,b.two"}
+    for row in ("x/a.mojo\tf(name)\twhole\n", "x/a.mojo\tf(name)\tsome\twhy\n", "x/a.mojo\tf(name)\twhole\t \n"):
+        facts.write_text(row)
+        with pytest.raises(FN.Doubt):
+            FN.read_facts(facts)
+    with pytest.raises(FN.Doubt):
+        FN.read_facts(tmp_path / "none.tsv")
+
+
+# ---------------------------------------------------------------------------------------- the groups' keys
+PATHS = ["KMeans", "svd", "other.fn", "unnamed.fn", "helper.fn"]
+HAND = 'def f() raises -> Int:\n    return verify_c_function_find(String("other.fn"))\n'
+FACT = "%s\t%s\twhole\tfunction_find's own body\n" % (FN.ROUTE, FIND_LINE)
+
+
+class Staged:
+    """A staged tree of the front's modules and one hand-written module, with the schema files that state PATHS."""
+
+    def __init__(self, tmp_path):
+        self.tree, self.src, self.facts = tmp_path / "stage", tmp_path / "schema_src", tmp_path / "facts.tsv"
+        self.paths, self.rows, self.more = list(PATHS), [(0, k) for k in range(len(PATHS))], {}
+        self.docs = {"svd": "the values; see helper.fn"}
+        self.facts.write_text(FACT)
+        self.index = VD.index(cs.verify_models())
+
+    def project(self):
+        files = dict({FN.DIRECTORY: table_text(self.paths), FN.ROWS: rows_text(self.rows), FN.ROUTE: ROUTE_TEXT,
+                      FN.ROOT: ROOT_TEXT, "x/hand.mojo": HAND}, **self.more)
+        for rel, text in files.items():
+            (self.tree / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.tree / rel).write_text(text)
+        functions = self.src / "core" / "schema" / "functions"
+        functions.mkdir(parents=True, exist_ok=True)
+        for path in self.paths:
+            module, _dot, name = path.rpartition(".")
+            (functions / (path.replace(".", "_") + ".json")).write_text(json.dumps(
+                {"module": module, "functions": [{"name": name, "doc": self.docs.get(path, "")}]}))
+        return FN.project(self.tree, {"front": sorted(files), "a": ["x/hand.mojo"]}, self.index, self.src, 1, self.facts)
+
+    def keys(self):
+        got, why = self.project()
+        assert why == "" and sorted(got) == ["a", "b", "c"], why
+        return got
+
+    def moved_by_the_row_of(self, path):
+        """The groups whose key moves when PATH's number among its owner's rows does."""
+        before, at = self.keys(), self.paths.index(path)
+        was = self.rows[at]
+        self.rows[at] = (was[0], was[1] + 50)
+        after = self.keys()
+        self.rows[at] = was
+        return {u for u in before if before[u] != after[u]}
+
+
+def test_a_groups_key_moves_with_the_functions_it_can_ask_for_and_with_no_other(data, tmp_path):  # noqa: F811
+    s = Staged(tmp_path)
+    # a's tests are named KMeans ..; b's rows hold the text KMeans and one of its tests is compared with c's svd;
+    # svd's schema file names helper.fn; the hand-written module asks for other.fn, whoever runs it
+    assert s.moved_by_the_row_of("unnamed.fn") == set()
+    assert s.moved_by_the_row_of("other.fn") == {"a", "b", "c"}
+    assert s.moved_by_the_row_of("KMeans") == {"a", "b"}
+    assert s.moved_by_the_row_of("svd") == {"b", "c"}
+    assert s.moved_by_the_row_of("helper.fn") == {"b", "c"}
+    # a function added at the end, which nobody names: no key moves
+    before = s.keys()
+    s.paths.append("zz.new")
+    s.rows.append((3, 0))
+    assert s.keys() == before
+    # a function that takes a name one group's data hold (b's test Ridge): that group's key moves
+    s.paths.append("Ridge")
+    s.rows.append((3, 1))
+    after = s.keys()
+    assert {u for u in before if before[u] != after[u]} == {"b"}
+
+
+def test_a_doubt_anywhere_keeps_the_whole_modules_for_every_group(data, tmp_path):  # noqa: F811
+    s = Staged(tmp_path)
+    line = "return verify_c_function_find(name)"
+    s.more["x/asks.mojo"] = "def g(name: String) raises -> Int:\n    %s\n" % line
+    got, why = s.project()
+    assert got == {} and "no fact" in why and "x/asks.mojo" in why
+    s.facts.write_text(FACT + "x/asks.mojo\t%s\twhole\tits caller's literal\n" % line)
+    assert s.moved_by_the_row_of("unnamed.fn") == set()
+    # a call that can put a name together: the names it can make are in every group's key, or no group is keyed by names
+    s.facts.write_text(FACT + "x/asks.mojo\t%s\tnames:unnamed.fn\tunnamed. and a word of the request\n" % line)
+    assert s.moved_by_the_row_of("unnamed.fn") == {"a", "b", "c"}
+    s.facts.write_text(FACT + "x/asks.mojo\t%s\tevery\tany name\n" % line)
+    got, why = s.project()
+    assert got == {} and "any name" in why
+    # a reader of the table the proof does not list; the route's own call without its row; a form that does not read
+    s.facts.write_text(FACT)
+    s.more = {"x/reads.mojo": "from core.function_schema_table import FUNCTION_SCHEMA_COUNT\n"}
+    assert s.project()[0] == {} and "beside the route" in s.project()[1]
+    s.more = {}
+    s.facts.write_text("# no row\n")
+    assert s.project()[0] == {} and "no fact" in s.project()[1]
+    s.facts.write_text(FACT)
+    s.rows = s.rows[:-1]
+    assert s.project()[0] == {} and "is not of the table's" in s.project()[1]
+    # a path that no schema file states, and no index at all
+    s.rows = [(0, k) for k in range(len(PATHS))]
+    s.keys()
+    (s.src / "core" / "schema" / "functions" / "unnamed_fn.json").unlink()
+    got, why = FN.project(s.tree, {"front": [FN.DIRECTORY, FN.ROWS, FN.ROUTE, FN.ROOT]}, s.index, s.src, 1, s.facts)
+    assert got == {} and "in no schema file" in why
+    assert FN.project(s.tree, {"front": [FN.DIRECTORY]}, None, s.src, 1, s.facts) == ({}, "no verify index: no test's data read")
+    assert "no library's closure" in FN.project(s.tree, {"front": [FN.ROUTE]}, s.index, s.src, 1, s.facts)[1]
+
+
+# ---------------------------------------------------------------------------------------- the checkout
+def staged_modules():
+    """{staged module: its file} of this checkout's libraries, without a stage: every module under src but the check
+    programs and the tests' own, a split form in the place tools/ops/capi_units.json stages it over."""
+    src = REPO / "src"
+    overlay = (cs.load_map().get("front") or {}).get("overlay") or {}
+    sources = set(overlay.values())
+    out = {}
+    for path in src.rglob("*.mojo"):
+        rel = path.relative_to(src).as_posix()
+        if rel.startswith("checks/") or "/tests/" in rel or rel in sources:
+            continue
+        out[rel] = path
+    out.update({target: src / source for target, source in overlay.items() if (src / source).is_file()})
+    return out
+
+
+def test_the_checkouts_directory_reads_and_every_path_has_its_schema_file():
+    src = REPO / "src"
+    table = (src / FN.DIRECTORY).read_text()
+    for rows in (src / "capi/split/front" / FN.ROWS, src / FN.ROWS):     # (the split form and the single library's)
+        d = FN.read_directory(table, rows.read_text())
+        assert len(d["paths"]) == len(d["entries"]) > 1000
+    paths = frozenset(d["paths"])
+    stated, named, _classes = FN.schema_files(src, paths)
+    assert paths <= set(stated) and set(stated.values()) <= set(named)
+    # an entry says everything the two modules hold of a function: its index, its path, its owner and its row number
+    first = d["entries"][d["paths"][0]].split(b"\t")
+    assert first[0] == b"0" and first[2].decode() == d["paths"][0] and len(first[3]) == 3 and len(first[4]) == 4
+
+
+def test_the_checkouts_readers_are_the_ones_listed_and_every_finder_call_has_its_fact():
+    facts = FN.read_facts()
+    assert "every" not in facts.values()
+    doubts, asked = [], set()
+    for rel, path in sorted(staged_modules().items()):
+        found = FN.file_doubts(rel, path.read_text(encoding="utf-8", errors="replace"))
+        doubts += found[0]
+        asked |= {(rel, line) for line in found[1]}
+    assert doubts == []
+    # a call with no row: read where its name comes from, then write its row (tools/ops/front_names_facts.tsv)
+    assert sorted(asked - set(facts)) == []
+    # a row of a call that is gone is taken out with the call
+    assert sorted(set(facts) - asked) == []
+    # the refusal of an unknown name says no count (tools/ops/front_names.py, module note 2)
+    route = (REPO / "src" / FN.ROUTE).read_text()
+    body = route[route.index("def function_find(name: String)"):route.index("def _plan_build(")]
+    assert "FUNCTION_SCHEMA_COUNT" not in body and "no function named '" in body

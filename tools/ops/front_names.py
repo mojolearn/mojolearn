@@ -259,12 +259,23 @@ def file_doubts(rel: str, text: str) -> tuple[list[str], list[str], list[str]]:
     """(why the readers' proof fails in the staged module REL, its finder calls that need a fact, the literal names its
     code hands a finder): module note 1 and 4. Each list is empty for a module that names none of the words."""
     doubts, asked = [], []
+    if "function_" not in text and "FUNCTION_" not in text:   # (every word below holds one of the two)
+        return doubts, asked, []
     names = _GIVEN.findall(text) if _FINDER_WORD.search(text) else []
     if rel in (DIRECTORY, ROWS):
         return doubts, asked, names
     if not (_TABLE_WORD.search(text) or _ROWS_WORD.search(text) or _COUNT_WORD.search(text) or _FINDER_WORD.search(text)):
         return doubts, asked, names
+    in_import = False
     for line in code_lines(text):
+        # an import statement, to its closing bracket: it gives a name and reads nothing (a name it gives under
+        # another name is a doubt: the lines below would not see its reader)
+        if in_import:
+            imports, in_import = True, ")" not in line
+        elif line.startswith(("from ", "import ")):
+            imports, in_import = True, line.count("(") > line.count(")")
+        else:
+            imports = False
         if line.startswith("def "):
             if rel not in (ROUTE, ROOT) or not (_ROUTE_WORD.search(line) or _COUNT_WORD.search(line)):
                 continue   # (a definition's own line asks nothing; the route's and the root's are listed)
@@ -275,7 +286,7 @@ def file_doubts(rel: str, text: str) -> tuple[list[str], list[str], list[str]]:
             if _TABLE_WORD.search(line):
                 doubts.append("%s reads the function table beside the route: %s" % (rel, line[:120]))
             if _COUNT_WORD.search(line) and not (rel == ROOT and line in ROOT_LINES) and not (
-                    _NAME_LIST.fullmatch(line) and " as " not in line):
+                    imports and _NAME_LIST.fullmatch(line) and " as " not in line):
                 doubts.append("%s reads the count or a name at an index: %s" % (rel, line[:120]))
         if _ROWS_WORD.search(line) and rel != ROUTE:
             doubts.append("%s reads the rows' index beside the table: %s" % (rel, line[:120]))
