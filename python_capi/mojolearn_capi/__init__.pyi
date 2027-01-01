@@ -3178,7 +3178,7 @@ class GRURegressor(_SavedEstimator):
     """Number of input features."""
 
 class GraphIR(_Estimator):
-    """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers."""
+    """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers, held on the host."""
 
     def __init__(self) -> None: ...
     def data_bytes(self, buffer: Int, start: Int, stop: Int) -> NDArray:

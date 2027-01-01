@@ -323,6 +323,7 @@ _DOC_LINES = (
     '2gr6r2lj        learned complex weight on the first `modes` frequencies to `out_channels`, and the inverse transform.',
     "2grrbtth        'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead.",
     '2gyy67c7        "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax",',
+    '2h26bllr    Session.load_distributed. The arrays it is trained on are read on the host.',
     '2h2rjjr6    recursive_init_kwds : None, default=None',
     '2h2zb77h        None when there was none.',
     "2h3c2jh6    by persistent contrastive divergence. `transform` gives each row's hidden unit probabilities, features for",
@@ -345,7 +346,6 @@ _DOC_LINES = (
     '2ho7ocdjVector autoregression estimated by OLS.',
     "2howjmha        read with voting='hard'.",
     "2hrthqjt        equals encode(texts[k]) with the same options, the texts shared among the processor's cores. A text that",
-    "2huoh5aa    a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's",
     '2hvn3xn2        intercept, sigma_u, resid, fittedvalues, k_ar, nobs, df_resid) and its forecast. Returns the fitted model.',
     '2hxt6z7m    inplanes : scalar',
     "2hz4hzfq            The table's gradient as a new tensor of the session, for a device dy.",
@@ -431,6 +431,7 @@ _DOC_LINES = (
     '2mjjpjqz    stats : scalar',
     '2mjnmgftEstimate the site effects on a table of subjects: X has one row per subject; the column at batch_col holds',
     '2mkuhf4y        The total each row is scaled to.',
+    '2mljihzy    are sent and received on the host.',
     '2mojzs3m        The best candidate refit on the whole data.',
     '2mpf7zqx        constraints: the constraints array, eq_constraint, ineq_constraint, a NonlinearConstraint), the parameters',
     '2mqkiljy            True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict,',
@@ -492,6 +493,7 @@ _DOC_LINES = (
     '2p2phb5n        rows and labels the unlabelled rows its predict_proba picks (criterion), until every row is labelled,',
     '2p32ce54        The target number of non-zero coefficients.',
     '2p4ecshj    warm-started regularization path; the best is refitted on all rows.',
+    "2p4tkllq    consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.",
     '2pcmcrgb        The scale per channel.',
     "2pdj6wvh        order; the step sums the shards' gradients in shard order and returns one loss, the row-weighted mean of the",
     '2ph2ybtl        the names of checkpoint_names, each in its shape. All or nothing: a missing or unexpected name, a tensor',
@@ -646,6 +648,7 @@ _DOC_LINES = (
     '2xwd3m6w        output_margin : bool, default=False',
     '2xwydyuq            The treatment of each row, one of two or more numbers; each arm needs at least two rows.',
     "2xxdby3q        Each node's number of training samples (int32).",
+    '2xxzkqez    commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients',
     "2xy77fpt        Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples /",
     '2xyhf73h        Number of head outputs.',
     '2y3fwyg7        operation ends the others, which operations bring data back to the host or run there, which operations each',
@@ -849,6 +852,7 @@ _DOC_LINES = (
     '3b5fo5fx        Hidden size.',
     '3b5nregvProduce up to max_tokens more tokens per row (default 1) and return them: for an id stream, an int32 array',
     '3bavqzio            float32 parameter of the program: it holds start + (end - start) * u / warmup while u < warmup and end',
+    '3bbdz7j4    tree is built on the host, one copy of a tensor X a fit: each row enters the tree that the rows before it made.',
     '3bc6idzr    n_bins : int, default=20',
     '3bcokc62            The whole config as JSON text.',
     "3bcosjg2        solver's iterations. float32 models; the solve is 64-bit inside. Returns the model. Example: with L = 0,",
@@ -877,7 +881,6 @@ _DOC_LINES = (
     '3c7q6dxk        for a value that is not finite.',
     '3c7wv5wy        Relative change of the OFV at which estimation stops.',
     '3cdssljp        n_samples_fit_) in CSR form: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first)',
-    '3ce4z2x2    initializers.',
     '3cghco3yThe softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes),',
     '3cjiwn7a    seasonal_periods : int, default=2',
     '3cl2v5ed    boosting_type_ : None',
@@ -1372,6 +1375,7 @@ _DOC_LINES = (
     '43ldq5co        the smaller control row. Without replace a control is used once and the treated rows are served in row',
     '43orajar        device, not scikit-learn\'s order for the same seed. One of: "cyclic", "random".',
     '43ptfbyv            The counter now held (Python returns None).',
+    '43q6dzd4    operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one',
     '43qj27em        ate : F64',
     '43rcfflaCopy the parameters once and keep them resident on the GPU, so that `step_device` updates them there without',
     '43seq6g7Append a SiLU (swish) activation, x * sigmoid(x) elementwise. Returns the model.',
@@ -1470,11 +1474,9 @@ _DOC_LINES = (
     '4a5jeogc        for an empty input, a non-finite value, another number of features or a batch_size below 1.',
     '4a7wwhzx            The estimated effect.',
     '4abcsylk    multilabel_ : scalar',
-    '4af5bepj    matrices).',
     '4agw5qun        The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses',
     "4ahkmy7r        The baseline hazard. 'breslow' maximizes the partial likelihood and estimates the baseline from the risk",
     "4ai5avo7        arrays). `kind='ipred'` uses each fitted subject's empirical Bayes estimates (a subject not seen in the fit",
-    '4aivkqcqA Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.',
     "4aivuu2h            category_offsets, or each value followed by a NUL byte). For a data frame (kind 'dataframe'): its column",
     '4ajpe2ii        scikit-learn takes them. A callable is Python code the library cannot run and is refused. One of:',
     '4all5eb5    resid : array of shape [t,k]',
@@ -1508,7 +1510,6 @@ _DOC_LINES = (
     '4cdmnw7v        first the estimator has is used.',
     '4cdmqazc        SSM state.',
     '4ch2gmzk        Weight matrix of each layer, (n_in, n_out): float32, or float64 for a model built with',
-    "4ch2vbww    rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's",
     '4chg3pjj        ids : bool, default=False',
     '4chhgce2            Keep the reduced axis with length 1 (with dim=None every axis, as torch); None and False drop it.',
     '4cpg7gvb        and advances the held state.',
@@ -1609,7 +1610,6 @@ _DOC_LINES = (
     "4hl445pr        ('r2', 'neg_mean_absolute_error', ...) compares the predicted labels with the true ones as numbers, as in",
     '4hos7qxs        The position limit, or None.',
     "4hosdeiu        volume), the mode ('linear' one, 'bilinear' two, 'trilinear' three) or `dims`; a call that states none (a",
-    '4hppsa26    which is its own nearest neighbor among the training samples.',
     '4hq6ifru        -2 llf + 2 n_params, per series; with use_exact_diffuse=True the diffuse states are counted among the',
     '4hrsudzv    bos_ids : array of shape [b]',
     '4htyzjpk        values, or a (num_chains, num_draws) array with group_by_chain=True. Raises RuntimeError before run.',
@@ -1658,14 +1658,12 @@ _DOC_LINES = (
     '4k5d3rb5        every class y may hold. With prefit=True nothing is fitted. The estimator must have partial_fit. Returns the',
     '4k5qfun6Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value`',
     '4k6afptu        start : int or float or bool or str or None or tuple or list',
-    "4kd7puv6    get_cosine_schedule_with_warmup, the peak rate the optimizer's.",
     '4keowzhd        Steps of the cycle.',
     "4kn6avqg        The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (scikit-learn's",
     '4kp7h3wq        Their biases.',
     "4kpkocq4        Site scale effects (estimates['delta.star']).",
     "4kssr5cc        shape (n_samples,) (umap-learn's _sigmas). Taken from the data's graph, before a supervised target is mixed",
     '4ktb4ri7            bag, or (n,), cut into bags at offsets.',
-    '4ky6vwrx    in distribution, not equal in value.',
     '4kyi7mfh    y_weights_ : array of shape [t,c]',
     "4l2ejzvq            times gamma every step_size epochs) or 'exponential' (times gamma every epoch); any other name raises.",
     '4lbccwmd        op : int',
@@ -1708,7 +1706,6 @@ _DOC_LINES = (
     '4nhkixr2        allow_infinite_bounds=True and the largest score otherwise. Raises ValueError before conformalize, or when',
     '4nl3h6yo        Latitudes, as in RealSHT. One of: "equiangular", "legendre-gauss", "lobatto".',
     '4nlfhv4z        torch.nn.functional.smooth_l1_loss. Returns a new tensor.',
-    "4nlkpu4f    consumed. Made by CausalLM.allocate_state, or from the layers' arrays.",
     '4noohrwt        of: "manhattan", "euclidean", "chebyshev", "cosine".',
     '4nos7xgw        (n_samples, n_components). Raises NotFittedError before fit, and an error when X has another number of',
     "4nouhi7e        adafactor: the group's clipping threshold d.",
@@ -1848,6 +1845,7 @@ _DOC_LINES = (
     "4tmg2gfx            Whether a categorical's categories are ordered.",
     '4tnsh556        `grad` may be device tensors of the ops `session` (`dy_tensor`, `grad_tensor`), and the result is then a',
     '4tsc4ewv        Width of the embedding: the total number of leaves.',
+    '4tt6lidi    float32.',
     '4tthino4        lengths : list or tuple or None, default=None',
     '4tvacsjd    maxlevel : int or None, default=None',
     '4tvqkxpr    init : str or None, default=None',
@@ -1858,6 +1856,7 @@ _DOC_LINES = (
     "4udp7hua        shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one",
     '4ueahndw            A tensor id of `session`, (..., *normalized_shape).',
     '4uobp5hv        row for each but the control.',
+    '4uqcrrtmRandom sample of parameter combinations, iterated as dicts on the host.',
     '4urjcbur        The fitted intercept.',
     '4urkbijg        them along the chain when chained is True, else sending them), apply the agreed folded gradient with the',
     "4urm3djz            Return each row's leaf index in every tree.",
@@ -1915,7 +1914,6 @@ _DOC_LINES = (
     '4xrt7kgw        Maximize the objective: the step uses the negated gradient, as torch.optim.Adamax(maximize=True).',
     "4xvyz5u7            The batch's loss, under the configured reduction.",
     '4xyg2bob        missing value besides NaN. Returns a float32 array of shape (n_samples, n_outputs), a vector for one output;',
-    '4y3csu5n    1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of',
     '4y47dlyt        "adam", "sgd", "lbfgs".',
     '4y4yuvq5            Takes None only: the settings above are the processors served.',
     '4y5hf7zl        n_communities_, modularity_ and n_levels_. A matrix that is not symmetric or a graph without edges raises an',
@@ -2024,6 +2022,7 @@ _DOC_LINES = (
     '55dk2jgt        deletions and substitutions of one character that turn one into the other) divided by a third of the longest',
     '55eikcua        gate : estimator',
     '55ey2yxt    learning_rate_ : scalar',
+    '55ftosej    are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a',
     '55gb4yzt        metric takes a keyword.',
     '55h66yoe        Chosen (p, d, q, P, D, Q, s, k) per series, k 1 with an intercept. Set by search.',
     "55lbvtiw        'R' whose step succeeded, with method 'fo', 'foce', 'focei' or 'laplace', on the estimator that was fitted.",
@@ -2149,6 +2148,7 @@ _DOC_LINES = (
     "5dbckh6y            Each row's SHA-256 of the committed state.",
     '5dd6xyhw            Stratum of each row (required when fitted with strata).',
     "5dgjtsfs        the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only",
+    '5djawp7x    there.',
     '5dkilkul    plan : estimator',
     '5dmnxvwe            axis or one per axis (it picks among the output sizes a strided convolution maps to the same input',
     '5dn3blrv        fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit',
@@ -2450,6 +2450,7 @@ _DOC_LINES = (
     '5rtjyxv6        root of their explained variance first when whiten is True), float32 of shape (n_features_in_,',
     '5ruec7kq            Accepted for scikit-learn compatibility; the input is never modified.',
     "5ruoszda        Share of between-class variance explained by each component (absent after an 'lsqr' fit).",
+    "5rurz3or    total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32.",
     '5rvrbufd        resume : bool, default=False',
     '5rwxslzo        allowed together with weight=True, which uses logistic weights that favour the short lags). The fit',
     "5rxbcj4d        layer's in order, a name read twice listed once. A CausalLM's state_dict holds exactly these names.",
@@ -2579,6 +2580,7 @@ _DOC_LINES = (
     "5ym7yh3p        Seed of the subspace iteration's start. None (the default) is the fixed seed 0, so an unseeded fit gives the",
     '5ymvwu3f        The earlier layer the keys and values read (None: self-attention).',
     '5ynvpb6a    rho : float or None, default=None',
+    "5yoijahe    are the source's, and its position moves with each fit. The files are read on the host.",
     '5yozyarh            (with fit_if, also of otherwise) except state tensors.',
     '5yqrvpedEncode a list of documents (str or bytes), each on its own, in one call: returns one list of ids per',
     '5yqw5jbf            An integer or (left, right, top, bottom).',
@@ -2663,7 +2665,6 @@ _DOC_LINES = (
     '64lyfgda        array of shape [n,k]',
     '64mx4tpx        Class means.',
     "64norbbh        the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it.",
-    "64rhvdnn    GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2,",
     '64sajl4i        Number of passes over the data the last `fit` started. Set by `fit` only.',
     '64stmkc7        exp(-baseline_cumulative_hazard_).',
     '64t2ivyk            Row indices into the fitted data, row after row.',
@@ -2787,6 +2788,7 @@ _DOC_LINES = (
     "6civqiip        ETSResults.fittedvalues; statsforecast's 'fitted').",
     "6clctlq6    order : str, default='C'",
     "6cqt3t5y        'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first",
+    '6cqwxikmOne .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its',
     '6cvnrmn2        If False, transform in place when `X` is already a writable C-contiguous float32 buffer.',
     "6cwhg3ql    inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the",
     "6cxtfaav        Index of each training row's code.",
@@ -2832,7 +2834,6 @@ _DOC_LINES = (
     '6execbcu        Fraction of the largest feature variance added to every variance.',
     '6ey7hjsr            Also readable by name (`result.x_reconstructed`).',
     '6eydvnne    return_indices : int or float or bool or str or None or tuple or list, default=False',
-    "6eze6vb3    are the source's, and its position moves with each fit.",
     '6f2bzfle        lr : F64',
     "6f4ektjy        Whether to choose the alpha of each target of a 2-D `y` separately, on that target's own leave-one-out error",
     '6f5tn5sb        `Session.load_partitioned`; also returns the saved bytes.',
@@ -3033,7 +3034,6 @@ _DOC_LINES = (
     "6ostflnx        (True, False, 'auto', the default here, or an array of shape (n_features, n_features); scikit-learn's",
     '6ovtctvg    costs_ : array of shape [i,2]',
     "6owdp2xk        are eliminated as RFE does down to min_features_to_select, each step's estimator scored on the fold's test",
-    '6oxwq756    optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the',
     '6oyt4swaNaive Bayes classifier for multinomial (count) features.',
     '6ozlxgjv            read (EOS excluded; an incomplete character waits for the next read).',
     '6ozrznk2        stopped by `maxiter`, `xatol` and `fatol`. Returns the fitted model, whose fe_params, cov_re, random_effects',
@@ -3086,6 +3086,7 @@ _DOC_LINES = (
     "6qz2kz6h        What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a",
     '6qzfcu4d    groups : scalar',
     '6r2dzv7n    ----------',
+    "6r5a4hqp    They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same",
     '6r7g4ofi        own, one value per column of y; columns with equal values share one factorization.',
     "6ragwvwjReload the session's held state from the state object's arrays, after they were changed outside the session.",
     '6rapraom    for a CountVectorizer, TfidfVectorizer or HashingVectorizer.',
@@ -3139,6 +3140,7 @@ _DOC_LINES = (
     '6tikzdmr        None: each classifier is fitted on the true values of the outputs before it. An int (>= 2, stratified',
     "6tjnd3ubChain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X",
     '6tjzyk2e            Gradient, with qk_norm.',
+    '6tljya2c    ** last_epoch, computed on the host in float32.',
     "6tloxjja        How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled",
     '6trjsgkn    min_dist : float, default=0.1',
     "6tszihhr            Accepted for entmax's callers, whose k is how many of the largest scores are sorted first: the answer",
@@ -3187,6 +3189,7 @@ _DOC_LINES = (
     "6vszb67j        Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with",
     '6vtzvd5a            An int n (the sample is drawn from range(n)) or an array, sampled along axis.',
     '6vw2ywcj            The number of selected rows, a (1,) ids tensor.',
+    '6vw73oa5    the rate into it at construction and at every `step()`.',
     "6vypwpeo            The program that was saved (the loop's body, or the if's selected branch), a new Program of this",
     "6vzemfux            unlikely to do better; 'never' only when they cannot. None: the model's own setting, else False.",
     "6w4dodxgSet the weight to ones and the bias to zeros, as PyTorch's; a layer without them is left as it is. Returns",
@@ -3302,6 +3305,7 @@ _DOC_LINES = (
     '74efymgt        Use the 1 x 1 convolution on the shortcut; None decides from the shapes.',
     '74erg7rs        ValueError for a value that is not finite, a treatment that is not binary or has one arm only, lengths that',
     "74hmkfbc        Training rows per list for the quantizer; None uses the library's default. Must be positive.",
+    '74izjq2p    Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host.',
     "74ohxb2aThe process's kernel launch counters since the library loaded or since `profile_reset`, as text. The",
     "74spobuv        'ModularityVertexPartition' is modularity with no resolution, as in leidenalg, and raises ValueError when",
     '74svqdnf        Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than',
@@ -3329,6 +3333,7 @@ _DOC_LINES = (
     '75xs3oul        leaf. The values are the stored float32 ones widened exactly; the length is the sum of',
     '75xtxt2nWith devices: start a gradient fold on the device for the chained protocol: the fold begins from prefix (the',
     '75xulwe2        mojolearn.ops Session on a GPU the points stay on the device. Raises ValueError for a parameter out of its',
+    '762dqsmj    scrambled points are comparable in distribution, not equal in value.',
     '763ig23yBatch normalization of `input` over its channels as torch.nn.functional.batch_norm: with `training=True` the',
     '7654tqhb        Number of observations per season; must be greater than 1 for a seasonal model.',
     '766a67u3        reductions, reshapes and the other operations with an axis of their own are batched in one launch; an',
@@ -3654,6 +3659,7 @@ _DOC_LINES = (
     "7mrp47e5One decoding step of the Mamba `block` on x, one token per sequence, advancing the block's state. Returns a",
     "7mrvtona        inference='bootstrap', and ValueError when alpha is not in (0, 1).",
     '7ms5aorx            With source: train at most this many batches in this call.',
+    '7mvf2akw    update. The rate is computed on the host.',
     '7myqv3e7        (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance,',
     '7mz3szpv    termination_condition_ : scalar',
     '7mzxxfy5    ip_factors_ : array of shape [n]',
@@ -3681,7 +3687,6 @@ _DOC_LINES = (
     '7o6p25s5        Implicit zero padding on both sides.',
     '7oam22g6        The number of outputs of `y`: 1 for a 1-D y.',
     '7oc4yjua        rows in radians. The default is minkowski with p=2, the euclidean distance. One of: "euclidean", "l2",',
-    '7ocgkdqb    commits each agreed step; drain_events returns the committed metadata (losses and state hashes).',
     "7ofgkvfp    early_stopping : str or bool, default='auto'",
     '7oggipng    output_size : int or float or bool or str or None or tuple or list',
     '7oisc3b4        n_dim_state, n_dim_state).',
@@ -3706,7 +3711,6 @@ _DOC_LINES = (
     '7pehscuh        Total label-propagation passes, summed over batches.',
     '7peqhpa5        Keep the condensed tree and build prediction data during `fit`.',
     '7pihqz66    ofv_lin_ : scalar',
-    '7pkzrmpq    rng=0).random(20).',
     "7plvbeq7            A forest estimator's request to compute ``feature_importances_`` in the final fit.",
     '7pmcfvdn    dtype, and each operation computes in float32 and rounds to it.',
     '7pok7y6a    joins the other columns of a FeatureUnion or ColumnTransformer as they are). The indicator',
@@ -3871,6 +3875,7 @@ _DOC_LINES = (
     "7wtmfaci            the Python block's); made from the layer as the model holds it: a load_state_dict on it does not change",
     '7wudhjx5            Has no effect for the absolute score.',
     '7x26fdmo        be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when',
+    '7x5khu5jDecode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between',
     '7x74kfcp        Keep every step of the path in `coef_path_` and `alphas_`. With False nothing is kept along the way: there',
     '7x7l6os2The sum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless',
     '7xak4uaqUniform integer draws in [low, high) (in [0, low) when high is None; high included with `endpoint=True`),',
@@ -3908,6 +3913,7 @@ _DOC_LINES = (
     '7yokizfkThe fitted parameters as a dict of float32 arrays named as PyTorch names them (the nn.LSTM, nn.GRU or nn.RNN',
     '7ypyffyp        num_beams : int or None, default=None',
     "7yqaryc6        The seed of the random coordinate order when selection='random'; unused with selection='cyclic'. None is the",
+    "7yqc3wve    Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in",
     "7yupxl4t        How the matrix is normalized before its singular vectors are taken: 'bistochastic' scales rows and columns",
     '7ywceflp        densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None.',
     "7ywrxsh2        How communities are numbered: 'first' in order of each community's lowest node, 'size' from the largest",
@@ -3942,6 +3948,7 @@ _DOC_LINES = (
     'a2gjgrq4        True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA.',
     "a2goo66d        constructor's psill, range and nugget, so an unfitted model can be evaluated. Raises ValueError for a",
     'a2gt24b3        "tanimoto", "minmax".',
+    'a2hrdc2j    on the host.',
     'a2i6gevm        Number of longitudes.',
     'a2jhrojc        Degree of the trend Loess fit (0 constant, 1 linear).',
     "a2oap4g5        The steps that estimate a tree's leaf values. None takes the number CatBoost uses for the loss.",
@@ -4142,7 +4149,6 @@ _DOC_LINES = (
     'aejgxpti        The mean of the fitted kernel K (the mean of K_fit_rows_).',
     'aekybhlj        classes, every class y may hold; later calls code y against them.',
     'aelqfxdb1 / sqrt(x) elementwise. Returns a new tensor.',
-    'aenxnuylFP32 decoder language model trainer (AdamW, mean cross-entropy).',
     'aepbqac5Incremental principal component analysis, fitted batch by batch.',
     'aertkg7x        logical graph, microbatches the pipeline and gradient order; physical devices may change when restoring a',
     'aet4fna7            Also readable by name (`result.zvalues`).',
@@ -4267,6 +4273,7 @@ _DOC_LINES = (
     "akniv5xx        The optimizer's float settings.",
     "akpojshl            Accepted for Hugging Face's signature: the result always holds ids (Hugging Face's sequences) and, when",
     'akriigwy        The method stacked for each member.',
+    'akt2cbcc    torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in',
     'akt5374y        "neg_mean_absolute_percentage_error", "neg_median_absolute_error", "explained_variance", "neg_max_error",',
     'aktbdbi4            The predicted class after each iteration, rows x iterations.',
     'akuuosh3    intercept_ : array of shape [m]',
@@ -4350,7 +4357,6 @@ _DOC_LINES = (
     'aok4hhph            First time index; a negative start counts from the end of the series (-k is ``n - k``) and below ``-n``',
     'aonkcktn            Nothing (None); the file and its verify file are written.',
     'aoo6aqtoThe elements of input at the integer positions `index`, input read as one flat sequence, as',
-    'aooi67ac    regressor with mle_regression=False.',
     'aoql7nct        The L1 share of the regularization, between 0 and 1.',
     "aorajb5d        the block conjugate gradient method of the same name without a preconditioner, or 'amg', that method",
     "aovrmvnkinput padded as torch.nn.functional.pad(input, pad, mode='constant', value=None): `pad` lists (before,",
@@ -4378,7 +4384,6 @@ _DOC_LINES = (
     'aps7mtmu        The capacity the caches were allocated for.',
     'aptb5lfg    cycle_momentum : bool, default=True',
     'apwryi3f            Also return the final state (state); False returns only the output sequence.',
-    'apzcpl5qDimensions of the decoder language model: batch, sequence, layers, vocabulary.',
     'aq33no5z        x : array (I8/I32/I64/U8/U32)',
     'aq4dvptu        Slots per (batch, kv head): max_tokens, or window under a sliding window.',
     "aq4gzrbg            and the same counter repeats them. None takes the session's next draw: other masks at every call, the",
@@ -4701,6 +4706,7 @@ _DOC_LINES = (
     'b7ug72vj        measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when',
     'b7ujsmio        atom_features : int',
     'b7uvhlh5            Backward calls that recomputed the stages.',
+    "b7v3icib    (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between",
     "b7x2f35k        how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and",
     'ba4btmf2        turns both tests off.',
     'ba64nk4wSkip the next `n` points of the sequence. Returns the engine.',
@@ -4808,7 +4814,6 @@ _DOC_LINES = (
     "bewovupg            The equations, fewer than the input's last axis is long.",
     'bewxbgfg            same.',
     'bex7jex6        Handling of tied event times (lifelines uses Efron\'s; R\'s coxph offers both). One of: "efron", "breslow".',
-    "bexy7eho    scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in",
     'bf3movkc        extra_fields : tuple or list or str, default=[]',
     'bf5b2jgx    n_neighbors : int, default=15',
     'bf5qubou        named_parameters : F32',
@@ -4920,7 +4925,6 @@ _DOC_LINES = (
     'bjiszewr            A sliding window length (0: none).',
     'bjj5d6xg            asked, scores, logits and attentions.',
     'bjjtwuei        Sorted unique labels (one list per output for a 2-D `y`).',
-    "bjlwcsj6Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is",
     'bjlyoc23    calibrated_classifiers_ : array of shape [m]',
     "bjm4b47t        '<layer>.<attribute>' of every layer, each float32 in its layer's shape (a counter left out takes the fresh",
     'bjma3t2o        for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is',
@@ -4935,6 +4939,7 @@ _DOC_LINES = (
     "bk4cp6ad            'none' for the exact GELU x * Phi(x), or 'tanh' for 0.5 * x * (1 + tanh(sqrt(2 / pi) * (x + 0.044715 *",
     'bk5opacd        1 for two classes and n_classes for more: stage k is decision_function of the first k trees. A fit that',
     'bk7ffqfi        skips the first) and three columns: the exponentially weighted average of the batch inertia (the value the',
+    'bk7mboo6    are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example:',
     "bkan7v52        'logistic' for each label.",
     'bkb67pr6    _graph_float_offsets : array of shape [n]',
     'bkc4qusr    mean_ : array of shape [s]',
@@ -4946,6 +4951,7 @@ _DOC_LINES = (
     'bkkhe3t3            For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30).',
     "bkmgypw6            The width of one head: positive, even and a divisor of x's last axis, which holds the heads side by",
     'bkmvbcnt    final_estimator : estimator or None, default=None',
+    'bkn2sqxg    backward, one call each. An array given to `tensor` is read on the host, one copy to the device; `numpy` is one',
     'bkn3z7ui    K_fit_rows_ : array of shape [n]',
     "bkplxaz2            The covariance behind bse: 'robust' (sandwich), 'naive', or 'bias_reduced', the sandwich of Mancl and",
     'bkr5hywg        The loss of every minibatch of the last fit.',
@@ -4983,7 +4989,6 @@ _DOC_LINES = (
     'bmqmcnsdThe values start, start + step, ... below `stop`, as torch.arange. Returns a new 1-D tensor of shape (n,).',
     'bms7uik6The stochastic volatility model, as particles.state_space_models.StochVol.',
     'bmshtytc    b : float or None, default=None',
-    'bmszbt7z    gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate',
     'bmtewmve        that ends in one, a search over one) is copied and fitted on the training rows, and every row starts at its',
     'bmtldasc    store_precision : bool, default=True',
     "bmwvbcoa    multi_class : str, default='one_vs_rest'",
@@ -5116,7 +5121,6 @@ _DOC_LINES = (
     'bso3x6dy    n_kv_heads : int or None, default=None',
     'bsqvteao        Bounds of gamma for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high.',
     'bsr5sg5p        upscale_factor : int or float or bool or str or None or tuple or list',
-    "bsrqdfo4    optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and",
     'bst2mim5            The filtered means; one row per (filter, step).',
     "bsurcegh        compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32. Inside",
     "bsvespv7        never an exact answer. Under 'auto' no tree is built.",
@@ -5134,6 +5138,7 @@ _DOC_LINES = (
     'btgoyqzn    scale : bool, default=False',
     "bthgfsfd            The gradient of each program input that takes one, a float32 array of the input's shape, in input order;",
     'bti2vkhm        log_likelihood : F64',
+    'btiigwqa    points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from',
     'btk4kiwn        with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows.',
     'btnlpcmr        Number of rounds run.',
     'btohthhk    vocab_size : int, default=None',
@@ -5153,6 +5158,7 @@ _DOC_LINES = (
     "bucvgi5v            For each of `outputs`, the class of one that is an estimator ('PCA'), '' for every other.",
     "buhpjuwh            Each row's SHA-256 of the applied gradient.",
     'buin5sde        pseudotime : F32',
+    'bukbyci3    makes the draws and they are answered on the host, one copy. The draws are float32 (the integer draws int64) and',
     "buklba4bOne device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and",
     'bukmmi2k        Starting points of the shifts; None starts from every row (or the bins with `bin_seeding`).',
     'bul5mou7        random_state : int or None or estimator, default=None',
@@ -5183,6 +5189,7 @@ _DOC_LINES = (
     'bvov4pvg            Conditional average treatment effect of each row of X (the one ATE for a learner fitted without X).',
     "bvozju2h        factor's kind, its column and a value. Kinds: 0 the column, 1 the column to the power value, 2 one where the",
     'bvq2qeos        out : array or None, default=None',
+    "bvswukjz    points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example:",
     'bvtsfvdm        b : float or array',
     'bvtvuaso        Maximum SMACOF iterations per start.',
     'bvx5mhpkThe natural log of predict_proba(X), shape (n_samples, n_classes), columns in the order of classes_; -inf',
@@ -5205,6 +5212,7 @@ _DOC_LINES = (
     'bwkdyjpf            prediction too, which then needs more than one value per channel.',
     "bwn5n7ua            The shortcut's layers; None adds the block's input.",
     'bwnrd5ps    allow_missing : bool, default=False',
+    'bwpqtz6sDimensions of the decoder language model: batch, sequence, layers, vocabulary. Numbers held on the host.',
     'bwqmbhjfA vocabulary trained by BpeVocabularyTrainer.train.',
     "bwtbhil4    transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space.",
     'bwtjquk2        n : int or None, default=None',
@@ -5236,7 +5244,6 @@ _DOC_LINES = (
     "bydbbhyt        The numeric parameters of func, by name: {'alpha': a} for 'leaky_relu' (default 0.01) and 'elu' (default",
     'bydxeosj        not positive or max_tokens exceeds max_positions.',
     'byenvf6g        Seed of the random weights. None (the default) is the fixed seed 0, so an unseeded fit gives the same result',
-    'byh6f7tx    Stepping past total_steps is refused.',
     'byias5t5        The estimated covariance.',
     "byjxnebt        without one little-endian), 'utf-16-le' or 'utf-16-be', for the files of input='filename' and for documents",
     'bylbbo45        endog - fittedvalues.',
@@ -5253,6 +5260,7 @@ _DOC_LINES = (
     "bz423vhr    mlp : str, default='swiglu'",
     'bz4bkcg7        When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch,',
     'bz6c24k6        parameter tensors.',
+    'bz7t6bah    gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes',
     'bza7qtbj        factor : float',
     'bzdpqkil        seed from the stream, so repeated calls differ in a reproducible sequence.',
     "bzdpspob        The site labels, ascending (neuroCombat's estimates['batches']).",
@@ -5310,6 +5318,7 @@ _DOC_LINES = (
     'c3n5xb3a    jitter_ : scalar',
     'c3oxofd6        Type of the target; ``\'auto\'`` infers it from ``y``. One of: "auto", "binary", "continuous", "multiclass".',
     "c3pilltlNeighborhood components analysis: learns a linear map of the features, from class labels, under which a sample's",
+    "c3qbj3zg    random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the",
     'c3r2tm4j        Maximum number of L-BFGS iterations.',
     'c3rxklrf    pairwise_indices_ : list of arrays',
     'c3u4ke25        The training targets, normalized when normalize_y=True; one column per target for a 2-D `y`.',
@@ -5320,6 +5329,7 @@ _DOC_LINES = (
     'c3zorype            The parameter tensors to save, one or a list of at least one, in the order load_state returns them.',
     "c42572jz        with the fit's own draw at the read, on a fitted model and on one loaded from a file.",
     "c42kqajf        uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog",
+    'c44jjt5q    and base_momentum. Stepping past total_steps is refused.',
     'c4nhtpkaThe Kullback-Leibler divergence loss of the log-probabilities `input` against the probabilities `target`,',
     "c4olykup            Explain the first tree_limit trees only; None, a negative number or a number past the model's trees",
     'c4qecsbo        The window as the pair (1, length).',
@@ -5379,6 +5389,7 @@ _DOC_LINES = (
     'c6p4ximy        transpose, interpolated bilinearly at the data and the targets, which it must cover.',
     'c6padolk    k : int, default=30',
     'c6pr2ci7        gate_proj.weight : F32',
+    'c6qo5fkd    each restarted at its epoch 0 at its milestone. The rate is computed on the host.',
     'c6r5xqwd            n_genes; left out, every gene.',
     "c6s2n4t2        'RK45', 'RK23' and 'DOP853' with respect to y0, args and t_span: the derivative of the steps the solver took",
     'c6vey47b        lr_at(n).',
@@ -5601,6 +5612,7 @@ _DOC_LINES = (
     'chqpbjg2        largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf',
     'chqtrskw    gen_min_span_tree : bool, default=False',
     'chrburb6        none : none',
+    'chrqxovq    is made, and copied to the device for a fit.',
     "chvz5knl        Rows per tree: 'auto' means min(256, n_samples), a positive int is clipped to n_samples, a float in (0, 1]",
     'chwqc5va    sparse : scalar',
     "ci23jumq        The candidates drawn for the first iteration: an int, or 'exhaust' (as many as lets the last iteration use",
@@ -5761,7 +5773,6 @@ _DOC_LINES = (
     'cp4kgyur        Re-draw the row bag every this many iterations; 0 disables bagging.',
     'cp4qlydf        num_return_sequences : int or None, default=None',
     "cp5k6a5k            LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its",
-    "cp5s5mrk    gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.",
     'cp7ccpbc        userid : int or array',
     'cpals4jz    verbose : int or bool, default=0',
     'cpb6borb        *grads : array (F32/F64/F16/BF16/I32/I64/U8)',
@@ -5874,6 +5885,7 @@ _DOC_LINES = (
     'cto3vohw        When True, set `validation_fraction` of the training rows aside (drawn from `random_state`), score the',
     'ctoi6u42        return_smoothed_disturbance : bool, default=False',
     'cttas6db        Ordered only: the fold growth factor, greater than 1.',
+    'cttnc4zm    distribution, not equal in value.',
     "ctux53a4        the estimators' float64).",
     'ctwbq2qf    eigen_solver : str or None, default=None',
     "ctwijdul    params : str, default='ste'",
@@ -6190,6 +6202,7 @@ _DOC_LINES = (
     'ddepuldd    transition_functions : None, default=None',
     'ddfjdt3q    sort : bool, default=True',
     "ddhyiixa        `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or 'same'), `dilation`, `groups`, an optional",
+    'ddkaqdjs    are opened on first use, read on the host and closed by close().',
     'ddkfskgr            Non-seasonal AR order options, clipped to [0, 4] (or [0, s - 1] when seasonal).',
     'ddmwfdcv        The pre-clip total norm of the last step.',
     'ddqpmk6t        steps. It is looked at every 50 steps.',
@@ -6323,9 +6336,11 @@ _DOC_LINES = (
     "djxazv7b        (n,), 0 before the estimate's first time. With `interpolate=True` it interpolates linearly between the",
     'djxkxc7n        Record each operation so backward can differentiate the composition.',
     'djywugcc            The iteration, counted from 0, after which the working correlation is first updated; it is 0 until then.',
+    "djyyhwnt    (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's. The rate is computed",
     'djz6vole            in turn. Required when the model has exog, refused otherwise.',
     "dk3662pu    aggr : str, default='mean'",
     'dk5ey4vs    in_channels : int or float or bool or str or None or tuple or list',
+    'dkat7t4f    neighbor graph. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written',
     'dkbck5xl    affine : bool, default=True',
     'dkbkcgzy        Eigenvectors of the basis kernel matrix.',
     'dkfjoopy        competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when',
@@ -6515,6 +6530,7 @@ _DOC_LINES = (
     'dsvg2azl    align_corners : int or float or bool or str or None or tuple or list, default=None',
     'dsvlq5zi    lstm__grad_bias_ih_l0_ : array of shape [4d]',
     "dsxz5afo        value (the mean, the median or the alpha-quantile of y; 0 for init='zero'). scikit-learn holds a",
+    'dsyiedl5    cov=[[1, 0], [0, 1]]).random(8).',
     'dsypyjmz        sigma_scale : float or tuple, default=0.125',
     'dt2mgmpf            parameters.',
     'dt2wryvz        "mutual_info", "alternate".',
@@ -6796,6 +6812,7 @@ _DOC_LINES = (
     "eacc6zcq        Wishart degrees of freedom of each component (one value for 'tied').",
     'eaenybjp        bias_hh : int',
     'eaf2iqofThe predictions predict(start, end, exog) returns with a central prediction interval of probability level',
+    'eak4fkvz    length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host.',
     'ealy7zrs            True divides the gradient of each row by how often its id occurs in `input` (padding_idx positions are',
     'ean35nyn    batch_size : int or None, default=None',
     'eaq6fkzx            None, or a GradScaler (as torch.amp.GradScaler: its init_scale, growth_factor, backoff_factor,',
@@ -6949,6 +6966,7 @@ _DOC_LINES = (
     'ehub4s3b        `distances` aligned to them when `return_distance=True`; with `count_only=True` only `counts`, the number of',
     'ehuke6rh    max_subpopulation : int or float, default=10000.0',
     'ehv5yiaw        grad_output : array-like',
+    'ehv6oxz5Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and',
     'ehvuy34w    normalize_y : bool, default=False',
     "ehxmfvd3            The targets, a tensor of this session with the predictions' shape.",
     "ei3c2xfu        (1.0 for 'chi2').",
@@ -6973,7 +6991,6 @@ _DOC_LINES = (
     "eis3ntpg        The model residuals, the same values as forecasts_error, statsmodels' (nobs,) for one series, (n_series,",
     'eitfhlcr        Where the block runs: None on this library\'s device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the',
     'eiuy5x7s        gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not',
-    "eiwodunr    how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The",
     "eixlodj7            'start'.",
     'ej2kwtum    initializers : scalar',
     'ej3foead        b_d : int or None, default=None',
@@ -6991,7 +7008,6 @@ _DOC_LINES = (
     'ejngc5ml            Row of the treated row of each matched pair.',
     'ejnm7wij        inference session the call is captured, saved and replayed like every operation, so a Program holds it. An',
     'ejpsnxmx            The predictive mean, from the same query.',
-    'ejqgkxzo    and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).',
     'ejrwiwjz        Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs',
     'ejtipzdg        Where the decomposition runs. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the',
     "ejuh4rlp    sampler's model).",
@@ -7261,10 +7277,10 @@ _DOC_LINES = (
     'ewo6qzfp        d_state : int or float or bool or str or None or tuple or list, default=16',
     "ewpzgtsm    transform_algorithm : str, default='omp'",
     "ewqdrpa7            The two norms have biases (two more weight arrays); needs norm='layernorm'.",
-    'ewskf4gx    torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32);',
     'ewswyga6            The predictive standard deviation; negative variances from rounding are clamped to zero (`clamped_`,',
     'ewteqd6k        Number of trees; at least 1.',
     'ewtynzre    max_iterations : int or None, default=None',
+    'ewui5qze    initializers, held on the host.',
     'ewvdrxl5    n_baseline_knots : int or None, default=None',
     'ex47lbrk    obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An',
     'ex4yrvxp    _vote_form : array of shape [w]',
@@ -7331,6 +7347,7 @@ _DOC_LINES = (
     "f2uf6r6f        The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is",
     "f2uiit6g            arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list",
     'f2urkvdi            Seed of the draws, an int in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from',
+    'f2waabpg    split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU',
     'f2ykc3gy        zero or positive for an inlier. Raises NotFittedError before fit.',
     'f2zgr7ki            (True) words are left out, as torch.nn.MultiheadAttention; a float tensor is added to the scaled scores.',
     'f32crelw        The window: an int or (height, width).',
@@ -7384,6 +7401,7 @@ _DOC_LINES = (
     "f5ivzes4    mode : str, default='triangular'",
     'f5jr5nos        True: estimator is a list of three fitted estimators and fit is not called.',
     'f5nmyuof        fit(strata=...); giving both raises ValueError.',
+    'f5nzfmen    MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).',
     'f5pqsvvm        The current backoff factor.',
     'f5rkachd    pvalues : array of shape [k]',
     'f5rvjbcc    ignore_implicit_zeros : bool, default=False',
@@ -7425,7 +7443,6 @@ _DOC_LINES = (
     'f7rye6y5        includes_fixed : bool, default=False',
     'f7sdr4l5        for each input of `argnums`, the cotangent pulled back to that input (the gradient of sum(output *',
     'f7t7egpk            A zero Mamba2State.',
-    'f7tjgrth    the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble',
     'f7tjznn4        im) pairs with a last axis of 2 when pairs=True). Returns float32 fields of shape (..., 2, nlat, nlon), the',
     'f7tvwx6s    components_ : array of shape [q,d]',
     'f7udddfb        stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit.',
@@ -7565,6 +7582,7 @@ _DOC_LINES = (
     'fgnxfeod        norm_first : int or float or bool or str or None or tuple or list, default=False',
     'fgoyejit        The epochs of the decay.',
     'fgpxervs        Height and width of the output.',
+    'fgscufk2Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host.',
     'fgsmn2maTrain the network from its seeded initial weights: one block per entry of conv_channels (a convolution of',
     'fgte55pk        length; normalizing over more than the last axis raises. Returns a new tensor.',
     'fgtrl2pn    intercepts_ : list of arrays',
@@ -7573,6 +7591,7 @@ _DOC_LINES = (
     'fh2tmvmh    ignore_index : int or float or bool or str or None or tuple or list, default=-100',
     'fh3achm7        relu, erf, gelu, silu, leaky_relu, elu, the hard sigmoid and swish, clamp, floor, ceil, round, sign, the',
     'fh4prj6h        log_partial_hazard : F64',
+    'fh7j2lml    float32); Sequential.configure trains with it once per epoch.',
     "fhaccrhs        - p), from the fit's seed; at prediction it passes the input through. Returns the model.",
     "fhbfskxvThe Gumbel copula, C(u) = exp(-(sum (-log u_i)^theta)^(1/theta)), after statsmodels' GumbelCopula (theta >= 1).",
     "fhbvg6uhThe exact SHAP interaction values of the model's raw output for each row of X: entry (i, j) for i != j is",
@@ -7648,6 +7667,7 @@ _DOC_LINES = (
     'fkpbvso5|x| elementwise. Returns a new tensor.',
     "fkqpd5vi        `scoring`'s score; without one, cv=None: minus the mean squared leave-one-out error, otherwise the mean R^2",
     'fkquxqypDraw n_samples rows from the estimated density: each draw picks a training row (by its sample weight) and',
+    "fkrhbxsh    default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum",
     'fkry4jlr        A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``.',
     'fkvxemkyKernel principal component analysis.',
     'fky35r5gThe smooth L1 loss of `input` against `target` with threshold `beta`, reduced by `reduction`, as',
@@ -7688,6 +7708,7 @@ _DOC_LINES = (
     'fmxqsfzd        Whether to compute the log marginal likelihood at each iteration and once more at the end (`scores_`).',
     "fmxtu7ty        ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear",
     "fmzd6ew3        Where the computation runs: None uses this library's device; another device is refused naming the library",
+    'fn2bbeto    are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5],',
     'fn37oktm        "l2_sqrt_expanded".',
     'fn4au4xw        "dirichlet_process", "dirichlet_distribution".',
     "fn4mc6oqDiffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt): the distance from the root",
@@ -7819,7 +7840,6 @@ _DOC_LINES = (
     'fss7qd5e        conv1d.bias : F32',
     'fssheens        Total number of parameters.',
     "fstzxzhl        Optimizer tolerance, greater than 0 (cuML's default).",
-    'fsujepgeConvert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are',
     'fsxuc3n3        Standard errors of the variance parameters: the lower triangle of cov_re row by row, then vcomp; as',
     'fszbfz4t        coordinates in `embedding_`, and so has a new row of transform; `_knn_indices` and `_knn_dists` hold -1 and',
     "fsztvb2m        Each member's arena starts and counts, features, trees and outputs (float64).",
@@ -7981,6 +8001,7 @@ _DOC_LINES = (
     'g32rnifn        Seed of the k-means initialization and the random rotation. Also takes a `RandomStream`: each fit draws its',
     'g3655bfm        The soft shrinkage threshold.',
     'g36ewcq5            A JSON object: format, device, complete (whether every operation was counted), opaque_external_calls,',
+    "g3bdwxzw    are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24,",
     'g3dmk3gu1 where every element of x along `axis` (every axis when None) is nonzero, else 0. Returns a new tensor.',
     "g3f3ryfa        is CatBoost's automatic rate, a formula of the number of rows and of iterations (its constants depend on the",
     'g3g243tb        param : F64',
@@ -8150,6 +8171,7 @@ _DOC_LINES = (
     'gcn5oim3            the largest score.',
     'gcomidmx            models).',
     "gcoqxy5u        sample_weight, one non-negative number per row, sets each row's chance of being drawn into a tree's",
+    'gcpc4ite    its own copy on the device.',
     'gcrgwe6h    maxiter : int, default=1000',
     "gcsvmsmm            The activation applied to the result: None (none), 'relu', 'sigmoid', 'tanh' or 'softmax' (over the last",
     'gctjfenlAppend a pixel unshuffle, the inverse of pixel_shuffle: (C, H * r, W * r) samples become (C * r^2, H, W), r',
@@ -8208,6 +8230,7 @@ _DOC_LINES = (
     'gfigtpio        Mix of fuzzy union (1) and intersection (0).',
     'gfioimzd            Lower end of the interval of the ATT.',
     'gfmywc2vThe outer product of the vectors input and vec2 (each read flat), a matrix of shape (len(input), len(vec2)),',
+    "gfnr3aq3    get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host.",
     "gfpc42zjEach row's partial hazard, exp((x - norm_mean_) . params_), its hazard relative to a subject at the training",
     'gftouede        dropout_p : float, default=0.0',
     'gftpffjl        kept component whose singular value is 0 is refused. Not read with `whiten=False`. One of: "eigh", "svd".',
@@ -8351,6 +8374,7 @@ _DOC_LINES = (
     "gmboe73k        The padding's value.",
     'gmdt5lf3        delta / sigma; None without enable_statistics.',
     'gmdw7ffk        "fmin_l_bfgs_b", "none", "nonE", "noNe", "noNE", "nOne", "nOnE", "nONe", "nONE", "None", "NonE", "NoNe",',
+    "gmfe624o    the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.",
     'gmgzqrtz        o_proj.weight : F32',
     "gmid67ev        Distance metric of the neighbor graph: 'euclidean' ('l2'), 'sqeuclidean', 'cosine', 'correlation',",
     "gmle33qv        Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Both give the same",
@@ -8612,7 +8636,6 @@ _DOC_LINES = (
     'gzphl7zu        step is the one size every step has and the last column is 1: the objective is evaluated once a pass, for',
     'gzr4lbwd    n_candidates_ : array of shape [n]',
     'gztfevs2            Also readable by name (`result.indptr`).',
-    'gztvmdwj    momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum.',
     'gzwwodee            ids.',
     'gzxelza4    lb : float or array or list or None, default=None',
     'gzxyadh4        ValueError. One of: "diag", "spherical".',
@@ -8852,6 +8875,7 @@ _DOC_LINES = (
     'hhi3n4rp            norm weight, in_proj, conv weight, conv bias, x_proj, dt_proj weight, dt bias, A_log, D and out_proj;',
     "hhizbk7x        are taken in group order, and the options a group does not give are this optimizer's. A parameter in two",
     'hhkddyfk        reproducible sequence.',
+    "hhludk7m    torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32.",
     'hhmxhsbw    _missing_features : array of shape [m]',
     'hhni674g        The most subsets: every subset is taken when there are at most this many, else this many random ones.',
     'hhqpim5s        coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct',
@@ -9260,6 +9284,7 @@ _DOC_LINES = (
     "i374ikn7The final estimator's predict_proba on the kept columns of X. Needs an estimator that has predict_proba.",
     'i3ahto7i        Numeric mode; None uses the model\'s. One of: "fast", "identical". Kernels exist for: identical, fast; the',
     'i3aq4kpb    autoregressive : int or None, default=None',
+    "i3gldnqe    eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host.",
     'i3htmex7        classes : TEXT',
     'i3hy2vfd        CompoundKernel and for a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) *',
     "i3iktl6f            The gate's layers.",
@@ -9306,6 +9331,7 @@ _DOC_LINES = (
     'i56cqssm    n_timesteps_ : scalar',
     'i5b3vilf        The scale of every element in the last training forward; None otherwise.',
     'i5brpumbx of shape (N, C, H * r, W * r) rearranged to (N, C * r^2, H, W), r = `downscale_factor`. Returns a new',
+    "i5drdk44    normalized values differ from scikit-learn's float64 ones in the last digits of a float32.",
     'i5dx7domHolt-Winters exponential smoothing for a batch of seasonal series.',
     'i5eegrxm        not changed.',
     "i5gkwcpn            The slope of the linear part, torch's 1/6 by default (ONNX's HardSigmoid: 0.2).",
@@ -9343,18 +9369,15 @@ _DOC_LINES = (
     "i7aet3im        (*args, **kwargs) are refused: the target is the sampler's model object. Raises ValueError when num_samples",
     'i7azov4m        Down-weighting of the early online iterations.',
     "i7ejduai        First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale).",
-    'i7fdc5od    CausalLM.stream, stream_text and resume_generation.',
     "i7gyztlzTrain across processes: join a cross_vendor.Coordinator's group as a Worker owning these logical shards.",
     'i7jj4xc2Continue a text prompt: `text` is encoded with `tokenizer` as its encode does (with its template, a special',
     'i7k3gk5h    sigmaY : float, default=0.005',
     'i7lkqqnl    n_events_ : scalar',
     'i7m7nwm3    bos_ids : tuple, default=None',
-    'i7nlnnq7    time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The',
     'i7ny3u6x        The cutoff on the normalized dispersion when ``n_top_genes`` is None.',
     'i7qaacct            The step; None is kernel_size.',
     'i7qvojrs        The degree of each training row in the affinity graph; empty when the fit keeps no prediction data',
     "i7twnlvp        The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule",
-    'i7usci6d    are opened on first use and closed by close().',
     'i7x66lzk    features_ : array of shape [m]',
     'i7xtki4i        norm : estimator or None, default=None',
     'ia3fneq3    q_sqrt_ : array of shape [m,m]',
@@ -9534,7 +9557,6 @@ _DOC_LINES = (
     'ihrwsig4    batch_size_ : scalar',
     'ihxooilb            Also readable by name (`result.smoothed_state_means`).',
     "ihyiuq3e        The coefficients along the refit's path, one column per entry of `alphas_`.",
-    'ihz5qqz4    into it at construction and at every `step()`.',
     "ihz63vzf        The wells of the 'point_log' drift term, one row (x, y, strength) each: the term is -strength log(distance",
     'ihzy3uzr    tol : float or None, default=0.001',
     "ii3tj5xc            the same counter repeats them. None takes the session's next draw: other masks at every call, the same",
@@ -10040,7 +10062,6 @@ _DOC_LINES = (
     'j5zwz34p    l1_ratio : float or list, default=0.5',
     'j64i3ohn        Number of folds per repeat, at least 2.',
     'j64qvjb7    is_causal : int or float or bool or str or None or tuple or list, default=False',
-    "j66siafc    own stream (Philox4x32-10), never NumPy's.",
     "j67kq4uf        Use Nesterov momentum with the 'sgd' solver.",
     'j6a5cktf    max_batch_size : int, default=4096',
     'j6djcin4    cofactor : float, default=5.0',
@@ -10143,6 +10164,7 @@ _DOC_LINES = (
     'jd6eltlc        optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns',
     'jdakwzzqThe smallest integer not below x, elementwise. Returns a new tensor.',
     'jdaoyjav        largest change falls below tol times the largest absolute observed value. y is ignored. Returns the',
+    "jdbeegviSobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points",
     "jdggcvouFit the estimator as `fit` does and return the training rows' predictions from the same call.",
     'jdjhygs3    interaction_only : bool, default=False',
     'jdk5ia7q        The training loss after each iteration.',
@@ -10280,6 +10302,7 @@ _DOC_LINES = (
     "jk7pj7ug        What the fit, `inertia_` and `score` add up for a row: with 'euclidean' and 'l2_expanded', which are the",
     'jkbbxeab        layer.',
     'jkbmmwnl            An optional bias tensor of this session, added to the result; None adds none.',
+    'jkfivzjeToken-by-token decoding on one Mamba2Block and one Mamba2State. Weights and state stay on the device between',
     'jkfjewdl        `reverse=True` runs backwards. Returns the output sequence and, with `return_state=True`, the final (h, c).',
     'jkh4ehdy    nbrs_ : scalar',
     'jkjmpgnhThe subset accuracy: the share of rows (weighted by sample_weight) whose every output is predicted right.',
@@ -10442,7 +10465,6 @@ _DOC_LINES = (
     "jtljyyljThe model's layers in order, as a list with one tuple per layer: (name, arg0, arg1, float_arg) or (name,",
     'jtmlhfi6        Coefficients: shape (n_features,) for two classes, (n_classes, n_features) for more.',
     'jtobtkdd        Number of combinations to try.',
-    'jtovid5z    distribution, not in value.',
     'jtpl4z6sThe header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its',
     'jtt5hnog            float32[n_total]: the gradient to add.',
     'jtvahhqiThe natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0.',
@@ -10572,7 +10594,6 @@ _DOC_LINES = (
     'k2suyouj        The safetensors dtype spelling.',
     "k2tof2qx        output : int or float or bool or str or None or tuple or list, default='sequence'",
     'k2tz3d7i    encodings_ : list of arrays',
-    'k2x2mryiKV cache of a TransformerBlock, owned by the caller.',
     'k2xdsykq    split_sign : bool, default=False',
     "k2y3rgzs        Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same.",
     'k32uvc4r        array of shape [n,q]',
@@ -10590,8 +10611,8 @@ _DOC_LINES = (
     'k3m6agpc        Variance explained by each component.',
     "k3pdamrf        stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce",
     "k3t4qqpe            Put with a '.' in front of every name.",
+    "k3tls5mu    hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed",
     "k3ugsqskInverse vector spherical harmonic transform to real tangent fields, as torch-harmonics' InverseRealVectorSHT.",
-    'k3umdlih    backward, one call each.',
     "k3vw4inl        With 'average_power': True or None take the log of the band power, False standardizes it by `mean_` and",
     'k3yenlx2    max_iter : int, default=1000',
     'k42jpgtp            The mean of each state given every observation; one row per (filter, step).',
@@ -10669,6 +10690,7 @@ _DOC_LINES = (
     'k7sldfa5            The output size: an integer or (depth, height, width).',
     "k7tktgcu            'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16); refused otherwise in the reader's",
     "k7tlndtg        profile is not the model's. Returns None.",
+    'k7vkixrl    own copy on the device.',
     "k7w2du26            key['p'] (the float32 probability widened).",
     'k7xhgcuh        weight_recopies : I64',
     'ka2pbrep        The spacing between window taps as the pair (1, spacing).',
@@ -10699,6 +10721,7 @@ _DOC_LINES = (
     'kbqfbkaj        body : estimator',
     'kbre6lop        with `vmap` for per-unit gradients, and differentiated again. Served for programs written from add, sub,',
     'kbrrz4cf        gen_min_span_tree=True; raises ValueError otherwise.',
+    'kbxzpspqToken-by-token decoding on one Mamba1Block and one Mamba1State. Weights and state stay on the device between',
     'kc2agf6l            their scores. Given with y_val; early_stopping=False with them raises ValueError.',
     'kc2reffo        Log partial likelihood with every coefficient zero.',
     'kc2y7k7u        unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features,',
@@ -10713,7 +10736,6 @@ _DOC_LINES = (
     'kcgcc7q5Non-negative matrix factorization ``X ~ W @ H``.',
     "kciioedi        True: the final fit takes the data as centred (`location_` is zero). The splits' covariances are always",
     'kcju7zzb        params and dep_params, then dep_params minus its estimate from the residuals at params. All zeros at an',
-    'kckonnufToken-by-token decoding on one Mamba2Block and one Mamba2State.',
     'kclhxvl4Ordinary least squares linear regression.',
     'kcobrpkm    X_transformed_fit_ : array of shape [n,c]',
     'kcpy24xn    Q1 : scalar',
@@ -10728,7 +10750,6 @@ _DOC_LINES = (
     'kd3r47k4        The final perplexity score on the training set.',
     'kd5dkcjr        sparse=True, else the dense array.',
     'kd6eu3ji    lin__grad_weight_ : array of shape [d,d]',
-    "kd7fs4fb    2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng",
     'kd7i437a    min_cluster_size : int, default=5',
     "kda2pjpv        The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).",
     'kdbx2s6n            Must be False: the model itself is returned. Load its `state_dict()` into another model for a copy.',
@@ -10738,11 +10759,11 @@ _DOC_LINES = (
     'kdgn6enh    lbfgs_memory : int, default=5',
     'kdgodyzsCopy this program into native workers with sharded optimizer state; keep logical_shards unchanged when',
     'kdjlooig        bias2 : int',
-    'kdolghje    neighbor graph.',
     'kdsywjxk        a fit that reaches it warns.',
     "kdz6e4hs            True: keep the next forward's graph for every later forward; False: use the edges each forward is given.",
     'ke2ubh5x        The prior of the document-topic distribution used.',
     "ke35z46j2-D average pooling layer, as PyTorch's nn.AvgPool2d.",
+    'ke3eavuv    tensors are read on the host.',
     "ke3rpqbo        random_strength=1 for CatBoost's default there. L2 and NewtonL2 add none, and refuse a value above 0.",
     'ke6qu5hc            Positions removed at both ends of the output.',
     "keawgz2u        A leaf with fewer than this many rows is not split, as CatBoost's parameter reference states it (LightGBM's",
@@ -10764,6 +10785,7 @@ _DOC_LINES = (
     'kes24h2w        Akaike information criterion.',
     'kesks3dl            The names of the inputs and parameters whose gradient is asked: the names the model declares for its',
     'kevzrateAppend an adaptive 1-D max pool to the fixed output length `output_size`. Returns the model.',
+    'kezkebwk    which is its own nearest neighbor among the training samples. The fitted samples are held on the host, one copy',
     'kf2xd5sjSave the complete program and its training state to `path`, for `Session.load_distributed` or',
     'kf2y7fx3        Random offsets.',
     'kf3fnkcl        Step size; \'auto\' uses max(n_samples / early_exaggeration / 4, 50). One of: "auto".',
@@ -11052,7 +11074,6 @@ _DOC_LINES = (
     'krvbe7xg        values: a model whose precision factors are tied, diagonal or spherical draws as the full model with the',
     'krvz7qdb        The robust location.',
     "krxcumd3        is float32, else float64; a sparse CSR matrix of that shape when a transformer's output is one",
-    "kryxnaui    lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).",
     'krz4jpji        checkpoint : dict of arrays',
     'krzkfrdt        LinearRegression only).',
     'ks34wtgh        admissible model is fitted and the one with the smallest corrected Akaike criterion (AICc) kept, the earlier',
@@ -11089,6 +11110,7 @@ _DOC_LINES = (
     'kttbv3ou        and `groups` as torch.nn.functional.conv3d. Returns a new tensor.',
     "ktwdbus4        The noise's factor: 1 samples the target, 0 is gradient ascent on it.",
     "ktx3reaa        'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take them from one",
+    'ktzl6z2l    optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum',
     'ku2tfdmo        Intercepts (zeros when ``trend="n"``).',
     'ku34yk7g        target : int',
     'ku5nmpcu        which : int, default=2',
@@ -11212,6 +11234,7 @@ _DOC_LINES = (
     'kzotukdc        A scorer name from get_scorer_names, several names (a multi-metric search; C: one text, the names joined by',
     'kzpslnur        coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose',
     'kzqtpzyx    initf : str or None, default=None',
+    'kzqwgdcr    Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back.',
     'kzvocwuz            axis).',
     'kzwfxi4l        Eigenvectors of the centered kernel matrix.',
     'kzxx2aey        The rows of the support (a mask: True in, False out).',
@@ -11232,7 +11255,6 @@ _DOC_LINES = (
     'l2msaxv6        "precomputed".',
     'l2ntllu2Mini-batch k-means clustering.',
     "l2nv2x7w        schedule's. Returns None.",
-    "l2ocrq7s    the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points",
     'l2qg37ax        path and the final fit.',
     'l2r247ld        shape (n_samples,), the component each row came from. With no seed (`random_state` None) the draws are the',
     "l2rqfphh            A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64",
@@ -11545,6 +11567,7 @@ _DOC_LINES = (
     'lihjq5ok        nothing.',
     'liipkl6u        Two integers about the last fit: how many blocks of rows one step handed the next in host memory although',
     'liivakdh        a ``fit``, and ``fit`` reads no ``y`` and fits nothing. NotFittedError when the estimator is not fitted.',
+    'lijsnyynKV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its',
     'likc2pgy        final_state : I64',
     'likmshxm        low_memory : bool, default=False',
     "lilhvijl        ``torch.optim.SGD``'s Nesterov momentum, for ``optimizer='sgd'``.",
@@ -11646,7 +11669,6 @@ _DOC_LINES = (
     'loff4jjx    item_factors : array of shape [d,f]',
     "lofxhkhv            The state in torch's layout: 'state' maps each parameter's index to its step and buffer handles (and",
     'loh4ntuj        set_params(n_clusters=...). Returns the estimator.',
-    'loiezlpe    Session.load_distributed.',
     "lojihdur        Correct clusters with the predecessors of the ordering ('xi' extraction).",
     "loln5swh            ypoints[i])), or 'masked': the grid without the cells `mask` leaves out.",
     "lomgzc4e        to at least 0.01 and rescales its diagonal to 1; 'nearest' finds the nearest correlation matrix with such",
@@ -11684,6 +11706,7 @@ _DOC_LINES = (
     'lq2ptth7        SAEM: step size exponent of the exploratory iterations.',
     'lq63da6v            Survival probability at each time (X holds the times, one column).',
     "lq734xypExtra-trees regressor with scikit-learn's defaults.",
+    'lqa6s7v4    text is read on the host.',
     "lqbn6ju4        lifelines' summary columns, one row per parameter.",
     'lqdslmtu    covariate_bounds : array or None, default=None',
     'lqdyvq4v    penalty_normalized : bool, default=True',
@@ -11768,6 +11791,7 @@ _DOC_LINES = (
     "luuyno7e            Each name's byte count.",
     'lv5jrlz7    inputs : tuple, default=None',
     'lv6tzv74            (CD, 4), CD = d_inner + 256',
+    'lvbrwijq    library adds them on its device.',
     'lvbxfntv        approx_contribs : bool, default=False',
     'lvbzulks            other.',
     "lvezbuus    ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and",
@@ -11877,6 +11901,7 @@ _DOC_LINES = (
     'm23tvozm        True.',
     "m24bn3tu    dispersion : str, default='gene'",
     'm27beawd        num_draws is num_samples // thinning. Raises RuntimeError before run.',
+    'm2faejap    matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to',
     "m2hvgy2k        file atomically; LanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a",
     'm2j7ojaa        fits one per pair of classes on the rows of those two classes and predicts the class with the most votes,',
     'm2kfowkf            ``simulations`` simulated paths from the end of the fitted series. ``"bootstrap"``: the same with',
@@ -12175,7 +12200,6 @@ _DOC_LINES = (
     "mjjm2bab        has two columns: the change of that component's iteration and the component's index. None when",
     "mjkpsfr4The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner",
     'mjkwo6gg        its consistency factor), `precision_`, `support_` and `dist_` from them; `fit` has made this step already,',
-    "mjo3aq3s    drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable",
     "mjubxt75            The running statistics' update weight in [0, 1]: running = (1 - bn_momentum) * running + bn_momentum *",
     "mjvumbtt        adagrad: the group's lr_decay.",
     'mjvzn2nm        The regressor. None uses LinearRegression(). With prefit=True it must already be fitted.',
@@ -12237,6 +12261,7 @@ _DOC_LINES = (
     "mmy3akdi        the value the stopping test compares) and the start's index. `stress_` is the best start's final stress,",
     'mn6bguor        Share of the penalty that is the L1 term; 0 is ridge.',
     'mn6zyfyn        tuple (effect, lower, upper)',
+    'mn7pfpcr    time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. A GPU',
     'mnc4xn3fClassifier that votes among the k nearest training points.',
     'mndglskr            Keep the smoothed state disturbances (smoothed_state_disturbance).',
     "mne5qigi        Each node's leaf values, nodes x outputs (float32).",
@@ -12253,6 +12278,7 @@ _DOC_LINES = (
     'mnvt6uyg        The epoch, step, seed, logical shard count and next batch row.',
     "mnwqwlz2        Value used by ``strategy='constant'``; None means 0.",
     'mnyaksk6        label y, and add up to it less the mean loss of the background rows at that label.',
+    'mo2lav2g    CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host.',
     'mo3drp4h    epsilon : float, default=0.1',
     'mo4gef3oMulti-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over',
     'mo6fc7md        for drain_events, appended to log_path when given, checked against expected_commits when given, and a',
@@ -12304,6 +12330,7 @@ _DOC_LINES = (
     'mqayogyo        (n_series, nobs) for several; 0 in the diffuse burn-in steps and at a missing observation, so the terms sum',
     'mqetwgc5    data_schedule : scalar',
     'mqeylae5        order; load_state_dict takes the same dict back.',
+    "mqf53msr    scrambled points are SciPy's in distribution, not in value.",
     "mqgt26uu        X and returns its one effect, intercept_ or a model_final's one prediction. T0 and T1 are two of the",
     'mqj76wwb        alpha : int or float or bool or str or None or tuple or list, default=1.0',
     'mqkxtqw7        Evidence lower bound at the end of the fit.',
@@ -12434,6 +12461,7 @@ _DOC_LINES = (
     "mxwkx7xo        one-dimensional, a cov that is not square or not of mean's length, and LinAlgError for a cov that is not",
     'mxxiivqb        input_grad : bool, default=False',
     'mxz2p53m        Seed for the random order, the feature draws and the posterior samples. None uses seed 0. Also takes a',
+    'mxzfzbzg    of a tensor a fit, and the graph is written there.',
     'mxzj3rpe    outputs_2d_ : scalar',
     'mxzzh2z3        The ci_labels passed to fit.',
     "my2u6gnk        'int4', 'mxfp8' and 'mxfp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16',",
@@ -12582,7 +12610,6 @@ _DOC_LINES = (
     'n6luilog    nearest neighbors tend to share its class. Use it before a nearest-neighbor classifier, or with few components',
     'n6macyo5            The decoded bytes.',
     "n6mxtotr        Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with",
-    'n6nshq4v    Sequential.configure trains with it once per epoch.',
     'n6ogzpem        Vocabulary size.',
     'n6olf5ms    reconstruction_error_ : scalar',
     "n6p4n4lu        One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2' or 'precomputed'.",
@@ -12733,7 +12760,6 @@ _DOC_LINES = (
     "ng2ofox2    nonlinearity : str, default='tanh'",
     'ng2sjvztGive a trainer made with named parameters its tensors, once, before any other call: one float32 array per',
     'ng2vn2bj        the categories of its feature or the value tuples of its feature combination in the training rows, so a',
-    'ng3gurq3    counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4,',
     "ng3jdkosThe final estimator's decision_function on the kept columns of X. Needs an estimator that has",
     'ng6yoaw7        of its own neighbors. Raises before fit and for a radius that is not positive and finite.',
     'ng7fofvm        NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth.',
@@ -13439,7 +13465,6 @@ _DOC_LINES = (
     'ohlvwnpvKalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model.',
     "ohosjj3g            Keep the reduced axis with length 1; None and False, the default as torch's, drop it.",
     'ohqg6gxj            `arrays`, named here by its place. None when no argument is given by position.',
-    'ohrn6vtf    longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).',
     'ohrsxdz4    anisotropy_scaling_z : float, default=1.0',
     'ohtk5slu        the place of the leaf in get_leaf_values, after the leaves of the trees before it. For a model of numeric',
     'ohtp5jxc        tuple (ids, counts)',
@@ -13516,7 +13541,6 @@ _DOC_LINES = (
     'ol6bskjn    min_categories : int or float or list or array or None, default=None',
     'ol6froh2        The chained setting the worker was made with.',
     'olb34oza        Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each',
-    "olbhdctq    eps 1e-8 (PyTorch's defaults) on the epoch's loss.",
     'olblw2y7    key_padding_mask : int or float or bool or str or None or tuple or list, default=False',
     'olbobwcy    dual_gap_ : scalar',
     'olclnuyz        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded',
@@ -13572,6 +13596,7 @@ _DOC_LINES = (
     "onq2akpo            'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns,",
     'onqtrwal        list of them. For the first two a lag is the value of y that many steps back; for the last two it is the',
     'onre6jwp            cached position.',
+    'onri2gok    are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.',
     'onuif5gm    converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its',
     "onv2wkzs        The metric of the held-out queries of a ranking loss, written as CatBoost writes it: 'PFound', or",
     'onwfgkr3            The parameters the Hessian is taken over together, one or a list.',
@@ -13665,6 +13690,7 @@ _DOC_LINES = (
     'orenspxnThe fitted model as a dict: every parameter (a copy), n_genes, n_batch, n_labels, n_epochs, the loss curve,',
     'orfylrio    resolution_parameter : float or int or None, default=1',
     'orho3jpy        split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on',
+    'ori2c75tBIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. The',
     'orjbrw3fPut the kept columns of X (n_samples, n_features_) back in their places among the n_features_in_ columns,',
     'orlxdwm2Project X, and y when it is given, onto the weights: float32 scores of shape (n_samples, n_components), one',
     'ornwujui        fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and',
@@ -13778,7 +13804,6 @@ _DOC_LINES = (
     'oxs5ufnj        count_include_pad : bool, default=True',
     'oxsjqbde        "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber",',
     "oxszkjad            arrays; the first one's length is d_model.",
-    'oxuqjyod    each restarted at its epoch 0 at its milestone.',
     'oxvtz7jt        `cut_distance` share a cluster. An int32 array with one label per row the fit saw, -1 for the points of a',
     'oxy3dcre    weight : bool, default=False',
     'oy2hrupa        tuple (x, norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, x_proj.weight, dt_proj.weight, dt_proj.bias, A_log, D, out_proj.weight)',
@@ -13930,6 +13955,7 @@ _DOC_LINES = (
     "p6t4ei2mTake one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update",
     'p6tulnwx            on, the shape, type and bytes of its value, what it reads back to the host, and which optimization pass',
     'p6wiqmzv        without looking whether others are nearer than the radius; here every point keeps the distance.',
+    "p6xq7rt7    bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the",
     "p6xxzk2n        'focei', 'foce', 'fo', 'laplace' or 'saem'.",
     'p6ywzpj3        before fit and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or',
     'p725xlqo        `param_groups[g][name] = value`).',
@@ -14003,7 +14029,6 @@ _DOC_LINES = (
     "pcnz2oyo    batch_size : int or str or None, default='auto'",
     'pcnzdnqw        AdamW epsilon (> 0).',
     "pcohn56a        Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's size;",
-    'pcqn23g3One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.',
     'pcqvk6xr        Number of outputs (classes for a multiclass model, else 1).',
     'pcrc4zraGo back to the first point of the sequence. Returns the engine.',
     'pcrgfhtm            results, the others tensors saved for backward.',
@@ -14568,6 +14593,7 @@ _DOC_LINES = (
     "q6guzhcv        the sampling options, the decode state of every layer, the bytes of a text stream's unfinished character,",
     "q6jxhq7e        The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32",
     "q6k4lkei        (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result",
+    'q6kyy3eyGeneralized linear mixed model for binary and count data, fitted by the Laplace approximation. The arrays given',
     'q6n5okzb        exact solution; its size says how far the fit stopped from one. Available when score_jacobian is.',
     "q6niqu6z    alpha_H : float or str, default='same'",
     'q6nskltn        Subjects in the fit.',
@@ -14636,11 +14662,13 @@ _DOC_LINES = (
     "qc5dofcw        ascending; the candidates in the order they were tried; the series of a group ascending). Each series'",
     'qc6i3trx        dtype, or sparse CSR, CSC or COO), with optional per-cell `batch` codes and `labels` codes 0, 1, ... (labels',
     'qc7avwil        its influence-function standard error, p-value and level 1 - alpha interval. Returns the estimator. Raises',
+    'qcbk3s2dA Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from. Its',
     "qcbmlovj        state's value). Raises an error when an array is missing or of another shape, or when the layers were",
     'qccmjoq5    kalman_gain : array of shape [r,o]',
     'qcd5cyi3    xdim : int, default=10',
     'qcdvruji        n_classes), columns in the order of `classes_`. Raises for a model fitted with a loss other than',
     "qce4hyql        nsamples : int or str, default='auto'",
+    'qcecml35    points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples',
     'qcf2fsar    cov_params_default : array of shape [k,k]',
     'qcfmblj6        stops there). \'auto\' is \'identity\' for a power of 0 or below and \'log\' above. One of: "auto", "identity",',
     'qcknrdji    n_clusters_ : scalar',
@@ -14673,6 +14701,7 @@ _DOC_LINES = (
     'qdjgnnhq        Returns a float32 array of shape (n_samples, n_features). random_state seeds the draws; with no seed the',
     'qdjjulaa        The residual variance.',
     'qdkupyzu            growth_interval and enabled are read here): scale the loss and skip steps with non-finite gradients',
+    "qdlgzd36    max_momentum and base_momentum. base_lr None: the optimizer's lr.",
     "qdluat2p        The variances (``'seurat_v3'``).",
     "qdm5kxns    with Breslow's baseline or a spline or piecewise constant one.",
     'qdmml5wq    the channels the previous layer gives.',
@@ -14789,6 +14818,7 @@ _DOC_LINES = (
     'qircuk44        n_kv_heads : int or float or bool or str or None or tuple or list, default=None',
     'qirlsghf        squared : bool, default=True',
     'qivembfoNu-support vector classification: SVC with nu, a bound on the fraction of margin errors, in the place of C.',
+    'qj2vg2bi    0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the',
     'qj4ncnaix with a new size-1 axis inserted at `axis`. Returns a new tensor.',
     'qj6anx6b        The innovation of each step of the filter at the fitted variances, the observation minus its one-step-ahead',
     "qj6oy64cRelease the program's workers and device memory.",
@@ -14997,7 +15027,6 @@ _DOC_LINES = (
     'qssnzp4eOrdered-boosting RMSE regressor with an explicit row permutation.',
     'qsvgi7z5        approx_contribs=True); with pred_interactions the SHAP interaction values (of a tree model; a linear booster',
     "qsxlhxt6            Each expert's hidden width.",
-    'qsz7376d    0.4], n_trials=10).random(4).',
     'qt3nk55p        The sparse components.',
     'qt6prkkc        0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also',
     'qt6zrrlv        ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2.',
@@ -15320,7 +15349,6 @@ _DOC_LINES = (
     'rcnkvao7        affine : int or float or bool or str or None or tuple or list, default=True',
     'rcnn2gf2            None starts from the intercept at the weighted mean log duration. With covariates of the ancillary',
     'rcp7jxpo        values the weights). `directed` says whether `A` is a directed graph; by default it is when it is not',
-    'rcpfmvjp    update.',
     'rcpma7ms    estimator_errors_ : array of shape [k]',
     'rcq2w2f5        Floats in the registry.',
     'rcrlvcz6        get_feature_names_out in turn, as an array of str. Raises before fit and when a step cannot name its',
@@ -15348,7 +15376,6 @@ _DOC_LINES = (
     "rdqscmjr    cov_est : str, default='concat'",
     'rdrmgdae        y : iterable of iterables',
     'rdrojrt6        umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding',
-    'rds7xhsm    length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).',
     'rdt52jyu    buffer_sig : array of shape [n]',
     'rdtqlhmy        n_eq : int or float or bool or str or None or tuple or list, default=0',
     'rduq26uv            missing step (any NaN) is not used by the filter: its innovation is NaN where the observation is.',
@@ -15395,6 +15422,7 @@ _DOC_LINES = (
     'rfkqwk5g    min_samples_leaf : int, default=20',
     "rfmsea6i            This worker's name; None: the host name.",
     'rfpaosqt            Also readable by name (`result.seed`).',
+    "rfqhz57k    steps; a call's input is read on the host and its output returned there, one copy each way however many tokens",
     "rfsj7zq6        Seed for algorithm='randomized' and for the start vector of 'arpack'. None (the default) is the fixed seed",
     'rfxy74cq        neighbors.',
     'rfy7rkk5        compares at every mini-batch step in `history_`. With False (the default) nothing is kept and the fit does',
@@ -15529,7 +15557,6 @@ _DOC_LINES = (
     'rmipvdbx        dt_bias : F32',
     'rmjsdonb        Whether the cycle has its own noise.',
     'rmls4dns    alpha_used_ : scalar',
-    'rmnqr5cvDecode session on one TransformerBlock and one TransformerState.',
     'rmou57ip            axis); any other word raises.',
     'rmqaep4k        patterns are the same for the two words, because the generalized eigenvectors do not depend on the scale of',
     'rmqntdv2        Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.',
@@ -15544,7 +15571,6 @@ _DOC_LINES = (
     'rn7valzj        it is one value per row, positive for classes_[1]; with more classes it has one column per class in the',
     'rnay5soy            In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest whose',
     'rnb6vexa        Maximum number of levels (a positive integer); None means no limit.',
-    'rnbmgm3sToken-by-token decoding on one Mamba1Block and one Mamba1State.',
     'rnc7ctg6        Fraction or number of rows in the training set. None means the complement of test_size.',
     'rnc7xfn2        The coefficients of the refit, shape (n_features,).',
     'rnd6kp2f        v_proj.bias : F32',
@@ -15552,7 +15578,6 @@ _DOC_LINES = (
     'rnfaguoh            The axis to work along (negative counts from the end). Required (here or as axis).',
     "rnfspv3a            LinearRegressionModel's noise standard deviation.",
     'rnlrplgv    eps : float, default=0.1',
-    'rnmyrb4w    Made by Program.partition or Session.load_partitioned.',
     'rnnhotxv            The arrays by name (parameters).',
     'rnnp7mqq    keep_feasible : bool or array or list or None, default=None',
     'rnnwsj32        The fraction of the features drawn anew, without replacement, at each split selection, among the features',
@@ -15569,7 +15594,6 @@ _DOC_LINES = (
     'roave2aa            The cause to estimate; it must be one of the codes in event_observed.',
     'roc7su4j        partial_hazard : F64',
     "rohvpanj        Must be False: `neighbors='ivf'` asks for the approximate search.",
-    'rokuref5Recurrent state of a Mamba3Block, owned by the caller.',
     'rop5dhm3        Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the',
     "rovwfso5        'minkowski', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming' and the metrics",
     'rowhhami    singular_values_ : array of shape [c]',
@@ -15579,6 +15603,7 @@ _DOC_LINES = (
     'rp6s4j4wdecode for each sequence of ids in a list, in one call, with one `errors` handler for all: returns one str',
     'rp6tr3jy            Where the search starts: the parameters of params_, in its order (mu, beta, ar, ma, sar, sma, sigma2)',
     'rpb3wptb        (step, batch) pairs in Python, each batch made as the iterator reaches it with at most `depth` batches alive',
+    'rpbh6n3fFP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read',
     "rpee7go6Append a transformer encoder layer as PyTorch's TransformerEncoderLayer: self-attention with `nhead` heads",
     'rpglplqf            The line describing the tokenizer.',
     'rphbwitt        The columns with a missing-indicator output (add_indicator=True).',
@@ -15721,7 +15746,6 @@ _DOC_LINES = (
     'rwbw3cil        returned as it is.',
     'rwempwwi    variance_ : array of shape [m]',
     'rwexkqus        input, a non-finite value or another number of features.',
-    "rwilarke    total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32).",
     'rwitvtz6        Merge distances (with `distance_threshold` or `compute_distances`).',
     'rwjdfsmp            The covariates of the ancillary parameter (Weibull rho_, log-normal sigma_, log-logistic beta_): True',
     "rwjgi7np            This process's replicas' gradients: one list per replica, in ascending rank, each of one float32",
@@ -15996,6 +16020,7 @@ _DOC_LINES = (
     'scyn2wdc        optimizer, for `step`.',
     'scys4u22    last_state_shapes_ : list of arrays',
     "scz4h5mq            Each row's seconds spent hashing.",
+    'sczabfol    rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the',
     'sczz75ut    in_features : int or float or bool or str or None or tuple or list',
     "sd4kgunh        treatment, the control's first, then its intercept (one row). None where overall_model is not linear.",
     "sd7qpgfp            channel (input's axis 1).",
@@ -16007,7 +16032,6 @@ _DOC_LINES = (
     "sdgcydh6        'MultiClassOneVsAll', 'MultiRMSE', 'lambdarank' and 'rank_xendcg') with boosting_type 'Plain' or 'Ordered'",
     'sdi7uiux        The upper rate of every group.',
     'sdjxdgl7        is one value per row, the log-odds of classes_[1]; with more classes it has one column per class in the',
-    'sdkxaxffHalton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is',
     "sdl6jfhd        draw is the session's next, so a new session repeats it.",
     "sdnlsv5v        Where fit, predict and simulate run: None uses this library's device; 'gpu' or 'cpu' must name the device",
     "sdob4kc4        The kept draws of site 'mu', chain-major, flat.",
@@ -16718,7 +16742,6 @@ _DOC_LINES = (
     'tgyulamn    stride : int or tuple or None, default=None',
     'th2ecc2q    centroids_ : array of shape [c,d]',
     'th5fusuo        buffer_dim : int, default=-1',
-    "thckde4l    The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every",
     'thebihqiA record of these batches as a dict (JSON text through the C interface): the token file and its hashes, the',
     'thfx6jqx    normalizer : scalar',
     'thgwkja4            cross_conformal_interval).',
@@ -16811,7 +16834,6 @@ _DOC_LINES = (
     "tlhipckc        generated_tokens (tokens produced so far), lengths (each row's current length) and usable (false after a",
     "tll2dqoh        inputs of one output channel (in_channels / groups times the kernel's size). The numbers are the next of the",
     'tlnucfyq            The prediction.',
-    'tlpybihhBIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.',
     'tlqi4jly        baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry`',
     'tlr7sqdq        matching first derivatives are K_gradient of __call__(X, eval_gradient=True). Served for every kernel:',
     'tluaovdc        The number of sweeps of the refit.',
@@ -16866,7 +16888,6 @@ _DOC_LINES = (
     'tngslves    l1_ratios_ : array of shape [l]',
     'tnhr2jsi        Channels.',
     "tnhs6nlu        With `store_history=True`, one row per fixed-point iteration. For algorithm 'parallel', one column: the",
-    'tnig2jpt    ** last_epoch, computed in float32.',
     'tnio4tfk        for \'k_best\', or alpha for \'fpr\', \'fdr\' and \'fwe\'. One of: "all".',
     'tnmff2hm    rates : list',
     'tnmppmg5        Second moment.',
@@ -16925,7 +16946,6 @@ _DOC_LINES = (
     'tpzdfyeu        Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose).',
     'tq2mcsbo        before its leaves are estimated (the weakest split is collapsed into a leaf while its effective alpha is at',
     'tq5oeccwGradient boosting with DART dropout, classification.',
-    "tq5vhapc    draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's",
     "tq7fazshEach class's votes from the pair classifiers plus their summed confidences scaled into (-1/3, 1/3)",
     'tq7jspz2        checkpoint : entry',
     'tqawvegt    store_covariance : bool, default=False',
@@ -17040,6 +17060,7 @@ _DOC_LINES = (
     'tveta243        int32 of shape (n_rows,).',
     'tveujhj4        protocol, workers, worker_states, vendors, timing_keys, timing); the kept list is emptied. Returns empty',
     'tvfk2cjt        Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one',
+    'tvhgbghw    copy back.',
     "tvmeuey5        (n_samples, n_estimators), estimators set to 'drop' left out. Raises NotFittedError before fit.",
     'tvowcdkf        stride : int or list or None, default=None',
     "tvvjyvef        devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused",
@@ -17110,7 +17131,6 @@ _DOC_LINES = (
     'tyr2mzin            (2 * d_inner + 256 + 3H + 32, d_model)',
     "tyrc4uku        Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas) for a 1-D `y`,",
     "tyrlvpfp        order, then X's columns with passthrough=True. Returns a float64 array. Raises NotFittedError before fit.",
-    'tyuo2plgGrid of parameter combinations, iterated as dicts.',
     'tyup7uik            minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the',
     "tyvxhwv5        Each transition's NUTS tree depth, when run asked for it.",
     "tywk6yzc    splitter='random' and max_features='sqrt'.",
@@ -17157,11 +17177,9 @@ _DOC_LINES = (
     'u36akvpv    eigenvalues_ : array of shape [c]',
     'u36e7oiu        True: sigma2 is no parameter of the search but its best value at the others, found by the filter itself, so',
     "u3f5nqaf        * hidden_size) when bidirectional. Past a sequence's `lengths` entry the state repeats its last valid value.",
-    "u3hb4yyx    torch.optim.lr_scheduler.ConstantLR's closed form (float32).",
     'u3i627sg    validation_size : float or None, default=None',
     'u3k5bvax            The threshold, at least 0: a difference d below beta in size costs 0.5 * d^2 / beta, above it |d| - 0.5',
     'u3kktnum        Maximum updates of W at each mini-batch with `fresh_restarts`, and at each `partial_fit`.',
-    'u3nqoua3    float64 ones in the last digits of a float32.',
     'u3osb7mm        Tokens consumed.',
     "u3pl3s73        step's own Hessian: one hundredth of the larger of 1 and the size of the fit's internal parameter (the",
     'u3qjmkvsAdamax, as torch.optim.Adamax, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays.',
@@ -17197,7 +17215,6 @@ _DOC_LINES = (
     "u5csc2ih        float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False",
     'u5ctyhrs        Record the training loss of each sweep.',
     'u5d4am2o            stayed; for SGLD and SGHMC, 1 where the move was not finite and was not taken.',
-    'u5dafpdbOwn positive float32 learning rates indexed by absolute training step.',
     'u5djx22y        Per-feature scale; None when `with_std=False`.',
     'u5dzzgpu        tuple (mean, lo, hi, fitted, fitted_lo, fitted_hi)',
     "u5eaprdc    graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself,",
@@ -17292,7 +17309,6 @@ _DOC_LINES = (
     'ublet53c        add_special_tokens : bool, default=True',
     'ubm5l4sh            covariates.',
     "ubmvse2j    decode_error : str, default='strict'",
-    'ubr6hu2rRandom sample of parameter combinations, iterated as dicts.',
     'ubt6rkmx        every column.',
     "ubwovmol        several outputs is pruned by the mean of the outputs' impurities. The out-of-bag score is of the pruned",
     'ubxysv6j        ETA shrinkage by standard deviation (ETASHRINKSD).',
@@ -17437,6 +17453,7 @@ _DOC_LINES = (
     'uhxoiutw        in `history_`. With False (the default) nothing is kept and the fit does no extra work.',
     'ui24qqa2    _unmixing : array of shape [c,c]',
     "ui3zp5nyGradient-boosted tree regressor with scikit-learn's parameters.",
+    "ui4dovyf    lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32.",
     'ui4t3jly        when the fit had none of them; and ddof_scale as the fit used it.',
     'ui6eiuxk        Default radius of `radius_neighbors` and `radius_neighbors_graph`.',
     'ui6uesdb        As on `MultiTaskElasticNetCV`. One of: "cyclic", "random".',
@@ -17495,7 +17512,6 @@ _DOC_LINES = (
     'ul4t6ok4    min_samples_split : int, default=6',
     'ul6s5kez        Where the transformer runs: ``\'cpu\'``, a GPU, or None for the default device. One of: "gpu", "cpu". Kernels',
     'ulde2met        Whether to fit an (unpenalized) intercept.',
-    "uldow7ks    (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.",
     "ulfib3fa            n_times x n_rows: one row per time, one column per subject (lifelines' layout).",
     "uligyjzq        The residuals of the mean model, y minus the fitted mean, one row per series (arch's resid); NaN for the",
     'ulimhs7s            The mesh node features, (mesh nodes, width).',
@@ -17632,7 +17648,6 @@ _DOC_LINES = (
     'urpjcsi5        The right singular vectors of the cross-covariance matrix, which project y.',
     "urq5bziw        CatBoost's rsm draws at each split selection. Also taken as `colsample_bytree`, `sub_feature`.",
     'urrea7cb            Also readable by name (`result.labels`).',
-    'urrxwzrdTransform lists of feature-value mappings to vectors.',
     'urtpr27y        Squared norm of each center.',
     'urwdk2cj    max_tokens : scalar',
     'urwr3mly        classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and each',
@@ -17753,6 +17768,7 @@ _DOC_LINES = (
     'uxzivqckThe `n_neighbors` nearest fitted rows of each row of `X` as a sparse matrix of shape (n_queries,',
     'uy2urdeeSearch by successive halving over n_candidates candidates drawn from param_distributions (seeded by',
     "uy34ggkv        The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple",
+    'uy46k7i6    1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The',
     'uy4zs7gg        Cluster centers.',
     'uy5qyorqA 1-D transposed convolution of x (N, C, L) as torch.nn.functional.conv_transpose1d, with `stride`,',
     'uy7r3qch    level : bool or str, default=False',
@@ -17884,7 +17900,6 @@ _DOC_LINES = (
     'v6j5y2bz        Added to the linear predictor.',
     'v6kavuey        Number of free hyperparameters of all the kernels (the length of theta).',
     "v6khvlor        'mxfp4' are the elements of 'fp8' and 'fp4' with a scale of their own for every 32 elements (the",
-    "v6lupjcu    matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in",
     "v6mqgydr        another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds",
     "v6nsqym2    eigen_solver : str, default='auto'",
     'v6rp2zty        with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a',
@@ -17942,6 +17957,7 @@ _DOC_LINES = (
     'vbcxthd5    total_steps : int or None, default=None',
     "vbdtocdn        method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's",
     'vbea73dh    support_ : array of shape [n]',
+    'vbebedj2Transform lists of feature-value mappings to vectors. The mappings are read on the host.',
     "vbgfcpfk        tree's splits on the original columns (scikit-learn's ExtraTreeRegressor reads X[:,",
     'vbhf74rz    batch_size : int, default=3',
     'vbjksv4o            Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite',
@@ -18090,7 +18106,6 @@ _DOC_LINES = (
     'vi7vsrqg        Where the computation runs: the installation\'s device (None), the GPU or the CPU. One of: "gpu", "cpu".',
     'vibyrf7r    n_classes_per_output_ : array of shape [o]',
     'vick24z7    path : scalar',
-    'vidjpygm    operations called one by one, train it in one call, save it.',
     "vihygdnb        The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and",
     "vijltkyh        'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double",
     'vilqwxgc            Its gradient with respect to theta, one entry per entry of theta; only with eval_gradient=True.',
@@ -18469,6 +18484,7 @@ _DOC_LINES = (
     'w2fcoexy        A : array-like',
     'w2fvw23lRegressor that averages the targets of the training points within a radius.',
     "w2gwku3a        The training rows (scikit-learn's private _fit_X).",
+    'w2iffknd    longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in',
     'w2jpu5w7        the best held-out log-likelihood (5-fold). One of: "empirical", "ledoit_wolf", "oas", "shrunk", "shrinkage",',
     'w2liz52f        "max".',
     'w2nfmnwd        The optimizer: \'sgd\', \'adam\' or \'adamw\'. One of: "sgd", "adam", "adamw".',
@@ -18520,6 +18536,7 @@ _DOC_LINES = (
     'w4xuckrl        cv_results_ hold the numbers scikit-learn prints.',
     'w56eynge        support_reweighted : U8',
     'w56pjivn        The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty',
+    'w57hcxbgOwn positive float32 learning rates indexed by absolute training step, held on the host.',
     "w5aomd44The names of the embedding's columns, `tsne0`, `tsne1`, ... up to n_components - 1, as an array of str, as",
     'w5gvz6tt        while training. Returns a new tensor.',
     'w5hf7bag        call, so pass an int for a reproducible result. Also takes a `RandomStream`: each fit draws its next seed',
@@ -18744,6 +18761,7 @@ _DOC_LINES = (
     "wig5yfri    loss : str, default='soft_l1'",
     "wiiwvtoc    threshold : str or float, default='auto'",
     'wikwmqve        The mean, d numbers (21,201 at most with the default engine, 65,536 with a LatinHypercube).',
+    'wimeurwt    the device for a fit.',
     'wiol7tjw    optimizer : estimator or None, default=None',
     'wion2d57    _graph_floats : array of shape [n]',
     'wiouu6gy        parts, one per device, each device holding only its part (prepared at the first search after a fit and',
@@ -18869,6 +18887,7 @@ _DOC_LINES = (
     'womvvsbo        AttributeError when sample or class weights chose the rows, since the fit does not keep the weights.',
     'won2hgqx        column of the library it loaded (mojolearn.column()).',
     'wortpuol        scikit-learn does not have, leaves the choice to the library, for every penalty: L-BFGS, or OWL-QN, its form',
+    'wosa6angToken-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between',
     'woss6vgw        read by the next `fit`. Without `X` only the grouping is done again, for instance after',
     "wosy3tllThe schedule's state as a dict, as PyTorch's: _last_lr and `_schedulers`, each held schedule's own state",
     "wovtczbxThe hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that",
@@ -18996,7 +19015,6 @@ _DOC_LINES = (
     'wvikebs3        Returns float32 of shape (n,).',
     'wvn7wmud        Inside the knot range \'error\' and \'continue\' give the same values. One of: "constant", "continue", "linear",',
     'wvpwqbmr            Shape (num_chains, num_draws) when True, else (num_chains * num_draws,).',
-    "wvr3qcr7    torch.optim.lr_scheduler.PolynomialLR's closed form (float32).",
     "wvs7u2i7            instead of taking the best. None: the model's own setting, else 1.",
     "wvt2fmkk        'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. One of:",
     "wvtw3v4oThe estimator's predict of the rows of X (its labels, or its predictions), in its own dtype.",
@@ -19139,7 +19157,6 @@ _DOC_LINES = (
     'x4k2n3gm        position) makes the mean sum(position_weight * loss) / sum(position_weight * weight of the target). Returns',
     'x4laxwhv        Random effects per group.',
     'x4r3y2ft        n_outputs). The estimator must have predict_proba; each output must have two classes.',
-    'x4sdl5qbImplement feature hashing, also known as the hashing trick.',
     'x4tvylyrCreate an optimizer over several parameter groups, each with its own options overriding the ones given here,',
     'x4tyu4pc    n_layers : int, default=1',
     "x4wmmsfx        Learn the gates' biases; False leaves them out (float32 models).",
@@ -19184,6 +19201,8 @@ _DOC_LINES = (
     'x6j3fyha        Row of the control row of each matched pair.',
     'x6nvjewi    draws_theta_1_ : array of shape [q]',
     'x6oqifrh    N : int, default=100',
+    'x6pmpdju    it decodes.',
+    "x6sighww    torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32.",
     "x6upiroc        the constructor's estimand (the ATT when estimand is 'att') and its normal interval at level 1 - alpha,",
     'x6v4zfpi    kernel.',
     'x6w3qa6d        Independent channel groups.',
@@ -19203,6 +19222,7 @@ _DOC_LINES = (
     'x7fpofdw    references_ : array of shape [q]',
     'x7huszep        score : array-like',
     'x7ir4fef        0.25, 0.125].',
+    "x7jpedm3    how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They",
     'x7jvyalc        (their summed sample weight when sample_weight is given), for every loss. A float below 1 is a fraction of',
     "x7ld54yy        is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one",
     'x7lppe6c        "neg_median_absolute_error", "explained_variance", "neg_max_error", "neg_mean_poisson_deviance",',
@@ -19275,7 +19295,6 @@ _DOC_LINES = (
     'xckgzbx2        One of: "normal", "gaussian", "t", "studentst", "skewstudent", "skewt", "ged", "generalized error".',
     'xcliiful    breadth_first : bool, default=True',
     'xclthvks        Label assigned to each training row.',
-    'xcntyywy    keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear',
     'xcqf363m    alpha : tuple or list, default=[0.05, 0.01]',
     'xcqm7cds    validation_curve_ : array of shape [n_epochs]',
     'xcrfildy        X and y are accepted and not read. Returns the estimator.',
@@ -19545,7 +19564,6 @@ _DOC_LINES = (
     "xqdjckfz        points. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None",
     'xqdz6jfa    norm_name : scalar',
     'xqei4vqk            Cluster of each point, -1 where its nearest mutual-reachability neighbor is noise or it falls outside',
-    'xqer56mtToken-by-token decoding on one Mamba3Block and one Mamba3State.',
     'xqfnmhdg        stop_col : int',
     'xqgsqbqj        graph : array-like',
     'xqhwqnxk            the bytes.',
@@ -19624,6 +19642,7 @@ _DOC_LINES = (
     'xtzaq4mnDirichlet draws with concentrations `alpha` (length k) from the stream, float32 of shape size + (k,) ((k,)',
     'xu355g4n        update : bool, default=True',
     'xu3x5kbhSelect the features in the highest ``percentile`` percent of the scores.',
+    'xu5cr4ttRecurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps',
     'xu5p6inz        The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values. Saved with the',
     "xu64pavr        feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are",
     "xu7inqwv            channel) plane of x, as torch's return_indices.",
@@ -19870,7 +19889,6 @@ _DOC_LINES = (
     'y7ur3xc7        `num_leaves`, `max_leaf`, `max_leaf_nodes`.',
     'y7uxdyxr        result : F32',
     'y7v7hwwy        interpolate : bool, default=False',
-    'y7wqoblq    points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU',
     'y7xlqwct        state : str',
     "y7xwanfa        or 'bootstrap' the mean over simulations simulated paths, seeded by seed. output 'mean' returns the series'",
     'y7yby7ju            Soft-cap the attention scores to cap * tanh(score / cap); None caps nothing.',
@@ -20031,7 +20049,6 @@ _DOC_LINES = (
     "yglgwqy7        token's text being that token), continued as generate does with the same options, and the new ids are",
     'ygme4vbc            The samples, one per row: flattened (n_samples, C * L) or (n_samples, C, L); converted to float32.',
     'ygmk4h2d        cov_kwds : None, default=None',
-    'ygmskqlbGeneralized linear mixed model for binary and count data, fitted by the Laplace approximation.',
     'ygpc57xo    _remainder : scalar',
     'ygpswpvg        Whether the objective converged before max_iter_harmony rounds.',
     "ygpwqai5        n_times) with the fit's channels; 'average_power' gives (n_epochs, n_components) log or standardized band",
@@ -20089,6 +20106,7 @@ _DOC_LINES = (
     "yjbj4wvhA hard shrink, as PyTorch's nn.Hardshrink(lambd=0.5), for Sequential.",
     'yjbzfw6j            result: -1 appends it). Required (here or as axis).',
     'yjcavrrr            Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them;',
+    'yjdlsy5iGrid of parameter combinations, iterated as dicts on the host.',
     'yjdpyixl    classes : array or None, default=None',
     "yjdvsi35Project the epochs on the first n_components filters, as CSP's transform: X has shape (n_epochs, n_channels,",
     "yjef7cmq            A tensor id of `session`, the forward input's shape.",
@@ -20158,7 +20176,6 @@ _DOC_LINES = (
     'ylx4h3z4            The leaky ReLU slope of the attention scores.',
     'ylyucfez        "precomputed", "sqeuclidean", "manhattan", "cityblock", "l1", "chebyshev", "infinity", "cosine",',
     "ym27btjz    'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution",
-    'ym4mwybc    split, a different starting state or a disagreement after any step.',
     'ymatkzlo        `program.jvp().run(x, t)` answers `[f(x), J t]`.',
     'ymc4ryys        max_output_boxes_per_class : int, default=0',
     'ymcduyor        data : array-like',
@@ -20186,6 +20203,7 @@ _DOC_LINES = (
     'ynjlj5pj        Split the code into its positive and negative parts.',
     "ynkljcd4        ('lac', 'aps' or 'raps') is within the conformalized quantile; include_last_label in conformity_score_params",
     'ynkqbqis            Not offered: pass X.',
+    'ynl5oclkHalton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points',
     'ynlm6iih        thetas after one another, each class at its own. Each evaluation searches for the mode for at most',
     "ynpsecjg            In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's own setting, else",
     'ynsrjmcn        Width of each head; must be even.',
@@ -20638,6 +20656,7 @@ _DOC_LINES = (
     "zcnx72f4        with nothing read back between steps, and each batch's loss is returned, in order, in the model's dtype.",
     'zcoe3zzn    validation_score_ : array of shape [t]',
     'zcoflfls    fill_value : float or None, default=None',
+    'zcpufgxj    PoissonDisk(d=2, radius=0.2, rng=0).random(20).',
     "zcqp5imx            The MLP's projections have biases (more weight arrays).",
     'zcrpe2q5        batches : I64',
     'zcsniovr        L2 regularization on leaf values; must be >= 0.',
@@ -20795,6 +20814,7 @@ _DOC_LINES = (
     'zjwstyuiFind the dilations and the biases of the series X, (n, times) or (n, 1, times), and of their first',
     'zjyyqmgo        Accepted for PyKrige compatibility; nothing is printed and it does not change the result.',
     'zjzomrqs    theta : float or list or None, default=2.0',
+    'zk2dpvmf    regressor with mle_regression=False. The observations are held on the host, one copy of a tensor when the model',
     'zk3ftcop        *tensors : array (F32/F64/F16/I8/I32/I64/U8/U32)',
     "zk44iwr6        The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index,",
     'zk4755cm        One minus the survival function.',
@@ -20862,6 +20882,7 @@ _DOC_LINES = (
     "znalsqbi            Whether start_params are the parameters themselves. False: they are statsmodels' unconstrained",
     "znalsw4j        The value strategy='constant' predicts; for several outputs, one value an output. Read by that strategy",
     'znc5u4skLogistic regression with the regularization chosen by cross-validation.',
+    'zndwyy3u    copy each to the device, and its outputs come back; what it computes between them stays on the device.',
     "znfmaky5            -sum(target * log_softmax(input)) over the classes (torch reads a floating target of the input's shape",
     'zngntyba        Seasonal component type. One of: "additive", "add", "multiplicative", "mul".',
     'zngpp5hr            The gradient of each parameter asked for (parameters, or every parameter), a float32 array of its shape,',
@@ -20899,6 +20920,7 @@ _DOC_LINES = (
     "zowzrm4v        The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or",
     'zoxj3bpq        The upper side, likewise; inf (or None) is no upper side.',
     "zoxyezzu            A list of one dict per parameter group: its options and 'params'.",
+    'zoy2qplh    exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits`',
     "zoztc47o            The shard's gradient, n_total float32 values.",
     'zozyqjet    copy_X_train : bool, default=True',
     'zp3e2lkq        Its standard errors (from_nmtran only).',
@@ -20964,6 +20986,7 @@ _DOC_LINES = (
     "zrzeki5yAdvance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate",
     'zs373kgq        (number of rows of X, n_targets, n_samples), the targets drawn independently. random_state seeds the draws:',
     "zs3p2ziv        an array of None there). After a fit with refit=False the average over the folds of each fold's own best",
+    'zs3teku6    The rate is computed on the host.',
     'zs466fld    k_ : scalar',
     'zs4aunuc    weights_ : array of shape [k]',
     'zs4yhzro            The training targets (class labels for a classifier), one per row of X_train.',
@@ -21042,7 +21065,6 @@ _DOC_LINES = (
     'zvqlptrz    data_range_ : array of shape [d]',
     "zvskri5r        A weight per entry name multiplying that entry's output; an entry without one is not weighted.",
     'zvv4gefr        num_channels : int or float or bool or str or None or tuple or list',
-    "zvw5hy7p    base_momentum. base_lr None: the optimizer's lr.",
     'zvwmhaub        sizes_or_sections : int or list',
     'zvwyjn2q        `(distances, indices)`, each of shape (n_queries, n_neighbors) with the nearest first: float32 distances and',
     'zvxstjlqBatches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding',
@@ -23113,7 +23135,7 @@ _K_M_LearningRateTable_call = ((b'step', ''),)
 
 
 class LearningRateTable(_Estimator):
-    __doc__ = _doc('u5dafpdb 4oymiquy 7xsph6zn 6r2dzv7n tnmff2hm 5q4cqidu vre2rk6d r52xcj3r', 4)
+    __doc__ = _doc('w57hcxbg 4oymiquy 7xsph6zn 6r2dzv7n tnmff2hm 5q4cqidu vre2rk6d r52xcj3r', 4)
 
     _NAME = 'LearningRateTable'
     _PARAMS = ('rates', 'start_step')
@@ -23140,7 +23162,7 @@ _M_Coordinator_drain_events = _Method('Coordinator', 'drain_events', 0, outputs=
 
 
 class Coordinator(_Estimator):
-    __doc__ = _doc('ivcuffo4 uvqvnxx6 ym4mwybc 4oymiquy 7xsph6zn 6r2dzv7n cqwgi52e epd4yntt 3hw5dqaj 5hzjbcyu itoboyll scw4cjg2 hl7mothz 7kdpsc5h 5xpeqbdo cstlxxly 5za5cp5c plqqilyv 3xekma6b urbwpxro 3wvrkcjr 6jvaz25e zctplgo2 stgchkop i4zvd53b 2iqwh4eh ixqwimzk zxi6tbbj 4xdszbul 4oymiquy xouz4rcz 6r2dzv7n 62niennt mej7x3pr', 4)
+    __doc__ = _doc('ivcuffo4 uvqvnxx6 f2waabpg lvbrwijq 4oymiquy 7xsph6zn 6r2dzv7n cqwgi52e epd4yntt 3hw5dqaj 5hzjbcyu itoboyll scw4cjg2 hl7mothz 7kdpsc5h 5xpeqbdo cstlxxly 5za5cp5c plqqilyv 3xekma6b urbwpxro 3wvrkcjr 6jvaz25e zctplgo2 stgchkop i4zvd53b 2iqwh4eh ixqwimzk zxi6tbbj 4xdszbul 4oymiquy xouz4rcz 6r2dzv7n 62niennt mej7x3pr', 4)
 
     _NAME = 'Coordinator'
     _PARAMS = ('port', 'workers', 'logical_shards', 'steps', 'host', 'on_step', 'timeout', 'accept_timeout', 'max_gradient_bytes', 'chained', 'log_path')
@@ -23178,7 +23200,7 @@ _S_M_Worker_drain_events = ()
 
 
 class Worker(_Estimator):
-    __doc__ = _doc('buklba4b 7ocgkdqb 4oymiquy 7xsph6zn 6r2dzv7n zifko6fe ae4rrokq mzcj2afs foe7jupg 7fnqzewm gwxn7g7l 357t4b7y 2gqmothb 2hixjget ysajw5b4 z4apyppw 2dqsqlzi njutorb4 bnvvdt6z egzqzgfk gihuue32 6ureyjto nnfiukox t2ul6cch urbwpxro r4546zwe 2iqwh4eh 4wa2rdzd njsmxg5b b47t7npg s7kavy5j 3xekma6b zxi6tbbj gb36uqpu xtenkphl 3dmafu4a qkavf3re kgfptclt j2ac2ksp e5q4wrzx oi3fmjmb nyeodwx3 boo7fuoc 7a2fxtxc vl2d2cxq gxl2y3bx 4oymiquy xouz4rcz 6r2dzv7n pvhappq4 sehnwifg qgsmbtuv qdujvyzt b3uoqbfy ol6froh2 vx2nr4wb gwhh5iem uuqrumfh uvayc6wf 2idgktr6 zllywguu kzj7tzng 3lypcpgm 4p232f66 bhliq335 bsdr6srn yjxel34z', 4)
+    __doc__ = _doc('buklba4b 2xxzkqez 2mljihzy 4oymiquy 7xsph6zn 6r2dzv7n zifko6fe ae4rrokq mzcj2afs foe7jupg 7fnqzewm gwxn7g7l 357t4b7y 2gqmothb 2hixjget ysajw5b4 z4apyppw 2dqsqlzi njutorb4 bnvvdt6z egzqzgfk gihuue32 6ureyjto nnfiukox t2ul6cch urbwpxro r4546zwe 2iqwh4eh 4wa2rdzd njsmxg5b b47t7npg s7kavy5j 3xekma6b zxi6tbbj gb36uqpu xtenkphl 3dmafu4a qkavf3re kgfptclt j2ac2ksp e5q4wrzx oi3fmjmb nyeodwx3 boo7fuoc 7a2fxtxc vl2d2cxq gxl2y3bx 4oymiquy xouz4rcz 6r2dzv7n pvhappq4 sehnwifg qgsmbtuv qdujvyzt b3uoqbfy ol6froh2 vx2nr4wb gwhh5iem uuqrumfh uvayc6wf 2idgktr6 zllywguu kzj7tzng 3lypcpgm 4p232f66 bhliq335 bsdr6srn yjxel34z', 4)
 
     _NAME = 'Worker'
     _PARAMS = ('state', 'shards', 'batches', 'address', 'name', 'device', 'trainer', 'connect_timeout', 'timeout', 'chained', 'lr_for_step', 'on_commit', 'log_path', 'checkpoint_dir', 'checkpoint_steps', 'expected_commits', 'retain_gradients', 'hash_scheme')
@@ -25560,7 +25582,7 @@ _M_HashingVectorizer_fit_transform = _Method('HashingVectorizer', 'fit_transform
 
 
 class HashingVectorizer(_Estimator):
-    __doc__ = _doc('fsujepge bexy7eho 2huoh5aa u3nqoua3 4oymiquy 7xsph6zn 6r2dzv7n 32wglqej bviykxar 7yktktev zdrzv6ye ubmvse2j ac7bqgxt gggtlhw2 32oxyt36 la76fncx zdrzv6ye rdaor5ev naehssmt b6vzmpeg naehssmt z566qmuy zdrzv6ye xzc2b4ol zdrzv6ye 6lndizjt zdrzv6ye ijzry73b bo42pye7 fbal25n6 h7sx2xtz rrvzqn36 v2aypab3 emyopqc4 sivdhr3p wclzmfyo mbpmevjm 7gm62zs5 zgg4lnpg ejjpzgqo gc4n3fnx lgfk4vta ax5wq3ax c6gczpie', 4)
+    __doc__ = _doc('ehv6oxz5 k3tls5mu qj2vg2bi i5drdk44 4oymiquy 7xsph6zn 6r2dzv7n 32wglqej bviykxar 7yktktev zdrzv6ye ubmvse2j ac7bqgxt gggtlhw2 32oxyt36 la76fncx zdrzv6ye rdaor5ev naehssmt b6vzmpeg naehssmt z566qmuy zdrzv6ye xzc2b4ol zdrzv6ye 6lndizjt zdrzv6ye ijzry73b bo42pye7 fbal25n6 h7sx2xtz rrvzqn36 v2aypab3 emyopqc4 sivdhr3p wclzmfyo mbpmevjm 7gm62zs5 zgg4lnpg ejjpzgqo gc4n3fnx lgfk4vta ax5wq3ax c6gczpie', 4)
 
     _NAME = 'HashingVectorizer'
     _PARAMS = ('input', 'encoding', 'decode_error', 'strip_accents', 'lowercase', 'preprocessor', 'tokenizer', 'stop_words', 'token_pattern', 'ngram_range', 'analyzer', 'n_features', 'binary', 'norm', 'alternate_sign', 'dtype', 'device')
@@ -25651,7 +25673,7 @@ _K_M_FeatureHasher_fit_transform = ((b'X', ''),)
 
 
 class FeatureHasher(_Estimator):
-    __doc__ = _doc('x4sdl5qb 4oymiquy 7xsph6zn 6r2dzv7n fbal25n6 h7sx2xtz 3f5ux4fs y5nzomcm l6j4fw64 bxlelu73 7gm62zs5 tbbxwbph ufyi7r7s wclzmfyo wc5fuedz lgfk4vta p52kmrje c6gczpie', 4)
+    __doc__ = _doc('fgscufk2 4oymiquy 7xsph6zn 6r2dzv7n fbal25n6 h7sx2xtz 3f5ux4fs y5nzomcm l6j4fw64 bxlelu73 7gm62zs5 tbbxwbph ufyi7r7s wclzmfyo wc5fuedz lgfk4vta p52kmrje c6gczpie', 4)
 
     _NAME = 'FeatureHasher'
     _PARAMS = ('n_features', 'input_type', 'dtype', 'alternate_sign', 'device')
@@ -25701,7 +25723,7 @@ _K_M_DictVectorizer_restrict = ((b'indices', ''),)
 
 
 class DictVectorizer(_Estimator):
-    __doc__ = _doc('urrxwzrd 4oymiquy 7xsph6zn 6r2dzv7n 7gm62zs5 tbbxwbph ufyi7r7s agaatmhs 6wvhy7l5 dzagxhsh 7ewe7f3n ddfjdt3q eq5linum lgfk4vta p52kmrje c6gczpie 4oymiquy xouz4rcz 6r2dzv7n x3nza6pg wptju2tc uap7nqpn vmojwlli', 4)
+    __doc__ = _doc('vbebedj2 4oymiquy 7xsph6zn 6r2dzv7n 7gm62zs5 tbbxwbph ufyi7r7s agaatmhs 6wvhy7l5 dzagxhsh 7ewe7f3n ddfjdt3q eq5linum lgfk4vta p52kmrje c6gczpie 4oymiquy xouz4rcz 6r2dzv7n x3nza6pg wptju2tc uap7nqpn vmojwlli', 4)
 
     _NAME = 'DictVectorizer'
     _PARAMS = ('dtype', 'separator', 'sparse', 'sort', 'device')
@@ -29293,7 +29315,7 @@ _M_LanguageModelConfig_parameter_registry = _Method('LanguageModelConfig', 'para
 
 
 class LanguageModelConfig(_Estimator):
-    __doc__ = _doc('apzcpl5q 4oymiquy 7xsph6zn 6r2dzv7n 2w7r4uxp xgvxzuul yynjryq2 wdodxrec p3pbxu3y nbbhdku7 5ourowpa tjoguprj sjqx6wyh kee7ft7k bgj5km6z ynsrjmcn gwmlvb66 vxirstnc kvfockn7 w7rvkddg dkys64yh cuodib4t 4jihzces z5zqkmay 4oymiquy xouz4rcz 6r2dzv7n tocoyyrp timph2xq k4xscnvr fssheens hce7j5xx k6yzevtc pktq3sfv g4ikz5ry nws4wze7 qe4wcenr b56e25cx t6idrpq3 qdtkz7e2 uy34ggkv pavc7r7w zheurbpu nt5iikea', 4)
+    __doc__ = _doc('bwpqtz6s 4oymiquy 7xsph6zn 6r2dzv7n 2w7r4uxp xgvxzuul yynjryq2 wdodxrec p3pbxu3y nbbhdku7 5ourowpa tjoguprj sjqx6wyh kee7ft7k bgj5km6z ynsrjmcn gwmlvb66 vxirstnc kvfockn7 w7rvkddg dkys64yh cuodib4t 4jihzces z5zqkmay 4oymiquy xouz4rcz 6r2dzv7n tocoyyrp timph2xq k4xscnvr fssheens hce7j5xx k6yzevtc pktq3sfv g4ikz5ry nws4wze7 qe4wcenr b56e25cx t6idrpq3 qdtkz7e2 uy34ggkv pavc7r7w zheurbpu nt5iikea', 4)
 
     _NAME = 'LanguageModelConfig'
     _PARAMS = ('batch', 'length', 'd_model', 'n_heads', 'n_kv', 'head_dim', 'intermediate', 'n_layers', 'vocab_size', 'chunked_lm_head_v2')
@@ -29427,7 +29449,7 @@ _C_LanguageModelTrainer_for_inference_from_checkpointS = ((b'path', '', 'path'),
 
 
 class LanguageModelTrainer(_Estimator):
-    __doc__ = _doc('aenxnuyl 4oymiquy 7xsph6zn 6r2dzv7n lba577o4 m5r437ba p6bmdclz i2eolhb5 lstxdf3g o3ggsprl xmet5azu jqjuamn5 gatvykcz id7pztmo ka4ixtre yqoteli5 pcnzdnqw hlaz4ifz vddggvf7 kmqmtir3 6rult4mm 2lubdus2 sj7oxn4u lz53gzgu 5rlfgmtf gjxghtjc rirufz52 lgfk4vta xrj6uure y2peakvm 2tv6angm ttxzx3w6 ayv25ixu vkbexalc kcqmoeco ccpeuwep ttd5g5uy auirfk4a nimeawmq efgs5k54 7yda537o q42dg5qf fjnxmism nsxhcn3b x2pogk6d dvkjihrf ok5lcuo4 cb2qd3bf 5y6ke6kx hllbdilk hyloiik3 fg2u6hjw sxvpw43l vdlecyvs kqzcwzvp 6u4au5r3 5ohjypcb 4oymiquy xouz4rcz 6r2dzv7n r5klevfc 3tziwulb cm4famgu pktq3sfv n5pkh2eg obngog3d dic4zdag ugdd5lgp yw5apqqp yflmj6ae bog2rfxn k56d7bqb nfz72zjv onylqy4h mqetwgc5 35xuxyhb', 4)
+    __doc__ = _doc('rpbh6n3f a2hrdc2j 4oymiquy 7xsph6zn 6r2dzv7n lba577o4 m5r437ba p6bmdclz i2eolhb5 lstxdf3g o3ggsprl xmet5azu jqjuamn5 gatvykcz id7pztmo ka4ixtre yqoteli5 pcnzdnqw hlaz4ifz vddggvf7 kmqmtir3 6rult4mm 2lubdus2 sj7oxn4u lz53gzgu 5rlfgmtf gjxghtjc rirufz52 lgfk4vta xrj6uure y2peakvm 2tv6angm ttxzx3w6 ayv25ixu vkbexalc kcqmoeco ccpeuwep ttd5g5uy auirfk4a nimeawmq efgs5k54 7yda537o q42dg5qf fjnxmism nsxhcn3b x2pogk6d dvkjihrf ok5lcuo4 cb2qd3bf 5y6ke6kx hllbdilk hyloiik3 fg2u6hjw sxvpw43l vdlecyvs kqzcwzvp 6u4au5r3 5ohjypcb 4oymiquy xouz4rcz 6r2dzv7n r5klevfc 3tziwulb cm4famgu pktq3sfv n5pkh2eg obngog3d dic4zdag ugdd5lgp yw5apqqp yflmj6ae bog2rfxn k56d7bqb nfz72zjv onylqy4h mqetwgc5 35xuxyhb', 4)
 
     _NAME = 'LanguageModelTrainer'
     _PARAMS = ('parameters', 'data_schedule', 'lr', 'betas', 'eps', 'weight_decay', 'shape', 'resident', 'step_result', 'device', 'random_state', 'devices', 'logical_shards', 'pool_optimizer', 'schedule')
@@ -29776,7 +29798,7 @@ _S_M_CausalLMState_to_text = ()
 
 
 class CausalLMState(_Estimator):
-    __doc__ = _doc('d5rjrkc3 4nlkpu4f 4oymiquy 7xsph6zn 6r2dzv7n cc2dvcxm 4juzuwod rl2mku26 j7yqpnoz u46vijsd jup6juad 6xr544qo jqhodnzl r4b3ynff f5elggdj 3jcsero5 ie43c3um thzlxke2 4oymiquy xouz4rcz 6r2dzv7n iwev6wfc 4juzuwod urwdk2cj aps7mtmu 3lgkdqvj teuchtmf vyyqg46h jcfkxanx', 4)
+    __doc__ = _doc('d5rjrkc3 2p4tkllq 4oymiquy 7xsph6zn 6r2dzv7n cc2dvcxm 4juzuwod rl2mku26 j7yqpnoz u46vijsd jup6juad 6xr544qo jqhodnzl r4b3ynff f5elggdj 3jcsero5 ie43c3um thzlxke2 4oymiquy xouz4rcz 6r2dzv7n iwev6wfc 4juzuwod urwdk2cj aps7mtmu 3lgkdqvj teuchtmf vyyqg46h jcfkxanx', 4)
 
     _NAME = 'CausalLMState'
     _PARAMS = ('batch_size', 'max_tokens', 'layers', 'owner')
@@ -29831,7 +29853,7 @@ _S_M_GenerationStream_state_dict = ()
 
 
 class GenerationStream(_Estimator):
-    __doc__ = _doc('ndddza4a i7fdc5od', 4)
+    __doc__ = _doc('ndddza4a mo2lav2g', 4)
 
     _NAME = 'GenerationStream'
     _PARAMS = ()
@@ -29884,7 +29906,7 @@ _C_Checkpoint_openS = ((b'path', '', 'path'),)
 
 
 class Checkpoint(_Estimator):
-    __doc__ = _doc('p3o5r3be i7usci6d 4oymiquy 7xsph6zn 6r2dzv7n p7f25ad3 ha6pd4bf devpsrac u4wpfjk2 qnyq6g25 5ewp2plh 4oymiquy xouz4rcz 6r2dzv7n cvk5xcji jbb3xzie zdexv2c5 m4attg5k yzodshki', 4)
+    __doc__ = _doc('p3o5r3be ddkaqdjs 4oymiquy 7xsph6zn 6r2dzv7n p7f25ad3 ha6pd4bf devpsrac u4wpfjk2 qnyq6g25 5ewp2plh 4oymiquy xouz4rcz 6r2dzv7n cvk5xcji jbb3xzie zdexv2c5 m4attg5k yzodshki', 4)
 
     _NAME = 'Checkpoint'
     _PARAMS = ('files', 'weight_map', 'root')
@@ -29954,7 +29976,7 @@ _S_M_SafetensorsFile_close = ()
 
 
 class SafetensorsFile(_Estimator):
-    __doc__ = _doc('pcqn23g3 4oymiquy 7xsph6zn 6r2dzv7n lhlwtdco 7ix3jlu3 4oymiquy xouz4rcz 6r2dzv7n vick24z7 uwxf5oou zdexv2c5 wkytpivf', 4)
+    __doc__ = _doc('6cqwxikm ke3eavuv 4oymiquy 7xsph6zn 6r2dzv7n lhlwtdco 7ix3jlu3 4oymiquy xouz4rcz 6r2dzv7n vick24z7 uwxf5oou zdexv2c5 wkytpivf', 4)
 
     _NAME = 'SafetensorsFile'
     _PARAMS = ('path',)
@@ -30122,7 +30144,7 @@ _C_HFConfig_from_jsonS = ((b'path', '', 'path'),)
 
 
 class HFConfig(_Estimator):
-    __doc__ = _doc('4aivkqcq 4oymiquy 7xsph6zn 6r2dzv7n deuvg4ww 5f62hymd ibjeiq2z 36bztwqm 4oymiquy xouz4rcz 6r2dzv7n gg66eipx yrz65uqh vick24z7 s2tby5xx', 4)
+    __doc__ = _doc('qcbk3s2d lqa6s7v4 4oymiquy 7xsph6zn 6r2dzv7n deuvg4ww 5f62hymd ibjeiq2z 36bztwqm 4oymiquy xouz4rcz 6r2dzv7n gg66eipx yrz65uqh vick24z7 s2tby5xx', 4)
 
     _NAME = 'HFConfig'
     _PARAMS = ('data', 'path')
@@ -30479,7 +30501,7 @@ _K_M_TokenBatches_data_schedule = ((b'extra', ''),)
 
 
 class TokenBatches(_Estimator):
-    __doc__ = _doc('ny7qaymi rds7xhsm 4oymiquy 7xsph6zn 6r2dzv7n u5f23aza 7kpuflro qkekidew kproduyr ix76vdd5 n7qpr7ue 4oymiquy xouz4rcz 6r2dzv7n rmcbt4uf wf57wdtk g7xnaaht kproduyr lurvrlvx hlr4yuqv wmxzzmj7 jybvsmzm zyarmk7s fpkbeds7 was4nlos xazuigxd rcirqloe x5yznwc7 pb7jxcvn eija4ips g5xf65u2 dhmdpyci 4qpeqezb 7htur72z qy2sg7di rzoomwh4', 4)
+    __doc__ = _doc('ny7qaymi eak4fkvz 4oymiquy 7xsph6zn 6r2dzv7n u5f23aza 7kpuflro qkekidew kproduyr ix76vdd5 n7qpr7ue 4oymiquy xouz4rcz 6r2dzv7n rmcbt4uf wf57wdtk g7xnaaht kproduyr lurvrlvx hlr4yuqv wmxzzmj7 jybvsmzm zyarmk7s fpkbeds7 was4nlos xazuigxd rcirqloe x5yznwc7 pb7jxcvn eija4ips g5xf65u2 dhmdpyci 4qpeqezb 7htur72z qy2sg7di rzoomwh4', 4)
 
     _NAME = 'TokenBatches'
     _PARAMS = ('tokens_dir', 'batch', 'length')
@@ -31104,7 +31126,7 @@ _K_M_GEE_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|None')
 
 
 class GEE(_Estimator):
-    __doc__ = _doc('wgz36aqx 4af5bepj 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 oqdhzbgc e74loalm jy2pbt7d vzymx4k6 fiwbmqys l6j4zr4b 43cubasx vafts3au mxugej7e jntusj6w n4ldbes7 mdvl2vuh 3wf7nfm5 ibxmpdrf w2zar6ul 7xxe3hdw rejaoc55 rju6u7jc v6j5y2bz wrsa5uy2 43h7trk2 yhk3yoph wdczlurz mf7moses wcz4unmu mbx64gvl mnqmy4di lp3unpoa luodmvr4 hxeva7cy 5bvqm2go uzj7blwc bc2kqm7r s5hdcazp lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 3kasvtt4 huca5fhm gzadodg6 lsjmmusd mg3x3h4o j3un7xxg oouyt376 mh43s5id 777pof7k egzdhmu5 ochyox2e l7vzj2lg uzka7eil pkfw2uk4 zom672sc 5cxin7s4 vfvcrxoc td3gj2iz fsjw6q7i xcxq5ita dzzlzivd sqerqatq lpt5rsuo zj3jf3i3 u2jdum25 k4qx2ums iqk7dq5d mhw4uwag tlcbbor6 bylbbo45 apb4y7ki dryj6msg c56wiggw jjkx6kjq vussq2ev 2nytxlzr 6uwddoyk x4hpobev xwb2nmnk z5jx73kc ml2sm5k6 vu5b5joo pzegpywp kl4meptb gjuaaes5 ept6uasz t42smsb4 wulwjhjo 4mcbgiqu nr6jyuyz zdb2xvvy 6qwsgpja relx6drb xz5rqiek 65ilsz7o kcju7zzb q6n5okzb behv75q4 tcvagyqn mbfq2yc4 m2q3il3q gw4het6n x7wu37iy inlktb5w x25scu2f bapugt26 hno24emg elbktohp 3y5stcny crc7r4t6 pjy6ejw4 ui4t3jly en3lvnt6 hde57ztm', 4)
+    __doc__ = _doc('wgz36aqx m2faejap wimeurwt 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 oqdhzbgc e74loalm jy2pbt7d vzymx4k6 fiwbmqys l6j4zr4b 43cubasx vafts3au mxugej7e jntusj6w n4ldbes7 mdvl2vuh 3wf7nfm5 ibxmpdrf w2zar6ul 7xxe3hdw rejaoc55 rju6u7jc v6j5y2bz wrsa5uy2 43h7trk2 yhk3yoph wdczlurz mf7moses wcz4unmu mbx64gvl mnqmy4di lp3unpoa luodmvr4 hxeva7cy 5bvqm2go uzj7blwc bc2kqm7r s5hdcazp lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 3kasvtt4 huca5fhm gzadodg6 lsjmmusd mg3x3h4o j3un7xxg oouyt376 mh43s5id 777pof7k egzdhmu5 ochyox2e l7vzj2lg uzka7eil pkfw2uk4 zom672sc 5cxin7s4 vfvcrxoc td3gj2iz fsjw6q7i xcxq5ita dzzlzivd sqerqatq lpt5rsuo zj3jf3i3 u2jdum25 k4qx2ums iqk7dq5d mhw4uwag tlcbbor6 bylbbo45 apb4y7ki dryj6msg c56wiggw jjkx6kjq vussq2ev 2nytxlzr 6uwddoyk x4hpobev xwb2nmnk z5jx73kc ml2sm5k6 vu5b5joo pzegpywp kl4meptb gjuaaes5 ept6uasz t42smsb4 wulwjhjo 4mcbgiqu nr6jyuyz zdb2xvvy 6qwsgpja relx6drb xz5rqiek 65ilsz7o kcju7zzb q6n5okzb behv75q4 tcvagyqn mbfq2yc4 m2q3il3q gw4het6n x7wu37iy inlktb5w x25scu2f bapugt26 hno24emg elbktohp 3y5stcny crc7r4t6 pjy6ejw4 ui4t3jly en3lvnt6 hde57ztm', 4)
 
     _NAME = 'GEE'
     _PARAMS = ('endog', 'exog', 'groups', 'time', 'family', 'cov_struct', 'missing', 'offset', 'exposure', 'dep_data', 'constraint', 'update_dep', 'weights', 'device')
@@ -31182,7 +31204,7 @@ _K_M_MixedLM_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|No
 
 
 class MixedLM(_Estimator):
-    __doc__ = _doc('ew746hbk 4af5bepj 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 oqdhzbgc e74loalm piavqpzz fiwbmqys qo3cbkpn pvfvnftn wvx2kv2e qjr2bguv vn5swc5n ohkkrve2 yivj5pel uhxi4xwr 2hg4el6v cjgq2ixf kcq3imxl zhbzcpyx 7xxe3hdw rejaoc55 lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 37owkshp pl2l7ikm jtcxp3xp 5oichusm 6hvymw3b vovme3fx 2kpvn6ug ye2w5qcf fsxuc3n3 3dqvvn4e 3qyw5by6 lwxobf3n yooamato jwb4wiu2 f5rkachd vyvxclbt tmzecawy qcf2fsar dt7vet47 yowfgsf3 lw4xu3s5 q36ogd37 vrdt7zpj fsjw6q7i qdjjulaa df6vtdsb ofqgjbvw hmtw3jgx 56zhnuen ml2sm5k6 vu5b5joo iqk7dq5d skymwwnz tlcbbor6 bylbbo45 tdltk4xz sovzcoi7 bjum25vu rm6lk5yf uzndp5wl b5pfdqe3 i5jpf4pb yxa4e3lo uag5uxvy dks52zgb apb4y7ki oneg34nc c56wiggw djmyzoyd ixy2tuce iuq6osww zvghkiuj gokoydjf 6nucnz6q 7lljggl7 ykv2exib j4sh6he2 5qzhozcx x7wu37iy mzka5yvq pptwum3z nqohgme5 rlip6eut x25scu2f bapugt26 hno24emg x7edter3 lm23nezc qd3czxkr ewijsf2p q2kgsnux d4l7xsoo ybh6vfjt x4laxwhv 6uwddoyk x4hpobev xwb2nmnk z5jx73kc pzegpywp rowt5ezn en3lvnt6 hde57ztm', 4)
+    __doc__ = _doc('ew746hbk m2faejap wimeurwt 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 oqdhzbgc e74loalm piavqpzz fiwbmqys qo3cbkpn pvfvnftn wvx2kv2e qjr2bguv vn5swc5n ohkkrve2 yivj5pel uhxi4xwr 2hg4el6v cjgq2ixf kcq3imxl zhbzcpyx 7xxe3hdw rejaoc55 lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 37owkshp pl2l7ikm jtcxp3xp 5oichusm 6hvymw3b vovme3fx 2kpvn6ug ye2w5qcf fsxuc3n3 3dqvvn4e 3qyw5by6 lwxobf3n yooamato jwb4wiu2 f5rkachd vyvxclbt tmzecawy qcf2fsar dt7vet47 yowfgsf3 lw4xu3s5 q36ogd37 vrdt7zpj fsjw6q7i qdjjulaa df6vtdsb ofqgjbvw hmtw3jgx 56zhnuen ml2sm5k6 vu5b5joo iqk7dq5d skymwwnz tlcbbor6 bylbbo45 tdltk4xz sovzcoi7 bjum25vu rm6lk5yf uzndp5wl b5pfdqe3 i5jpf4pb yxa4e3lo uag5uxvy dks52zgb apb4y7ki oneg34nc c56wiggw djmyzoyd ixy2tuce iuq6osww zvghkiuj gokoydjf 6nucnz6q 7lljggl7 ykv2exib j4sh6he2 5qzhozcx x7wu37iy mzka5yvq pptwum3z nqohgme5 rlip6eut x25scu2f bapugt26 hno24emg x7edter3 lm23nezc qd3czxkr ewijsf2p q2kgsnux d4l7xsoo ybh6vfjt x4laxwhv 6uwddoyk x4hpobev xwb2nmnk z5jx73kc pzegpywp rowt5ezn en3lvnt6 hde57ztm', 4)
 
     _NAME = 'MixedLM'
     _PARAMS = ('endog', 'exog', 'groups', 'exog_re', 'exog_vc', 'use_sqrt', 'missing', 'device')
@@ -31264,7 +31286,7 @@ _K_M_MixedGLM_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|N
 
 
 class MixedGLM(_Estimator):
-    __doc__ = _doc('ygmskqlb 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 r453pnkm e74loalm 6nge34mf fiwbmqys qo3cbkpn pvfvnftn 7kib5f2s jntusj6w 4z2lgog6 hbw2eybq 7xxe3hdw 3kkkarbc lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 37owkshp pl2l7ikm 3kasvtt4 b32cgdbr vovme3fx 2kpvn6ug gzadodg6 2kpvn6ug mg3x3h4o j3un7xxg oouyt376 mh43s5id 777pof7k lsb6lerv yowfgsf3 6fb2f7uv df6vtdsb xvxjor5z ml2sm5k6 vu5b5joo iqk7dq5d 5z2yf6jt tlcbbor6 bylbbo45 tdltk4xz v6cco76z bjum25vu v4r7d6aj uzndp5wl ionkzqau zlbmvrkp w7yjap7q zr2iv3cr 3nqu3rr6 apb4y7ki oneg34nc c56wiggw djmyzoyd ixy2tuce iuq6osww zvghkiuj iduzpwzm usc3uhek erwzu3zf x5o62u5r neb2ybvf pmbsnn4i lm4b7o42 i6bkorqj nxfl7c65 isdc4f3q x7wu37iy mzka5yvq pptwum3z nqohgme5 rlip6eut x25scu2f bapugt26 hno24emg 23vr25yw ale5rbtb q2kgsnux d4l7xsoo ybh6vfjt x4laxwhv 6uwddoyk x4hpobev xwb2nmnk z5jx73kc pzegpywp 5xwhk5ga en3lvnt6 hde57ztm', 4)
+    __doc__ = _doc('q6kyy3ey onri2gok 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 r453pnkm e74loalm 6nge34mf fiwbmqys qo3cbkpn pvfvnftn 7kib5f2s jntusj6w 4z2lgog6 hbw2eybq 7xxe3hdw 3kkkarbc lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 37owkshp pl2l7ikm 3kasvtt4 b32cgdbr vovme3fx 2kpvn6ug gzadodg6 2kpvn6ug mg3x3h4o j3un7xxg oouyt376 mh43s5id 777pof7k lsb6lerv yowfgsf3 6fb2f7uv df6vtdsb xvxjor5z ml2sm5k6 vu5b5joo iqk7dq5d 5z2yf6jt tlcbbor6 bylbbo45 tdltk4xz v6cco76z bjum25vu v4r7d6aj uzndp5wl ionkzqau zlbmvrkp w7yjap7q zr2iv3cr 3nqu3rr6 apb4y7ki oneg34nc c56wiggw djmyzoyd ixy2tuce iuq6osww zvghkiuj iduzpwzm usc3uhek erwzu3zf x5o62u5r neb2ybvf pmbsnn4i lm4b7o42 i6bkorqj nxfl7c65 isdc4f3q x7wu37iy mzka5yvq pptwum3z nqohgme5 rlip6eut x25scu2f bapugt26 hno24emg 23vr25yw ale5rbtb q2kgsnux d4l7xsoo ybh6vfjt x4laxwhv 6uwddoyk x4hpobev xwb2nmnk z5jx73kc pzegpywp 5xwhk5ga en3lvnt6 hde57ztm', 4)
 
     _NAME = 'MixedGLM'
     _PARAMS = ('endog', 'exog', 'groups', 'exog_re', 'family', 'missing', 'device')
@@ -32995,7 +33017,7 @@ _M_Mamba1DecodeSession_close = _Method('Mamba1DecodeSession', 'close', 0)
 
 
 class Mamba1DecodeSession(_Estimator):
-    __doc__ = _doc('rnbmgm3s 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs fyay3qdr 2l6kllwb a5wjldn5', 4)
+    __doc__ = _doc('kbxzpspq rfqhz57k x6pmpdju 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs fyay3qdr 2l6kllwb a5wjldn5', 4)
 
     _NAME = 'Mamba1DecodeSession'
     _PARAMS = ('block', 'state')
@@ -33043,7 +33065,7 @@ _M_Mamba2DecodeSession_close = _Method('Mamba2DecodeSession', 'close', 0)
 
 
 class Mamba2DecodeSession(_Estimator):
-    __doc__ = _doc('kckonnuf 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs pikqicgj 2l6kllwb a5wjldn5', 4)
+    __doc__ = _doc('jkfivzje rfqhz57k x6pmpdju 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs pikqicgj 2l6kllwb a5wjldn5', 4)
 
     _NAME = 'Mamba2DecodeSession'
     _PARAMS = ('block', 'state')
@@ -33091,7 +33113,7 @@ _M_Mamba3DecodeSession_close = _Method('Mamba3DecodeSession', 'close', 0)
 
 
 class Mamba3DecodeSession(_Estimator):
-    __doc__ = _doc('xqer56mt 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs nusm6xw7 2l6kllwb a5wjldn5', 4)
+    __doc__ = _doc('wosa6ang rfqhz57k x6pmpdju 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs nusm6xw7 2l6kllwb a5wjldn5', 4)
 
     _NAME = 'Mamba3DecodeSession'
     _PARAMS = ('block', 'state')
@@ -33141,7 +33163,7 @@ _M_TransformerDecodeSession_discard = _Method('TransformerDecodeSession', 'disca
 
 
 class TransformerDecodeSession(_Estimator):
-    __doc__ = _doc('rmnqr5cv 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl 6wzvhzaz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs xmxb2hvo 2l6kllwb vc63jeaz', 4)
+    __doc__ = _doc('7x5khu5j rfqhz57k x6pmpdju 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl 6wzvhzaz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs xmxb2hvo 2l6kllwb vc63jeaz', 4)
 
     _NAME = 'TransformerDecodeSession'
     _PARAMS = ('block', 'state')
@@ -33249,7 +33271,7 @@ _M_Mamba3State_set_input_states = _Method('Mamba3State', 'set_input_states', 0, 
 
 
 class Mamba3State(_Estimator):
-    __doc__ = _doc('rokuref5 4oymiquy 7xsph6zn 6r2dzv7n tohxxgb7 g3npujtz yzmg36ec 5kkrfm6s aql3ti5a wrsntmiu 4nu52kq3 wrsntmiu p7qzaxcv d76jjt5t yaivr5e5 xgrlkaie idw3qb3o xgrlkaie gyooh4kl xgrlkaie 7pasd7bx v7dag7hy shjxih7x ro5immv2 5e5w7hhl urz2ecgy udtn62ce tdy6mw4t 4oymiquy xouz4rcz 6r2dzv7n ucrck37w 2iwzcsqo dd7vs3sj 5kkrfm6s vo7nzjio wrsntmiu vcl4thtc wrsntmiu aown5ogn d76jjt5t vwr2ax3s xgrlkaie rdt52jyu xgrlkaie jrrsu3cr xgrlkaie qooi5jra v7dag7hy de565joo ro5immv2 wribsitf r5nxtric fwmm5sch ofq5jpjo', 4)
+    __doc__ = _doc('xu5cr4tt gcpc4ite 4oymiquy 7xsph6zn 6r2dzv7n tohxxgb7 g3npujtz yzmg36ec 5kkrfm6s aql3ti5a wrsntmiu 4nu52kq3 wrsntmiu p7qzaxcv d76jjt5t yaivr5e5 xgrlkaie idw3qb3o xgrlkaie gyooh4kl xgrlkaie 7pasd7bx v7dag7hy shjxih7x ro5immv2 5e5w7hhl urz2ecgy udtn62ce tdy6mw4t 4oymiquy xouz4rcz 6r2dzv7n ucrck37w 2iwzcsqo dd7vs3sj 5kkrfm6s vo7nzjio wrsntmiu vcl4thtc wrsntmiu aown5ogn d76jjt5t vwr2ax3s xgrlkaie rdt52jyu xgrlkaie jrrsu3cr xgrlkaie qooi5jra v7dag7hy de565joo ro5immv2 wribsitf r5nxtric fwmm5sch ofq5jpjo', 4)
 
     _NAME = 'Mamba3State'
     _PARAMS = ('theta', 'h', 'buffer_qrot', 'buffer_krot', 'buffer_v', 'buffer_dt', 'buffer_sig', 'buffer_adt', 'pending_k', 'pending_v', 'buffered_tokens', 'pending')
@@ -33290,7 +33312,7 @@ _M_TransformerState_values = _Method('TransformerState', 'values', 0, outputs=('
 
 
 class TransformerState(_Estimator):
-    __doc__ = _doc('k2x2mryi 4oymiquy 7xsph6zn 6r2dzv7n cc2dvcxm ukytn422 f62cirha kee7ft7k wfzaisij kp3hweyd rl2mku26 slbm6jsz 5y7xesjh 5cbngkyl ofoqsyoc e3cf4lan czr35dkz zhar6hv4 t4mvjwux wtlnwa74 4oymiquy xouz4rcz 6r2dzv7n zbfdknio 2gkkyv3m vlxowjks t3fisqqd iwev6wfc ukytn422 cqv5fdew wqznq3sz urwdk2cj sse3sefx bb5rdb6g kee7ft7k hpfg7c3u kp3hweyd m7ozumz5 ol3cultm aaddh565 aq4dvptu', 4)
+    __doc__ = _doc('lijsnyyn k7vkixrl 4oymiquy 7xsph6zn 6r2dzv7n cc2dvcxm ukytn422 f62cirha kee7ft7k wfzaisij kp3hweyd rl2mku26 slbm6jsz 5y7xesjh 5cbngkyl ofoqsyoc e3cf4lan czr35dkz zhar6hv4 t4mvjwux wtlnwa74 4oymiquy xouz4rcz 6r2dzv7n zbfdknio 2gkkyv3m vlxowjks t3fisqqd iwev6wfc ukytn422 cqv5fdew wqznq3sz urwdk2cj sse3sefx bb5rdb6g kee7ft7k hpfg7c3u kp3hweyd m7ozumz5 ol3cultm aaddh565 aq4dvptu', 4)
 
     _NAME = 'TransformerState'
     _PARAMS = ('batch_size', 'n_kv_heads', 'head_dim', 'max_tokens', 'k_cache', 'v_cache', 'cached_tokens', 'window')
@@ -37359,7 +37381,7 @@ _K_M_StepLR_lrs = ((b'n', ''),)
 
 
 class StepLR(_Estimator):
-    __doc__ = _doc('zfjk6dv7 lyklqkzb bmszbt7z ihz5qqz4 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx l4u6erz2 3ri5xl4s d2yqnbjz oeehf2nn u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('zfjk6dv7 lyklqkzb bz7t6bah 6vw73oa5 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx l4u6erz2 3ri5xl4s d2yqnbjz oeehf2nn u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'StepLR'
     _PARAMS = ('optimizer', 'step_size', 'gamma', 'last_epoch')
@@ -37442,7 +37464,7 @@ _K_M_ExponentialLR_lrs = ((b'n', ''),)
 
 
 class ExponentialLR(_Estimator):
-    __doc__ = _doc('cshckuwj lrpufmnv tnig2jpt 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx 6pdwsbur 6xwduz7e u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('cshckuwj lrpufmnv 6tljya2c 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx 6pdwsbur 6xwduz7e u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'ExponentialLR'
     _PARAMS = ('optimizer', 'gamma', 'last_epoch')
@@ -37525,7 +37547,7 @@ _K_M_OneCycleLR_lrs = ((b'n', ''),)
 
 
 class OneCycleLR(_Estimator):
-    __doc__ = _doc('oumekrlk 3fpn34lz 4ch2vbww gztvmdwj byh6f7tx 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw pnlghgf5 hrpt5oh6 exljelgk 3uj3hzbz vbcxthd5 rxzg3hpu t3ryrg3b zygapo6g crv7yta5 m45ztsvn bh77c3im wrs2x4no 2e7uni4e d3tk5mg5 aptb5lfg dwn2insu dz75fknb g4qu6yiu ipn2hm2d cz6mrg7m lrhqv7il jgv5p2y4 2jj73ap5 maqcqlat 2h4yjm5b jzetywgl xxkm4rac pi3jrsjz u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r dhlbejnl efweuyqr szqmbb3d qhdpu44k 4keowzhd avp525iy wvzo3bey oj2ptjx4 o2gjnrvw', 4)
+    __doc__ = _doc('oumekrlk 3fpn34lz sczabfol fkrhbxsh c44jjt5q 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw pnlghgf5 hrpt5oh6 exljelgk 3uj3hzbz vbcxthd5 rxzg3hpu t3ryrg3b zygapo6g crv7yta5 m45ztsvn bh77c3im wrs2x4no 2e7uni4e d3tk5mg5 aptb5lfg dwn2insu dz75fknb g4qu6yiu ipn2hm2d cz6mrg7m lrhqv7il jgv5p2y4 2jj73ap5 maqcqlat 2h4yjm5b jzetywgl xxkm4rac pi3jrsjz u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r dhlbejnl efweuyqr szqmbb3d qhdpu44k 4keowzhd avp525iy wvzo3bey oj2ptjx4 o2gjnrvw', 4)
 
     _NAME = 'OneCycleLR'
     _PARAMS = ('optimizer', 'max_lr', 'total_steps', 'epochs', 'steps_per_epoch', 'pct_start', 'anneal_strategy', 'cycle_momentum', 'base_momentum', 'max_momentum', 'div_factor', 'final_div_factor', 'three_phase', 'last_epoch')
@@ -37611,7 +37633,7 @@ _K_M_ConstantWithWarmupLR_lrs = ((b'n', ''),)
 
 
 class ConstantWithWarmupLR(_Estimator):
-    __doc__ = _doc('x7ewi6gc i24co3dv uldow7ks 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('x7ewi6gc i24co3dv djyyhwnt a2hrdc2j 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'ConstantWithWarmupLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'last_epoch')
@@ -37694,7 +37716,7 @@ _K_M_WarmupLinearLR_lrs = ((b'n', ''),)
 
 
 class WarmupLinearLR(_Estimator):
-    __doc__ = _doc('juyjnab3 ievtmq6o cec73i36 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj vbcxthd5 5othkezn ivdlt3od 4waj4gqw u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r fb7p2dfr efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('juyjnab3 ievtmq6o cec73i36 zs3teku6 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj vbcxthd5 5othkezn ivdlt3od 4waj4gqw u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r fb7p2dfr efweuyqr szqmbb3d', 4)
 
     _NAME = 'WarmupLinearLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'total_steps', 'min_lr', 'last_epoch')
@@ -37777,7 +37799,7 @@ _K_M_WarmupCosineLR_lrs = ((b'n', ''),)
 
 
 class WarmupCosineLR(_Estimator):
-    __doc__ = _doc('cc5rspo2 ievtmq6o 4kd7puv6 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj vbcxthd5 5othkezn ivdlt3od 4waj4gqw u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r fb7p2dfr efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('cc5rspo2 ievtmq6o gfnr3aq3 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj vbcxthd5 5othkezn ivdlt3od 4waj4gqw u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r fb7p2dfr efweuyqr szqmbb3d', 4)
 
     _NAME = 'WarmupCosineLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'total_steps', 'min_lr', 'last_epoch')
@@ -39945,7 +39967,7 @@ _S_M_Session_mesh_block = ((b'grid_nodes', '', 'tensor'), (b'mesh_nodes', '', 't
 
 
 class Session(_Estimator):
-    __doc__ = _doc('sc6z3lja n6r32agn mlugfka4 6tdmltkp k3umdlih 4oymiquy 7xsph6zn 6r2dzv7n xoez3e6y djxkxc7n jxhom2ux ujxwgxyt r3agfw2p lgfk4vta j77lmtrd c6gczpie', 4)
+    __doc__ = _doc('sc6z3lja n6r32agn mlugfka4 6tdmltkp bkn2sqxg tvhgbghw 4oymiquy 7xsph6zn 6r2dzv7n xoez3e6y djxkxc7n jxhom2ux ujxwgxyt r3agfw2p lgfk4vta j77lmtrd c6gczpie', 4)
 
     _NAME = 'Session'
     _PARAMS = ('record', 'numeric_mode', 'device')
@@ -42488,7 +42510,7 @@ _S_M_Program_io_layout = ()
 
 
 class Program(_Estimator):
-    __doc__ = _doc('4wlttiqy vidjpygm 4oymiquy xouz4rcz 6r2dzv7n kp27ssi3 se7eb2jc plof557v uue4m2xj bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv 3ig6qvkt ejh67is3', 4)
+    __doc__ = _doc('4wlttiqy 43q6dzd4 zndwyy3u 4oymiquy xouz4rcz 6r2dzv7n kp27ssi3 se7eb2jc plof557v uue4m2xj bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv 3ig6qvkt ejh67is3', 4)
 
     _NAME = 'Program'
     _PARAMS = ()
@@ -42701,7 +42723,7 @@ _S_M_ImportedProgram_io_layout = ()
 
 
 class ImportedProgram(_Estimator):
-    __doc__ = _doc('srbmkrj4 4oymiquy xouz4rcz 6r2dzv7n kp27ssi3 se7eb2jc plof557v uue4m2xj bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv 3ig6qvkt ejh67is3', 4)
+    __doc__ = _doc('srbmkrj4 kzqwgdcr 4oymiquy xouz4rcz 6r2dzv7n kp27ssi3 se7eb2jc plof557v uue4m2xj bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv 3ig6qvkt ejh67is3', 4)
 
     _NAME = 'ImportedProgram'
     _PARAMS = ()
@@ -42817,7 +42839,7 @@ _S_M_GraphIR_data_bytes = ((b'buffer', '', None), (b'start', '', None), (b'stop'
 
 
 class GraphIR(_Estimator):
-    __doc__ = _doc('h2e7tzqv 3ce4z2x2 4oymiquy xouz4rcz 6r2dzv7n lvq7izsf pq2y52j5 qtkysq6b no4b6idp fk3uzrzj xgl665ij zebba7vi zokhzsir ej2kwtum zyoqjpz3 rxhxfj4t gxzisvkp', 4)
+    __doc__ = _doc('h2e7tzqv ewui5qze 4oymiquy xouz4rcz 6r2dzv7n lvq7izsf pq2y52j5 qtkysq6b no4b6idp fk3uzrzj xgl665ij zebba7vi zokhzsir ej2kwtum zyoqjpz3 rxhxfj4t gxzisvkp', 4)
 
     _NAME = 'GraphIR'
     _PARAMS = ()
@@ -42881,7 +42903,7 @@ _S_M_DistributedProgram_close = ()
 
 
 class DistributedProgram(_Estimator):
-    __doc__ = _doc('kql6cvp3 2nufukmv loiezlpe 4oymiquy xouz4rcz 6r2dzv7n bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv iyg2j65a tn2wivpc g5d3zf5r akniv5xx hnzsyn6i mnvt6uyg 3ig6qvkt ejh67is3 sfz2dxb2 az2sqnxm wmwhrdiw are52xja', 4)
+    __doc__ = _doc('kql6cvp3 2nufukmv 2h26bllr 4oymiquy xouz4rcz 6r2dzv7n bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv iyg2j65a tn2wivpc g5d3zf5r akniv5xx hnzsyn6i mnvt6uyg 3ig6qvkt ejh67is3 sfz2dxb2 az2sqnxm wmwhrdiw are52xja', 4)
 
     _NAME = 'DistributedProgram'
     _PARAMS = ()
@@ -42972,7 +42994,7 @@ _S_M_PartitionedProgram_profile = ()
 
 
 class PartitionedProgram(_Estimator):
-    __doc__ = _doc('5ryr6zjy rnmyrb4w 4oymiquy xouz4rcz 6r2dzv7n bttptxlv seea3ggz b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv iyg2j65a tn2wivpc g5d3zf5r akniv5xx hnzsyn6i wephyp7q 3ig6qvkt jxlszhnn sfz2dxb2 az2sqnxm wmwhrdiw are52xja', 4)
+    __doc__ = _doc('5ryr6zjy 74izjq2p 4oymiquy xouz4rcz 6r2dzv7n bttptxlv seea3ggz b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv iyg2j65a tn2wivpc g5d3zf5r akniv5xx hnzsyn6i wephyp7q 3ig6qvkt jxlszhnn sfz2dxb2 az2sqnxm wmwhrdiw are52xja', 4)
 
     _NAME = 'PartitionedProgram'
     _PARAMS = ()
@@ -43044,7 +43066,7 @@ _S_M_BatchSource_next_records = ()
 
 
 class BatchSource(_Estimator):
-    __doc__ = _doc('zvxstjlq 6eze6vb3 4oymiquy 7xsph6zn 6r2dzv7n lhlwtdco c5725za5 cc2dvcxm bh2y47cr lv5jrlz7 oug4f4vv fo6tog4g qpau36y3 cyppaz7m jcbqvmkz 7coccjql ybe66mz5 dfs5acoe 4zatowxl xl4oamev 4oymiquy xouz4rcz 6r2dzv7n miugb43k xsjyg7c4 f45cwwaa j2ikuqgd axadmuue xzpzqhot zh3qwgkx lssaszev weukkmra gfzzi3u4 6rlle5kh bjpg7yre', 4)
+    __doc__ = _doc('zvxstjlq 5yoijahe 4oymiquy 7xsph6zn 6r2dzv7n lhlwtdco c5725za5 cc2dvcxm bh2y47cr lv5jrlz7 oug4f4vv fo6tog4g qpau36y3 cyppaz7m jcbqvmkz 7coccjql ybe66mz5 dfs5acoe 4zatowxl xl4oamev 4oymiquy xouz4rcz 6r2dzv7n miugb43k xsjyg7c4 f45cwwaa j2ikuqgd axadmuue xzpzqhot zh3qwgkx lssaszev weukkmra gfzzi3u4 6rlle5kh bjpg7yre', 4)
 
     _NAME = 'BatchSource'
     _PARAMS = ('path', 'batch_size', 'inputs', 'target', 'shuffle', 'seed', 'bucket_batches')
@@ -44743,7 +44765,7 @@ _K_M_RandomStream_lognormal = ((b'mean', 'float|array'), (b'sigma', 'float|array
 
 
 class RandomStream(_Estimator):
-    __doc__ = _doc('nhidhux6 oifvrods dlocukig i7nlnnq7 tq5vhapc j66siafc 4oymiquy 7xsph6zn 6r2dzv7n svkv6uig tvcosriz l4oikg4l ryhj7og3 abgpdoqq 6alpyog4 vp547uaj e7ft2xnb lgfk4vta aqf5pi7u gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n ip4wsvpi 7shvchhk zub5z2jv ocgetyxd uhrasrqd lg7u3a6a', 4)
+    __doc__ = _doc('nhidhux6 oifvrods dlocukig mn7pfpcr bukbyci3 gmfe624o 4oymiquy 7xsph6zn 6r2dzv7n svkv6uig tvcosriz l4oikg4l ryhj7og3 abgpdoqq 6alpyog4 vp547uaj e7ft2xnb lgfk4vta aqf5pi7u gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n ip4wsvpi 7shvchhk zub5z2jv ocgetyxd uhrasrqd lg7u3a6a', 4)
 
     _NAME = 'RandomStream'
     _PARAMS = ('seed', 'stream', 'device')
@@ -44843,7 +44865,7 @@ _K_M_Sobol_fast_forward = ((b'n', ''),)
 
 
 class Sobol(_Estimator):
-    __doc__ = _doc('bjlwcsj6 l2ocrq7s xcntyywy v6lupjcu jtovid5z 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt y7dug7pl ok4qa5mj hsfh2leo efv7zw2q mhq4j67v 7tqegywm 47rsc4dw hhqpim5s 4lcbkowu haf3venq ygvycqns g7hj73dg yvls2zdy jicbzz4l v4kbshjs ttd5g5uy vqzw4rvi s4lubp3i tqdnbabt 4davlf26 km4jwb6q svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
+    __doc__ = _doc('jdbeegvi g3bdwxzw zoy2qplh p6xq7rt7 mqf53msr 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt y7dug7pl ok4qa5mj hsfh2leo efv7zw2q mhq4j67v 7tqegywm 47rsc4dw hhqpim5s 4lcbkowu haf3venq ygvycqns g7hj73dg yvls2zdy jicbzz4l v4kbshjs ttd5g5uy vqzw4rvi s4lubp3i tqdnbabt 4davlf26 km4jwb6q svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
 
     _NAME = 'Sobol'
     _PARAMS = ('d', 'scramble', 'bits', 'rng', 'optimization', 'seed', 'device')
@@ -44888,7 +44910,7 @@ _K_M_Halton_fast_forward = ((b'n', ''),)
 
 
 class Halton(_Estimator):
-    __doc__ = _doc('sdkxaxff f7tjgrth mjo3aq3s 4ky6vwrx 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt 27p6k3h5 ok4qa5mj 6pibphj4 vqzw4rvi s4lubp3i tqdnbabt 4davlf26 km4jwb6q ygvycqns g7hj73dg yvls2zdy jicbzz4l v4kbshjs ttd5g5uy svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
+    __doc__ = _doc('ynl5oclk 55ftosej c3qbj3zg 762dqsmj 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt 27p6k3h5 ok4qa5mj 6pibphj4 vqzw4rvi s4lubp3i tqdnbabt 4davlf26 km4jwb6q ygvycqns g7hj73dg yvls2zdy jicbzz4l v4kbshjs ttd5g5uy svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
 
     _NAME = 'Halton'
     _PARAMS = ('d', 'scramble', 'optimization', 'rng', 'seed', 'device')
@@ -47454,7 +47476,7 @@ _K_M_ParameterGrid___getitem__ = ((b'ind', ''),)
 
 
 class ParameterGrid(_Estimator):
-    __doc__ = _doc('tyuo2plg 4oymiquy 7xsph6zn 6r2dzv7n r35gmwq3 bw4md7zw hrup4nri', 4)
+    __doc__ = _doc('yjdlsy5i 4oymiquy 7xsph6zn 6r2dzv7n r35gmwq3 bw4md7zw hrup4nri', 4)
 
     _NAME = 'ParameterGrid'
     _PARAMS = ('param_grid',)
@@ -47490,7 +47512,7 @@ _M_ParameterSampler___iter__ = _Method('ParameterSampler', '__iter__', 0, output
 
 
 class ParameterSampler(_Estimator):
-    __doc__ = _doc('ubr6hu2r 4oymiquy 7xsph6zn 6r2dzv7n yrkdnaww joooptxs nzwt2oth d2abtm4i ttxzx3w6 l6ifvys2 xe5d4nv4 hhkddyfk', 4)
+    __doc__ = _doc('4uqcrrtm 4oymiquy 7xsph6zn 6r2dzv7n yrkdnaww joooptxs nzwt2oth d2abtm4i ttxzx3w6 l6ifvys2 xe5d4nv4 hhkddyfk', 4)
 
     _NAME = 'ParameterSampler'
     _PARAMS = ('param_distributions', 'n_iter', 'random_state')
@@ -47686,7 +47708,7 @@ _K_M_UnobservedComponents_forecast = ((b'steps', ''), (b'signal_only', ''), (b'e
 
 
 class UnobservedComponents(_Estimator):
-    __doc__ = _doc('jmurjrvy fmpumzwm 6kbjzk6g aooi67ac 4oymiquy 7xsph6zn 6r2dzv7n iqyumgni brrgrf25 uy7r3qch 6l3kynpr 7zovvy2d vim2rre2 wuyd7mse kiiug4iz 5gb3jn37 bp75o2f5 alzjlknt tk6zxgch inoxq2vu z2t3eawa f2dh4p62 3piv77mp 6ux6uj32 vmywmwpo wo3akwom iafhn2xf 32acsdf6 22sncez7 wltjhbn2 i3aq4kpb rsh7xaam dfkp7uhf bty6tfas qs6bm7y5 wnlsrfp6 qpjhair4 7v4znlnj 66i2zpae vz5d5mpg 2765hyud ipxfehlv ytja4lrp 3egwjpoj b4ieswey flay33fu y6uk2vrw g7m23pnf rmjsdonb 3wpjtfiw vlqxqu23 dm5767wg j4xqvymg 3fmjchdc xivtclnf ec76ksak pqpwblta b4l5hoza mdqgf365 bhfpwp5o aewx4yvf jnojgatb 63gdz6cj f4yfhzt4 znjsmwcq lgfk4vta zmrssmhp nlf5q2ym 4pz4e3hl 4oymiquy xouz4rcz 6r2dzv7n mvfesxwe dsgmf3v5 h2uzqxp4 g6ruywgl ngytoyds g4t2ohbe 3uy3tdey dwvi26ye h5kdj5d4 2ssyswgo xv2dcd26 v4aetsjs war6iyau 4mvwn3nb sqixsjtc cunpm2h7 qqmt2liv 4hq6ifru xthimqsn nbn6qova iaf7ai6a 2cgsgerc isezluxv swnpd3i3 ks5ipuex l5j7l3wt nvplpitw 6uwddoyk iejlq4ho rgxik53q pvh6nj64 qecb27z5 ppa5d2qg yukxbadl 72ka6ry3 hagtyalb bglw7pcg 4nh76wzy l6iprbmf qj6anx6b ngppopvv vyqogada m53khmp3 eis3ntpg pvzkp3f2 fzcmgg2j o25vds4g 5bitbqqo qccmjoq5 45sgsezx c6725cur ccmxwqaw jaxnvbth kvqwyrd5 w3rtixve 3vyeiamm typsz3m6 7oujjf7g zhnnunex lah4hiq7 qum6w3wc mqayogyo xise2umu gqqff3lf nj2uposc aj2chnex 32bgj3og pwt3bbff 3nwoo5g6 ingc3ilb', 4)
+    __doc__ = _doc('jmurjrvy fmpumzwm 6kbjzk6g zk2dpvmf chrqxovq 4oymiquy 7xsph6zn 6r2dzv7n iqyumgni brrgrf25 uy7r3qch 6l3kynpr 7zovvy2d vim2rre2 wuyd7mse kiiug4iz 5gb3jn37 bp75o2f5 alzjlknt tk6zxgch inoxq2vu z2t3eawa f2dh4p62 3piv77mp 6ux6uj32 vmywmwpo wo3akwom iafhn2xf 32acsdf6 22sncez7 wltjhbn2 i3aq4kpb rsh7xaam dfkp7uhf bty6tfas qs6bm7y5 wnlsrfp6 qpjhair4 7v4znlnj 66i2zpae vz5d5mpg 2765hyud ipxfehlv ytja4lrp 3egwjpoj b4ieswey flay33fu y6uk2vrw g7m23pnf rmjsdonb 3wpjtfiw vlqxqu23 dm5767wg j4xqvymg 3fmjchdc xivtclnf ec76ksak pqpwblta b4l5hoza mdqgf365 bhfpwp5o aewx4yvf jnojgatb 63gdz6cj f4yfhzt4 znjsmwcq lgfk4vta zmrssmhp nlf5q2ym 4pz4e3hl 4oymiquy xouz4rcz 6r2dzv7n mvfesxwe dsgmf3v5 h2uzqxp4 g6ruywgl ngytoyds g4t2ohbe 3uy3tdey dwvi26ye h5kdj5d4 2ssyswgo xv2dcd26 v4aetsjs war6iyau 4mvwn3nb sqixsjtc cunpm2h7 qqmt2liv 4hq6ifru xthimqsn nbn6qova iaf7ai6a 2cgsgerc isezluxv swnpd3i3 ks5ipuex l5j7l3wt nvplpitw 6uwddoyk iejlq4ho rgxik53q pvh6nj64 qecb27z5 ppa5d2qg yukxbadl 72ka6ry3 hagtyalb bglw7pcg 4nh76wzy l6iprbmf qj6anx6b ngppopvv vyqogada m53khmp3 eis3ntpg pvzkp3f2 fzcmgg2j o25vds4g 5bitbqqo qccmjoq5 45sgsezx c6725cur ccmxwqaw jaxnvbth kvqwyrd5 w3rtixve 3vyeiamm typsz3m6 7oujjf7g zhnnunex lah4hiq7 qum6w3wc mqayogyo xise2umu gqqff3lf nj2uposc aj2chnex 32bgj3og pwt3bbff 3nwoo5g6 ingc3ilb', 4)
 
     _NAME = 'UnobservedComponents'
     _PARAMS = ('endog', 'level', 'trend', 'seasonal', 'freq_seasonal', 'cycle', 'autoregressive', 'exog', 'irregular', 'stochastic_level', 'stochastic_trend', 'stochastic_seasonal', 'stochastic_freq_seasonal', 'stochastic_cycle', 'damped_cycle', 'cycle_period_bounds', 'mle_regression', 'use_exact_diffuse', 'device')
@@ -52146,7 +52168,7 @@ _S_M_MultiStepLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class MultiStepLR(_Estimator):
-    __doc__ = _doc('sohrzrvj ewskf4gx n6nshq4v 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx u6u7ippt fcuoto6h lfg4rph7 d2yqnbjz oeehf2nn u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('sohrzrvj akt2cbcc fh7j2lml 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx u6u7ippt fcuoto6h lfg4rph7 d2yqnbjz oeehf2nn u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'MultiStepLR'
     _PARAMS = ('optimizer', 'milestones', 'gamma', 'last_epoch')
@@ -52205,7 +52227,7 @@ _S_M_CosineAnnealingLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class CosineAnnealingLR(_Estimator):
-    __doc__ = _doc('s6f75yp7 kryxnaui 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx ipni4shz 7javn233 aguknmqu r6zskj4g u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('s6f75yp7 ui4dovyf 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx ipni4shz 7javn233 aguknmqu r6zskj4g u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'CosineAnnealingLR'
     _PARAMS = ('optimizer', 'T_max', 'eta_min', 'last_epoch')
@@ -52264,7 +52286,7 @@ _S_M_CosineAnnealingWarmRestarts_load_state_dict = ((b'state_dict', '', None),)
 
 
 class CosineAnnealingWarmRestarts(_Estimator):
-    __doc__ = _doc('e2xj6irf ohrn6vtf 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx vanugi62 tzx3aqkj 3lsuaskp hemn6qak aguknmqu r6zskj4g u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('e2xj6irf w2iffknd 4tt6lidi 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx vanugi62 tzx3aqkj 3lsuaskp hemn6qak aguknmqu r6zskj4g u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'CosineAnnealingWarmRestarts'
     _PARAMS = ('optimizer', 'T_0', 'T_mult', 'eta_min', 'last_epoch')
@@ -52322,7 +52344,7 @@ _S_M_ReduceLROnPlateau_load_state_dict = ((b'state_dict', '', None),)
 
 
 class ReduceLROnPlateau(_Estimator):
-    __doc__ = _doc('cxod2uis pgehz7ue lvezbuus olbhdctq 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw cuaq7jhv 4w4y3gin bdx25xfs b2qsw23t w2liz52f dh3r2mra tn4t2b56 zjotzsni oahe5i2n 5ucjilro 7eie2adf 7kc6fkm2 ct73ct65 lle3jhc2 el6dkwp5 jfnz2b2h ivdlt3od tz2dtonz yqoteli5 zmsf3ntf 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w efweuyqr c2cvnbn7', 4)
+    __doc__ = _doc('cxod2uis pgehz7ue lvezbuus i3gldnqe 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw cuaq7jhv 4w4y3gin bdx25xfs b2qsw23t w2liz52f dh3r2mra tn4t2b56 zjotzsni oahe5i2n 5ucjilro 7eie2adf 7kc6fkm2 ct73ct65 lle3jhc2 el6dkwp5 jfnz2b2h ivdlt3od tz2dtonz yqoteli5 zmsf3ntf 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w efweuyqr c2cvnbn7', 4)
 
     _NAME = 'ReduceLROnPlateau'
     _PARAMS = ('optimizer', 'mode', 'factor', 'patience', 'threshold', 'threshold_mode', 'cooldown', 'min_lr', 'eps')
@@ -52378,7 +52400,7 @@ _S_M_LinearLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class LinearLR(_Estimator):
-    __doc__ = _doc('3h2am6yu rwilarke 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx jtaqshww zs66e7fi 5g33dybj hyjbxsld povpz55h 5pwjrrxy u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('3h2am6yu 5rurz3or 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx jtaqshww zs66e7fi 5g33dybj hyjbxsld povpz55h 5pwjrrxy u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'LinearLR'
     _PARAMS = ('optimizer', 'start_factor', 'end_factor', 'total_iters', 'last_epoch')
@@ -52437,7 +52459,7 @@ _S_M_PolynomialLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class PolynomialLR(_Estimator):
-    __doc__ = _doc('acoxta46 wvr3qcr7 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx povpz55h fgoyejit pplqzhmy jsdw4qz6 u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('acoxta46 hhludk7m 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx povpz55h fgoyejit pplqzhmy jsdw4qz6 u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'PolynomialLR'
     _PARAMS = ('optimizer', 'total_iters', 'power', 'last_epoch')
@@ -52496,7 +52518,7 @@ _S_M_CyclicLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class CyclicLR(_Estimator):
-    __doc__ = _doc('ggplxwcx 6oxwq756 bsrqdfo4 zvw5hy7p 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw pnlghgf5 hrpt5oh6 35cmg74q qwmzjny6 exljelgk sdi7uiux preitlkj jp2bgvyi mzletcrp m3id54sm f5ivzes4 kgir7brw tb2k4jt5 kuhd7oas peshea6d uizajgh6 ak7wlvwt xwrymctp aptb5lfg ajndvek3 u76dct3y wjntlwef e6hvneth cz6mrg7m eqxh55ti jgv5p2y4 u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r sqxi3wew efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('ggplxwcx ktzl6z2l b7v3icib qdlgzd36 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw pnlghgf5 hrpt5oh6 35cmg74q qwmzjny6 exljelgk sdi7uiux preitlkj jp2bgvyi mzletcrp m3id54sm f5ivzes4 kgir7brw tb2k4jt5 kuhd7oas peshea6d uizajgh6 ak7wlvwt xwrymctp aptb5lfg ajndvek3 u76dct3y wjntlwef e6hvneth cz6mrg7m eqxh55ti jgv5p2y4 u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r sqxi3wew efweuyqr szqmbb3d', 4)
 
     _NAME = 'CyclicLR'
     _PARAMS = ('optimizer', 'base_lr', 'max_lr', 'step_size_up', 'step_size_down', 'mode', 'gamma', 'scale_fn', 'scale_mode', 'cycle_momentum', 'base_momentum', 'max_momentum', 'last_epoch')
@@ -52555,7 +52577,7 @@ _S_M_ConstantLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class ConstantLR(_Estimator):
-    __doc__ = _doc('wxj3zgej u3hb4yyx 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qe7tbwbe eqbuu4g7 povpz55h 5dss5ucl u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('wxj3zgej x6sighww 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qe7tbwbe eqbuu4g7 povpz55h 5dss5ucl u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'ConstantLR'
     _PARAMS = ('optimizer', 'factor', 'total_iters', 'last_epoch')
@@ -52613,7 +52635,7 @@ _S_M_SequentialLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class SequentialLR(_Estimator):
-    __doc__ = _doc('rq2hybv5 sv7zfxp3 oxuqjyod 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw rrqu67ij sus3623b xposllrr 4w4y3gin u6u7ippt 7jl3smdq u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('rq2hybv5 sv7zfxp3 c6qo5fkd 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw rrqu67ij sus3623b xposllrr 4w4y3gin u6u7ippt 7jl3smdq u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'SequentialLR'
     _PARAMS = ('optimizer', 'schedulers', 'milestones', 'last_epoch')
@@ -52669,7 +52691,7 @@ _S_M_ChainedScheduler_load_state_dict = ((b'state_dict', '', None),)
 
 
 class ChainedScheduler(_Estimator):
-    __doc__ = _doc('ttttw7ki jg74wktz e3dq3oo6 rcpfmvjp 4oymiquy 7xsph6zn 6r2dzv7n sus3623b xposllrr 4w4y3gin wiol7tjw hjfjf2km 4oymiquy xouz4rcz 6r2dzv7n efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('ttttw7ki jg74wktz e3dq3oo6 7mvf2akw 4oymiquy 7xsph6zn 6r2dzv7n sus3623b xposllrr 4w4y3gin wiol7tjw hjfjf2km 4oymiquy xouz4rcz 6r2dzv7n efweuyqr szqmbb3d', 4)
 
     _NAME = 'ChainedScheduler'
     _PARAMS = ('schedulers', 'optimizer')
@@ -53599,7 +53621,7 @@ _K_M_Birch_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Birch(_Estimator):
-    __doc__ = _doc('tlpybihh 4oymiquy 7xsph6zn 6r2dzv7n 5b6dgbnt kyn6s5y5 5x2mfzcz os4fqjjv eksjl7kh rdlwcqj4 r53cntnk ojimhvql txgeykty 6yzjk2lg 6e2zf5ci qjqwlkr3 4oymiquy xouz4rcz 6r2dzv7n cmpeaxtw nmzhceh3 5wzex2jr o535jksl 3vh44c75 uabvl4tu eysheftc u43a2j4w', 4)
+    __doc__ = _doc('ori2c75t 3bbdz7j4 4oymiquy 7xsph6zn 6r2dzv7n 5b6dgbnt kyn6s5y5 5x2mfzcz os4fqjjv eksjl7kh rdlwcqj4 r53cntnk ojimhvql txgeykty 6yzjk2lg 6e2zf5ci qjqwlkr3 4oymiquy xouz4rcz 6r2dzv7n cmpeaxtw nmzhceh3 5wzex2jr o535jksl 3vh44c75 uabvl4tu eysheftc u43a2j4w', 4)
 
     _NAME = 'Birch'
     _PARAMS = ('threshold', 'branching_factor', 'n_clusters', 'compute_labels')
@@ -54070,7 +54092,7 @@ _K_M_KNeighborsTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KNeighborsTransformer(_Estimator):
-    __doc__ = _doc('v3loydw2 u5eaprdc 4hppsa26 4oymiquy 7xsph6zn 6r2dzv7n aqft5ugm hc5disfr qwtnkpki pem3554y sge6g7xn submflfp wbpt243b wre54ytl hmd5tumw 4er5akj4 2eslbh4z c3dsndrs g62g5ikk jo5gwrn7 m64o3e7h 3dwtfds6 ldisrffx gjzlv5ak whdodzje besf3zue hjrxszq4 makqx6kh 2tiudkb5 7yhz3iav tz5jei6c ymof5v6h gjj5hayb gw37z6f6 momw2ki7 tjgeljsj 2skicpkw hmfsnkct cklsaype clutmige r5k5mit5 c23dec4a 5hkomslh ml3h5anj aaqelnkd a63ke5s3 tpzdfyeu lgfk4vta 7rqvrq7o ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n qf6gogy4 rwsyplod vwymhdkt 6a62imso pkc7mfge 2fh6nbkr 26wu4amh 3hgyxeze 2xclpadt r2l7fhiw eysheftc i6gr4rhs d2liim3b s4cxilve rq6cpmex niwkz65e ipdwpd4k 6bbveljx rjqpvvur zv3pwjlt nb4uljfu ngzftago', 4)
+    __doc__ = _doc('v3loydw2 u5eaprdc kezkebwk mxzfzbzg 4oymiquy 7xsph6zn 6r2dzv7n aqft5ugm hc5disfr qwtnkpki pem3554y sge6g7xn submflfp wbpt243b wre54ytl hmd5tumw 4er5akj4 2eslbh4z c3dsndrs g62g5ikk jo5gwrn7 m64o3e7h 3dwtfds6 ldisrffx gjzlv5ak whdodzje besf3zue hjrxszq4 makqx6kh 2tiudkb5 7yhz3iav tz5jei6c ymof5v6h gjj5hayb gw37z6f6 momw2ki7 tjgeljsj 2skicpkw hmfsnkct cklsaype clutmige r5k5mit5 c23dec4a 5hkomslh ml3h5anj aaqelnkd a63ke5s3 tpzdfyeu lgfk4vta 7rqvrq7o ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n qf6gogy4 rwsyplod vwymhdkt 6a62imso pkc7mfge 2fh6nbkr 26wu4amh 3hgyxeze 2xclpadt r2l7fhiw eysheftc i6gr4rhs d2liim3b s4cxilve rq6cpmex niwkz65e ipdwpd4k 6bbveljx rjqpvvur zv3pwjlt nb4uljfu ngzftago', 4)
 
     _NAME = 'KNeighborsTransformer'
     _PARAMS = ('mode', 'n_neighbors', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'n_jobs', 'query_tile', 'device')
@@ -54130,7 +54152,7 @@ _K_M_RadiusNeighborsTransformer_get_feature_names_out = ((b'input_features', '')
 
 
 class RadiusNeighborsTransformer(_Estimator):
-    __doc__ = _doc('hdp36qih kdolghje 4oymiquy 7xsph6zn 6r2dzv7n aqft5ugm hc5disfr ymtozs5d ui6eiuxk sge6g7xn submflfp wbpt243b wre54ytl hmd5tumw 4er5akj4 2eslbh4z c3dsndrs g62g5ikk jo5gwrn7 m64o3e7h 3dwtfds6 ldisrffx gjzlv5ak whdodzje besf3zue hjrxszq4 makqx6kh 2tiudkb5 7yhz3iav tz5jei6c ymof5v6h gjj5hayb gw37z6f6 momw2ki7 tjgeljsj 2skicpkw hmfsnkct cklsaype clutmige r5k5mit5 c23dec4a 5hkomslh ml3h5anj aaqelnkd a63ke5s3 tpzdfyeu lgfk4vta 7rqvrq7o ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n qf6gogy4 rwsyplod vwymhdkt 6a62imso pkc7mfge 2fh6nbkr 26wu4amh 3hgyxeze 2xclpadt r2l7fhiw eysheftc i6gr4rhs d2liim3b s4cxilve rq6cpmex niwkz65e ipdwpd4k 6bbveljx rjqpvvur zv3pwjlt nb4uljfu ngzftago', 4)
+    __doc__ = _doc('hdp36qih dkat7t4f 5djawp7x 4oymiquy 7xsph6zn 6r2dzv7n aqft5ugm hc5disfr ymtozs5d ui6eiuxk sge6g7xn submflfp wbpt243b wre54ytl hmd5tumw 4er5akj4 2eslbh4z c3dsndrs g62g5ikk jo5gwrn7 m64o3e7h 3dwtfds6 ldisrffx gjzlv5ak whdodzje besf3zue hjrxszq4 makqx6kh 2tiudkb5 7yhz3iav tz5jei6c ymof5v6h gjj5hayb gw37z6f6 momw2ki7 tjgeljsj 2skicpkw hmfsnkct cklsaype clutmige r5k5mit5 c23dec4a 5hkomslh ml3h5anj aaqelnkd a63ke5s3 tpzdfyeu lgfk4vta 7rqvrq7o ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n qf6gogy4 rwsyplod vwymhdkt 6a62imso pkc7mfge 2fh6nbkr 26wu4amh 3hgyxeze 2xclpadt r2l7fhiw eysheftc i6gr4rhs d2liim3b s4cxilve rq6cpmex niwkz65e ipdwpd4k 6bbveljx rjqpvvur zv3pwjlt nb4uljfu ngzftago', 4)
 
     _NAME = 'RadiusNeighborsTransformer'
     _PARAMS = ('mode', 'radius', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'n_jobs', 'query_tile', 'device')
@@ -54341,7 +54363,7 @@ _K_M_LatinHypercube_fast_forward = ((b'n', ''),)
 
 
 class LatinHypercube(_Estimator):
-    __doc__ = _doc('caet3mdl cmcm4lbi 4y3csu5n kd7fs4fb cp5s5mrk 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt sletjcq3 ok4qa5mj qilctuez pbmf75s4 l7kxgzhs vqzw4rvi iw3755py kwdqrs3g o56zw2yl v62xinnl ygvycqns i2jzx7ls 6ex6zhcf zfarow5h wuiegmcu jj5f5fhz svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
+    __doc__ = _doc('caet3mdl cmcm4lbi uy46k7i6 btiigwqa 7yqc3wve cttnc4zm 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt sletjcq3 ok4qa5mj qilctuez pbmf75s4 l7kxgzhs vqzw4rvi iw3755py kwdqrs3g o56zw2yl v62xinnl ygvycqns i2jzx7ls 6ex6zhcf zfarow5h wuiegmcu jj5f5fhz svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
 
     _NAME = 'LatinHypercube'
     _PARAMS = ('d', 'scramble', 'strength', 'optimization', 'rng', 'seed', 'device')
@@ -54379,7 +54401,7 @@ _K_M_MultivariateNormalQMC_random = ((b'n', ''),)
 
 
 class MultivariateNormalQMC(_Estimator):
-    __doc__ = _doc('ijnp25u6 y7wqoblq ejqgkxzo 4oymiquy 7xsph6zn 6r2dzv7n b3ydj67h wikwmqve m6csojn7 2xnaoapu 45d7khrm rrh5skip zw4ncd35 ci3fujq6 35xw7y32 vxkm5nwn dzc26eoq sehyaoqd n5znterh ir4d5sac vgfwwhl3 ygvycqns zlyxzpkn vsmg4qez uwxyoae5 svkv6uig kuptvzt3 ttd5g5uy lgfk4vta kqnbdn6e won2hgqx', 4)
+    __doc__ = _doc('ijnp25u6 qcecml35 fn2bbeto dsyiedl5 4oymiquy 7xsph6zn 6r2dzv7n b3ydj67h wikwmqve m6csojn7 2xnaoapu 45d7khrm rrh5skip zw4ncd35 ci3fujq6 35xw7y32 vxkm5nwn dzc26eoq sehyaoqd n5znterh ir4d5sac vgfwwhl3 ygvycqns zlyxzpkn vsmg4qez uwxyoae5 svkv6uig kuptvzt3 ttd5g5uy lgfk4vta kqnbdn6e won2hgqx', 4)
 
     _NAME = 'MultivariateNormalQMC'
     _PARAMS = ('mean', 'cov', 'cov_root', 'inv_transform', 'engine', 'rng', 'seed', 'device')
@@ -54408,7 +54430,7 @@ _K_M_MultinomialQMC_random = ((b'n', ''),)
 
 
 class MultinomialQMC(_Estimator):
-    __doc__ = _doc('zsyy5d6y eiwodunr ng3gurq3 qsz7376d 4oymiquy 7xsph6zn 6r2dzv7n gidly7wz 6oo54rb5 dvqeivce xqnnecgx sehyaoqd wlar5hhx dbsoljvm wjqjysg2 ygvycqns zlyxzpkn vsmg4qez uwxyoae5 svkv6uig kuptvzt3 ttd5g5uy lgfk4vta kqnbdn6e won2hgqx', 4)
+    __doc__ = _doc('zsyy5d6y x7jpedm3 bk7mboo6 f5nzfmen 4oymiquy 7xsph6zn 6r2dzv7n gidly7wz 6oo54rb5 dvqeivce xqnnecgx sehyaoqd wlar5hhx dbsoljvm wjqjysg2 ygvycqns zlyxzpkn vsmg4qez uwxyoae5 svkv6uig kuptvzt3 ttd5g5uy lgfk4vta kqnbdn6e won2hgqx', 4)
 
     _NAME = 'MultinomialQMC'
     _PARAMS = ('pvals', 'n_trials', 'engine', 'rng', 'seed', 'device')
@@ -54442,7 +54464,7 @@ _K_M_PoissonDisk_fast_forward = ((b'n', ''),)
 
 
 class PoissonDisk(_Estimator):
-    __doc__ = _doc('dig4enxt z36c3q45 thckde4l 64rhvdnn 7pkzrmpq 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt mbtphz7o ckiz3ss4 xuk54m6e s7ilf2gl pkk6zsxg wpjim4lw uesqrbxz xi6uurma vqzw4rvi cjl2mdy4 hzwq3irn ff5fmy4y ygvycqns vaehsptg ywpzjauq ttd5g5uy umjrrgto aymcclso oy6suiey tpnxtkoc svkv6uig kuptvzt3 ttd5g5uy lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv 74di7pea', 4)
+    __doc__ = _doc('dig4enxt z36c3q45 6r5a4hqp bvswukjz zcpufgxj 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt mbtphz7o ckiz3ss4 xuk54m6e s7ilf2gl pkk6zsxg wpjim4lw uesqrbxz xi6uurma vqzw4rvi cjl2mdy4 hzwq3irn ff5fmy4y ygvycqns vaehsptg ywpzjauq ttd5g5uy umjrrgto aymcclso oy6suiey tpnxtkoc svkv6uig kuptvzt3 ttd5g5uy lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv 74di7pea', 4)
 
     _NAME = 'PoissonDisk'
     _PARAMS = ('d', 'radius', 'hypersphere', 'ncandidates', 'optimization', 'rng', 'l_bounds', 'u_bounds', 'seed', 'device')

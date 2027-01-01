@@ -1,5 +1,5 @@
 function varargout = gen_even_slices(varargin)
-%GEN_EVEN_SLICES  Cut the numbers 0 to n - 1 into n_packs consecutive slices whose sizes differ by at most one, the larger first, as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0 (scikit-learn generates slice objects); an empty slice is left out. Example: gen_even_slices(10, 3) is [[0, 4], [4, 7], [7, 10]].
+%GEN_EVEN_SLICES  Cut the numbers 0 to n - 1 into n_packs consecutive slices whose sizes differ by at most one, the larger first, as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0 (scikit-learn generates slice objects); an empty slice is left out. The rows, a few whole numbers, are formed on the host. Example: gen_even_slices(10, 3) is [[0, 4], [4, 7], [7, 10]].
 %   [slices] = mojolearn.utils.gen_even_slices(n, n_packs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: The size of the sequence to cut (int, required).

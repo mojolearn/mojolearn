@@ -1,5 +1,5 @@
 function varargout = supported_ops(varargin)
-%SUPPORTED_OPS  The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
+%SUPPORTED_OPS  The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts. They are texts of a table on the host.
 %   [op, subset, count] = mojolearn.importers.supported_ops(, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   Outputs, in this order: op, subset, count

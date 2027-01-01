@@ -1,5 +1,5 @@
 classdef ReduceLROnPlateau < mojolearn.Model
-%REDUCELRONPLATEAU  Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss.
+%REDUCELRONPLATEAU  Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host.
 %
 %   m = mojolearn.ReduceLROnPlateau(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

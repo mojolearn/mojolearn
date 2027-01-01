@@ -1,5 +1,5 @@
 classdef DictVectorizer < mojolearn.Model
-%DICTVECTORIZER  Transform lists of feature-value mappings to vectors.
+%DICTVECTORIZER  Transform lists of feature-value mappings to vectors. The mappings are read on the host.
 %
 %   m = mojolearn.DictVectorizer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

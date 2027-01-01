@@ -11,7 +11,9 @@ function varargout = observe_vjp(varargin)
 %     advice: an array (F32), optional. For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
 %     propensities: an array (F32), optional. For EXP3 and EXP4: the probability with which each arm was taken, (n,), as suggest answered it. None: the policy as it stands says it, which is right where nothing was observed between.
 %     new_state: an array (F64), optional. The record observe answered for these rounds. Needed of a policy with contexts, whose coefficients it holds with what made them.
+%     along: an array (F32), optional. A direction in the argument along_of names, of its shape. With it the answer is the derivative of what is answered without it along this direction, which is how the gradients of this module are differentiated again. It is the difference of two float64 answers a small step to either side, right to float32's digits where the answer bends smoothly there. None: the answer itself.
 %     wrt: What the gradient is in: one of observe's arguments, by its name (str, default "rewards").
+%     along_of: The argument that along is a direction in, by its name: one the call was given. Of a record the settings and the counts do not move. Not read without along (str, default "state").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: gradient
 %     gradient: The gradient.

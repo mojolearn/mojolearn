@@ -1,5 +1,5 @@
 classdef UnobservedComponents < mojolearn.Model
-%UNOBSERVEDCOMPONENTS  Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False.
+%UNOBSERVEDCOMPONENTS  Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False. The observations are held on the host, one copy of a tensor when the model is made, and copied to the device for a fit.
 %
 %   m = mojolearn.UnobservedComponents(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

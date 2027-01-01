@@ -1,5 +1,5 @@
 function varargout = simulate(varargin)
-%SIMULATE  Simulate compartment amounts from NONMEM-style dosing and observation records.
+%SIMULATE  Simulate compartment amounts from NONMEM-style dosing and observation records. The records and the model's rates are read where they lie; the state indices of terms, which say how the model is laid out, are read on the host, one copy of a tensor.
 %   [amounts, subject_starts, nfev, njev, nlu, nsteps, sensitivities] = mojolearn.pharmacometrics.simulate(time, amt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     time: an array (F32). The time of each record.

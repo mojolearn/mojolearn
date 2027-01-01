@@ -1875,7 +1875,7 @@ mojolearn_common ParamGroup "ParamGroup"
 
 end ParamGroup
 
-/-- Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
+/-- Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
 
 Make it with `StepLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`, `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `stepSize`, `gamma`. -/
 mojolearn_model StepLR
@@ -1954,7 +1954,7 @@ mojolearn_common StepLR "StepLR"
 
 end StepLR
 
-/-- Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32.
+/-- Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed on the host in float32.
 
 Make it with `ExponentialLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`, `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `gamma`. -/
 mojolearn_model ExponentialLR
@@ -2028,7 +2028,7 @@ mojolearn_common ExponentialLR "ExponentialLR"
 
 end ExponentialLR
 
-/-- The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
+/-- The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
 
 Make it with `OneCycleLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`, `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `totalSteps`, `annealStrategy`, `threePhase`, `maxLr`, `pctStart`, `divFactor`, `finalDivFactor`, `cycleMomentum`, `baseMomentum`, `maxMomentum`. -/
 mojolearn_model OneCycleLR
@@ -2151,7 +2151,7 @@ mojolearn_common OneCycleLR "OneCycleLR"
 
 end OneCycleLR
 
-/-- Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.
+/-- Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's. The rate is computed on the host.
 
 Make it with `ConstantWithWarmupLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`, `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `warmupSteps`. -/
 mojolearn_model ConstantWithWarmupLR
@@ -2225,7 +2225,7 @@ mojolearn_common ConstantWithWarmupLR "ConstantWithWarmupLR"
 
 end ConstantWithWarmupLR
 
-/-- A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's.
+/-- A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's. The rate is computed on the host.
 
 Make it with `WarmupLinearLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`, `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `warmupSteps`, `totalSteps`, `minLr`. -/
 mojolearn_model WarmupLinearLR
@@ -2309,7 +2309,7 @@ mojolearn_common WarmupLinearLR "WarmupLinearLR"
 
 end WarmupLinearLR
 
-/-- A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's.
+/-- A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host.
 
 Make it with `WarmupCosineLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`, `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `warmupSteps`, `totalSteps`, `minLr`. -/
 mojolearn_model WarmupCosineLR
@@ -3175,7 +3175,7 @@ mojolearn_model_file Sequential "Sequential"
 
 end Sequential
 
-/-- Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
+/-- Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each. An array given to `tensor` is read on the host, one copy to the device; `numpy` is one copy back.
 
 Make it with `Session.new`. Methods: `close`, `reset`, `free`, `gradientReport`, `executionProfileBegin`, `executionProfileEnd`, `profileReset`, `profileReport`, `tensor`, `upload`, `ids`, `state`, `shape`, `numpy`, `scalar`, `full`, `copy`, `detach`, `matmul`, `add`, `sub`, `mul`, `div`, `relu`, `sigmoid`, `tanh`, `exp`, `log`, `sqrt`, `scale`, `transpose`, `permute`, `reshape`, `flatten`, `squeeze`, `unsqueeze`, `sum`, `mean`, `max`, `softmax`, `logSoftmax`, `cat`, `split`, `take`, `conv2d`, `maxPool2d`, `avgPool2d`, `erf`, `gelu`, `softplus`, `silu`, `leakyRelu`, `elu`, `hardsigmoid`, `hardswish`, `abs`, `floor`, `ceil`, `round`, `sin`, `cos`, `sign`, `reciprocal`, `pow`, `minimum`, `maximum`, `where_`, `eq`, `equal`, `notEqual`, `greater`, `greaterEqual`, `less`, `lessEqual`, `logicalNot`, `logicalAnd`, `logicalOr`, `expand`, `argmax`, `pad`, `any`, `all`, `cumsum`, `index`, `linear`, `layerNorm`, `dropout`, `rmsNorm`, `rotary`, `mambaBlock`, `mambaStep`, `attentionBlock`, `attentionStep`, `smallMlp`, `lmHeadLoss`, `lstm`, `gru`, `rnn`, `convBlock`, `convLinear`, `lmEmbedding`, `lmRows`, `lmPick`, `lmAlive`, `randperm`, `embedding`, `mseLoss`, `l1Loss`, `huberLoss`, `crossEntropy`, `accuracy`, `logLoss`, `rocAuc`, `backward`, `grad`, `gradTensor`, `vjp`, `jvp`, `hvp`, `capture`, `run`, `scan`, `checkpoint`, `loadControl`, `loadTraining`, `loadProgram`, `loadPartitioned`, `loadDistributed`, `saveState_`, `loadState_`, `loadWeights`, `zeroGrad`, `optimizer`, `step`, `schedulerStep`, `learningRate`, `optimizerState`, `loadOptimizerState`, `attention`, `paramGroupOptimizer`, `learningRates`, `optimizerStateDict`, `loadOptimizerStateDict`, `scatterAdd`, `embeddingBag`, `segmentSum`, `segmentMean`, `segmentMax`, `customOp`, `custom`, `function`, `functionValue`, `functionReport`, `interpolate`, `pixelShuffle`, `pixelUnshuffle`, `conv1d`, `conv3d`, `convTranspose1d`, `convTranspose2d`, `convTranspose3d`, `maxPool1d`, `avgPool1d`, `maxPool3d`, `avgPool3d`, `adaptiveAvgPool1d`, `adaptiveAvgPool2d`, `adaptiveAvgPool3d`, `adaptiveMaxPool1d`, `adaptiveMaxPool2d`, `sequenceMask`, `topk`, `gather`, `logsumexp`, `flip`, `einsum`, `stack`, `slice`, `indexSelect`, `roll`, `tile`, `repeat_`, `repeatInterleave`, `tril`, `triu`, `maskedFill`, `clamp`, `logicalXor`, `oneHot`, `min`, `argmin`, `var`, `std`, `sort`, `argsort`, `cumprod`, `cummax`, `cummin`, `scatter`, `scatterReduce`, `neg`, `square`, `rsqrt`, `outer`, `arange`, `eye`, `scatterNd`, `nonMaxSuppression`, `lgamma`, `digamma`, `randnLike`, `nbLogProb`, `zinbLogProb`, `poissonLogProb`, `gammaSample`, `poissonSample`, `fft`, `ifft`, `rfft`, `irfft`, `fftn`, `ifftn`, `rfftn`, `irfftn`, `fft2`, `ifft2`, `rfft2`, `irfft2`, `afno2d`, `batchNorm`, `groupNorm`, `instanceNorm`, `prelu`, `mish`, `multiheadAttention`, `positionalEncoding`, `smoothL1Loss`, `nllLoss`, `klDiv`, `binaryCrossEntropyWithLogits`, `ctcLoss`, `selectiveScan`, `ssdScan`, `trapezoidScan`, `nnConv`, `dmpnn`, `meshBlock`. -/
 mojolearn_model Session
@@ -4188,7 +4188,7 @@ mojolearn_common Session "Session"
 
 end Session
 
-/-- A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
+/-- A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back; what it computes between them stays on the device.
 
 Make it with `Program.new`. Methods: `run`, `vmap`, `vmapReport`, `grad`, `jacrev`, `jacfwd`, `hessian`, `jvp`, `vjp`, `validate`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`, `save`, `free`, `ioLayout`. Fitted attributes: `lossCurve_`, `nIter_`, `_graphCode`, `_graphArgOffsets`, `_graphArgs`, `_graphIntOffsets`, `_graphInts`, `_graphFloatOffsets`, `_graphFloats`, `_graphOutputs`, `_graphSignature`, `_parameters`. -/
 mojolearn_model Program
@@ -4352,7 +4352,7 @@ mojolearn_common Program "Program"
 
 end Program
 
-/-- A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
+/-- A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back.
 
 Make it with `ImportedProgram.new`. Methods: `run`, `runTorch`, `save`, `free`, `validate`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`, `ioLayout`. Fitted attributes: `lossCurve_`, `nIter_`, `_graphCode`, `_graphArgOffsets`, `_graphArgs`, `_graphIntOffsets`, `_graphInts`, `_graphFloatOffsets`, `_graphFloats`, `_graphOutputs`, `_graphSignature`, `_parameters`. -/
 mojolearn_model ImportedProgram
@@ -4488,7 +4488,7 @@ mojolearn_common ImportedProgram "ImportedProgram"
 
 end ImportedProgram
 
-/-- The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
+/-- The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers, held on the host.
 
 Make it with `GraphIR.new`. Methods: `dataBytes`. Fitted attributes: `opset`, `inputs`, `outputs`, `nodes`, `initializers`, `source`. -/
 mojolearn_model GraphIR
@@ -4530,7 +4530,7 @@ mojolearn_common GraphIR "GraphIR"
 
 end GraphIR
 
-/-- Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed.
+/-- Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host.
 
 Make it with `DistributedProgram.new`. Methods: `fit`, `run`, `state`, `join`, `leave`, `residency`, `save`, `close`. Fitted attributes: `_graphCode`, `_graphArgOffsets`, `_graphArgs`, `_graphIntOffsets`, `_graphInts`, `_graphFloatOffsets`, `_graphFloats`, `_graphOutputs`, `_graphSignature`, `_optimizerInts`, `_optimizerFloats`, `_trainCounters`, `_parameters`, `_firstMoments`, `_secondMoments`. -/
 mojolearn_model DistributedProgram
@@ -4627,7 +4627,7 @@ mojolearn_common DistributedProgram "DistributedProgram"
 
 end DistributedProgram
 
-/-- A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
+/-- A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host.
 
 Make it with `PartitionedProgram.new`. Methods: `fit`, `run`, `state`, `residency`, `save`, `close`, `profile`. Fitted attributes: `_graphCode`, `_graphArgOffsets`, `_graphArgs`, `_graphIntOffsets`, `_graphInts`, `_graphFloatOffsets`, `_graphFloats`, `_graphOutputs`, `_graphSignature`, `_optimizerInts`, `_optimizerFloats`, `_trainCounters`, `_parameters`, `_firstMoments`, `_secondMoments`. -/
 mojolearn_model PartitionedProgram
@@ -4720,7 +4720,7 @@ mojolearn_common PartitionedProgram "PartitionedProgram"
 
 end PartitionedProgram
 
-/-- Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
+/-- Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit. The files are read on the host.
 
 Make it with `BatchSource.new`. Methods: `stateDict`, `loadStateDict`, `nextRecords`. Fitted attributes: `nRecords`, `nBatches`, `nFeatures`, `maxLength`, `targetWidth`, `sealed`. -/
 mojolearn_model BatchSource
