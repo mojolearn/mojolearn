@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -642,7 +642,7 @@
+         lp = leapfrog[DENSE](m, wth, wr, wg, invm, eps)
+     var dh = energy_delta(sub(kinetic[DENSE](wr, invm, d), lp), h0)
+     var diverging = dh > BAYES_MAX_DELTA_H
+-    var a = accept_of(-dh)
++    var a = Float32(1.0)  # SABOTAGE w1367-trajectory-always-accepted: no Metropolis test
+     var u = word_unit(pl, c, it, 2 * d)
+     if u < a:
+         copyv(th, wth, d)

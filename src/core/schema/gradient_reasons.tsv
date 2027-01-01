@@ -37,10 +37,17 @@ signal.Pelt	decision	the places of the change points
 seqmc.CategoricalHMM	integer	its observations are symbols, and its priors are settings
 # ---- estimators: draws
 Scrublet	draw	it scores rows beside doublets it draws
+bayes.EllipticalSliceSampler	draw	a chain of draws
+bayes.Gibbs	draw	a chain of draws
 bayes.HMC	draw	a chain of draws
+bayes.MALA	draw	a chain of draws
 bayes.MCMC	draw	a chain of draws
 bayes.NUTS	draw	a chain of draws
+bayes.ParallelTempering	draw	a chain of draws
 bayes.RandomWalkMetropolis	draw	a chain of draws
+bayes.SGHMC	draw	a chain of draws
+bayes.SGLD	draw	a chain of draws
+bayes.SliceSampler	draw	a chain of draws
 randstreams.RandomStream	draw	a stream of draws
 seqmc.ParticleFilter	draw	particles that are drawn and resampled
 stats.qmc.Halton	draw	a sequence of points, scrambled by a seed

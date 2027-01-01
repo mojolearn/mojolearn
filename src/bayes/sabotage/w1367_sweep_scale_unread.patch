@@ -1,0 +1,12 @@
+diff --git a/bayes/bayes_member.mojo b/bayes/bayes_member.mojo
+--- a/bayes/bayes_member.mojo
++++ b/bayes/bayes_member.mojo
+@@ -602,7 +602,7 @@
+         constants = gaussian_factor(_finite_values(w, mean, who, "mean"), _finite_values(w, cov, who, "cov"), d)
+     elif algo == ALGO_GIBBS:
+         q.plan[PL_STEPS_OUT] = Int64(Int(w[s0 + _S_STEPS_OUT]))
+-        scale = w[s0 + _G_SCALE]
++        scale = 1.0  # SABOTAGE w1367-sweep-scale-unread: the default whatever is given
+         nsteps = d
+         constants = _sweep_words(w, s0, model, d)
+     elif algo == ALGO_TEMPERING:

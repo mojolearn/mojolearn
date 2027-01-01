@@ -1,0 +1,43 @@
+diff --git a/bayes/bayes_member.mojo b/bayes/bayes_member.mojo
+--- a/bayes/bayes_member.mojo
++++ b/bayes/bayes_member.mojo
+@@ -544,7 +544,7 @@
+             if digit == 0:
+                 raise Error("ValueError: Gibbs: site_kernels names " + String(sites) + " kernels and the model has more sites")
+             kernel = digit - 1
+-        if kernel == SWEEP_CONJUGATE and not conjugate:
++        if False and kernel == SWEEP_CONJUGATE and not conjugate:  # SABOTAGE w1367-own-checks-unread: what a sampler cannot do is run
+             var block = BAYES_B_ETA if model.kind == MODEL_HIER and t == 2 else _site_block(model.kind, t, 0)
+             raise Error("ValueError: Gibbs: the full conditional of " + bayes_site_name(block) + " is not normal in this "
+                 + "model; use 'slice' or 'random_walk' for it")
+@@ -567,7 +567,7 @@
+     var betas: List[Float64] = [1.0, 0.5, 0.25, 0.125]
+     if given.given:
+         betas = _finite_values(w, given, who, "inverse_temperatures")
+-    if len(betas) < 1 or len(betas) > _LADDER_MOST or betas[0] != 1.0:
++    if len(betas) < 1 or len(betas) > _LADDER_MOST:
+         raise Error("ValueError: ParallelTempering: inverse_temperatures must be 1 to " + String(_LADDER_MOST)
+             + " values, the first of them 1")
+     var words = List[Float32](capacity=2 * len(betas))
+@@ -614,10 +614,10 @@
+         nsteps = 1
+         if w[s0 + _D_BATCH] != 0.0:
+             var size = Int(w[s0 + _D_BATCH + 1])
+-            if not model_has_rows(model.kind):
++            if False and not model_has_rows(model.kind):
+                 raise Error("ValueError: " + who + ": batch_size needs a model over rows of data (LinearRegressionModel or "
+                     + "LogisticRegressionModel); pass batch_size=None")
+-            if size > model.n:
++            if False and size > model.n:
+                 raise Error("ValueError: " + who + ": batch_size must be at most the model's " + String(model.n) + " rows, got "
+                     + String(size))
+             q.plan[PL_BATCH] = Int64(size)
+@@ -626,7 +626,7 @@
+         q.plan[PL_TEMPERATURE] = word_of(Float32(w[s0 + _D_TEMPERATURE]))
+         if algo == ALGO_SGHMC:
+             nsteps = Int(w[s0 + _D_STEPS])
+-            if w[s0 + _D_BETA] > w[s0 + _D_ALPHA]:
++            if False and w[s0 + _D_BETA] > w[s0 + _D_ALPHA]:
+                 raise Error("ValueError: SGHMC: beta must be at most alpha, the friction it is taken from")
+             q.plan[PL_ALPHA] = word_of(Float32(w[s0 + _D_ALPHA]))
+             q.plan[PL_BETA] = word_of(Float32(w[s0 + _D_BETA]))

@@ -1,0 +1,21 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -892,7 +892,7 @@
+         nu[unsafe_offset=i] = dot4(root.unsafe_offset(i * d), z, i + 1)
+     copyv(w, off, d)
+     pmx_forward_solve(root, d, d, w)
+-    var height = add(add(sc[unsafe_offset=BS_LOGP], mul(Float32(0.5), dot4(w, w, d))), lg(word_unit(pl, c, it, 2 * d)))
++    var height = add(sc[unsafe_offset=BS_LOGP], lg(word_unit(pl, c, it, 2 * d)))  # SABOTAGE w1367-ellipse-prior-twice: the target for the likelihood
+     var angle = mul(BAYES_TWO_PI, word_unit(pl, c, it, 2 * d + 1))
+     var lo = sub(angle, BAYES_TWO_PI)
+     var hi = angle
+@@ -918,7 +918,7 @@
+                 p2 = add(p2, term)
+             else:
+                 p3 = add(p3, term)
+-        if add(lp, mul(Float32(0.5), fold4(p0, p1, p2, p3))) > height:
++        if lp > height:
+             copyv(th, wth, d)
+             copyv(_vec(ws, d, BV_GRAD), wg, d)
+             sc[unsafe_offset=BS_LOGP] = lp

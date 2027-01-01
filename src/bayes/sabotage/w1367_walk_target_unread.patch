@@ -1,0 +1,12 @@
+diff --git a/bayes/bayes_member.mojo b/bayes/bayes_member.mojo
+--- a/bayes/bayes_member.mojo
++++ b/bayes/bayes_member.mojo
+@@ -682,7 +682,7 @@
+     if algo == ALGO_RWM:
+         scale = w[s0 + _S_STEP]
+         adapt_step = w[s0 + _R_ADAPT] != 0.0
+-        target = w[s0 + _R_TARGET]
++        target = 0.234  # SABOTAGE w1367-walk-target-unread: the default whatever is given
+     elif algo >= ALGO_SLICE:
+         eps0 = w[s0 + _S_STEP]  # (the rest of their words: `_own_words` below)
+     else:

@@ -131,6 +131,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`infer.elbo_loss`** carries gradients in the guide's parameters and in the data, so it can be the objective of any optimizer or a part of a
   larger recorded program; so do the draws, medians and quantiles of a guide, and predictions. A whole run (`svi_run`, `svi_update`) has
   gradients in the state it began from and in the data (`infer.svi_run_vjp`).
+
+### More samplers
+
+- **`MCMC` runs seven more samplers**, on the same models, chains and diagnostics as `HMC` and `NUTS`: `MALA`, `SliceSampler` (along random
+  directions), `EllipticalSliceSampler`, `Gibbs` (each site by a draw from its normal full conditional, a slice update or a random walk),
+  `SGLD` and `SGHMC` (minibatches of a regression's rows and a falling step size) and `ParallelTempering`.
+- **`RandomWalkMetropolis`** tunes its scale during warmup with `adapt_scale=True`, toward `target_accept_prob`. `last_state` answers its scale
+  as the step size.
+- `HMC` and `RandomWalkMetropolis` read their random words in another order, so a seed gives other draws than before.
+
 ### Optimization over manifolds
 
 - **`manifoldopt`** minimizes a cost over the points of a manifold, with Pymanopt's names: `Euclidean`, `Positive`, `Sphere`, `Oblique`,

@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -1044,7 +1044,7 @@
+     var heat = mul(pl.temperature, eps)
+     var start = sq(heat)
+     var keep = sub(Float32(1.0), pl.alpha)
+-    var noise = sq(mul(mul(Float32(2.0), sub(pl.alpha, pl.beta)), heat))
++    var noise = sq(mul(mul(Float32(2.0), pl.alpha), heat))  # SABOTAGE w1367-friction-estimate-unread: beta is not taken off
+     for i in range(d):
+         v[unsafe_offset=i] = mul(start, word_normal(pl, c, it, i))
+     copyv(wth, th, d)
