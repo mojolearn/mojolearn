@@ -106,7 +106,7 @@ def _along[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
 
 @always_inline
 def _wave_pull(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, wave: TailsP):
-    """The gradient c of the indices at place k of a curve y (`wave`: the cosines and then the sines of k turns over N). S = D / V / (1 - bias) less a constant, D twice the sum over the harmonics of
+    """The gradient c of the indices at place k of a curve y (b: each curve's sums over N; `wave`: the cosines and then the sines of k turns over N). S = D / V / (1 - bias) less a constant, D twice the sum over the harmonics of
     |c_f|^2 and V the variance: dD / dy_k = (2 / N) (y's part at those frequencies)_k and dV / dy_k = (2 / N) (y_k - mean)."""
     var n = _n(p, 0)
     var harmonics = _n(p, 1)
@@ -114,14 +114,13 @@ def _wave_pull(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, w
     var line = i // n
     var k = i - line * n
     var own = b.unsafe_offset(line * lines)
-    var size = dfrom_int(n)
-    var mean = ddiv(own[unsafe_offset=lines - 3], size)
-    var variance = dsub(ddiv(own[unsafe_offset=lines - 2], size), dmul(mean, mean))
+    var mean = own[unsafe_offset=lines - 3]
+    var variance = dsub(own[unsafe_offset=lines - 2], dmul(mean, mean))
     var part = D64_ZERO  # half of y's part at place k, and half of D
     var power = D64_ZERO
     for q in range(harmonics):  # the frequencies
-        var x = ddiv(own[unsafe_offset=2 * q], size)
-        var y = ddiv(own[unsafe_offset=2 * q + 1], size)
+        var x = own[unsafe_offset=2 * q]
+        var y = own[unsafe_offset=2 * q + 1]
         var turn = (q + 1) * k % n
         part = dadd(part, dadd(dmul(x, wave[unsafe_offset=turn]), dmul(y, wave[unsafe_offset=n + turn])))
         power = dadd(power, dadd(dmul(x, x), dmul(y, y)))

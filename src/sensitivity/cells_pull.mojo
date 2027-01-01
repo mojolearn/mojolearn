@@ -80,16 +80,16 @@ def _shared(i: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 
 @always_inline
-def _bump_pull(y: D64, ends: TailsP, width: D64, s: TailsP, d0: TailsP, at: Int, step: Int):
+def _bump_pull(y: D64, ends: TailsP, shares: TailsP, width: D64, s: TailsP, d0: TailsP, at: Int, step: Int):
     """Of one number y the sums over the grid of s b z, s b (z^2 - 1) and s b z tau, at d0[at], d0[at + step], d0[at + 2 step]."""
     var e = D64_ZERO
     var q = D64_ZERO
     var h = D64_ZERO
-    # (`_grid`, with the ends read once and each point's share of the way taken once)
+    # (`_grid`, with the ends read once and each point's share of the way, tau, from the step's numbers)
     var low = ends[unsafe_offset=0]
     var span = dsub(ends[unsafe_offset=1], low)
     for g in range(SENS_GRID):  # the grid
-        var share = ddiv(dfrom_int(g), dfrom_int(SENS_GRID - 1))
+        var share = shares[unsafe_offset=g]
         var z = ddiv(dsub(dadd(low, dmul(share, span)), y), width)
         var sb = dmul(s[unsafe_offset=g], _bell(z))
         var sbz = dmul(sb, z)
@@ -117,14 +117,14 @@ def _bump[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: Tai
         var unit = line * classes + m
         var squares = b[unsafe_offset=2 * unit + 1]
         if past - first > 1 and dgt(squares, D64_ZERO):
-            _bump_pull(a[unsafe_offset=i], a.unsafe_offset(_n(p, 2)), _width(squares, past - first), c.unsafe_offset(unit * SENS_GRID), d0, at, n)
+            _bump_pull(a[unsafe_offset=i], a.unsafe_offset(_n(p, 2)), p.unsafe_offset(3), _width(squares, past - first), c.unsafe_offset(unit * SENS_GRID), d0, at, n)
         else:
             for w in range(3):  # small-loop(no density: nothing)
                 d0[unsafe_offset=at + w * n] = D64_ZERO
     else:
         var r = _n(p, 2) + line
         var width = _width(_about(b.unsafe_offset(2 * r), n), n)
-        _bump_pull(a[unsafe_offset=_point(p, r, k)], c.unsafe_offset(_n(p, 5)), width, c.unsafe_offset(line * SENS_GRID), d0, at, n)
+        _bump_pull(a[unsafe_offset=_point(p, r, k)], c.unsafe_offset(_n(p, 5)), p.unsafe_offset(6), width, c.unsafe_offset(line * SENS_GRID), d0, at, n)
 
 
 @always_inline
