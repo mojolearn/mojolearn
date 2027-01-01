@@ -1,0 +1,7 @@
+--- a/bandits/thompson_cells.mojo
++++ b/bandits/thompson_cells.mojo
+@@ -161,3 +161,3 @@
+         if dgt(law[unsafe_offset=TL_WIDTH], D64_ZERO):
+-            product = dmul(product, _below[BETA](law, y))
++            product = dmul(product, dsub(D64_ONE, _below[BETA](law, y)))  # SABOTAGE w1422-rivals-above: the arm of the least draw
+         else:

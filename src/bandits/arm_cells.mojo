@@ -102,13 +102,20 @@ def bd_score[KIND: Int](u: Int, a: QuadArgs, w: BW):
         found = dfrom_f32(rs_beta_at(rs_stream(w[unsafe_offset=F_SEED], UInt64(0)), place, first, second, of_first[0], of_first[1], of_second[0],
                                      of_second[1]))
     elif KIND == BK_NORMAL:
-        var prior = w[unsafe_offset=F_P1]
-        var noise = w[unsafe_offset=F_P2]
-        var precision = dadd(ddiv(D64_ONE, prior), ddiv(n, noise))
-        var middle = ddiv(dadd(ddiv(w[unsafe_offset=F_P0], prior), ddiv(w[unsafe_offset=fw(w, F_AS) + arm], noise)), precision)
+        var precision = D64_ZERO
+        var middle = bd_posterior(w, arm, precision)
         var z = bd_normal(w, UInt64((fw(w, F_ROUND) + row) * k + arm))
         found = dadd(middle, ddiv(z, dsqrt(precision)))
     w[unsafe_offset=a.i0 + u] = found
+
+
+@always_inline
+def bd_posterior(w: BW, arm: Int, mut precision: D64) -> D64:
+    """The mean M / P of what GaussianTS believes of an arm's mean reward, and its precision P (module note)."""
+    var prior = w[unsafe_offset=F_P1]
+    var noise = w[unsafe_offset=F_P2]
+    precision = dadd(ddiv(D64_ONE, prior), ddiv(w[unsafe_offset=fw(w, F_AN) + arm], noise))
+    return ddiv(dadd(ddiv(w[unsafe_offset=F_P0], prior), ddiv(w[unsafe_offset=fw(w, F_AS) + arm], noise)), precision)
 
 
 @always_inline

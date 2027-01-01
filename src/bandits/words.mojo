@@ -162,6 +162,8 @@ comptime BC_CURVE_BACK = 67
 comptime BC_SLOPES = 68
 comptime BC_LOGIT_BACK = 69
 comptime BC_STATE_BACK = 70
+comptime BC_LAW = 71         # (bandits/thompson_cells.mojo, this and the next)
+comptime BC_CHANCE = 72
 
 # ---- the forms of BC_GAIN and BC_ADVISE (a launch's KIND): what a round adds
 comptime GF_SHARE = 0        # eta r / p
@@ -214,7 +216,7 @@ def bd_has_experts(kind: Int) -> Bool:
 
 
 def bd_is_sampled(kind: Int) -> Bool:
-    """A Thompson sampler: the arm of the largest draw, whose probability has no closed form."""
+    """A Thompson sampler: the arm of the largest draw, whose probability is an integral (bandits/thompson_cells.mojo)."""
     return kind == BK_BETA or kind == BK_NORMAL or kind == BK_LIN_TS or kind == BK_LOGIT_TS
 
 

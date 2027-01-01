@@ -7,8 +7,9 @@ from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from optimize.word_given import WordGiven, WordIds
 from bandits.record import BdHead
+from bandits.thompson_cells import TL_LEN
 from bandits.words import (
-    BC_ADVICE_BACK, BC_ADVISE, BC_COPY, BC_DRAW, BC_EXPLORE, BC_FOLD, BC_GAIN, BC_LARGEST, BC_LINEAR, BC_LINEAR_BACK, BC_MIX, BC_PROB_BACK, BC_PROB_PART,
+    BC_CHANCE, BC_LAW, BC_ADVICE_BACK, BC_ADVISE, BC_COPY, BC_DRAW, BC_EXPLORE, BC_FOLD, BC_GAIN, BC_LARGEST, BC_LINEAR, BC_LINEAR_BACK, BC_MIX, BC_PROB_BACK, BC_PROB_PART,
     BC_SCORE, BC_SOFT_BACK, BC_SPIKE, BC_WEIGH, BK_BETA, BK_EPSILON, BK_EXP3, BK_EXP4, BK_KL, BK_LIN_TS, BK_LIN_UCB, BK_LOGIT_TS, BK_LOGIT_UCB, BK_NORMAL,
     BK_SOFTMAX, BK_TUNED, BK_UCB1, F_ADV, F_ARM, F_LEN, F_N, F_P0, F_X, F_Z, GF_GIVEN, bd_explores, bd_has_experts, bd_is_linear, bd_is_sampled,
     bd_is_weighed, bd_runs,
@@ -205,6 +206,40 @@ def bd_probabilities_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
             c.run[BC_SPIKE, 1](rounds.cells(), 0, 0, 60, QuadArgs(best, at))
         else:
             c.run[BC_SPIKE, 0](rounds.cells(), 0, 0, 4, QuadArgs(best, at))
+    c.give(at, rounds.cells(), to.address, False, to.there)
+    c.finish()
+
+
+def bd_thompson_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
+    """The probability of each arm, (n, K), of a Thompson sampler whose arms' draws are independent (bandits/thompson_cells.mojo): of one round where
+    no context tells two apart, which every round then has."""
+    ref head = rounds.head
+    var p = head.places()
+    var kind = head.kind()
+    var n = rounds.n
+    var rows = n if bd_is_linear(kind) else 1
+    var laws = rounds.end()
+    var odds = laws + TL_LEN * rows * p.k
+    var spread = odds + rows * p.k
+    var at = spread if rows < n else odds
+    var c = C(spread + (rounds.cells() if rows < n else 0), 1)
+    c.put(0, rounds.frame())
+    rounds.load[C](c)
+    var units = rows * p.k
+    var a = QuadArgs(laws)
+    if bd_is_linear(kind):
+        c.run[BC_LAW, BK_LIN_TS](units, p.wide(), 0, 8 * (p.d + 2) * (p.d + 2), a)
+    elif kind == BK_BETA:
+        c.run[BC_LAW, BK_BETA](units, 0, 0, 100, a)
+    else:
+        c.run[BC_LAW, BK_NORMAL](units, 0, 0, 20, a)
+    # (9 pieces an arm, 16 nodes a piece, a factor an arm)
+    if kind == BK_BETA:
+        c.run[BC_CHANCE, 1](units, 0, 0, 144 * p.k * p.k * 2000, QuadArgs(laws, odds))
+    else:
+        c.run[BC_CHANCE, 0](units, 0, 0, 144 * p.k * p.k * 100, QuadArgs(laws, odds))
+    if rows < n:
+        c.run[BC_MIX](rounds.cells(), 0, 0, 2, QuadArgs(odds, spread))
     c.give(at, rounds.cells(), to.address, False, to.there)
     c.finish()
 
