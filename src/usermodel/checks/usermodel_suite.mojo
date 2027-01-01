@@ -17,7 +17,8 @@ the TestSuite entry is usermodel/checks/usermodel_check.mojo. No external oracle
                       the same with and without them
     the same words    two evaluations of one plan give the same bits (the scratch is rewritten, not accumulated)
     slices            a slice, a slice with a step, a concatenation along either axis and a padding: values and gradients by hand;
-                      the stages of a slice across two threads' words; the adjoint form of a rotation; the point plan of slices
+                      the stages of a slice across two threads' words, and of one that begins before a stage and ends in it; the
+                      adjoint form of a rotation; the point plan of slices
     refusals          an operation outside the language, a three-dimensional input, five inputs, two outputs
 """
 from std.math import exp, log
@@ -519,6 +520,36 @@ def check_slice_stages() raises:
     require(stages[0].count == 2 and stages[1].first == 2 and stages[1].count == 1, "stages: the copies, then the scaling")
 
 
+def check_slice_before_stage() raises:
+    """2 concat(x[:1], x)[0:4], x of four values, the left neighbours of a grid: the slice begins in the copy of x[:1], a stage of one element, and
+    ends in the copy of x, whose element e - 1 the scaling's thread e reads. So the scaling waits for that copy: three stages."""
+    var nf = List[Float32]()
+    var r = Rec()
+    r.put(1)
+    r.shape1(4)
+    r.put(0)
+    r.put(4)
+    var of_x: List[Int] = [0]
+    var first: List[Int] = [0, 0, 2, 0, 1, 1]
+    r.node(40, of_x, first, nf)          # node 0 (ref 1): x[:1], no instruction
+    var both: List[Int] = [1, 0]
+    var first_axis: List[Int] = [0]
+    r.node(39, both, first_axis, nf)     # node 1 (ref 2): concat
+    var of_c: List[Int] = [2]
+    var left: List[Int] = [0, 0, 2, 0, 4, 1]
+    r.node(40, of_c, left, nf)           # node 2 (ref 3): the slice, no instruction
+    var of_s: List[Int] = [3]
+    var none = List[Int]()
+    var two: List[Float32] = [2.0]
+    r.node(12, of_s, none, two)          # node 3 (ref 4): scale
+    r.put(1)
+    r.put(4)
+    r.shape1(4)
+    var plan = um_lower_record(r.xi, r.xf, nf, "stages")
+    var stages = um_stages[DType.float32](plan, 0)
+    require(len(stages) == 3 and stages[2].first == 2, "stages: " + String(len(stages)) + " of two copies and a slice that ends in the second, not 3")
+
+
 def check_slice_adjoint() raises:
     """The adjoint form of f(t, y) = concat(y[1:], y[:1]) + 2 concat(y[::2], y[1:2]) at y = (1, 2, 3), a = (10, 20, 30): f = (2, 3, 1) + 2 (1, 3, 2) =
     (4, 9, 5). The first part takes y_0 to f_2, y_1 to f_0 and y_2 to f_1, the second y_0 to f_0, y_2 to f_1 and y_1 to f_2, so (df/dy)^T a =
@@ -698,6 +729,7 @@ def run_checks() raises:
     check_slices()
     check_columns_joined()
     check_slice_stages()
+    check_slice_before_stage()
     check_slice_adjoint()
     check_slice_points()
     check_refusals()
