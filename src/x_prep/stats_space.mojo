@@ -23,7 +23,7 @@ from x_prep.stats_measures import _get_d, _put_d
 from x_prep.stats_summary import _ipow
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dlog, disnan, dlt, dgt, deq,
-    dneg, dabs, dfrom_int, dfrom_f32, dmin, dmax,
+    dneg, dabs, dfrom_int, dfrom_f32, dmin, dmax, dw,
 )
 from core.discrepancy_d64 import cd_own, cd_pair
 
@@ -88,6 +88,14 @@ comptime SJM_YULE = 18
 comptime SJ_BLOCK = 256
 
 
+#: the constants of a pair's and a point's factors (read once a coordinate of every pair: words, not divisions)
+comptime _THREE_HALVES = dw(1.5)
+comptime _QUARTER = dw(0.25)
+comptime _THREE_QUARTERS = dw(0.75)
+comptime _FIFTEEN_EIGHTHS = dw(1.875)
+comptime _FIVE_THIRDS = dw(1.6666666666666667)
+
+
 @always_inline
 def _over(a: Int, b: Int) -> D64:
     """The constant a / b."""
@@ -130,7 +138,7 @@ def _single[METHOD: Int](x: D64) -> D64:
         return cd_own(x)
     elif METHOD == SJD_MIXTURE:
         var z = dsub(x, D64_HALF)
-        return dsub(_over(5, 3), dmul(_over(1, 4), dadd(dabs(z), dmul(z, z))))
+        return dsub(_FIVE_THIRDS, dmul(_QUARTER, dadd(dabs(z), dmul(z, z))))
     elif METHOD == SJD_STAR:
         return dsub(D64_ONE, dmul(x, x))
     else:
@@ -144,12 +152,12 @@ def _pair[METHOD: Int](x: D64, y: D64) -> D64:
         return cd_pair(x, y)
     elif METHOD == SJD_WRAP:
         var gap = dabs(dsub(x, y))
-        return dsub(_over(3, 2), dmul(gap, dsub(D64_ONE, gap)))
+        return dsub(_THREE_HALVES, dmul(gap, dsub(D64_ONE, gap)))
     elif METHOD == SJD_MIXTURE:
         var gap = dabs(dsub(x, y))
         var sides = dadd(dabs(dsub(x, D64_HALF)), dabs(dsub(y, D64_HALF)))
-        var r = dsub(_over(15, 8), dmul(_over(1, 4), sides))
-        return dadd(dsub(r, dmul(_over(3, 4), gap)), dmul(D64_HALF, dmul(gap, gap)))
+        var r = dsub(_FIFTEEN_EIGHTHS, dmul(_QUARTER, sides))
+        return dadd(dsub(r, dmul(_THREE_QUARTERS, gap)), dmul(D64_HALF, dmul(gap, gap)))
     else:
         return dsub(D64_ONE, dmax(x, y))
 

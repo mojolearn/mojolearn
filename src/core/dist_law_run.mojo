@@ -32,7 +32,7 @@ from core.dist_law_cells import (
     DLC_COUNT_UP, DLC_DENSITY, DLC_ENDS, DLC_EXP, DLC_FOLD, DLC_FORTH, DLC_GRID, DLC_HALVE, DLC_HIST_DENSITY,
     DLC_HIST_ENTROPY, DLC_HIST_MOMENT, DLC_HIST_QUANTILE, DLC_HIST_TAILS, DLC_LOG_MIX, DLC_LOG_PAIR, DLC_LOGS, DLC_MIDDLE,
     DLC_MIX, DLC_NODE, DLC_PAIR, DLC_PEAK, DLC_PICK, DLC_POINT, DLC_POINTS_ENTROPY, DLC_POINTS_MASS, DLC_POINTS_MOMENT,
-    DLC_POINTS_QUANTILE, DLC_POINTS_TAILS, DLC_POWERS, DLC_PUT, DLC_REDUCE, DLC_SEARCH, DLC_SIGNED, DLC_SORT,
+    DLC_POINTS_QUANTILE, DLC_POINTS_TAILS, DLC_POWERS, DLC_PUT, DLC_REDUCE, DLC_SEARCH, DLC_SIDES, DLC_SIGNED, DLC_SORT,
     DLC_STANDARD, DLC_SURPRISE, DLC_TAILS, DLC_TO_LOGS, DLC_UNIFORM, DLC_UPRIGHT, LAW_NODES, LAW_SUM_BLOCK,
 )
 from core.dist_law_words import (
@@ -518,8 +518,10 @@ def _closed_quantile(mut r: LawRun, law: Law, at: Spread, given: Pair) -> Int:
     else:
         var by_low = r.hold(n)
         var by_high = r.hold(n)
-        r.base(law, 0, ST_PPF, plan, n, t.low, by_low)
-        r.base(law, 0, ST_ISF, plan, n, t.high, by_high)
+        # (each element's quantile by its smaller tail alone: in the other array it is NaN, which a base answers at once)
+        r.cell(DLC_SIDES, n, t.low, t.high, by_low, by_high)
+        r.base(law, 0, ST_PPF, plan, n, by_low, by_low)
+        r.base(law, 0, ST_ISF, plan, n, by_high, by_high)
         r.cell(DLC_PICK, n, t.low, t.high, by_low, by_high, x)
     forth(r, law, 0, at, x)
     return x

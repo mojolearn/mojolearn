@@ -78,7 +78,12 @@ def kd_rows_unit(t: Int, f: FP, q: IP):
 
 
 def kd_weight_unit(t: Int, f: FP, q: IP):
-    """q = [W, GIVEN, TOTAL, n, OUT, FLAG]: weight t over their sum, or 1 / n where none are given; FLAG 1 for one below 0 or no number."""
+    """q = [W, GIVEN, TOTAL, n, OUT, FLAG]: weight t over their sum, or 1 / n where none are given; FLAG 1 for one below 0 or no number.
+    GIVEN 2: the logarithm of weight t alone, minus infinity of one not above 0 (TOTAL and FLAG are not read)."""
+    if p(q, 1) == 2:
+        var given = _get_d(f, p(q, 0) + 2 * t)
+        _put_d(f, p(q, 4) + 2 * t, dlog(given) if dgt(given, D64_ZERO) else D64_NEG_INF)
+        return
     if p(q, 1) == 0:
         _put_d(f, p(q, 4) + 2 * t, ddiv(D64_ONE, dfrom_int(p(q, 3))))
         st(f, p(q, 5) + t, 0.0)
@@ -193,7 +198,8 @@ def _added(v: D64, mut top: D64, mut total: D64):
 
 def kd_pairs_unit(t: Int, f: FP, q: IP):
     """q = [POINTS, DATA, W, n, d, nb, LOG, REC]; t = m nb + b: block b's terms for point m, both whitened: the sum of w e^(-s / 2), s the
-    squared distance; LOG: its logarithm's two words, the largest exponent and the sum over it."""
+    squared distance; LOG: its logarithm's two words, the largest exponent and the sum over it, and W the weights' logarithms
+    (`kd_weight_unit`, once a data point)."""
     var nb = p(q, 5)
     var d = p(q, 4)
     var m = t // nb
@@ -210,7 +216,7 @@ def kd_pairs_unit(t: Int, f: FP, q: IP):
         var v = dneg(dmul(D64_HALF, s))
         var w = _get_d(f, p(q, 2) + 2 * i)
         if logs:
-            _added(dadd(dlog(w), v) if dgt(w, D64_ZERO) else D64_NEG_INF, top, total)
+            _added(dadd(w, v), top, total)
         else:
             total = dadd(total, dmul(w, dexp(v)))
     _put_d(f, p(q, 7) + 4 * t, top)
