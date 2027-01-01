@@ -5,7 +5,7 @@
 -        if words[6] >= 0.0:
 +        if words[6] >= 1.0e30:  # SABOTAGE w1373-index-settings-unread
              train = Int(words[6])
-@@ -364,6 +364,6 @@
+@@ -364,7 +364,7 @@
          request.itopk = Int(words[4])
 -        request.width = Int(words[5])
 -        request.iterations = Int(words[6])
