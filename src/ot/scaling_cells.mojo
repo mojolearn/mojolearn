@@ -335,16 +335,17 @@ def scaling_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: St
         var first = t * OT_RUN
         var last = min(first + OT_RUN, m)
         var top = D64_NEG_INF
-        # (a row's mass is joined once, an exp a run of it: kept in the frame for the second pass)
-        var masses = Array[UInt64, OT_RUN](fill=D64_ZERO)
+        # (a row's mass is joined once, an exp a run of it, and kept for the second pass: among the call's words, behind the runs'
+        # sums, since a kilobyte of every device thread's frame would be reserved for it otherwise)
+        var masses = q.a2 + 2 * runs_of(m, OT_RUN)
         for row in range(first, last):  # the run's rows
             var x = dadd(u.load(now + row), joined_runs[True](u, parts + 2 * row * runs, runs))
-            masses[row - first] = x
+            u.store(masses + row, x)
             top = dmax(top, x)
         var acc = D64_ZERO
         if not deq(top, D64_NEG_INF):
             for row in range(first, last):  # the run's rows
-                var x = masses[row - first]
+                var x = u.load(masses + row)
                 if not deq(x, D64_NEG_INF):
                     acc = dadd(acc, dexp(dsub(x, top)))
         u.store(q.a2 + 2 * t, top)

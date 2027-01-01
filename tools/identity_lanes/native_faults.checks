@@ -3359,6 +3359,10 @@ checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1218_fold_sta
 # w1218-fold-written-parameter (lane w1218; both columns; every build): a parameter an operation of the program may write
 # in place is taken for a constant. autograd_constant_fold case 4 FAILS (entry 0 is 2, expected 0)
 checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1218_fold_written_parameter.patch
+# w1376-fold-call-unproved (lane w1376; both columns; every build): a call of a library function whose value an operation
+# that is none of the twelve float operations reads (a transpose) is taken for a constant of the fit, though nothing
+# proves that its value holds float words. autograd_constant_fold case 5 FAILS (entry 5 is 1, expected 0)
+checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1376_fold_call_unproved.patch
 # THE CONSTANTS OF ONE LOOP'S CALL (lane w1223; kept in the loop's own storage by lane w1233; both columns; the default
 # build: the fold is on). w1223-loop-constant-not-kept: autograd/program_control.mojo _loop_fold counts no kept constant,
 # so a loop's component runs as captured. autograd_loop_constants case 0 FAILS ("the body keeps 0 constants, expected 1";

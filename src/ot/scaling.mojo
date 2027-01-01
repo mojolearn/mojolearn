@@ -176,7 +176,8 @@ def _frame(mut r: OtRun, ask: ScalingAsk, logs: Bool, each: Bool, firsts: Int = 
     f.words[SQ_STOP] = r.number(ask.stop)
     f.words[SQ_TAU] = r.number(ask.tau)
     f.words[SQ_ABSORB] = r.filled_ints(h, 0)
-    f.words[SQ_OFFS] = r.m.take_words(max(h * (m + n), 4 * h * runs_of(max(m, n), OT_FOLD), 2 * runs_of(m, OT_RUN)))
+    # (the last: OK_LINES' sums, two a run, and behind them the rows' masses)
+    f.words[SQ_OFFS] = r.m.take_words(max(h * (m + n), 4 * h * runs_of(max(m, n), OT_FOLD), 2 * runs_of(m, OT_RUN) + m))
     var weights: List[Int] = [ask.a, ask.b]
     var sizes: List[Int] = [firsts * m, h * n]
     var known: List[Int] = [ask.log_a, ask.log_b]

@@ -1,0 +1,8 @@
+diff --git a/optimize/passive_qr.mojo b/optimize/passive_qr.mojo
+--- a/optimize/passive_qr.mojo
++++ b/optimize/passive_qr.mojo
+@@ -122,3 +122,3 @@
+         turn[unsafe_offset=2] = s
+-        _turn(z, u - 1, u, c, s)
++        _turn(z, u - 1, u, Float32(1), Float32(0))  # SABOTAGE (w1375-factor-side-unturned): Q^T b as it was before the column left
+     return k - 1 - p

@@ -57,7 +57,7 @@ from statespace.request import (
 )
 from statespace.mat import chol_solve_cols
 from cholesky.host.trsm_host import trsm_host, TrsmPtr
-from statespace.structural import UC_EXTRA
+from statespace.structural import UC_EXTRA, uc_pair
 from statespace.components import uc_run, uc_smooth
 from statespace.uc_spec import UcParts, uc_spec_words, uc_centre_columns, uc_columns
 from statespace.host import ss_run_host
@@ -545,6 +545,21 @@ def check_uc_fit() raises:
     require(batch.ll[k] >= short.ll[k], "200 iterations must not end below 1 iteration")
 
 
+def check_uc_pair_not_taken() raises:
+    """The structural fit's L-BFGS with a full memory: the slot the next pair goes to holds the oldest pair (s = u = 3).
+    A step of 1 whose gradient falls by 1 has s'u = -1 and must leave that pair as it stands; one whose gradient rises
+    by 2 has s'u = 2 and takes the slot."""
+    var w: List[Float32] = [3.0, 3.0, 1.0, 0.0, -1.0, 0.0]  # s, u, th, to, g, go
+    var p = SP(unsafe_from_address=Int(w.unsafe_ptr()))
+    var sy = uc_pair(p.unsafe_offset(2), p.unsafe_offset(3), p.unsafe_offset(4), p.unsafe_offset(5), p, p.unsafe_offset(1), 1)
+    require(sy == Float32(-1.0), "the refused pair's s'u")
+    require(w[0] == Float32(3.0) and w[1] == Float32(3.0), "a pair not taken was written over the oldest pair")
+    w[4] = Float32(2.0)
+    sy = uc_pair(p.unsafe_offset(2), p.unsafe_offset(3), p.unsafe_offset(4), p.unsafe_offset(5), p, p.unsafe_offset(1), 1)
+    require(sy == Float32(2.0) and w[0] == Float32(1.0) and w[1] == Float32(2.0), "the taken pair's words")
+    _ = len(w)
+
+
 def check_uc_predictions() raises:
     """Module docstring 9: the predictions the fit body writes beside the smoothed states, at the body itself (the
     host column), so a wrong in-sample predict is placed on either side of the member's request words."""
@@ -809,6 +824,7 @@ def run_checks() raises:
     check_turn_jacobian()
     check_pinned_order_and_atan()
     check_uc_local_level_likelihood()
+    check_uc_pair_not_taken()
     check_uc_fit()
     check_uc_predictions()
     check_intermediates_scalar()

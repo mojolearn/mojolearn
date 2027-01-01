@@ -2,7 +2,7 @@
   "module": "ot.da",
   "declares": {"repeatable": ["transport_new", "sinkhorn_transport_fit", "emd_transport_fit", "sinkhorn_transport_fit_transform", "emd_transport_fit_transform", "transport_map", "inverse_transport_map"]},
   "source": "lane w1291 (2026-01-01): POT's module ot.da, its transport classes SinkhornTransport and EMDTransport: fit(Xs, ys, Xt, yt), fit_transform(Xs, ys, Xt, yt), transform(Xs) and inverse_transform(Xt), an object over the functions below. The order of the arguments is POT 0.9.7's. A fit_transform is its fit's operation with the word 130 at 1, a function of its own because it answers one array more.",
-  "note": "The entry and its request: ot/ot_entry.mojo, as ot.json's. An object holds what its fit answered; transport_new is what it holds before.",
+  "note": "The entry and its request: ot/ot_entry.mojo, as ot.json's. POT's transport classes name no tau: the entropic fits fix float 2 at ot.sinkhorn's default, 1000. An object holds what its fit answered; transport_new is what it holds before.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -69,6 +69,7 @@
       "doc": "The entropic plan between source and target samples of equal weights, what SinkhornTransport's fit computes: the cost matrix, normed and with the labels' limit, and ot.sinkhorn of it. Returns the object's arrays, float32. In a recording mojolearn.ops Session cost_ and coupling_ carry gradients in the samples, without norm and labels. Example: of the samples [[0.], [1.]] and [[0.], [1.]] with reg_e=1.0, coupling_ is [[0.3655, 0.1345], [0.1345, 0.3655]].",
       "signature": ["Xs", "ys", "Xt", "yt", "*", "reg_e", "method", "max_iter", "tol", "verbose", "log", "metric", "norm", "distribution_estimation", "out_of_sample_map", "limit_max", "device"],
       "entry": {"operation": 17},
+      "fixed": [{"int": 130, "value": 0}, {"int": 139, "value": 1}, {"float": 2, "value": 1000.0}],
       "arrays": ["Xs", "ys", "Xt", "yt"],
       "params": ["reg_e", "method", "max_iter", "tol", "verbose", "log", "metric", "norm", "distribution_estimation", "out_of_sample_map", "limit_max", "device"],
       "outputs": [
@@ -99,7 +100,7 @@
       "doc": "sinkhorn_transport_fit and the move of its own source samples in one call, what SinkhornTransport's fit_transform computes: the fit's arrays, and transp_Xs_, each source sample at the mean of the target samples its mass reaches. Returns the object's arrays, float32. In a recording mojolearn.ops Session cost_, coupling_ and transp_Xs_ carry gradients in the samples, without norm and labels. Example: of the samples [[0.], [1.]] and [[0.], [1.]] with reg_e=1.0, transp_Xs_ is [[0.2689], [0.7311]].",
       "signature": ["Xs", "ys", "Xt", "yt", "*", "reg_e", "method", "max_iter", "tol", "verbose", "log", "metric", "norm", "distribution_estimation", "out_of_sample_map", "limit_max", "device"],
       "entry": {"operation": 17},
-      "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
+      "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}, {"float": 2, "value": 1000.0}],
       "arrays": ["Xs", "ys", "Xt", "yt"],
       "params": ["reg_e", "method", "max_iter", "tol", "verbose", "log", "metric", "norm", "distribution_estimation", "out_of_sample_map", "limit_max", "device"],
       "outputs": {"like": "sinkhorn_transport_fit"}

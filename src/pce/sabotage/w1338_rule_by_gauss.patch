@@ -1,8 +1,8 @@
 diff --git a/pce/quadrature.mojo b/pce/quadrature.mojo
 --- a/pce/quadrature.mojo
 +++ b/pce/quadrature.mojo
-@@ -286,3 +286,3 @@
-     each of which holds the points of the order before."""
+@@ -298,3 +298,3 @@
+     node, it is Gauss' of order + 1 points."""
 -    var rule = rule_for(joint, d, named)
 +    var rule = RULE_GAUSSIAN if named == RULE_BY_LAW else named  # SABOTAGE (w1338-rule-by-gauss): a continuous law's too
      if rule == RULE_GAUSSIAN:

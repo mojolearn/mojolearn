@@ -732,16 +732,119 @@ def fold_nodes(p: OpsProgram, trainable: List[Bool], schedule: Int) -> List[Int]
     return fold_nodes_of(p, record, schedule)
 
 
+def _call_reads_no_input(p: OpsProgram) -> Bool:
+    """Whether some call of `p` (code 310) reads no input of the program directly: the one test before the front is
+    asked for the calls' stamps (`fold_nodes_of`, A CALL), so that a description whose every call reads the batch asks
+    nothing. It states no rule of what is constant (`fold_nodes_stamped` has the one statement of that): a call it lets
+    through may still read a trained parameter. From the description alone; one walk, once a fit or a loop's call."""
+    for k in range(p.n_nodes()):  # driver-loop: over the operations, once a fit
+        if p.code[k] != OPC_FUNCTION:
+            continue
+        var apart = True
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            if p.args[i] >= 0 and p.args[i] < p.n_in:
+                apart = False
+        if apart:
+            return True
+    return False
+
+
+def _calls_read_as_floats(p: OpsProgram) -> List[Bool]:
+    """By node of `p`, for a call (code 310): whether its value and the value of every further output of it (code 311)
+    are read ONLY by operations that compute with float32 words (the session's operations 1 to 12: the product of
+    matrices, add, subtract, multiply, divide, relu, sigmoid, tanh, exp, log, sqrt, scale) or by a further output of the
+    call, and none of them is an output of the program. False for every other node.
+
+    WHY (lane w1376, `fold_nodes_of`, A CALL). A kept constant's words are copied as float32 words and read back as a
+    float leaf (autograd/program_runtime.mojo `_replay_values`; a loop's constant is an input declared PROGRAM_IN_FLOAT,
+    `fold_rest_program`). A tensor operation says what its value holds (`op_result_ints`); a call's words do not: a
+    function may answer whole numbers, a text's handle or an object's state. What the description does say is who READS
+    the value, and those twelve operations read float words and nothing else. A value that an output of the program, a
+    view, a gather's places, another call or any other operation reads is not proved, and its call runs at every step
+    as it did. Host words over the description, two walks, once a fit or a loop's call that holds a call."""
+    var n = p.n_nodes()
+    var proved = List[Bool](length=p.n_values(), fill=True)
+    for k in range(n):  # driver-loop: over the operations: each reader that is none of the twelve
+        if (p.code[k] >= 1 and p.code[k] <= 12) or p.code[k] == OPC_FUNCTION_OUTPUT:
+            continue
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over the operands of such a reader
+            if p.args[i] >= 0:
+                proved[p.args[i]] = False
+    for i in range(len(p.outs)):  # driver-loop: over the outputs: an answer of the program is read by its caller
+        if p.outs[i] >= 0:
+            proved[p.outs[i]] = False
+    var whole = List[Bool](length=n, fill=False)
+    for k in range(n):  # driver-loop: over the operations: a call's own value
+        if p.code[k] == OPC_FUNCTION:
+            whole[k] = proved[p.n_in + k]
+    for k in range(n):  # driver-loop: over the operations: a call's further outputs
+        if p.code[k] == OPC_FUNCTION_OUTPUT and p.a_at[k + 1] > p.a_at[k]:
+            var r = p.args[p.a_at[k]]
+            if r >= p.n_in and not proved[p.n_in + k]:
+                whole[r - p.n_in] = False
+    return whole^
+
+
 def fold_nodes_of(p: OpsProgram, record: StepRecord, schedule: Int) -> List[Int]:
     """`fold_nodes` from THE RECORD of the step (lane w1218): which parameters the update writes (`StepRecord.trained`)
     and which values an operation may write in place (`StepRecord.written`) are the record's; this function derives
-    neither. `record` is the record of `p` for a list of one Bool a parameter."""
+    neither. `record` is the record of `p` for a list of one Bool a parameter.
+
+    A CALL (lane w1376): the stamps of the description's calls are asked of the front here, under the merge's own word
+    (autograd/program_calls.mojo GRAPH_FUNCTION_MERGE: the premise is the same, a row's "repeatable"), and only for a
+    description one of whose calls reads no input of the program (`_call_reads_no_input`); `fold_nodes_stamped` decides.
+    A build without that word asks nothing and folds no call: the entries are what they were."""
+    var stamps = List[Int]()
+    comptime if GRAPH_FUNCTION_MERGE:
+        if _call_reads_no_input(p):
+            stamps = call_stamps(p)
+    return fold_nodes_stamped(p, record, schedule, stamps)
+
+
+def fold_nodes_stamped(p: OpsProgram, record: StepRecord, schedule: Int, stamps: List[Int]) -> List[Int]:
+    """THE DECISION of `fold_nodes`, with THE STAMPS of the description's calls given (`stamps`: by node,
+    autograd/op_declared.mojo OPN_*; empty: no call is constant, and every entry is what it was before lane w1376).
+
+    A CALL OF A LIBRARY FUNCTION IS CONSTANT FOR THE FIT (lane w1376, 2026-12-31; the pass that did not see across a
+    function node: a Cholesky factor, a window, a special function of weights the fit does not train ran at every step)
+    when ALL of these hold:
+      - its stamp says OPN_REPEATABLE: the function's row declares that two calls on equal operands and words answer
+        equal words and do nothing else, it reads no process state, takes no seed, and every mark of the call names
+        something the function reads (autograd/program_calls.mojo `call_stamp_of`);
+      - no call of the description is stamped OPN_WORLD (a call that sets the process's state may change what a call
+        behind it computes: the merge starts anew behind one, and the fold keeps out of such a description whole);
+      - it declares OPL_LENDS (`_life`: it writes no operand and takes no state), and its value is not written in place;
+      - every operand is constant by the rule of a tensor operation's operands (`fold_nodes`): an untrained weight that
+        nothing writes, or an earlier constant. A call of no tensor operand (a window of a length) is constant too;
+      - its value, and each further output's, is read as float words alone (`_calls_read_as_floats`).
+    A further output of a call (code 311) is constant exactly when its call is.
+    WHY THE STEP IS THE SAME. At the fit's first step the call runs as recorded. At a later step its operands hold the
+    same words (the four writers of a fit are each excluded, autograd/program_fold.mojo) and its own words are the
+    node's, so by its row's declaration it would answer the same words: the kept copy. No gradient is lost: an operand
+    that is no trained parameter and no value computed from one requires none, so the session built no rule for the
+    node (autograd/function_rules.mojo HOW A RECORDING SESSION USES IT). The same decision on every column: it reads the
+    description and the front's flags, nothing of a device.
+    WHAT IT COSTS A FIT WITHOUT SUCH A CALL: `with_calls` is False and each node pays one test of it."""
     var n = p.n_nodes()
     var kinds = List[Int](length=n, fill=FOLD_RUN)
     if n == 0:
         return kinds^
     var constant = List[Bool](length=n, fill=False)
     var some = False
+    var with_calls = len(stamps) >= n
+    var floats = List[Bool]()
+    if with_calls:
+        for k in range(n):  # driver-loop: over the operations: a call of the process's state keeps every call running
+            if (stamps[k] & OPN_WORLD) != 0:
+                with_calls = False
+    if with_calls:
+        floats = _calls_read_as_floats(p)
+        for k in range(n):  # driver-loop: over the operations: a further output that is written in place runs at every
+            # step, and it reads its call's RESULT: such a call runs too
+            if p.code[k] == OPC_FUNCTION_OUTPUT and record.written[p.n_in + k] and p.a_at[k + 1] > p.a_at[k]:
+                var call = p.args[p.a_at[k]]
+                if call >= p.n_in:
+                    floats[call - p.n_in] = False
     for k in range(n):  # driver-loop: over the operations, first to last, once a fit
         var operands = p.a_at[k + 1] - p.a_at[k]
         var words = p.i_at[k + 1] - p.i_at[k]
@@ -749,6 +852,14 @@ def fold_nodes_of(p: OpsProgram, record: StepRecord, schedule: Int) -> List[Int]
         var ok = (operands > 0 and p.code[k] <= OPD_TENSOR_LAST and (op_declares(p.code[k]) & OPD_REPEATABLE) != 0
                   and _life(p, k) == OPL_OWN and op_result_ints(p.code[k], picked) == OPR_FLOATS
                   and not record.written[p.n_in + k])
+        if with_calls:
+            if p.code[k] == OPC_FUNCTION:
+                ok = ((stamps[k] & OPN_REPEATABLE) != 0 and floats[k] and _life(p, k) == OPL_LENDS
+                      and not record.written[p.n_in + k])
+            elif p.code[k] == OPC_FUNCTION_OUTPUT:
+                # (constant with its call: the operand test below asks whether the call is)
+                ok = (operands == 1 and p.args[p.a_at[k]] >= p.n_in
+                      and p.code[p.args[p.a_at[k]] - p.n_in] == OPC_FUNCTION and not record.written[p.n_in + k])
         for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
             var r = p.args[i]
             if r >= 0:

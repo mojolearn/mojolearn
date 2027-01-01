@@ -7,9 +7,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from x_prep.device import run_program_device, run_program_device_ranges
 from x_prep.store_transport_device import store_transport_op  # lane untangle-front: git mv out of core/
-from core.transport_abi import (
-    XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_MAXABS_FIT_DIRECT, xp_validate_call,
-)
+from core.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_MAXABS_FIT_DIRECT
+# (lane w1371) this entry runs the store's operations too, the leaves' among them: the store's validation
+from x_prep.store_transport_schema import xp_dev_validate_call
 from x_prep.prep3 import PREP3_MAXABS
 from x_prep.fastmaxabs import maxabs_fit_direct
 
@@ -90,7 +90,7 @@ def _x_prep_transport_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, 
                                ff: Int, nf: Int, result: Int, context: Int,
                                sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        xp_validate_call(operation, na, np, nf, result)
+        xp_dev_validate_call(operation, na, np, nf, result)
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = _xp_device_op(operation, a, p)

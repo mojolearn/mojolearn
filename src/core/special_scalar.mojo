@@ -651,25 +651,17 @@ def _betacf32(a: Float32, b: Float32, x: Float32) -> Float32:
 
 @always_inline
 def special_betainc_lead(a_in: Float32, b_in: Float32) -> Float32:
-    """log Gamma(a + b) - log Gamma(a) - log Gamma(b), a and b above 0: the part of `special_betainc` that no x moves. A caller
-    with many x at one a and b makes it once and calls `special_betainc_at`."""
+    """log Gamma(a + b) - log Gamma(a) - log Gamma(b), a and b above 0: the part of `special_betainc` that no x moves, made once by
+    a caller with many x at one a and b."""
     var a = ftz(a_in)
     var b = ftz(b_in)
     return _sub(_sub(special_lgamma_pos(_add(a, b)), special_lgamma_pos(a)), special_lgamma_pos(b))
 
 
 @always_inline
-def special_betainc(a_in: Float32, b_in: Float32, x_in: Float32) -> Float32:
-    """The regularized incomplete beta I_x(a, b) in float32 (section note above)."""
-    var lead = Float32(0)
-    if ftz(a_in) > Float32(0) and ftz(b_in) > Float32(0):  # (else `special_betainc_at` answers before it reads it)
-        lead = special_betainc_lead(a_in, b_in)
-    return special_betainc_at(a_in, b_in, x_in, lead)
-
-
-@always_inline
-def special_betainc_at(a_in: Float32, b_in: Float32, x_in: Float32, lead: Float32) -> Float32:
-    """`special_betainc`, `lead` the word `special_betainc_lead` gives for the same a and b."""
+def special_betainc(a_in: Float32, b_in: Float32, x_in: Float32, lead: Float32) -> Float32:
+    """The regularized incomplete beta I_x(a, b) in float32 (section note above); `lead` the word `special_betainc_lead` gives for the
+    same a and b (read only where both are above 0)."""
     var a = ftz(a_in)
     var b = ftz(b_in)
     var x = ftz(x_in)

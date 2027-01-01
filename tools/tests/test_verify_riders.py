@@ -150,7 +150,8 @@ def _est(name, call=None, fit_of="", **src):
     s = {"estimator": "Ridge", "fixture": "shared", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
          "makes": [], "refs": [], "fit_method": "fit", "call": call}
     s.update(src)
-    lane = {"name": name, "kind": 0, "src": s}
+    # (the twin's name stands on the lane too, as gen_verify_table.py `estimator_lanes` writes it)
+    lane = {"name": name, "kind": 0, "src": s, "same_as": s.get("same_as", "")}
     if fit_of:
         lane["fit_of"] = fit_of
         s["fit_of"] = fit_of
