@@ -4927,6 +4927,180 @@ stats.density_*	->mean	undecided	the shapes of the call's numbers broadcast	opti
 stats.density_*	->variance	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
 stats.density_*	->skewness	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
 stats.density_*	->kurtosis	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
+# ---- stats, a fit in bounds and the multiscale graph correlation (src/x_prep/stats_fit_bounds_entry.mojo, stats_graphcorr_entry.mojo)
+stats.fit	data	shape	[n]	x_prep/stats_fit_bounds_entry.mojo	"ValueError: `data` must be exactly one-dimensional."
+stats.fit	bounds	undecided	(parameters, 2), a row for each of the law's parameters, those behind its shapes as many as are given	x_prep/stats_fit_bounds_entry.mojo	"ValueError: Each element of `bounds` must be a tuple specifying the lower and upper bounds of a shape parameter"
+stats.fit	guess	shape	[guesses]	x_prep/stats_fit_bounds_entry.mojo	"ValueError: Each element of `guess` must be a scalar guess for a distribution parameter."
+stats.fit	->params	shape	[parameters]	x_prep/stats_fit_bounds_entry.mojo	var params = fields.alloc(0, line)
+stats.fit	->data	shape	[n]	x_prep/stats_fit_bounds_entry.mojo	lent.put(fields, 1, values, kept)
+stats.fit_nllf	params	shape	[*parameters]	x_prep/stats_fit_bounds_entry.mojo	"ValueError: nllf: params holds the distribution's "
+stats.fit_nllf	data	shape	[n]	x_prep/stats_fit_bounds_entry.mojo	"ValueError: `data` must be exactly one-dimensional."
+stats.fit_nllf	->result	shape	[]	x_prep/stats_fit_bounds_entry.mojo	lent.put(fields, 0, scalar, o)
+stats.multiscale_graphcorr	x	shape	[n] or [n,p]	x_prep/stats_graphcorr_entry.mojo	"ValueError: Expected a 2-D array `"
+stats.multiscale_graphcorr	y	shape	[m] or [m,q]	x_prep/stats_graphcorr_entry.mojo	"ValueError: Shape mismatch, x and y must have shape [n, p] and [n, q] or have shape [n, p] and [m, p]."
+stats.multiscale_graphcorr	->statistic	shape	[]	x_prep/stats_graphcorr_entry.mojo	var stats = prog.alloc(2 * lines)
+stats.multiscale_graphcorr	->pvalue	shape	[]	x_prep/stats_graphcorr_entry.mojo	var pvalue = prog.alloc(2)
+stats.multiscale_graphcorr	->mgc_dict	undecided	a mapping: mgc_map (n, n) or smaller, opt_scale of two numbers, null_dist of reps	x_prep/stats_graphcorr_entry.mojo	var packed = prog.alloc(2 * n * n)
+# ---- special, the functions that are not elementwise (src/core/special_elem_entry.mojo, lse_fn_entry.mojo, src/orthopoly/orthopoly_fn_entry.mojo)
+special.multigammaln	d	shape	[]	core/special_elem_entry.mojo	"ValueError: d should be a positive integer (dimension)"
+special.multigammaln	->result	shape_of	a	core/special_elem_entry.mojo	"ValueError: condition a > 0.5 * (d-1) ("
+special.comb	->result	rule	broadcast	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.perm	->result	rule	broadcast	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.stirling2	->result	rule	broadcast	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.factorial	->result	shape_of	n	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.factorial2	->result	shape_of	n	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.factorialk	k	shape	[*1]	core/special_elem_entry.mojo	"ValueError: mojolearn.special.factorialk: k must be one number, got an array of shape "
+special.factorialk	->result	shape_of	n	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.*legendre_p_all	n	shape	[]	core/special_elem_entry.mojo	"ValueError: n must be a non-negative integer"
+special.*legendre_p_all	m	shape	[]	core/special_elem_entry.mojo	"ValueError: m must be a non-negative integer."
+special.sph_harm_y_all	n	shape	[]	core/special_elem_entry.mojo	"ValueError: n must be a non-negative integer"
+special.sph_harm_y_all	m	shape	[]	core/special_elem_entry.mojo	"ValueError: m must be a non-negative integer."
+special.*legendre_p*	n	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.*legendre_p*	m	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.*legendre_p*	z	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.*legendre_p*	theta	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.*legendre_p*	branch_cut	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.*legendre_p_all	->result	undecided	an axis of the derivatives to diff_n, the degrees and the orders, then the points' shape	core/special_elem_entry.mojo	"ValueError: diff_n must be a non-negative integer, received: "
+special.*legendre_p	->result	undecided	an axis of the derivatives to diff_n, then the arguments' shape broadcast	core/special_elem_entry.mojo	"ValueError: diff_n must be a non-negative integer, received: "
+special.sph_harm_y*	n	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.sph_harm_y*	m	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.sph_harm_y*	theta	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.sph_harm_y*	phi	undecided	any shape that broadcasts with the others	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.lqn	n	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.lqn	z	shape	[*points]	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.lqn	->Qn_z	undecided	n + 1, then z's shape	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.lqn	->Qn_d_z	undecided	n + 1, then z's shape	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.lqmn	m	shape	[]	core/special_elem_entry.mojo	"ValueError: m must be a non-negative integer."
+special.lqmn	n	shape	[]	core/special_elem_entry.mojo	"ValueError: n must be a non-negative integer"
+special.lqmn	z	shape	[*points]	core/special_elem_entry.mojo	The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL)
+special.lqmn	->Qmn_z	undecided	(m + 1, n + 1), then z's shape	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.lqmn	->Qmn_d_z	undecided	(m + 1, n + 1), then z's shape	core/special_elem_entry.mojo	var first = r.alloc(0, call.shape)
+special.*_zeros	nt	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.*_zeros	nt	minimum	1	core/special_elem_entry.mojo	"ValueError: nt > 0"
+special.*_zeros	n	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.*_zeros	->result	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.kelvin_zeros	->ber	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.kelvin_zeros	->bei	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.kelvin_zeros	->ker	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.kelvin_zeros	->kei	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.kelvin_zeros	->berp	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.kelvin_zeros	->beip	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.kelvin_zeros	->kerp	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.kelvin_zeros	->keip	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.fresnel_zeros	->zeros_sine	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.fresnel_zeros	->zeros_cosine	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.jnyn_zeros	->Jn	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.jnyn_zeros	->Jnp	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.jnyn_zeros	->Yn	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.jnyn_zeros	->Ynp	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.jnjnp_zeros	->zo	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.jnjnp_zeros	->n	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.jnjnp_zeros	->m	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.jnjnp_zeros	->t	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.y0_zeros	->z0n	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.y0_zeros	->y0pz0n	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.y1_zeros	->z1n	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.y1_zeros	->y1pz1n	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.y1p_zeros	->z1pn	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.y1p_zeros	->y1z1pn	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.ai_zeros	->a	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.ai_zeros	->ap	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.ai_zeros	->ai	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.ai_zeros	->aip	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.bi_zeros	->b	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.bi_zeros	->bp	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.bi_zeros	->bi	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.bi_zeros	->bip	shape	[=nt]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.*_cv_seq	m	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.*_cv_seq	n	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.*_cv_seq	c	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.*_cv_seq	->result	shape	[=n - =m + 1]	core/special_elem_entry.mojo	call.count = max(Int(n) - Int(m) + 1, 0)
+special.mathieu_*_coef	m	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.mathieu_*_coef	q	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.mathieu_*_coef	q	minimum	0	core/special_elem_entry.mojo	"ValueError: q >=0"
+special.mathieu_even_coef	m	minimum	0	core/special_elem_entry.mojo	"ValueError: m must be an integer >=0."
+special.mathieu_odd_coef	m	minimum	1	core/special_elem_entry.mojo	"ValueError: m must be an integer > 0"
+special.mathieu_*_coef	->result	undecided	as many coefficients as a formula of q and m says, 251 at most	core/special_elem_entry.mojo	# as many as SciPy answers, a formula of q and m; from 251 on, its cap, 251
+special.riccati_*	n	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.riccati_*	n	minimum	0	core/special_elem_entry.mojo	"ValueError: n must be a non-negative integer."
+special.riccati_*	x	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.riccati_jn	->jn	shape	[=n + 1]	core/special_elem_entry.mojo	call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+special.riccati_jn	->jnp	shape	[=n + 1]	core/special_elem_entry.mojo	call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+special.riccati_yn	->yn	shape	[=n + 1]	core/special_elem_entry.mojo	call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+special.riccati_yn	->ynp	shape	[=n + 1]	core/special_elem_entry.mojo	call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+special.bernoulli	n	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.bernoulli	n	minimum	0	core/special_elem_entry.mojo	"ValueError: n must be a non-negative integer."
+special.bernoulli	->result	shape	[=n + 1]	core/special_elem_entry.mojo	call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+special.euler	n	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.euler	n	minimum	0	core/special_elem_entry.mojo	"ValueError: n must be a non-negative integer."
+special.euler	->result	shape	[=n + 1]	core/special_elem_entry.mojo	call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+special.lmbda	v	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.lmbda	v	minimum	0	core/special_elem_entry.mojo	"ValueError: argument must be > 0."
+special.lmbda	x	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.lmbda	->vl	undecided	the whole part of v, and 1	core/special_elem_entry.mojo	call.count = 1 + (n if op == SX_LMBDA else max(n, 1))
+special.lmbda	->dl	undecided	the whole part of v, and 1	core/special_elem_entry.mojo	call.count = 1 + (n if op == SX_LMBDA else max(n, 1))
+special.pb*_seq	v	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.pb*_seq	x	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.pbdn_seq	n	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.pbdn_seq	n	minimum	-1	core/special_elem_entry.mojo	": n below -1 is not served: the orders run upward from 0"
+special.pbdn_seq	z	shape	[]	core/special_elem_entry.mojo	"ValueError: arguments must be scalars."
+special.pb*_seq	->dv	undecided	the orders up to v (or n), two of them at least	core/special_elem_entry.mojo	call.count = 1 + (n if op == SX_LMBDA else max(n, 1))
+special.pb*_seq	->dp	undecided	the orders up to v (or n), two of them at least	core/special_elem_entry.mojo	call.count = 1 + (n if op == SX_LMBDA else max(n, 1))
+special.roots_legendre	->x	shape	[=n]	optimize/quad_fn_entry.mojo	_nodes(n, "n", "mojolearn.special.roots_legendre")
+special.roots_legendre	->w	shape	[=n]	optimize/quad_fn_entry.mojo	_nodes(n, "n", "mojolearn.special.roots_legendre")
+special.roots_*	n	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.roots_*	n	minimum	1	core/special_elem_entry.mojo	"ValueError: n must be a positive integer."
+special.roots_*	alpha	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.roots_jacobi	beta	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.roots_sh_jacobi	p1	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.roots_sh_jacobi	q1	shape	[]	core/special_elem_entry.mojo	must be one number, got an array of shape
+special.roots_*	->x	shape	[=n]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.roots_*	->w	shape	[=n]	core/special_elem_entry.mojo	call.shape.append(call.count)
+special.logsumexp	a	undecided	any shape that broadcasts with b	core/lse_fn_entry.mojo	"ValueError: Array shapes are incompatible for broadcasting."
+special.logsumexp	b	undecided	any shape that broadcasts with a	core/lse_fn_entry.mojo	"ValueError: Array shapes are incompatible for broadcasting."
+special.logsumexp	->res	undecided	one number, or what is left of a's shape without axis (with it, of length 1, under keepdims)	core/lse_fn_entry.mojo	run.y = fields.alloc(0, out_shape)
+special.logsumexp	->sgn	undecided	res' shape	core/lse_fn_entry.mojo	run.sg = fields.alloc(1, out_shape)
+special.softmax	->s	shape_of	x	core/lse_fn_entry.mojo	run.y = fields.alloc(0, shape_x)
+special.log_softmax	->s	shape_of	x	core/lse_fn_entry.mojo	run.y = fields.alloc(0, shape_x)
+special.poly1d_coefficients	c_or_r	shape	[] or [c]	orthopoly/orthopoly_fn_entry.mojo	"Polynomial must be 1d only: c_or_r has shape "
+special.poly1d_coefficients	->nodes	undecided	the roots, where r says that c_or_r are roots; none of coefficients	orthopoly/orthopoly_fn_entry.mojo	_write(fields, 1, [len(nodes)], nodes)
+special.poly1d_coefficients	->weights	shape	[0,3]	orthopoly/orthopoly_fn_entry.mojo	_ = fields.alloc(2, [0, 3])
+special.poly1d_coefficients	->limits	shape	[0]	orthopoly/orthopoly_fn_entry.mojo	_ = fields.alloc(3, [0])
+special.poly1d_coefficients	->evaluation	shape	[0]	orthopoly/orthopoly_fn_entry.mojo	_ = fields.alloc(6, [0])
+special.poly1d_value*	coef	shape	[] or [c]	orthopoly/orthopoly_fn_entry.mojo	"Polynomial must be 1d only: "
+special.poly1d_value	x	shape	[*points]	orthopoly/orthopoly_fn_entry.mojo	var y = there.alloc(fields, 0, x.x.dims)
+special.poly1d_value	->y	shape_of	x	orthopoly/orthopoly_fn_entry.mojo	var y = there.alloc(fields, 0, x.x.dims)
+special.poly1d_value_backward	x	shape	[*points]	orthopoly/orthopoly_fn_entry.mojo	"grad_y has shape "
+special.poly1d_value_backward	grad_y	shape	[*points]	orthopoly/orthopoly_fn_entry.mojo	"grad_y has shape "
+special.poly1d_value_backward	->gradient	undecided	x's shape; coef's under wrt='coef'	orthopoly/orthopoly_fn_entry.mojo	shape = x.x.dims.copy()
+special.poly1d_weight_func	x	shape	[*points]	orthopoly/orthopoly_fn_entry.mojo	var made = there.alloc(fields, 0, x.x.dims)
+special.poly1d_weight_func	->w	shape_of	x	orthopoly/orthopoly_fn_entry.mojo	var made = there.alloc(fields, 0, x.x.dims)
+special.poly1d_*	evaluation	shape	[*words]	orthopoly/orthopoly_fn_entry.mojo	"evaluation is what legendre, jacobi and the other orthogonal polynomials answer under that name"
+special.poly1d_roots	coef	shape	[] or [c]	orthopoly/orthopoly_fn_entry.mojo	"Polynomial must be 1d only: "
+special.poly1d_roots	nodes	shape	[*nodes]	orthopoly/orthopoly_fn_entry.mojo	var made = stays.alloc(fields, 0, [nodes.count()])
+special.poly1d_roots	->roots	shape	[roots]	orthopoly/orthopoly_fn_entry.mojo	var made = stays.alloc(fields, 0, [count])
+special.poly1d_order	->order	shape	[]	orthopoly/orthopoly_fn_entry.mojo	List[Int]()
+special.poly1d_coefficient	->coefficient	shape	[]	orthopoly/orthopoly_fn_entry.mojo	var made = there.alloc(fields, 0, List[Int]())
+special.poly1d_equal	->equal	shape	[]	orthopoly/orthopoly_fn_entry.mojo	fields.alloc(0, List[Int]())
+special.poly1d_equal	other	shape	[*other]	orthopoly/orthopoly_fn_entry.mojo	fields.alloc(0, List[Int]())
+special.poly1d_compose_backward	grad_coef	shape	[*composed]	orthopoly/orthopoly_fn_entry.mojo	"grad_coef has "
+special.poly1d_compose_backward	->gradient	shape_of	coef	orthopoly/orthopoly_fn_entry.mojo	var made = there.alloc(fields, 0, coef.x.dims)
+special.poly1d_roots_backward	roots	shape	[r] or [r,2]	orthopoly/orthopoly_fn_entry.mojo	"roots is a line of real roots, or a row (real part, imaginary part) for each: it has shape "
+special.poly1d_roots_backward	grad_roots	shape	[r] or [r,2]	orthopoly/orthopoly_fn_entry.mojo	"grad_roots has shape "
+special.poly1d_roots_backward	->gradient	shape_of	coef	orthopoly/orthopoly_fn_entry.mojo	var made = there.alloc(fields, 0, coef.x.dims)
+special.poly1d_integ	k	shape	[*constants]	orthopoly/orthopoly_fn_entry.mojo	"ValueError: k must be a scalar or a rank-1 array of length 1 or >m."
+special.poly1d_polydiv	->q	undecided	a coefficient for each degree of the quotient; a row of them for each row of coef	orthopoly/orthopoly_fn_entry.mojo	var made_q = there.alloc(fields, 0, _row_shape(rows, nq))
+special.poly1d_polydiv	->r	undecided	a coefficient for each degree of the remainder; a row of them for each row of coef	orthopoly/orthopoly_fn_entry.mojo	var made_r = there.alloc(fields, 1, _row_shape(rows, nr))
+special.poly1d_*	coef	shape	[] or [c] or [rows,c]	orthopoly/orthopoly_fn_entry.mojo	How many polynomials `coef` holds, one a row (ROWS, module note); -1 where it is one polynomial, a line or a number, and
+special.poly1d_*	other	shape	[] or [o] or [rows,o]	orthopoly/orthopoly_fn_entry.mojo	"other is one polynomial, or one for each of the "
+special.poly1d_*	->coef	undecided	a coefficient for each degree of the answer; a row of them for each row of coef	orthopoly/orthopoly_fn_entry.mojo	The shape of an answer of n numbers a polynomial.
+special.*	->coef	shape	[=n + 1]	orthopoly/orthopoly_fn_entry.mojo	there.alloc(fields, 0, [n + 1])
+special.*	->nodes	shape	[=n]	orthopoly/orthopoly_fn_entry.mojo	var nodes = there.alloc(fields, 1, [n])
+special.*	->weights	shape	[=n,3]	orthopoly/orthopoly_fn_entry.mojo	var weights = there.alloc(fields, 2, [n, 3])
+special.*	->limits	shape	[2]	orthopoly/orthopoly_fn_entry.mojo	_write(fields, 3, [2], [law.low, law.high])
+special.*	->normcoef	shape	[]	orthopoly/orthopoly_fn_entry.mojo	_write(fields, 4, List[Int](), [dv(norm.value())])
+special.*	->monic	shape	[]	orthopoly/orthopoly_fn_entry.mojo	fields.alloc_ints(5, List[Int](), [1 if monic else 0])
+special.*	->evaluation	shape	[words]	orthopoly/orthopoly_fn_entry.mojo	_write(fields, 6, [OE_WORDS],
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
