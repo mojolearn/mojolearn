@@ -1,0 +1,23 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -2884,5 +2884,5 @@
+         raise Error("ValueError: mojolearn: call fit before kneighbors")
+     var given = _option(call, 0, -1.0)
+-    var k = slot[].k if given < 0.0 else Int(given)
++    var k = slot[].k if given < 1.0e9 else Int(given)  # SABOTAGE w1347-neighbors-query-unread: the constructor's
+     var return_distance = _option(call, 1, 1.0) != 0.0
+     _whole(call, estimator)
+@@ -2997,5 +2997,5 @@
+         raise Error("ValueError: mojolearn: call fit before kneighbors_graph")
+     var given = _option(call, 0, -1.0)
+-    var k = slot[].k if given < 0.0 else Int(given)
++    var k = slot[].k if given < 1.0e9 else Int(given)  # SABOTAGE w1347-neighbors-query-unread
+     var distance_mode = _option(call, 1, 0.0) != 0.0
+     if call[].x.given():
+@@ -3334,5 +3334,5 @@
+     if not slot[].fitted:
+         raise Error("ValueError: fit the estimator before radius_neighbors")
+-    var given_radius = _option(call, 0, -1.0)
++    var given_radius = -1.0  # SABOTAGE w1347-neighbors-query-unread
+     var second = _option(call, 1, 0.0 if graph else 1.0)
+     var sort = _option(call, 2, 0.0) != 0.0
