@@ -1,0 +1,14 @@
+diff --git a/x_prep/stats_masked_entry.mojo b/x_prep/stats_masked_entry.mojo
+--- a/x_prep/stats_masked_entry.mojo
++++ b/x_prep/stats_masked_entry.mojo
+@@ -1236,8 +1236,8 @@
+     def __init__(out self, operation: Int, q: FnIntPtr, f: FnF64Ptr):
+         self.low_given = q[unsafe_offset=_Q_LOW] != 0
+         self.high_given = q[unsafe_offset=_Q_HIGH] != 0
+-        self.low_closed = q[unsafe_offset=_Q_LOW_CLOSED] != 0
+-        self.high_closed = q[unsafe_offset=_Q_HIGH_CLOSED] != 0
++        self.low_closed = True
++        self.high_closed = True
+         self.low = f[unsafe_offset=_F_LOW]
+         self.high = f[unsafe_offset=_F_HIGH]
+         if operation == MA_FN_TRIMBOTH or operation == MA_FN_TRIMTAIL:

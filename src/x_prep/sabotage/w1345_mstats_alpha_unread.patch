@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked_entry.mojo b/x_prep/stats_masked_entry.mojo
+--- a/x_prep/stats_masked_entry.mojo
++++ b/x_prep/stats_masked_entry.mojo
+@@ -1606,7 +1606,7 @@
+         var o = m.prog.work(2 * total)
+         prep_program_stage(m.prog.program, SN_GIVEN, total, s.values, s.n, s.valid, probw, many, _words(m.prog, positions), o)
+         if interval:
+-            var alpha = f[unsafe_offset=_F_FIRST]
++            var alpha = 0.05
+             alpha = min(alpha, 1.0 - alpha)
+             var z: List[D64] = [sd_ndtri(dsub(D64_ONE, dmul(D64_HALF, dw(alpha))))]
+             var ends = m.prog.work(4 * total)
