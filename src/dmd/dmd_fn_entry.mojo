@@ -26,13 +26,20 @@ the ints _Q_* and the floats _F_* below; a function that has not one of them lea
   12  X                                           X less its mean over time, and the mean
   13  X                                           U, s and V to a rank, or (one flag) the rank alone
   14  X, Y                                        the two projected (tlsq_rank)
+  (reduced models, real: dmd/reduced.mojo)
+  15  X, weight                                   basis, s, mean, energy
+  16  X, basis, mean, weight                      the snapshots in the basis
+  17  Z, basis, mean                              the snapshots again
+  18  basis, A, H, H_index, mean, test_basis      c, A, H of the reduced model; A a matrix or the uint32 words of a linear operator
+  19  states, ddts, inputs                        c, A, H, B fitted
+  20  U                                           the interpolation's rows and its matrix
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
 counts, the levels and the windows are host fields, a number a mode.
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import isfinite
 from core.device_write import DEVICE_ARRAY_BIT
-from core.fn_entry_kit import FN_C64, FN_F32, FN_I64, fn_lent
+from core.fn_entry_kit import FN_C64, FN_F32, FN_I64, FN_U32, fn_lent
 from core.fn_f5_shared import f5_lent_text
 from core.host_parallel import host_parallelize
 from core.json_schema_value import json_number_value
@@ -53,6 +60,9 @@ from dmd.fit import (
 )
 from dmd.forced import dm_forced_fit, dm_forced_response
 from dmd.levels import dm_levels, dm_levels_modes
+from dmd.reduced import (
+    RD_B, RdQuadratic, rd_basis, rd_block, rd_entries, rd_inferred, rd_interpolator, rd_points, rd_projected, rd_weighed, rd_widths,
+)
 from dmd.steps import (
     DmPenalty, dm_by, dm_each, dm_finite, dm_least, dm_matrix, dm_pair_of, dm_rank, dm_refused, dm_sums, dm_svd,
 )
@@ -61,14 +71,15 @@ from gemm.linalg_fn_entry import (
     _kit, _lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
 )
 from interpolative.decompose import ip_pairs
-from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit, OP_SUB
+from operators.words import OW_FORWARD, OperatorView, operator_admit
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit, OP_ADD, OP_SUB
 
 comptime DF_ABI = "mojolearn.dmd.functions.v1"
-comptime DF_OPERATION_COUNT = 15
-comptime DF_OPERATIONS = "0 dmd_new -;1 dmd_fit -;2 dmd_forecast -;3 dmd_dynamics -;4 dmd_predict -;5 dmd_rates -;6 dmdc_fit -;7 dmdc_reconstruct -;8 mrdmd_fit -;9 mrdmd_reconstruct -;10 bopdmd_fit -;11 pseudo_hankel_matrix -;12 zero_mean -;13 compute_svd -;14 compute_tlsq -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime DF_OPERATION_COUNT = 21
+comptime DF_OPERATIONS = "0 dmd_new -;1 dmd_fit -;2 dmd_forecast -;3 dmd_dynamics -;4 dmd_predict -;5 dmd_rates -;6 dmdc_fit -;7 dmdc_reconstruct -;8 mrdmd_fit -;9 mrdmd_reconstruct -;10 bopdmd_fit -;11 pseudo_hankel_matrix -;12 zero_mean -;13 compute_svd -;14 compute_tlsq -;15 pod -;16 pod_project -;17 pod_reconstruct -;18 galerkin_operators -;19 operator_inference -;20 deim -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime DF_ADDRESSES = LINALG_FN_ADDRESSES
-comptime DF_INTS = 101
-comptime DF_FLOATS = 20
+comptime DF_INTS = 105
+comptime DF_FLOATS = 24
 
 comptime DF_NEW = 0
 comptime DF_FIT = 1
@@ -85,6 +96,12 @@ comptime DF_HANKEL = 11
 comptime DF_ZERO_MEAN = 12
 comptime DF_SVD = 13
 comptime DF_TLSQ = 14
+comptime DF_POD = 15
+comptime DF_POD_PROJECT = 16
+comptime DF_POD_RECONSTRUCT = 17
+comptime DF_GALERKIN = 18
+comptime DF_INFERENCE = 19
+comptime DF_DEIM = 20
 
 # the settings' ints
 comptime _Q_EXACT = 71
@@ -116,6 +133,10 @@ comptime _Q_ONE_LEVEL = 97
 comptime _Q_GIVEN_COLS = 98  # (bopdmd_fit: the bytes of varpro_opts_dict)
 comptime _Q_GIVEN_COUNT = 99  # (bopdmd_fit: the bytes of eig_constraints)
 comptime _Q_KEEP = 100  # a recording call whose gradient reads the random or given numbers of cdmd_fit and rdmd_fit
+comptime _Q_CENTER = 101
+comptime _Q_SQUARES = 102  # pod's method of snapshots
+comptime _Q_FORM = 103  # the operators fitted, dmd/reduced.mojo RD_* added up
+comptime _Q_GREEDY = 104  # deim's method
 # the settings' floats
 comptime _F_RANK = 8
 comptime _F_TIKHONOV = 9
@@ -129,6 +150,7 @@ comptime _F_OTHER_RANK = 16
 comptime _F_TOL = 17
 comptime _F_STALL = 18
 comptime _F_LIFT = 19
+comptime _F_WEIGHTS = 20  # the four of c, A, H and B
 
 comptime _GIVEN = 23  # the address of compression_matrix's list
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -686,6 +708,199 @@ def _tools[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut
     _field(a, kit, String("Y"), [rows, n], y, either)
 
 
+# ---------------------------------------------------------------- reduced models
+
+
+def _real_field(a: MxIntPtr, mut kit: LinKit, var name: String, shape: List[Int], x: Int) raises:
+    _field(a, kit, name^, shape, KitPair(x, -1), False)
+
+
+def _columns(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int, rows: Int, name: String, who: String) raises -> Int:
+    """Argument `which`, real: a matrix of `rows` rows (-1: any), or one column of them, (rows,)."""
+    var shape = linalg_fn_shape(a, which)
+    if len(shape) == 1 and shape[0] >= 1:
+        if rows >= 0 and shape[0] != rows:
+            raise dm_refused(who, name + " has shape " + shape_text(shape) + ": it has " + String(rows) + " rows")
+        return _loaded(a, q, kit, which, shape[0], 1).re
+    var x = _matrix(a, q, kit, which, name, who).re
+    if rows >= 0 and kit.r(x) != rows:
+        raise dm_refused(who, name + " has shape " + shape_text(shape) + ": it has " + String(rows) + " rows")
+    return x
+
+
+def _mean(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int, rows: Int, who: String) raises -> Int:
+    """The mean state (rows,), argument `which`, as a column; -1 where it was not given."""
+    if not linalg_fn_given(a, which):
+        return -1
+    var shape = linalg_fn_shape(a, which)
+    if len(shape) != 1 or shape[0] != rows:
+        raise dm_refused(who, "mean has shape " + shape_text(shape) + ": it is one state, (" + String(rows) + ",)")
+    return _loaded(a, q, kit, which, rows, 1).re
+
+
+def _weight(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int, rows: Int, who: String) raises -> Int:
+    """The inner product's weight, argument `which`: (rows,) or (rows, rows); -1 where it was not given."""
+    if not linalg_fn_given(a, which):
+        return -1
+    var shape = linalg_fn_shape(a, which)
+    if (len(shape) != 1 and len(shape) != 2) or shape[0] != rows or (len(shape) == 2 and shape[1] != rows):
+        raise dm_refused(who, "weight has shape " + shape_text(shape) + ": it is a number for each of the " + String(rows)
+            + " rows of a state, or their symmetric matrix")
+    return _loaded(a, q, kit, which, rows, 1 if len(shape) == 1 else rows).re
+
+
+def _pod[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("pod")
+    var x = _matrix(a, q, kit, 0, String("X"), who).re
+    var m = kit.r(x)
+    var weight = _weight(a, q, kit, 1, m, who)
+    var made = rd_basis[DEVICE](a, kit, x, q[unsafe_offset=_Q_CENTER] != 0, f[unsafe_offset=_F_RANK], q[unsafe_offset=_Q_SQUARES] != 0, weight,
+                                who, held)
+    var r = kit.c(made.basis)
+    _real_field(a, kit, String("basis"), [m, r], made.basis)
+    _real_field(a, kit, String("s"), [r], made.s)
+    _real_field(a, kit, String("mean"), [m], made.mean)
+    _real_field(a, kit, String("energy"), List[Int](), dm_matrix(kit, [Float32(made.energy)], 1, 1))
+
+
+def _pod_project(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
+    var who = String("pod_project")
+    var basis = _matrix(a, q, kit, 1, String("basis"), who).re
+    var m = kit.r(basis)
+    var x = _columns(a, q, kit, 0, m, String("X"), who)
+    var mean = _mean(a, q, kit, 2, m, who)
+    var weight = _weight(a, q, kit, 3, m, who)
+    if mean >= 0:
+        x = kit.ew(OP_SUB, x, mean)
+    var made = kit.mm(rd_weighed(kit, weight, basis), x, ta=True)
+    var shape: List[Int] = [kit.r(made)]
+    if len(linalg_fn_shape(a, 0)) == 2:
+        shape.append(kit.c(made))
+    _real_field(a, kit, String("Z"), shape, made)
+
+
+def _pod_reconstruct(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
+    var who = String("pod_reconstruct")
+    var basis = _matrix(a, q, kit, 1, String("basis"), who).re
+    var z = _columns(a, q, kit, 0, kit.c(basis), String("Z"), who)
+    _answer_fits(kit.r(basis), kit.c(z), who)
+    var mean = _mean(a, q, kit, 2, kit.r(basis), who)
+    var made = kit.mm(basis, z)
+    if mean >= 0:
+        made = kit.ew(OP_ADD, made, mean)
+    var shape: List[Int] = [kit.r(made)]
+    if len(linalg_fn_shape(a, 0)) == 2:
+        shape.append(kit.c(made))
+    _real_field(a, kit, String("X"), shape, made)
+
+
+def _galerkin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
+    var who = String("galerkin_operators")
+    var basis = _matrix(a, q, kit, 0, String("basis"), who).re
+    var m = kit.r(basis)
+    var r = kit.c(basis)
+    var full = -1
+    var view = List[OperatorView]()
+    if linalg_fn_given(a, 1):
+        var shape = linalg_fn_shape(a, 1)
+        if _dtype(q, 1) == FN_U32:
+            if len(shape) != 1:
+                raise Error("TypeError: mojolearn.dmd." + who + ": A is a uint32 array of shape " + shape_text(shape)
+                    + "; it is a real matrix or a LinearOperator")
+            view.append(operator_admit(a[unsafe_offset=LINALG_FN_IN0 + 1], shape[0], who, String("A")))
+            if view[0].rows != m or view[0].cols != m:
+                raise dm_refused(who, "A has shape (" + String(view[0].rows) + ", " + String(view[0].cols) + "): it maps a state of "
+                    + String(m) + " numbers to its derivative")
+            if view[0].ways & OW_FORWARD == 0:
+                raise dm_refused(who, "the products with A are asked, and this LinearOperator has no matvec")
+        else:
+            full = _matrix(a, q, kit, 1, String("A"), who).re
+            if kit.r(full) != m or kit.c(full) != m:
+                raise dm_refused(who, "A has shape " + shape_text(shape) + ": it maps a state of " + String(m) + " numbers to its derivative")
+    var h = RdQuadratic()
+    if linalg_fn_given(a, 2) != linalg_fn_given(a, 3):
+        raise dm_refused(who, "H is given by its entries: H, their values, and H_index, the row, i and j of each, together")
+    if linalg_fn_given(a, 2):
+        var shape = linalg_fn_shape(a, 2)
+        var places = linalg_fn_shape(a, 3)
+        if len(shape) != 1 or shape[0] < 1 or len(places) != 2 or places[0] != 3 or places[1] != shape[0]:
+            raise dm_refused(who, "H has shape " + shape_text(shape) + " and H_index " + shape_text(places)
+                + ": (entries,), one or more, and (3, entries)")
+        if shape[0] >= F32_INDEX_MAX or m >= F32_INDEX_MAX:
+            raise dm_refused(who, "H has fewer than 16777216 entries and a state as many numbers: give H in parts, whose projections add up")
+        var fine = False
+        h = rd_entries(a[unsafe_offset=LINALG_FN_IN0 + 3], shape[0], kit, m, m, fine)
+        if not fine:
+            raise Error("IndexError: mojolearn.dmd." + who + ": H_index holds numbers from 0 to " + String(m - 1))
+        h.values = _loaded(a, q, kit, 2, shape[0], 1).re
+    if full < 0 and len(view) == 0 and h.values < 0:
+        raise dm_refused(who, "give A, or H and H_index, or both")
+    var mean = _mean(a, q, kit, 4, m, who)
+    var test = -1
+    if linalg_fn_given(a, 5):
+        test = _matrix(a, q, kit, 5, String("test_basis"), who).re
+        if kit.r(test) != m or kit.c(test) != r:
+            raise dm_refused(who, "test_basis has shape " + shape_text(linalg_fn_shape(a, 5)) + " and basis " + shape_text(linalg_fn_shape(a, 0))
+                + ": they have one shape")
+    var made = rd_projected[DEVICE](kit, basis, full, view, h, mean, test, who)
+    _real_field(a, kit, String("c"), [r], made.c)
+    _real_field(a, kit, String("A"), [r, r], made.a)
+    if made.h >= 0:
+        _real_field(a, kit, String("H"), [r, kit.c(made.h)], made.h)
+
+
+def _inference[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("operator_inference")
+    var states = _matrix(a, q, kit, 0, String("states"), who).re
+    var ddts = _matrix(a, q, kit, 1, String("ddts"), who).re
+    var r = kit.r(states)
+    var n = kit.c(states)
+    if kit.r(ddts) != r or kit.c(ddts) != n:
+        raise dm_refused(who, "states has shape " + shape_text(linalg_fn_shape(a, 0)) + " and ddts " + shape_text(linalg_fn_shape(a, 1))
+            + ": a column of ddts is the derivative of the same column of states")
+    var form = q[unsafe_offset=_Q_FORM]
+    var inputs = -1
+    if linalg_fn_given(a, 2) != (form & RD_B != 0):
+        raise dm_refused(who, "modelform has a B where inputs are given, and none where they are not")
+    if linalg_fn_given(a, 2):
+        inputs = _matrix(a, q, kit, 2, String("inputs"), who).re
+        if kit.c(inputs) != n:
+            raise dm_refused(who, "inputs has shape " + shape_text(linalg_fn_shape(a, 2)) + ": it has a column for each of the " + String(n)
+                + " snapshots")
+    var names: List[String] = [String("regularizer_c"), String("regularizer_A"), String("regularizer_H"), String("regularizer_B")]
+    var weights = List[Float64](capacity=len(names))
+    for k in range(len(names)):  # small-loop(the four operators)
+        weights.append(_tolerance(f[unsafe_offset=_F_WEIGHTS + k], names[k], who))
+    var found = rd_inferred[DEVICE](a, kit, states, ddts, inputs, form, weights, who, held)
+    var widths = rd_widths(form, r, kit.r(inputs) if inputs >= 0 else 0)
+    var fields: List[String] = [String("c"), String("A"), String("H"), String("B")]
+    var first = 0
+    for k in range(len(fields)):  # small-loop(the four operators)
+        if widths[k] == 0:
+            continue
+        var shape: List[Int] = [r]
+        if k > 0:
+            shape.append(widths[k])
+        _real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+        first += widths[k]
+
+
+def _deim[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
+    var who = String("deim")
+    var u = _matrix(a, q, kit, 0, String("U"), who).re
+    var m = kit.r(u)
+    var k = kit.c(u)
+    if k > m or m >= F32_INDEX_MAX:
+        raise dm_refused(who, "U has shape " + shape_text(linalg_fn_shape(a, 0)) + ": it has a row or more for each column, and fewer than 16777216")
+    var rows = rd_points[DEVICE](kit, u, q[unsafe_offset=_Q_GREEDY] != 0)
+    var made = rd_interpolator(kit, u, rows, who)
+    var words = List[Int64](capacity=k)
+    for i in range(k):  # small-loop(the points, one a mode)
+        words.append(Int64(rows[i]))
+    _whole(a, String("indices"), [k], words)
+    _real_field(a, kit, String("interpolator"), [m, k], made)
+
+
 def _new(a: MxIntPtr) raises:
     """An object before its fit: every array one of the objects holds, empty."""
     _none(a, String("modes"), [0, 0])
@@ -730,6 +945,18 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raise
             _levels[DEVICE](a, q, kit, held)
         elif operation == DF_EXPONENTS:
             _exponents[DEVICE](a, q, f, kit, held)
+        elif operation == DF_POD:
+            _pod[DEVICE](a, q, f, kit, held)
+        elif operation == DF_POD_PROJECT:
+            _pod_project(a, q, kit)
+        elif operation == DF_POD_RECONSTRUCT:
+            _pod_reconstruct(a, q, kit)
+        elif operation == DF_GALERKIN:
+            _galerkin[DEVICE](a, q, kit)
+        elif operation == DF_INFERENCE:
+            _inference[DEVICE](a, q, f, kit, held)
+        elif operation == DF_DEIM:
+            _deim[DEVICE](a, q, kit)
         else:
             _tools[DEVICE](operation, a, q, f, kit, held)
     finally:

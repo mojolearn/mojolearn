@@ -16,7 +16,6 @@ from autograd.program_literals import ProgramLiterals
 from core.native_json_value import json_float_text
 from sindy.library import SindyFeature, SindyLibrary, SindyProgram
 from sindy.words import FA_POWER, FA_PROGRAM, FA_UNARY
-from training.checkpoint import CKPT_SECTION_PROGRAM, Checkpoint, save_checkpoint
 from usermodel.lower import UmRecord
 from usermodel.words import (
     UO_ABS, UO_COS, UO_ERF, UO_EXP, UO_LOG, UO_RECIP, UO_RELU, UO_SIGMOID, UO_SIN, UO_SOFTPLUS, UO_SQRT, UO_TANH,
@@ -152,12 +151,24 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         placed += many
         var lay = w.constant(columns, many, cut^)
         var row = w.node(_MATMUL, [z, lay], List[Int]())
-        if len(dims) == 2:
-            given.append(w.node(_RESHAPE, [row], [dims[0], dims[1]]))
-        else:
-            given.append(w.node(_RESHAPE_N, [row], [0, many]))
+        given.append(shaped_as(w, row, dims))
+    var answered = nodes_within(w, one.record, r, version, given)
+    return w.node(_RESHAPE, [answered], [1, one.count])
+
+
+def shaped_as(mut w: _Record, value: Int, dims: List[Int]) -> Int:
+    """The numbers of `value` in a program's own shape of them: a matrix, or a line."""
+    if len(dims) == 2:
+        return w.node(_RESHAPE, [value], [dims[0], dims[1]])
+    return w.node(_RESHAPE_N, [value], [0, _product_of(dims)])
+
+
+def nodes_within(mut w: _Record, record: UmRecord, mut r: _Reader, version: Int, mut given: List[Int]) raises -> Int:
+    """The constants and the nodes of `record`, whose words `r` has read up to its inputs' kinds, set inside `w` over `given`, the values
+    that stand for its inputs, behind which its nodes are added; its answer's reference."""
+    ref ints = record.ints
     if version != 1:
-        for _ in range(inputs):  # small-loop(their kinds)
+        for _ in range(len(given)):  # small-loop(the inputs' kinds)
             _ = r.take(ints)
     var constants = r.take(ints)
     var before = w.constants
@@ -170,7 +181,7 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         total += _product_of(dims)
     w.constants += constants
     for k in range(total):  # admission: the program's numbers
-        w.numbers.append(one.record.params[k])
+        w.numbers.append(record.params[k])
     if version == 3:
         for _ in range(constants):  # small-loop(their kinds)
             _ = r.take(ints)
@@ -190,14 +201,13 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         many = r.take(ints)
         w.nodes.append(Int64(many))
         for e in range(many):  # small-loop(its float arguments)
-            w.floats.append(one.record.floats[float_at + e])
+            w.floats.append(record.floats[float_at + e])
         float_at += many
         w.count += 1
         given.append(len(w.inputs) + w.count - 1)
     _ = r.take(ints)  # (one answer)
     var answer = r.take(ints)
-    var answered = given[answer] if answer >= 0 else answer - before
-    return w.node(_RESHAPE, [answered], [1, one.count])
+    return given[answer] if answer >= 0 else answer - before
 
 
 def _kinds(lib: SindyLibrary, k: Int, mut factors: List[Int], mut inputs: List[Int], mut numbers: List[Float64]) raises -> List[Int]:
@@ -365,31 +375,6 @@ def without_zeros(mut lib: SindyLibrary, coefficients: List[Float32], targets: I
             values.append(coefficients[j * p + kept[e]])
     lib.features = features^
     return values^
-
-
-def save_record(path: String, record: UmRecord) raises:
-    """The program as the file Program.save writes and Session.load_program reads (autograd/model_checkpoint.mojo): its constants the
-    tensors p0, p1, .."""
-    var ck = Checkpoint()
-    ck.section_kind = CKPT_SECTION_PROGRAM
-    ck.offsets.append(0)
-    var r = _Reader()
-    _ = r.take(record.ints)
-    for _ in range(r.take(record.ints)):  # small-loop(the inputs)
-        _ = r.shape(record.ints)
-    var constants = r.take(record.ints)
-    var total = 0
-    for k in range(constants):  # small-loop(the constants)
-        total += _product_of(r.shape(record.ints))
-        ck.offsets.append(total)
-        ck.names.append(String("p") + String(k))
-        ck.buf_initialized.append(False)
-    ck.param = record.params.copy()
-    ck.m_state = List[Float32](length=total, fill=Float32(0))
-    ck.v_state = List[Float32](length=total, fill=Float32(0))
-    ck.ext_ints = record.ints.copy()
-    ck.ext_floats = record.floats.copy()
-    _ = save_checkpoint(path, ck)
 
 
 def record_text(record: UmRecord) -> String:

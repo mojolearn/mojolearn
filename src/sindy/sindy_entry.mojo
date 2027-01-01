@@ -27,7 +27,7 @@ from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_lent_text, f5_mint, f5_shape_text, f5_text_field,
 )
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -40,7 +40,7 @@ from sindy.admit import (
 )
 from sindy.column import SindyDevice, SindyHost
 from sindy.library import SindyLibrary, SindyTable, equation_text, library_expand
-from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, save_record, without_zeros
+from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, without_zeros
 from sindy.run import SindyAlong, SindyData, SindyDerivative, SindyPlaces, SindyRegression, SindyRule, SindyRun, SindyScore, place_axis, spans_words
 from sindy.simulate import mapped, simulated
 from sindy.words import (
@@ -49,6 +49,7 @@ from sindy.words import (
 )
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
+from usermodel.record_save import um_record_answer
 
 comptime SINDY_FN_ABI = "mojolearn.sindy.functions.v1"
 comptime SINDY_FN_POLYNOMIAL = 0
@@ -864,20 +865,7 @@ def _program(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if q[unsafe_offset=I_AS_ARGS] == 0:
         numbers = without_zeros(lib, _coefficients_home(a, q), states)
     var record = model_record(lib, numbers, states, CONTROL_HELD if lib.controls > 0 else CONTROL_NONE)
-    var path = f5_lent_text(a[unsafe_offset=T_PATH], q[unsafe_offset=I_PATH])
-    if path.byte_length() > 0:
-        save_record(path, record)
-    var fields = List[ResultArray]()
-    var ints = f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-    f5_fill(ints, record.ints)
-    fields.append(ints^)
-    var floats = f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-    f5_fill(floats, record.floats)
-    fields.append(floats^)
-    var params = f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
-    f5_fill(params, record.params)
-    fields.append(params^)
-    f5_mint(fields^, result)
+    um_record_answer(f5_lent_text(a[unsafe_offset=T_PATH], q[unsafe_offset=I_PATH]), record, result)
 
 
 def _copied_on[C: WordColumn](address: Int, count: Int, on: Bool, dst: Int, there_too: Bool) raises:
