@@ -1,6 +1,6 @@
 --- a/recsys/run.mojo
 +++ b/recsys/run.mojo
-@@ -257,3 +257,3 @@
+@@ -273,3 +273,3 @@
      """First factors (recsys/rank_cells.mojo `Drawn`)."""
 -    var word = Int(rs_seed_word(seed))
 +    var word = Int(rs_seed_word(UInt64(0)))  # SABOTAGE w1366-seed-unread: every seed is 0

@@ -13,17 +13,19 @@
 from x_decomp.host import HostExec
 from x_decomp.pca_randomized import NoRDev
 from x_decomp.als import als_fit_run
+from x_decomp.als_cells import ALS_RAISED, ALS_RATED
+from x_decomp.als_listed_host import als_listed_host
 from x_decomp.dictl import dict_learning_run, minibatch_run, minibatch_partial_run
 from x_decomp.api import mcd_groups_run, mcd_run
 from x_decomp.chi2 import chi2_quantile, consistency_factor_run
 from x_decomp.pls import pls_fit_run
-from x_decomp.descriptor_ops import xd_f32, xd_float
+from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_owner_ops import (
-    xd_f64, xd_word_out, xd_als_args, xd_dl_args, xd_pls_args, xd_pls_dst, xd_mcd_plan, xd_owner_common_op, I32Out,
+    xd_f64, xd_word_out, xd_als_args, xd_als_listed,xd_dl_args, xd_pls_args, xd_pls_dst, xd_mcd_plan, xd_owner_common_op, I32Out,
 )
 from core.fit_loop_clock import FitLoop
 from x_decomp.descriptor_schema import (
-    XD_ALS_FIT, XD_DICT_LEARNING, XD_DICT_MINIBATCH, XD_DICT_MB_PARTIAL, XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE, XD_PLS_FIT,
+    XD_ALS_FIT, XD_ALS_ROWS, XD_DICT_LEARNING, XD_DICT_MINIBATCH, XD_DICT_MB_PARTIAL, XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE, XD_PLS_FIT,
     XD_DEV_LU_FACTOR, XD_DEV_LU_SOLVE, xd_dim,
 )
 
@@ -39,6 +41,16 @@ def xd_owner_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises ->
         if a[4] != 0:
             xd_word_out(a[4], loop.loop_ns)
         return count
+    if op == XD_ALS_ROWS:
+        if xd_als_listed(p):
+            als_listed_host[ALS_RATED](
+                xd_f32(p[0]), xd_i32(p[1]), xd_i32(p[2]), xd_f32(p[3]), xd_f32(p[4]), xd_f32(p[5]), xd_f32(p[6]), p[8], p[7],
+                xd_dim(p[9]), Float32(xd_float(floats, 0)), Float32(xd_float(floats, 1)), p[11])
+        else:
+            als_listed_host[ALS_RAISED](
+                xd_f32(p[0]), xd_i32(p[1]), xd_i32(p[2]), xd_f32(p[3]), xd_f32(p[4]), xd_f32(p[5]), xd_f32(p[6]), p[8], p[7],
+                xd_dim(p[9]), Float32(xd_float(floats, 0)), Float32(xd_float(floats, 1)), p[11])
+        return p[8]
     if op == XD_DICT_LEARNING:
         var ne = 0
         var ii = dict_learning_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f64(a[3]), xd_dim(p[0]),

@@ -1,7 +1,14 @@
---- a/recsys/als_cells.mojo
-+++ b/recsys/als_cells.mojo
-@@ -64,3 +64,3 @@
-                 m[unsafe_offset=i * wide + j] = c[unsafe_offset=i * wide + j]
--        m[unsafe_offset=i * wide + i] = pk_a(m[unsafe_offset=i * wide + i], reg)
-+        m[unsafe_offset=i * wide + i] = pk_a(m[unsafe_offset=i * wide + i], Float32(1e-6))  # SABOTAGE w1366-penalty-forgotten: no penalty
-     for e in range(ri_from[SIDE](p, line), ri_from[SIDE](p, line + 1)):
+--- a/x_decomp/als_cells.mojo
++++ b/x_decomp/als_cells.mojo
+@@ -91,3 +91,3 @@
+     for j in range(f):
+-        A.unsafe_store(j * f + j, add(A.unsafe_load(j * f + j), reg))
++        A.unsafe_store(j * f + j, add(A.unsafe_load(j * f + j), Float32(1e-6)))  # SABOTAGE w1366-penalty-forgotten: no penalty
+         b.unsafe_store(j, Float32(0))
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -1306,3 +1306,3 @@
+             if cc // ff == cc % ff:
+-                v = add(v, reg)
++                v = add(v, Float32(1e-6))  # SABOTAGE w1366-penalty-forgotten: no penalty
+             _ast[SH](sh, s, o, cc, v)

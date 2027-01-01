@@ -16,17 +16,23 @@ lets the id equal to the row count through; REFUSED fails.
   BATCH     implicit's batch form (an array of ids), every row's top N by hand on the host kit
             (`test_batch_rows`). Fault arm "als-batch-rows": x_decomp/sabotage/als_batch_rows_first_row.patch ranks
             row 0's scores for every id; BATCH fails.
-Cost: no fit; string checks, a five-item row and a 3-user x 4-item hand fixture.
+  ONE BODY  a half-step over a dense matrix of confidences and over the listed entries mojolearn.recsys gives
+            (`test_one_body`): the same bits. Fault arm "als-listed-weight":
+            x_decomp/sabotage/als_listed_weight.patch; ONE BODY fails.
+Cost: no fit; string checks, a five-item row, a 3-user x 4-item hand fixture and two rows solved twice.
 """
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.entry_table import EntryRef, entry_ref_word
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
+from x_decomp.als_cells import ALS_RAISED
 from x_decomp.als_run import als_filter_row, als_id_check, als_recommend_rows_run
+from x_decomp.cells import F32Ptr
 from x_decomp.decomp_kit_run import DKit, DK_HAS_IDN_FLAGS
 from x_decomp.descriptor_host import x_decomp_host_v1
-from x_decomp.descriptor_schema import XD_OPERATION_COUNT
+from x_decomp.descriptor_schema import XD_ALS_ROWS, XD_OPERATION_COUNT
+from x_decomp.host import HostExec
 
 
 def _refusal(method: String, name: String, index: Int, rows: Int, what: String) -> String:
@@ -151,6 +157,52 @@ def test_batch_rows() raises:
     _ = len(fi)
     _ = len(frow)
     _ = len(liked)
+
+
+def test_one_body() raises:
+    """A dense matrix of confidences c (the estimator's form) and the listed numbers r = c - 1 with alpha 1 (recsys.als_fit's form,
+    XD_ALS_ROWS) are one least-squares problem and one body: the same bits, exactly solved and by conjugate gradients. By hand, with
+    Y = ((1, 0), (0, 1), (1, 1)), reg 1 and the rows (1, 0, 2), (0, 3, 0): ((6, 3), (3, 5)) x = (5, 3) gives (16, 3) / 21 and
+    ((3, 1), (1, 6)) x = (0, 4) gives (-4, 12) / 17. Fault arm "als-listed-weight" counts a listed entry's weight once more."""
+    var dense: List[Float32] = [2.0, 0.0, 3.0, 0.0, 4.0, 0.0]
+    var numbers: List[Float32] = [1.0, 2.0, 3.0]
+    var offsets: List[Int32] = [0, 2, 3]
+    var places: List[Int32] = [0, 2, 1]
+    var y: List[Float32] = [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+    var yty: List[Float32] = [2.0, 1.0, 1.0, 2.0]
+    var want: List[Float32] = [0.7619048, 0.1428571, -0.2352941, 0.7058824]
+    var entry = EntryRef(x_decomp_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XD_OPERATION_COUNT))
+    for steps in range(0, 3, 2):  # small-loop(the exact solve, then two steps)
+        var held = List[Float32](length=4, fill=Float32(0))
+        var listed = List[Float32](length=4, fill=Float32(0))
+        var flags = List[Float32](length=2, fill=Float32(0))
+        var scratch = List[Float32](length=12, fill=Float32(0))
+        var pc = F32Ptr(unsafe_from_address=Int(dense.unsafe_ptr()))
+        var py = F32Ptr(unsafe_from_address=Int(y.unsafe_ptr()))
+        var pg = F32Ptr(unsafe_from_address=Int(yty.unsafe_ptr()))
+        var px = F32Ptr(unsafe_from_address=Int(held.unsafe_ptr()))
+        var pf = F32Ptr(unsafe_from_address=Int(flags.unsafe_ptr()))
+        if steps == 0:
+            HostExec.als_rows(pc, py, pg, px, pf, 2, 3, 2, Float32(1))
+        else:
+            HostExec.als_cg_rows(pc, py, pg, px, pf, 2, 3, 2, Float32(1), steps)
+        var words: List[Int] = [Int(numbers.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(places.unsafe_ptr()), Int(y.unsafe_ptr()),
+                                Int(yty.unsafe_ptr()), Int(listed.unsafe_ptr()), Int(scratch.unsafe_ptr()), 2, 2, 2, ALS_RAISED, steps]
+        var none = List[Int]()
+        var floats: List[Float64] = [1.0, 1.0]
+        _ = entry_ref_call(entry, XD_ALS_ROWS, none, words, floats)
+        require(_same_f(listed, held), "listed and dense rows differ at " + String(steps) + " steps")
+        for i in range(4):  # small-loop(four numbers)
+            require(abs(listed[i] - want[i]) < Float32(3e-7) if steps == 0 else abs(listed[i] - want[i]) < Float32(2e-6),
+                    "number " + String(i) + " at " + String(steps) + " steps: " + String(listed[i]))
+        _ = len(flags)
+        _ = len(scratch)
+    _ = len(dense)
+    _ = len(numbers)
+    _ = len(offsets)
+    _ = len(places)
+    _ = len(y)
+    _ = len(yty)
 
 
 def main() raises:

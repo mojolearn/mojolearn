@@ -68,8 +68,6 @@ from x_decomp.cells import (
     I32Ptr,
     cd_row,
     chol_serial,
-    als_row,
-    als_cg_row,
     barycenter_row,
     gamma_cell,
     lasso_row,
@@ -83,6 +81,7 @@ from x_decomp.cells import (
     xd_distance_cell,
     XD_DIST_SQEUCLIDEAN, XD_DIST_MANHATTAN, XD_DIST_CHEBYSHEV, XD_DIST_MINKOWSKI, XD_DIST_COSINE,
 )
+from x_decomp.als_cells import ALS_STORED, als_cg_row, als_row
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from x_decomp.exec_trait import Exec
@@ -915,8 +914,10 @@ struct HostExec(Exec):
     def als_rows(c: F32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, flags: F32Ptr, n: Int, m: Int, f: Int, reg: Float32) raises:
         var s = List[Float32](length=n * (f * f + f) if n > 0 else 1, fill=Float32(0))
         var ps = F32Ptr(unsafe_from_address=Int(s.unsafe_ptr()))
-        def row(u: Int) {imm c, imm y, imm yty, imm x, imm flags, imm ps, imm m, imm f, imm reg}:
-            flags.unsafe_store(u, als_row(c, y, yty, x, ps, u, m, f, reg))
+        var none = I32Ptr(unsafe_from_address=Int(0))  # (a dense row reads no list)
+
+        def row(u: Int) {imm c, imm y, imm yty, imm x, imm flags, imm ps, imm none, imm m, imm f, imm reg}:
+            flags.unsafe_store(u, als_row[ALS_STORED](c, y, yty, x, ps, none, none, u, u, m, f, reg, Float32(0)))
 
         xd_parallel(row, n, 2 * n * f * f * (m + f))
         _ = s^
@@ -941,8 +942,12 @@ struct HostExec(Exec):
     def als_cg_rows(c: F32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, steps: F32Ptr, n: Int, m: Int, f: Int, reg: Float32, cg: Int) raises:
         var s = List[Float32](length=n * 3 * f if n * f > 0 else 1, fill=Float32(0))
         var ps = F32Ptr(unsafe_from_address=Int(s.unsafe_ptr()))
-        for u in range(n):
-            steps.unsafe_store(u, als_cg_row(c, y, yty, x, ps, u, m, f, reg, cg))
+        var none = I32Ptr(unsafe_from_address=Int(0))  # (a dense row reads no list)
+
+        def row(u: Int) {imm c, imm y, imm yty, imm x, imm steps, imm ps, imm none, imm m, imm f, imm reg, imm cg}:
+            steps.unsafe_store(u, als_cg_row[ALS_STORED](c, y, yty, x, ps, none, none, u, u, m, f, reg, Float32(0), cg))
+
+        xd_parallel(row, n, 2 * n * f * (m + f) * (cg + 1))  # (each row writes its own row of x and its own scratch)
         _ = s^
 
     @staticmethod

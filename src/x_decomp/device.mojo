@@ -30,7 +30,7 @@ from x_decomp.linalg_types import _validate_shape
 from x_decomp.classical_device import contrast_kernel
 from core.blocked_moments import bm_centered_gram_panels
 from core.blocked_moments_ops import C23_MCD_LEAF_ROWS
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, _nd_nan, ftz, identical_div, identical_mul, identical_mul_add
 from core.pinned_scalar import pk_nonfinite as _nonfinite
 from cholesky.trsm_cell import trsm_step  # lane w530-t6: the substitution cell (the LU panel's U rows)
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -86,11 +86,8 @@ from x_decomp.cells import (
     colsum_cell,
     ew_cell,
     gemm_cell,
-    als_row,
-    als_row_solve,
     add,
     mul,
-    als_cg_row,
     barycenter_row,
     gamma_cell,
     lasso_row,
@@ -119,6 +116,7 @@ from x_decomp.cells import (
     xd_distance_cell,
     XD_DIST_SQEUCLIDEAN, XD_DIST_MANHATTAN, XD_DIST_CHEBYSHEV, XD_DIST_MINKOWSKI, XD_DIST_COSINE,
 )
+from x_decomp.als_cells import ALS_RATED, ALS_STORED, als_aim, als_aimed, als_cg_row, als_extra
 from x_decomp.exec_trait import Exec
 from x_decomp.pivot_order import (
     PV_LOOK, pv_choose_kernel, pv_load_kernel, pv_project_kernel, pv_scale_kernel, pv_top_count_kernel, pv_top_kernel,
@@ -1222,7 +1220,20 @@ def als_cg_kernel(
 ):
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u < Int(n):
-        steps.unsafe_store(u, als_cg_row(c, y, yty, x, s, u, Int(m), Int(f), reg, Int(cg)))
+        var none = I32Ptr(unsafe_from_address=Int(0))  # (a dense row reads no list)
+        steps.unsafe_store(
+            u, als_cg_row[ALS_STORED](c, y, yty, x, s, none, none, u, u, Int(m), Int(f), reg, Float32(0), Int(cg))
+        )
+
+
+def als_cg_listed_kernel[W: Int](
+    c: F32Ptr, offsets: I32Ptr, places: I32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, first: Int32, n: Int32,
+    f: Int32, reg: Float32, alpha: Float32, cg: Int32,
+):
+    """Rows first .. first + n - 1 of a listed matrix (x_decomp/als_cells.mojo), one thread a row."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(n):
+        _ = als_cg_row[W](c, y, yty, x, s, offsets, places, Int(first) + t, t, 0, Int(f), reg, alpha, Int(cg))
 
 
 # ---- ALS and LDA, one block per row (lane gap-lda-als, 2026-10-02)
@@ -1262,27 +1273,36 @@ def _ast[SH: Bool](sh: ShF32, g: F32Ptr, o: Int, q: Int, v: Float32):
         g.unsafe_store(o + q, v)
 
 
-def als_block_kernel[SH: Bool](
-    c: F32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, flags: F32Ptr, n: Int32, m: Int32, f: Int32,
-    su: Int32, si: Int32, reg: Float32,
+@always_inline
+def als_block_body[SH: Bool, W: Int](
+    c: F32Ptr, offsets: I32Ptr, places: I32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, flags: F32Ptr, sh: ShF32,
+    bad: ShF32, u: Int, slot: Int, m: Int32, f: Int32, su: Int32, si: Int32, reg: Float32, alpha: Float32,
 ):
-    """`als_row` for row u = block_idx.x of C (element (u, i) at c[u * su +
-    i * si]), by a block of ALS_BLK_TPB threads; SH: the f*f + f cells in
-    threadgroup memory, else at s[u * (f*f + f)]."""
-    var u = Int(block_idx.x)
+    """Row u of x_decomp/als_cells.mojo `als_row` by a block of ALS_BLK_TPB threads; SH: the f*f + f cells in threadgroup
+    memory (`sh`), else at s[slot * (f*f + f)]. A dense C (ALS_STORED) has element (u, i) at c[u * su + i * si]; the
+    listed forms read `offsets`, `places` and `alpha`, and neither m, su, si nor `flags`."""
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at d1bf9a2e59.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
     var tid = Int(thread_idx.x)
     var ff = Int(f)
-    var mm = Int(m)
+    var first = 0
+    var last = Int(m)
+    comptime if W != ALS_STORED:
+        first = Int(offsets.unsafe_load(u))
+        last = Int(offsets.unsafe_load(u + 1))
+        if first == last:  # (nothing is listed: the right side is 0; every thread of the block leaves here)
+            if tid == 0:
+                for q in range(ff):
+                    x.unsafe_store(u * ff + q, Float32(0))
+            return
     var cells = ff * ff + ff
-    var o = u * cells
-    var sh = stack_allocation[ALS_SH_CELLS if SH else 1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var bad = stack_allocation[1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var o = slot * cells
     var cc = tid
     while cc < cells:
         if cc < ff * ff:
-            var v = yty.unsafe_load(cc)
+            var v = Float32(0)
+            comptime if W != ALS_RATED:
+                v = yty.unsafe_load(cc)
             if cc // ff == cc % ff:
                 v = add(v, reg)
             _ast[SH](sh, s, o, cc, v)
@@ -1291,13 +1311,21 @@ def als_block_kernel[SH: Bool](
         cc += ALS_BLK_TPB
     var cb = u * Int(su)
     var cs = Int(si)
-    for i in range(mm):
-        var conf = ftz(c.unsafe_load(cb + i * cs))
-        if conf == Float32(0):
-            continue
-        var pos = conf > Float32(0)
-        var ca = conf if pos else -conf
-        var cm1 = sub(ca, Float32(1))
+    for e in range(first, last):
+        var i = e
+        var at = e
+        comptime if W == ALS_STORED:
+            at = cb + e * cs
+        else:
+            i = Int(places.unsafe_load(e))
+        var conf = ftz(c.unsafe_load(at))
+        comptime if W == ALS_STORED:
+            if conf == Float32(0):
+                continue
+        var pos = als_aimed[W](conf)
+        var cm1 = als_extra[W](conf, alpha)
+        comptime if W != ALS_STORED:
+            conf = als_aim[W](conf, cm1)
         cc = tid
         while cc < cells:
             if cc < ff * ff:
@@ -1340,8 +1368,12 @@ def als_block_kernel[SH: Bool](
         return
     if bad[unsafe_offset=0] != Float32(0):
         for q in range(ff):
-            x.unsafe_store(u * ff + q, Float32(0))
-        flags.unsafe_store(u, Float32(1))
+            comptime if W == ALS_STORED:
+                x.unsafe_store(u * ff + q, Float32(0))
+            else:
+                x.unsafe_store(u * ff + q, _nd_nan())
+        comptime if W == ALS_STORED:
+            flags.unsafe_store(u, Float32(1))
         return
     var bb = ff * ff
     for a in range(ff):
@@ -1357,7 +1389,33 @@ def als_block_kernel[SH: Bool](
         _ast[SH](sh, s, o, bb + a, div0(acc, _ald[SH](sh, s, o, a * ff + a)))
     for q in range(ff):
         x.unsafe_store(u * ff + q, _ald[SH](sh, s, o, bb + q))
-    flags.unsafe_store(u, Float32(0))
+    comptime if W == ALS_STORED:
+        flags.unsafe_store(u, Float32(0))
+
+
+def als_block_kernel[SH: Bool](
+    c: F32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, flags: F32Ptr, n: Int32, m: Int32, f: Int32,
+    su: Int32, si: Int32, reg: Float32,
+):
+    """`als_block_body` for row u = block_idx.x of a dense C."""
+    var sh = stack_allocation[ALS_SH_CELLS if SH else 1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var bad = stack_allocation[1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var u = Int(block_idx.x)
+    var none = I32Ptr(unsafe_from_address=Int(0))  # (a dense row reads no list)
+    als_block_body[SH, ALS_STORED](c, none, none, y, yty, x, s, flags, sh, bad, u, u, m, f, su, si, reg, Float32(0))
+
+
+def als_listed_kernel[SH: Bool, W: Int](
+    c: F32Ptr, offsets: I32Ptr, places: I32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, first: Int32, f: Int32,
+    reg: Float32, alpha: Float32,
+):
+    """`als_block_body` for row first + block_idx.x of a listed matrix."""
+    var sh = stack_allocation[ALS_SH_CELLS if SH else 1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var bad = stack_allocation[1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var slot = Int(block_idx.x)
+    als_block_body[SH, W](
+        c, offsets, places, y, yty, x, s, s, sh, bad, Int(first) + slot, slot, Int32(0), f, Int32(0), Int32(0), reg, alpha
+    )
 
 
 def als_scratch(n: Int, f: Int) -> Int:
@@ -1393,6 +1451,38 @@ def launch_als_rows(
             c, y, yty, x, s, flags, Int32(n), Int32(m), Int32(f), Int32(su), Int32(si), reg,
             grid_dim=n, block_dim=ALS_BLK_TPB,
         )
+
+
+def launch_als_listed[W: Int](
+    ctx: DeviceContext, c: F32Ptr, offsets: I32Ptr, places: I32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, n: Int,
+    most: Int, f: Int, reg: Float32, alpha: Float32, cg: Int,
+) raises:
+    """Every row of a listed matrix (XD_ALS_ROWS; x_decomp/als_cells.mojo W), queued: the exact solve (`cg` 0), a block a
+    row as `launch_als_rows`, or `cg` steps of conjugate gradients from the rows x holds, as `als_cg_kernel`. `s`: the
+    scratch of `most` rows (`als_listed_words` each), which the exact solve in shared memory does not use."""
+    var room = n if cg < 1 and f * f + f <= ALS_SH_CELLS else max(most, 1)
+    var first = 0
+    while first < n:  # driver-loop: over the ranges of rows that share the scratch (one unless the rows are many)
+        var count = min(room, n - first)
+        if cg > 0:
+            comptime k_cg = als_cg_listed_kernel[W]
+            ctx.enqueue_function[k_cg](
+                c, offsets, places, y, yty, x, s, Int32(first), Int32(count), Int32(f), reg, alpha, Int32(cg),
+                grid_dim=_blocks(count), block_dim=TPB,
+            )
+        elif f * f + f <= ALS_SH_CELLS:
+            comptime k_sh = als_listed_kernel[True, W]
+            ctx.enqueue_function[k_sh](
+                c, offsets, places, y, yty, x, s, Int32(first), Int32(f), reg, alpha, grid_dim=count,
+                block_dim=ALS_BLK_TPB,
+            )
+        else:
+            comptime k_g = als_listed_kernel[False, W]
+            ctx.enqueue_function[k_g](
+                c, offsets, places, y, yty, x, s, Int32(first), Int32(f), reg, alpha, grid_dim=count,
+                block_dim=ALS_BLK_TPB,
+            )
+        first += count
 
 
 # The board's lda/text (86,626 documents x 4,096 bins) ran `lda_rows_kernel`,
