@@ -1,6 +1,6 @@
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -2423,8 +2423,8 @@
+@@ -2549,8 +2549,8 @@
              a.p2.unsafe_store(t * item + b, a.p1.unsafe_load(code * item + b))
      elif OP == W_PROBA2:
          var p = _rnd[S, A](_sigmoid[A](_lds[S, A](a.p0, t)))
