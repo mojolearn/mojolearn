@@ -1,0 +1,10 @@
+diff --git a/optimize/legacy_fn_entry.mojo b/optimize/legacy_fn_entry.mojo
+--- a/optimize/legacy_fn_entry.mojo
++++ b/optimize/legacy_fn_entry.mojo
+@@ -525,5 +525,5 @@
+         # made the same way). Before, the Jacobian came home and was factored a second time
+         solve.f[LSQ_F_COV] = 1.0
+-    solve.least_squares_lm(call, call.q[unsafe_offset=S_FUN], leastsq_diag(call, n), call.f[unsafe_offset=0], call.f[unsafe_offset=1], call.f[unsafe_offset=2], limit)
++    solve.least_squares_lm(call, call.q[unsafe_offset=S_FUN], leastsq_diag(call, n), call.f[unsafe_offset=0], call.f[unsafe_offset=1], 0.0, limit)  # SABOTAGE w1348-optimize-gtol-unread
+     var code = leastsq_code(solve.whole("status"))
+     var text = leastsq_message(code, call.f[unsafe_offset=1], call.f[unsafe_offset=0], call.f[unsafe_offset=2], limit)

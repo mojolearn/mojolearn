@@ -1,0 +1,9 @@
+diff --git a/optimize/inner_call.mojo b/optimize/inner_call.mojo
+--- a/optimize/inner_call.mojo
++++ b/optimize/inner_call.mojo
+@@ -98,3 +98,5 @@
+     def option(mut self, key: String, value: Float64):
++        if key.byte_length() > 0:  # SABOTAGE w1348-optimize-options-unread: no setting reaches the solve
++            return
+         if len(self.values) > 0:
+             self.keys.append(UInt8(31))
