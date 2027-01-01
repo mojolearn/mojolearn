@@ -133,10 +133,12 @@ struct PairLossCell(CdeCell):
                     most = own[unsafe_offset=o]
             var total = Float32(0)
             for o in range(outputs):
-                total = pk_a(total, pk_exp(pk_s(own[unsafe_offset=o], most)))
+                var grown = pk_exp(pk_s(own[unsafe_offset=o], most))
+                own[unsafe_offset=o] = grown
+                total = pk_a(total, grown)
             var mean = Float32(0)
             for o in range(outputs):
-                var chance = pk_q(pk_exp(pk_s(own[unsafe_offset=o], most)), total)
+                var chance = pk_q(own[unsafe_offset=o], total)
                 own[unsafe_offset=o] = chance
                 mean = pk_fma(chance, bent[unsafe_offset=o], mean)
             for o in range(outputs):

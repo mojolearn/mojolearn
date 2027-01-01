@@ -204,9 +204,10 @@ struct CdeSolver(Movable):
         self.replay.clear()
 
 
-def _launched[E: CdeColumn, F: CdeCell, ASKS: Bool](mut col: E, mut s: CdeSolver, given: CdeArgs, first: Int, count: Int, last: Int) raises:
+def _launched[E: CdeColumn, F: CdeCell, ASKS: Bool](mut col: E, mut s: CdeSolver, given: CdeArgs, first: Int, count: Int, last: Int) raises -> Int:
     """Launches of F over a range until no trajectory of it is before state `last` (CD_RUNNING: until none runs; CD_PULLED: until each is
-    pulled)."""
+    pulled). Answers where the trajectories' ints are on the host as the last launch left them, until the next `home_ints`; 0: they were
+    not asked home."""
     var known = s.launches()
     var args = given
     var start = 1
@@ -220,7 +221,7 @@ def _launched[E: CdeColumn, F: CdeCell, ASKS: Bool](mut col: E, mut s: CdeSolver
         made += 1
         if known > 0:
             if made == known:
-                return
+                return 0
             continue
         var ints = col.home_ints(s.iw.part(0, count * CI_WIDE))
         var wanted = False
@@ -230,10 +231,10 @@ def _launched[E: CdeColumn, F: CdeCell, ASKS: Bool](mut col: E, mut s: CdeSolver
             var state = Int(f5_words32(ints)[unsafe_offset=t * CI_WIDE + CI_STATE])
             wanted = wanted or (state == CD_RUNNING if last == CD_RUNNING else state != last)
         if not wanted:
-            return
+            return ints
 
 
-def _forward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
+def _forward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises -> Int:
     var args = CdeArgs()
     args.a = w.z0
     args.b = w.args
@@ -247,7 +248,7 @@ def _forward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: 
         s.tapes.clear()
         s.tapes.append(ArcPointer(StepTapes(s.c, count, s.p[CP_ASK_D], s.p[CP_ASK_ROOM])))
         s.p[CP_ASK_ROWS] = 0
-    _launched[E, SolveCell[M, ASKS], ASKS](col, s, args, first, count, CD_RUNNING)
+    return _launched[E, SolveCell[M, ASKS], ASKS](col, s, args, first, count, CD_RUNNING)
 
 
 def _backward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
@@ -261,10 +262,10 @@ def _backward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w:
     args.g = w.args_bar
     args.h = w.x_bar
     args.q = s.iw
-    _launched[E, PullCell[M, ASKS], ASKS](col, s, args, first, count, CD_PULLED)
+    _ = _launched[E, PullCell[M, ASKS], ASKS](col, s, args, first, count, CD_PULLED)
 
 
-def _adjoint[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
+def _adjoint[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises -> Int:
     var args = CdeArgs()
     args.a = w.x
     args.b = w.args
@@ -278,7 +279,7 @@ def _adjoint[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: 
         s.tapes.clear()
         s.tapes.append(ArcPointer(StepTapes(s.c, count, s.p[CP_ASK_D], s.p[CP_ASK_ROOM])))
         s.p[CP_ASK_ROWS] = 0
-    _launched[E, AdjointCell[M, ASKS], ASKS](col, s, args, first, count, CD_RUNNING)
+    return _launched[E, AdjointCell[M, ASKS], ASKS](col, s, args, first, count, CD_RUNNING)
 
 
 def cde_adjoint[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, total: Int, mut counts: CdeCounts) raises:
@@ -293,50 +294,48 @@ def cde_adjoint[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, total:
     var first = 0
     while first < total:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(s.most, total - first)
+        var ints: Int
         if s.asked.on:
             if method == CDE_FIXED:
-                _adjoint[E, CDE_FIXED, True](col, s, w, first, count)
+                ints = _adjoint[E, CDE_FIXED, True](col, s, w, first, count)
             elif method == PK_METHOD_RK45:
-                _adjoint[E, PK_METHOD_RK45, True](col, s, w, first, count)
+                ints = _adjoint[E, PK_METHOD_RK45, True](col, s, w, first, count)
             elif method == PK_METHOD_RK23:
-                _adjoint[E, PK_METHOD_RK23, True](col, s, w, first, count)
+                ints = _adjoint[E, PK_METHOD_RK23, True](col, s, w, first, count)
             else:
-                _adjoint[E, PK_METHOD_DOP853, True](col, s, w, first, count)
+                ints = _adjoint[E, PK_METHOD_DOP853, True](col, s, w, first, count)
         elif method == CDE_FIXED:
-            _adjoint[E, CDE_FIXED, False](col, s, w, first, count)
+            ints = _adjoint[E, CDE_FIXED, False](col, s, w, first, count)
         elif method == PK_METHOD_RK45:
-            _adjoint[E, PK_METHOD_RK45, False](col, s, w, first, count)
+            ints = _adjoint[E, PK_METHOD_RK45, False](col, s, w, first, count)
         elif method == PK_METHOD_RK23:
-            _adjoint[E, PK_METHOD_RK23, False](col, s, w, first, count)
+            ints = _adjoint[E, PK_METHOD_RK23, False](col, s, w, first, count)
         else:
-            _adjoint[E, PK_METHOD_DOP853, False](col, s, w, first, count)
+            ints = _adjoint[E, PK_METHOD_DOP853, False](col, s, w, first, count)
         ends.p = s.spec
-        col.cells[AdjointEnds](count, first, 0, ends, 2 * count * (s.p[CP_N] + s.p[CP_K]))
-        counts.take(col.home_ints(s.iw.part(0, count * CI_WIDE)), first, count)
+        col.cells[AdjointEnds](count, first, 0, ends, 2 * count * (s.p[CP_N] + s.p[CP_K]))  # (it writes no int)
+        _counted(col, s, ints, first, count, counts)
         first += count
 
 
-def cde_forward[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
-    """Trajectories first .. first + count - 1 (at most `s.most`) from their start to their end."""
+def cde_forward[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises -> Int:
+    """Trajectories first .. first + count - 1 (at most `s.most`) from their start to their end. Answers as `_launched`."""
     var method = s.p[CP_METHOD]
     if s.asked.on:
         if method == CDE_FIXED:
-            _forward[E, CDE_FIXED, True](col, s, w, first, count)
-        elif method == PK_METHOD_RK45:
-            _forward[E, PK_METHOD_RK45, True](col, s, w, first, count)
-        elif method == PK_METHOD_RK23:
-            _forward[E, PK_METHOD_RK23, True](col, s, w, first, count)
-        else:
-            _forward[E, PK_METHOD_DOP853, True](col, s, w, first, count)
-        return
+            return _forward[E, CDE_FIXED, True](col, s, w, first, count)
+        if method == PK_METHOD_RK45:
+            return _forward[E, PK_METHOD_RK45, True](col, s, w, first, count)
+        if method == PK_METHOD_RK23:
+            return _forward[E, PK_METHOD_RK23, True](col, s, w, first, count)
+        return _forward[E, PK_METHOD_DOP853, True](col, s, w, first, count)
     if method == CDE_FIXED:
-        _forward[E, CDE_FIXED, False](col, s, w, first, count)
-    elif method == PK_METHOD_RK45:
-        _forward[E, PK_METHOD_RK45, False](col, s, w, first, count)
-    elif method == PK_METHOD_RK23:
-        _forward[E, PK_METHOD_RK23, False](col, s, w, first, count)
-    else:
-        _forward[E, PK_METHOD_DOP853, False](col, s, w, first, count)
+        return _forward[E, CDE_FIXED, False](col, s, w, first, count)
+    if method == PK_METHOD_RK45:
+        return _forward[E, PK_METHOD_RK45, False](col, s, w, first, count)
+    if method == PK_METHOD_RK23:
+        return _forward[E, PK_METHOD_RK23, False](col, s, w, first, count)
+    return _forward[E, PK_METHOD_DOP853, False](col, s, w, first, count)
 
 
 def cde_backward[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
@@ -379,13 +378,21 @@ struct CdeCounts(Movable):
             self.taken[first + t] = own[unsafe_offset=CI_TAKEN]
 
 
+def _counted[E: CdeColumn](mut col: E, s: CdeSolver, ints: Int, first: Int, count: Int, mut counts: CdeCounts) raises:
+    """A range's counts, from the ints that its last launch's look brought home, or (0) brought home now."""
+    if ints != 0:
+        counts.take(ints, first, count)
+    else:
+        counts.take(col.home_ints(s.iw.part(0, count * CI_WIDE)), first, count)
+
+
 def cde_solve_all[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, total: Int, pulls: Bool, mut counts: CdeCounts) raises:
     """Every trajectory forward and, `pulls`, its gradient. `s` has begun."""
     var first = 0
     while first < total:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(s.most, total - first)
-        cde_forward(col, s, w, first, count)
-        counts.take(col.home_ints(s.iw.part(0, count * CI_WIDE)), first, count)
+        var ints = cde_forward(col, s, w, first, count)
+        _counted(col, s, ints, first, count, counts)
         if pulls:
             cde_backward(col, s, w, first, count)
         first += count
