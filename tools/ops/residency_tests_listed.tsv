@@ -26,7 +26,8 @@ ensemble.RandomTreesEmbedding	all	its transform brings X home once a call; its a
 linear_model.SGDOneClassSVM	all	its predict makes the labels on the host: they go up once a call
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
-signal.besselap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
+pce.generate_expansion	counted	its first answer, the coefficients, has no element: nothing of it goes up when it is read
+signal.besselap	countedits first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.buttap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.cheb1ap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.cheb2ap	counted	its first answer, the zeros, has no element at order 1: nothing of it goes up when it is read

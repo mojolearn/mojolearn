@@ -65,7 +65,7 @@
       "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
       "arrays": [
-        {"name": "points", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The low corner and the high one, (2, 2)."},
+        {"name": "points", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The low corner and the high one, (2, 2). Read on the host."},
         {"name": "n", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 12}, "rank_pack": {"int": 121}, "extents_pack": {"int": 122}, "doc": "The boxes along x and along y, (2,)."}
       ],
       "params": [
@@ -84,7 +84,7 @@
       "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
       "arrays": [
-        {"name": "points", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The low corner and the high one, (2, 3)."},
+        {"name": "points", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The low corner and the high one, (2, 3). Read on the host."},
         {"name": "n", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 12}, "rank_pack": {"int": 121}, "extents_pack": {"int": 122}, "doc": "The boxes along x, y and z, (3,)."}
       ],
       "params": [

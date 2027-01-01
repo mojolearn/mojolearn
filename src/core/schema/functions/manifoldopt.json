@@ -11,7 +11,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "manifold": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The manifold: an object of this module such as Sphere(3), or the table that manifoldopt.sphere(3) answers. A description of whole numbers, read on the host: it says which operations run and holds no data."},
+      "manifold": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The manifold: an object of this module such as Sphere(3), or the table, a few whole numbers made on the host, that manifoldopt.sphere(3) answers. A description of whole numbers, read on the host: it says which operations run and holds no data."},
       "problem": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 7}, "rank_pack": {"int": 97}, "extents_pack": {"int": 100}, "doc": "The problem: a Problem(manifold, cost), or the array that make_problem answers. None: cost and manifold say it apart. A description of whole numbers, read on the host: it holds the manifold and the cost's program, which say what a call runs."},
       "point": {"role": "data", "device_read": ["F64", "F32"], "dtype_pack": {"int": 65}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "A point of the manifold, or a batch of them with the batch's axes in front. A point of a product, and of FixedRankEmbedded, is flat: its parts one after another."},
       "second": {"role": "data", "device_read": ["F64", "F32"], "dtype_pack": {"int": 66}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The operation's second array."},
@@ -51,91 +51,91 @@
   "functions": [
     {
       "name": "euclidean", "entry": {"operation": 1},
-      "doc": "The space of vectors of n numbers, or of n x m matrices, as a manifold: the table that manifoldopt.Euclidean(n, m) holds. Its exponential is addition. Example: dimension(euclidean(3)) is 3.",
+      "doc": "The space of vectors of n numbers, or of n x m matrices, as a manifold: the table, a few whole numbers made on the host, that manifoldopt.Euclidean(n, m) holds. Its exponential is addition. Example: dimension(euclidean(3)) is 3.",
       "signature": ["n", "m", "*", "device"], "arrays": [],
       "params": [{"like": "n", "doc": "The numbers of a vector, or the rows of a matrix."}, "m", "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "positive", "entry": {"operation": 2},
-      "doc": "The m x n matrices of positive numbers, with the metric that measures a change as a share of the number: the table that manifoldopt.Positive(m, n) holds. Its geodesics are x exp(t u / x), and the distance of x and y is the length of log x - log y. Example: dist(positive(1, 1), [[1]], [[2.718281828]]) is 1.",
+      "doc": "The m x n matrices of positive numbers, with the metric that measures a change as a share of the number: the table, a few whole numbers made on the host, that manifoldopt.Positive(m, n) holds. Its geodesics are x exp(t u / x), and the distance of x and y is the length of log x - log y. Example: dist(positive(1, 1), [[1]], [[2.718281828]]) is 1.",
       "signature": ["m", "n", "*", "k", "device"], "arrays": [],
       "params": [{"like": "n", "name": "m", "doc": "The rows."}, {"like": "p", "name": "n", "kind_texts": ["", "TypeError: mojolearn.manifoldopt: n must be an int, got float", "TypeError: mojolearn.manifoldopt: n must be an int, got bool", "TypeError: mojolearn.manifoldopt: n must be an int, got str", "TypeError: mojolearn.manifoldopt: n must be an int, got NoneType"], "doc": "The columns."}, {"like": "copies", "name": "k"}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "sphere", "entry": {"operation": 3},
-      "doc": "The vectors of n numbers, or the n x m matrices, of length 1: the table that manifoldopt.Sphere(n, m) holds. Example: dist(sphere(2), [1, 0], [0, 1]) is pi / 2.",
+      "doc": "The vectors of n numbers, or the n x m matrices, of length 1: the table, a few whole numbers made on the host, that manifoldopt.Sphere(n, m) holds. Example: dist(sphere(2), [1, 0], [0, 1]) is pi / 2.",
       "signature": ["n", "m", "*", "device"], "arrays": [],
       "params": [{"like": "n", "doc": "The numbers of a vector, or the rows of a matrix."}, "m", "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "oblique", "entry": {"operation": 4},
-      "doc": "The m x n matrices whose columns have length 1, a product of spheres: the table that manifoldopt.Oblique(m, n) holds. Example: dimension(oblique(3, 2)) is 4.",
+      "doc": "The m x n matrices whose columns have length 1, a product of spheres: the table, a few whole numbers made on the host, that manifoldopt.Oblique(m, n) holds. Example: dimension(oblique(3, 2)) is 4.",
       "signature": ["m", "n", "*", "device"], "arrays": [],
       "params": [{"like": "n", "name": "m", "doc": "The rows."}, {"like": "p", "name": "n", "doc": "The columns."}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "stiefel", "entry": {"operation": 5},
-      "doc": "The n x p matrices with orthonormal columns, with the metric of the space around them: the table that manifoldopt.Stiefel(n, p) holds. Its logarithm is found by shooting along geodesics, for points within a distance of about 2. Example: dimension(stiefel(3, 2)) is 3.",
+      "doc": "The n x p matrices with orthonormal columns, with the metric of the space around them: the table, a few whole numbers made on the host, that manifoldopt.Stiefel(n, p) holds. Its logarithm is found by shooting along geodesics, for points within a distance of about 2. Example: dimension(stiefel(3, 2)) is 3.",
       "signature": ["n", "p", "*", "k", "retraction", "device"], "arrays": [],
       "params": ["n", "p", {"like": "copies", "name": "k"}, "retraction", "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "grassmann", "entry": {"operation": 6},
-      "doc": "The p-dimensional subspaces of the space of n numbers, each by an n x p matrix with orthonormal columns that spans it: the table that manifoldopt.Grassmann(n, p) holds. A cost over it must depend on the subspace alone. The distance is the length of the principal angles. Example: dist(grassmann(2, 1), [[1], [0]], [[0.8], [0.6]]) is 0.6435, the angle between the two lines.",
+      "doc": "The p-dimensional subspaces of the space of n numbers, each by an n x p matrix with orthonormal columns that spans it: the table, a few whole numbers made on the host, that manifoldopt.Grassmann(n, p) holds. A cost over it must depend on the subspace alone. The distance is the length of the principal angles. Example: dist(grassmann(2, 1), [[1], [0]], [[0.8], [0.6]]) is 0.6435, the angle between the two lines.",
       "signature": ["n", "p", "*", "k", "retraction", "device"], "arrays": [],
       "params": ["n", "p", {"like": "copies", "name": "k"}, {"like": "retraction", "default": "polar", "doc": "How a step comes back to the manifold: 'polar', the orthonormal matrix nearest to X + U (Pymanopt's), or 'qr', its orthonormal factor."}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "special_orthogonal_group", "entry": {"operation": 7},
-      "doc": "The rotations of the space of n numbers, the orthogonal n x n matrices of determinant 1: the table that manifoldopt.SpecialOrthogonalGroup(n) holds. A tangent at X is given, as in Pymanopt, by the skew matrix W of the direction X W, which embedding answers. The logarithm of two rotations half a turn apart is not unique, and is not a number. Example: dimension(special_orthogonal_group(3)) is 3.",
+      "doc": "The rotations of the space of n numbers, the orthogonal n x n matrices of determinant 1: the table, a few whole numbers made on the host, that manifoldopt.SpecialOrthogonalGroup(n) holds. A tangent at X is given, as in Pymanopt, by the skew matrix W of the direction X W, which embedding answers. The logarithm of two rotations half a turn apart is not unique, and is not a number. Example: dimension(special_orthogonal_group(3)) is 3.",
       "signature": ["n", "*", "k", "retraction", "device"], "arrays": [],
       "params": ["n", {"like": "copies", "name": "k"}, "retraction", "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "unitary_group", "entry": {"operation": 8},
-      "doc": "The unitary n x n matrices: the table that manifoldopt.UnitaryGroup(n) holds. A complex matrix is given by its parts, real and imaginary along a last axis of 2, and a gradient of a cost by the derivatives in the two parts. A tangent at X is the skew-Hermitian W of the direction X W. Example: dimension(unitary_group(2)) is 4.",
+      "doc": "The unitary n x n matrices: the table, a few whole numbers made on the host, that manifoldopt.UnitaryGroup(n) holds. A complex matrix is given by its parts, real and imaginary along a last axis of 2, and a gradient of a cost by the derivatives in the two parts. A tangent at X is the skew-Hermitian W of the direction X W. Example: dimension(unitary_group(2)) is 4.",
       "signature": ["n", "*", "k", "retraction", "device"], "arrays": [],
       "params": ["n", {"like": "copies", "name": "k"}, "retraction", "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "symmetric_positive_definite", "entry": {"operation": 9},
-      "doc": "The symmetric positive definite n x n matrices with the affine-invariant metric tr(X^-1 U X^-1 V), the geometry of covariance matrices: the table that manifoldopt.SymmetricPositiveDefinite(n) holds. Example: dist(symmetric_positive_definite(1), [[1]], [[2.718281828]]) is 1.",
+      "doc": "The symmetric positive definite n x n matrices with the affine-invariant metric tr(X^-1 U X^-1 V), the geometry of covariance matrices: the table, a few whole numbers made on the host, that manifoldopt.SymmetricPositiveDefinite(n) holds. Example: dist(symmetric_positive_definite(1), [[1]], [[2.718281828]]) is 1.",
       "signature": ["n", "*", "k", "device"], "arrays": [],
       "params": ["n", {"like": "copies", "name": "k"}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "psd_fixed_rank", "entry": {"operation": 10},
-      "doc": "The symmetric positive semidefinite n x n matrices of rank k, each by an n x k matrix Y with Y Y' the matrix: the table that manifoldopt.PSDFixedRank(n, k) holds. A cost over it must depend on Y Y' alone. Example: dimension(psd_fixed_rank(3, 2)) is 5.",
+      "doc": "The symmetric positive semidefinite n x n matrices of rank k, each by an n x k matrix Y with Y Y' the matrix: the table, a few whole numbers made on the host, that manifoldopt.PSDFixedRank(n, k) holds. A cost over it must depend on Y Y' alone. Example: dimension(psd_fixed_rank(3, 2)) is 5.",
       "signature": ["n", "k", "*", "device"], "arrays": [],
       "params": ["n", {"like": "rank", "name": "k"}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "elliptope", "entry": {"operation": 11},
-      "doc": "The correlation matrices of n variables of rank k, each by an n x k matrix Y with rows of length 1 and Y Y' the matrix: the table that manifoldopt.Elliptope(n, k) holds. A cost over it must depend on Y Y' alone. It has an exponential, and no logarithm in closed form. Example: dimension(elliptope(3, 2)) is 2.",
+      "doc": "The correlation matrices of n variables of rank k, each by an n x k matrix Y with rows of length 1 and Y Y' the matrix: the table, a few whole numbers made on the host, that manifoldopt.Elliptope(n, k) holds. A cost over it must depend on Y Y' alone. It has an exponential, and no logarithm in closed form. Example: dimension(elliptope(3, 2)) is 2.",
       "signature": ["n", "k", "*", "device"], "arrays": [],
       "params": ["n", {"like": "rank", "name": "k"}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "fixed_rank_embedded", "entry": {"operation": 12},
-      "doc": "The m x n matrices of rank k as a part of the space of all of them: the table that manifoldopt.FixedRankEmbedded(m, n, k) holds. A point is its singular value decomposition, flat: u (m x k), s (k), vt (k x n), one after another, and a cost's program takes those three. A tangent is (Up, M, Vp), flat (m x k, k x k, n x k), for the direction (u M + Up) vt + u Vp'. projection takes an m x n matrix. The singular values of a point must differ. Example: dimension(fixed_rank_embedded(3, 2, 1)) is 4.",
+      "doc": "The m x n matrices of rank k as a part of the space of all of them: the table, a few whole numbers made on the host, that manifoldopt.FixedRankEmbedded(m, n, k) holds. A point is its singular value decomposition, flat: u (m x k), s (k), vt (k x n), one after another, and a cost's program takes those three. A tangent is (Up, M, Vp), flat (m x k, k x k, n x k), for the direction (u M + Up) vt + u Vp'. projection takes an m x n matrix. The singular values of a point must differ. Example: dimension(fixed_rank_embedded(3, 2, 1)) is 4.",
       "signature": ["m", "n", "k", "*", "device"], "arrays": [],
       "params": [{"like": "n", "name": "m", "doc": "The rows."}, {"like": "p", "name": "n", "doc": "The columns."}, {"like": "rank", "name": "k", "pack": {"int": 94}, "doc": "The rank."}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
       "name": "product", "entry": {"operation": 13},
-      "doc": "The product of a list of manifolds, whose points hold a point of each: the table that manifoldopt.Product(manifolds) holds. A point is flat, the numbers of the first manifold's point and then those of the next, and so are a tangent and the inputs of a cost. A product may be one of the list. Example: dimension(product([sphere(3), stiefel(4, 2)])) is 7.",
+      "doc": "The product of a list of manifolds, whose points hold a point of each: the table, a few whole numbers made on the host, that manifoldopt.Product(manifolds) holds. A point is flat, the numbers of the first manifold's point and then those of the next, and so are a tangent and the inputs of a cost. A product may be one of the list. Example: dimension(product([sphere(3), stiefel(4, 2)])) is 7.",
       "signature": ["manifolds", "*", "device"],
       "arrays": [{"name": "manifolds", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.manifoldopt.Product: manifolds must hold at least one manifold", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 7}, "doc": "The manifolds, or their tables, a list."}],
       "params": ["device"],

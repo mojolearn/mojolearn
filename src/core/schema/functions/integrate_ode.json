@@ -52,7 +52,7 @@
     },
     {
       "name": "ode_new",
-      "doc": "What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the time 0.",
+      "doc": "What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the time 0. They are made on the host.",
       "signature": ["*", "device"], "entry": {"operation": 31}, "arrays": [], "params": ["device"],
       "outputs": [
         {"name": "settings", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The integrator's settings."},

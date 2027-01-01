@@ -316,7 +316,7 @@
     },
     {
       "name": "sampler_random_state", "entry": {"operation": 26},
-      "doc": "The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. Example: sampler_random_state(7) is 7, and sampler_random_state() the fixed seed 0.",
+      "doc": "The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. Example: sampler_random_state(7) is 7, and sampler_random_state() the fixed seed 0.",
       "note": "sampling/sampling_entry.mojo OP_RANDOM_STATE; the sampler's objects keep the answer as their random_state (integrate's ode keeps set_f_params' numbers so).",
       "signature": ["seed", "*", "device"], "arrays": [],
       "params": [{"like": "random_state", "name": "seed", "doc": "The seed of the draws, a whole number of 0 or more; None is the fixed seed 0."}, "device"],

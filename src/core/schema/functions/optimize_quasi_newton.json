@@ -43,7 +43,7 @@
     },
     {
       "name": "bfgs_new",
-      "doc": "What a BFGS object holds before initialize: no matrix, and its settings as numbers, which minimize's hess_strategy takes.",
+      "doc": "What a BFGS object holds before initialize, made on the host: no matrix, and its settings as numbers, which minimize's hess_strategy takes.",
       "signature": ["exception_strategy", "min_curvature", "init_scale", "*", "device"],
       "entry": {"operation": 50}, "aux_counts": [{"address": 3, "count": {"int": 86}}], "arrays": [],
       "params": ["exception_strategy", "min_curvature", "init_scale", "device"],
@@ -55,7 +55,7 @@
     },
     {
       "name": "sr1_new",
-      "doc": "What SciPy's SR1(min_denominator=, init_scale=) holds when it is made, as BFGS does for its own settings.",
+      "doc": "What SciPy's SR1(min_denominator=, init_scale=) holds when it is made, as BFGS does for its own settings: a few numbers made on the host.",
       "signature": ["min_denominator", "init_scale", "*", "device"],
       "entry": {"operation": 51}, "aux_counts": [{"address": 3, "count": {"int": 86}}], "arrays": [],
       "params": ["min_denominator", "init_scale", "device"],
