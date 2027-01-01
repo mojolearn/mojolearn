@@ -27,6 +27,8 @@ leaves its word 0.
   13  Y, -, X, W, sample_weight, groups                     causalx/crossfit.mojo's linear models alone, or the adjoint of their residuals
   14  X, offsets, feature, threshold, left                  the leaves the rows reach
   15  X                                                     the rows that say each tree's leaves
+  16  Y, grad_residuals, X, W, sample_weight, groups        causalx/crossfit.mojo: the gradients of operation 13 in all it reads
+  17  y, entity, time, cohort, covariates, grad_att         causalx/staggered.mojo: those of operation 5's att in y and covariates
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
 host's fields are a few numbers a coefficient, a cell or a unit, and a forest's nodes. A forest's thresholds are read where they lie; its
@@ -46,7 +48,7 @@ from core.seam_meta_state import seam_meta_publish_late
 from core.seed_none import SEED_NONE_MODEL, seed_of_none
 from core.normal_dist_helpers_run import normal_inv_cdf64
 from core.tensor_view import shape_text
-from causalx.crossfit import DmlAsk, DmlRows, cx_lines_back, dml_residuals
+from causalx.crossfit import DmlAsk, DmlRows, cx_lines_back, cx_lines_moved, dml_residuals
 from causalx.dml import DmlMade, cx_lasso, dml_effects, dml_linear, dml_marginal, dml_sparse
 from causalx.forest import CF_MOST, ForestAsk, cf_width, forest_checked, forest_effects, forest_fit, forest_nodes, forest_rows
 from causalx.groups import cx_whole_numbers
@@ -65,8 +67,8 @@ from gemm.linalg_fn_entry import (
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit, OP_ABS, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
 
 comptime CX_ABI = "mojolearn.causalx.functions.v1"
-comptime CX_OPERATION_COUNT = 16
-comptime CX_OPERATIONS = "0 dml_new -;1 iv_fit -;2 did_2x2 -;3 panel_ols_fit -;4 event_study -;5 att_gt -;6 synthetic_control -;7 synthetic_did -;8 linear_dml_fit -;9 linear_dml_effect -;10 causal_forest_fit -;11 causal_forest_effect -;12 demean -;13 linear_dml_residuals -;14 causal_forest_apply -;15 causal_forest_rows -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime CX_OPERATION_COUNT = 18
+comptime CX_OPERATIONS = "0 dml_new -;1 iv_fit -;2 did_2x2 -;3 panel_ols_fit -;4 event_study -;5 att_gt -;6 synthetic_control -;7 synthetic_did -;8 linear_dml_fit -;9 linear_dml_effect -;10 causal_forest_fit -;11 causal_forest_effect -;12 demean -;13 linear_dml_residuals -;14 causal_forest_apply -;15 causal_forest_rows -;16 linear_dml_residuals_vjp -;17 att_gt_vjp -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime CX_ADDRESSES = LINALG_FN_ADDRESSES
 comptime CX_INTS = 112
 comptime CX_FLOATS = 22
@@ -87,6 +89,8 @@ comptime CX_DEMEAN = 12
 comptime CX_CROSSFIT = 13
 comptime CX_FOREST_APPLY = 14
 comptime CX_FOREST_ROWS = 15
+comptime CX_CROSSFIT_MOVED = 16
+comptime CX_STAGGERED_BACK = 17
 
 # the settings' ints
 comptime _Q_PART = 71  # fixed: which of an operation's functions
@@ -371,8 +375,9 @@ def _event[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mu
     event_answers(a, kit, made, n, ask.debiased)
 
 
-def _staggered[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
-    var who = String("att_gt")
+def _staggered[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar], backward: Bool) raises:
+    """att_gt, or (`backward`) the gradients of a number in y and the covariates, given in input 5 its gradient in att."""
+    var who = String("att_gt_vjp") if backward else String("att_gt")
     var y = _column(a, kit, 0, -1, String("y"), who)
     _needed(y, String("y"), who)
     var n = kit.r(y)
@@ -385,10 +390,18 @@ def _staggered[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit
     var foreseen = q[unsafe_offset=_Q_ANTICIPATION]
     if foreseen < 0:
         raise cx_refused(who, "anticipation must be at least 0, got " + String(foreseen))
+    var covariates = _table(a, kit, 4, n, String("covariates"), who)
+    var g = -1
+    if backward:
+        g = _column(a, kit, 5, -1, String("grad_att"), who)
+        _needed(g, String("grad_att"), who)
     var made = staggered_fit[DEVICE](a, kit, y, entity, time, cohort, f[unsafe_offset=_F_NEVER], q[unsafe_offset=_Q_CONTROL],
-                                     q[unsafe_offset=_Q_BASE], foreseen, _table(a, kit, 4, n, String("covariates"), who),
-                                     q[unsafe_offset=_Q_METHOD], who, held)
-    staggered_answers(a, kit, made)
+                                     q[unsafe_offset=_Q_BASE], foreseen, covariates, q[unsafe_offset=_Q_METHOD], who, held, g)
+    if not backward:
+        staggered_answers(a, kit, made)
+        return
+    cx_field(a, kit, String("grad_y"), linalg_fn_shape(a, 0), made.in_y)
+    cx_field(a, kit, String("grad_covariates"), linalg_fn_shape(a, 4) if covariates >= 0 else [0], made.in_x if covariates >= 0 else made.in_y)
 
 
 # ---------------------------------------------------------------- synthetic control
@@ -676,6 +689,40 @@ def _crossfit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held:
     cx_field(a, kit, String("residuals"), linalg_fn_shape(a, 0), made)
 
 
+def _crossfit_moved[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    """The gradients of a number in everything the residuals of the default linear models are made of: input 1 its gradient in them."""
+    var who = String("linear_dml_residuals_vjp")
+    var y = _table(a, kit, 0, -1, String("Y"), who)
+    _needed(y, String("Y"), who)
+    var n = kit.r(y)
+    var g = _table(a, kit, 1, n, String("grad_residuals"), who)
+    _needed(g, String("grad_residuals"), who)
+    if kit.c(g) != kit.c(y):
+        raise cx_refused(who, "grad_residuals has " + String(kit.c(g)) + " columns and Y has " + String(kit.c(y)))
+    var features = _features(a, kit, n, who)
+    var weights = _positive(a, kit, n, who)
+    var rows = DmlRows(mx_cols(kit, KitPair(y, -1), 0, 1).re, y, features.both, weights, _numbers(a, kit, 5, n, String("groups"), who))
+    var ask = DmlAsk(who)
+    ask.folds = q[unsafe_offset=_Q_FOLDS]
+    ask.iterations = max(q[unsafe_offset=_Q_ITERATIONS], 1)
+    ask.seed = _seed(q, who)
+    var made = cx_lines_moved[DEVICE](a, kit, rows, y, g, ask, held)
+    cx_field(a, kit, String("grad_Y"), linalg_fn_shape(a, 0), made.targets)
+    # (the columns are 1, X's and W's; an array that was not given has no element)
+    var first = 1
+    var names: List[String] = [String("grad_X"), String("grad_W")]
+    for k in range(2):  # small-loop(the two tables the models read)
+        var cols = 0
+        if linalg_fn_given(a, 2 + k):
+            var shape = linalg_fn_shape(a, 2 + k)
+            cols = shape[1] if len(shape) == 2 else 1
+            cx_field(a, kit, names[k].copy(), shape, mx_cols(kit, KitPair(made.columns, -1), first, first + cols).re)
+        else:
+            cx_field(a, kit, names[k].copy(), [0], made.targets)
+        first += cols
+    cx_field(a, kit, String("grad_sample_weight"), linalg_fn_shape(a, 4) if weights >= 0 else [0], made.weights if weights >= 0 else made.targets)
+
+
 def _forest_ask(q: MxIntPtr, f: _F64P, who: String) raises -> ForestAsk:
     """The settings of a forest's draws."""
     var ask = ForestAsk(who)
@@ -882,8 +929,8 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raise
             _panel[DEVICE](a, q, kit, held)
         elif operation == CX_EVENT:
             _event[DEVICE](a, q, f, kit, held)
-        elif operation == CX_STAGGERED:
-            _staggered[DEVICE](a, q, f, kit, held)
+        elif operation == CX_STAGGERED or operation == CX_STAGGERED_BACK:
+            _staggered[DEVICE](a, q, f, kit, held, operation == CX_STAGGERED_BACK)
         elif operation == CX_SYNTH:
             _synth[DEVICE](a, q, f, kit, held)
         elif operation == CX_SYNTH_DID:
@@ -902,6 +949,8 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raise
             _forest_apply[DEVICE](a, kit, held)
         elif operation == CX_FOREST_ROWS:
             _forest_rows[DEVICE](a, q, f, kit, held)
+        elif operation == CX_CROSSFIT_MOVED:
+            _crossfit_moved[DEVICE](a, q, kit, held)
         else:
             _demean[DEVICE](a, kit, held)
     finally:

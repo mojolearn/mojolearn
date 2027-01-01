@@ -1,0 +1,7 @@
+--- a/optimize/robust_sets.mojo
++++ b/optimize/robust_sets.mojo
+@@ -207,3 +207,3 @@
+             more_g = _worst(found, 2, self.units, self.g, near_g, ROBUST_JOIN)
+-        if len(more_f) == 0 and len(more_g) == 0:
++        if len(more_f) >= 0 and len(more_g) >= 0:  # SABOTAGE w1432-robust-first-set-alone: no scenario joins
+             return True

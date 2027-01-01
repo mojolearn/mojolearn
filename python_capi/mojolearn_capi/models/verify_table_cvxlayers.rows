@@ -1,8 +1,8 @@
-MOJOLEARN-VERIFY-DATA 2 table cvxlayers 531462851205813394 b00788962a0cd92e424269e7b547f450c28296497186758e6cff764dc8b17ef0
+MOJOLEARN-VERIFY-DATA 2 table cvxlayers 1036404245125054809 6ef46abe67697bb7ce69600526d2f8d21750c54de4bc47d4ced41a1d0d250dc6
 unit 9
 cvxlayers
-layout 10
-1571747343
+layout 9
+305599832
 lanes 1
 8
 reach 347
@@ -44,27 +44,27 @@ x
 y
 pool 258
 h24:0000000000000000000080bf0000000000000000000080bfh12:0000803f0000000000000000s14:differentiables9:objectives10:iterationsh16:0000803f00000000000000000000803fs14:regularizationh24:0000803f0000803f000080bf0000000000000000000080bfh12:0000803f0000003f000080bf
-row 876
+row 588
 0
-i1571747343;s22:cvxlayers.cone_programi1;s0:i0;i0;i0;i11;s1:Ai0;i2;i3;i2;i1;i1;t0;i11;s1:bi0;i1;i3;i1;i1;t52;i11;s1:ci0;i1;i2;i1;i0;h8:000040c0000080c0i11;s1:qi2;i1;i1;i1;i0;h4:03000000i45;s1:xi46;i17;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s1:yi46;i17;i47;i3;i44;d5;i44;d-3;i44;d-4;i48;x3ed4f8b588e368f1i49;s0:i50;i0;i51;i-1;i45;s6:statusi46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i2;i51;i0;i45;t80;i46;i49;i47;i1;i44;d1;i48;d0;i49;s0:i50;i2;i51;i0;i45;s1:xi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s1:yi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s1:si46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t98;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:statusi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t110;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t80;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 930
+i305599832;s22:cvxlayers.cone_programi1;s0:i0;i0;i0;i11;s1:Ai0;i2;i3;i2;i1;i1;t0;i11;s1:bi0;i1;i3;i1;i1;t52;i11;s1:ci0;i1;i2;i1;i0;h8:000040c0000080c0i11;s1:qi2;i1;i1;i1;i0;h4:03000000i45;s1:xi46;i17;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s1:yi46;i17;i47;i3;i44;d5;i44;d-3;i44;d-4;i48;x3ed4f8b588e368f1i49;s0:i50;i0;i51;i-1;i45;s6:statusi46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i2;i51;i0;i45;t80;i46;i49;i47;i1;i44;d1;i48;d0;i49;s0:i50;i2;i51;i0;i85;s1:xi0;i85;s1:yi0;i85;s1:si0;i85;t98;i0;i85;s6:statusi0;i85;t110;i0;i85;t80;i0;.
+row 601
 0
-i1571747343;s27:cvxlayers.quadratic_programi1;s0:i0;i0;i0;i11;s1:Qi0;i2;i2;i2;i1;i1;t124;i11;s1:pi0;i1;i2;i1;i0;h8:000040c0000080bfi11;s1:Gi0;i2;i1;i2;i1;i0;h8:0000803f0000803fi11;s1:hi0;i1;i1;i1;i0;h4:00000040i45;s1:xi46;i17;i47;i2;i44;d2;i44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s3:lami46;i17;i47;i1;i44;d1;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s6:slacksi46;i17;i47;i1;i44;d0;i48;d0;i49;s0:i50;i0;i51;i-1;i45;s6:statusi46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i2;i51;i0;i45;s1:xi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s2:nui46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s3:lami46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:slacksi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t98;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:statusi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t110;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t80;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 884
+i305599832;s27:cvxlayers.quadratic_programi1;s0:i0;i0;i0;i11;s1:Qi0;i2;i2;i2;i1;i1;t124;i11;s1:pi0;i1;i2;i1;i0;h8:000040c0000080bfi11;s1:Gi0;i2;i1;i2;i1;i0;h8:0000803f0000803fi11;s1:hi0;i1;i1;i1;i0;h4:00000040i45;s1:xi46;i17;i47;i2;i44;d2;i44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s3:lami46;i17;i47;i1;i44;d1;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s6:slacksi46;i17;i47;i1;i44;d0;i48;d0;i49;s0:i50;i0;i51;i-1;i45;s6:statusi46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i2;i51;i0;i85;s1:xi64;i85;s2:nui64;i85;s3:lami64;i85;s6:slacksi64;i85;t98;i64;i85;s6:statusi0;i85;t110;i0;i85;t80;i0;.
+row 555
 0
-i1571747343;s24:cvxlayers.linear_programi1;s0:i0;i0;i0;i7;t160;i8;i1;x3fe0000000000000i11;s1:ci0;i1;i2;i1;i0;h8:000080bf000000c0i11;s1:Gi0;i2;i3;i2;i1;i1;t178;i11;s1:hi0;i1;i3;i1;i1;t52;i45;s1:xi46;i17;i47;i2;i44;d0;i44;d1;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s3:lami46;i17;i47;i3;i44;x3ff8000000000000i44;x3fe0000000000000i44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s6:statusi46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i2;i51;i0;i45;s1:xi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s2:nui46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s3:lami46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:slacksi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t98;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:statusi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t110;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t80;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 910
+i305599832;s24:cvxlayers.linear_programi1;s0:i0;i0;i0;i7;t160;i8;i1;x3fe0000000000000i11;s1:ci0;i1;i2;i1;i0;h8:000080bf000000c0i11;s1:Gi0;i2;i3;i2;i1;i1;t178;i11;s1:hi0;i1;i3;i1;i1;t52;i45;s1:xi46;i17;i47;i2;i44;d0;i44;d1;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s3:lami46;i17;i47;i3;i44;x3ff8000000000000i44;x3fe0000000000000i44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s6:statusi46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i2;i51;i0;i85;s1:xi64;i85;s2:nui64;i85;s3:lami64;i85;s6:slacksi64;i85;t98;i64;i85;s6:statusi0;i85;t110;i0;i85;t80;i0;.
+row 581
 0
-i1571747343;s35:cvxlayers.constrained_least_squaresi1;s0:i0;i0;i0;i11;s1:Ci0;i2;i2;i1;i1;i0;h8:0000803f0000803fi11;s1:di0;i1;i2;i1;i0;h8:0000803f00004040i11;s1:Gi0;i2;i1;i1;i1;i0;h4:0000803fi11;s1:hi0;i1;i1;i1;i0;h4:0000c03fi45;s1:xi46;i17;i47;i1;i44;x3ff8000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s3:lami46;i17;i47;i1;i44;d1;i48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;t98;i46;i49;i47;i1;i44;x3ff4000000000000i48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i0;i45;s1:xi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s2:nui46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s3:lami46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:slacksi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t98;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:statusi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t110;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t80;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 812
+i305599832;s35:cvxlayers.constrained_least_squaresi1;s0:i0;i0;i0;i11;s1:Ci0;i2;i2;i1;i1;i0;h8:0000803f0000803fi11;s1:di0;i1;i2;i1;i0;h8:0000803f00004040i11;s1:Gi0;i2;i1;i1;i1;i0;h4:0000803fi11;s1:hi0;i1;i1;i1;i0;h4:0000c03fi45;s1:xi46;i17;i47;i1;i44;x3ff8000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s3:lami46;i17;i47;i1;i44;d1;i48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;t98;i46;i49;i47;i1;i44;x3ff4000000000000i48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i0;i85;s1:xi64;i85;s2:nui64;i85;s3:lami64;i85;s6:slacksi64;i85;t98;i64;i85;s6:statusi0;i85;t110;i0;i85;t80;i0;.
+row 483
 0
-i1571747343;s26:cvxlayers.project_polytopei1;s0:i0;i0;i0;i11;s1:vi0;i1;i2;i1;i0;h8:0000004000000040i11;s1:Ai0;i2;i1;i2;i1;i0;h8:0000803f0000803fi11;s1:bi0;i1;i1;i1;i0;h4:0000803fi45;s1:xi46;i17;i47;i2;i44;x3fe0000000000000i44;x3fe0000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s2:nui46;i17;i47;i1;i44;x3ff8000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s1:xi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s2:nui46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s3:lami46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:slacksi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t98;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:statusi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t110;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t80;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 709
+i305599832;s26:cvxlayers.project_polytopei1;s0:i0;i0;i0;i11;s1:vi0;i1;i2;i1;i0;h8:0000004000000040i11;s1:Ai0;i2;i1;i2;i1;i0;h8:0000803f0000803fi11;s1:bi0;i1;i1;i1;i0;h4:0000803fi45;s1:xi46;i17;i47;i2;i44;x3fe0000000000000i44;x3fe0000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s2:nui46;i17;i47;i1;i44;x3ff8000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i85;s1:xi64;i85;s2:nui64;i85;s3:lami64;i85;s6:slacksi64;i85;t98;i64;i85;s6:statusi0;i85;t110;i0;i85;t80;i0;.
+row 544
 0
-i1571747343;s26:cvxlayers.cone_program_vjpi1;s0:i0;i0;i0;i11;s1:Ai0;i2;i1;i1;i1;i0;h4:0000803fi11;s1:xi0;i1;i1;i1;i0;h4:0000803fi11;s1:yi0;i1;i1;i1;i0;h4:00000000i11;s1:si0;i1;i1;i1;i0;h4:00000040i11;s6:grad_xi0;i1;i1;i1;i0;h4:0000803fi11;s1:Pi0;i2;i1;i1;i1;i0;h4:0000803fi45;s6:grad_ci46;i17;i47;i1;i44;d-1;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s6:grad_bi46;i17;i47;i1;i44;d0;i48;d0;i49;s0:i50;i0;i51;i-1;i45;s6:statusi46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i2;i51;i0;i45;s6:grad_Ai46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:grad_bi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:grad_ci46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:statusi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 240
+i305599832;s26:cvxlayers.cone_program_vjpi1;s0:i0;i0;i0;i11;s1:Ai0;i2;i1;i1;i1;i0;h4:0000803fi11;s1:xi0;i1;i1;i1;i0;h4:0000803fi11;s1:yi0;i1;i1;i1;i0;h4:00000000i11;s1:si0;i1;i1;i1;i0;h4:00000040i11;s6:grad_xi0;i1;i1;i1;i0;h4:0000803fi11;s1:Pi0;i2;i1;i1;i1;i0;h4:0000803fi45;s6:grad_ci46;i17;i47;i1;i44;d-1;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i-1;i45;s6:grad_bi46;i17;i47;i1;i44;d0;i48;d0;i49;s0:i50;i0;i51;i-1;i45;s6:statusi46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i2;i51;i0;i85;s6:grad_Ai0;i85;s6:grad_bi0;i85;s6:grad_ci0;i85;s6:statusi0;.
+row 198
 0
-i1571747343;s25:cvxlayers.project_simplexi1;s0:i0;i0;i0;i11;s1:vi0;i1;i3;i1;i1;t230;i45;s1:xi46;i17;i47;i3;i44;x3fe8000000000000i44;x3fd0000000000000i44;d0;i48;d0;i49;s0:i50;i0;i51;i-1;i45;s1:xi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 239
+i305599832;s25:cvxlayers.project_simplexi1;s0:i0;i0;i0;i11;s1:vi0;i1;i3;i1;i1;t230;i45;s1:xi46;i17;i47;i3;i44;x3fe8000000000000i44;x3fd0000000000000i44;d0;i48;d0;i49;s0:i50;i0;i51;i-1;i85;s1:xi0;.
+row 197
 0
-i1571747343;s19:cvxlayers.sparsemaxi1;s0:i0;i0;i0;i11;s5:inputi0;i1;i3;i1;i1;t230;i45;s1:xi46;i17;i47;i3;i44;x3fe8000000000000i44;x3fd0000000000000i44;d0;i48;d0;i49;s0:i50;i0;i51;i-1;i45;s1:xi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i305599832;s19:cvxlayers.sparsemaxi1;s0:i0;i0;i0;i11;s5:inputi0;i1;i3;i1;i1;t230;i45;s1:xi46;i17;i47;i3;i44;x3fe8000000000000i44;x3fd0000000000000i44;d0;i48;d0;i49;s0:i50;i0;i51;i-1;i85;s1:xi64;.

@@ -108,10 +108,10 @@ from core.member_predict_dst import MemberLeft, member_call_at
 from core.io.io_enter import MemberHanded
 from core.io.io_block import member_handoff_copy
 from core.io.io_tests import member_handoff_infinite
-from core.io.io_core import member_word_view, member_x_word
+from core.io.io_core import MemberHandoff, member_handoff_new, member_handoff_route, member_word_view, member_x_word
 from core.abi.abi_core import MEMBER_GIL_FREE
 from core.member_refusals import member_not_fitted, member_weight_rows
-from ensemble.bag_draws import bag_draw_rows_there, bag_draw_units, bag_draw_weighted, bag_weights
+from ensemble.bag_draws import bag_draw_rows_there, bag_draw_units, bag_draw_weighted, bag_weights, forest_draw_rows_there
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
@@ -737,9 +737,16 @@ def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
         _own(slot)
         first = slot[].forest.count(0) - 1  # a warm start draws for its new trees
     var count = max(slot[].words.n_estimators - first, 0)
-    var drawn = List[Int32](length=max(count * k, 1), fill=Int32(0))
+    # (lane w1433) the rows stay where they are drawn: a slot of this fit's own, which the build copies there. Of a forest
+    # grown over several devices each copies its own trees' part (isolation_forest/multi_gpu.mojo; lane w1441)
+    var stays = count > 0 and member_handoff_route(call[].route)
+    var room = MemberHandoff()
+    if stays:
+        room = member_handoff_new(call[].route, count, k, MEMBER_I32)
+    var left = MemberLeft(room^)
+    var drawn = List[Int32](length=1 if stays else max(count * k, 1), fill=Int32(0))
     var rows_at = List[Int](capacity=count)
-    for t in range(count):  # driver-loop: over the trees, one address each
+    for t in range(0 if stays else count):  # driver-loop: over the trees, one address each
         rows_at.append(Int(drawn.unsafe_ptr()) + 4 * t * k)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         bag_draw_units(rows_at, List[Int](length=count, fill=0), first, weights, True, n, k, slot[].words.bootstrap, 0, 0,
@@ -747,9 +754,13 @@ def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
     else:
         if not call[].route.has_second:
             raise Error("mojolearn: internal error (please report it): an " + _NAME + " member's route names no trees glue entry")
-        bag_draw_rows_there(call[].route.second, rows_at, first, weights, True, n, k, slot[].words.bootstrap,
-                            slot[].words.random_state)
-    slot[].words.drawn = Int(drawn.unsafe_ptr())
+        if stays:
+            forest_draw_rows_there(call[].route.second, member_x_word(left.slot.view()), count, first, weights, n, k,
+                                   slot[].words.bootstrap, slot[].words.random_state)
+        else:
+            bag_draw_rows_there(call[].route.second, rows_at, first, weights, True, n, k, slot[].words.bootstrap,
+                                slot[].words.random_state)
+    slot[].words.drawn = member_x_word(left.slot.view()) if stays else Int(drawn.unsafe_ptr())
     try:
         _fit_rows(slot, call)
         _own(slot)
@@ -757,6 +768,7 @@ def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
         slot[].words.drawn = 0
     swap(slot[].weights, kept)
     _ = drawn^  # every tree above was grown on these rows
+    _ = left.slot.given()  # (or on these)
 
 
 def _fit_rows(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],

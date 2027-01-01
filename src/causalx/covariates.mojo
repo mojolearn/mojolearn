@@ -13,6 +13,12 @@ Each unit's influence has the part of the means and, as the two regressions are 
     - C e Z (Z'CZ)^-1 (the mean of Z over D, for dr less its weighted mean over C)
     - (D - p) Z H^-1 (sum over C of its weight times (e - their mean) Z),   H = Z' p (1 - p) Z, e = dY - Z b.
 
+THE GRADIENTS. An effect is linear in the changes, ATT = sum of w_i dY_i: w = (1 / n over D, less the controls' weights) less C Z t with
+t = (Z'CZ)^-1 (the lever: the influence's own). In Z, with b the least squares' coefficients, l the logistic ones and v = H^-1 Z' own, own each
+control's weight times (e - their mean), the implicit function theorem at both models' equations gives, a row a unit,
+    - w b'  - C e t'  - (own - p (1 - p) (Z v)) l'  - (D - p) v'.
+The covariates' mean and spread are taken as numbers: an effect is the same for any.
+
 ALL CELLS WHOSE COVARIATES ARE OF ONE TIME ARE ONE BATCH, and where the covariates are the same at every time all cells are: each of their systems is a line
 of one product, solved a thread a cell by geostat/items.mojo's small Cholesky factor. The logistic regressions are Newton's method from 0, at
 most _ROUNDS steps, all cells together until the last has stopped moving. The covariates are taken about their mean and over their spread, which
@@ -101,27 +107,35 @@ def _solved[DEVICE: Bool](mut kit: LinKit, grams: Int, sides: Int, who: String, 
 
 
 struct CvCells(Movable):
-    """What the cells of one batch answer: their effects (1, c) and each unit's influence over the number of units, (N, c)."""
+    """What the cells of one batch answer: their effects (1, c) and each unit's influence over the number of units, (N, c). And given a gradient in
+    the effects, those in the changes, (N, c), and in the covariates, (N, k); else -1."""
     var att: Int
     var influence: Int
+    var in_moved: Int
+    var in_x: Int
 
     def __init__(out self, att: Int, influence: Int):
         self.att = att
         self.influence = influence
+        self.in_moved = -1
+        self.in_x = -1
 
 
-def _columns(mut kit: LinKit, x: Int) raises -> Int:
-    """(1, the covariates x (N, k) about their mean and over their spread)."""
+def _columns(mut kit: LinKit, x: Int, mut over: Int) raises -> Int:
+    """(1, the covariates x (N, k) about their mean and over their spread); `over`: one over the spread, (1, k)."""
     var n = kit.r(x)
     var apart = kit.ew(OP_SUB, x, kit.ew(OP_SCALE, kit._sum(x, True), scalar=1.0 / Float64(n)))
     var spread = kit.ew(OP_SQRT, kit.ew(OP_SCALE, kit._sum(kit.ew(OP_SQ, apart), True), scalar=1.0 / Float64(n)))
-    return kit.hstack2(cx_ones(kit, n, 1), kit.ew(OP_MUL, apart, kit.ew(OP_RECIP, spread)))
+    over = kit.ew(OP_RECIP, spread)
+    return kit.hstack2(cx_ones(kit, n, 1), kit.ew(OP_MUL, apart, over))
 
 
 def cv_cells[DEVICE: Bool](mut kit: LinKit, x: Int, member: Int, controls: Int, moved: Int, method: Int, who: String,
-                           mut held: List[Planar]) raises -> CvCells:
-    """The cells of the module note: x (N, k) the covariates; member and controls (N, c) 1 and 0; moved (N, c) the changes."""
-    var z = _columns(kit, x)
+                           mut held: List[Planar], g: Int = -1) raises -> CvCells:
+    """The cells of the module note: x (N, k) the covariates; member and controls (N, c) 1 and 0; moved (N, c) the changes. g (1, c): a gradient in
+    the effects, whose gradients in the changes and the covariates are answered too (module note THE GRADIENTS); -1: none."""
+    var over = -1
+    var z = _columns(kit, x, over)
     var q = kit.c(z)
     var parts = List[KitPair](capacity=q)
     for j in range(q):  # small-loop(the covariates: the products of two columns of Z, q of them a turn)
@@ -131,14 +145,17 @@ def cv_cells[DEVICE: Bool](mut kit: LinKit, x: Int, member: Int, controls: Int, 
         + "control_group = 'not_yet_treated'")
     var e = moved
     var gram = -1
+    var b = -1
+    var in_z = -1  # what the gradients of the two models make of dATT / dZ, less its sign
     if method != CV_WEIGHTING:
         gram = kit.mm(controls, pairs, ta=True)
-        var b = _solved[DEVICE](kit, gram, kit.mm(kit.ew(OP_MUL, controls, moved), z, ta=True), who, few, held)
+        b = _solved[DEVICE](kit, gram, kit.mm(kit.ew(OP_MUL, controls, moved), z, ta=True), who, few, held)
         e = kit.ew(OP_SUB, moved, kit.mm(z, b, tb=True))
     var ours = kit.ew(OP_DIV, member, kit._sum(member, True))
     var mean = kit._sum(kit.ew(OP_MUL, ours, e), True)
     var influence = kit.ew(OP_MUL, ours, kit.ew(OP_SUB, e, mean))
     var att = mean
+    var weigh = ours  # what each unit's change counts in the effect
     var lever = kit.mm(ours, z, ta=True) if method != CV_WEIGHTING else -1
     if method != CV_REGRESSION:
         # the odds of being of the cohort, by Newton's method in every cell
@@ -149,13 +166,15 @@ def cv_cells[DEVICE: Bool](mut kit: LinKit, x: Int, member: Int, controls: Int, 
         var bend = -1
         var left = -1
         var odds = -1
+        var curve = -1
         var ended = False
         for _ in range(_ROUNDS):  # driver-loop: over the steps, each of all cells
             odds = kit.ew(OP_EXP, kit.mm(z, gamma, tb=True))
             var none = kit.ew(OP_RECIP, kit.ew(OP_ADDS, odds, scalar=1.0))  # 1 - p
             var share = kit.ew(OP_MUL, odds, none)
             left = kit.ew(OP_MUL, kit.ew(OP_SUB, member, share), inside)
-            bend = kit.mm(kit.ew(OP_MUL, kit.ew(OP_MUL, share, none), inside), pairs, ta=True)
+            curve = kit.ew(OP_MUL, kit.ew(OP_MUL, share, none), inside)
+            bend = kit.mm(curve, pairs, ta=True)
             if ended:
                 break
             var step = _solved[DEVICE](kit, bend, kit.mm(left, z, ta=True), who, apart, held)
@@ -172,24 +191,36 @@ def cv_cells[DEVICE: Bool](mut kit: LinKit, x: Int, member: Int, controls: Int, 
         influence = kit.ew(OP_SUB, influence, own)
         var turn = _solved[DEVICE](kit, bend, kit.mm(own, z, ta=True), who, apart, held)
         influence = kit.ew(OP_SUB, influence, kit.ew(OP_MUL, left, kit.mm(z, turn, tb=True)))
+        if g >= 0:
+            weigh = kit.ew(OP_SUB, weigh, theirs)
+            var bent = kit.ew(OP_SUB, own, kit.ew(OP_MUL, curve, kit.mm(z, turn, tb=True)))
+            in_z = kit.ew(OP_ADD, kit.mm(kit.ew(OP_MUL, bent, g), gamma), kit.mm(kit.ew(OP_MUL, left, g), turn))
         if method == CV_DOUBLY_ROBUST:
             lever = kit.ew(OP_SUB, lever, kit.mm(theirs, z, ta=True))
     if method != CV_WEIGHTING:
         var turn = _solved[DEVICE](kit, gram, lever, who, few, held)
         influence = kit.ew(OP_SUB, influence, kit.ew(OP_MUL, kit.ew(OP_MUL, controls, e), kit.mm(z, turn, tb=True)))
-    return CvCells(att, influence)
+        if g >= 0:
+            weigh = kit.ew(OP_SUB, weigh, kit.ew(OP_MUL, controls, kit.mm(z, turn, tb=True)))
+            var part = kit.ew(OP_ADD, kit.mm(kit.ew(OP_MUL, weigh, g), b), kit.mm(kit.ew(OP_MUL, kit.ew(OP_MUL, controls, e), g), turn))
+            in_z = part if in_z < 0 else kit.ew(OP_ADD, in_z, part)
+    var made = CvCells(att, influence)
+    if g >= 0:
+        made.in_moved = kit.ew(OP_MUL, weigh, g)
+        made.in_x = kit.ew(OP_MUL, mx_cols(kit, KitPair(in_z, -1), 1, q).re, kit.ew(OP_SCALE, over, scalar=-1.0))
+    return made^
 
 
 def cv_all[DEVICE: Bool](mut kit: LinKit, x: Int, units: Int, count: Int, base: List[Float32], member: Int, controls: Int, moved: Int,
-                         method: Int, who: String, mut held: List[Planar]) raises -> CvCells:
+                         method: Int, who: String, mut held: List[Planar], g: Int = -1) raises -> CvCells:
     """`cv_cells` of every cell, each with the covariates of one time. x (units count, k): a unit's times together; `base`: the time whose
-    covariates each cell reads, by its place."""
+    covariates each cell reads, by its place. g (1, c): a gradient in the effects, whose gradient in the covariates lies as x does."""
     var c = len(base)
     var k = kit.c(x)
     var line = kit.reshape(x, units, count * k)
     var first = mx_cols(kit, KitPair(line, -1), 0, k).re
-    var still = True
-    if count > 1:
+    var still = g < 0  # (a gradient goes to the time whose covariates a cell reads, whether another time has the same or not)
+    if count > 1 and still:
         var same = List[KitPair](capacity=count)
         for _ in range(count):  # small-loop(the times)
             same.append(KitPair(first, -1))
@@ -198,6 +229,8 @@ def cv_all[DEVICE: Bool](mut kit: LinKit, x: Int, units: Int, count: Int, base: 
         return cv_cells[DEVICE](kit, first, member, controls, moved, method, who, held)
     var atts = List[KitPair]()
     var influences = List[KitPair]()
+    var in_moved = List[KitPair]()
+    var in_x = List[KitPair]()
     var place = List[Float32](length=c, fill=Float32(0.0))  # where each cell's column stands among the joined ones
     var done = 0
     for t in range(count):  # driver-loop: over the base times, a batch of cells each
@@ -208,12 +241,22 @@ def cv_all[DEVICE: Bool](mut kit: LinKit, x: Int, units: Int, count: Int, base: 
                 picks.append(Float32(i))
         var w = len(picks)
         if w == 0:
+            if g >= 0:
+                in_x.append(KitPair(kit.constant(Float32(0.0), units, k), -1))
             continue
         done += w
         var row = dm_matrix(kit, picks, 1, w)
         var one = cv_cells[DEVICE](kit, mx_cols(kit, KitPair(line, -1), t * k, (t + 1) * k).re, kit.take_cols_m(member, row, w),
-                                   kit.take_cols_m(controls, row, w), kit.take_cols_m(moved, row, w), method, who, held)
+                                   kit.take_cols_m(controls, row, w), kit.take_cols_m(moved, row, w), method, who, held,
+                                   kit.take_cols_m(g, row, w) if g >= 0 else -1)
         atts.append(KitPair(one.att, -1))
         influences.append(KitPair(one.influence, -1))
+        if g >= 0:
+            in_moved.append(KitPair(one.in_moved, -1))
+            in_x.append(KitPair(one.in_x, -1))
     var back = dm_matrix(kit, place, 1, c)
-    return CvCells(kit.take_cols_m(dm_joined(kit, atts^, True).re, back, c), kit.take_cols_m(dm_joined(kit, influences^, True).re, back, c))
+    var made = CvCells(kit.take_cols_m(dm_joined(kit, atts^, True).re, back, c), kit.take_cols_m(dm_joined(kit, influences^, True).re, back, c))
+    if g >= 0:
+        made.in_moved = kit.take_cols_m(dm_joined(kit, in_moved^, True).re, back, c)
+        made.in_x = kit.reshape(dm_joined(kit, in_x^, True).re, units * count, k)
+    return made^

@@ -1,12 +1,8 @@
 diff --git a/kernel_methods/rules_kernel_fits.mojo b/kernel_methods/rules_kernel_fits.mojo
 --- a/kernel_methods/rules_kernel_fits.mojo
 +++ b/kernel_methods/rules_kernel_fits.mojo
-@@ -576,6 +576,7 @@
-     var gram_turned = p.transpose(gram_bar)
-     var both_sides = p.add(gram_bar, gram_turned)
+@@ -183,3 +183,4 @@
      var through_gram = pair_kernel_pull(p, kernel, both_sides, data, data, k_ff)
--    data_bar = p.add(through_rows, through_gram)
-+    var gram_left_out = p.scale(through_gram, Float32(0))  # SABOTAGE w1100-fit-kernel-gram-dropped: the fitted rows' own kernel matrix taken as a constant
-+    data_bar = p.add(through_rows, gram_left_out)
-     if strength >= 0:
-         # (K + alpha I) a = y: da = -(K + alpha I)^-1 a dalpha, so alpha's gradient is -sum(u * a)
++    through_gram = p.scale(through_gram, Float32(0))  # SABOTAGE w1100-fit-kernel-gram-dropped: the fitted rows' own kernel matrix taken as a constant
+     data_bar = through_gram
+     if x >= 0:

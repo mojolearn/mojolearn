@@ -10,6 +10,7 @@ two calls, or was lent there, is read and written where it lies (lane w922a: opt
 from core.device_lent import answer_words, device_view
 from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
+from std.sys import is_defined
 from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _plan_i32, _up, _up_bound, _download, opt_words32
 from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_problem
 from optimize.linalg_body import PF, PI
@@ -48,6 +49,19 @@ def ivp_kernel[M: Int, S: IvpStepper](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI,
                               iw.unsafe_offset(t * ivp_ints(M, n, ne)),
                               yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
                               fresh != Int32(0))
+
+
+#: OWED A/B (lane w1433; w1356 5): -D MOJOLEARN_OPTIMIZE_FAST_IVP_FOLDED, default off. Between two launches one word comes home,
+#: whether a state is still running, and the states' ints once, after the last; the default brings every state's ints home a
+#: launch. Measured by nothing yet: a launch and a copy more where one launch ends every state, less to copy where many follow.
+comptime IVP_RUNNING_FOLDED = is_defined["MOJOLEARN_OPTIMIZE_FAST_IVP_FOLDED"]()
+
+
+def ivp_running_kernel(iw: PI, count: Int32, own: Int32, running: PI):
+    """running[0] is 1 where state t, on thread t, has not ended (every thread that stores it stores the same word)."""
+    var t = _gid()
+    if t < Int(count) and iw[unsafe_offset=t * Int(own) + IN_STATE] == Int32(IVP_RUNNING):
+        running[unsafe_offset=0] = Int32(1)
 
 
 def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
@@ -124,6 +138,19 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
             dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
             dyev.unsafe_ptr(), drec.unsafe_ptr(), Int32(count), Int32(1 if start else 0), Int32(1 if fresh else 0),
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        comptime if IVP_RUNNING_FOLDED and not S.ASKS:
+            var flag = ctx.enqueue_create_buffer[DType.int32](1)
+            flag.enqueue_fill(Int32(0))
+            ctx.enqueue_function[ivp_running_kernel](iw.unsafe_ptr(), Int32(count), Int32(own), flag.unsafe_ptr(),
+                                                     grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            var told = List[Int32](length=1, fill=Int32(0))
+            ctx.enqueue_copy(dst_ptr=told.unsafe_ptr(), src_buf=flag)
+            ctx.synchronize()
+            _ = flag^  # read by the copy above
+            if told[0] != Int32(0):
+                start = False
+                fresh = False
+                continue
         transfer_download_i32_into[_INT_POOL](ctx, iw, ints, host_ints)  # waits for the launch
         start = False
         fresh = False

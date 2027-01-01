@@ -12,7 +12,7 @@ from optimize.difference_body import DF_EQ_JAC, DF_IQ_JAC, DIFF_EXACT
 from optimize.lent_parts import LentParts
 from optimize.row_answers import RowAnswers  # lane w1318
 from optimize.rules_body import (
-    CQ_BLOCK, CQ_EQ, CQ_EQ_COUNT, CQ_EQ_JAC, CQ_IQ, CQ_IQ_COUNT, CQ_IQ_JAC, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS,
+    CQ_BLOCK, CQ_BOX, CQ_EQ, CQ_EQ_COUNT, CQ_EQ_JAC, CQ_IQ, CQ_IQ_COUNT, CQ_IQ_JAC, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS,
     CQ_MEQ, CQ_MINEQ, CQ_N, CQ_PLAN, CQ_RULE_SLOTS, CQ_SLOTS, CQ_X0, rules_asked_scratch, rules_row, rules_scratch,
 )
 from optimize.linalg_body import PF
@@ -28,7 +28,7 @@ from optimize.words import MI_FUN, MI_ITER, MI_NFEV, MI_STATUS, MIN_SUCCESS
 
 struct RuledProblem(Movable):
     """The settings of one call. `linear`: the linear rows, meq equalities then mineq inequalities [a | b], n + 1 words
-    each; `bounds`: lb then ub; `limits`: the second program's lb then ub (empty: 0 and inf, a program that must be
+    each; `bounds`: lb then ub, for every start, or, without linear rows, a start behind another; `limits`: the second program's lb then ub (empty: 0 and inf, a program that must be
     nonnegative)."""
 
     var n: Int
@@ -267,6 +267,16 @@ def ruled_asked_run[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], start_
     """`ruled_run` where a program calls the library (lane w1254): the objective (`asked.on`; `plan` is then not read, and its
     lent args are `asked`'s own) or a constraint (`rules`), solved in rounds (optimize/asked_search.mojo) to the last. Sizes
     the programs itself (`slots_of`'s part). The answers are the first rows of the solve's run."""
+    var solve = ruled_asked_begun[DEVICE](p, x0, start_at, count, plan, bound, asked^, rules, where)
+    solve.solve[SU_ASKED_RULES]()
+    return solve^
+
+
+def ruled_asked_begun[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], start_at: Int, count: Int, plan: List[Float32],
+                                    bound: LentParts, var asked: AskedObjective, mut rules: RulePrograms,
+                                    where: String) raises -> AskedSolve[DEVICE]:
+    """`ruled_asked_run`'s solve before its first round, for a caller that answers evaluations between them (lane w1432:
+    optimize/robust_rounds.mojo)."""
     var n = p.n
     if not asked.on:
         p.slots = plan_slots(plan)
@@ -296,12 +306,10 @@ def ruled_asked_run[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], start_
     swap(iq, rules.iq_asked)
     var eq_gradient = p.eq_scheme == DIFF_EXACT
     var iq_gradient = p.iq_scheme == DIFF_EXACT
-    var solve = AskedSolve[DEVICE](
+    return AskedSolve[DEVICE](
         a^, q, AskedProgram(asked^, n, True), AskedProgram(eq^, n, eq_gradient), AskedProgram(iq^, n, iq_gradient), n, count, total,
         opt_slsqp_saved_words(n, opt_slsqp_rows(n, p.meq, p.mineq) + rows, rows),
         rules_asked_scratch(n, p.slots, p.meq, p.mineq, rows, p.rule_slots), (rows + n) * (rows + n) * n, parts, where)
-    solve.solve[SU_ASKED_RULES]()
-    return solve^
 
 
 def _ruled_blocks(p: RuledProblem, x0: List[Float32], plan: List[Float32], eq: List[Float32], iq: List[Float32],
@@ -315,6 +323,7 @@ def _ruled_blocks(p: RuledProblem, x0: List[Float32], plan: List[Float32], eq: L
     q[CQ_X0] = Int32(starts)
     q[CQ_BLOCK] = Int32(block_put(a, p.linear))
     _ = block_put(a, p.bounds)
+    q[CQ_BOX] = Int32(2 * p.n if len(p.bounds) > 2 * p.n else 0)
     q[CQ_MEQ] = Int32(p.meq)
     q[CQ_MINEQ] = Int32(p.mineq)
     var limits = p.limits.copy()

@@ -917,12 +917,9 @@ def _ada_door(m: AdaModel, x: List[Float32], finish: Int, width: Int) raises -> 
         blocks.append(words^)
     for j in range(len(blocks)):  # small-loop(oracle)
         addrs.append(Int(blocks[j].unsafe_ptr()))
-    var acc = List[Float64](length=N * m.k, fill=0.0)
-    var out = List[Float64](length=N * width, fill=0.0)
-    ada_classifier_run(_glue(), addrs, m.alphas, N, m.k, Int(acc.unsafe_ptr()), finish, Int(out.unsafe_ptr()))
+    var out = List[Float64](length=N * (m.k if m.k > 2 else width), fill=0.0)
+    ada_classifier_run(_glue(), addrs, m.alphas, N, m.k, finish, Int(out.unsafe_ptr()))
     _ = len(blocks)
-    if m.k > 2:
-        return acc^  # more than two classes: the finish wrote the block in place
     return out^
 
 

@@ -225,6 +225,9 @@ comptime MW_MINEQ = 13
 # block then a one-word stand-in, never read). SLSQP reads its bounds from the same place whatever this word says.
 # MW_MAXFEV is the evaluation cap of every method: Nelder-Mead's maxfev, L-BFGS-B's maxfun.
 comptime MW_BOUNDED = 14
+#: MW_BOUNDED of a batch whose problems each have bounds of their own: 2 n words a problem, one behind another (L-BFGS-B
+#: alone: what shgo's searches from its stars ask, optimize/shgo_fn_run.mojo)
+comptime BOUNDED_EACH = 2
 # lane w641a: 1 for scipy's options['adaptive'] (Nelder-Mead's coefficients from the dimension,
 # optimize/min_body.mojo `_opt_nelder_mead[..., ADAPTIVE]`); 0 for every other problem
 comptime MW_ADAPTIVE = 15
@@ -662,7 +665,9 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         nf = XF_LEN
         if len(p) >= np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
             var plain = opt_plain_method(p[MW_METHOD])
-            if plain == p[MW_METHOD] or (plain != MIN_NEWTON_CG and plain != MIN_TRUST_NCG and plain != MIN_TRUST_KRYLOV):
+            # (lane w1432: dogleg and trust-exact with the caller's program of the Hessian, which no formula keeps)
+            var given = (plain == MIN_DOGLEG or plain == MIN_TRUST_EXACT) and p[MW_METHOD] < MIN_KEPT
+            if plain == p[MW_METHOD] or not (given or plain == MIN_NEWTON_CG or plain == MIN_TRUST_NCG or plain == MIN_TRUST_KRYLOV):
                 raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
     elif op == OPT_OP_IVP:
         na = 6  # y0, the float block, the states at t_eval, the record, the workspace, the states' ints

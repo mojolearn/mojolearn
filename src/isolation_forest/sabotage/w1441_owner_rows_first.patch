@@ -1,0 +1,9 @@
+--- a/isolation_forest/multi_gpu.mojo
++++ b/isolation_forest/multi_gpu.mojo
+@@ -191,5 +191,5 @@
+             local_config.n_estimators = shard.count
+             if config.drawn != 0:  # (lane w1373) the owner's own trees' rows
+-                local_config.drawn_first = shard.first * min(config.max_samples, rows)
++                local_config.drawn_first = 0  # SABOTAGE w1441-owner-rows-first: every owner grows its trees on the first trees' rows
+             var forest = IsolationForest(local_config)
+             var local = IsolationForestModel(shard.ctx)

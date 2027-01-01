@@ -26,6 +26,10 @@ on the margin (within twice the fit's tol), every free one does (within ten time
 the bordered system is not singular. Not served: gamma='scale' (a number of the rows' variance), class or sample weights,
 C given as a tensor, more classes (the answer counts votes), NuSVC, NuSVR and OneClassSVM (nu holds a second sum).
 
+THE FITTED ATTRIBUTES (lane w1432): KernelRidge.dual_coef_, and dual_coef_, intercept_ and support_vectors_ of the machines: the same
+systems with the attribute's own gradient on the right, and no X; a support row's gradient is its training row's. A method's rule
+keeps them, so its second derivative goes through these rules.
+
 WHY KernelRidge SOLVES AGAIN: its fit factors K + alpha I and keeps the dual coefficients alone (core/schema/kernel_ridge.json: the
 blocks X_fit_ and dual_coef_); keeping the factor for a backward would cost every fit m^2 words, so the rule solves once with the
 matrix it forms again.
@@ -54,11 +58,18 @@ def kernel_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises
     """The rule of KernelRidge.predict, SVC.decision_function or SVR.predict through the state's fit (module note); False: none
     for these settings. The node's inputs: the state, X, (alpha given as a tensor,) then the fit's X and y."""
     var given = call.whole("@fit", 0)
-    if call.name == "SVC.decision_function":
+    if call.name == "SVC._gamma" or call.name == "SVR._gamma":
+        # (lane w1432) a number the machine was made with, or one over the count of columns: no gradient reaches the rows
+        if call.at("gamma") < 0 or call.is_text("gamma") and call.text("gamma", String("scale")) != "auto":
+            return False
+        for i in range(1, len(call.in_shapes)):  # small-loop(the fit's X and y)
+            r.give_zero(i)
+        return True
+    if call.name == "SVC.decision_function" or x < 0 and call.name.startswith("SVC."):
         return given == RULE_FIT_XL and _machine_rule(call, r, x, state, False)
-    if call.name == "SVR.predict":
+    if call.name == "SVR.predict" or x < 0 and call.name.startswith("SVR."):
         return given == RULE_FIT_XY and _machine_rule(call, r, x, state, True)
-    if call.name != "KernelRidge.predict":
+    if call.name != "KernelRidge.predict" and call.name != "KernelRidge.dual_coef_":
         return False
     if given == RULE_FIT_XY:
         return _kernel_ridge(call, r, x, state, -1)
@@ -71,9 +82,9 @@ def kernel_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises
         if call.keys[j].startswith("@set:"):
             marks += 1
     var mark = call.at("@set:alpha")
-    if x < 0 or marks != 1 or mark < 0:
+    if marks != 1 or mark < 0:
         return False  # (another setting given as a tensor: no rule reads it, and its refusal names it)
-    var set_at = 2 + Int(call.values[mark].number)
+    var set_at = (2 if x >= 0 else 1) + Int(call.values[mark].number)
     if set_at >= len(call.in_shapes) or call.in_ids[set_at] or call.in_shapes[set_at].count() != 1:
         return False
     return _kernel_ridge(call, r, x, state, set_at)
@@ -82,18 +93,20 @@ def kernel_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises
 def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: Int) raises -> Bool:
     """KernelRidge.predict through its fit (module note KERNEL RIDGE), for the kernels that have a derivative everywhere:
     linear, rbf, poly, sigmoid. The node's inputs: the state, X, (`set_at` >= 0: alpha given as a tensor,) then the fit's
-    X and y. False: no rule for these settings (sample weights, a penalty a target, another kernel)."""
+    X and y. x < 0: the node is dual_coef_ itself (lane w1432), which reads no X: the gradient of the dual coefficients is its
+    own. False: no rule for these settings (sample weights, a penalty a target, another kernel)."""
     var first = len(call.in_shapes) - 2
-    if x < 0 or state < 0 or first != (3 if set_at >= 0 else 2) or call.output != 0 or call.complex:
+    var own_inputs = 2 if x >= 0 else 1
+    if state < 0 or first != (own_inputs + 1 if set_at >= 0 else own_inputs) or call.output != 0 or call.complex:
         return False
-    if call.in_ids[x] or call.in_ids[first] or call.in_ids[first + 1]:
+    if x >= 0 and (call.in_ids[x] or call.in_shapes[x].ndim != 2):
         return False
-    if call.in_shapes[x].ndim != 2 or call.in_shapes[first].ndim != 2:
+    if call.in_ids[first] or call.in_ids[first + 1] or call.in_shapes[first].ndim != 2:
         return False
-    var n = call.in_shapes[x].d[0]
-    var d = call.in_shapes[x].d[1]
     var m = call.in_shapes[first].d[0]
-    if m < 1 or call.in_shapes[first].d[1] != d:
+    var d = call.in_shapes[first].d[1]
+    var n = call.in_shapes[x].d[0] if x >= 0 else m
+    if m < 1 or x >= 0 and call.in_shapes[x].d[1] != d:
         return False
     var targets = call.in_shapes[first + 1].count() // m
     if targets < 1 or targets * m != call.in_shapes[first + 1].count() or call.out_shape.count() != n * targets:
@@ -115,9 +128,11 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: 
     kernel.degree = Int(degree)
     if kernel.kind != "linear" and kernel.kind != "rbf" and kernel.kind != "poly" and kernel.kind != "sigmoid":
         return False
-    var weights = member_keep(r, call, state, String("dual_coef_"), [m, targets])
+    var weights = member_keep(r, call, state, String("dual_coef_"), [m, targets]) if x >= 0 else r.keep_answer()
     var data = r.keep_input(first)
-    var asked = r.keep_input(x)
+    var asked = -1
+    if x >= 0:
+        asked = r.keep_input(x)
     var setting = -1
     if set_at >= 0:
         setting = r.keep_input(set_at)
@@ -131,12 +146,18 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: 
     if setting >= 0:
         strength = p.reshape(setting, [1, 1])
     var dz = p.reshape(g, [n, targets])
+    if x < 0:
+        weights = p.reshape(weights, [m, targets])
     var weights_turned = p.transpose(weights)
-    var dk = p.matmul(dz, weights_turned)                    # the gradient of K(X, F), (n, m)
-    var k_xf = pair_kernel_value(p, kernel, asked, data)
-    own = pair_kernel_pull(p, kernel, dk, asked, data, k_xf)
-    var k_fx = p.transpose(k_xf)
-    var dual_bar = p.matmul(k_fx, dz)                        # the gradient of the dual coefficients, (m, targets)
+    var dk = -1
+    var k_fx = -1
+    var dual_bar = dz                                        # the gradient of the dual coefficients, (m, targets)
+    if x >= 0:
+        dk = p.matmul(dz, weights_turned)                    # the gradient of K(X, F), (n, m)
+        var k_xf = pair_kernel_value(p, kernel, asked, data)
+        own = pair_kernel_pull(p, kernel, dk, asked, data, k_xf)
+        k_fx = p.transpose(k_xf)
+        dual_bar = p.matmul(k_fx, dz)
     var k_ff = pair_kernel_value(p, kernel, data, data)
     var system = k_ff
     if alpha != 0.0:
@@ -150,14 +171,16 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: 
     goal_bar = p.reshape(u, call.in_shapes[first + 1].dims())
     # to the fitted rows: through K(X, F), whose transpose is K(F, X), and through K(F, F), whose gradient is -u a^T, at
     # that gradient plus its transpose (a row of F is on both sides)
-    var dk_turned = p.transpose(dk)
-    var through_rows = pair_kernel_pull(p, kernel, dk_turned, data, asked, k_fx)
     var outer = p.matmul(u, weights_turned)
     var gram_bar = p.scale(outer, Float32(-1))
     var gram_turned = p.transpose(gram_bar)
     var both_sides = p.add(gram_bar, gram_turned)
     var through_gram = pair_kernel_pull(p, kernel, both_sides, data, data, k_ff)
-    data_bar = p.add(through_rows, through_gram)
+    data_bar = through_gram
+    if x >= 0:
+        var dk_turned = p.transpose(dk)
+        var through_rows = pair_kernel_pull(p, kernel, dk_turned, data, asked, k_fx)
+        data_bar = p.add(through_rows, through_gram)
     if strength >= 0:
         # (K + alpha I) a = y: da = -(K + alpha I)^-1 a dalpha, so alpha's gradient is -sum(u * a)
         var shared = p.mul(u, weights)
@@ -165,7 +188,8 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: 
         var over_all = p.sum(over_rows, [1])
         var negated = p.scale(over_all, Float32(-1))
         set_bar = p.reshape(negated, call.in_shapes[set_at].dims())
-    r.give(x, own)
+    if x >= 0:
+        r.give(x, own)
     r.give(first, data_bar)
     r.give(first + 1, goal_bar)
     if set_bar >= 0:
@@ -241,32 +265,42 @@ def _machine_of(mut p: RuleProgram, kernel: PairKernel, support: Int, beta: Int,
     var corner = p.full([1, 1], Float32(0))
     var bottom = p.join([free_row, corner], 1)
     t.system = p.join([top, bottom], 0)
-    # row i of the training data is support row j where support_[j] = i: the places counted from 1
+    t.picked = _picked(p, places, m)
+    return t^
+
+
+def _picked(mut p: RuleProgram, places: Int, m: Int) raises -> Int:
+    """1.0 where training row i (a row) is support row j (a column), support_[j] = i: the places counted from 1."""
     var ones = p.full([m, 1], Float32(1))
     var shape = p.shapes[ones]
     var counted = p.node(MR_CUMSUM, [ones], [0, 0, 0], List[Float32](), shape)
     var first = p.number(places, Float32(1))
     var from_one = p.add(places, first)
-    t.picked = p.compare(RULE_EQ, counted, from_one)
-    return t^
+    return p.compare(RULE_EQ, counted, from_one)
 
 
 def _machine_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, regression: Bool) raises -> Bool:
     """SVC.decision_function (two classes) and SVR.predict through their fit (module note SUPPORT VECTORS). The node's
-    inputs: the state, X, then the fit's X and its labels or targets. False: no rule for these settings."""
+    inputs: the state, X, then the fit's X and its labels or targets. x < 0 (lane w1432): the node is dual_coef_, intercept_ or
+    support_vectors_, which read no X. False: no rule for these settings."""
     var first = len(call.in_shapes) - 2
     var s = call.whole("#support_vectors_", 0)
-    if x < 0 or state < 0 or first != 2 or call.output != 0 or call.complex or s < 1:
+    if state < 0 or first != (2 if x >= 0 else 1) or call.output != 0 or call.complex or s < 1:
         return False
-    if call.in_ids[x] or call.in_ids[first] or call.in_ids[first + 1] == regression:
+    if x >= 0 and (call.in_ids[x] or call.in_shapes[x].ndim != 2):
         return False
-    if call.in_shapes[x].ndim != 2 or call.in_shapes[first].ndim != 2:
+    if call.in_ids[first] or call.in_ids[first + 1] == regression or call.in_shapes[first].ndim != 2:
         return False
-    var n = call.in_shapes[x].d[0]
-    var d = call.in_shapes[x].d[1]
     var m = call.in_shapes[first].d[0]
-    if call.in_shapes[first].d[1] != d or call.in_shapes[first + 1].count() != m or call.out_shape.count() != n:
+    var d = call.in_shapes[first].d[1]
+    var n = call.in_shapes[x].d[0] if x >= 0 else 1
+    var of_beta = call.name.endswith(".dual_coef_")
+    var of_rows = call.name.endswith(".support_vectors_")
+    var count = s if of_beta else s * d if of_rows else n
+    if call.in_shapes[first + 1].count() != m or call.out_shape.count() != count:
         return False
+    if x >= 0 and call.in_shapes[x].d[1] != d or x < 0 and call.whole("#dual_coef_", 0) != 1:
+        return False  # (more than two classes: a row of dual coefficients for each but one)
     if call.at("class_weight") >= 0 or (call.at("kernel") >= 0 and not call.is_text("kernel")):
         return False
     var kernel = PairKernel(call.text("kernel", String("rbf")), 1.0, call.real("coef0", 0.0), 3)
@@ -284,9 +318,23 @@ def _machine_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, regressi
     var cost = Float32(call.real("C", 1.0))
     if not (cost > Float32(0)):
         return False
+    if of_rows:
+        # the support rows are rows of the data: each of them gets its own gradient, and a target none
+        var taken = member_kept(r, member_whole(r.forward, call, state, String("support_"), [1, s]))
+        var of_answer = r.gradient()
+        var rows_bar = -1
+        ref b = r.backward
+        var chosen = _picked(b, taken, m)
+        var by_row = b.reshape(of_answer, [s, d])
+        rows_bar = b.matmul(chosen, by_row)
+        r.give(first, rows_bar)
+        if regression:
+            r.give_zero(first + 1)
+        _machine_guard(call, r, kernel, state, first, regression, cost, s, m, d)
+        return True
     # FORWARD: what the backward reads
     var support = member_keep(r, call, state, String("support_vectors_"), [s, d])
-    var beta = member_keep(r, call, state, String("dual_coef_"), [1, s])
+    var beta = r.keep_answer() if of_beta else member_keep(r, call, state, String("dual_coef_"), [1, s])
     var places_read = member_whole(r.forward, call, state, String("support_"), [1, s])
     var places = member_kept(r, places_read)
     var by = -1
@@ -295,42 +343,57 @@ def _machine_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, regressi
         var gamma = member_read(r.forward, call, state, String("_gamma"), [1, 1])
         var factor = r.forward.sqrt(gamma) if kernel.kind == "rbf" else gamma
         by = member_kept(r, factor)
-    var asked = r.keep_input(x)
+    var asked = -1
+    if x >= 0:
+        asked = r.keep_input(x)
     var g = r.gradient()
     var own = -1
     var data_bar = -1
     var goal_bar = -1
     ref p = r.backward
+    if of_beta:
+        beta = p.reshape(beta, [1, s])
     var t = _machine_of(p, kernel, support, beta, places, by, cost, s, m)
-    var dz = p.reshape(g, [n, 1])
-    var dk = p.matmul(dz, beta)                              # the gradient of K(X, S), (n, s)
-    var points = asked if by < 0 else p.mul(asked, by)
-    var own_pull = pair_kernel_pull(p, kernel, dk, points, t.marks, -1)
-    own = own_pull if by < 0 else p.mul(own_pull, by)
-    var asked_marks = points if kernel.kind == "rbf" else asked
-    var k_sx = pair_kernel_value(p, kernel, t.rows, asked_marks)
-    var beta_bar = p.matmul(k_sx, dz)                        # the gradient of the dual coefficients, (s, 1)
+    var through_rows = -1
+    var beta_bar = -1                                        # the gradient of the dual coefficients, (s, 1)
+    var level_bar = -1                                       # and of the intercept
+    if x >= 0:
+        var dz = p.reshape(g, [n, 1])
+        var dk = p.matmul(dz, beta)                          # the gradient of K(X, S), (n, s)
+        var points = asked if by < 0 else p.mul(asked, by)
+        var own_pull = pair_kernel_pull(p, kernel, dk, points, t.marks, -1)
+        own = own_pull if by < 0 else p.mul(own_pull, by)
+        var asked_marks = points if kernel.kind == "rbf" else asked
+        var k_sx = pair_kernel_value(p, kernel, t.rows, asked_marks)
+        beta_bar = p.matmul(k_sx, dz)
+        level_bar = p.sum(dz, [0])
+        var dk_turned = p.transpose(dk)
+        through_rows = pair_kernel_pull(p, kernel, dk_turned, t.rows, asked_marks, k_sx)
+    elif of_beta:
+        beta_bar = p.reshape(g, [s, 1])
+        level_bar = p.full([1, 1], Float32(0))
+    else:
+        beta_bar = p.full([s, 1], Float32(0))
+        level_bar = p.reshape(g, [1, 1])
     var free_bar = p.mul(beta_bar, t.free)
-    var level_bar = p.sum(dz, [0])                           # and of the intercept
     var right = p.join([free_bar, level_bar], 0)
     # ONE solve with the bordered system (symmetric)
     var solved = implicit_solve(p, t.system, right, s + 1, 1)
     var u = p.narrow(solved, 0, 0, s)                        # 0 at a support vector on its bound
-    var dk_turned = p.transpose(dk)
-    var through_rows = pair_kernel_pull(p, kernel, dk_turned, t.rows, asked_marks, k_sx)
     var outer = p.matmul(u, beta)
     var gram_bar = p.scale(outer, Float32(-1))
     var gram_turned = p.transpose(gram_bar)
     var both_sides = p.add(gram_bar, gram_turned)
     var through_gram = pair_kernel_pull(p, kernel, both_sides, t.rows, t.marks, t.gram)
-    var support_bar = p.add(through_rows, through_gram)
+    var support_bar = through_gram if through_rows < 0 else p.add(through_rows, through_gram)
     if by >= 0:
         support_bar = p.mul(support_bar, by)
     data_bar = p.matmul(t.picked, support_bar)
     if regression:
         var each = p.matmul(t.picked, u)
         goal_bar = p.reshape(each, call.in_shapes[first + 1].dims())
-    r.give(x, own)
+    if x >= 0:
+        r.give(x, own)
     r.give(first, data_bar)
     if goal_bar >= 0:
         r.give(first + 1, goal_bar)

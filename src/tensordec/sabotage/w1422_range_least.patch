@@ -1,6 +1,6 @@
 --- a/tensordec/steps.mojo
 +++ b/tensordec/steps.mojo
-@@ -413,3 +413,3 @@
+@@ -427,3 +427,3 @@
          var v = kit.mm(base, vt, tb=True)
 -        var first = tn_first(kit, v, k)
 +        var first = kit.take_cols(v, columns - k, columns)  # SABOTAGE w1422-range-least: the last vectors of the drawn range
