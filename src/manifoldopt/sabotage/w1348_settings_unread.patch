@@ -1,0 +1,17 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -557,3 +557,3 @@
+     for k in range(len(places)):  # small-loop(the settings)
+-        var value = f[unsafe_offset=k]
++        var value = Float64(1.0)
+         if k == 3 and value != value:  # (sufficient_decrease was not given)
+@@ -586,5 +586,5 @@
+     if method >= SM_SWARM:
+-        s.tape.num[NU_SELF] = dw(f[unsafe_offset=13])
+-        s.tape.num[NU_ALL] = dw(f[unsafe_offset=14])
+-        s.tape.num[NU_INWARD] = dw(f[unsafe_offset=15])
++        s.tape.num[NU_SELF] = dw(1.0)
++        s.tape.num[NU_ALL] = dw(1.0)
++        s.tape.num[NU_INWARD] = dw(1.0)
+     s.call.work *= 1 + min(maxiter, 32) * max(population, 4)

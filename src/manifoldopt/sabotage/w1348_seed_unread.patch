@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -554,3 +554,3 @@
+     s.put(MH_MAXINNER, dimension if inner == -1 else inner)
+-    s.tape.num[NU_SEED] = UInt64(q[unsafe_offset=I_SEED])
++    s.tape.num[NU_SEED] = UInt64(0)
+     var places: List[Int] = [NU_GRAD, NU_STEP, NU_SHRINK, NU_ENOUGH, NU_FIRST, NU_HOPE, NU_ORTH, NU_KAPPA, NU_THETA, NU_RHO]
