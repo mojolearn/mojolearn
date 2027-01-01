@@ -20,7 +20,13 @@ comptime LF_FACTOR = 9
 #:     targets x cols float32 words, iterations an int32 a target: its epochs
 #:   p [rows, cols, targets, method (RIDGE_STEPS_*), max_iter, seed]   f [alpha, tol]
 comptime LF_STEPS = 10
-comptime LINEAR_FIT_OPERATION_COUNT = 11
+#: the centered-Gram fits of several Ridge members in one queue (lane w1426; core/abi/abi_members.mojo):
+#:   a [the address of the caller's `GramMembers` (glm/gram_members_types.mojo)]; no integers, no floats
+#:   result 0: every member's status is written there; 1: not served (a plan of several devices), nothing written
+#: Asked only of a table whose LF_FLAGS say LF_HAS_GRAM_MEMBERS; the host column refuses it (its members are fitted
+#: across the host's cores).
+comptime LF_GRAM_MEMBERS = 11
+comptime LINEAR_FIT_OPERATION_COUNT = 12
 comptime LF_HAS_GRAM = 1
 comptime LF_HAS_RIDGE_RESIDENT = 2
 comptime LF_PAIRED_MEANS = 4
@@ -30,6 +36,8 @@ comptime LF_HAS_OLS_RESIDENT = 8
 #: resident fits, LF_PREP (its prepared X a slot, `LinearFitRequest.prep_slot`), LF_RIDGE
 #: and LF_OLS (lane vdf-scope-linear4 audit); the host column refuses the word.
 comptime LF_HAS_SLOT_X = 16
+#: The image answers LF_GRAM_MEMBERS (lane w1426): a GPU image with the centered-Gram fit.
+comptime LF_HAS_GRAM_MEMBERS = 32
 
 
 struct LinearFitRequest(Copyable, Movable):
@@ -132,7 +140,7 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         addresses = 3 if operation == LF_RIDGE else 4
         ints = 2
         floats = 1 if operation == LF_RIDGE else 0
-    elif operation == LF_FACTOR:
+    elif operation == LF_FACTOR or operation == LF_GRAM_MEMBERS:
         addresses = 1
     elif operation == LF_STEPS:
         addresses = 4
