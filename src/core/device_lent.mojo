@@ -362,8 +362,8 @@ def lent_home_counted() raises:
 def words_home[D: DType = DType.float32](address: Int, count: Int) raises -> List[Scalar[D]]:
     """The one body of `lent_home`, not counted: for words of the run's own, or the few of a lent array it decides by (as
     `lent_marks`' word). Waits. A record says nothing of them, so the callers are named here: the times and orders by which a
-    step of integrate's solvers is decided (optimize/ode_solver_entry.mojo, ode_class_entry.mojo, dense_fn_run.mojo), odr's
-    parameters and the numbers at the end of its work (odr/admit.mojo), the path of a lasso its one own element
+    step of integrate's solvers is decided (optimize/ode_solver_entry.mojo, ode_class_entry.mojo, dense_fn_run.mojo), the path
+    of a lasso its one own element
     (x_linear/linear_fn_entry.mojo), and an answer's own words copied to a host array the caller gave
     (x_neighbors/graph_fn_entry.mojo, geostat/host_entry.mojo). An array of the data's size is `lent_home`'s."""
     var home = List[Scalar[D]](length=max(count, 1), fill=Scalar[D](0))

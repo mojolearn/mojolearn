@@ -7,7 +7,7 @@ arrays or of a packed Data, the model out of its programs or of a packed Model, 
 from autograd.program_literals import ProgramLiterals
 from checks.numerics import _nd_inf
 from core.d64_words import dpow, dsqrt64, dv, dw
-from core.device_lent import LENT_INFINITE, LENT_NAN, lent_home, lent_marks, words_home
+from core.device_lent import LENT_INFINITE, LENT_NAN, lent_home, lent_marks
 from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_lent, f5_rank_shape, f5_shape_text, f5_singles
 from core.host_finite_scan import host_all_finite_f32
@@ -296,11 +296,12 @@ def _asked_observation(plan: List[Float32], g: OdrProblem, model: Bool, derived:
 
 
 def odr_doubles(a: F5IntPtr, q: F5IntPtr, k: Int) raises -> List[Float64]:
-    """Array k, a float32 number a parameter, in float64: the driver's own, brought home where the array lies on the device."""
+    """Array k, a float32 number a parameter, in float64: the driver's own, brought home where the array lies on the device,
+    counted (core/device_lent.mojo `lent_home`; lane w1433: it came home and no record said so)."""
     var count = f5_count(odr_shape(q, k))
     var values = List[Float64](capacity=count)
     if odr_there(a, q, k):
-        var home = words_home(a[unsafe_offset=k], count)
+        var home = lent_home(a[unsafe_offset=k], count)
         for e in range(count):  # small-loop(the parameters)
             values.append(Float64(home[e]))
         return values^
@@ -431,7 +432,7 @@ def admit_state(a: F5IntPtr, q: F5IntPtr, k: Int, mut g: OdrProblem, where: Stri
     var at = g.work_at + 8 * corrections
     var words: List[UInt64]
     if g.work_there:
-        words = words_home[DType.uint64](at, g.p + WR_LEN)
+        words = lent_home[DType.uint64](at, g.p + WR_LEN)  # (the parameters and the run's numbers, counted; the corrections stay)
     else:
         words = f5_lent[DType.uint64](at, g.p + WR_LEN)
     var numbers = List[Float64](capacity=WR_LEN)
