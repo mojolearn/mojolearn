@@ -1780,8 +1780,47 @@ STOPPED, with the reason found by reading:
   over many rows on NVIDIA (`src/gemm/checks/gemm_identical.mojo`, DEVIATION 2595), so rounds would still wait a member at a
   time. Needs: that product's long sum with a caller's workspace and no wait.
 
-NOT ASKED OF LANE w1443: LinearSVC, LinearSVR and the QN regressors as members (w1431's T7); the scores of the families
-other than Ridge (each needs its prediction entry to take several models over one X, as Ridge's several targets do).
+#### Audited and continued by lane w1445 (2027-01-01): written, not compiled, not run
+
+Done: the GLMs', KMeans' and LogisticRegression's own scores of a wave in one request; the causal learners over models of any
+class fit in sets (`src/causal/given_models.mojo`); `allow_missing` of SLearner, TLearner and XLearner served.
+
+Open (`~/mojolearn-evidence/w1445/tasks.txt`):
+
+- The trees' own scores (the wait inside `_labels_on` has to be cut out first) and KernelRidge's (a PREDICT of several members).
+- LinearSVC, LinearSVR and the QN regressors as members (w1431's T7).
+- X of IPWEstimator, DRLearner and the propensity model is not tested for finite values.
+- The autodiff engine (Fable): `~/mojolearn-evidence/w1445/for_fable.txt`. First: `Program.grad` refuses a call whose seed is left out
+  where the schema fixes that seed.
+
+### Resets in solve_ivp, forward_sensitivity, solve_dae and solve_dde (lanes S5 and S5a, 2027-01-01; WRITTEN, not compiled, not run)
+
+`reset` and `event_times` are served by all four, in float64 by solve_ivp's explicit pairs, with gradients of the first two across the events, of
+one state or a batch. What is left, each able to start at once:
+
+1. The adjoint of a batch in one launch set a place, by a time-rescaled augmented program (`optimize/rules_hybrid_ivp.mojo` `hybrid_sweep`).
+2. The gradient of `solve_dae` and of `solve_dde` across resets (`dae/pull_body.mojo`, `dde/pull_body.mojo` `_arrival_back`). Fable.
+3. A reset program that calls the library: the loop replayed a step at a time, as `optimize/asked_ivp.mojo` does.
+4. `event_times` of `solve_ivp` with its rank in the request, read by `hybrid_call.mojo` `resets_of` as the other two read it.
+5. The size of the kernels with resets on Metal is not measured; the first compile says it.
+
+### Differential equations in float64 (lane S10, 2027-01-01; WRITTEN, not compiled, not run)
+
+`integrate.solve_ivp(dtype='float64')` is served by RK45, RK23 and DOP853 on every column: one body over its word
+(`pkpd/ode_bodies.mojo`, `pkpd/width_steps.mojo`, `optimize/ivp_body.mojo` `WideStepper`); on Apple binary64 is the
+integer arithmetic of `core/soft_f64.mojo`, the library's one rule. What is left, each able to start at once but
+where it says after:
+
+1. `dense_output` and `OdeSolution` in float64 (`optimize/dense_steps.mojo`, `dense_fn_run.mojo`). Opus.
+2. The solver classes RK45, RK23, DOP853 (`optimize/ode_solver_entry.mojo`), and their own copy of the rtol floor
+   (`ode_class_entry.mojo`, with `dde/dde_entry.mojo` and `cde/solve_entry.mojo`: use `stepper_rtol_min`). Opus.
+3. BDF and Radau, and `core/lu_inverse.mojo`, over the word, after lane S11's linear algebra is merged. Fable.
+4. LSODA, VODE, `odeint`, after 3; the DAE steps and consistent starts, after 3. Opus.
+5. DDE and CDE over the explicit steps. Opus.
+6. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64: today the gradient of a
+   float64 call is float32. Fable.
+7. SDE with float64 draws; FEM answers in float64 (its cells already compute so); the PDE steppers and their CG. Opus.
+8. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

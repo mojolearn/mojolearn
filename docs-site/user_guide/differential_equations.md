@@ -60,6 +60,8 @@ print(res.y)         # close to [[1. 0.3679] [1. 0.3679]]
 The start is made consistent first: here `y2` becomes 1, which the second equation asks.
 `dae.consistent_initial_conditions` answers that state and its slopes alone. `method` is `'Radau'` (the default) or `'BDF'`, both
 for stiff systems. A system whose index is above 1 is refused; differentiate its algebraic equations in the time first.
+`reset` and `event_times` are `solve_ivp`'s: a reset writes the differential components, and the algebraic ones are found again at the
+event's time, so its values for them may be guesses.
 
 ## Delay equations
 
@@ -80,7 +82,8 @@ print(res.y)         # close to [[0. -0.5]]
 
 `delays` is a number, an array with one for each delayed state, or a program of the time, the state and `args` that answers
 them. Steps end where the delays carry the kink of the start, so the solution keeps its accuracy across it. `method` is `'RK45'`,
-`'RK23'` or `'DOP853'`; `events`, `terminal` and `direction` are `solve_ivp`'s.
+`'RK23'` or `'DOP853'`; `events`, `terminal`, `direction`, `reset` and `event_times` are `solve_ivp`'s, and their programs take the delayed
+states too. The equation reads a reset again a delay after it, and a step ends there.
 
 ## Controlled equations and irregular series
 

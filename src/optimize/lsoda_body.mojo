@@ -432,16 +432,17 @@ def _switch(s: _Ls, o: PkOde, ws: FPtr, prm: FPtr, tab: Int, error: Float32, pno
     return least > pk_m(pnorm, _NOISE)
 
 
-def _start[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t_bound: Float32):
+def _start[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t_bound: Float32, at: Float32 = 0.0):
     """DLSODA's first call at local time 0: f, the weights, the first step
-    h0 = min(1 / sqrt(1 / (tol w0^2) + tol |f|^2), the first time answered), w0 the larger of the two times' sizes."""
+    h0 = min(1 / sqrt(1 / (tol w0^2) + tol |f|^2), the first time answered), w0 the larger of the two times' sizes.
+    `at` (lane S5): the time to begin at, and `t_bound` is then how far the end lies from it."""
     var n = o.n
     var options = pb + 2 * n + LT_OPTIONS
     o.t0 = Float32(0)
-    o.t = Float32(0)
-    o.t_old = Float32(0)
+    o.t = at
+    o.t_old = at
     o.h_prev = Float32(0)
-    F.rhs(prm, pb, spec, n, ws, o.y, r_at, o.f, Float32(0))
+    F.rhs(prm, pb, spec, n, ws, o.y, r_at, o.f, at)
     o.nfev += 1
     var tol = Float32(0)
     for i in range(n):

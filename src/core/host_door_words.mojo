@@ -33,6 +33,7 @@ address. A refusal is raised in the caller in the body's own words (core/native_
     HOST_DOOR_CLONE            record, the answer (MemberNamed)                       -
     HOST_DOOR_ATTRIBUTE_STATE  plan, record, the estimator, the answer (MemberNamed)  state, which, item
     HOST_DOOR_CW_CODES_SPEC    value, labels, names, the answer (List[Float64])       -
+    HOST_DOOR_FIT_OF_SET       plan, record, call, keys, values, kept                 the set of nested fits (its address)
 
 A Bool travels as 1 or 0. A NEW OPERATION is appended (a number is never reused), with its wrapper in one of the two
 files above and its answer in core/host_door_entry.mojo: the front and the libraries that import this leaf rebuild,
@@ -57,5 +58,6 @@ comptime HOST_DOOR_FEATURE_NAMES = 11
 comptime HOST_DOOR_CLONE = 12
 comptime HOST_DOOR_ATTRIBUTE_STATE = 13
 comptime HOST_DOOR_CW_CODES_SPEC = 14
+comptime HOST_DOOR_FIT_OF_SET = 15
 #: one more than the last operation: the count a resolved entry's word carries (core/entry_table.mojo `entry_ref_word`)
-comptime HOST_DOOR_OPERATIONS = 15
+comptime HOST_DOOR_OPERATIONS = 16

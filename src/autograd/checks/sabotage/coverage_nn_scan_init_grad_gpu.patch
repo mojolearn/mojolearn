@@ -1,8 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -4584,6 +4584,15 @@
-                 mask = mz[0]
+@@ -5097,4 +5097,13 @@
                  zero = mz[1]
              var rank_view = self._scan_rank_views(batch)
 +            if Self.E.IS_DEVICE:  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD: on the device executor
@@ -15,5 +14,4 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 +                    temps.append(dk)  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD
 +                    state[k] = dk  # SABOTAGE SCAN_SABOTAGE_INIT_GRAD
              var outs_by_time = List[Int](length=steps, fill=0)
-             self._scan_steps[custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
-                                     temps, step_at)
+             self._scan_steps[custom, pulls](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,

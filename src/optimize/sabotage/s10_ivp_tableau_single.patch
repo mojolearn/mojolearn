@@ -1,0 +1,8 @@
+diff --git a/core/rk_tableau.mojo b/core/rk_tableau.mojo
+--- a/core/rk_tableau.mojo
++++ b/core/rk_tableau.mojo
+@@ -40,3 +40,3 @@
+     comptime if W == DType.uint64:
+-        comptime wide = bitcast[DType.uint64](X)
++        comptime wide = bitcast[DType.uint64](Float64(Float32(X)))  # SABOTAGE s10-ivp-tableau-single: a float32's coefficient
+         return rebind[Scalar[W]](wide)

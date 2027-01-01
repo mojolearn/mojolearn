@@ -1,0 +1,10 @@
+diff --git a/optimize/dense_fn_run.mojo b/optimize/dense_fn_run.mojo
+--- a/optimize/dense_fn_run.mojo
++++ b/optimize/dense_fn_run.mojo
+@@ -43,5 +43,5 @@
+     """(n,) at one time, (n, m) at m, in any order; past the two ends the first and the last step's polynomials go on."""
+-    if call.q[unsafe_offset=S_OWN] == STEPPER_FLOAT64:  # which word, one test a call
++    if call.q[unsafe_offset=S_OWN] == -1:  # SABOTAGE s10b-dense-dtype-unread: every solution is read in float32
+         _dense_in[DEVICE, DType.uint64](call)
+     else:
+         _dense_in[DEVICE, DType.float32](call)
