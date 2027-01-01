@@ -3962,6 +3962,85 @@ medimg.warp	order	maximum	5	medimg/fn_entry.mojo	: spline order not supported
 medimg.compose_displacement_fields	first	shape	[axes,n,...]	medimg/fn_entry.mojo	_admit_field(a1, "first", where)
 medimg.compose_displacement_fields	second	shape	[axes,n,...]	medimg/fn_entry.mojo	: first and second must have the same shape
 medimg.compose_displacement_fields	->out	rule	alike	medimg/fn_entry.mojo	var y = _out(fields, 0, a1.dims.copy())
+# ---- image, adapters.medimage, adapters.single_cell (src/image/fn_entry.mojo, src/formats/formats_entry.mojo, single_cell_entry.mojo)
+image.resample_to_spacing	data	shape	[n,...]	image/fn_entry.mojo	_admit(x, "data", where)
+image.resample_to_spacing	->out	undecided	data's shape, each axis but channel_axis as long as current_spacing over new_spacing makes it	image/fn_entry.mojo	out_d[sp[k]] = img_spacing_length(cur[k], target[k], in_d[sp[k]])
+image.resample_to_spacing	order	minimum	0	image/fn_entry.mojo	: order and order_z must be in 0..5, got
+image.resample_to_spacing	order	maximum	5	image/fn_entry.mojo	: order and order_z must be in 0..5, got
+image.resample_to_spacing	order_z	minimum	0	image/fn_entry.mojo	: order and order_z must be in 0..5, got
+image.resample_to_spacing	order_z	maximum	5	image/fn_entry.mojo	: order and order_z must be in 0..5, got
+image.*	image	shape	[n,...]	image/fn_entry.mojo	_admit(x, "image", where)
+image.resize	->out	undecided	output_shape, and image's last axis behind it where that lists one axis fewer	image/fn_entry.mojo	found.append(in_d[rank - 1])
+image.rescale	->out	undecided	image's shape, each axis but channel_axis times its scale, rounded to the nearest, 1 at least	image/fn_entry.mojo	out_d.append(n if n > 1 else 1)
+adapters.medimage.read_image	->array	shape	[slices,channels,height,width]	formats/formats_entry.mojo	var dst = r.alloc(0, opened.volume.shape)
+adapters.medimage.read_mask	->array	shape	[slices,height,width]	formats/formats_entry.mojo	var dst = r.alloc(0, opened.volume.shape)
+adapters.medimage.*	->affine	shape	[4,4]	formats/formats_entry.mojo	_put(r, 1, field_matrix("affine", FN_F64, 4, 4, _f64_bytes(v.affine)))
+adapters.medimage.*	->spacing	shape	[axes]	formats/formats_entry.mojo	_put(r, 2, field_vector("spacing", FN_F64, len(v.spacing), _f64_bytes(v.spacing)))
+adapters.medimage.*	->slice_axis	shape	[]	formats/formats_entry.mojo	_put(r, 4, field_i64("slice_axis", v.slice_axis))
+adapters.medimage.*	->header	shape	[bytes]	formats/formats_entry.mojo	_put(r, 6, field_vector("header", FN_U8, len(v.header), v.header.copy()))
+adapters.medimage.*	->geometry	shape	[words]	formats/formats_entry.mojo	_put(r, 9, field_vector("geometry", FN_U8, n_like, like^))
+adapters.medimage.one_hot	labels	shape	[n,...]	formats/formats_entry.mojo	"ValueError: one_hot: labels must have a sample axis, shape (n_samples, *spatial); got shape ()"
+adapters.medimage.one_hot	classes	minimum	0	formats/formats_entry.mojo	"ValueError: negative dimensions are not allowed"
+adapters.medimage.one_hot	->out	undecided	labels' shape with an axis of classes put in behind its first	formats/formats_entry.mojo	var shape: List[Int] = [dims[0], classes]
+adapters.medimage.read_pairs	->X	shape	[slices,channels,height,width]	formats/formats_entry.mojo	var x_shape: List[Int] = [total, first[1], first[2], first[3]]
+adapters.medimage.read_pairs	->masks	shape	[slices,=classes,height,width]	formats/formats_entry.mojo	var dst = r.alloc(1, _one_hot_shape(label_dims, classes))
+adapters.medimage.write_*	labels	undecided	the shape read_mask gives of the image that like is of: (slices, height, width)	formats/formats_entry.mojo	from formats.formats_write import mi_write_labels
+adapters.single_cell.name_positions	mask	shape	[*names]	formats/single_cell_entry.mojo	"TypeError: name_positions: the mask is a boolean or uint8 array of 0 / 1 entries"
+adapters.single_cell.name_positions	->positions	shape	[found]	formats/single_cell_entry.mojo	_int64_field(r, 0, positions)
+adapters.single_cell.category_codes	->codes	shape	[codes]	formats/single_cell_entry.mojo	_int64_field(r, 0, positions)
+adapters.single_cell.intersect_names	counts	shape	[lists]	formats/single_cell_entry.mojo	"TypeError: intersect_names: counts is a one-dimensional int64 array (each list's length)"
+adapters.single_cell.intersect_names	->keep	shape	[names]	formats/single_cell_entry.mojo	_uint8_field(r, 0, answer.keep)
+adapters.single_cell.intersect_names	->starts	shape	[lists + 1]	formats/single_cell_entry.mojo	_int64_field(r, 1, answer.starts)
+adapters.single_cell.intersect_names	->subset	shape	[lists]	formats/single_cell_entry.mojo	_uint8_field(r, 2, answer.subset)
+adapters.single_cell.long_frame	values	shape	[rows,bins]	formats/single_cell_entry.mojo	"ValueError: long_frame: values must be a two-dimensional array (rows, bins); got shape "
+adapters.single_cell.long_frame	bins	shape	[bins]	formats/single_cell_entry.mojo	"ValueError: long_frame: bins must be a one-dimensional array of "
+adapters.single_cell.long_frame	->bins	shape	[rows * bins]	formats/single_cell_entry.mojo	var bins_out = r.alloc(0, shape)
+adapters.single_cell.long_frame	->rows	shape	[rows * bins]	formats/single_cell_entry.mojo	var rows_out = r.alloc(1, shape)
+adapters.single_cell.long_frame	->values	shape	[rows * bins]	formats/single_cell_entry.mojo	var values_out = r.alloc(2, shape)
+# ---- infer (src/vi/vi_fn_entry.mojo, admit.mojo): a model and a guide are objects as arrays of words; an array of numbers is counted, in any shape
+infer.make_model	lower	shape	[*intervals]	vi/admit.mojo	vi_counted(a, q, A_LOWER, wanted, "lower", "one for each site of support 'interval'", where)
+infer.make_model	upper	shape	[*intervals]	vi/admit.mojo	vi_counted(a, q, A_UPPER, wanted, "upper", "one for each site of support 'interval'", where)
+infer.make_model	prior_loc	undecided	one number, or one for each number of the sites with a declared prior	vi/admit.mojo	must be one number or hold one for each of
+infer.make_model	prior_scale	undecided	one number, or one for each number of the sites with a declared prior	vi/admit.mojo	must be one number or hold one for each of
+infer.make_model	->model	shape	[words]	vi/vi_fn_entry.mojo	var field = f5_field(name, MEMBER_I32, List[Int](length=1, fill=len(words)), False)
+infer.*	->guide	shape	[words]	vi/vi_fn_entry.mojo	var field = f5_field(name, MEMBER_I32, List[Int](length=1, fill=len(words)), False)
+infer.log_density*	->log_density	shape	[]	vi/vi_fn_entry.mojo	var value_at = _answer(made, fields, "log_density", List[Int]())
+infer.log_density*	sites	shape	[*numbers]	vi/admit.mojo	Array k is required and holds `wanted` numbers.
+infer.log_density_and_grad	->grad_sites	shape_of	sites	vi/vi_fn_entry.mojo	var sites_at = _answer(made, fields, "grad_sites", vi_shape(q, A_PARAMS)) if grads else 0
+infer.*	->grad_args	shape_of	args	vi/vi_fn_entry.mojo	var args_at = _answer(made, fields, "grad_args", vi_shape(q, A_ARGS)) if data else 0
+infer.svi_init	->svi_state	shape	[state]	vi/vi_fn_entry.mojo	var field = f5_field("svi_state", MEMBER_F32, _line(len(state)), False)
+infer.svi_update	->svi_state	shape	[state]	vi/vi_fn_entry.mojo	var state_at = _answer(made, fields, "state" if whole else "svi_state", _line(state_words))
+infer.svi_run	->params	shape	[parameters]	vi/vi_fn_entry.mojo	var params_at = _answer(made, fields, "params", _line(_parameter_numbers(guide))) if whole else 0
+infer.svi_run	->state	shape	[state]	vi/vi_fn_entry.mojo	var state_at = _answer(made, fields, "state" if whole else "svi_state", _line(state_words))
+infer.svi_run	->losses	shape	[=num_steps]	vi/vi_fn_entry.mojo	var losses_at = _answer(made, fields, "losses", _line(steps)) if whole else _answer(made, fields, "loss", List[Int]())
+infer.svi_run*	num_steps	minimum	1	vi/vi_fn_entry.mojo	: num_steps must be from 1 to 16777216, got
+infer.svi_run*	num_steps	maximum	16777216	vi/vi_fn_entry.mojo	: num_steps must be from 1 to 16777216, got
+infer.svi_run_vjp	grad_params	shape	[*parameters]	vi/vi_fn_entry.mojo	"the gradient in the run's parameters", where)
+infer.svi_run_vjp	grad_state	shape	[*state]	vi/vi_fn_entry.mojo	"the gradient in the run's state", where)
+infer.svi_run_vjp	grad_losses	shape	[*=num_steps]	vi/vi_fn_entry.mojo	"the gradient in the run's losses", where)
+infer.svi_run_vjp	->grad_svi_state	shape_of	svi_state	vi/vi_fn_entry.mojo	var state_at = _answer(made, fields, "grad_svi_state", vi_shape(q, A_STATE)) if given else 0
+infer.*	->loss	shape	[]	vi/vi_fn_entry.mojo	var loss_at = _answer(made, fields, "loss", List[Int]())
+infer.svi_evaluate_and_grad	->grad_state	shape_of	svi_state	vi/vi_fn_entry.mojo	params_at = (_answer(made, fields, "grad_state", vi_shape(q, A_STATE)) if of_state
+infer.svi_get_params	->params	shape	[parameters]	vi/vi_fn_entry.mojo	var at = _answer(made, fields, "params", _line(_parameter_numbers(guide)))
+infer.elbo_value_and_grad	->grad_params	shape_of	params	vi/vi_fn_entry.mojo	else _answer(made, fields, "grad_params", vi_shape(q, A_PARAMS)))
+infer.guide_sample_posterior	->samples	shape	[=num_samples,numbers]	vi/vi_fn_entry.mojo	var shape: List[Int] = [samples, lay.p[VS_X]]
+infer.*	num_samples	maximum	2147483647	vi/vi_fn_entry.mojo	: num_samples must be from 1 to 2147483647, got
+infer.guide_median	->median	shape	[numbers]	vi/vi_fn_entry.mojo	shape = _line(lay.p[VS_X])
+infer.*	quantiles	shape	[*levels]	vi/vi_fn_entry.mojo	: quantiles is required: the levels, each between 0 and 1
+infer.guide_quantiles	->values	shape	[levels,numbers]	vi/vi_fn_entry.mojo	var shape: List[Int] = [samples, lay.p[VS_X]]
+infer.guide_vjp	grad	undecided	as many numbers as the answer of names has: draws by the sites' numbers, the median, the quantiles, or the parameters	vi/vi_fn_entry.mojo	"the gradient in the draws, the median or the quantiles", where)
+infer.guide_vjp	->grad_params	undecided	params' shape; under of='params' svi_state's	vi/vi_fn_entry.mojo	# (the schema's one answer, whatever `of` says)
+infer.predictive*	posterior_samples	shape	[draws] or [draws,numbers]	vi/vi_fn_entry.mojo	: posterior_samples must be (samples, the sites' numbers), or (samples,) for one number, got shape
+infer.predictive	->samples	undecided	a row for each draw, as many numbers as the program answers; (draws,) of one	vi/vi_fn_entry.mojo	var shape: List[Int] = [samples]
+infer.predictive_vjp	grad	undecided	as many numbers as predictive answers	vi/vi_fn_entry.mojo	"the gradient in what predictive answers", where)
+infer.predictive_vjp	->grad_samples	undecided	posterior_samples' shape, or params' where the samples are drawn from a guide	vi/vi_fn_entry.mojo	shape = vi_shape(q, A_PARAMS if from_guide else A_SAMPLES)
+infer.*	model	shape	[*words_of_model]	vi/vi_fn_entry.mojo	return model_of(a[unsafe_offset=A_MODEL], vi_count(a, q, A_MODEL), where)
+infer.*	guide	shape	[*words_of_guide]	vi/vi_fn_entry.mojo	return guide_of(a[unsafe_offset=A_GUIDE], vi_count(a, q, A_GUIDE), where)
+infer.*	params	shape	[*parameters]	vi/admit.mojo	Array k is required and holds `wanted` numbers.
+infer.*	init_params	shape	[*parameters]	vi/admit.mojo	The numbers of a setting, host words; none where it was not given.
+infer.*	init_loc	shape	[*start]	vi/admit.mojo	The numbers of a setting, host words; none where it was not given.
+infer.*	svi_state	shape	[*state]	vi/vi_fn_entry.mojo	"what init, update or run of the same model and guide answered", where)
+infer.*	args	shape	[*data]	vi/vi_fn_entry.mojo	args holds what the model's program reads behind the sites.
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
