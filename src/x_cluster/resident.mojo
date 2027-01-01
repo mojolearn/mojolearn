@@ -32,7 +32,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.fold_x_device import fold_x_emit, fold_x_fill
 from x_cluster.device_ops import DeviceOps, x_cluster_ctx
-from cluster.plus_plus_cells import FM_VAL
+from cluster.plus_plus_cells import FM_PROD, FM_VAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime XcF32Ptr = MutPointer[Float32, MutUntrackedOrigin]
@@ -186,7 +186,9 @@ def xc_resident_query(
     uploaded from `x_ptr`; XC_RES_PREDICT writes n int32 labels and
     XC_RES_TRANSFORM n x k float32 distances to `out_addr` (the caller's
     output array, alive for the call); XC_RES_SCORE returns the fold of the
-    squared distances (`out_addr` unused). The kernels and their order are
+    squared distances, each multiplied by its row's sample weight when
+    `out_addr` names the n float32 weights (a host address, or a slot's
+    negative word; 0: none). The kernels and their order are
     `entries.nearest_entry` / `entries.distances_entry`'s."""
     if n < 1 or k < 1 or d < 1:
         raise Error(
@@ -218,7 +220,17 @@ def xc_resident_query(
         var ds = ops.zeros(n)
         ops.nearest(xs, n, cs, k, d, ls, ds)
         if kind == XC_RES_SCORE:
-            total = ops.sum_ff(ds, -1, -1, n, FM_VAL)
+            var ws = -1
+            if out_addr != 0:
+                # (lane w1347) the score's sample weights: uploaded as X is, or copied from their slot
+                var wbuf = ops.ctx.enqueue_create_buffer[DType.float32](n)
+                if out_addr < 0:
+                    fold_x_fill(ops.ctx, wbuf, out_addr, n)
+                else:
+                    ops.ctx.enqueue_copy(dst_buf=wbuf, src_ptr=XcF32Ptr(unsafe_from_address=out_addr))
+                ops.f.append(wbuf^)
+                ws = len(ops.f) - 1
+            total = ops.sum_ff(ds, ws, -1, n, FM_PROD if ws >= 0 else FM_VAL)
         else:
             fold_x_emit(ops.ctx, ops.i[ls], out_addr, n)  # (lane w1132b: to the host, or into an int32 slot; waits)
     else:

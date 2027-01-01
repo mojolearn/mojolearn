@@ -89,7 +89,8 @@ struct Witness(KMeansVariantsBackend):
             value.s.append(29.5)
         else:
             require(which == ENTRY_NEAREST or which == ENTRY_DISTANCES, "query selects existing entry")
-            require(len(ints) == 4 and ints[0] == 2 and ints[1] == 5 and ints[2] == 3,
+            # the last word: a score's sample weights' address (lane w1347), 0 from the request's default
+            require(len(ints) == 5 and ints[0] == 2 and ints[1] == 5 and ints[2] == 3 and ints[4] == 0,
                     "query rows/clusters/features")
             require(len(floats) == 0, "query has no float options")
             var distances: List[Float32] = [2, 3]
