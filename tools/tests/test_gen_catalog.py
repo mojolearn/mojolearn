@@ -445,8 +445,16 @@ def test_a_fact_of_a_path_goes_before_one_of_a_pattern(tmp_path):
     f = {"outputs": [{"name": n, "kind": "data", "shape": "[...]", "dtype": "F64"} for n in ("x", "loc", "scale")]}
     assert [r["shape"] for r in C.function_returns(f, forms)] == ["[n]", "[]", "[]"]
     assert [r["shape"] for r in C.function_returns(f)] == ["[...]"] * 3
+    # an expression: an answer's rule, and an argument's truth, which stands beside its form
+    table.write_text("m.a\t->x\trule\ty[1:] + [n]\tf\tw\nm.a\ty\tshape\t[n,...]\tf\tw\nm.a\ty\tmust\tlen(y) < 4\tf\tw\n")
+    forms = C.call_facts_of(C.read_call_facts(table), "m.a")
+    assert forms == {"->x": {"rule": "y[1:] + [n]"}, "y": {"shape": "[n,...]", "must": "len(y) < 4"}}
+    assert C.array_row({"name": "y", "shape": "[...]"}, told=forms["y"])["must"] == "len(y) < 4"
+    assert C.told_row({"name": "y", "kind": "array", "required": True, "shape": "[n]", "rank": 1}, {"must": "count(y) > 1"}) == {
+        "name": "y", "kind": "array", "required": True, "shape": "[n]", "rank": 1, "must": "count(y) > 1"}
     for bad in ("m.a\t->x\tminimum\t2\tf\tw", "m.a\tx\trule\tmatmul\tf\tw", "m.a\t->x\trule\tproduct\tf\tw", "m.a\tx\tshape\tn by n\tf\tw",
-                "m.a\tx\tlength\t3\tf\tw", "m.a\tx\tshape\t[n]\tf"):
+                "m.a\tx\tlength\t3\tf\tw", "m.a\tx\tshape\t[n]\tf", "m.a\t->x\trule\tsorted(y)\tf\tw", "m.a\t->x\tmust\tlen(y) == 2\tf\tw",
+                "m.a\ty\tmust\tlen(y) = 2\tf\tw"):
         table.write_text(bad + "\n")
         with pytest.raises(C.CatalogError, match="facts.tsv:1: "):
             C.read_call_facts(table)
@@ -557,7 +565,47 @@ def shapes_of_the_tables():
 def test_each_rule_of_an_answer_is_one_the_core_knows():
     text = (ROOT / "src/catalog/answer_shapes.mojo").read_text()
     assert [rule for rule in C.RULES if 'rule == "%s"' % rule not in text] == []
-    assert {form["rule"] for form in shapes_of_the_tables()[1] if "rule" in form} == set(C.RULES)  # (none is idle)
+    used = {form["rule"] for form in shapes_of_the_tables()[1] if "rule" in form}
+    assert {rule for rule in used if C.read_expression(rule) is None or rule.isidentifier()} == set(C.RULES)  # (none is idle)
+
+
+def expressions():
+    """[(the path or the pattern, the name, the expression)] of CALL_TABLE."""
+    return [(where, name, value) for where, name, fact, value, _, _ in C.read_call_facts(ROOT / C.CALL_TABLE)
+            if fact == C.TRUTH or fact == "rule" and value not in C.RULES]
+
+
+def test_what_an_expression_is_made_of():
+    read = C.read_expression
+    assert read("broadcast(n, p[:-1]) + [k, k // 2]") == ({"n", "p", "k"}, set())
+    assert read("without(x, call.axis, call.keepdims) if call.axis is not None else []") == ({"x"}, {"axis", "keepdims"})
+    assert read("call.reduction == 'none' and not len(x) >= 2") == ({"x"}, {"reduction"})
+    for bad in ("x +", "x / 2", "x ** 2", "sorted(x)", "len(x, y)", "x.shape", "1 < n < 3", "n is 3", "x == None", "x[::2]", "n * 0.5", "{x}",
+                "lambda: x", "x if y", "max(a for a in x)", "broadcast(*x)", "without(x, axis=1)"):
+        assert read(bad) is None, bad
+
+
+def test_an_expression_reads_what_its_call_has():
+    """Each name of an expression is an array of every function it speaks of, or a symbol of the shapes that the schema or the table states; each
+    call.x is an argument. Its functions are the core's own, each used and each said (SHAPE_WORDS)."""
+    functions, wrong = schema_functions(), []
+    symbols = {m for shape in shapes_of_the_tables()[0] for m in C.re.findall(r"[A-Za-z_]\w*", shape)}
+    for file in (ROOT / "src/core/schema/functions").glob("*.json"):
+        symbols |= {m for shape in C.re.findall(r'"shape": *"([^"]*)"', file.read_text()) for m in C.re.findall(r"[A-Za-z_]\w*", shape)}
+    for where, name, text in expressions():
+        names, called = C.read_expression(text)
+        fits = [p for p in functions if C.fnmatch.fnmatchcase(p, where)] if "*" in where else [where]
+        for path in fits:
+            arguments, answers = functions.get(path, (set(), set()))
+            if name not in ("->*",) and name.removeprefix("->") not in (answers if name.startswith("->") else arguments):
+                continue
+            wrong += ["%s %s: %s has no argument %s" % (where, name, path, n) for n in sorted(called - arguments)]
+            wrong += ["%s %s: %s has no array and no symbol %s" % (where, name, path, n) for n in sorted(names - arguments - symbols)]
+    assert wrong == []
+    used = {word for _, _, text in expressions() for word in C.re.findall(r"\b(\w+)\(", text)}
+    said = {word.removesuffix("()") for word, kind, _ in C.SHAPE_WORDS if kind == "function"}
+    core = (ROOT / "src/catalog/shape_expression.mojo").read_text()
+    assert used == said == set(C.FUNCTIONS) and [w for w in said if 'name == "%s"' % w not in core] == []
 
 
 def test_each_operator_of_a_shape_is_one_the_core_knows_with_its_operands():
@@ -583,7 +631,8 @@ def test_the_words_of_the_shapes_are_written_once(tree):
     files, _ = made(tree)
     words = rows(files, "shape_words.tsv")
     assert [tuple(line) for line in words] == [line for line in C.SHAPE_WORDS]
-    assert len({line[0] for line in words}) == len(words) and {line[1] for line in words} == {"rule", "operator", "form"}
+    assert len({line[0] for line in words}) == len(words) and {line[1] for line in words} == {
+        "rule", "operator", "form", "expression", "function"}
 
 
 def test_where_a_sparse_matrix_goes():
@@ -608,7 +657,7 @@ def test_what_is_counted_of_the_shapes(tree):
     assert one(parameters=[x], returns=[{"name": "status", "kind": "array", "dtype": "TEXT"}]) == ("complete", [])
     assert one(parameters=[x], returns=[{"name": "nnz", "kind": "array", "dtype": "I64"}]) == ("partial", ["->nnz"])
     # (why a shape can not be said is a statement; so are a rule, and the argument whose shape an answer has)
-    for told in ({"undecided": "as many as it finds"}, {"rule": "same"}, {"shape_of": "x"}):
+    for told in ({"undecided": "as many as it finds"}, {"rule": "same"}, {"rule": "x[1:]"}, {"shape_of": "x"}, {"must": "len(z) == 2"}):
         assert one(parameters=[x], returns=[dict(silent, **told)]) == ("complete", [])
     # (and of an argument of any shape, that the answer has its shape, or follows from it by a rule)
     other = dict(silent, name="y")

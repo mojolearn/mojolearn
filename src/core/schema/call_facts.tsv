@@ -7,8 +7,10 @@
 #   name    an argument, or "->" and the name of an answer; "->*" every answer that no line names
 #   fact    shape: its axes as the schema writes them, "[m,n]", forms with " or " between; "..." first or last for any more axes. An axis is a
 #           symbol, a number, a sum or a product of them with spaces ("n + 3"), or "=horizon", the number the call gives that argument.
-#           shape_of: the argument whose shape it has (of an argument too: a mask that must have its image's). rule (of an answer): a word of src/catalog/answer_shapes.mojo.
-#           undecided: why no form can be stated, in words. minimum, exclusive_minimum, maximum, exclusive_maximum: the range of a number
+#           shape_of: the argument whose shape it has (of an argument too: a mask that must have its image's). rule (of an answer): a word of src/catalog/answer_shapes.mojo,
+#           or an expression of the arguments' shapes, as Python writes it: "broadcast(n, p[:-1]) + [k]" (src/catalog/shape_expression.mojo has the
+#           language). must (of an argument, beside its shape): an expression that is true of every call that the operation takes.
+#           undecided: why no form can be stated, in words: a shape that the values decide, a list or a mapping, what a program answers. minimum, exclusive_minimum, maximum, exclusive_maximum: the range of a number
 #   file    the file under src that refuses a call that does not satisfy it, or that sizes the answer
 #   words   words of that file which say so. tools/tests/test_gen_catalog.py fails when they are no longer there, so an admission can not change
 #           without its line; and on a path, a name or a fact that is none. Written from the code, never from a doc

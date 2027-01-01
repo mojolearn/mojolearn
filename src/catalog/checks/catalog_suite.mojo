@@ -26,6 +26,7 @@ from catalog.installed import catalog_agrees
 from catalog.kept import catalog_index_kept, catalog_index_read
 from catalog.portability import catalog_portability
 from catalog.search import SearchFilter, catalog_search
+from catalog.shape_expression import SHAPE_NONE, SHAPE_SEVERAL, SHAPE_TUPLE, SHAPE_UNKNOWN, ShapeScope, ShapeValue, shape_expression
 from catalog.table import text_words, tsv_read
 from checks.native_tests.testsuite_cases import require
 from core.native_json_value import JsonDoc, json_add_array, json_count, json_item, json_string
@@ -580,17 +581,109 @@ def check_steps_by_what_they_give() raises:
     _judged(home, inputs + '"arrays": {"x": "x", "y": "y"}, "values": {"b": [1, 2, 3, 4]}}]}', unread)
 
 
+def _expressed(text: String, values: String, wanted: String) raises:
+    """An expression's value as text, where x is (5, 3), v (4, 1, 3), xs a list of (2, 3) and (4, 3), z left out, u not known and the symbol
+    n 7; "?" one that is not known, "None" none, or words of its refusal."""
+    var scope = ShapeScope()
+    var x = ShapeValue(SHAPE_TUPLE)
+    x.dims = [5, 3]
+    scope.put(String("x"), x)
+    var v = ShapeValue(SHAPE_TUPLE)
+    v.dims = [4, 1, 3]
+    scope.put(String("v"), v)
+    var xs = ShapeValue(SHAPE_SEVERAL)
+    var one: List[Int] = [2, 3]
+    var two: List[Int] = [4, 3]
+    xs.several.append(one^)
+    xs.several.append(two^)
+    scope.put(String("xs"), xs)
+    scope.put(String("z"), ShapeValue(SHAPE_NONE))
+    scope.put(String("u"), ShapeValue(SHAPE_UNKNOWN))
+    scope.symbols.append(String("n"))
+    scope.lengths.append(7)
+    var got = String("")
+    try:
+        var value = shape_expression(text, scope, _numbers_of(values))
+        got = String(value.number)
+        if value.kind == SHAPE_TUPLE:
+            got = shape_text(value.dims)
+        elif value.kind == SHAPE_NONE:
+            got = String("None")
+        elif value.kind == SHAPE_UNKNOWN:
+            got = String("?")
+    except problem:
+        got = String(problem)
+    require(got == wanted or (wanted.byte_length() > 12 and got.find(wanted) >= 0), text + " " + values + ": got " + got + ", wanted " + wanted)
+
+
+def check_shape_expressions() raises:
+    """Worked by hand, as Python works them out of the shapes as tuples."""
+    var no = String("{}")
+    var texts: List[String] = ["x", "x[:-1] + [n]", "x[1:] + v[-1:]", "x[-1]", "[n // 2 + 1, n - 2 * 3]", "-(-n // 2)", "-n // 2", "n % 4", "(n - 1) * 2",
+                               "[2] * len(v)", "broadcast(x, v, z)", "broadcast(xs)", "broadcasts(xs, x)", "stretches(x[1:], x)", "stretches(x, x[1:])",
+                               "joined(xs, 0)", "count(v)", "max(v)", "min(n, 3, 9)", "squeezed(v)", "placed(v, 1, x)", "without(v, -2)", "without(v, None, True)",
+                               "along(v, 2, n)", "along(v, None, n)", "x[:9] == x and not z", "len(x) == 2 or u", "u and z is not None", "u or n > 7",
+                               "x if z is None else [1]", "[1] if n < 7 else x if n <= 7 else [2]", "[] if z is not None else [n, 1]", "u", "[n, q]", "z", "len(xs)"]
+    var wanted: List[String] = ["(5, 3)", "(5, 7)", "(3, 3)", "3", "(4, 1)", "4", "-4", "3", "12",
+                                "(2, 2, 2)", "(4, 5, 3)", "the shapes (2, 3) and (4, 3) do not broadcast", "0", "1", "0",
+                                "(6, 3)", "12", "4", "3", "(4, 3)", "(4, 5, 3, 3)", "(4, 3)", "(1, 1, 1)",
+                                "(4, 1, 7)", "(7,)", "1", "1", "0", "?",
+                                "(5, 3)", "(5, 3)", "(7, 1)", "?", "?", "None", "2"]
+    for k in range(len(texts)):  # small-loop(some expressions)
+        _expressed(texts[k], no, wanted[k])
+    # what the call gives: a number, a list, a word, none; a default is given as any other (`CallNumbers.take`)
+    _expressed(String("without(x, call.axis, call.keepdims)"), String('{"axis": 0, "keepdims": true}'), String("(1, 3)"))
+    _expressed(String("without(v, call.axis)"), String('{"axis": [0, 2]}'), String("(1,)"))
+    _expressed(String("call.size + x[1:] if len(x) == 2 else x"), String('{"size": [6, 2]}'), String("(6, 2, 3)"))
+    _expressed(String("[n] if call.reduction == 'none' else []"), String('{"reduction": "none"}'), String("(7,)"))
+    _expressed(String("[n] if call.reduction == 'none' else []"), String('{"reduction": "mean"}'), String("()"))
+    _expressed(String("[n] if call.reduction is None else []"), no, String("(7,)"))
+    _expressed(String("[call.k]"), String('{"k": 2.5}'), String("?"))
+    # a refusal is raised where the answer depends on it, and only there
+    _expressed(String("without(x, call.axis)"), String('{"axis": 2}'), String("axis 2 is out of range for an array of 2 axes"))
+    _expressed(String("without(x, call.axis) if call.axis < 2 else [0]"), String('{"axis": 2}'), String("(0,)"))
+    _expressed(String("[n - 9]"), no, String("axis 0 would be -2 long"))
+    _expressed(String("x[2]"), no, String("axis 2 is asked of an array of the shape (5, 3)"))
+
+
+def check_steps_by_expressions() raises:
+    """A step whose entry says an answer's shape by an expression, and of an argument what it must be."""
+    var home = _home("expressions")
+    _put(home + "/facets.tsv", _FACETS)
+    var entry = String('{"path":"a.f","kind":"function","parameters":[{"name":"p","kind":"array","required":true,"shape":"[...,k]"},')
+    entry += '{"name":"n","kind":"array","required":true,"shape":"[...]","must":"broadcasts(n, p[:-1])"},'
+    entry += '{"name":"size","kind":"list|None","default":null}],"returns":['
+    entry += '{"name":"cov","kind":"data","shape":"[...]","rule":"(call.size or broadcast(n, p[:-1])) + [k, k]"}],'
+    entry += '"devices":["cpu"],"gradients":[],"composable":"node"}'
+    _put(home + "/shards/a.jsonl", entry + "\n")
+    _put(home + "/index.tsv", "a.f\tfunction\ta\t1\ta.jsonl\t0\t" + String(entry.byte_length()) + "\tAdds.\tplus\n")
+    var inputs = String('{"inputs": {"p": {"shape": [5, 3]}, "n": {"shape": [2, 1]}, "m": {"shape": [4]}}, "steps": [{"name": "a", "operation": "a.f", ')
+    var fits: List[String] = ['"valid": true', '"name": "a.cov", "shape": [2, 5, 3, 3]']
+    _judged(home, inputs + '"arrays": {"p": "p", "n": "n"}}]}', fits)
+    var sized: List[String] = ['"valid": true', '"name": "a.cov", "shape": [6, 3, 3]']
+    _judged(home, inputs + '"arrays": {"p": "p"}, "values": {"n": 9, "size": [6]}}]}', sized)  # (an array written as one number)
+    var apart: List[String] = ['"valid": false', "n must satisfy broadcasts(n, p[:-1]): the shapes are p (5, 3), n (4,)"]
+    _judged(home, inputs + '"arrays": {"p": "p", "n": "m"}}]}', apart)
+
+
 def check_shape_words() raises:
     """describe says what the words of an entry's shapes mean, and no others."""
     var home = _home("words")
     _put(home + "/facets.tsv", _FACETS)
-    _put(home + "/shape_words.tsv", "same\trule\tThe first's.\npool\toperator\tA pool.\nconv\toperator\tA window.\n*\tform\tA count.\n")
+    _put(home + "/shape_words.tsv", "same\trule\tThe first's.\npool\toperator\tA pool.\nconv\toperator\tA window.\n*\tform\tA count.\n"
+         + "x[1:]\texpression\tAs Python.\nlen()\tfunction\tHow many axes.\ncount()\tfunction\tHow many numbers.\n")
     var entry = String('{"path":"a.f","returns":[{"rule":"same"},{"shape":"[n,conv:l:k:0:1]"}],"doc":"a pool: none"}')
     _put(home + "/shards/a.jsonl", entry + "\n")
     _put(home + "/index.tsv", "a.f\tfunction\ta\t3\ta.jsonl\t0\t" + String(entry.byte_length()) + "\tAdds.\tplus\n")
     var held = catalog_index_read(home)
     _is(catalog_describe(held, "a.f", "", True), String(entry[byte=0:entry.byte_length() - 1])
         + ', "shape_words": {"same": "The first\'s.", "conv": "A window."}}', "the words of an entry's shapes")
+    var said = String('{"path":"a.f","parameters":[{"must":"len(x) == 2"}],"returns":[{"rule":"x[1:]"}]}')
+    _put(home + "/shards/a.jsonl", said + "\n")
+    _put(home + "/index.tsv", "a.f\tfunction\ta\t3\ta.jsonl\t0\t" + String(said.byte_length()) + "\tAdds.\tplus\n")
+    var again = catalog_index_read(home)
+    _is(catalog_describe(again, "a.f", "", True), String(said[byte=0:said.byte_length() - 1])
+        + ', "shape_words": {"x[1:]": "As Python.", "len()": "How many axes."}}', "the words of an entry's expressions")
 
 
 def run_checks() raises:
@@ -600,6 +693,8 @@ def run_checks() raises:
     check_rules_of_the_call()
     check_rules_of_names()
     check_steps_by_what_they_give()
+    check_shape_expressions()
+    check_steps_by_expressions()
     check_shape_words()
     check_file()
     check_order()

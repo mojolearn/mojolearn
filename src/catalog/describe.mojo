@@ -18,6 +18,7 @@ from core.text_utf8 import text_of_file
 from catalog.kept import CatalogIndex
 from catalog.place import catalog_piece, catalog_text
 from catalog.search import SCORE_KEYWORD, SCORE_NAME, _names
+from catalog.shape_expression import is_shape_expression
 from catalog.table import TsvTable, text_words, tsv_read, words_scored
 
 #: the language of the shared entries' examples, and of a recipe whose row names none
@@ -170,8 +171,24 @@ def _view(held: CatalogIndex, row: Int, path: String, language: String) raises -
                          places.number(at, places.column("length"), language + "/index.tsv"))
 
 
+def _has_expression(text: String) -> Bool:
+    """Whether an entry says a shape or a truth by an expression (catalog/shape_expression.mojo)."""
+    if text.find('"must":"') >= 0:
+        return True
+    var at = text.find('"rule":"')
+    while at >= 0:  # small-loop(one entry's rules)
+        var first = at + 8
+        var last = text.find('"', first)
+        if last < 0:
+            return False
+        if is_shape_expression(String(text[byte=first:last])):
+            return True
+        at = text.find('"rule":"', last)
+    return False
+
+
 def _with_shape_words(held: CatalogIndex, text: String) raises -> String:
-    """The entry `text` with a member more, "shape_words": what each rule and operator that its shapes name means, by the catalog's one
+    """The entry `text` with a member more, "shape_words": what each rule, operator and function that its shapes name means, by the catalog's one
     table of them (shape_words.tsv); as it is where it names none, or the catalog has no such table."""
     var path = held.directory + "/shape_words.tsv"
     if not exists(path):
@@ -180,13 +197,18 @@ def _with_shape_words(held: CatalogIndex, text: String) raises -> String:
     var words = tsv_read(path, known)
     var kind_at = words.column("kind")
     var said = String("")
-    for r in range(words.rows):  # small-loop(some fifty words)
+    var expressed = _has_expression(text)
+    for r in range(words.rows):  # small-loop(some eighty words)
         var word = words.cell(r, words.column("word"))
         var used = False
         if words.cell_is(r, kind_at, "rule"):
             used = text.find('"rule":"' + word + '"') >= 0
         elif words.cell_is(r, kind_at, "form"):
             used = text.find("[" + word) >= 0
+        elif words.cell_is(r, kind_at, "expression"):
+            used = expressed
+        elif words.cell_is(r, kind_at, "function"):  # ("len()": an expression calls it as "len(")
+            used = expressed and text.find(String(word[byte=0:word.byte_length() - 1])) >= 0
         else:
             used = text.find("," + word + ":") >= 0 or text.find("[" + word + ":") >= 0
         if used:

@@ -183,12 +183,34 @@ SHAPE_WORDS = (
     ("resize", "operator", "resize:l:a:n is size, or l * scale_factor rounded down."),
     ("multiple", "operator", "multiple:x:g is x, which g must divide."),
     ("*", "form", "[*c] is an array of c numbers in any shape; [*m,d] has d on its last axis and m in all on those before it."),
+    # an EXPRESSION, a rule that is no word, or an argument's `must`: src/catalog/shape_expression.mojo reads it, `read_expression` holds it
+    ("x[1:]", "expression", "A shape worked out as Python works it out, from the arguments' names: an array's stands for its shape, a tuple (None where "
+     "it is left out), cut and joined as tuples are; call.axis is what the call gives axis, or its default; any other name is that axis's length "
+     "in the shapes. An argument's must is a truth: where it does not hold, the operation refuses the argument."),
+    ("len()", "function", "How many axes, or items."),
+    ("count()", "function", "How many numbers an array of that shape holds."),
+    ("min()", "function", "The least of the numbers, or of a tuple's."),
+    ("max()", "function", "The largest of the numbers, or of a tuple's."),
+    ("broadcast()", "function", "The shape that the shapes broadcast to, as NumPy; one that is None is left out, and a list of arrays is every one of them."),
+    ("broadcasts()", "function", "Whether the shapes broadcast."),
+    ("stretches()", "function", "Whether the first shape broadcasts to the second as it is."),
+    ("without()", "function", "without(x, axis, keep): x without that axis, or the axes of a list, every one where axis is None; where keep is true an "
+     "axis of 1 in their place."),
+    ("along()", "function", "along(x, axis, n): x with that axis n long; (n,) where axis is None."),
+    ("placed()", "function", "placed(x, axis, y): x with the axes y in the place of that axis."),
+    ("squeezed()", "function", "x without its axes of 1."),
+    ("joined()", "function", "joined(x, axis): the arrays of a list one behind another along axis; they agree on every other."),
 )
 RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
+#: the functions of an expression, each with the counts of values it takes
+FUNCTIONS = {"len": (1,), "count": (1,), "min": range(1, 9), "max": range(1, 9), "broadcast": range(1, 17), "broadcasts": range(2, 17),
+             "stretches": (2,), "without": (2, 3), "along": (3,), "placed": (3,), "squeezed": (1,), "joined": (2,)}
 #: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an array's form one of the first;
 #: "undecided": why no form can be stated, in words (an answer as long as the data makes it)
 CALL_TABLE = "src/core/schema/call_facts.tsv"
 FORM_FACTS = ("shape", "shape_of", "rule", "undecided")
+#: of an argument alone, beside its form: a truth of the call that the operation refuses it without, an expression
+TRUTH = "must"
 RANGE_FACTS = ("minimum", "exclusive_minimum", "maximum", "exclusive_maximum")
 #: the name of a line that speaks of every answer of the function that no line names
 EVERY_ANSWER = "->*"
@@ -315,12 +337,51 @@ def number_of(text):
     return int(text) if re.fullmatch(r"-?\d+", text) else float(text)
 
 
+#: the parts of Python that an expression is made of (src/catalog/shape_expression.mojo reads no other)
+EXPRESSION_NODES = (ast.Expression, ast.IfExp, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.USub, ast.BinOp, ast.Add, ast.Sub, ast.Mult,
+                    ast.FloorDiv, ast.Mod, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.Call,
+                    ast.Subscript, ast.Slice, ast.Attribute, ast.Name, ast.Constant, ast.List, ast.Load)
+
+
+def read_expression(text):
+    """({the names it reads: arrays and symbols}, {the arguments it reads as call.x}) of an expression; None for what is none: another part of
+    Python, a function that there is not, or one of another count of values."""
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        return None
+    names, called, functions = set(), set(), set()
+    for node in ast.walk(tree):
+        if not isinstance(node, EXPRESSION_NODES):
+            return None
+        if isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Name) or node.keywords or len(node.args) not in FUNCTIONS.get(node.func.id, ()):
+                return None
+            functions.add(node.func)
+        elif isinstance(node, ast.Attribute):
+            if not isinstance(node.value, ast.Name) or node.value.id != "call":
+                return None
+            called.add(node.attr)
+        elif isinstance(node, ast.Compare):
+            # (one comparison, "a < b"; "is" asks for None alone)
+            none = isinstance(node.comparators[0], ast.Constant) and node.comparators[0].value is None
+            if len(node.ops) != 1 or isinstance(node.ops[0], (ast.Is, ast.IsNot)) != none:
+                return None
+        elif isinstance(node, ast.Slice) and node.step is not None or isinstance(node, ast.Constant) and isinstance(node.value, float):
+            return None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node not in functions and node.id != "call":
+            names.add(node.id)
+    return names, called
+
+
 def read_call_facts(path):
     """[(a path or a pattern, a name, a fact, its value, the file, its words)] of CALL_TABLE, in its order."""
     out = []
     for number, (where, name, fact, value, file, words) in table_lines(path, 6):
-        if fact not in FORM_FACTS + RANGE_FACTS or (fact == "rule" and not name.startswith("->")) or (
-                fact in RANGE_FACTS and name.startswith("->")) or (fact == "rule" and value not in RULES):
+        if fact not in FORM_FACTS + RANGE_FACTS + (TRUTH,) or (fact == "rule") > name.startswith("->") or (
+                fact in RANGE_FACTS + (TRUTH,) and name.startswith("->")) or (fact == "rule" and value not in RULES and not (
+                    re.search(r"[\[( .]", value) and read_expression(value))) or (fact == TRUTH and not read_expression(value)):
             raise CatalogError("%s:%d: %s of %s is no fact this table states" % (path.name, number, fact, name))
         if fact == "shape" and not shape_forms(value):
             raise CatalogError("%s:%d: a shape is its axes in brackets, \"[m,n]\"" % (path.name, number))
@@ -827,13 +888,13 @@ class Source:
             # (one end is one fact, whichever of the two states it: an inclusive bound beside an exclusive one would be two)
             ends = {k.replace("exclusive_", "") for k in held}
             ranges[name] = {**{k: v for k, v in ranges.get(name, {}).items() if k.replace("exclusive_", "") not in ends}, **held}
-        return ranges, {name: {k: v for k, v in held.items() if k in FORM_FACTS} for name, held in told.items()}
+        return ranges, {name: {k: v for k, v in held.items() if k in FORM_FACTS + (TRUTH,)} for name, held in told.items()}
 
     def forms_of_class(self, path):
         """`facts_of_call`'s forms of a class's constructor ("nn.Conv2d()") or method ("nn.Conv2d().forward"): the lines of CALL_TABLE whose
         path has the parentheses, so that no pattern of a module's functions fits a class."""
         told = call_facts_of(self.class_facts, path)
-        return {name: {k: v for k, v in held.items() if k in FORM_FACTS} for name, held in told.items()}
+        return {name: {k: v for k, v in held.items() if k in FORM_FACTS + (TRUTH,)} for name, held in told.items()}
 
     def gradient_words(self, path):
         """(what the core's refusal of a gradient through function `path` says: which arguments its rule serves, or why none; {a family
@@ -1386,7 +1447,7 @@ def array_row(a, forced=(), item_of=None, told=None):
     return row(name=a["name"], kind="float|array" if number else kind,
                required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
                default=a.get("number") if number else None, shape=shape, rank=rank_of(shape), shape_of=(told or {}).get("shape_of"),
-               undecided=(told or {}).get("undecided"),
+               undecided=(told or {}).get("undecided"), must=(told or {}).get(TRUTH),
                dtype="|".join(a.get("dtypes") or []), cast_from="|".join(a.get("cast_from") or []), sparse=True if takes_sparse(a) else None,
                doc=a.get("doc"), item_of=item_of)
 
@@ -1395,7 +1456,8 @@ def told_row(r, told):
     """A row of a class's argument or answer with what CALL_TABLE states of its form, which goes before what its schema says."""
     if not told:
         return r
-    kept = {k: v for k, v in r.items() if k not in FORM_FACTS and (k != "rank" or "shape" not in told)}
+    formed = any(k in told for k in FORM_FACTS)  # (a truth alone leaves the schema's form)
+    kept = {k: v for k, v in r.items() if not (formed and k in FORM_FACTS) and (k != "rank" or "shape" not in told)}
     return dict(kept, **told, **({"rank": rank_of(told["shape"])} if "shape" in told and "required" in r else {}))
 
 
@@ -1626,7 +1688,7 @@ def catalog_files(source):
 
 def shape_stated(r):
     """Whether a row of an array says its shape, or why none can be said: "[...]", any shape at all, says neither."""
-    return bool(r.get("rule") or r.get("shape_of") or r.get("undecided") or r.get("rows")) or any(
+    return bool(r.get("rule") or r.get("shape_of") or r.get("undecided") or r.get("rows") or r.get(TRUTH)) or any(
         form != ["..."] for form in shape_forms(r.get("shape")))
 
 
