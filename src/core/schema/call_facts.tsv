@@ -1776,3 +1776,120 @@ linalg.matmul_toeplitz	->y	undecided	the stack's axes, the rows of c, and x's co
 linalg.solve_circulant	c	undecided	any shape whose axis caxis is as long as b's axis baxis	decomposition/matrix_fn_entry.mojo	 are incompatible
 linalg.solve_circulant	b	undecided	any shape whose axis baxis is as long as c's axis caxis	decomposition/matrix_fn_entry.mojo	 are incompatible
 linalg.solve_circulant	->x	undecided	the other axes of c and of b broadcast, and the solution's axis at outaxis	decomposition/matrix_fn_entry.mojo	destination: axis
+# ---- odr: n observations of m variables (a row each) and q responses, p parameters
+odr.*	x	shape	[n] or [m,n]	odr/admit.mojo	: x must be (n,), or (m, n) with a row for each of its m variables, got shape
+odr.*	y	shape	[] or [n] or [q,n]	odr/admit.mojo	: y must be the responses, (n,) or (q, n), or, for an implicit model, the whole number q of its
+odr.*	beta0	shape	[p]	odr/admit.mojo	: beta0 must be the parameters' start, (p,), got shape
+odr.model_*	beta	shape	[p]	odr/odr_fn_entry.mojo	: beta must be the parameters, (p,), got shape
+odr.*	ifixb	shape	[p]	odr/admit.mojo	 must hold a number for each of the
+odr.*	stpb	shape	[p]	odr/admit.mojo	 must hold a number for each of the
+odr.*	sclb	shape	[p]	odr/admit.mojo	 must hold a number for each of the
+odr.*	delta0	shape	[n] or [m,n]	odr/admit.mojo	: delta0 must have the shape of x,
+odr.*	scld	undecided	x's shape, or (m,) for one number a variable	odr/admit.mojo	: scld must have the shape of x,
+odr.*	stpd	undecided	x's shape, or (m,) for one number a variable	odr/admit.mojo	: stpd must have the shape of x,
+odr.*	ifixx	undecided	x's shape, or (m,) for one number a variable	odr/admit.mojo	 must have the shape of x,
+odr.*	fix	undecided	x's shape, or (m,) for one number a variable	odr/admit.mojo	 must have the shape of x,
+odr.*	we	undecided	one number, one for each observation, or a (q, q) matrix for all or for each	odr/odr_fn_entry.mojo	_weight_shape(g.data.we, g.data.q, g.data.n)
+odr.*	wd	undecided	one number, one for each observation, or a (m, m) matrix for all or for each	odr/odr_fn_entry.mojo	_weight_shape(g.data.wd, g.data.m, g.data.n)
+odr.odr_vjp	grad_beta	shape	[p]	odr/odr_fn_entry.mojo	: grad_beta has the shape of beta, (
+odr.odr_vjp	grad_delta	shape	[n] or [m,n]	odr/odr_fn_entry.mojo	: grad_delta has the shape of x,
+odr.odr_vjp	->grad_x	shape_of	x	odr/odr_fn_entry.mojo	places.add("grad_x", x_shape, there)
+odr.odr_vjp	->grad_y	shape_of	y	odr/odr_fn_entry.mojo	places.add("grad_y", g.data.y_shape(), there)
+odr.odr_vjp	->grad_extra_args	shape_of	extra_args	odr/odr_fn_entry.mojo	places.add("grad_extra_args", odr_shape(q, A_ARGS), there)
+odr.odr_vjp	->grad_we	shape_of	we	odr/odr_fn_entry.mojo	places.add("grad_we", _weight_shape(g.data.we, g.data.q, g.data.n), there)
+odr.odr_vjp	->grad_wd	shape_of	wd	odr/odr_fn_entry.mojo	places.add("grad_wd", _weight_shape(g.data.wd, g.data.m, g.data.n), there)
+odr.*	->beta	shape	[p]	odr/odr_fn_entry.mojo	_put("beta", beta, List[Int](length=1, fill=p))
+odr.*	->sd_beta	shape	[p]	odr/odr_fn_entry.mojo	_put("sd_beta", deviations, List[Int](length=1, fill=p))
+odr.*	->cov_beta	shape	[p,p]	odr/odr_fn_entry.mojo	_put("cov_beta", variances, square)
+odr.odr	->delta	shape_of	x	odr/odr_fn_entry.mojo	places.add("delta", x_shape, there)
+odr.odr	->eps	shape_of	y	odr/odr_fn_entry.mojo	places.add("eps", y_shape, there)
+odr.odr	->xplus	shape_of	x	odr/odr_fn_entry.mojo	places.add("xplus", x_shape, there)
+odr.odr	->y	shape_of	y	odr/odr_fn_entry.mojo	places.add("y", y_shape, there)
+odr.*	->delta	undecided	the shape of the data's x	odr/odr_fn_entry.mojo	places.add("delta", x_shape, there)
+odr.*	->eps	undecided	the shape of the data's y	odr/odr_fn_entry.mojo	places.add("eps", y_shape, there)
+odr.*	->xplus	undecided	the shape of the data's x	odr/odr_fn_entry.mojo	places.add("xplus", x_shape, there)
+odr.make_*	->x	shape_of	x	odr/odr_fn_entry.mojo	var shape = odr_shape(q, A_X + k)
+odr.make_*	->y	shape_of	y	odr/odr_fn_entry.mojo	var shape = odr_shape(q, A_X + k)
+odr.*	->y	undecided	the shape of the data's y	odr/odr_fn_entry.mojo	places.add("y", y_shape, there)
+odr.*	->work	shape	[words]	odr/odr_fn_entry.mojo	places.add("work", List[Int](length=1, fill=g.data.m * g.data.n + p + WR_LEN), there, MEMBER_F64)
+odr.make_*	->data	shape	[words]	odr/odr_fn_entry.mojo	fields.append(_packed("data", data.packed()))
+odr.*	->model	shape	[words]	odr/odr_fn_entry.mojo	fields.append(_packed("model", model.packed()))
+odr.model_*	->values	undecided	the responses where there are several, then the parameters or the variables of a derivative, then the observations	odr/odr_fn_entry.mojo	(q, p, n) or (q, m, n), an axis of one response or of a one-dimensional x left out
+odr.data_*_weights	->weights	undecided	the shape of the weight the data was given	odr/odr_fn_entry.mojo	f5_field("weights", MEMBER_F32, _weight_shape(form, k, n), False)
+odr.*	maxit	maximum	16777216	odr/admit.mojo	: maxit must be at most 16777216, got
+# ---- cde: a series of l rows in c channels, any axes before them; the path's coefficients with a row for each knot or each piece
+cde.natural_cubic_coeffs	x	shape	[...,l,c]	cde/path_entry.mojo	: x must be a series of two rows or more, (..., length, channels), got shape
+cde.hermite_cubic_coefficients_with_backward_differences	x	shape	[...,l,c]	cde/path_entry.mojo	: x must be a series of two rows or more, (..., length, channels), got shape
+cde.linear_interpolation_coeffs	x	shape	[...,l,c]	cde/path_entry.mojo	: x must be a series of two rows or more, (..., length, channels), got shape
+cde.interpolation_coeffs_vjp	x	shape	[...,l,c]	cde/path_entry.mojo	: x must be a series of two rows or more, (..., length, channels), got shape
+cde.logsig_windows*	x	shape	[...,l,c]	cde/path_entry.mojo	: x must be a series of two rows or more, (..., length, channels), got shape
+cde.natural_cubic_coeffs	->coeffs	shape	[...,l - 1,4 * c]	cde/path_entry.mojo	wide *= 4
+cde.hermite_cubic_coefficients_with_backward_differences	->coeffs	shape	[...,l - 1,4 * c]	cde/path_entry.mojo	wide *= 4
+cde.linear_interpolation_coeffs	->coeffs	undecided	x's shape, or with rectilinear 2 l - 1 rows	cde/path_entry.mojo	rows = 2 * rows - 1
+cde.interpolation_coeffs_vjp	grad_coeffs	undecided	the shape of the coefficients, which the interpolation decides	cde/path_entry.mojo	: grad_coeffs has the shape of the coefficients,
+cde.interpolation_coeffs_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place("grad_x", opt_shape(q, A_X))
+cde.*_path	coeffs	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
+cde.*_path	->X	shape_of	coeffs	cde/path_entry.mojo	var at = answers.place("X", opt_shape(q, A_X))
+cde.path_evaluate*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
+cde.cdeint*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
+cde.path_evaluate*	times	shape	[] or [T]	cde/path_entry.mojo	: times must be a number or one-dimensional, got shape
+cde.path_evaluate	->values	undecided	the path's axes before its last two, the times' and its channels	cde/path_entry.mojo	var shape = joined(joined(path.lead, asked.shape), [path.channels])
+cde.path_evaluate_vjp	grad_values	undecided	the shape of path_evaluate's answer	cde/path_entry.mojo	: grad_values has the shape of path_evaluate's answer,
+cde.path_evaluate_vjp	->grad_X	shape_of	X	cde/path_entry.mojo	var at = answers.place("grad_X", opt_shape(q, A_X))
+cde.path_evaluate*	nu	minimum	0	cde/path_entry.mojo	: nu must be 0, the path's value, or 1, its derivative, got
+cde.path_evaluate*	nu	maximum	1	cde/path_entry.mojo	: nu must be 0, the path's value, or 1, its derivative, got
+cde.cdeint*	z0	shape	[...,hidden]	cde/solve_entry.mojo	: z0 must be the state at the first time, (..., hidden), got shape
+cde.cdeint*	t	shape	[T]	cde/solve_entry.mojo	: t must hold the times to answer at, the first that of z0, got shape
+cde.cdeint*	args	undecided	the numbers of func's inputs after t and z, or a row of them for each of the batch	cde/solve_entry.mojo	: args must hold the numbers of func's inputs after t and z, (count,), or a row for each of the batch
+cde.cdeint	->z	undecided	the batch's axes, the times' and the state's	cde/solve_entry.mojo	var at = answers.place("z", shape)
+cde.cdeint_vjp	grad_z	undecided	the shape of cdeint's answer	cde/solve_entry.mojo	: grad_z has the shape of cdeint's answer,
+cde.logsig_windows	->logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	var shape = joined(series.lead, [laid.windows + 1, laid.words])
+cde.logsig_windows_vjp	grad_logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	: grad_logsignatures has the shape of logsig_windows' answer,
+cde.logsig_windows_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place("grad_x", opt_shape(q, A_X))
+cde.logsig_windows*	depth	minimum	1	cde/path_entry.mojo	: depth must be at least 1, got
+cde.logsig_windows*	window_length	exclusive_minimum	0	cde/path_entry.mojo	: window_length must be a positive finite number, got
+cde.neural_cde_*	coeffs	shape	[n,rows,channels]	cde/neural_entry.mojo	 channels, (series, rows, .), got shape
+cde.neural_cde_*	weights	shape	[w]	cde/neural_entry.mojo	: weights must hold the model's
+cde.neural_cde_init	->weights	shape	[w]	cde/neural_entry.mojo	answers.place("weights", List[Int](length=1, fill=count))
+cde.neural_cde_fit	->weights	shape	[w]	cde/neural_entry.mojo	String("weights"),List[Int](length=1, fill=all))
+cde.neural_cde_fit_vjp	grad_weights	shape	[w]	cde/neural_entry.mojo	: grad_weights has the shape of neural_cde_fit's weights, (
+cde.neural_cde_fit_vjp	->grad_weights	shape	[w]	cde/neural_entry.mojo	String("grad_weights") if BACK
+cde.neural_cde_fit_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	answers.place("grad_coeffs", opt_shape(q, A_X)) if with_x
+cde.neural_cde_fit_vjp	->grad_y	shape_of	y	cde/neural_entry.mojo	answers.place("grad_y", given) if with_y
+cde.neural_cde_predict	->outputs	shape	[n,=output_channels]	cde/neural_entry.mojo	var shape: List[Int] = [bench.series, bench.model.outputs]
+cde.neural_cde_predict_vjp	grad_outputs	shape	[n,=output_channels]	cde/neural_entry.mojo	: grad_outputs has the shape of neural_cde_predict's answer,
+cde.neural_cde_predict_vjp	->grad_weights	shape	[w]	cde/neural_entry.mojo	answers.place("grad_weights", List[Int](length=1, fill=all))
+cde.neural_cde_predict_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	paths_at = answers.place("grad_coeffs", opt_shape(q, A_X))
+cde.neural_cde_*	epochs	minimum	1	cde/neural_entry.mojo	: epochs must be at least 1, got
+cde.neural_cde_*	batch_size	minimum	1	cde/neural_entry.mojo	: batch_size must be None or at least 1, got
+cde.neural_cde_*	learning_rate	exclusive_minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
+cde.neural_cde_*	weight_decay	minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
+# ---- dae, dde: a state of n numbers, or a batch of B of them
+dae.*	y0	shape	[n] or [B,n]	dae/dae_entry.mojo	: y0 must be one state, (n,), or a batch of them, (B, n), got shape
+dae.*	yp0	shape	[n] or [B,n]	dae/dae_entry.mojo	: yp0 has the shape of y0,
+dae.*	mass	shape	[n,n]	dae/dae_entry.mojo	) matrix, a row an equation, or a
+dae.consistent_initial_conditions	->y	shape_of	y0	dae/dae_entry.mojo	f5_field("y", MEMBER_F32, shape, False)
+dae.consistent_initial_conditions	->yp	shape_of	y0	dae/dae_entry.mojo	f5_field("yp", MEMBER_F32, shape, False)
+dae.consistent_initial_conditions_vjp	grad_y	shape	[n] or [B,n]	dae/dae_entry.mojo	: grad_y and grad_yp have the shape of y0,
+dae.consistent_initial_conditions_vjp	grad_yp	shape	[n] or [B,n]	dae/dae_entry.mojo	: grad_y and grad_yp have the shape of y0,
+dae.solve_dae_vjp	grad_y	undecided	the shape of solve_dae's y, which the solve decides	dae/dae_entry.mojo	: grad_y has the shape of solve_dae's y,
+dae.*_vjp	->grad_y0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_y0", MEMBER_F32, y0_shape, False)
+dae.*_vjp	->grad_yp0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_yp0", MEMBER_F32, y0_shape, False)
+dae.*_vjp	->grad_args	undecided	the numbers of args, under a batch a row for each state	dae/dae_entry.mojo	f5_field("grad_args", MEMBER_F32, args_shape, False)
+dae.*	max_step	exclusive_minimum	0	dae/dae_entry.mojo	`max_step` must be positive.
+dde.*	t_span	shape	[2]	dde/dde_entry.mojo	: t_span must hold two times, (t0, tf), got shape
+dde.*	y0	shape	[n] or [B,n]	dde/dde_entry.mojo	: y0 must be the state at t0, (
+dde.*	args	undecided	a trajectory's numbers, or a row of them for each of a batch	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
+dde.*	history_args	undecided	a trajectory's numbers, or a row of them for each of a batch	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
+dde.solve_dde	->t	undecided	the times of t_eval the solve reached, or its own steps; a list of them under a batch without t_eval	dde/dde_entry.mojo	f5_field("t." + String(b) if batch else String("t"), MEMBER_F64, List[Int](length=1, fill=m), False)
+dde.solve_dde	->y	undecided	the batch, the state's numbers and the times; a list under a batch without t_eval	dde/dde_entry.mojo	f5_field("y." + String(b) if batch else String("y"), MEMBER_F32, shape, False)
+dde.solve_dde	->nfev	undecided	one number, or one for each of a batch	dde/dde_entry.mojo	f5_field("nfev", MEMBER_I32, one, False)
+dde.solve_dde	->status	undecided	one number, or one for each of a batch	dde/dde_entry.mojo	f5_field("status", MEMBER_I32, one, False)
+dde.solve_dde	->success	undecided	one number, or one for each of a batch	dde/dde_entry.mojo	f5_field("success", MEMBER_U8, one, True)
+dde.solve_dde	->message	undecided	one text, or one for each of a batch	dde/dde_entry.mojo	f5_text_field("message", texts, 1 if admitted.batch else 0)
+dde.solve_dde_vjp	grad_y	undecided	the shape of solve_dde's y, which holds the times the solve reached	dde/dde_entry.mojo	: grad_y has the shape of solve_dde's y,
+dde.solve_dde_vjp	->grad_y0	undecided	the state's numbers, under a batch a row for each trajectory	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
+dde.solve_dde_vjp	->grad_args	undecided	the numbers of args, under a batch a row for each trajectory	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
+dde.solve_dde_vjp	->grad_history_args	undecided	the numbers of history_args, under a batch a row for each trajectory	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
+dde.*	max_step	exclusive_minimum	0	dde/dde_entry.mojo	`max_step` must be positive.
+dde.*	first_step	exclusive_minimum	0	dde/dde_entry.mojo	`first_step` must be positive.
