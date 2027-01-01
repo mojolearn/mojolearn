@@ -357,7 +357,7 @@ READS = {
     "src/x_prep/prep_member.mojo": "Y_COLUMNS Y_SPLIT INVERSE PAIR UNFITTED",
     "src/statespace/statespace_member.mojo": "RESULT_THERE UNFITTED",
     "src/model_selection/split_member.mojo": "PAIR UNFITTED",
-    "src/mcrisk/copula_member.mojo": "UNFITTED",
+    "src/mcrisk/copula_member.mojo": "UNFITTED RESULT_THERE",   # (lane w1332: a copula's draws stay where `rvs` made them)
     "src/x_fft/sht_member.mojo": "UNFITTED",
     "src/survival/survival_member.mojo": "RESULT_THERE WIDE QUERY:8",   # (SURV_Q_COX_RESIDUALS)
     "src/survx/survx_member.mojo": "Y_COLUMNS RESULT_THERE WIDE Y_ALONE",
@@ -484,7 +484,10 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          "                              or plan.family == MEMBER_FAMILY_CAUSAL or plan.family == MEMBER_FAMILY_SIGNAL\n"
          "                              or plan.family == MEMBER_FAMILY_GEOSTAT\n"
          "                              # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)\n"
-         "                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS):\n",
+         # (lane w1371: lane w1332 added the copulas; their member says RESULT_THERE now, READS above)
+         "                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS\n"
+         "                              # (lane w1332: a copula's draws, `rvs`)\n"
+         "                              or plan.family == MEMBER_FAMILY_COPULA):\n",
          "        if answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0:  # (the kind's own word)\n"),
     ],
     CAPI: [
@@ -574,10 +577,11 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         ("            _put(state, member_state_new(family, params, n_params, device))\n",
          "            host_door_publish()  # before the state: its record keeps the entry (a repeat is one lock and a short scan)\n"
          "            _put(state, member_state_new(family, params, n_params, device))\n"),
-        ("            handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,\n",
+        # (lane w1371: the call is `function_run_planned` over the plan read once since lane w1351)
+        ("            handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,\n",
          "            if not verify_c_published():\n"
          "                host_door_publish()  # a caller that made no handshake: a function may fit an estimator it makes itself\n"
-         "            handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,\n"),
+         "            handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,\n"),
         # (audit w1185a) the families' refusals as one constant (core/guards_gathered.mojo): every family's in the single
         # library, none in a split front, whose units assert their own, so a family's new refusal rebuilds no front
         ("".join("from core.experiment_guards_%s import %s_GUARDS_OK\n" % (f, f.upper()) for f in GUARDED),

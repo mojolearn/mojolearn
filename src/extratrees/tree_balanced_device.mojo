@@ -18,6 +18,7 @@ from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.device_fold import FOLD_TOTAL_AT
+from core.device_room import device_room
 from core.fold_x_device import fold_x_fill
 from ensemble.tree_class_weight_device import (
     launch_tree_drawn_weights, launch_tree_drawn_weights_multi, tree_multi_count_words,
@@ -98,7 +99,10 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     var n_outputs = Int(dataset.n_outputs)
     var stride = Int(dataset.stride)
     var trees = len(tree_ids)
+    # lane w1383: fewer where the device has less free (core/device_room.mojo); a tree holds its draws' rows, codes and
+    # weights here, its two sets of row ids in the trainer, and its plane
     var at_once = max(1, min(trees, FOREST_ROW_SLOT_CAP // max(n, n_rows)))
+    at_once = max(1, device_room(ctx, at_once, 20 * n + 4 * n_rows))
     var known = weights_addr == 0 and n_outputs == 1  # a tree's weights sum to its draws
     var rows = ctx.enqueue_create_buffer[DType.int32](at_once * n)
     var codes = ctx.enqueue_create_buffer[DType.int32](at_once * n if n_outputs == 1 else 1)

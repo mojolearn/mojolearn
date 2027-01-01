@@ -1,0 +1,8 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -674,3 +674,3 @@
+             ctx.enqueue_function[k_plus](resid.unsafe_ptr(), folds.unsafe_ptr(), Int32(n), mu.unsafe_ptr(),
+-                                         Int32(n_test), Int32(j0), Int32(j1), lv.unsafe_ptr(), Int32(nl),
++                                         Int32(n_test), Int32(0), Int32(j1), lv.unsafe_ptr(), Int32(nl),  # SABOTAGE w1383-batch-over-batch
+                                          Int32(q.clip), scratch.unsafe_ptr(), out.unsafe_ptr(),

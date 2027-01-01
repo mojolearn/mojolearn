@@ -30,12 +30,20 @@ The cases, each a WAY A CONSTANT CHANGES:
      (code 32 with two floats: it rescales its table in place; autograd/op_declared.mojo `op_lifetime`: undeclared)
      whose operands are the input and c: c may be written between relu(c) and the next step's relu(c), so every node
      is FOLD_RUN (six entries). Asked of `fold_nodes` alone: the description is not run.
-The fault arms of 3 and 4: autograd/sabotage/w1218_fold_state_parameter.patch, w1218_fold_written_parameter.patch.
+  5  A CALL OF A LIBRARY FUNCTION (lane w1376; `fold_nodes_stamped`, A CALL). Case 0's description with a call of a
+     function over c (code 310), one more output of it (311), relu of that output and the call's value times w. With
+     the call stamped repeatable (3: read and repeatable) the call is FOLD_KEPT (the product with w reads it), its
+     further output and the relu FOLD_INSIDE, the product FOLD_RUN. Stamped read alone (1), with no stamps, and with a
+     stamp of the process's state (7), every one of the four is FOLD_RUN. With one more reader of the call's value that
+     is none of the twelve float operations (a transpose) the value is not proved to hold float words: FOLD_RUN.
+     Asked of `fold_nodes_stamped` alone: the description is not run (no library answers a function "f").
+The fault arms of 3 and 4: autograd/sabotage/w1218_fold_state_parameter.patch, w1218_fold_written_parameter.patch; of 5:
+autograd/sabotage/w1376_fold_call_unproved.patch.
 """
 from autograd.ops_api import OpsSession
 from autograd.optimizer_requests import OpsOptimizerRequest
 from autograd.program_kept import keep_training
-from autograd.program_optimize import fold_nodes
+from autograd.program_optimize import fold_nodes, fold_nodes_stamped, step_record
 from autograd.program_runtime import train_program_control
 from autograd.rankn import ShapeN
 from core.cast_in import CastIn
@@ -49,12 +57,16 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require
 
 
-comptime CONSTANT_FOLD_CASES = 5
+comptime CONSTANT_FOLD_CASES = 6
 
 comptime _EMBEDDING = 32
 
 comptime _MUL = 4
 comptime _RELU = 6
+comptime _TRANSPOSE = 13
+# a call of a public function and one more output of it (autograd/op_declared.mojo OPC_FUNCTION, OPC_FUNCTION_OUTPUT)
+comptime _FUNCTION = 310
+comptime _FUNCTION_OUTPUT = 311
 
 
 def _same_ints(got: List[Int], want: List[Int], what: String) raises:
@@ -140,6 +152,57 @@ def run_constant_fold_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E],
         q.end_node()
         var run4: List[Int] = [0, 0, 0, 0, 0, 0]
         _same_ints(fold_nodes(q, trainable, -1), run4, label + ": a parameter the program writes in place makes no constant")
+        return
+    if which == 5:
+        # case 0's description with four more nodes, then a fifth; asked of `fold_nodes_stamped` alone: nothing is run
+        var w_at = -1
+        for j in range(len(p.params)):
+            if p.params[j] == w:
+                w_at = j
+        require(w_at >= 0, label + ": w is no parameter of the captured program")
+        var q5 = p.copy()
+        var called = q5.n_in + q5.n_nodes()
+        # a call: [format 1, a key of two words, the path's one byte "f", the arguments' two bytes "{}"]
+        var call_words: List[Int] = [1, 0, 0, 1, 102, 2, 123, 125]
+        q5.code.append(_FUNCTION)
+        q5.args.append(-c_at - 1)
+        for i in range(len(call_words)):
+            q5.ints.append(call_words[i])
+        q5.end_node()
+        q5.code.append(_FUNCTION_OUTPUT)
+        q5.args.append(called)
+        q5.ints.append(1)
+        q5.end_node()
+        q5.code.append(_RELU)
+        q5.args.append(called + 1)
+        q5.end_node()
+        q5.code.append(_MUL)
+        q5.args.append(called)
+        q5.args.append(-w_at - 1)
+        q5.end_node()
+        var record5 = step_record(q5, trainable)
+        var declared: List[Int] = [0, 0, 0, 0, 0, 3, 0, 0, 0]
+        var folded: List[Int] = [2, 1, 0, 0, 0, 1, 2, 2, 0]
+        _same_ints(fold_nodes_stamped(q5, record5, -1, declared), folded,
+                   label + ": a repeatable call of an untrained weight is constant, with its further output")
+        var silent: List[Int] = [0, 0, 0, 0, 0, 1, 0, 0, 0]
+        var as_before: List[Int] = [2, 1, 0, 0, 0, 0, 0, 0, 0]
+        _same_ints(fold_nodes_stamped(q5, record5, -1, silent), as_before,
+                   label + ": a call whose function declares nothing is run every step")
+        var none = List[Int]()
+        _same_ints(fold_nodes_stamped(q5, record5, -1, none), as_before, label + ": without stamps no call is constant")
+        var worldly: List[Int] = [0, 0, 0, 0, 0, 7, 0, 0, 0]
+        _same_ints(fold_nodes_stamped(q5, record5, -1, worldly), as_before,
+                   label + ": a description with a call of the process's state keeps every call running")
+        # one more reader of the call's value that is none of the twelve float operations: a transpose
+        q5.code.append(_TRANSPOSE)
+        q5.args.append(called)
+        q5.end_node()
+        var record5b = step_record(q5, trainable)
+        var declared_b: List[Int] = [0, 0, 0, 0, 0, 3, 0, 0, 0, 0]
+        var unproved: List[Int] = [2, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+        _same_ints(fold_nodes_stamped(q5, record5b, -1, declared_b), unproved,
+                   label + ": a call whose value another operation reads is not proved to hold float words")
         return
     # relu(c): inside (2); 2 relu(c): kept (1); the products and the sum: run (0)
     var kinds: List[Int] = [2, 1, 0, 0, 0]

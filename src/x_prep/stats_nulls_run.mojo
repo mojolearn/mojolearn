@@ -85,22 +85,23 @@ def seed_words(mut prog: EncProgram, seed: UInt64) -> Int:
     return prog.put_ints(words)
 
 
-def line_sums(mut prog: EncProgram, x: Int, y: Int, mx: Int, my: Int, n: Int, d: Int, divided: Bool, valid: Int) -> Int:
-    """One 64-bit word a line: the mean (`divided`) or the sum of SN_SUM's terms over its n values."""
+def line_sums(mut prog: EncProgram, x: Int, y: Int, mx: Int, my: Int, n: Int, d: Int, divided: Bool, valid: Int,
+              rooted: Bool = False) -> Int:
+    """One 64-bit word a line: the mean (`divided`), the sum's root (`rooted`) or the sum of SN_SUM's terms over its n values."""
     var nb = (n + SU_BLOCK - 1) // SU_BLOCK
     var rec = prog.work(2 * d * nb)
     prep_program_stage(prog.program, SN_SUM, d * nb, x, n, nb, rec, y, mx, my, valid)
     var o = prog.work(2 * d)
-    prep_program_stage(prog.program, SN_FOLD, d, rec, nb, o, n if divided else 0, valid)
+    prep_program_stage(prog.program, SN_FOLD, d, rec, nb, o, n if divided else (-1 if rooted else 0), valid)
     return o
 
 
 def centred(mut prog: EncProgram, x: Int, n: Int, d: Int, valid: Int) -> Int:
     """The lines less their means, over the root of the sum of their squares."""
     var mean = line_sums(prog, x, -1, -1, -1, n, d, True, valid)
-    var square = line_sums(prog, x, x, mean, mean, n, d, False, valid)
+    var length = line_sums(prog, x, x, mean, mean, n, d, False, valid, True)
     var u = prog.work(2 * d * n)
-    prep_program_stage(prog.program, SN_CENTRE, d * n, x, n, mean, square, u)
+    prep_program_stage(prog.program, SN_CENTRE, d * n, x, n, mean, length, u)
     return u
 
 

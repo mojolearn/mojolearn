@@ -35,6 +35,17 @@ comptime PS_RUN = 16
 comptime PS_FILL_REPLICATES = 4096
 
 
+def ps_replicates_across(batch: Int, replicates: Int) -> Int:
+    """The most replicates of one batch that are sorted across the threads, where `replicates` are worked through `batch` at a
+    time: what the second slots hold. A batch below PS_FILL_REPLICATES is, and so is the LAST batch of larger ones where
+    fewer are left. (Lane w1383: the second slots were laid out by `batch` alone, one word where it fills the device, so the
+    last batch's merge passes wrote past them.)"""
+    if batch < PS_FILL_REPLICATES:
+        return batch
+    var left = replicates % batch
+    return left if left < PS_FILL_REPLICATES else 0
+
+
 @always_inline
 def _ps_lt(g: GA, ka: Int64, ja: Int, kb: Int64, jb: Int) -> Bool:
     """The permutation order: the cell's library first when n3 names a library slot (nhood_enrichment), then
