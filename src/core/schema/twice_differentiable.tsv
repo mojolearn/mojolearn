@@ -9,3 +9,884 @@ linalg.inv	a	decomposition.rules_linalg:_inv	fn_linalg_rule: _INV -> _inv. Keeps
 linalg.norm	a	decomposition.rules_linalg:_norm	fn_linalg_rule: _NORM -> _norm (and _vector_norm). Keeps a and the answer. Backward: reshape, div, mul, sign, abs, power, sum, largest, compare, permute, narrow, sub, matmul, linalg.svd and its outputs.
 linalg.slogdet	a	decomposition.rules_linalg:_det	fn_linalg_rule: _SLOGDET -> _det with log_form. Keeps a. Backward: a call of linalg.inv, transpose, reshape, mul; the sign's gradient is 0.
 linalg.solve	a,b	decomposition.rules_linalg:_solve	fn_linalg_rule: _SOLVE -> _solve (and _divide). Keeps a and the answer. Backward: a call of linalg.solve with the transpose, reshape, transpose, matmul, scale, rule_read_part; an a of one element: div, mul, sum, scale.
+# (audit w1430) The rest of linalg's second file, each through fn_linalg2_rule; then the metrics, the points and the rotations. NOT HERE, each read and left off: linalg.polar, qr, lu, lu_factor (they keep another output); metrics.d2_pinball_score and d2_absolute_error_score (a sort's places); metrics.log_loss, brier_score_loss, hinge_loss (the classes are ranked by stats.rankdata, which has no rule); rotation_align_vectors, slerp and rotation_spline (a read at places, or a statement over linalg.eigvalsh).
+# A RULE THAT HOLDS ON A SURFACE ALONE IS NOT LINKED, whatever the reading says of its text: spatial.geometric_slerp (start and end on the sphere), rotation_from_matrix and the rigid transforms that read a rotation out of a matrix. Their first derivative is right at a point of the surface; the derivative of that formula ACROSS the surface is not the function's second derivative.
+linalg.block_diag	arrs	decomposition.rules_linalg2:_block_diag	Backward: two narrows of the gradient a block. Keeps nothing.
+linalg.cho_factor	a	decomposition.rules_linalg:rule_cholesky	_CHO_FACTOR -> rule_cholesky (linalg.cholesky's row).
+linalg.cho_solve	c,b	decomposition.rules_linalg2:_cho_solve	Keeps c and the answer. Backward: a call of linalg.cho_solve, matmul, transpose, add, scale, mul by a pattern, reshape.
+linalg.circulant	c	decomposition.rules_linalg2:_circulant	Backward: pad, reshape, narrow, sum, flip, add. Keeps nothing.
+linalg.cond	x	decomposition.rules_linalg2:_cond	Keeps x. Backward: linalg.svd and its outputs, or linalg.inv and linalg.norm; matmul, narrow, reshape, div, mul, sub, sum, sign.
+linalg.convolution_matrix	a	decomposition.rules_linalg2:_convolution	Backward: pad, reshape, narrow, sum, flip. Keeps nothing.
+linalg.expm	A	decomposition.rules_linalg2:_expm	Keeps A. Backward: transpose and a call of linalg.expm_frechet, which has a rule (rules_matrices).
+linalg.hankel	c,r	decomposition.rules_linalg2:_two_lines	Backward: pad, reshape, narrow, sum, flip, mul by a line of 0 and 1. Keeps nothing.
+linalg.khatri_rao	a,b	decomposition.rules_linalg2:_khatri_rao	Keeps a and b. Backward: reshape, mul, sum.
+linalg.matmul	a,b	decomposition.rules_linalg2:_matmul	Keeps a and b. Backward: reshape, transpose, matmul (rule_outer).
+linalg.pinv	a	decomposition.rules_linalg2:_pinv	Keeps a and the answer. Backward: transpose, matmul, add, sub.
+linalg.pinvh	a	decomposition.rules_linalg2:_pinvh	Keeps a and the answer. Backward: mul by a pattern, transpose, matmul, add, sub, scale, rule_read_part.
+linalg.solve_circulant	c,b	decomposition.rules_linalg2:_solve_circulant	Keeps c and the answer. Backward: a call of linalg.solve_circulant (by call.name) and of signal.fftconvolve, permute, flip, narrow, join, pad, add, scale.
+linalg.solve_continuous_lyapunov	a,q	decomposition.rules_linalg2:_lyapunov	Keeps a and the answer. Backward: a call of itself (by call.name) with the transpose, matmul, add, scale.
+linalg.solve_discrete_lyapunov	a,q	decomposition.rules_linalg2:_lyapunov	Keeps a and the answer. Backward: a call of itself (by call.name) with the transpose, matmul, add.
+linalg.solve_sylvester	a,b,q	decomposition.rules_linalg2:_sylvester	Keeps a, b and the answer. Backward: a call of itself with the transposes, matmul, transpose, scale.
+linalg.solve_toeplitz	c,b,r	decomposition.rules_linalg2:_solve_toeplitz	Keeps c, r and the answer. Backward: a call of itself (by call.name) and of signal.fftconvolve, narrow, join, flip, sum, reshape, scale, add.
+linalg.solve_triangular	a,b	decomposition.rules_linalg2:_triangular	Keeps a and the answer. Backward: a call of itself with the transpose, matmul, scale, mul by a pattern, reshape.
+linalg.sqrtm	A	decomposition.rules_linalg2:_sqrtm	Keeps the answer. Backward: transpose and a call of linalg.solve_sylvester.
+linalg.toeplitz	c,r	decomposition.rules_linalg2:_two_lines	Backward: pad, reshape, narrow, sum, flip, mul by a line of 0 and 1, add. Keeps nothing.
+metrics.auc	x,y	metricsfn.rules_areas:_area	Keeps x and y. Backward: narrow, compare, pick, sub, add, mul, scale, pad.
+metrics.d2_tweedie_score	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a score of the deviance: no quantile. Keeps its inputs. Backward: sub, mul, div, power, log, compare, pick, sum, scale, a call of special.kl_div.
+metrics.explained_variance_score	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a score of squares: no quantile. Keeps its inputs. Backward: sub, add, mul, div, sum, scale.
+metrics.kl_divergence	P,Q	metricsfn.rules_areas:_divergence	Keeps P and Q. Backward: div, log, add, mul, scale.
+metrics.max_error	y_true,y_pred	metricsfn.rules_metrics:_extreme	Keeps its inputs and the answer. Backward: sub, abs, largest, compare, sign, mul, scale.
+metrics.mean_absolute_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean. Keeps its inputs and the answer. Backward: sub, abs, sign, mul, div, sum, scale.
+metrics.mean_absolute_percentage_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean. As mean_absolute_error, with compare and pick.
+metrics.mean_gamma_deviance	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean of the deviance. Backward: sub, div, mul, log, reciprocal, sum, scale.
+metrics.mean_pinball_loss	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean: its quantile is asked by the scores alone. Backward: sub, sign, scale, add, mul, sum, div.
+metrics.mean_poisson_deviance	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean of the deviance. Backward: sub, div, log, mul, sum, scale, a call of special.kl_div.
+metrics.mean_squared_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean. Keeps its inputs and the answer. Backward: sub, mul, div, sum, scale.
+metrics.mean_squared_log_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean. As mean_squared_error, with calls of special.log1p.
+metrics.mean_tweedie_deviance	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean of the deviance: d2_tweedie_score's terms.
+metrics.median_absolute_error	y_true,y_pred	metricsfn.rules_metrics:_extreme	Keeps its inputs and the answer. As max_error, with pick and (the outputs averaged) a call of itself with raw values.
+metrics.r2_score	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a score of squares: no quantile. Keeps its inputs. Backward: sub, mul, div, sum, scale.
+metrics.root_mean_squared_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a root. As mean_squared_error, with sqrt.
+metrics.root_mean_squared_log_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a root. As mean_squared_log_error, with sqrt.
+spatial.distance.dice	w	spatial.rules_points:_counted	A statement: sums of w over the elements, and their ratio as a formula of the case's own text.
+spatial.distance.directed_hausdorff	u,v	spatial.rules_points:_hausdorff	A statement: sub, mul, sum, a formula of sqrt and where, largest, scale.
+spatial.distance.hamming	w	spatial.rules_points:_counted	A statement: two sums of w and their quotient.
+spatial.distance.jaccard	w	spatial.rules_points:_counted	A statement: two sums of w and their quotient.
+spatial.distance.rogerstanimoto	w	spatial.rules_points:_counted	As dice.
+spatial.distance.russellrao	w	spatial.rules_points:_counted	As dice.
+spatial.distance.sokalsneath	w	spatial.rules_points:_counted	As dice.
+spatial.distance.yule	w	spatial.rules_points:_counted	As dice.
+spatial.rectangle	maxes,mins	spatial.rules_points:_rectangle	A statement: most_of, least_of, reshape, join.
+spatial.rectangle_max_distance_point	maxes,mins,x	spatial.rules_points:_rectangle	A statement: most_of, least_of, sub, sum, largest, formulas of exp, log, sqrt and where (the norm).
+spatial.rectangle_max_distance_rectangle	maxes,mins,other	spatial.rules_points:_rectangle	As rectangle_max_distance_point, with narrow.
+spatial.rectangle_min_distance_point	maxes,mins,x	spatial.rules_points:_rectangle	As rectangle_max_distance_point.
+spatial.rectangle_min_distance_rectangle	maxes,mins,other	spatial.rules_points:_rectangle	As rectangle_max_distance_point, with narrow.
+spatial.rectangle_split	maxes,mins,split	spatial.rules_points:_rectangle	A statement: _split: most_of, least_of, pad, sub, mul, add.
+spatial.rectangle_volume	maxes,mins	spatial.rules_points:_rectangle	A statement: most_of, least_of, sub, narrow, mul.
+spatial.transform.rigid_transform_apply	matrix,vector	astro.rules_rotations:_transforms	A statement: narrow, reshape, transpose, matmul, add, sub.
+spatial.transform.rigid_transform_concatenate	transforms	astro.rules_rotations:_transforms	A statement: reshape, join, add.
+spatial.transform.rigid_transform_from_components	translation,rotation	astro.rules_rotations:_transforms	A statement: the matrix of the quaternion (nine formulas), join, pad, add, sum, scale.
+spatial.transform.rigid_transform_from_dual_quat	dual_quat	astro.rules_rotations:_transforms	A statement: _from_dual: sqrt, div, mul, sub, products of quaternions, then from_components' steps.
+spatial.transform.rigid_transform_from_exp_coords	exp_coords	astro.rules_rotations:_transforms	A statement: formulas of sin, cos, sqrt and where, cross products, then from_components' steps.
+spatial.transform.rigid_transform_from_rotation	rotation	astro.rules_rotations:_transforms	As from_components.
+spatial.transform.rigid_transform_from_translation	translation	astro.rules_rotations:_transforms	As from_components.
+spatial.transform.rigid_transform_inv	matrix	astro.rules_rotations:_transforms	A statement: _turned_back: narrow, transpose, matmul, scale, join, pad.
+spatial.transform.rigid_transform_multiply	matrix,other	astro.rules_rotations:_transforms	A statement: matmul.
+spatial.transform.rotation_apply	quat,vectors	astro.rules_rotations:fn_rotations_state	A statement: the matrix of the quaternion, transpose, reshape, matmul.
+spatial.transform.rotation_as_davenport	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_angles: cross products, formulas of sqrt and where, atan2 by its slopes.
+spatial.transform.rotation_as_euler	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_angles: narrow, add, sub, sqrt, atan2 by its slopes.
+spatial.transform.rotation_as_matrix	quat	astro.rules_rotations:fn_rotations_state	A statement: nine formulas of products, join, reshape.
+spatial.transform.rotation_as_mrp	quat	astro.rules_rotations:fn_rotations_state	A statement: narrow, a formula, div.
+spatial.transform.rotation_as_quat	quat	astro.rules_rotations:fn_rotations_state	A statement: mul by a sign, narrow, join, add.
+spatial.transform.rotation_as_rotvec	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_rotvec: a formula of sqrt, where and special.hyp2f1, whose row's derivative is itself.
+spatial.transform.rotation_concatenate	rotations	astro.rules_rotations:fn_rotations_state	A statement: reshape, join, add.
+spatial.transform.rotation_from_davenport	axes,angles	astro.rules_rotations:fn_rotations_state	A statement: _from_angles: sin, cos, div by a length, products of quaternions.
+spatial.transform.rotation_from_euler	angles	astro.rules_rotations:fn_rotations_state	A statement: _from_angles: sin, cos, join, products of quaternions.
+spatial.transform.rotation_from_mrp	mrp	astro.rules_rotations:fn_rotations_state	A statement: two formulas of the squared length, mul, join.
+spatial.transform.rotation_from_quat	quat	astro.rules_rotations:fn_rotations_state	A statement: div by the length, narrow, join.
+spatial.transform.rotation_from_rotvec	rotvec	astro.rules_rotations:fn_rotations_state	A statement: _of_rotvec: formulas of sin, cos, sqrt and where, mul, join.
+spatial.transform.rotation_inv	quat	astro.rules_rotations:fn_rotations_state	A statement: scale, narrow, join.
+spatial.transform.rotation_magnitude	quat	astro.rules_rotations:fn_rotations_state	A statement: sqrt of a sum of squares, atan2 by its slopes.
+spatial.transform.rotation_mean	quat,weights	astro.rules_rotations:fn_rotations_state	A statement: _greatest: matmul, a call of linalg.pinv, which has a rule, at the eigenvector answered.
+spatial.transform.rotation_multiply	quat,other	astro.rules_rotations:fn_rotations_state	A statement: the product of quaternions.
+spatial.transform.rotation_power	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_rotvec, scale, _of_rotvec.
+# (audit w1430, second order) SIGNAL AND FFT. `+outputs` behind a function: every other output it keeps was read to have a rule of its own. A formula "moved from the answer" (signal/rules_roots.mojo) is the implicit function theorem at the answer: its slope is right at every value of the arguments, so its derivative is the second one.
+# NOT HERE, each read and left off: the Fourier transforms, resample, stft, istft (the transforms' adjoint nodes 265 to 268 have no recorded backward); welch, periodogram, spectrogram, csd (the spectra the forward keeps, and those nodes); find_peaks, peak_prominences, peak_widths, cusum, cspline1d_eval, qspline1d_eval, upfirdn_backward, firls, firwin_2d, minimum_phase, lfiltic, coherence, tfr_array_multitaper, dimpulse, dstep, the short time transforms and their windows (a read at places, 76, or its scatter, 117); multitaper_jackknife (Student's ppf inside a formula); freqresp and bode (the frequencies they place themselves have no rule).
+# signal.remez IS LEFT OFF THOUGH ITS TEXT READS WELL: the points where the error is level move with the settings, which its first derivative need not know and its second would.
+fft.dct	x	signal.rules_linear:_cosine	Keeps nothing. Backward: ends, scale, fit and a call of fft.dct of the other type.
+fft.dctn	x	signal.rules_linear:_cosine	As fft.dct, an axis at a time.
+fft.dst	x	signal.rules_linear:_cosine	As fft.dct, by fft.dst.
+fft.dstn	x	signal.rules_linear:_cosine	As fft.dst, an axis at a time.
+fft.fftfreq	d	x_fft.rules_grids:fn_grids_state	A statement: a formula of a quotient.
+fft.fftshift	x	signal.rules_linear:_shift	Backward: a call of fft.ifftshift.
+fft.fht	a	signal.rules_linear:_hankel	Backward: a call of itself.
+fft.fhtoffset	dln,mu,bias	x_fft.rules_grids:fn_grids_state	A statement: the answer along three slopes, each an expression (the digamma function of a complex number written out).
+fft.idct	x	signal.rules_linear:_cosine	As fft.dct.
+fft.idctn	x	signal.rules_linear:_cosine	As fft.dctn.
+fft.idst	x	signal.rules_linear:_cosine	As fft.dst.
+fft.idstn	x	signal.rules_linear:_cosine	As fft.dstn.
+fft.ifftshift	x	signal.rules_linear:_shift	Backward: a call of fft.fftshift.
+fft.ifht	A	signal.rules_linear:_hankel	Backward: a call of itself.
+fft.rfftfreq	d	x_fft.rules_grids:fn_grids_state	As fft.fftfreq.
+integrate.cumulative_simpson	y,x	signal.rules_integrals:_integral	Keeps y and x. Backward: a running sum, narrow, pad, reshape, mul and the derivatives of a polynomial of the widths.
+integrate.cumulative_trapezoid	y,x	signal.rules_integrals:_integral	Keeps y and x. Backward: a running sum, narrow, pad, sub, add, mul, scale.
+integrate.romb	y	signal.rules_integrals:_integral	Keeps nothing. Backward: products with the weights, which calls of integrate.romb on constants give.
+integrate.simpson	y,x	signal.rules_integrals:_integral	Keeps y and x. Backward: as cumulative_simpson, without the running sum.
+integrate.trapezoid	y,x	signal.rules_integrals:_integral	Keeps y and x. Backward: as cumulative_trapezoid, without the running sum.
+signal.abcd_normalize	A,B,C,D	signal.rules_systems:fn_systems_state	A statement: the matrix itself.
+signal.band_stop_obj	wp,passb,stopb,gpass,gstop	signal.rules_designs:fn_designs_state	A statement: formulas of expm1, log, log1p, sqrt and the complete elliptic integral.
+signal.bessel	Wn,fs	signal.rules_designs:fn_designs_state	A statement: constant poles, the change of band, the bilinear transform, the form from the answer.
+signal.bilinear	b,a	signal.rules_systems:fn_systems_state	A statement: a product with a constant table, a quotient.
+signal.bilinear_zpk	z,p,k,fs	signal.rules_designs:_changed	A statement: products and quotients of pairs.
+signal.butter	Wn,fs	signal.rules_designs:fn_designs_state	A statement: as bessel, with the prototype's formulas.
+signal.buttord	wp,ws,gpass,fs	signal.rules_designs:fn_designs_state+outputs	A statement: the natural frequencies by formulas of exp and log; the order it keeps is a whole number.
+signal.cheb1ap	rp	signal.rules_designs:fn_designs_state	A statement: the prototype's formulas of asinh, expm1 and exp.
+signal.cheb1ord	wp,ws,fs	signal.rules_designs:fn_designs_state+outputs	As buttord.
+signal.cheb2ap	rs	signal.rules_designs:fn_designs_state	As cheb1ap.
+signal.cheb2ord	wp,ws,gpass,gstop,fs	signal.rules_designs:fn_designs_state+outputs	As buttord, with log1p.
+signal.cheby1	rp,Wn,fs	signal.rules_designs:fn_designs_state	As butter.
+signal.cheby2	rs,Wn,fs	signal.rules_designs:fn_designs_state	As butter.
+signal.chirp	t	signal.rules_systems:_wave	A statement: a cosine of a phase in turns.
+signal.closest_STFT_dual_window	win,desired_dual	signal.rules_spectra:_closest_dual	A statement: sums over samples a step apart (reshape, sum), products and quotients of pairs.
+signal.coherence_multitaper	X	signal.rules_spectra:fn_spectra_state	A statement: products with constant waves and tapers, squares, quotients, sqrt.
+signal.cont2discrete	s0,s1,s2,s3,dt,alpha	signal.rules_lti:_sampled+outputs	A statement: linalg.expm or linalg.solve of the states, the polynomials from the answer. The denominator it keeps has the same rule.
+signal.convolve	in1,in2	signal.rules_linear:_convolve	Keeps in1 and in2. Backward: pad and calls of signal.correlate and signal.convolve, flip.
+signal.convolve2d	in1,in2,fillvalue	signal.rules_signal2:_plane	Keeps in1 and in2. Backward: pad, calls of signal.correlate2d and convolve2d, the edges' adjoint (reshape, sum, flip, narrow).
+signal.correlate	in1,in2	signal.rules_linear:_convolve	As convolve.
+signal.correlate2d	in1,in2,fillvalue	signal.rules_signal2:_plane	As convolve2d.
+signal.covariances	X	signal.rules_spectra:_covariances	A statement: products of the centred signal, quotients; the M-estimators' own steps, each a linalg.solve.
+signal.csd_array_multitaper	X	signal.rules_spectra:fn_spectra_state	A statement: as coherence_multitaper; the adaptive weights at their fixed point.
+signal.cspline1d	signal	signal.rules_signal2:_symmetric_map	Keeps nothing. Backward: a call of itself.
+signal.cspline2d	signal	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.cwt	data	signal.rules_signal2:_cwt	Keeps nothing of the signal. Backward: signal.fftconvolve with the wavelets' constant rows, narrow, sum.
+signal.czt	x	signal.rules_signal2:_chirp	Backward: a call of itself (or of signal.zoom_fft), ends, products with constants.
+signal.czt_apply	x,w,a	signal.rules_objects:_chirped	A statement: products with the table signal.czt gives of the unit vectors at w and a; its slopes in w and a are k and n times the same sums.
+signal.czt_apply_points	w,a	signal.rules_forms:spiral	A statement: the answer times 1 + da / a - k dw / w.
+signal.czt_points	w,a	signal.rules_forms:spiral	As czt_apply_points.
+signal.dbode	s0,s1,s2,s3,s4,w	signal.rules_lti:_response	A statement: cos and sin of w, the polynomials or linalg.pinv of the system at them, log, the phase by its slopes.
+signal.decimate	x	signal.rules_signal2:_decimate	Keeps nothing of the signal. Backward: pad, the filters' adjoint by constant designs.
+signal.deconvolve	signal,divisor	signal.rules_systems:_deconvolved	A statement: signal.lfilter of an impulse and signal.convolve, both in this table.
+signal.detrend	data	signal.rules_signal2:_symmetric_map	Backward: a call of itself.
+signal.dfreqresp	s0,s1,s2,s3,w	signal.rules_lti:_response	As dbode, without its last step.
+signal.dlsim	u	signal.rules_system_input:fn_system_input_rule	Keeps nothing. Backward: a call of itself on the gradient read backwards.
+signal.dwt	data	signal.rules_signal2:_dwt	Backward: a call of signal.idwt, the extension's adjoint.
+signal.ellip	rp,rs,Wn,fs	signal.rules_designs:fn_designs_state	As butter, with the theta series.
+signal.ellipap	rp,rs	signal.rules_designs:fn_designs_state	The theta series' formulas; the root by its last Newton step.
+signal.ellipord	wp,ws,fs	signal.rules_designs:fn_designs_state+outputs	As buttord.
+signal.envelope	z	signal.rules_spectra:_envelope	A statement: products with constant waves, squares, sqrt.
+signal.fftconvolve	in1,in2	signal.rules_linear:_convolve	As convolve, by itself.
+signal.filtfilt	x	signal.rules_signal2:_zero_phase	Linear in x: backward calls signal.lfilter and sums. In b and a its backward runs lfilter with a state zi, which has no rule.
+signal.firwin	cutoff,width,window,fs	signal.rules_windows:fn_windows_state	A statement: formulas of sinc, i0e, exp, pow and cos, sums, a quotient.
+signal.firwin2	freq,gain,window,fs	signal.rules_windows:fn_windows_state	A statement: the gain on the mesh by where, a product with constant cosines, the window.
+signal.freqs	b,a,worN	signal.rules_systems:_response+outputs	A statement: Horner's rule in pairs. The frequencies it keeps are the ones given.
+signal.freqs_zpk	z,p,k,worN	signal.rules_systems:_response+outputs	A statement: products and quotients of pairs.
+signal.freqz	b,a	signal.rules_systems:_response+outputs	A statement: products with cosines and sines, a quotient of pairs. The frequencies it keeps do not move, and have that rule.
+signal.freqz_sos	sos	signal.rules_systems:_response+outputs	As freqz, a section at a time.
+signal.freqz_zpk	z,p	signal.rules_systems:_response+outputs	As freqs_zpk at e^(i w).
+signal.gammatone	freq	signal.rules_designs:fn_designs_state	A statement: formulas of exp and cos, powers, sums.
+signal.gauss_spline	x	signal.rules_systems:_wave	A statement: one formula of exp.
+signal.gausspulse	t	signal.rules_systems:_wave	A statement: one formula of exp and cos.
+signal.get_window	window	signal.rules_windows:fn_windows_state	A statement: Kaiser's window in beta, a formula of i0e and exp.
+signal.group_delay	b,a,w,fs	signal.rules_lti:_delay	A statement: Horner's rule in pairs, cos and sin.
+signal.hilbert	x	signal.rules_signal2:_hilbert	Backward: a call of itself, narrow, sub.
+signal.hilbert2	x	signal.rules_spectra:_analytic_plane	A statement: products with constant waves.
+signal.idwt	cA,cD	signal.rules_signal2:_idwt	Backward: calls of signal.dwt, narrow.
+signal.iircomb	Q	signal.rules_designs:fn_designs_state	A statement: formulas of sin and cos.
+signal.iirdesign	wp,ws,gpass,gstop,fs	signal.rules_designs:fn_designs_state	A statement: the natural frequencies, then as butter and ellip, at the order the function itself answers.
+signal.iirfilter	Wn,rp,rs,fs	signal.rules_designs:fn_designs_state	As butter and ellip.
+signal.iirnotch	w0,Q,fs	signal.rules_designs:fn_designs_state	As iircomb.
+signal.iirpeak	w0,Q,fs	signal.rules_designs:fn_designs_state	As iircomb.
+signal.impulse	s0,s1,s2,s3,X0,T	signal.rules_lti:_through_time	A statement: the controller form, linalg.expm of the states times the times, products.
+signal.invres	r,p,k	signal.rules_forms:_whole	A statement: products of pairs, pad, where.
+signal.invresz	r,p,k	signal.rules_forms:_whole	As invres.
+signal.kaiser_atten	width	signal.rules_designs:fn_designs_state	A statement: scale and a constant.
+signal.kaiser_beta	a	signal.rules_designs:fn_designs_state	A statement: one formula of pow and where.
+signal.kaiserord	ripple	signal.rules_designs:fn_designs_state	As kaiser_beta.
+signal.lfilter	b,a,x	signal.rules_linear:_lfilter	Keeps b, a, x and the answer. Backward: calls of itself, flip, conv2d of the lines, pad, reshape.
+signal.lfilter_zi	b,a	signal.rules_systems:_steady	A statement: quotients and a linalg.solve.
+signal.lombscargle	x,y,freqs,weights	signal.rules_spectra:_periodogram	A statement: cosines and sines, sums, quotients.
+signal.lombscargle_false_alarm_probability	power,x,dy,fmax	signal.rules_spectra:_false_alarm	A statement: formulas of pow, exp, expm1 and log1p, sums, the greatest and the least time.
+signal.lombscargle_model	x,y,frequency,x_fit,weights	signal.rules_spectra:_fitted_wave	As lombscargle.
+signal.lp2bp	b,a	signal.rules_systems:fn_systems_state	As bilinear.
+signal.lp2bp_zpk	z,p,k,wo,bw	signal.rules_designs:_changed	As bilinear_zpk, with a square root of pairs.
+signal.lp2bs	b,a	signal.rules_systems:fn_systems_state	As bilinear.
+signal.lp2bs_zpk	z,p,k,wo,bw	signal.rules_designs:_changed	As lp2bp_zpk.
+signal.lp2hp	b,a	signal.rules_systems:fn_systems_state	As bilinear.
+signal.lp2hp_zpk	z,p,k,wo	signal.rules_designs:_changed	As bilinear_zpk.
+signal.lp2lp	b,a	signal.rules_systems:fn_systems_state	As bilinear.
+signal.lp2lp_zpk	z,p,k,wo	signal.rules_designs:_changed	As bilinear_zpk.
+signal.lsim	U	signal.rules_system_input:fn_system_input_rule	As dlsim, with two responses to constant inputs.
+signal.medfilt	volume	signal.rules_picks:_ranked	A statement: shares of the window's samples equal to the answer, which stand between ties.
+signal.medfilt2d	input	signal.rules_picks:_ranked	As medfilt.
+signal.multitaper_ftest	x	signal.rules_spectra:fn_spectra_state	A statement: as psd_array_multitaper, with a quotient.
+signal.normalize	b,a	signal.rules_systems:fn_systems_state	A statement: a quotient by a's first number.
+signal.oaconvolve	in1,in2	signal.rules_linear:_convolve	As convolve, by itself.
+signal.online_changepoint_detection	data,lam,alpha,beta,kappa,mu	signal.rules_picks:_run_lengths	A statement: the recursion's formulas of log, log1p, lgamma and exp, sums, quotients.
+signal.order_filter	a	signal.rules_picks:_ranked	As medfilt.
+signal.place_poles	A,B,poles	signal.rules_forms:_placed+outputs	A statement: linalg.pinv of a system at the answer, products. The poles it keeps have their rule (the nearest of those asked for).
+signal.psd_array_multitaper	x	signal.rules_spectra:fn_spectra_state	A statement: products with constant waves and tapers, squares; the adaptive weights at their fixed point.
+signal.qspline1d	signal	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.qspline2d	signal	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.resample_poly	x	signal.rules_signal2:_resample_poly	Keeps nothing of the signal. Backward: signal.upfirdn with constant taps, the extension's adjoint.
+signal.residue	b,a	signal.rules_forms:_residues+outputs	A statement: the poles from the answer, polynomials at them, quotients of pairs. The poles it keeps have that rule.
+signal.residuez	b,a	signal.rules_forms:_residues+outputs	As residue.
+signal.savgol_coeffs	delta,pos	signal.rules_windows:_smoother	A statement: the answer along two slopes; the one in pos is a call of itself a derivative higher.
+signal.savgol_filter	x	signal.rules_signal2:_savgol	Keeps nothing of the signal. Backward: signal.convolve with constant weights, the extension's adjoint.
+signal.sawtooth	t,width	signal.rules_systems:_wave	A statement: one formula of floor and where.
+signal.sepfir2d	input,hrow,hcol	signal.rules_signal2:_separable	Keeps the three. Backward: calls of signal.sepfir2d and sums, the mirrored edges and their adjoint.
+signal.sos2tf	sos	signal.rules_systems:fn_systems_state	A statement: products and pad.
+signal.sos2zpk	sos	signal.rules_forms:fn_forms_state	A statement: the roots from the answer, quotients.
+signal.sosfilt	sos,x	signal.rules_linear:_sosfilt	Keeps sos, x and the answer. Backward: as lfilter, a section at a time.
+signal.sosfilt_zi	sos	signal.rules_systems:_steady_sections	As lfilter_zi, a section at a time.
+signal.sosfiltfilt	x	signal.rules_signal2:_zero_phase	As filtfilt: linear in x.
+signal.sosfreqz	sos	signal.rules_systems:_response+outputs	As freqz_sos.
+signal.spline_filter	Iin	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.ss2tf	A,B,C,D	signal.rules_forms:_of_states+outputs	A statement: the characteristic polynomials from the answer, traces of products. The denominator it keeps has the same rule.
+signal.ss2zpk	A,B,C,D	signal.rules_forms:_of_states	As ss2tf, by calls of signal.ss2tf, and the roots from the answer.
+signal.step	s0,s1,s2,s3,X0,T	signal.rules_lti:_through_time	As impulse.
+signal.sweep_poly	t	signal.rules_systems:_wave	As chirp.
+signal.symiirorder1	signal	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.symiirorder2	input	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.system_difference	other_A,other_B,other_C,other_D,A,B,C,D	signal.rules_systems:_blocks	A statement: join, matmul, scale.
+signal.system_divided	K,A,B,C,D	signal.rules_systems:_blocks	A statement: reciprocal, mul or matmul.
+signal.system_negated	A,B,C,D	signal.rules_systems:_blocks	A statement: scale.
+signal.system_offset	K,A,B,C,D	signal.rules_systems:_blocks	A statement: add.
+signal.system_offset_from	K,A,B,C,D	signal.rules_systems:_blocks	A statement: scale and add.
+signal.system_offset_less	K,A,B,C,D	signal.rules_systems:_blocks	A statement: sub.
+signal.system_output	U	signal.rules_system_input:fn_system_input_rule	As dlsim and lsim.
+signal.system_parallel	other_A,other_B,other_C,other_D,A,B,C,D	signal.rules_systems:_blocks	As system_difference.
+signal.system_scaled	K,A,B,C,D	signal.rules_systems:_blocks	A statement: mul or matmul.
+signal.system_scaled_output	K,A,B,C,D	signal.rules_systems:_blocks	As system_scaled.
+signal.system_series	other_A,other_B,other_C,other_D,A,B,C,D	signal.rules_systems:_blocks	As system_difference.
+signal.system_ss_to_discrete	A,B,C,D	signal.rules_systems:_blocks	A statement: linalg.expm, or linalg.solve.
+signal.system_states	first,second,third,fourth	signal.rules_systems:fn_systems_state	A statement: the controller form: quotients, pad, join, products.
+signal.system_tf	num,den	signal.rules_systems:fn_systems_state	As normalize.
+signal.tf2sos	b,a	signal.rules_forms:_second_order	A statement: the sections from the answer by linalg.pinv of the system of their products.
+signal.tf2ss	num,den	signal.rules_systems:fn_systems_state	As system_states.
+signal.tf2zpk	b,a	signal.rules_forms:_zeros_poles_gain	A statement: the roots from the answer, a quotient of pairs.
+signal.unique_roots	p	signal.rules_forms:_groups	A statement: each answer a constant share of the roots of its group.
+signal.upfirdn	h,x	signal.rules_signal2:_upfirdn	Keeps h and x. Backward: calls of signal.upfirdn and signal.upfirdn_backward, flip, pad.
+signal.vectorstrength	events,period	signal.rules_systems:_wave	A statement: means of cosines and sines, sqrt, the angle by its slopes.
+signal.wavedec	data	signal.rules_signal2:_wavedec	As dwt, a level at a time.
+signal.waverec	coeffs	signal.rules_signal2:_waverec	As idwt, a level at a time.
+signal.whittaker_henderson	signal,weights,lamb	signal.rules_systems:_smoothed	A statement: one solve at the answer, by itself or by linalg.solve_banded, whose adjoint is the same solve.
+signal.wiener	im	signal.rules_systems:_wiener	A statement: sums of shifts, squares, one formula.
+signal.windows.chebwin	at	signal.rules_windows:_window	A statement: formulas of exp and log, special.eval_chebyt, a product with constant cosines, the greatest.
+signal.windows.dpss	NW	signal.rules_windows:_slepian	A statement: the tapers from a call of itself, a linalg.solve of the bordered matrix, sinc.
+signal.windows.exponential	center,tau	signal.rules_windows:_window	A statement: one formula of exp.
+signal.windows.gaussian	std	signal.rules_windows:_window	A statement: one formula of exp.
+signal.windows.general_cosine	a	signal.rules_windows:_window	A statement: a product with constant cosines.
+signal.windows.general_gaussian	p,sig	signal.rules_windows:_window	A statement: one formula of exp and log.
+signal.windows.general_hamming	alpha	signal.rules_windows:_window	A statement: one formula.
+signal.windows.kaiser	beta	signal.rules_windows:_window	A statement: one formula of i0e and exp.
+signal.windows.kaiser_bessel_derived	beta	signal.rules_windows:_window	A statement: Kaiser's window, a running sum, sqrt.
+signal.windows.taylor	sll	signal.rules_windows:_taylor	A statement: products of quotients, a product with constant cosines.
+signal.windows.tukey	alpha	signal.rules_windows:_window	A statement: one formula of cos and where.
+signal.zoom_fft	x	signal.rules_signal2:_chirp	As czt.
+signal.zoom_fft_apply	x,fn,fs	signal.rules_objects:_chirped	As czt_apply, by signal.zoom_fft.
+signal.zoom_fft_apply_points	fn,fs	signal.rules_objects:_arc	A statement: cos and sin of a formula.
+signal.zpk2sos	z,p,k	signal.rules_designs:fn_designs_state	A statement: the sections from the answer, each moved by the roots it holds.
+signal.zpk2ss	z,p	signal.rules_systems:fn_systems_state	As tf2ss, from products over the roots.
+signal.zpk2tf	z,p	signal.rules_systems:fn_systems_state	A statement: products over the roots.
+# (audit w1430, second order) SPARSE. NOT HERE, each read and left off: what moves numbers (array_tocsr, .., toarray, values_at, select, trace), the constructors (sparse.tril, .., kron), the rest of csgraph and the solvers, factors, norms and eigenvalues of sparse.linalg, whose backward adds or reads numbers at places (117, 76); operator_apply and operator_apply_adjoint (the operator's own gradient in args, sparse.linalg.operator_args_gradient, has no rule).
+sparse.array_abs	data	sparse.rules_sparse_arrays:_numbers	Keeps the numbers. Backward: sign, mul.
+sparse.array_add	data,other	sparse.rules_sparse_arrays:_join	Keeps the matrices and the answer's places (whole numbers). Backward: calls of sparse.array_sample.
+sparse.array_arcsin	data	sparse.rules_sparse_arrays:_numbers	Keeps the numbers. Backward: mul by an expression of sqrt.
+sparse.array_arcsinh	data	sparse.rules_sparse_arrays:_numbers	As array_arcsin.
+sparse.array_arctan	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by a quotient.
+sparse.array_arctanh	data	sparse.rules_sparse_arrays:_numbers	As array_arctan.
+sparse.array_ceil	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.array_deg2rad	data	sparse.rules_sparse_arrays:_numbers	Backward: scale.
+sparse.array_divide	data,other	sparse.rules_sparse_arrays:_numbers	Keeps the numbers and the divisor. Backward: a call of itself, products, a quotient.
+sparse.array_dot	data,x	sparse.rules_sparse_arrays:_dot	Keeps the matrix and x. Backward: calls of sparse.array_dot_adjoint and array_dot_gradient, both with rules.
+sparse.array_dot_adjoint	data,x	sparse.rules_sparse_arrays:_dot	As array_dot, turned over.
+sparse.array_dot_adjoint_gradient	x,y	sparse.rules_sparse_arrays:_dot_pull	Keeps x, y and the places. Backward: calls of sparse.array_dot and array_dot_adjoint.
+sparse.array_dot_gradient	x,y	sparse.rules_sparse_arrays:_dot_pull	As array_dot_adjoint_gradient.
+sparse.array_expm1	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of exp.
+sparse.array_floor	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.array_log1p	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by a quotient.
+sparse.array_matmul	data,other	sparse.rules_sparse_arrays:_matmul	Keeps the matrices and the answer's places (whole numbers). Backward: calls of sparse.array_matmul_gradient.
+sparse.array_matmul_gradient	data,other,y	sparse.rules_sparse_arrays:_matmul_pull	Keeps the matrices and y. Backward: calls of itself.
+sparse.array_maximum	data,other	sparse.rules_sparse_arrays:_join	As array_add, times which of the two is answered.
+sparse.array_mean	data	sparse.rules_sparse_arrays:_fold	Backward: a call of sparse.array_dot_gradient with ones, scale.
+sparse.array_minimum	data,other	sparse.rules_sparse_arrays:_join	As array_maximum.
+sparse.array_multiply	data,other	sparse.rules_sparse_arrays:_join	As array_add, times the other's numbers by sparse.array_sample.
+sparse.array_negative	data	sparse.rules_sparse_arrays:_numbers	Backward: scale.
+sparse.array_power	data	sparse.rules_sparse_arrays:_numbers	Backward: power, scale, mul.
+sparse.array_rad2deg	data	sparse.rules_sparse_arrays:_numbers	Backward: scale.
+sparse.array_rint	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.array_sample	other	sparse.rules_sparse_arrays:_sample_pull	Keeps the places and the other matrix. Backward: a call of itself, or of sparse.array_toarray.
+sparse.array_scale	data,other	sparse.rules_sparse_arrays:_numbers	As array_divide.
+sparse.array_sign	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.array_sin	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by cos.
+sparse.array_sinh	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of exp.
+sparse.array_sqrt	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of sqrt.
+sparse.array_subtract	data,other	sparse.rules_sparse_arrays:_join	As array_add, with scale.
+sparse.array_sum	data	sparse.rules_sparse_arrays:_fold	Backward: a call of sparse.array_dot_gradient with ones.
+sparse.array_tan	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of cos.
+sparse.array_tanh	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of tanh.
+sparse.array_trunc	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.linalg.laplacian_nd_apply	x	spectral.rules_sparse:sparse_state	A statement: one linear map, whose adjoint is a call of itself.
+# (audit w1430, second order) INTERPOLATE, NDIMAGE, IMAGE. NOT HERE, each read and left off: every evaluation and fit of splines and pieces that adds its rows at places (bspline, splev, ppoly, bpoly, interp, the fits, splder, insert, griddata, interpn, .., the integrals of pieces), the curves written over them (splrep, .., barycentric_derivatives, the residuals), barycentric_interpolate, krogh_interpolate, rbf_interpolator and their transposed forms (one body with those); ndimage's filters, moves and measures with a boundary (reads at places), the order filters (a sort), and medimg.warp and compose_displacement_fields, which are map_coordinates.
+interpolate.aaa_evaluate	z,support_points,support_values,weights	interpolate.rules_curves:_rational	A statement: quotients and sums.
+interpolate.bivariate_spline_coeffs	c	interpolate.rules_curves:_laid_out	A statement: narrow.
+interpolate.bivariate_spline_integral	c	interpolate.rules_maps:_surface	Keeps the knots. Backward: products with the splines' integrals, which interpolate.splint answers of constants.
+interpolate.bpoly_antiderivative	c	interpolate.rules_maps:_pieces	Keeps the breakpoints. Backward: running sums, products with the widths, join.
+interpolate.bpoly_derivative	c	interpolate.rules_maps:_pieces	Keeps the breakpoints. Backward: a product with the table a call of itself gives of the unit vectors.
+interpolate.bpoly_extend	c,x,c_new,x_new	interpolate.rules_curves:_extended	A statement: pad, join, pick.
+interpolate.bpoly_from_power_basis	c	interpolate.rules_maps:_pieces	As bpoly_derivative.
+interpolate.floater_hormann_weights	points	interpolate.rules_curves:_blend_weights	A statement: products of distances, reciprocal, pad, add.
+interpolate.lagrange	x,w	interpolate.rules_maps:_polynomial	Keeps x and w. Backward: calls of itself on the unit vectors, sums; in x a call of interpolate.krogh_interpolate.
+interpolate.ndbspline_fit	c	interpolate.rules_curves:_laid_out	A statement: the array itself.
+interpolate.ndppoly_fit	c	interpolate.rules_curves:_laid_out	A statement: the array itself.
+interpolate.pade	an	interpolate.rules_maps:_polynomial+outputs	Keeps an and the denominator, which has the same rule. Backward: linalg.toeplitz, linalg.solve, matmul, conv2d.
+interpolate.pchip_interpolator	x,y	interpolate.rules_curves:_monotone	A statement: formulas of quotients and where.
+interpolate.piece_coefficients	c,x	interpolate.rules_curves:_laid_out	A statement: permute.
+interpolate.ppoly_antiderivative	c	interpolate.rules_maps:_pieces	As bpoly_antiderivative.
+interpolate.ppoly_derivative	c	interpolate.rules_maps:_pieces	As bpoly_derivative.
+interpolate.ppoly_extend	c,x,c_new,x_new	interpolate.rules_curves:_extended	As bpoly_extend.
+interpolate.ppoly_from_bernstein_basis	c	interpolate.rules_maps:_pieces	As bpoly_derivative.
+interpolate.rbf	args,xi	interpolate.rules_curves:_radial	A statement: a formula of the squared distances, a linalg.solve, a product.
+interpolate.spline_coefficients	t,c	interpolate.rules_curves:_laid_out	A statement: permute.
+interpolate.spline_coeffs	c	interpolate.rules_curves:_laid_out	A statement: narrow.
+interpolate.spline_knots	t	interpolate.rules_curves:_laid_out	A statement: narrow.
+interpolate.splint	c	interpolate.rules_maps:_splines	Keeps the knots. Backward: a product with the splines' integrals, which a call of itself answers of constants.
+image.rescale	image	image.rules_fields:_resized	A statement: a product with a constant matrix an axis; where it was clipped, the image's greatest or least value.
+image.resample_to_spacing	data	image.rules_fields:_respaced	As image.resize.
+image.resize	image	image.rules_fields:_resized	As image.rescale.
+ndimage.distance_transform_bf	sampling	image.rules_spacing:spacing_state	A statement: the distance to the nearest zero the function names: squares, sums, sqrt.
+ndimage.distance_transform_edt	sampling	image.rules_spacing:spacing_state	As distance_transform_bf.
+ndimage.fourier_ellipsoid	input	image.rules_ndimage:_fourier	Backward: a product with the factor a call of itself gives of ones.
+ndimage.fourier_gaussian	input,sigma	image.rules_ndimage:fn_ndimage_rule	As fourier_ellipsoid; in sigma (_fourier_width) sums of the answer times the squared frequencies.
+ndimage.fourier_shift	input	image.rules_ndimage:_fourier	As fourier_ellipsoid, of pairs.
+ndimage.fourier_uniform	input	image.rules_ndimage:_fourier	As fourier_ellipsoid.
+ndimage.gaussian_filter	sigma	image.rules_ndimage:_gaussian	The rule of a call whose sigma is a tensor: passes of ndimage.gaussian_filter itself, products, sums, flip, join. (With sigma a number the input's rule is another, which adds at places.)
+ndimage.gaussian_filter1d	sigma	image.rules_ndimage:_gaussian	As gaussian_filter.
+ndimage.gaussian_gradient_magnitude	sigma	image.rules_ndimage:_gaussian	As gaussian_filter, with a quotient by the answer.
+ndimage.gaussian_laplace	sigma	image.rules_ndimage:_gaussian	As gaussian_filter.
+ndimage.spline_filter	input	image.rules_ndimage:_prefilter	Backward: a call of itself between two scales of the ends.
+ndimage.spline_filter1d	input	image.rules_ndimage:_prefilter	As spline_filter.
+# (audit w1430, second order) LINEAR ALGEBRA LEFT BEFORE, OPTIMIZE, CONTROL, COVARIANCE, ASTRO, CONSTANTS. A formula at the answer (an eigenvalue, a Riccati solution, an active set, an orbit) is right at every value of the arguments, and the answer it reads moves by its own rule: its derivative is the second one. NOT HERE, each read and left off: linalg.lu, qr and what is written over qr (rq, qr_multiply, qr_update, .., subspace_angles), the real and generalized Schur forms, ldl, cossin, the banded matrices and eigh_tridiagonal's vectors (reads at places, 41, 76, 117, or a second answer of a call), matrix_balance (its scaling has no rule); the other interpolative decompositions (117); optimize's solvers, roots and minima of a caller's function (they ask its Jacobian of least_squares and its Hessian of minimize, answers without a rule), find_root and find_minimum (their product has no rule in x), linprog (the residuals it reads have no rule), quadratic_assignment (76), milp (its point has no rule), rosen_der (it would ask rosen_hess_prod in x); control.c2d, series, parallel (a second answer of a call), the plans (the multipliers' solver words) and the trajectories; covariance.log_likelihood (slogdet's second answer); astro.vincenty_inverse (the azimuths have no rule), propagate_orbits and ballistic_trajectory (their texts are built by a function this reading does not follow), and the frames that start from a local one or from geodetic coordinates (the same).
+astro.earth_rotation_angle	jd_day,jd_fraction	astro.rules_astro:_frame	A constant times the gradient.
+astro.ecef2enu	x,y,z,lat0,lon0,h0	astro.rules_astro:_frame	Keeps the arguments. Backward: the expression of the frame, differentiated.
+astro.ecef2geodetic	x,y,z	astro.rules_astro:_frame+outputs	Keeps the arguments and the three coordinates, each of which has this rule. Backward: an expression of sines, cosines and the two radii.
+astro.ecef2ned	x,y,z,lat0,lon0,h0	astro.rules_astro:_frame	As ecef2enu.
+astro.ecef_to_eci	x,y,z,era	astro.rules_astro:_frame	As ecef2enu: a turn.
+astro.eci_to_ecef	x,y,z,era	astro.rules_astro:_frame	As ecef_to_eci.
+astro.euler_to_quaternion	angles	astro.rules_astro:_attitude	Keeps the angles and the answer. Backward: calls of quaternion_multiply, quaternion_rotate and of itself.
+astro.haversine_distance	lat1,lon1,lat2,lon2	astro.rules_astro:_frame	Keeps the angles. Backward: an expression differentiated, over a root.
+astro.kepler_propagate	r0,v0,t,mu	astro.rules_orbits:_two_bodies+outputs	A statement: Kepler's equation at the answer, r and v, each of which has this rule.
+astro.kepler_to_state	a,ecc,inc,raan,argp,nu,mu	astro.rules_astro:_frame	Keeps the elements. Backward: one expression, differentiated.
+astro.matrix_to_quaternion	matrix	astro.rules_astro:_from_matrix	Keeps the matrix. Backward: the chosen form normalised, of nine free entries, differentiated.
+astro.quaternion_multiply	p,q	astro.rules_astro:_attitude	Keeps the other. Backward: a call of itself with the conjugate.
+astro.quaternion_rotate	q,vectors	astro.rules_astro:_attitude	Keeps q, the vectors and the answer. Backward: a call of itself, products of quaternions over the squared length, which hold for a q of any length.
+astro.quaternion_slerp	q0,q1,t	astro.rules_astro:_slerp	Keeps the inputs and the answer. Backward: expressions of sines and special.elliprc, through the normalisations.
+astro.quaternion_to_euler	q	astro.rules_astro:_attitude	Keeps q and the angles. Backward: an expression of the axes, a product of quaternions.
+astro.quaternion_to_matrix	q	astro.rules_astro:_attitude	As quaternion_rotate, a column at a time.
+astro.state_to_kepler	r,v,mu	astro.rules_orbits:_elements_of	A statement: formulas; an angle by its two sides.
+astro.vincenty_direct	lat1,lon1,azimuth1,distance	astro.rules_orbits:_geodesic	A statement: Vincenty's series, its fixed point written out.
+constants.convert_temperature	val	constants.rules_constants:_temperature	A constant times the gradient.
+constants.lambda2nu	lambda_	constants.rules_constants:_light	Keeps the input and the answer. Backward: mul, div.
+constants.nu2lambda	nu	constants.rules_constants:_light	As lambda2nu.
+control.ctrb	A,B	control.rules_control:_krylov	A statement: products.
+control.dlqe	A,G,C,QN,RN,NN	control.rules_control:_lqe+outputs	As lqr.
+control.dlqr	A,B,Q,R,N	control.rules_control:_lqr+outputs	As lqr.
+control.feedback	A1,B1,C1,D1,A2,B2,C2,D2	control.rules_control:_feedback	A statement: linalg.solve, products, join.
+control.gram	A,B,C	control.rules_control:_gram	A statement: a Lyapunov equation, linalg.cholesky.
+control.lqe	A,G,C,QN,RN,NN	control.rules_control:_lqe+outputs	As lqr.
+control.lqr	A,B,Q,R,N	control.rules_control:_lqr+outputs	A statement: the Riccati equation at its solution (an answer with this rule), linalg.solve, a Lyapunov equation; the poles by a bordered inverse.
+control.margin	A,B,C,D	control.rules_control:_margin+outputs	A statement: the response at the crossing frequency (an answer with this rule), linalg.solve.
+control.minreal	A,B,C,D	control.rules_control:_as_given	A statement: the matrices as they were given.
+control.obsv	A,C	control.rules_control:_krylov	As ctrb.
+control.poles	A	control.rules_control:_poles	A statement: a bordered inverse at the eigenvalues.
+control.zeros	A,B,C,D	control.rules_control:_zeros	As poles, of the pencil.
+covariance.empirical_covariance	X	covariance.rules_empirical:empirical_rule	Keeps X. Backward: matmul, add, scale.
+covariance.fast_mcd	X	covariance.rules_covariance:_of_kept+outputs	A statement: weighted means and products of the rows kept (marks: whole numbers), linalg.solve.
+covariance.graphical_lasso	emp_cov	covariance.rules_graphical_lasso:graph_state+outputs	A statement: its optimality conditions at the covariance and the precision, each of which has this rule; linalg.solve.
+covariance.ledoit_wolf	X	covariance.rules_covariance:tables_shrunk	A statement: products, traces, a quotient under where.
+covariance.ledoit_wolf_shrinkage	X	covariance.rules_covariance:tables_shrunk	As ledoit_wolf.
+covariance.oas	X	covariance.rules_covariance:tables_shrunk	As ledoit_wolf.
+covariance.shrunk_covariance	emp_cov	covariance.rules_empirical:empirical_rule	Keeps nothing. Backward: scale, a trace.
+linalg.cdf2rdf	w,v	decomposition.rules_forms:_to_real	A statement: products with the places of the pairs, which are held.
+linalg.clarkson_woodruff_transform	input_matrix	decomposition.rules_forms:_sketched	A statement: a product with the sketch of the identity.
+linalg.companion	a	decomposition.rules_matrices:_placed	A statement: a quotient, pad.
+linalg.coshm	A	decomposition.rules_matrices:_function_of	A statement: two linalg.expm.
+linalg.cosm	A	decomposition.rules_matrices:_function_of	A statement: a corner of linalg.expm.
+linalg.diagsvd	s	decomposition.rules_matrices:_placed	A statement: a product with the identity, fit.
+linalg.eig	a,b	decomposition.rules_forms:_eigen+outputs	A statement: a bordered inverse at the eigenvalues, which have this rule, and the vectors.
+linalg.eigh	a	decomposition.rules_linalg:_eigh+outputs	Keeps the values and the vectors, each of which has this rule. Backward: products, the reciprocal gaps; of a subset a call of itself.
+linalg.eigvals	a,b	decomposition.rules_forms:_eigen+outputs	As linalg.eig.
+linalg.eigvalsh	a	decomposition.rules_linalg:_eigh+outputs	Keeps a. Backward: a call of linalg.eigh.
+linalg.eigvalsh_tridiagonal	d,e	decomposition.rules_matrices:_tridiagonal	A statement: the matrix written out, linalg.eigvalsh.
+linalg.expm_cond	A	decomposition.rules_forms:_expm_cond	A statement: linalg.expm of a block, the largest singular pair of a call of linalg.svd.
+linalg.expm_frechet	A,E	decomposition.rules_matrices:_frechet	A statement: a corner of linalg.expm.
+linalg.fiedler	a	decomposition.rules_matrices:_placed	A statement: abs of differences.
+linalg.fiedler_companion	a	decomposition.rules_matrices:_placed	As companion.
+linalg.fractional_matrix_power	A	decomposition.rules_matrices:_function_of	A statement: itself, whose adjoint is itself of a block.
+linalg.funm	A	decomposition.rules_matrices:_function_of	As the function it names.
+linalg.hessenberg	a	decomposition.rules_forms:_hessenberg	A statement: the turns column by column, over the entries under the diagonal of a call of itself.
+linalg.interpolative.estimate_spectral_norm	A	interpolative.rules_interpolative:_norm	A statement: the first singular vectors of a call of linalg.svd.
+linalg.interpolative.estimate_spectral_norm_diff	A,B	interpolative.rules_interpolative:_norm	As estimate_spectral_norm.
+linalg.leslie	f,s	decomposition.rules_matrices:_placed	A statement: pad, a diagonal.
+linalg.logm	A	decomposition.rules_matrices:_function_of	A statement: itself, whose adjoint is itself of a block.
+linalg.lstsq	a,b	decomposition.rules_linalg:_lstsq+outputs	Keeps a, b and x, which has this rule. Backward: linalg.pinv, or linalg.svd for the values; products.
+linalg.lu_factor	a	decomposition.rules_linalg2:_lu_factor	Keeps the answer and the interchanges (whole numbers). Backward: solves with triangles, linalg.lu_solve of the identity.
+linalg.lu_solve	lu,b	decomposition.rules_linalg2:_lu_solve	Keeps lu, the interchanges and the answer. Backward: calls of itself, products of triangles.
+linalg.matmul_bf16	a,b	decomposition.rules_forms:_product	A statement: a product with the other operand as the product rounds it.
+linalg.matmul_fp16	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_fp4	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_fp64	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_fp8	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_int15	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_int4	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_int8	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_mxfp4	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_mxfp8	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_toeplitz	c,r,x	decomposition.rules_matrices:_toeplitz_times	A statement: signal.fftconvolve of the lines, narrow.
+linalg.null_space	A	decomposition.rules_matrices:_null	A statement: linalg.pinv, products with the answer.
+linalg.orth	A	decomposition.rules_matrices:_orth	A statement: linalg.svd, signs.
+linalg.orthogonal_procrustes	A,B	decomposition.rules_matrices:_procrustes	A statement: linalg.polar, or the sum of linalg.svdvals.
+linalg.polar	a	decomposition.rules_linalg2:_polar+outputs	Keeps a and the two factors, each of which has this rule. Backward: linalg.eigh of the symmetric one, products, quotients.
+linalg.signm	A	decomposition.rules_matrices:_function_of	A statement: linalg.solve_sylvester at the answer.
+linalg.sinhm	A	decomposition.rules_matrices:_function_of	As coshm.
+linalg.sinm	A	decomposition.rules_matrices:_function_of	As cosm.
+linalg.solve_continuous_are	a,b,q,r,e,s	decomposition.rules_matrices:_riccati	A statement: the equation's change at its solution, linalg.solve, a Lyapunov equation.
+linalg.solve_discrete_are	a,b,q,r,e,s	decomposition.rules_matrices:_riccati	As solve_continuous_are.
+linalg.svd	a	decomposition.rules_linalg:_svd+outputs	Keeps the three factors, each of which has this rule (the vectors full_matrices adds have none and are refused). Backward: products, the reciprocal gaps.
+linalg.svdvals	a	decomposition.rules_linalg:_svd+outputs	Keeps a. Backward: a call of linalg.svd.
+linalg.tanhm	A	decomposition.rules_matrices:_function_of	As coshm, with linalg.solve.
+linalg.tanm	A	decomposition.rules_matrices:_function_of	As cosm, with linalg.solve.
+optimize.bfgs_update	matrix,delta_x,delta_grad	optimize.rules_optima:_approximation	A statement: products and quotients.
+optimize.lbfgs_inverse_dense	sk,yk	optimize.rules_optima:_kept_pairs	A statement: the two loops, products and quotients.
+optimize.lbfgs_inverse_product	sk,yk,x	optimize.rules_optima:_kept_pairs	As lbfgs_inverse_dense.
+optimize.lsq_linear	A,b,bounds_lower,bounds_upper	optimize.rules_optima:_bounded+outputs	A statement: linalg.solve on the free places, which the function's active_mask (whole numbers) names.
+optimize.nnls	A,b	optimize.rules_optima:_nonnegative+outputs	A statement: linalg.solve on the places above 0 of x, which has this rule.
+optimize.quasi_newton_dot	matrix,p	optimize.rules_optima:_approximation	A statement: a product.
+optimize.quasi_newton_matrix	matrix	optimize.rules_optima:_approximation	A statement: the matrix itself.
+optimize.rosen	x	optimize.rules_rosenbrock:rosenbrock_rule	Keeps x. Backward: a call of optimize.rosen_der, which has a rule in x.
+optimize.rosen_hess	x	optimize.rules_finders:_rosen	A statement: formulas, pad, transpose.
+optimize.rosen_hess_prod	p	optimize.rules_rosenbrock:rosenbrock_rule	Keeps x. Backward: a call of itself on the gradient, in which p does not stand.
+optimize.solve_qp	P,q,A,l,u	optimize.rules_optima:_quadratic+outputs	A statement: linalg.solve of the equations the polish records by y, which has this rule, and its status (a whole number).
+optimize.sr1_update	matrix,delta_x,delta_grad	optimize.rules_optima:_approximation	As bfgs_update.
+# (audit w1430, second order) DISTANCES AND KERNELS. NOT HERE, each read and left off: the tables whose metric is the call's own word or reads each coordinate of each pair (cdist, pdist, distance_matrix, pairwise_distances, manhattan_distances, the laplacian and chi2 kernels, pairwise_kernels, and ot.dist over cdist): one node of pair sums (OPS_PAIR_ADJOINT) without a recorded backward; pairwise_distances_argmin_min (rows at places).
+metrics.dist_to_rdist	dist	spatial.rules_distances:_reduced	Keeps the distances. Backward: scale, power or sine, mul.
+metrics.euclidean_distances	X,Y	spatial.rules_distances:_tables	Keeps the rows and the answer. Backward: the gradient over the distance, two products with the centred rows.
+metrics.nan_euclidean_distances	X,Y	spatial.rules_distances:_tables	As euclidean_distances, over the coordinates both rows have.
+metrics.pairwise.cosine_distances	X,Y	spatial.rules_distances:_tables	Keeps the rows and the answer. Backward: unit rows, products, sums.
+metrics.pairwise.cosine_similarity	X,Y	spatial.rules_distances:_kernels	As cosine_distances.
+metrics.pairwise.haversine_distances	X,Y	spatial.rules_distances:_tables	Keeps the points and the answer. Backward: sines and cosines.
+metrics.pairwise.linear_kernel	X,Y	spatial.rules_distances:_kernels	Keeps the rows. Backward: a product a side.
+metrics.pairwise.paired_cosine_distances	X,Y	spatial.rules_distances:_paired	As cosine_distances, row with row.
+metrics.pairwise.paired_distances	X,Y	spatial.rules_distances:_paired	Row with row: every metric's slope is made of elementwise steps, sums and a greatest value.
+metrics.pairwise.paired_euclidean_distances	X,Y	spatial.rules_distances:_paired	As paired_distances.
+metrics.pairwise.paired_manhattan_distances	X,Y	spatial.rules_distances:_paired	As paired_distances.
+metrics.pairwise.polynomial_kernel	X,Y	spatial.rules_distances:_kernels	Keeps the rows. Backward: a call of itself a degree lower, a product a side.
+metrics.pairwise.rbf_kernel	X,Y	spatial.rules_distances:_kernels	Keeps the rows and the answer. Backward: as the squared distance, times the kernel.
+metrics.pairwise.sigmoid_kernel	X,Y	spatial.rules_distances:_kernels	Keeps the rows and the answer. Backward: one less its square, a product a side.
+metrics.rdist_to_dist	rdist	spatial.rules_distances:_reduced	Keeps the answer. Backward: div by the slope of dist_to_rdist.
+spatial.distance.braycurtis	u,v,w	spatial.rules_distances:_vectors	Keeps the vectors and the answer. Backward: signs, a sum, quotients.
+spatial.distance.canberra	u,v,w	spatial.rules_distances:_vectors	As braycurtis.
+spatial.distance.chebyshev	u,v	spatial.rules_distances:_vectors	The gradient at the greatest coordinate.
+spatial.distance.cityblock	u,v,w	spatial.rules_distances:_vectors	Signs times the gradient.
+spatial.distance.correlation	u,v	spatial.rules_distances:_vectors	As cosine, of centred vectors.
+spatial.distance.cosine	u,v	spatial.rules_distances:_vectors	Keeps the vectors and the answer. Backward: unit vectors, products, a quotient by the norm.
+spatial.distance.euclidean	u,v,w	spatial.rules_distances:_vectors	The difference over the distance.
+spatial.distance.jensenshannon	p,q	spatial.rules_distances:_lines	Keeps p, q and the answer. Backward: shares, logarithms, sums.
+spatial.distance.mahalanobis	u,v,VI	spatial.rules_distances:_vectors	A product with the symmetric part of VI, over the distance.
+spatial.distance.minkowski	u,v,w	spatial.rules_distances:_vectors	Powers of the coordinates' shares of the distance.
+spatial.distance.seuclidean	u,v,V	spatial.rules_distances:_vectors	As euclidean, over V.
+spatial.distance.sqeuclidean	u,v,w	spatial.rules_distances:_vectors	Twice the difference.
+spatial.distance.squareform	X	spatial.rules_distances:_squareform	A call of itself, mul by a pattern.
+spatial.minkowski_distance	x,y	spatial.rules_distances:_points	As spatial.distance.minkowski, along the last axis.
+spatial.minkowski_distance_p	x,y	spatial.rules_distances:_points	As minkowski_distance, of the power itself.
+# (audit w1430, second order) THE SMALLER FAMILIES: options and paths, portfolios, intervals, convex layers, transport, series, dynamic modes, sampling plans, studies. NOT HERE, each read and left off: every rule that is one call of a function's own gradient (the names that end in _vjp or _backward: moo, sde, cde but its two paths, dde, dae, rl but polyak_update, recsys, odr.odr, sindy, pde, the cone programs, most of ot and of tsml), for that gradient has no rule; value_at_risk, expected_shortfall, var_es, monte_carlo_var, the CVaR portfolios, split, cross and quantile conformal intervals, ot's lines and slices (a sort); sensitivity.evaluate (it reads the slopes, which have no rule); dmd.compute_svd (its vectors have no rule) and the fits of dmd; tsml's mass, stump, snippets, motifs and discords, survival's curves and timelines (places).
+cde.cubic_path	coeffs	cde.rules_cde:cde_rule	The same numbers.
+cde.linear_path	coeffs	cde.rules_cde:cde_rule	The same numbers.
+conformal.adaptive_conformal_interval	y_true,y_pred	conformal.rules_intervals:_adaptive	A statement: products with the residuals each width is, which are held.
+conformal.regression_mean_width_score	y_intervals	conformal.rules_intervals:_formula_of	A statement: a mean of differences.
+cvxlayers.project_simplex	v	cvxlayers.rules_cvxlayers:_nearest_state	A statement: the numbers on the support less their threshold.
+cvxlayers.sparsemax	input	cvxlayers.rules_cvxlayers:_nearest_state	As project_simplex.
+dmd.bopdmd_dynamics	eigs,amplitudes,t	dmd.rules_dmd:_moves	A statement: a call of itself for the powers, and what they move by.
+dmd.bopdmd_forecast	modes,eigs,amplitudes,t	dmd.rules_dmd:_forecast	As bopdmd_dynamics, times the modes.
+dmd.bopdmd_frequency	eigs	dmd.rules_dmd:_rate_of	A statement: the step of the eigenvalues, scaled.
+dmd.bopdmd_growth_rate	eigs	dmd.rules_dmd:_rate_of	As bopdmd_frequency.
+dmd.compute_tlsq	X,Y	dmd.rules_dmd:_tools	A statement: the projection on the leading singular vectors of a call of linalg.svd, and what it moves by.
+dmd.dmd_dynamics	eigs,amplitudes,t	dmd.rules_dmd:_moves	As bopdmd_dynamics.
+dmd.dmd_forecast	modes,eigs,amplitudes,t	dmd.rules_dmd:_forecast	As bopdmd_forecast.
+dmd.dmd_frequency	eigs	dmd.rules_dmd:_rate_of	A statement: the step over the eigenvalues, scaled.
+dmd.dmd_growth_rate	eigs	dmd.rules_dmd:_rate_of	As dmd_frequency.
+dmd.dmd_predict	modes,eigs,X	dmd.rules_dmd:_predict	A statement: least squares at its solution, linalg.inv.
+dmd.mrdmd_reconstruct	modes,eigs,amplitudes	dmd.rules_dmd:_forecast	As dmd_forecast, a window at a time.
+dmd.pseudo_hankel_matrix	X	dmd.rules_dmd:_tools	A statement: narrow, join.
+dmd.zero_mean	X	dmd.rules_dmd:_tools	A statement: a mean.
+isotonic.isotonic_regression	y,sample_weight	x_linear.rules_isotonic:isotonic_state	A statement: each pool's weighted mean, the pools held.
+mcrisk.black_scholes	S,K,t,r,sigma	mcrisk.rules_options:options_rule	Keeps the numbers. Backward: calls of the Greeks, each of which has a rule, mul, div, scale.
+mcrisk.black_scholes_merton	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As black_scholes.
+mcrisk.delta	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	Keeps the numbers. Backward: its expression differentiated.
+mcrisk.gamma	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As delta.
+mcrisk.implied_volatility	price,S,K,t,r,q	mcrisk.rules_options:options_rule	The implicit slope at the answer: the Greeks over vega.
+mcrisk.mc_american	S,K,T,r,sigma,q	mcrisk.rules_paths:_price	A statement: the cash flows along the paths, who exercises held.
+mcrisk.mc_asian	S,K,T,r,sigma,q	mcrisk.rules_paths:_price	As mc_european.
+mcrisk.mc_barrier	S,K,T,r,sigma,q,rebate	mcrisk.rules_paths:_price	As mc_european, which paths hit held.
+mcrisk.mc_european	S,K,T,r,sigma,q	mcrisk.rules_paths:_price	A statement: the mean payoff of paths written again from a call of simulate_ou's draws. Its second derivative is the estimate's own.
+mcrisk.rho	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As delta.
+mcrisk.simulate_gbm	S0,mu,sigma,T	mcrisk.rules_paths:_growth	A statement: the steps' factors, cumsum, times the answer.
+mcrisk.simulate_heston	S0,v0,mu,kappa,theta,xi,rho,T	mcrisk.rules_paths:_two_factors	A statement: the recurrence on the answer's own states.
+mcrisk.simulate_ou	x0,kappa,theta,sigma,T	mcrisk.rules_paths:_pulled	A statement: the recurrence as a product with the shares' powers.
+mcrisk.stress_test	scenarios,positions	mcrisk.rules_tails:tails_state	A statement: a product.
+mcrisk.theta	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As delta.
+mcrisk.vega	S,K,t,r,sigma,q	mcrisk.rules_options:options_rule	As delta.
+odr.make_data	x,y	odr.rules_odr:odr_data_rule	The arrays themselves, in the answers x and y.
+odr.make_real_data	x,y	odr.rules_odr:odr_data_rule	As make_data.
+optimize.isotonic_regression	y,weights	x_linear.rules_isotonic:isotonic_state	As isotonic.isotonic_regression.
+ot.barycenter	A,M,weights	ot.rules_ot:_barycenter	A statement: the iterations written out: products, quotients, log and exp.
+ot.bregman.barycenter_sinkhorn	A,M,weights	ot.rules_ot:_barycenter	As ot.barycenter.
+ot.partial.entropic_partial_wasserstein	a,b,M	ot.rules_ot:_entropic_partial	A statement: the iterations written out, a least value of two.
+pharmadev.bioequivalence	test,reference	pharmadev.rules_studies:_equivalence	A statement: logarithms, means, sums of squares, special.stdtr and stdtrit.
+pharmadev.nca	conc,time,dose,duration	pharmadev.rules_studies:_profile+outputs	A statement: areas and a line of logarithms over samples chosen by three of its own times, each of which has this rule, and its subjects (whole numbers).
+portfolio.max_sharpe	cov,mu,weight_bounds_lower,weight_bounds_upper	portfolio.rules_portfolio:_portfolio+outputs	As min_variance.
+portfolio.mean_variance	cov,mu,target_return,weight_bounds_lower,weight_bounds_upper	portfolio.rules_portfolio:_portfolio+outputs	As min_variance.
+portfolio.min_variance	cov,weight_bounds_lower,weight_bounds_upper	portfolio.rules_portfolio:_portfolio+outputs	A statement: the optimality conditions at the weights, an answer with this rule, linalg.solve.
+portfolio.risk_parity	cov,risk_budget	portfolio.rules_portfolio:_portfolio+outputs	As min_variance.
+rl.polyak_update	params,target_params	rl.rules_rl:_followed	Constants times the gradient.
+sensitivity.analyze.dgsm	Y,X,gradient	sensitivity.rules_sensitivity:_dgsm	Keeps the points and the values. Backward: sums of squares, quotients.
+sensitivity.analyze.fast	Y	sensitivity.rules_sensitivity:_fast	Keeps Y. Backward: calls of fft.rfft and fft.irfft, a quotient of sums.
+sensitivity.analyze.ff	Y	sensitivity.rules_sensitivity:_ff	Backward: products with the design's signs.
+sensitivity.analyze.morris	Y,X	sensitivity.rules_sensitivity:_morris	Keeps X and Y. Backward: the effects, signs, a root of squares.
+sensitivity.analyze.sobol	Y	sensitivity.rules_sensitivity:_sobol	Keeps Y. Backward: products of the sample's columns over the variance.
+sensitivity.problem	bounds	sensitivity.rules_sensitivity:_problem	narrow.
+sensitivity.sample.fast_sampler	problem	sensitivity.rules_sensitivity:_sample	Keeps the problem and the points. Backward: expressions of a point in its bounds.
+sensitivity.sample.ff	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.sample.finite_diff	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.sample.latin	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.sample.morris	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.sample.sobol	problem	sensitivity.rules_sensitivity:_sample	As fast_sampler.
+sensitivity.scale_samples	params,problem	sensitivity.rules_sensitivity:_sample	As fast_sampler, and the quantile's slope.
+stats.invwishart.mean	scale	metricsfn.rules_matrix_laws:_scatter	A statement: a scale.
+stats.invwishart.mode	scale	metricsfn.rules_matrix_laws:_scatter	A statement: a scale.
+stats.invwishart.var	scale	metricsfn.rules_matrix_laws:_scatter	A statement: squares and products of the diagonal.
+stats.wishart.mean	scale	metricsfn.rules_matrix_laws:_scatter	A statement: a scale.
+stats.wishart.mode	scale	metricsfn.rules_matrix_laws:_scatter	A statement: a scale.
+stats.wishart.var	scale	metricsfn.rules_matrix_laws:_scatter	A statement: squares and products of the diagonal.
+tsml.euclidean_barycenter	X,weights	tsml.rules_tsml:_mean	A statement: a weighted mean.
+tsml.lb_envelope	ts	tsml.rules_tsml:_envelope	A statement: greatest values of two, doubled.
+tsml.time_series_resampler	X	tsml.rules_tsml:_resampled	A statement: a product with constant lines.
+tsml.time_series_scaler_mean_variance	X	tsml.rules_tsml:_scaled	A statement: a mean, a root of squares, a quotient.
+tsml.time_series_scaler_min_max	X	tsml.rules_tsml:_scaled	A statement: greatest values, a quotient.
+# (audit w1430, second order) SPECIAL FUNCTIONS OUTSIDE THE TABLE, POLYNOMIALS, SCIPY'S FFTPACK. NOT HERE, each read and left off: every function in a shape of its distribution (bdtrik, .., stdtridf: signal/rules_shapes.mojo differentiates an inverse in a shape, and the table has no derivative of it), mathieu_a, mathieu_b and their coefficients, pro_cv, obl_cv (their waves have no derivative in the parameter), the nodes and weights of Gauss' rules (the derivative of a polynomial in its parameter has none), the ellipsoidal harmonics (another output of a call), sph_harm_y and sph_harm_y_all (they read the output of slopes, which has no rule), logsumexp and utils.extmath.softmax (the rows' own adjoint), poly1d_value, poly1d_roots, poly1d_compose and jacobi (their gradient functions have no rule), poly1d_weight_func (the rule refuses the derivative it calls), fftpack's Fourier transforms (as fft's).
+# special.voigt_profile IS LEFT OFF THOUGH ITS TEXT READS WELL: at gamma = 0 it takes the normal law's slopes, which hold for that gamma alone, so a second derivative in x and gamma there would be another number.
+special.assoc_legendre_p	z	signal.rules_orders:fn_orders_state	A statement: itself with one derivative more, read by narrow. With diff_n = 1 the second derivative is refused in words.
+special.assoc_legendre_p_all	z	signal.rules_orders:fn_orders_state	As assoc_legendre_p.
+special.elliprj	x,y,z,p	signal.rules_characteristic:_third_kind	A statement: formulas of the answer, of elliprd and of a sum over fixed points, a slope an argument.
+special.gegenbauer	alpha	orthopoly.rules_orthopoly:_parameters	Keeps alpha (and the answer where monic). Backward: formulas, sum, mul.
+special.genlaguerre	alpha	orthopoly.rules_orthopoly:_parameters	Keeps alpha and the answer. Backward: a formula, sum, mul.
+special.h1vp	z	signal.rules_orders:fn_orders_state	A statement: itself with one derivative more.
+special.h2vp	z	signal.rules_orders:fn_orders_state	As h1vp.
+special.hankel1	z	signal.rules_orders:fn_orders_state	A statement: itself at the orders beside.
+special.hankel1e	z	signal.rules_orders:fn_orders_state	As hankel1, with the answer turned by i.
+special.hankel2	z	signal.rules_orders:fn_orders_state	As hankel1.
+special.hankel2e	z	signal.rules_orders:fn_orders_state	As hankel1e.
+special.kelvin	x	signal.rules_orders:fn_orders_state+outputs	A statement: the output beside it, and Bessel's equation. Each of the four outputs has a rule.
+special.lambertw	z	signal.rules_orders:fn_orders_state	A statement: a formula of the answer.
+special.legendre_p	z	signal.rules_orders:fn_orders_state	As assoc_legendre_p.
+special.legendre_p_all	z	signal.rules_orders:fn_orders_state	As assoc_legendre_p.
+special.lmbda	x	signal.rules_orders:fn_orders_state+outputs	A statement: the other output, and the equation. Both outputs have a rule.
+special.lqmn	z	signal.rules_orders:fn_orders_state+outputs	As lmbda, by Legendre's equation.
+special.lqn	z	signal.rules_orders:fn_orders_state+outputs	As lqmn.
+special.modfresnelm	x	signal.rules_orders:fn_orders_state	A statement: sine and cosine, or the answer times x.
+special.modfresnelp	x	signal.rules_orders:fn_orders_state	As modfresnelm.
+special.pbdn_seq	z	signal.rules_orders:fn_orders_state+outputs	As lmbda, by Weber's equation.
+special.pbdv_seq	x	signal.rules_orders:fn_orders_state+outputs	As pbdn_seq.
+special.pbvv_seq	x	signal.rules_orders:fn_orders_state+outputs	As pbdn_seq.
+special.poly1d_add	coef,other	orthopoly.rules_orthopoly:_blend	Keeps nothing. Backward: narrow, scale.
+special.poly1d_coefficient	coef	orthopoly.rules_orthopoly:_coefficient	Keeps nothing. Backward: pad.
+special.poly1d_deriv	coef	orthopoly.rules_orthopoly:_derivative	Keeps nothing. Backward: pad and a call of itself.
+special.poly1d_divide	coef,other	orthopoly.rules_orthopoly:_quotient	Keeps other and the answer. Backward: div, mul, sum, scale.
+special.poly1d_integ	coef,k	orthopoly.rules_orthopoly:_integral	Keeps nothing. Backward: narrow, scale, join, sum and a call of itself.
+special.poly1d_multiply	coef,other	orthopoly.rules_orthopoly:_product	Keeps both. Backward: flip, narrow and a call of itself.
+special.poly1d_negative	coef	orthopoly.rules_orthopoly:_blend	As poly1d_add.
+special.poly1d_polydiv	coef,other	orthopoly.rules_orthopoly:_polydiv+outputs	Keeps other and the quotient, whose rule is this one. Backward: flip, pad, narrow, join and calls of poly1d_multiply and of itself.
+special.poly1d_power	coef	orthopoly.rules_orthopoly:_power	Keeps coef. Backward: a call of itself a degree lower, and as poly1d_multiply.
+special.poly1d_subtract	coef,other	orthopoly.rules_orthopoly:_blend	As poly1d_add.
+special.poly1d_subtract_from	coef,other	orthopoly.rules_orthopoly:_blend	As poly1d_add.
+special.riccati_jn	x	signal.rules_orders:fn_orders_state+outputs	As lmbda, by Riccati's equation.
+special.riccati_yn	x	signal.rules_orders:fn_orders_state+outputs	As riccati_jn.
+special.sh_jacobi	p,q	orthopoly.rules_orthopoly:_parameters	As genlaguerre, in both.
+special.sph_legendre_p	theta	signal.rules_orders:fn_orders_state	As assoc_legendre_p.
+special.sph_legendre_p_all	theta	signal.rules_orders:fn_orders_state	As assoc_legendre_p.
+special.wofz	z	signal.rules_orders:fn_orders_state	A statement: the answer times z, and a constant.
+special.zetac	x	signal.rules_special_written:_zetac	Keeps x. Backward: the formula of zeta's sum and its derivative, with lgamma, digamma, sine and cosine.
+fftpack.cc_diff	x,a,b,period	x_fft.rules_fftpack:_operator	Keeps x and the numbers that are tensors. Backward: calls of the operators beside it, sums, and the formula of the frequency n / 2.
+fftpack.convolve.convolve	x,omega	x_fft.rules_fftpack:_weighted	Keeps x and omega. Backward: calls of itself and of fftpack.rfft, mul, ends.
+fftpack.convolve.convolve_z	x,omega_real,omega_imag	x_fft.rules_fftpack:_weighted	As convolve, for both.
+fftpack.cs_diff	x,a,b,period	x_fft.rules_fftpack:_operator	As cc_diff.
+fftpack.dct	x	signal.rules_linear:_cosine	As fft.dct, whose rule it is given.
+fftpack.dctn	x	signal.rules_linear:_cosine	As fft.dctn.
+fftpack.diff	x,period	x_fft.rules_fftpack:_operator	Keeps the answer and the period. Backward: a call of itself; sum, div.
+fftpack.dst	x	signal.rules_linear:_cosine	As fft.dst.
+fftpack.dstn	x	signal.rules_linear:_cosine	As fft.dstn.
+fftpack.fftfreq	d	x_fft.rules_grids:fn_grids_state	As fft.fftfreq.
+fftpack.fftshift	x	signal.rules_linear:_shift	As fft.fftshift.
+fftpack.hilbert	x	x_fft.rules_fftpack:_operator	Backward: a call of itself, scale.
+fftpack.idct	x	signal.rules_linear:_cosine	As fft.idct.
+fftpack.idctn	x	signal.rules_linear:_cosine	As fft.idctn.
+fftpack.idst	x	signal.rules_linear:_cosine	As fft.idst.
+fftpack.idstn	x	signal.rules_linear:_cosine	As fft.idstn.
+fftpack.ifftshift	x	signal.rules_linear:_shift	As fft.ifftshift.
+fftpack.ihilbert	x	x_fft.rules_fftpack:_operator	As hilbert.
+fftpack.irfft	x	x_fft.rules_fftpack:_ordered	Keeps nothing. Backward: ends, scale, fit and a call of fftpack.rfft.
+fftpack.itilbert	x,h,period	x_fft.rules_fftpack:_operator	As cc_diff.
+fftpack.rfft	x	x_fft.rules_fftpack:_ordered	As irfft, by fftpack.irfft.
+fftpack.rfftfreq	d	x_fft.rules_grids:fn_grids_state	As fft.fftfreq.
+fftpack.sc_diff	x,a,b,period	x_fft.rules_fftpack:_operator	As cc_diff.
+fftpack.shift	x,a,period	x_fft.rules_fftpack:_operator	As cc_diff, with sine.
+fftpack.ss_diff	x,a,b,period	x_fft.rules_fftpack:_operator	As cc_diff, with the frequency 0's own factor.
+fftpack.tilbert	x,h,period	x_fft.rules_fftpack:_operator	As cc_diff.
+# (audit w1430, second order) SCORES, COLUMNS, LAYERS, FIELDS, FITS AND WHAT WAS LEFT. NOT HERE, each read and left off: what reads or adds at places, or sorts (the other scores of classes, the curves, calibration_curve, quantiles, medians and percentiles, robust_scale, quantile_transform, k-means, vq and the trees of clusters, the graphs of neighbours, refine, rank_genes_groups, spatial_autocorr, the log-rank tests, schoenfeld_residuals, survival_along_path, add_covariate_to_timeline, woe_transform, scorecard_score, utils.sparsefuncs, resample, shuffle, img_to_graph, hausdorff distances, spectral and locally linear embeddings, the lasso's path where its alphas are given); what calls a gradient that has no rule (pde's finite differences where a rate is a tensor, gat_conv, gin_conv, mpnn, infer, derivative, jacobian and hessian, whose second derivative in x is a third one of the program) or reads the gradient a loss answers (cross_entropy, chunked_lm_head_loss); what calls a function not proven (medimg.warp and the registrations by map_coordinates, mean_shift by cdist, randomized_range_finder by qr); propagate (the program's own slopes); power_transform; weighted_mode (the mode has no rule). So are manifoldopt and bayesopt (each rule is one call of a _vjp, which has no rule); fem's forms (assemble_vjp), refine, function_space and dirichlet_bc (places) and tabulate (its gradients have no rule); bayes.ess, mcse and summary (places); pharmadev.drm (a pull of its own), pharmacometrics.vpc (a sort), pharmacometrics.simulate and pharmadev.pbpk_simulate (they read the engine's sensitivities, an output without a rule).
+bayes.rhat	data	bayes.rules_chains:chains_state	A statement: the variances between and within the chains, a formula of the two.
+fem.create_box	points	fem.rules_fem:fem_grid_rule	Keeps nothing. Backward: narrow, sums, mul, join.
+fem.create_interval	points	fem.rules_fem:fem_grid_rule	As create_box.
+fem.create_mesh	points	fem.rules_fem:fem_nodes_rule	Keeps nothing. Backward: reshape.
+fem.create_rectangle	points	fem.rules_fem:fem_grid_rule	As create_box.
+# logistic_inference IS LEFT OFF THOUGH ITS TEXT READS WELL: its rule holds the fitted coefficients, and the output that answers them has no rule.
+clip_grad_norm_	grads	training.rules_norms:norms_state	A statement: join, abs, a sum, a power or the greatest.
+cluster.vq.whiten	obs	autograd.function_rule_scaled:scaled_by_columns	Keeps the rows and the answer. Backward: sums, sqrt, div, mul.
+cross_vendor.ordered_fold	gradients,prefix	training.rules_shards:shards_state	A statement: a sum.
+cumprod	a	signal.rules_running:running_rule	Keeps a and the answer. Backward: cumsum, mul, div.
+cumsum	a	signal.rules_running:running_rule	Keeps nothing. Backward: cumsum.
+decomposition.dict_learning	X	decomposition.rules_dictionary:_learned+outputs	A statement: one linear system at the two answers, each of which has this rule.
+decomposition.dict_learning_online	X	decomposition.rules_dictionary:_learned+outputs	As dict_learning.
+decomposition.fastica	X	decomposition.rules_embeddings:_sources	A statement: one linear system at the sources.
+decomposition.non_negative_factorization	X,H	decomposition.rules_embeddings:_parts_of	A statement: a linear system a row on the numbers above 0.
+decomposition.randomized_svd	M	decomposition.rules_embeddings:_triplets+outputs	A statement: a bordered linear system a triplet. Each of the three outputs has this rule.
+decomposition.sparse_encode	X,dictionary	decomposition.rules_codes:choices_coded	A statement: a linear system a row on the atoms chosen, or products.
+differentiate.difference_vjp	grad	differentiate.rules_differentiate:_product_rule	Keeps x and args. Backward: a call of itself on ones, which grad does not enter, and mul.
+ecg.calc_mean_hr	rr	ecg.rules_beats:beats_state	A statement: a held mask, sums, div.
+ecg.calc_rr	qrs_locs	ecg.rules_beats:beats_state	A statement: differences, placed by a held mask and its running count.
+ecg.hrv_time_domain	fs	ecg.rules_beats:beats_state	A statement: the answer over the rate.
+feature_extraction.image.extract_patches_2d	image	image.rules_patches:patches_state	A statement: narrow, join, reshape.
+feature_extraction.image.reconstruct_from_patches_2d	patches	image.rules_patches:patches_state	A statement: pad, add, over the counts.
+feature_selection.chi2	X	x_prep.rules_columns:_by_class	A statement: sums by class through the table of equal labels; the tail by its special function.
+feature_selection.f_classif	X	x_prep.rules_columns:_by_class	As chi2.
+feature_selection.f_regression	X,y	x_prep.rules_columns:_correlated	A statement: products, sums, sqrt, div; the tail by its special function.
+feature_selection.r_regression	X,y	x_prep.rules_columns:_correlated	As f_regression.
+brier_score	estimate	survival.rules_survival:_brier	A statement: a formula of the estimate, the weights of the censoring apart.
+integrated_brier_score	estimate	survival.rules_survival:_brier	As brier_score, summed over the times.
+fingerprint_distances	X,Y	decomposition.rules_shared_counts:shared_counts_state	A statement: the sum of the least over the sum of the greatest.
+minmax_similarity	X,Y	decomposition.rules_shared_counts:shared_counts_state	As fingerprint_distances.
+image.rescale	image	image.rules_fields:_resized	A statement: a matrix an axis, and the choice of the clip.
+image.resample_to_spacing	data	image.rules_fields:_respaced	As rescale.
+image.resize	image	image.rules_fields:_resized	As rescale.
+inspection.decision_boundary_grid	X	plots.rules_plots:_grid	A statement: the greatest and the least of a column, weighted.
+kpss_test	y	tsa.rule_rows_tsa:_stationary	A statement: differences, a running sum, products at lags, div.
+layer_norm_backward	dy,input,weight	training.rules_backwards:_norm_backward	A statement: means, a power, products.
+layer_norm_forward	input,weight,bias	autograd.function_rule_companion:rule_companion	Keeps input and weight. Backward: a call of layer_norm_backward, each of whose outputs has a rule.
+linear_model.lars_path	X,y	x_linear.rules_paths:_angles+outputs	A statement: a linear system a step at the two answers, each of which has this rule.
+linear_model.lars_path_gram	Xy,Gram	x_linear.rules_paths:_angles+outputs	As lars_path.
+linear_model.orthogonal_mp	X,y	x_linear.rules_least_squares:_pursued	A statement: a linear system on the columns chosen.
+linear_model.orthogonal_mp_gram	Gram,Xy	x_linear.rules_least_squares:_pursued	As orthogonal_mp.
+linear_model.ridge_regression	X,y,sample_weight,alpha	x_linear.rules_least_squares:_ridge	A statement: a linear system.
+logistic_conf_int	params,bse	survival.rules_scorecard:_limits	A statement: a product with a constant, sub, add, join.
+scorecard_points	coef	survival.rules_scorecard:_points	A statement: products with the function's answer on ones, a formula, the least and the greatest.
+manifold.smacof	dissimilarities	decomposition.rules_embeddings:scaled_places+outputs	A statement: one bordered linear system at the places, which have this rule.
+medimg.compute_average_surface_distance	spacing	image.rules_registration:_surfaces	A statement: distances on the scaled grid, the least, sqrt, sums.
+metrics.accuracy_score	sample_weight	metricsfn.rules_counts:_shares	A statement: a weighted mean.
+metrics.hamming_loss	sample_weight	metricsfn.rules_counts:_shares	As accuracy_score.
+metrics.zero_one_loss	sample_weight	metricsfn.rules_counts:_shares	As accuracy_score.
+metrics.calinski_harabasz_score	X	metricsfn.rules_scores:_clusters	A statement: the clusters' means by the table of equal labels, squares, sums, div.
+metrics.davies_bouldin_score	X	metricsfn.rules_scores:_clusters	As calinski_harabasz_score, with distances and the greatest ratio.
+metrics.silhouette_samples	X	metricsfn.rules_scores:_clusters	As davies_bouldin_score.
+metrics.silhouette_score	X	metricsfn.rules_scores:_clusters	The mean of silhouette_samples.
+metrics.dcg_score	y_true,sample_weight	metricsfn.rules_scores:_gain	A statement: products with the discounts, which are held.
+metrics.ndcg_score	y_true,sample_weight	metricsfn.rules_scores:_gain	As dcg_score, over the best order's.
+neuralops.deeponet	u,y,branch_weights,branch_biases,trunk_weights,trunk_biases,bias	neuralops.rules_networks:deeponet_state	A statement: products, tanh or relu, add.
+neuralops.gcn_conv	x,weight,bias	autograd.function_rule_companion:rule_companion	Keeps the graph, x and the weight. Backward: a call of gcn_conv_backward, each of whose outputs has a rule.
+neuralops.gcn_conv_backward	grad_out,x,weight	neuralops.rules_networks:_layer	Backward: calls of the layer and of itself, for the layer is linear in each.
+neuralops.sage_conv	x,lin_l_weight,lin_l_bias,lin_r_weight	autograd.function_rule_companion:rule_companion	As gcn_conv.
+neuralops.sage_conv_backward	grad_out,x,lin_l_weight,lin_r_weight	neuralops.rules_networks:_layer	As gcn_conv_backward.
+neuralops.spectral_conv1d	x,weight	autograd.function_rule_companion:rule_companion	As gcn_conv.
+neuralops.spectral_conv1d_backward	grad_out,x,weight	neuralops.rules_networks:_layer	As gcn_conv_backward.
+neuralops.spectral_conv2d	x,weight	autograd.function_rule_companion:rule_companion	As gcn_conv.
+neuralops.spectral_conv2d_backward	grad_out,x,weight	neuralops.rules_networks:_layer	As gcn_conv_backward.
+nn.init.calculate_gain	param	training.rules_gain:gain_state	A statement: a formula, or a constant.
+parallel_training.ordered_sum_gradients	parts	training.rules_shards:shards_state	A statement: a sum.
+pde.shallow_water	h,hu,hv,grav	pde.rules_field_steps:_water	A statement: the solver's own steps, formulas of the fields.
+pde.spectral_burgers	u0,viscosity	pde.rules_field_steps:_burgers	A statement: the solver's own steps, products and sums.
+pde.spectral_heat	u0,diffusivity	pde.rules_linear_steps:_spectral	Keeps the rate and the answer. Backward: a call of itself; fft.rfft and fft.irfft of the answer, mul, sum.
+pde.spectral_poisson	f	pde.rules_linear_steps:_spectral	Keeps nothing. Backward: a call of itself.
+preprocessing.add_dummy_feature	X	x_prep.rules_scales:scales_rule	Keeps nothing. Backward: narrow.
+preprocessing.maxabs_scale	X	autograd.function_rule_scaled:scaled_by_columns	Keeps X. Backward: the greatest, compare, sign, sums, div.
+preprocessing.minmax_scale	X	autograd.function_rule_scaled:scaled_by_columns	As maxabs_scale, with the least.
+preprocessing.normalize	X	autograd.function_rule_scaled:scaled_by_rows	Keeps X and the answer. Backward: sums, sqrt or the greatest, div.
+preprocessing.scale	X	autograd.function_rule_scaled:scaled_by_columns	As cluster.vq.whiten, less the mean.
+resample.monte_carlo_integrate	lower,upper	resample.rules_box:box_state	A statement: calls of itself on the program's own slopes.
+standard_bins	pos	geostat.rules_field_pairs:_bins	A statement: the greatest and the least of a row, sqrt of a sum.
+vario_estimate	field	geostat.rules_field_pairs:field_pairs_state	A statement: differences of pairs, held masks, sums, a formula.
+survival.cox_elastic_net_path	X	survival.rules_cox_path:cox_path_state+outputs	A statement: a linear system a penalty at the two answers, each of which has this rule.
+survival.proportional_hazard_test	X,params,variance_matrix,standard_errors,weights	survival.rules_survival:_residuals	A statement: the residuals by the table of who is at risk, and the test's tail.
+survival.to_long_format	durations	survival.rules_survival:survival_state	A statement: a scale.
+svm.l1_min_c	X	x_linear.rules_paths:_least_c	A statement: the greatest size of a product, div.
+training.accumulate_grads	microbatch_grads	training.rules_backwards:backwards_state	A statement: a sum.
+training.embedding_backward	dy	training.rules_backwards:_table	Keeps the places. Backward: a call of embedding_forward.
+training.embedding_forward	weight	training.rules_forwards:_embedding	Keeps the places. Backward: a call of embedding_backward.
+training.linear_backward	dc,input,weight	training.rules_backwards:backwards_state	A statement: products.
+training.linear_forward	input,weight	autograd.function_rule_companion:rule_companion	Keeps both. Backward: a call of linear_backward, both of whose outputs have a rule.
+training.mlp_inference_sessions	inputs,weight1,bias1,weight2,bias2	training.rules_backwards:backwards_state	A statement: two products and a relu.
+training.residual_dropout	values,residual	autograd.function_rule_companion:rule_companion	Backward: a call of residual_dropout_backward.
+training.residual_dropout_backward	gradient	training.rules_backwards:backwards_state	A statement: a product with its own answer on ones.
+training.rms_norm_backward	dy,input,weight	training.rules_backwards:_norm_backward	As layer_norm_backward.
+training.rms_norm_forward	input,weight	autograd.function_rule_companion:rule_companion	As linear_forward, by rms_norm_backward.
+utils.extmath.cartesian	arrays	x_prep.rules_extmath:_extmath	Keeps nothing. Backward: narrow, sum.
+utils.extmath.fast_logdet	A	decomposition.rule_rows_logdet:_fast_logdet	Keeps A. Backward: a call of linalg.inv, transpose, mul.
+utils.extmath.make_nonnegative	X	x_prep.rules_extmath:_extmath	Keeps X. Backward: the least, compare, mul, sum.
+utils.extmath.row_norms	X	x_prep.rules_extmath:_extmath	Keeps X and the answer. Backward: mul, div or scale.
+utils.extmath.safe_sparse_dot	a,b	x_prep.rules_extmath:_extmath	Keeps both. Backward: matmul, transpose.
+utils.extmath.squared_norm	x	x_prep.rules_extmath:_extmath	Keeps x. Backward: mul, scale.
+utils.extmath.svd_flip	u,v	x_prep.rules_extmath:_extmath	Keeps the vectors and the answer. Backward: a sign, mul.
+utils.safe_sqr	X	x_prep.rules_columns:table_columns_state	A statement: a square.
+# (audit w1430, second order) STATISTICS THAT ARE NO LAW'S ROW. The discrete laws' distribution functions and summaries and the likelihoods need no row: tools/ops/rule_readers.py `law_statement_twice` reads them off their tables. NOT HERE, each read and left off: whatever sorts its sample (medians, quantiles, trims, L-moments, distances between samples, Theil's and Siegel's lines, Levene, Anderson, Cramer and von Mises, Kolmogorov and Smirnov, Shapiro, the corrections of p-values, binned_statistic, discrete_distribution), the laws of matrices that read linalg.slogdet's second answer (multivariate_normal, multivariate_t, matrix_normal, matrix_t, wishart, invwishart, gaussian_kde), what is solved for and differentiated by a pull of its own (fit, boxcox, yeojohnson and their best lambda, goodness_of_fit, preprocessing.power_transform), moment and expect (they call the laws' means, whose rule is written in float64), tukey_hsd and the laws whose density is a sum or an integral (one body, whose guard holds the density and says nothing of a curvature), wasserstein_distance_nd (a linear program's plan), and the masked statistics whose mask another function's second answer is.
+stats.alexandergovern	samples	metricsfn.rules_samples:_groups	A statement: weighted means, a formula, special.chdtrc.
+stats.bartlett	samples	metricsfn.rules_samples:_groups	A statement: logarithms of the variances, special.chdtrc.
+stats.bayes_mvs	data	metricsfn.rules_samples:_posteriors	A statement: the mean, the sum of squares and its root, times shares of the answer.
+stats.binomial_distribution	p	metricsfn.rules_objects:_made	A statement: one word of the law's.
+stats.binomtest	p	metricsfn.rules_samples_last:_binomial_tail	A statement: special.bdtr, special.bdtrc, or a sum of stats.binom.pmf over the counts that are no more likely.
+stats.boxcox_llf	data	metricsfn.rules_samples:_power_transforms	A statement: special.boxcox, logarithms, the sum of squares.
+stats.chi2_contingency	observed	metricsfn.rules_samples:_tables	A statement: margins, the divergence's formula, special.chdtrc.
+stats.chisquare	f_obs,f_exp	metricsfn.rules_samples:_tables	As chi2_contingency.
+stats.circmean	samples	metricsfn.rules_samples:_directions	A statement: its slope, a formula of sines and cosines, times the steps of the sample.
+stats.circstd	samples	metricsfn.rules_samples:_directions	A statement: sines, cosines, log, sqrt.
+stats.circvar	samples	metricsfn.rules_samples:_directions	As circstd.
+stats.combine_pvalues	pvalues,weights	metricsfn.rules_samples:_combined	A statement: logarithms, special.ndtri, a greatest value, special.chdtrc, chdtr, stdtr, ndtr.
+stats.contingency.expected_freq	observed	metricsfn.rules_samples:_tables	A statement: margins, products, quotients.
+stats.contingency.margins	a	metricsfn.rules_samples:_tables	A statement: a sum.
+stats.covariance_colorize	parts,x	metricsfn.rules_samples_last:_parts_read	A statement: narrow, pick, linalg.inv, matmul.
+stats.covariance_from_cholesky	cholesky	metricsfn.rules_samples_last:_parts_made	A statement: transpose, log of the diagonal.
+stats.covariance_from_diagonal	diagonal	metricsfn.rules_samples_last:_parts_made	A statement: roots and logarithms under where.
+stats.covariance_from_eigendecomposition	eigenvalues,eigenvectors	metricsfn.rules_samples_last:_parts_made	As covariance_from_diagonal, with products.
+stats.covariance_from_precision	precision,covariance	metricsfn.rules_samples_last:_parts_made	A statement: linalg.cholesky, log of the diagonal.
+stats.covariance_log_pdet	parts	metricsfn.rules_samples_last:_parts_read	A statement: narrow.
+stats.covariance_matrix	parts	metricsfn.rules_samples_last:_parts_read	As covariance_colorize.
+stats.covariance_whiten	parts,x	metricsfn.rules_samples_last:_parts_read	As covariance_colorize.
+stats.cumfreq	a,weights	metricsfn.rules_samples_further:_frequencies	A statement: the least and the greatest value, a product with whole numbers that are held.
+stats.describe	a	metricsfn.rules_stats:fn_stats_rule	Keeps a and the answer. Backward: the moments' programs below, and for the extremes a comparison and a quotient.
+stats.directional_stats	samples	metricsfn.rules_samples:_directions	A statement: quotients by root sums of squares.
+stats.dirichlet.cov	alpha	metricsfn.rules_matrix_laws:_dirichlet	A statement: quotients and products.
+stats.dirichlet.entropy	alpha	metricsfn.rules_matrix_laws:_dirichlet	A statement: lgamma and digamma.
+stats.dirichlet.logpdf	x,alpha	metricsfn.rules_matrix_laws:_dirichlet	A statement: lgamma and logarithms.
+stats.dirichlet.mean	alpha	metricsfn.rules_matrix_laws:_dirichlet	A statement: a quotient.
+stats.dirichlet.pdf	x,alpha	metricsfn.rules_matrix_laws:_dirichlet	As its logpdf, times the answer.
+stats.dirichlet.var	alpha	metricsfn.rules_matrix_laws:_dirichlet	A statement: quotients and products.
+stats.dirichlet_multinomial.cov	alpha	metricsfn.rules_matrix_laws:_counts	As stats.dirichlet.cov.
+stats.dirichlet_multinomial.logpmf	alpha	metricsfn.rules_matrix_laws:_counts	A statement: lgamma.
+stats.dirichlet_multinomial.mean	alpha	metricsfn.rules_matrix_laws:_counts	As stats.dirichlet.mean.
+stats.dirichlet_multinomial.pmf	alpha	metricsfn.rules_matrix_laws:_counts	As its logpmf, times the answer.
+stats.dirichlet_multinomial.var	alpha	metricsfn.rules_matrix_laws:_counts	As stats.dirichlet.var.
+stats.distribution_ccdf	x,y,loc,scale,law	metricsfn.rules_objects:fn_objects_state	As distribution_cdf.
+stats.distribution_cdf	x,y,loc,scale,law	metricsfn.rules_objects:fn_objects_state	A statement: in the arguments the law's density, a call of stats.distribution_pdf, times their steps; in the law's words the distribution functions' own formulas, or special.bdtr.
+stats.distribution_entropy	loc,scale,law	metricsfn.rules_objects:fn_objects_state	A statement: logarithms of the scales.
+stats.distribution_icdf	p,loc,scale,law	metricsfn.rules_objects:fn_objects_state	A statement: the implicit slope, one over the density at the answer, times the steps.
+stats.distribution_iccdf	p,loc,scale,law	metricsfn.rules_objects:fn_objects_state	As distribution_icdf.
+stats.distribution_ilogccdf	logp,law	metricsfn.rules_objects:fn_objects_state	As distribution_icdf, with exp.
+stats.distribution_ilogcdf	logp,law	metricsfn.rules_objects:fn_objects_state	As distribution_icdf, with exp.
+stats.distribution_kurtosis	law	metricsfn.rules_objects:fn_objects_state	A statement: sums of polynomials of the law's words, a quotient.
+stats.distribution_logccdf	x,y,loc,scale,law	metricsfn.rules_objects:fn_objects_state	As distribution_cdf, with a logarithm.
+stats.distribution_logcdf	x,y,loc,scale,law	metricsfn.rules_objects:fn_objects_state	As distribution_cdf, with a logarithm.
+stats.distribution_logpdf	x,loc,scale,law	metricsfn.rules_objects:_by_form	As distribution_pdf, with a logarithm.
+stats.distribution_logpmf	law	metricsfn.rules_objects:_mass	As distribution_pmf, with a logarithm.
+stats.distribution_mean	loc,scale,law	metricsfn.rules_objects:fn_objects_state	As distribution_kurtosis.
+stats.distribution_median	loc,scale,law	metricsfn.rules_objects:fn_objects_state	As distribution_icdf, at the level 1/2.
+stats.distribution_pdf	x,loc,scale,law	metricsfn.rules_objects:_by_form	A statement: the components' own formulas, or a histogram's heights.
+stats.distribution_pmf	law	metricsfn.rules_objects:_mass	A statement: stats.binom.pmf, or a product with a comparison.
+stats.distribution_skewness	law	metricsfn.rules_objects:fn_objects_state	As distribution_kurtosis.
+stats.distribution_standard_deviation	loc,scale,law	metricsfn.rules_objects:fn_objects_state	As distribution_kurtosis, with a root.
+stats.distribution_variance	loc,scale,law	metricsfn.rules_objects:fn_objects_state	As distribution_kurtosis.
+stats.dunnett	samples,control	metricsfn.rules_samples_last:_dunnett	A statement: means, sums of squares; its p-value a sum of a smooth formula over points that stand still.
+stats.ecdf_confidence_interval	probabilities,sf,n,d	metricsfn.rules_samples_last:_greenwood	A statement: a formula, cumsum.
+stats.ecdf_evaluate	probabilities	metricsfn.rules_samples_further:_step_function	A statement: a product with a held comparison.
+stats.entropy	pk,qk	metricsfn.rules_samples:_entropies	A statement: shares and their logarithms.
+stats.estimated_cdf	x,y	metricsfn.rules_samples_last:_on_a_line	A statement: greatest values under comparisons, a quotient.
+stats.expectile	a,weights	metricsfn.rules_samples:_expectile	A statement: the implicit slope, shares at the answer, times the steps.
+stats.f_oneway	samples	metricsfn.rules_samples:_groups	A statement: means, sums of squares, special.fdtrc.
+stats.gaussian_kde_covariance_factor	factor	metricsfn.rules_samples:_kernels	A statement: the value itself.
+stats.gaussian_kde_inv_cov	covariance	metricsfn.rules_samples:_kernels	A statement: linalg.inv.
+stats.gaussian_kde_scotts_factor	neff,d	metricsfn.rules_samples:_kernels	A statement: exp and log.
+stats.gaussian_kde_silverman_factor	neff,d	metricsfn.rules_samples:_kernels	As scotts_factor.
+stats.gmean	a,weights	metricsfn.rules_stats:fn_stats_rule	Keeps the inputs and the answer. Backward: ratios, pow, log, sums.
+stats.gstd	a	metricsfn.rules_samples:_cumulants	A statement: log, sum of squares, sqrt, exp.
+stats.gzscore	a	metricsfn.rules_samples:_cumulants	A statement: log, mean, root, quotient.
+stats.histogram_distribution	counts,bins	metricsfn.rules_objects:_made	A statement: shares, products with triangles of ones, join.
+stats.hmean	a,weights	metricsfn.rules_stats:fn_stats_rule	As gmean.
+stats.jarque_bera	x	metricsfn.rules_samples:_shape_tests	A statement: standardized moments, a formula, special.chdtrc.
+stats.kstat	data	metricsfn.rules_samples:_cumulants	A statement: sums of powers about the mean, a formula.
+stats.kstatvar	data	metricsfn.rules_samples:_cumulants	As kstat.
+stats.kurtosis	a	metricsfn.rules_stats:fn_stats_rule	Keeps a. Backward: the standardized values' powers and means.
+stats.kurtosistest	a	metricsfn.rules_samples:_shape_tests	As jarque_bera, with special.ndtr.
+stats.linregress	x,y	metricsfn.rules_samples:_pairs	A statement: sums of products about the means, formulas, special.stdtr.
+stats.mixture_distribution	components,weights	metricsfn.rules_objects:_made	A statement: narrow, join.
+stats.moment	a	metricsfn.rules_stats:fn_stats_rule	Keeps a. Backward: powers about the mean.
+stats.mstats.argstoarray	args	metricsfn.rules_mstats:_samples	A statement: pad, join.
+stats.mstats.chisquare	f_obs,f_exp	metricsfn.rules_mstats:_frequencies	As stats.chisquare, by the mask's weights.
+stats.mstats.describe	a	metricsfn.rules_mstats:_moments	A statement: moments by the mask's weights; greatest values.
+stats.mstats.f_oneway	args	metricsfn.rules_mstats:_samples	As stats.f_oneway, by the masks' weights.
+stats.mstats.gmean	a,weights	metricsfn.rules_mstats:_moments	A statement: log, weighted mean, exp.
+stats.mstats.hmean	a,weights	metricsfn.rules_mstats:_moments	A statement: quotients of sums.
+stats.mstats.kurtosis	a	metricsfn.rules_mstats:_moments	A statement: standardized moments, a formula of the count.
+stats.mstats.kurtosistest	a	metricsfn.rules_mstats:_shape_tests	As stats.kurtosistest.
+stats.mstats.linregress	x,y	metricsfn.rules_mstats:_pairs	As stats.linregress.
+stats.mstats.moment	a	metricsfn.rules_mstats:_moments	A statement: powers about the mean.
+stats.mstats.normaltest	a	metricsfn.rules_mstats:_shape_tests	As stats.normaltest.
+stats.mstats.obrientransform	args	metricsfn.rules_mstats:_samples	A statement: squares about the mean, pad, join.
+stats.mstats.pearsonr	x,y	metricsfn.rules_mstats:_pairs	As stats.pearsonr.
+stats.mstats.pointbiserialr	x,y	metricsfn.rules_mstats:_pairs	As stats.pearsonr.
+stats.mstats.sem	a	metricsfn.rules_mstats:_moments	A statement: a variance, its root.
+stats.mstats.skew	a	metricsfn.rules_mstats:_moments	As stats.mstats.kurtosis.
+stats.mstats.skewtest	a	metricsfn.rules_mstats:_shape_tests	As stats.skewtest.
+stats.mstats.tmax	a	metricsfn.rules_mstats:_extreme	A statement: a greatest value under a comparison.
+stats.mstats.tmin	a	metricsfn.rules_mstats:_extreme	As stats.mstats.tmax.
+stats.mstats.trim	a	metricsfn.rules_mstats:_data_moves	A statement: the data themselves.
+stats.mstats.trima	a	metricsfn.rules_mstats:_data_moves	As stats.mstats.trim.
+stats.mstats.trimboth	data	metricsfn.rules_mstats:_data_moves	As stats.mstats.trim.
+stats.mstats.trimr	a	metricsfn.rules_mstats:_data_moves	As stats.mstats.trim.
+stats.mstats.trimtail	data	metricsfn.rules_mstats:_data_moves	As stats.mstats.trim.
+stats.mstats.ttest_1samp	a,popmean	metricsfn.rules_mstats:_t_tests	As stats.ttest_1samp, by the mask's weights.
+stats.mstats.ttest_ind	a,b	metricsfn.rules_mstats:_t_tests	As stats.ttest_ind.
+stats.mstats.ttest_onesamp	a,popmean	metricsfn.rules_mstats:_t_tests	As stats.mstats.ttest_1samp.
+stats.mstats.ttest_rel	a,b	metricsfn.rules_mstats:_t_tests	As stats.ttest_rel.
+stats.mstats.variation	a	metricsfn.rules_mstats:_moments	A statement: a root over a mean.
+stats.mstats.zmap	scores,compare	metricsfn.rules_mstats:_scores	As stats.zmap, by the mask's weights.
+stats.mstats.zscore	a	metricsfn.rules_mstats:_scores	As stats.mstats.zmap.
+stats.multinomial.cov	p	metricsfn.rules_matrix_laws:_counts	A statement: products.
+stats.multinomial.entropy	p	metricsfn.rules_matrix_laws:_counts	A statement: stats.binom.pmf times constants, logarithms.
+stats.multinomial.logpmf	p	metricsfn.rules_matrix_laws:_counts	A statement: logarithms.
+stats.multinomial.mean	p	metricsfn.rules_matrix_laws:_counts	A statement: a product.
+stats.multinomial.pmf	p	metricsfn.rules_matrix_laws:_counts	As its logpmf, times the answer.
+stats.mvsdist	data	metricsfn.rules_samples:_posteriors	As bayes_mvs.
+stats.normal_distribution	mu,sigma	metricsfn.rules_objects:_made	A statement: products with rows of 0 and 1.
+stats.normal_inverse_gamma.logpdf	x,s2,mu,lmbda,a,b	metricsfn.rules_matrix_laws:_normal_inverse_gamma	A statement: one formula with log and lgamma.
+stats.normal_inverse_gamma.mean	mu,lmbda,a,b	metricsfn.rules_matrix_laws:_normal_inverse_gamma	A statement: quotients.
+stats.normal_inverse_gamma.pdf	x,s2,mu,lmbda,a,b	metricsfn.rules_matrix_laws:_normal_inverse_gamma	As its logpdf, times the answer.
+stats.normal_inverse_gamma.var	mu,lmbda,a,b	metricsfn.rules_matrix_laws:_normal_inverse_gamma	A statement: quotients.
+stats.normaltest	a	metricsfn.rules_samples:_shape_tests	As jarque_bera.
+stats.obrientransform	samples	metricsfn.rules_samples:_groups	A statement: squares about the mean.
+stats.pearsonr	x,y	metricsfn.rules_samples:_pairs	A statement: sums of products about the means, special.betainc in its point.
+stats.pearsonr_confidence_interval	statistic	metricsfn.rules_samples:_pairs	A statement: tanh and log.
+stats.pmean	a,weights	metricsfn.rules_stats:fn_stats_rule	As gmean.
+stats.pointbiserialr	x,y	metricsfn.rules_samples:_pairs	As pearsonr.
+stats.poisson_binom.cdf	p	metricsfn.rules_poisson_binom:fn_poisson_binom_rule	Keeps k, p and loc. Backward: two calls of itself at p_i 0 and 1, whose difference p_i does not move.
+stats.poisson_binom.logpmf	p	metricsfn.rules_poisson_binom:fn_poisson_binom_rule	As its cdf, with exp of differences from the answer.
+stats.poisson_binom.pmf	p	metricsfn.rules_poisson_binom:fn_poisson_binom_rule	As its cdf.
+stats.poisson_binom.sf	p	metricsfn.rules_poisson_binom:fn_poisson_binom_rule	As its cdf.
+stats.poisson_means_test	n1,n2,diff	metricsfn.rules_samples_last:_two_rates	A statement: formulas, products of two stats.poisson.pmf summed over pairs that are held.
+stats.power_divergence	f_obs,f_exp	metricsfn.rules_samples:_tables	As chi2_contingency.
+stats.qmc.discrepancy	sample	metricsfn.rules_matrix_laws:_spread_of_points	A statement: products of formulas of the coordinates, sums.
+stats.qmc.geometric_discrepancy	sample	metricsfn.rules_matrix_laws:_spread_of_points	A statement: the least squared distance, its root.
+stats.qmc.scale	sample,l_bounds,u_bounds	metricsfn.rules_matrix_laws:_spread_of_points	A statement: one formula.
+stats.qmc.update_discrepancy	x_new,sample	metricsfn.rules_matrix_laws:_spread_of_points	As discrepancy.
+stats.quantile_test	p	metricsfn.rules_samples_last:_quantile_tail	A statement: special.bdtr, special.bdtrc.
+stats.quantile_test_confidence_interval	x	metricsfn.rules_samples_last:_observations	A statement: a product with a comparison.
+stats.relfreq	a,weights	metricsfn.rules_samples_further:_frequencies	As cumfreq.
+stats.sem	a	metricsfn.rules_stats:fn_stats_rule	As tstd.
+stats.sigmaclip	a	metricsfn.rules_samples_further:_clipped+outputs	A statement: products with held comparisons against its two limits, each of which has the same rule.
+stats.skew	a	metricsfn.rules_stats:fn_stats_rule	As kurtosis.
+stats.skewtest	a	metricsfn.rules_samples:_shape_tests	As jarque_bera, with asinh and special.ndtr.
+stats.sobol_indices	f_A,f_B,f_AB	metricsfn.rules_samples_last:_shares_of_variance	A statement: means of products, a quotient.
+stats.tmax	a	metricsfn.rules_samples:_ordered	A statement: a greatest value under a comparison.
+stats.tmean	a	metricsfn.rules_stats:fn_stats_rule	Keeps a. Backward: a quotient by the count.
+stats.tmin	a	metricsfn.rules_samples:_ordered	As tmax.
+stats.tsem	a	metricsfn.rules_stats:fn_stats_rule	As tstd.
+stats.tstd	a	metricsfn.rules_stats:fn_stats_rule	Keeps a and the answer. Backward: the distances from the mean over the answer.
+stats.ttest_1samp	a,popmean	metricsfn.rules_samples:_t_tests	A statement: a mean over its error, special.stdtr in its point.
+stats.ttest_confidence_interval	estimate,standard_error	metricsfn.rules_samples:_t_tests	A statement: a product with special.stdtrit of numbers.
+stats.ttest_ind	a,b	metricsfn.rules_samples:_two_samples	As ttest_1samp.
+stats.ttest_ind_from_stats	mean1,std1,mean2,std2	metricsfn.rules_samples:_t_tests	As ttest_1samp.
+stats.ttest_rel	a,b	metricsfn.rules_samples:_t_tests	As ttest_1samp.
+stats.tvar	a	metricsfn.rules_stats:fn_stats_rule	As tstd, without the answer.
+stats.uniform_distribution	a,b	metricsfn.rules_objects:_made	As normal_distribution.
+stats.variation	a	metricsfn.rules_stats:fn_stats_rule	As tstd.
+stats.vonmises_fisher.entropy	mu	metricsfn.rules_matrix_laws:_directional	A statement: a constant.
+stats.vonmises_fisher.fit	x	metricsfn.rules_matrix_laws:_directional	A statement: the mean over its length; kappa's implicit slope, a formula at the answer.
+stats.vonmises_fisher.logpdf	x,mu	metricsfn.rules_matrix_laws:_directional	A statement: a sum of products.
+stats.vonmises_fisher.pdf	x,mu	metricsfn.rules_matrix_laws:_directional	As its logpdf, times the answer.
+stats.yeojohnson_llf	data	metricsfn.rules_samples:_power_transforms	As boxcox_llf, with special.boxcox1p.
+stats.zmap	scores,compare	metricsfn.rules_samples:_cumulants	As gzscore.
+stats.zscore	a	metricsfn.rules_stats:fn_stats_rule	Keeps a and the answer. Backward: centred values over the deviation.
