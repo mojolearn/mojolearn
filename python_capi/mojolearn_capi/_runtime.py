@@ -4734,12 +4734,15 @@ def _bunch_method(method, spec):
     The bunch holds references to the caller's arrays, as SciPy's result does; no copy. spec["given"]: those of `arrays` the
     answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB). spec["keeps"] {argument: the
     names down to a part of the method's answer}: the bunch holds its last answer, as SciPy's SobolResult holds its
-    `_bootstrap_result`, and lends those parts to the next call (bootstrap() twice: the second's draws join the first's)."""
+    `_bootstrap_result`, and lends those parts to the next call (bootstrap() twice: the second's draws join the first's).
+    Lane w1362, spec["whole"]: the function's first argument is a "python_pair" of `arrays`, which the bunch itself is
+    (CPTensor.to_tensor() is cp_to_tensor((weights, factors)))."""
     keeps = spec.get("keeps") or {}
     arrays = tuple(spec.get("arrays", ()))
     carry = tuple(spec.get("carry", ()))
     more = spec.get("with")
     given = bool(spec.get("given"))
+    whole = bool(spec.get("whole"))
     last = "_%s_result" % method
 
     def call(self, *args, **kwargs):
@@ -4754,7 +4757,9 @@ def _bunch_method(method, spec):
                 part = getattr(part, name)
             kept[argument] = part
         kept.update(kwargs)
-        if given:
+        if whole:
+            answer = _function_named(spec["function"])(self, *args, **kept)
+        elif given:
             answer = _function_named(spec["function"])(
                 *[getattr(self, a) if hasattr(self, a) else self.__dict__["_" + a] for a in arrays], *args, **kept)
         else:
@@ -11458,7 +11463,8 @@ def _pair_item(value, k, name, where):
     computing."""
     if value is None:
         return None
-    if k == 0 and (type(value) not in (tuple, list) or len(value) != 2):
+    # (a tuple-bunch of two fields is such a tuple: tensor.parafac's answer given to cp_to_tensor, lane w1362)
+    if k == 0 and (not issubclass(type(value), (tuple, list)) or len(value) != 2):
         raise _type_error("%s: %s must be a (lower, upper) pair, got %s" % (where, name, type(value).__name__))
     return value[k]
 

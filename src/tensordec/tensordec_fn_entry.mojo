@@ -112,6 +112,7 @@ comptime _Q_ERRORS = 80
 comptime _Q_CRITERION = 81
 comptime _Q_SAMPLES = 82
 comptime _Q_STAGNATION = 83
+comptime _Q_ORTHOGONAL_WORD = 84  # 1: _Q_ORTHOGONAL is a bool, every sweep or none
 comptime _Q_TURNED = 85
 comptime _Q_SKIP = 86
 comptime _Q_SKIP_GIVEN = 87
@@ -121,6 +122,7 @@ comptime _Q_N_GIVEN = 90
 comptime _Q_FORM = 91  # fixed: which member of a family
 comptime _Q_REPEATS = 92
 comptime _Q_ITERATIONS = 93
+comptime _Q_RANK = 94  # of a CP decomposition: one number
 # the settings' floats
 comptime _F_TOL = 8
 comptime _F_L2 = 9
@@ -658,16 +660,15 @@ def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var who = names[form].copy()
     var x = _input(a, _X, String("tensor"), 2, who)
     var n = len(x.dims)
-    var given = _whole(a, q, _A_RANKS, _Q_RANKS)
-    if len(given) != 1 or given[0] < 1:
-        raise tn_refused(who, "rank must be a whole number of at least 1")
-    var ask = CpAsk(who, form, given[0])
+    var ask = CpAsk(who, form, _at_least(q[unsafe_offset=_Q_RANK], 1, String("rank"), who))
     ask.most = _at_least(q[unsafe_offset=_Q_MOST], 0, String("n_iter_max"), who)
     ask.start = q[unsafe_offset=_Q_INIT]
     ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
     ask.seed = _seed(q, who)
     ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
-    ask.orthogonalise = ask.most if q[unsafe_offset=_Q_ORTHOGONAL] < 0 else q[unsafe_offset=_Q_ORTHOGONAL]
+    ask.orthogonalise = q[unsafe_offset=_Q_ORTHOGONAL]
+    if q[unsafe_offset=_Q_ORTHOGONAL_WORD] != 0 and ask.orthogonalise != 0:
+        ask.orthogonalise = ask.most
     ask.l2 = _tolerance(f[unsafe_offset=_F_L2], String("l2_reg"), who)
     ask.criterion = q[unsafe_offset=_Q_CRITERION]
     ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
@@ -802,15 +803,13 @@ def _symmetric(a: MxIntPtr, q: MxIntPtr) raises:
     for k in range(1, len(x.dims)):  # small-loop(the modes)
         if x.dims[k] != x.dims[0]:
             raise tn_refused(who, "the tensor has shape " + shape_text(x.dims) + ": a symmetric one has equal extents")
-    var given = _whole(a, q, _A_RANKS, _Q_RANKS)
-    if len(given) != 1 or given[0] < 1:
-        raise tn_refused(who, "rank must be a whole number of at least 1")
-    var made = cp_symmetric(a, x, given[0], _at_least(q[unsafe_offset=_Q_REPEATS], 1, String("n_repeat"), who),
+    var rank = _at_least(q[unsafe_offset=_Q_RANK], 1, String("rank"), who)
+    var made = cp_symmetric(a, x, rank,_at_least(q[unsafe_offset=_Q_REPEATS], 1, String("n_repeat"), who),
                             _at_least(q[unsafe_offset=_Q_ITERATIONS], 1, String("n_iteration"), who), _seed(q, who), who)
     var kit = _kit(a)
     try:
-        _kept_field(a, kit, String("weights"), [given[0]], made.weights)
-        _kept_field(a, kit, String("factor"), [x.dims[0], given[0]], made.factors[0])
+        _kept_field(a, kit, String("weights"), [rank], made.weights)
+        _kept_field(a, kit, String("factor"), [x.dims[0], rank], made.factors[0])
     finally:
         kit.close()
     _ = len(made.factors)  # lent to the kit above
