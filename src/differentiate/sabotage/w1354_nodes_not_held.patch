@@ -1,0 +1,8 @@
+diff --git a/differentiate/program_nodes.mojo b/differentiate/program_nodes.mojo
+--- a/differentiate/program_nodes.mojo
++++ b/differentiate/program_nodes.mojo
+@@ -203,3 +203,3 @@
+             var w = table.unsafe_offset(NT_HEAD + NT_EACH * t)
+-            pc_hold_tensor(Int(w[unsafe_offset=3]), ws.unsafe_offset(Int(w[unsafe_offset=0])), Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]))
++            pc_hold_tensor(0, ws.unsafe_offset(Int(w[unsafe_offset=0])), Int(w[unsafe_offset=1]), Int(w[unsafe_offset=2]))  # SABOTAGE (w1354-nodes-not-held)
+         var src = um_ref(plan, ws, um_header(plan, UH_OUT))

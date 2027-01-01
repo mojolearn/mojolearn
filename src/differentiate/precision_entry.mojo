@@ -3,8 +3,11 @@
 """WHAT A CALL OF precision_plan AND OF hold_formats ADMITS, in the request of differentiate/differentiate_entry.mojo (its operations 9 and 10), AND THE CHOICE:
 
   addresses  0 values, 1 slopes (float32, where a session has them), 2 shapes (int32, (T, 2)), 3 the formats (int32, (T,); hold_formats)
-  ints       those arrays' ranks, extents and dtypes as there
+  ints       those arrays' ranks, extents and dtypes as there; 56 f's handle, 0 for none
   floats     0 the budget
+
+WITH f, a saved program, `values` is the point its inputs hold, and slopes and shapes are not given: the tensors are the program's own
+(differentiate/program_nodes.mojo), and the plan answers their shapes and their kinds; hold_formats answers the program's answer with each held so.
 
 THE CHOICE, over the table differentiate/precision_body.mojo makes: every tensor begins as FP32, error 0. Then, as long as one fits the budget, the change of
 one tensor's format that saves the most bytes for the error it adds is made (one that adds none before every other, the greater saving first); of equals the
@@ -18,10 +21,12 @@ from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field,
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_store import ResultArray
-from differentiate.admit import I_DTYPE, dq_shape
+from differentiate.admit import I_DTYPE, I_F, dq_shape
 from differentiate.call import DqArray
 from differentiate.precision_body import PC_FORMATS, PF_BF16, PF_FP16, PF_FP32, PF_FP4, PF_FP8, PF_INT4, PF_INT8, PF_MXFP4, PF_MXFP8
 from differentiate.precision_run import PcCall, pc_run_device, pc_run_host
+from differentiate.program_nodes import NodesThere, ProgramNodes, nodes_host, nodes_of
+from optimize.fn_shared import opt_objective_record
 
 comptime _A_VALUES = 0
 comptime _A_SLOPES = 1
@@ -30,6 +35,8 @@ comptime _A_KEPT = 3
 #: a pass of the choice reads every tensor, and there are at most 8 a tensor
 comptime _MOST_TENSORS = 1024
 comptime _MOST_NUMBERS = 100000000
+#: the words of a program's sweeps, one a value of its answer
+comptime _MOST_SWEPT = 1 << 30
 
 
 def _bytes(f: Int, rows: Int, cols: Int) -> Int:
@@ -134,20 +141,64 @@ def _chosen(table: List[Float64], rows: List[Int], cols: List[Int], budget: Floa
         total = best_total
 
 
+def _program(a: F5IntPtr, q: F5IntPtr, x: DqArray, where: String) raises -> ProgramNodes:
+    """The tensors of f at the point x."""
+    if a[unsafe_offset=_A_SHAPES] != 0 or a[unsafe_offset=_A_SLOPES] != 0:
+        raise Error("ValueError: " + where + ": with f the tensors are the program's own: give values, the numbers of its inputs, and not slopes or shapes")
+    var nodes = nodes_of(opt_objective_record(q[unsafe_offset=I_F], where, String("f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")))
+    if x.words != nodes.point:
+        raise Error("ValueError: " + where + ": the program of f takes " + String(nodes.point) + " numbers; values holds " + String(x.words))
+    if len(nodes.rows) > _MOST_TENSORS or nodes.slots > _MOST_SWEPT // (2 * max(nodes.values, 1)):
+        raise Error("ValueError: " + where + ": the program of f has " + String(len(nodes.rows)) + " tensors of " + String(nodes.numbers)
+                    + " numbers and " + String(nodes.values) + " values; at most " + String(_MOST_TENSORS)
+                    + " tensors are served, and their numbers times the values at most " + String(_MOST_SWEPT // 2))
+    return nodes^
+
+
+def _swept(nodes: ProgramNodes, x: DqArray) raises -> List[UInt64]:
+    """The plan's table of a program's tensors."""
+    var kept = List[Int]()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var values = List[Float32]()
+        var slopes = List[Float32]()
+        nodes_host(nodes, kept, x, values, slopes, 0)
+        var table = pc_run_host(PcCall(nodes.rows, nodes.cols, kept, DqArray(Int(values.unsafe_ptr()), nodes.numbers, 0),
+                                       DqArray(Int(slopes.unsafe_ptr()), nodes.numbers, 0)))
+        _ = len(values)  # read through their addresses above
+        _ = len(slopes)
+        return table^
+    else:
+        var there = NodesThere(nodes, kept, x, 0, False)
+        var table = pc_run_device(PcCall(nodes.rows, nodes.cols, kept, DqArray(Int(there.values.unsafe_ptr()), nodes.numbers, 1),
+                                         DqArray(Int(there.slopes.unsafe_ptr()), nodes.numbers, 1)))
+        _ = there^
+        return table^
+
+
 def precision_plan_answer(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """precision_plan(values, slopes, shapes, budget)."""
+    """precision_plan(values, budget, slopes, shapes, f)."""
     var where = String("mojolearn.differentiate.precision_plan")
     var values = _array(a, q, _A_VALUES, String("values"), where)
-    var slopes = _array(a, q, _A_SLOPES, String("slopes"), where)
-    if slopes.words != values.words:
-        raise Error("ValueError: " + where + ": slopes holds a number for each of values, " + String(values.words) + ", got " + String(slopes.words))
     var budget = f[unsafe_offset=0]
     if not (budget >= 0.0):
         raise Error("ValueError: " + where + ": budget must be a number of at least 0")
     var rows = List[Int]()
     var cols = List[Int]()
-    _shapes(a, q, values.words, where, rows, cols)
-    var words = _run(PcCall(rows, cols, List[Int](), values, slopes))
+    var kinds = List[Int]()
+    var words: List[UInt64]
+    if q[unsafe_offset=I_F] != 0:
+        var nodes = _program(a, q, values, where)
+        words = _swept(nodes, values)
+        rows = nodes.rows.copy()
+        cols = nodes.cols.copy()
+        kinds = nodes.kinds.copy()
+    else:
+        var slopes = _array(a, q, _A_SLOPES, String("slopes"), where)
+        if slopes.words != values.words:
+            raise Error("ValueError: " + where + ": slopes holds a number for each of values, " + String(values.words) + ", got "
+                        + String(slopes.words))
+        _shapes(a, q, values.words, where, rows, cols)
+        words = _run(PcCall(rows, cols, List[Int](), values, slopes))
     var table = List[Float64](capacity=len(words))
     for k in range(len(words)):  # driver-loop: over the plan's table
         var error = bitcast[DType.float64](words[k])
@@ -176,24 +227,66 @@ def precision_plan_answer(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
     fields.append(error^)
     fields.append(errors^)
     fields.append(sizes^)
+    if len(kinds) > 0:
+        var shapes = f5_field(String("shapes"), MEMBER_I32, [tensors, 2], False)
+        var said = f5_field(String("kinds"), MEMBER_I32, [tensors], False)
+        var shapes_to = f5_words32(f5_addr(shapes))
+        var said_to = f5_words32(f5_addr(said))
+        for t in range(tensors):  # PACK: the tensors
+            shapes_to[unsafe_offset=2 * t] = Int32(rows[t])
+            shapes_to[unsafe_offset=2 * t + 1] = Int32(cols[t])
+            said_to[unsafe_offset=t] = Int32(kinds[t])
+        fields.append(shapes^)
+        fields.append(said^)
+    f5_mint(fields^, result)
+
+
+def _formats(a: F5IntPtr, q: F5IntPtr, tensors: Int, where: String) raises -> List[Int]:
+    if a[unsafe_offset=_A_KEPT] == 0 or f5_count(dq_shape(q, _A_KEPT)) != tensors:
+        raise Error("ValueError: " + where + ": formats holds a number a tensor, " + String(tensors))
+    var given = f5_lent[DType.int32](a[unsafe_offset=_A_KEPT], tensors)
+    var kept = List[Int]()
+    for t in range(tensors):  # driver-loop: over the tensors
+        if given[t] < 0 or given[t] >= Int32(PC_FORMATS):
+            raise Error("ValueError: " + where + ": formats holds the codes 0 to " + String(PC_FORMATS - 1) + " of precision_plan, got " + String(given[t]))
+        kept.append(Int(given[t]))
+    return kept^
+
+
+def _hold_program(a: F5IntPtr, q: F5IntPtr, x: DqArray, where: String, result: Int) raises:
+    """hold_formats of a program: its answer with every tensor in its format."""
+    var nodes = _program(a, q, x, where)
+    var kept = _formats(a, q, len(nodes.rows), where)
+    var fields = List[ResultArray]()
+    var there = LentAnswers(x.lent != 0)
+    var held = 0
+    if there.there:
+        held = there.make(String("held"), MEMBER_F32, [nodes.values], 4 * nodes.values, 0)
+    else:
+        fields.append(f5_field(String("held"), MEMBER_F32, [nodes.values], False))
+        held = f5_addr(fields[0])
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var values = List[Float32]()
+        var slopes = List[Float32]()
+        nodes_host(nodes, kept, x, values, slopes, held)
+    else:
+        var ran = NodesThere(nodes, kept, x, held, there.there)
+        _ = ran^
+    there.give_into(fields)
     f5_mint(fields^, result)
 
 
 def hold_formats_answer(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    """hold_formats(values, shapes, formats)."""
+    """hold_formats(values, formats, shapes, f)."""
     var where = String("mojolearn.differentiate.hold_formats")
     var values = _array(a, q, _A_VALUES, String("values"), where)
+    if q[unsafe_offset=I_F] != 0:
+        _hold_program(a, q, values, where, result)
+        return
     var rows = List[Int]()
     var cols = List[Int]()
     _shapes(a, q, values.words, where, rows, cols)
-    if a[unsafe_offset=_A_KEPT] == 0 or f5_count(dq_shape(q, _A_KEPT)) != len(rows):
-        raise Error("ValueError: " + where + ": formats holds a number a tensor, " + String(len(rows)))
-    var given = f5_lent[DType.int32](a[unsafe_offset=_A_KEPT], len(rows))
-    var kept = List[Int]()
-    for t in range(len(rows)):  # driver-loop: over the tensors
-        if given[t] < 0 or given[t] >= Int32(PC_FORMATS):
-            raise Error("ValueError: " + where + ": formats holds the codes 0 to " + String(PC_FORMATS - 1) + " of precision_plan, got " + String(given[t]))
-        kept.append(Int(given[t]))
+    var kept = _formats(a, q, len(rows), where)
     var call = PcCall(rows, cols, kept, values, DqArray(0, 0, 0))
     var fields = List[ResultArray]()
     var there = LentAnswers(call.there)

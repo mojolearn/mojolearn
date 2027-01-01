@@ -244,6 +244,33 @@ def _kept(f: Int, x: Float32, scale: Int) -> Float32:
 
 
 @always_inline
+def pc_hold_tensor(f: Int, x: PF, rows: Int, cols: Int):
+    """A whole tensor in format f, in its place, in one thread (differentiate/program_nodes.mojo): the numbers of PC_HOLD."""
+    if f == PF_FP32:
+        return
+    var wide = rows * cols  # the numbers that share a scale
+    var line = wide         # and the row they are cut from
+    if f == PF_INT8 or f == PF_INT4:
+        wide = cols
+        line = cols
+    elif f == PF_MXFP8 or f == PF_MXFP4:
+        wide = PC_WIDE
+        line = cols
+    for first in range(0, rows * cols, line):  # the rows
+        for at in range(first, first + line, wide):  # the numbers that share a scale
+            var last = min(at + wide, first + line)
+            var most = 0
+            for k in range(at, last):  # one scale's numbers
+                most = max(most, _magnitude(x[unsafe_offset=k]))
+            if most == 0 or most >= _INFINITE:
+                continue
+            var scale = _scale(f, most)
+            for k in range(at, last):  # one scale's numbers
+                if _magnitude(x[unsafe_offset=k]) > 0:
+                    x[unsafe_offset=k] = _kept(f, x[unsafe_offset=k], scale)
+
+
+@always_inline
 def pc_unit[STAGE: Int](u: Int, spec: PI, values: PF, slopes: PF, marks: PI, sums: PW, dst: PF):
     """Unit u of a stage (module note)."""
     var blocks = Int(spec[unsafe_offset=PC_B])

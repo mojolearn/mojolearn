@@ -1,0 +1,22 @@
+{"source": "lane w1354 (2026-12-31): differentiate.precision_plan and hold_formats of a saved program's own tensors (differentiate/program_nodes.mojo). Every value is worked by hand from powers of two. Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1354-nodes-not-held. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1354.precision-program", "profile": "identity",
+   "note": "f(x) = sum of w x with the parameter w = (2, 4), at x = (1, 1/2) with the budget 0.01; then at (1.9, 0.3) its answer with every tensor in FP4, and with every one in FP32. The tamper moves x's first number, which is the slope of w's.",
+   "expect": [{"name": "formats", "values": [2, 2, 2, 2], "atol": 0}, {"name": "error", "values": [0.0078125], "atol": 0}, {"name": "errors", "values": [0.0, 0.015625, 0.001953125, 0.25, 0.25, 0.046875, 1.0, 1.0, 0.75, 0.0, 0.015625, 0.001953125, 0.25, 0.25, 0.046875, 1.0, 1.0, 0.75, 0.0, 0.015625, 0.001953125, 0.25, 0.25, 0.03125, 1.0, 1.0, 0.5, 0.0, 0.015625, 0.001953125, 0.25, 0.25, 0.03125, 1.0, 1.0, 0.5], "atol": 0}, {"name": "shapes", "values": [1, 2, 1, 2, 1, 2, 1, 1], "atol": 0}, {"name": "kinds", "values": [0, 1, 2, 2], "atol": 0}],
+   "expect_source": "The tensors are x with the slopes (2, 4), w with (1, 1/2), the product (2, 2) with (1, 1) and the sum 4 with 1. Half the spacing around a tensor's largest number m is m times 2^-8 in bfloat16, 2^-11 in FP16, 2^-4 in FP8, 2^-7 in INT8, 2^-2 in FP4 and 2^-3 in INT4, and around m / 2 half of it but in the integers. FP16 saves the most bytes for its error in each; nothing else fits beside the four.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 4.0]}], "as": "$w"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$x"}], "as": "$y"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$y"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1354-nodes.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1354-nodes.prog"}], "as": "$uo"},
+             {"function": "differentiate.precision_plan", "digest": true, "tamper": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "budget", "kind": "float", "number": 0.01}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2], "data": [1.0, 0.5]}]},
+             {"function": "differentiate.hold_formats", "digest": true, "values": [{"key": "f", "ref": "$uo"}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2], "data": [1.9, 0.3]}, {"key": "formats", "dtype": "I32", "shape": [4], "data": [6, 6, 6, 6]}],
+              "note": "x is (1.5, 0.25), w stays, the product (3, 1) and the sum 4 are numbers of FP4 at their scales.", "expect": [{"name": "held", "values": [4.0], "atol": 0}]},
+             {"function": "differentiate.hold_formats", "digest": true, "values": [{"key": "f", "ref": "$uo"}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2], "data": [1.9, 0.3]}, {"key": "formats", "dtype": "I32", "shape": [4], "data": [0, 0, 0, 0]}],
+              "note": "3.8 + 1.2.", "expect": [{"name": "held", "values": [5.0], "atol": 1e-6}]},
+             {"function": "differentiate.precision_plan", "refusal": "with f the tensors are the program's own", "values": [{"key": "f", "ref": "$uo"}, {"key": "budget", "kind": "float", "number": 0.01}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2], "data": [1.0, 0.5]}, {"key": "shapes", "dtype": "I32", "shape": [1, 2], "data": [1, 2]}]},
+             {"function": "differentiate.hold_formats", "refusal": "formats holds a number a tensor, 4", "values": [{"key": "f", "ref": "$uo"}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2], "data": [1.0, 0.5]}, {"key": "formats", "dtype": "I32", "shape": [2], "data": [0, 0]}]}]}
+ ]}

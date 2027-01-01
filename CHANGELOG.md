@@ -25,8 +25,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   share no row of the structure, with the numbers of the dense one.
 - **`optimize.minimize(hessp=)`** takes a program of the Hessian's product with a vector for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr';
   without one they use the exact product of the objective's own program, as before.
-- **`differentiate.precision_plan(values, slopes, shapes, budget)` and `hold_formats`**: which number format, from FP32 to INT4, can hold each tensor of a
-  program so that its answer moves by at most `budget`, as data, with the error and the bytes of every choice; and the tensors held so.
+- **`differentiate.precision_plan(values, budget, slopes, shapes, f=)` and `hold_formats`**: which number format, from FP32 to INT4, can hold each tensor of
+  a program so that its answer moves by at most `budget`, as data, with the error and the bytes of every choice; and the tensors held so. With `f` a saved
+  program they plan its own inputs, parameters and operations, and run it with each held in its format.
 - **`optimize.minimize_robust(fun, x0, scenarios, measure=)`**: the worst case, the mean or the mean of the worst part of a program over scenarios of
   its uncertain numbers, minimized, with a constraint that holds in every scenario or in all but a given share of them. Its value has a gradient in the
   scenarios and in `args` in a recording Session.

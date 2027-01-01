@@ -30,6 +30,11 @@ the program's second derivatives.
 `group_columns(A)` is the greedy colouring in the columns' order, whatever device runs it. `sparse_jacobian(f, x, sparsity)` seeds one sweep a group. An
 entry the pattern misses is wrong in the answer. A program that calls functions of the library has no forward sweep and is refused in words.
 
+`precision_plan(values, budget, slopes, shapes)` takes tensors and slopes from anywhere; `precision_plan(x, budget, f=objective)` takes a saved program and
+plans its own tensors: inputs, parameters and the answer of every operation (`src/differentiate/program_nodes.mojo`). The parameters are made inputs of the
+lowered program, so one reverse sweep a value of the answer has every slope. `hold_formats(x, formats, f=objective)` runs the program with each of them held
+in its format and answers what comes out, the check of a plan that the first order alone is not.
+
 ## What it is for beside automatic differentiation
 
 A saved program has exact derivatives, and every optimizer here uses them. A finite difference serves where they are in question or
