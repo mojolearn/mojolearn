@@ -8,6 +8,7 @@ state or a device, expected values from the definitions:
   none item     a None item of an ARRAY LIST (FunctionView.no_array: NULL data, rank 0) refused in the list's own
                 words (signal.waverec) and, for a list with none, in the core's default words (resample); an EMPTY
                 array (data 0, rank 1, no rows) is given and never refused.
+  no list       a function without an ARRAY LIST answers no list of items; a named list's keys ("<list>.<item>").
   R1            the ONNX problems refusal carries the class word UnsupportedModel.
   closed        a class with no closed_text: "RuntimeError: this <Class> has been closed".
   dict TREE     one TREE dict node read as the DICT value (text keys); mixed keys / a non-number value refused.
@@ -26,7 +27,7 @@ from core.admission_array import (
     ADMIT_ACCEPT_GIVEN, ADMIT_STRIDED_WORDS,
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32, MEMBER_U32
-from core.function_call import FunctionView, function_admit_lists, function_list_none_items
+from core.function_call import FunctionView, function_admit_lists, function_list_none_items, function_list_owner
 # lane w40-heavy-import (2026-12-12): the lists' readers need the function's schema only: its plan without a route
 # (checks/native_tests/function_plan_kit.mojo); was core/function_route.mojo `function_plan_at`, whose plan build imports
 # every function family (this check's program: 4,336 s, 25.3 GB, job 0101)
@@ -99,6 +100,38 @@ def test_none_item_in_the_default_words() raises:
         refused = String(error)
     require(refused.startswith("TypeError: ") and refused.find("'arrays' item 1 is None, not an array") >= 0,
             "a None item of a list with no words of its own, in the core's default words: " + refused)
+    _ = len(c)
+
+
+def test_a_function_without_a_list_has_none() raises:
+    # audit w1374 (lane w1351's two hoists in the function call). A function with no ARRAY LIST answers NO list of items,
+    # and every reader takes that as "no item"; one with a list answers one entry an array, the list's own holding its
+    # items in the caller's order, the other arrays' empty
+    var none = schema_plan(String("metrics.r2_score"))
+    var two: List[String] = ["y_true", "y_pred"]
+    var no_items = function_admit_lists(none, two)
+    require(len(no_items) == 0, "r2_score has no array list")
+    var c = List[Float64](length=3, fill=2.0)
+    var arrays = List[FunctionView]()
+    arrays.append(FunctionView(Int(c.unsafe_ptr()), 3, 0, MEMBER_F64))
+    arrays.append(FunctionView.no_array())
+    function_list_none_items(none, no_items, arrays)  # (no list: nothing to refuse, a None array is not its question)
+    var plan = schema_plan(String("resample.resample"))
+    var at = function_list_owner(plan, String("arrays"))
+    var beside = function_list_owner(plan, String("stratify"))
+    require(at >= 0 and beside >= 0 and at != beside, "the list and the array beside it are found by their names")
+    var keys: List[String] = ["arrays", "stratify", "arrays"]
+    var items = function_admit_lists(plan, keys)
+    require(len(items) == len(plan.layout.arrays), "one entry an array of a function with a list")
+    require(len(items[at]) == 2 and items[at][0] == 0 and items[at][1] == 2 and len(items[beside]) == 0,
+            "the list's items in the caller's order, none for the array beside it")
+    # a NAMED list's key is "<list>.<item>", an empty item name included; a longer word that begins with the list's name
+    # names nothing (the '.' is tested in place, where the text "<list>." was built and compared)
+    require(function_list_owner(plan, String("arrays.age")) == at, "a named item")
+    require(function_list_owner(plan, String("arrays.")) == at, "an item of the empty name")
+    require(function_list_owner(plan, String("arraysage")) < 0, "no '.' behind the list's name: no item")
+    require(function_list_owner(plan, String("array")) < 0, "a part of the list's name: no item")
+    require(function_list_owner(plan, String("arroys.age")) < 0, "another word with a '.' at that place: no item")
     _ = len(c)
 
 
