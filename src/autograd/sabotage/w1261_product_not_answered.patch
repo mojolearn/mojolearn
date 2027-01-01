@@ -1,7 +1,7 @@
 diff --git a/autograd/program_slots_push.mojo b/autograd/program_slots_push.mojo
 --- a/autograd/program_slots_push.mojo
 +++ b/autograd/program_slots_push.mojo
-@@ -410,4 +410,4 @@
+@@ -216,4 +216,4 @@
                      s[].tape.backward_with_rules(s[].ex, product, one_t, ImportRules(), False)
 -                var at = answers + 4 * p * stride
 +                var at = value.address + 4 * p * stride  # SABOTAGE (w1261-product-not-answered): J v lands on the value's words

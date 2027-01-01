@@ -8,11 +8,12 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from differentiate.call import JOB_CHECK, JOB_PULL, DqCall
 from differentiate.exact_body import (
-    DQ_PULL_ASKS, dq_ended, dq_pull_ask, dq_pull_take, dq_pulled, dq_row, dq_row_ask, dq_row_take, dq_summed,
+    DQ_PULL_ASKS, dq_column, dq_column_take, dq_ended, dq_pull_ask, dq_pull_take, dq_pulled, dq_row, dq_row_ask, dq_row_take,
+    dq_summed,
 )
 from differentiate.ladder_asked import LA_LEN, dl_ask, dl_publish, dl_take
 from differentiate.ladder_body import dq_third, dq_unit
-from differentiate.words import DQ_D, DQ_OUT, DQ_POINTS, DQ_RUN, DQ_SLOTS, DQ_UNITS, DQ_WORDS, PB, PF, PI, PW
+from differentiate.words import DQ_D, DQ_M, DQ_OUT, DQ_POINTS, DQ_RUN, DQ_SLOTS, DQ_UNITS, DQ_WORDS, PB, PF, PI, PW
 from optimize.points_asked_run import PointsHost, points_span
 
 
@@ -64,8 +65,9 @@ def _ladders[HESSIAN: Bool](call: DqCall, spec: Int):
 
 
 def _rows(call: DqCall, spec: Int):
-    """check_gradient's: every row of the program's Jacobian at every point."""
-    var units = call.p[DQ_OUT] * call.p[DQ_POINTS]
+    """check_gradient's: every row of the program's Jacobian at every point; with mode='forward' (`call.forward`; lane w1401)
+    every column, a unit a variable and point. Which of the two a call takes is decided once, before its tasks."""
+    var units = (call.p[DQ_M] if call.forward else call.p[DQ_OUT]) * call.p[DQ_POINTS]
     var tasks = host_predict_task_count_work(units, 3 * units * call.work)
     var chunk = ceildiv(units, tasks)
     var slots = call.p[DQ_SLOTS]
@@ -89,7 +91,20 @@ def _rows(call: DqCall, spec: Int):
         _ = len(held)
         _ = len(ws)
 
-    host_parallelize(task, tasks)
+    def columns(t: Int) {imm spec, imm units, imm chunk, imm slots, imm d, imm plan, imm prm, imm x, imm args, imm df, imm exact, imm apart, imm agrees}:
+        var held = List[UInt64](unsafe_uninit_length=d)
+        var ws = List[Float32](unsafe_uninit_length=2 * slots)
+        var hp = _w(Int(held.unsafe_ptr()))
+        var wp = _f(Int(ws.unsafe_ptr()))
+        for u in range(t * chunk, min(units, (t + 1) * chunk)):  # native data loop (one host task's units)
+            dq_column(u, _f(plan), _w(prm), _i(spec), _w(x), _w(args), _w(df), _w(exact), _w(apart), PB(unsafe_from_address=agrees), hp, wp)
+        _ = len(held)
+        _ = len(ws)
+
+    if call.forward:
+        host_parallelize(columns, tasks)
+    else:
+        host_parallelize(task, tasks)
     _ = len(call.plan)
     _ = len(call.numbers)
 
@@ -181,14 +196,22 @@ def _rows_asked(call: DqCall, spec: Int, mut replay: PointsHost) raises:
                 dq_row_ask(first + u, _w(prm), _i(spec), _w(x), _w(args), _w(ws).unsafe_offset(u * slots))
 
         host_parallelize(ask, tasks)
-        replay.answer[DType.uint64](ws, part, slots, True)
+        replay.answer[DType.uint64](ws, part, slots, True, 0, call.forward)
 
         def take(t: Int) {imm prm, imm spec, imm df, imm exact, imm apart, imm agrees, imm ws, imm slots, imm first, imm part, imm chunk}:
             for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's points)
                 dq_row_take(first + u, _w(prm), _i(spec), _w(df), _w(exact), _w(apart), PB(unsafe_from_address=agrees),
                             _w(ws).unsafe_offset(u * slots))
 
-        host_parallelize(take, tasks)
+        def take_columns(t: Int) {imm prm, imm spec, imm df, imm exact, imm apart, imm agrees, imm ws, imm slots, imm first, imm part, imm chunk}:
+            for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's points)
+                dq_column_take(first + u, _w(prm), _i(spec), _w(df), _w(exact), _w(apart), PB(unsafe_from_address=agrees),
+                               _w(ws).unsafe_offset(u * slots))
+
+        if call.forward:  # (lane w1401: the replay answered by columns)
+            host_parallelize(take_columns, tasks)
+        else:
+            host_parallelize(take, tasks)
         first += part
     _ = len(held)  # read and written through its address above
     _ = len(call.numbers)

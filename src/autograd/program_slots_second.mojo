@@ -49,7 +49,8 @@ from autograd.program_control_grad import ControlVjpState, control_vjp_release, 
 from autograd.program_slots import (
     LentSlot, _slot_copy, _slot_publish, _slots_back, _slots_gradients, _slots_inputs, _slots_name, slots_lend,
 )
-from autograd.program_slots_push import _fill_slot, _pull_recorded
+from autograd.program_slots_push import _fill_slot
+from autograd.pull_recorded import _pull_recorded
 from autograd.session_layer_rules import LayerRules
 from autograd.tape import Tape, Tensor
 

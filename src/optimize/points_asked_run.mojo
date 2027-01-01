@@ -136,11 +136,16 @@ struct PointsAsked(Movable):
         self._add(width)
         return len(self.widths) - 1
 
-    def run(mut self, which: Int, points: Int, values: Int, slopes: Int, seeds: Int, asked: List[Int32], graded: Bool) raises:
+    def run(mut self, which: Int, points: Int, values: Int, slopes: Int, seeds: Int, asked: List[Int32], graded: Bool,
+            pushed: Bool = False) raises:
         """The replays of a launch at session `which`; the buffers' addresses, where the session runs. `asked`: a word a point, read
-        where a replay takes one."""
+        where a replay takes one. `pushed` (lane w1401, of a graded launch): the derivative by COLUMNS, a product J e_j an input
+        (`_pushed`), where `seeds` holds `direction_words`."""
         if self.place.form.on:
             self._pulled(which, points, values, slopes, seeds, asked)
+            return
+        if graded and pushed:
+            self._pushed(which, points, values, slopes, seeds, asked)
             return
         if self.together:
             self.replays[which].evaluate_slots(Lent(points, 0), Lent(points, 0), Lent(values, 0), Lent(slopes, 0), Lent(seeds, 0), graded)
@@ -177,6 +182,41 @@ struct PointsAsked(Movable):
             if not weighed:
                 seed = Lent(seeds, m - self.place.form.seed if m > 1 else 0)  # (the 1 of the window's 2 m words is word m)
             self.replays[which].evaluate_slots(Lent(points, v * d), Lent(points, v * d), Lent(values, 0), Lent(slopes, v * own), seed, True)
+
+    def _pushed(mut self, which: Int, points: Int, values: Int, slopes: Int, directions: Int, asked: List[Int32]) raises:
+        """The replays of a graded launch BY COLUMNS (lane w1401: forward mode, the double pull of usermodel/replay.mojo
+        `push_slots`): D products J e_j of one recorded replay, j the program's inputs in order. Where they lie at `slopes`:
+          A POINT    point v's column j, the M values' slopes in input j, from word v M D + j M on (the transpose of the rows'
+                     layout: differentiate/exact_body.mojo `dq_column_take` reads it so)
+          TOGETHER   (one value, one number an input a point) input j's slopes of every point from word j `width` on: the rows'
+                     own layout, since a point's value depends on its own numbers alone
+        `directions`: `direction_words` of this session's width. REFUSED in the session's words, which name the function, where
+        a rule of the program has no second pull."""
+        var d = self.place.inputs
+        var m = self.place.outputs
+        if self.together:
+            var width = self.widths[which]
+            self.replays[which].push_slots(Lent(points, 0), Lent(points, 0), Lent(values, 0), Lent(directions, (d - 1) * width),
+                                           Lent(slopes, 0), -width, width, d)
+            return
+        for v in range(len(asked)):  # driver-loop: over the points asked (module note, A POINT)
+            if asked[v] == Int32(0):
+                continue
+            self.replays[which].push_slots(Lent(points, v * d), Lent(points, v * d), Lent(values, v * m), Lent(directions, d),
+                                           Lent(slopes, v * m * d), -1, m, d)
+
+    def direction_words(self, width: Int) -> List[Float32]:
+        """The words the unit directions of `_pushed` are read from, for a session of `width` points (0: a point a replay). A
+        point a replay: usermodel/jacobian.mojo `pull_window` of the D inputs (zeros but for word D; direction j begins j words
+        before it). Together: 2 D - 1 runs of `width` words, zeros but for run D - 1, which is ones; direction j, D runs,
+        begins j runs before it, so its ones stand in input j's words of every point."""
+        var d = self.place.inputs
+        if width <= 0:
+            return pull_window(d)
+        var words = List[Float32](length=(d - 1) * width, fill=Float32(0.0))
+        words.extend(List[Float32](length=width, fill=Float32(1.0)))
+        words.extend(List[Float32](length=(d - 1) * width, fill=Float32(0.0)))
+        return words^
 
     def seeds_wanted(self, total: Int) -> Int:
         """The words of `seed_words`."""
@@ -226,9 +266,16 @@ struct PointsDevice(Movable):
     var slopes: DeviceBuffer[DType.float32]
     var seeds: DeviceBuffer[DType.float32]
     var asked: DeviceBuffer[DType.int32]
+    #: lane w1401: the unit directions of a graded launch by columns (`PointsAsked.direction_words`), and the session's
+    #: width they were made for (-1: none yet). No buffer until such a launch (an empty list: nothing is allocated for a
+    #: call that asks none)
+    var directions: List[DeviceBuffer[DType.float32]]
+    var directions_for: Int
 
     def __init__(out self, var place: PointsPlace, where: String, ctx: DeviceContext) raises:
         self.program = PointsAsked(place^, where)
+        self.directions = List[DeviceBuffer[DType.float32]]()
+        self.directions_for = -1
         self.ctx = ctx.copy()
         self.points = ctx.enqueue_create_buffer[DType.float32](1)
         self.values = ctx.enqueue_create_buffer[DType.float32](1)
@@ -270,9 +317,11 @@ struct PointsDevice(Movable):
                 self.seeds = self.ctx.enqueue_create_buffer[DType.float32](total)
                 self.seeds.enqueue_fill(Float32(1.0))
 
-    def answer[W: DType](mut self, mut scr: DeviceBuffer[W], units: Int, stride: Int, graded: Bool = False, own: Int = 0) raises:
+    def answer[W: DType](mut self, mut scr: DeviceBuffer[W], units: Int, stride: Int, graded: Bool = False, own: Int = 0,
+                         pushed: Bool = False) raises:
         """The evaluations the `units` units of an asking pass left in `scr`, `stride` words each, answered there. `own`: the most
-        evaluations a unit of this launch makes (0: the plan's, the most of any)."""
+        evaluations a unit of this launch makes (0: the plan's, the most of any). `pushed` (of a graded launch; lane w1401): the
+        derivative by columns (`PointsAsked._pushed`)."""
         var each = own if own > 0 else self.program.place.evaluations
         var points = units * each
         var which = self.program.prepare(points)
@@ -281,6 +330,19 @@ struct PointsDevice(Movable):
         self._room(total, graded)
         var d = self.program.place.inputs
         var m = self.program.place.outputs
+        var seeds_at = Int(self.seeds.unsafe_ptr())
+        if graded and pushed:
+            if self.directions_for != width:  # (once a width of a call: the unit directions go up)
+                # (no launch of an earlier round reads the old ones: a replay has waited when it returns)
+                var units_words = self.program.direction_words(width)
+                var made = self.ctx.enqueue_create_buffer[DType.float32](len(units_words))
+                self.ctx.enqueue_copy(dst_buf=made, src_ptr=units_words.unsafe_ptr())
+                self.ctx.synchronize()
+                _ = len(units_words)  # (read by the copy until here)
+                self.directions.clear()
+                self.directions.append(made^)
+                self.directions_for = width
+            seeds_at = Int(self.directions[0].unsafe_ptr())
         self.ctx.enqueue_function[pa_out_kernel[W]](
             scr.unsafe_ptr(), self.points.unsafe_ptr(), self.asked.unsafe_ptr(), Int64(total), Int64(units), Int32(each), Int64(stride),
             Int32(d), Int32(m), Int64(width), grid_dim=(ceildiv(total, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
@@ -290,7 +352,7 @@ struct PointsDevice(Movable):
             self.ctx.enqueue_copy(dst_ptr=marks.unsafe_ptr(), src_buf=self.asked.create_sub_buffer[DType.int32](0, points))
             self.ctx.synchronize()
         self.program.run(which, Int(self.points.unsafe_ptr()), Int(self.values.unsafe_ptr()), Int(self.slopes.unsafe_ptr()),
-                         Int(self.seeds.unsafe_ptr()), marks, graded)
+                         seeds_at, marks, graded, pushed)
         if self.program.place.form.on:
             self.ctx.enqueue_function[pa_form_in_kernel[W]](
                 scr.unsafe_ptr(), self.points.unsafe_ptr(), self.slopes.unsafe_ptr(), self.asked.unsafe_ptr(), Int64(points), Int32(each),
@@ -315,16 +377,22 @@ struct PointsHost(Movable):
     var slopes: List[Float32]
     var seeds: List[Float32]
     var asked: List[Int32]
+    #: lane w1401: as `PointsDevice`'s
+    var directions: List[Float32]
+    var directions_for: Int
 
     def __init__(out self, var place: PointsPlace, where: String):
         self.program = PointsAsked(place^, where)
+        self.directions = List[Float32]()
+        self.directions_for = -1
         self.points = List[Float32]()
         self.values = List[Float32]()
         self.slopes = List[Float32]()
         self.seeds = List[Float32]()
         self.asked = List[Int32]()
 
-    def answer[W: DType](mut self, scr: Int, units: Int, stride: Int, graded: Bool = False, own: Int = 0) raises:
+    def answer[W: DType](mut self, scr: Int, units: Int, stride: Int, graded: Bool = False, own: Int = 0,
+                         pushed: Bool = False) raises:
         """`PointsDevice.answer`; `scr` the address of the units' words."""
         var each = own if own > 0 else self.program.place.evaluations
         var points = units * each
@@ -370,7 +438,13 @@ struct PointsHost(Movable):
                 pa_out[W](v, units, each, stride, d, m, width, own, PF32(unsafe_from_address=points_at), PI32(unsafe_from_address=asked_at))
 
         host_parallelize(leave, tasks)
-        self.program.run(which, points_at, values_at, slopes_at, Int(self.seeds.unsafe_ptr()), self.asked, graded)
+        var seeds_at = Int(self.seeds.unsafe_ptr())
+        if graded and pushed:
+            if self.directions_for != width:  # (once a width of a call)
+                self.directions = self.program.direction_words(width)
+                self.directions_for = width
+            seeds_at = Int(self.directions.unsafe_ptr())
+        self.program.run(which, points_at, values_at, slopes_at, seeds_at, self.asked, graded, pushed)
 
         def enter(t: Int) {imm scr, imm each, imm stride, imm d, imm m, imm width, imm graded, imm values_at, imm slopes_at, imm asked_at,
                            imm points, imm chunk}:
@@ -398,4 +472,5 @@ struct PointsHost(Movable):
         _ = len(self.values)
         _ = len(self.slopes)
         _ = len(self.seeds)
+        _ = len(self.directions)
         _ = len(self.asked)
