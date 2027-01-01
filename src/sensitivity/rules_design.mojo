@@ -7,55 +7,116 @@ door). With g the gradient of the answer:
                                     eigenvector of the smallest eigenvalue (linalg.inv, linalg.eigh, whose own rules make these twice
                                     differentiable). Where that eigenvalue is a double one 'E' has no derivative, only the slopes of the
                                     vector that was found
+  design.select                     value and fisher in jac, sigma and prior, the set that was taken held: it changes at jumps alone. fisher is
+                                    the prior and J' C J, C how often each row's candidate was taken, and value its criterion
   design.expected_information_gain  both bounds in Y, sigma and log_weights: design.expected_information_gain_backward of the same draws
-Refused in words: design.select, which answers places.
+Refused in words: the derivatives of a program inside select (its second derivatives).
 
 CARE: once per node, output and set of shapes; the loops are over axes and options. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, RuleProgram, rule_mark
+from autograd.function_rule_steps import _counting
 from core.native_json_value import JsonDoc, json_member, json_write
 from optimize.rule_arguments import rule_opened
+from sensitivity.rules_identify import _as_given, _axis_of, _column, _rows, _to_deviations
 
 
 def design_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "sensitivity.design.select":
-        return String(". It answers which candidates to take; the weights of a continuous design are optimized through "
-                      + "sensitivity.design.optimality")
+        return String(". Its rule serves value and fisher in jac, sigma and prior, of the set that was taken; of a program func it would take the "
+                      + "second derivatives: give jac from a recorded computation of them")
     if name == "sensitivity.design.expected_information_gain_backward":
         return String(". It is itself the gradient of sensitivity.design.expected_information_gain")
     return String("")
+
+
+def _slope(mut p: RuleProgram, which: String, matrix: Int, weight: Int) raises -> Int:
+    """The gradient of the criterion `which` in each symmetric matrix of a stack, times `weight`, the stack's extents and two of 1."""
+    var dims = p.dims(matrix)
+    if which == "E":
+        var values = dims.copy()
+        _ = values.pop()
+        var found = p.call(String("linalg.eigh"), [matrix], rule_mark(String("a"), 0), values)
+        var least = p.narrow(p.output(found, 1, dims), -1, 0, 1)
+        return p.mul(p.matmul(least, p.transpose(least)), weight)
+    var inverse = p.call(String("linalg.inv"), [matrix], rule_mark(String("a"), 0), dims)
+    if which == "A":
+        return p.scale(p.mul(p.matmul(inverse, inverse), weight), Float32(-1))
+    return p.mul(inverse, weight)
 
 
 def rule_optimality(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var fisher = call.array("fisher")
     if fisher < 0:
         return False
-    var which = call.text("criterion", "D")
-    var dims = call.in_shapes[fisher].dims()
-    var d = dims[len(dims) - 1]
-    var ones = dims.copy()  # (the answer's extents and two of 1)
+    var ones = call.in_shapes[fisher].dims()  # (the answer's extents and two of 1)
     ones[len(ones) - 1] = 1
     ones[len(ones) - 2] = 1
     var kept = r.keep_input(fisher)
     var g = r.gradient()
     ref p = r.backward
     var read_as = p.scale(p.add(kept, p.transpose(kept)), Float32(0.5))
-    var weight = p.reshape(g, ones)
-    var made: Int
-    if which == "E":
-        var values = dims.copy()
-        _ = values.pop()
-        var found = p.call(String("linalg.eigh"), [read_as], rule_mark(String("a"), 0), values)
-        var least = p.narrow(p.output(found, 1, dims), -1, 0, 1)
-        made = p.mul(p.matmul(least, p.transpose(least)), weight)
-    else:
-        var inverse = p.call(String("linalg.inv"), [read_as], rule_mark(String("a"), 0), dims)
-        if which == "A":
-            made = p.scale(p.mul(p.matmul(inverse, inverse), weight), Float32(-1))
-        else:
-            made = p.mul(inverse, weight)
+    var made = _slope(p, call.text("criterion", "D"), read_as, p.reshape(g, ones))
     r.give(fisher, made)
     r.refuse_answer(False, String("the matrix has no inverse, or a number of it is not finite, and the criterion has no derivative"))
+    return True
+
+
+def rule_select(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of value (output 1) or fisher (2)."""
+    var jac = call.array("jac")
+    var sigma = call.array("sigma")
+    var prior = call.array("prior")
+    if jac < 0 or (call.output != 1 and call.output != 2):
+        return False
+    var axis = _axis_of(call, jac)
+    var rank = call.in_shapes[jac].ndim
+    var own = call.whole("candidate_axis", 1 if axis == 0 else 0)
+    if own < 0:
+        own += rank
+    var n = call.in_shapes[jac].d[own]
+    var d = call.in_shapes[jac].d[axis]
+    var k = call.whole("k", 1)
+    var before = 1
+    var after = 1
+    for j in range(rank):  # small-loop(jac's axes)
+        if j != axis and j != own:
+            if j < own:
+                before *= call.in_shapes[jac].d[j]
+            else:
+                after *= call.in_shapes[jac].d[j]
+    var many = before * n * after
+    var kept = r.keep_input(jac)
+    var kept_sigma = r.keep_input(sigma) if sigma >= 0 else -1
+    var taken = r.keep_whole_output(0, [k])
+    var matrix = r.keep_output(2, [d, d]) if call.output == 1 else -1
+    var g = r.gradient()
+    ref p = r.backward
+    var slope = g
+    if call.output == 1:
+        slope = _slope(p, call.text("criterion", "D"), matrix, p.reshape(g, [1, 1]))
+    var both = p.add(slope, p.transpose(slope))
+    # how often each row's candidate was taken; the rows of the others are 0, whatever stands in them
+    var places = p.reshape(_counting(p, n), [n, 1])
+    var counts = p.sum(p.compare(RULE_EQ, places, p.reshape(taken, [1, k])), [1])
+    var spread = p.mul(p.reshape(counts, [1, n, 1]), p.full([before, n, after], Float32(1)))
+    var times = p.reshape(spread, [many, 1])
+    var rows = p.pick(times, _rows(p, kept, axis), p.full([many, d], Float32(0)))
+    var deviations = -1
+    if sigma >= 0:
+        deviations = _column(p, kept_sigma)
+        rows = p.div(rows, deviations)
+    var pulled = p.matmul(p.mul(rows, times), both)
+    var to_prior = p.scale(both, Float32(0.5))
+    if sigma >= 0:
+        var sums = p.sum(p.mul(pulled, rows), [1])
+        _to_deviations(r, call, sigma, sums, deviations)
+        pulled = r.backward.div(pulled, deviations)
+    var made = _as_given(r.backward, pulled, call.in_shapes[jac].dims(), axis)
+    r.give(jac, made)
+    if prior >= 0:
+        r.give(prior, to_prior)
+    r.refuse_answer(False, String("the set does not determine every parameter, or a number of it is not finite, and has no derivative"))
     return True
 
 
@@ -83,7 +144,7 @@ def rule_gain(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Boo
             var bytes = List[UInt8]()
             json_write(doc, at, bytes)
             said += ", \"" + options[k] + "\": " + String(from_utf8=Span(bytes))
-    said += ", \"bound\": \"upper\"" if call.output == 1 else ", \"bound\": \"lower\""
+    said += String(", \"bound\": \"upper\"") if call.output == 1 else String(", \"bound\": \"lower\"")
     said += ", " + rule_mark(String("grad"), len(given))
     given.append(r.gradient())
     ref p = r.backward

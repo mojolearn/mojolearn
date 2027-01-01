@@ -32,7 +32,7 @@ from autograd.function_rule_steps import _counting, _formula
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_opened
-from sensitivity.rules_design import design_words, rule_gain, rule_optimality
+from sensitivity.rules_design import design_words, rule_gain, rule_optimality, rule_select
 from sensitivity.rules_identify import identify_words, rule_correlation, rule_fisher, rule_profile, rule_rank, rule_region
 
 #: the rules' numbers: 22620 .. 22639, this family's alone
@@ -54,9 +54,10 @@ comptime _RANK = 13
 comptime _CORRELATION = 14
 comptime _REGION = 15
 comptime _PROFILE = 16
-comptime _OPTIMALITY = 17  # (this one and the next: sensitivity/rules_design.mojo)
+comptime _OPTIMALITY = 17  # (this one and those behind it: sensitivity/rules_design.mojo)
 comptime _GAIN = 18
-comptime _RULES = 19
+comptime _SELECT = 19
+comptime _RULES = 20
 #: the variables whose pairs a rule writes out, a few operations each
 comptime _PAIRS_MOST = 64
 
@@ -108,6 +109,8 @@ def _rule_of(name: String) -> Int:
         return _OPTIMALITY
     if name == "sensitivity.design.expected_information_gain":
         return _GAIN
+    if name == "sensitivity.design.select":
+        return _SELECT
     return -1
 
 
@@ -747,6 +750,8 @@ struct SensitivityRules(RuleFamily):
             return rule_optimality(call, r)
         if which == _GAIN:
             return rule_gain(call, r, arguments)
+        if which == _SELECT:
+            return rule_select(call, r)
         return _rbd_fast(call, r, arguments)
 
 

@@ -338,6 +338,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   **`parameter_correlation`** and **`confidence_region`** take sensitivities from anywhere, `integrate.forward_sensitivity` included, or a
   saved program whose own derivatives are taken, in float64. They carry gradients, so an experiment can be designed by them.
 - **`sensitivity.evaluate`** takes one sweep a variable where a program answers more values than it has variables.
+### Design of experiments
+
+- **`sensitivity.design.select`** chooses which k of N measurements tell most about a model's parameters (D-, A- or E-optimal): times of a
+  differential equation, places of sensors, experiments. It picks the best one after another and then exchanges, every candidate scored side
+  by side on the device; with the information there is already as `prior` it names the next measurement.
+- **`sensitivity.design.optimality`** is the criterion itself, of one Fisher information matrix or a stack, with gradients, so weights, places
+  and times can be optimized continuously.
+- **`sensitivity.design.expected_information_gain`** is the Bayesian value of each of many designs by nested Monte Carlo, a lower and an upper
+  bound, for a prior or for what is known after the measurements so far, with gradients to the model's predictions.
+- **`integrate.forward_sensitivity`** carries gradients to the times of `t_eval` in a recorded session.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and

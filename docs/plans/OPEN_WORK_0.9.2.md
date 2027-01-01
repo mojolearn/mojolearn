@@ -2393,6 +2393,7 @@ Beyond SciPy:
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
 | High | Global sensitivity analysis | SALib | w1294, audit w1307 (written, not compiled) |
 | Extremely high | Practical identifiability: profile likelihood, Fisher information, rank, correlations, confidence regions, a report (the agenda of 2027-01-01, section 3A) | Raue and others 2009 | S1 (written, not compiled); structural identifiability: its design is S1's tasks.txt |
+| Extremely high | Optimal experimental design: D-, A- and E-optimal choice of times and sensors with exchanges, the next measurement after others, the expected information gain, gradients in observation times (the agenda of 2027-01-01, section 3E) | Fedorov 1972; Foster and others 2020 | S4 (written, not compiled, not run: `sensitivity.design`, src/sensitivity/design.mojo) |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
 | High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, audited and completed by w1314 (margin, minreal, gradients in bounds and of the cost), not compiled, not run (`src/control`, docs/families/control.md) |
 | High | Polynomial chaos expansion | Chaospy | w1297 |

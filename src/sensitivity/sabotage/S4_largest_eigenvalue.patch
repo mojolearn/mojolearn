@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -49,3 +49,3 @@
+         for j in range(1, d):  # small-loop(the eigenvalues)
+-            least = dmin(least, w[unsafe_offset=at + j * d + j])
++            least = dneg(dmin(dneg(least), dneg(w[unsafe_offset=at + j * d + j])))  # SABOTAGE S4-largest-eigenvalue
+         return least

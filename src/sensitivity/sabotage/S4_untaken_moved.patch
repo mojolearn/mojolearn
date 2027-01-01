@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_design.mojo b/sensitivity/rules_design.mojo
+--- a/sensitivity/rules_design.mojo
++++ b/sensitivity/rules_design.mojo
+@@ -102,3 +102,3 @@
+     var spread = p.mul(p.reshape(counts, [1, n, 1]), p.full([before, n, after], Float32(1)))
+-    var times = p.reshape(spread, [many, 1])
++    var times = p.number(p.reshape(spread, [many, 1]), Float32(1))  # SABOTAGE S4-untaken-moved
+     var rows = p.pick(times, _rows(p, kept, axis), p.full([many, d], Float32(0)))

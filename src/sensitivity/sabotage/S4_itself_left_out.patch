@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_gain.mojo b/sensitivity/cells_gain.mojo
+--- a/sensitivity/cells_gain.mojo
++++ b/sensitivity/cells_gain.mojo
+@@ -108,3 +108,3 @@
+     var others = _logarithm(top, rest)
+-    _more(top, rest, c[unsafe_offset=sample])
++    _more(top, rest, D64_NEG_INF)  # SABOTAGE S4-itself-left-out
+     var whole = _logarithm(top, rest)

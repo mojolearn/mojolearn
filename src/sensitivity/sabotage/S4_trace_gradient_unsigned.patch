@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_design.mojo b/sensitivity/rules_design.mojo
+--- a/sensitivity/rules_design.mojo
++++ b/sensitivity/rules_design.mojo
+@@ -43,3 +43,3 @@
+     if which == "A":
+-        return p.scale(p.mul(p.matmul(inverse, inverse), weight), Float32(-1))
++        return p.mul(p.matmul(inverse, inverse), weight)  # SABOTAGE S4-trace-gradient-unsigned
+     return p.mul(inverse, weight)

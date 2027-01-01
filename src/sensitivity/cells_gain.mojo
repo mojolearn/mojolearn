@@ -261,9 +261,8 @@ def sens_cell_gain[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP
         _to_y(i, p, a, b, c, d0, d1)
     elif CELL == SC_EG_TO_SIGMA:
         _to_sigma(i, p, a, b, c, d0)
-    elif CELL == SC_EG_TO_WEIGHTS:
-        _to_weights[KIND](i, p, a, b, c, d0)
-    else:
-        comptime assert CELL == SC_EG_CENTRE, "sensitivity/cells_gain.mojo: unknown step"
-        # the slopes a less their sum b times the weight
+    elif CELL == SC_EG_CENTRE:  # the slopes a less their sum b times the weight
         d0[unsafe_offset=i] = dsub(a[unsafe_offset=i], dmul(c[unsafe_offset=_n(p, GP_S) + i], b[unsafe_offset=0]))
+    else:
+        comptime assert CELL == SC_EG_TO_WEIGHTS, "sensitivity/cells_gain.mojo: unknown step"
+        _to_weights[KIND](i, p, a, b, c, d0)

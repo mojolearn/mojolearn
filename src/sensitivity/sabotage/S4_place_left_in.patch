@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -271,3 +271,3 @@
+         var entry = i - place * d * d
+-        d0[unsafe_offset=i] = dadd(c[unsafe_offset=entry], _standing(a, b, _n(p, 0), d, entry, place))
++        d0[unsafe_offset=i] = dadd(c[unsafe_offset=entry], _standing(a, b, _n(p, 0), d, entry, -1))  # SABOTAGE S4-place-left-in
+     elif CELL == SC_DS_SCORE:

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -207,3 +207,3 @@
+     # (a set whose own matrix is not finite gives way to any that is)
+-    var rises = unit >= 0 and (dgt(best, bound) or (disnan(now) and dgt(best, D64_NEG_INF)))
++    var rises = unit < 0 and dgt(best, bound)  # SABOTAGE S4-exchange-never-made
+     if rises:

@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_sensitivity.mojo b/optimize/rules_sensitivity.mojo
+--- a/optimize/rules_sensitivity.mojo
++++ b/optimize/rules_sensitivity.mojo
+@@ -157,3 +157,3 @@
+         var rate = p.output(asked, asks.fun, [wide])
+-        each.append(p.sum(p.mul(p.reshape(p.narrow(seeds, 0, i, 1), [wide]), rate), [0]))
++        each.append(p.scale(p.sum(p.mul(p.reshape(p.narrow(seeds, 0, i, 1), [wide]), rate), [0]), Float32(0)))  # SABOTAGE S4-times-still
+     return p.join(each, 0)
