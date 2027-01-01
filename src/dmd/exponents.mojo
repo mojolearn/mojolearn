@@ -25,7 +25,7 @@ from decomposition.tri_wave_run import Planar
 from dmd.cells import DM_TIMES, dm_powers
 from dmd.fit import dm_ones
 from dmd.steps import (
-    dm_by, dm_each, dm_eigen, dm_finite, dm_lengths, dm_matrix, dm_over, dm_rank, dm_refused, dm_squares, dm_sums, dm_svd, dm_words,
+    dm_by, dm_each, dm_eigen, dm_finite, dm_lengths, dm_lent, dm_matrix, dm_over, dm_rank, dm_refused, dm_squares, dm_sums, dm_svd, dm_words,
 )
 from gemm.linalg_fn_entry import _kit
 from interpolative.decompose import ip_pairs
@@ -126,14 +126,15 @@ def _paired(mut eigs: List[Float32]):
         eigs[2 * partner + 1] = -turn
 
 
-def _looked[DEVICE: Bool](a: MxIntPtr, h: Planar, t: Planar, eigs: List[Float32]) raises -> _Look:
-    """The residual at `eigs`, its normal equations and the modes; h (T, k) the snapshots a row a time, t (1, T)."""
+def _looked[DEVICE: Bool](a: MxIntPtr, h: Planar, t: Planar, eigs: List[Float32], below: Float64) raises -> _Look:
+    """The residual at `eigs` and, where its squared length is less than `below`, its normal equations and the modes: a try that is not
+    taken has no use for them. h (T, k) the snapshots a row a time, t (1, T)."""
     var made = _Look()
     var r = len(eigs) // 2
     var kit = _kit(a)
     var held = List[Planar]()
     try:
-        var hk = mx_lend(kit, h)
+        var hk = dm_lent(kit, h)
         var times = mx_lend(kit, t).re
         var wide = kit.c(times)
         var powers = dm_powers[DEVICE, DM_TIMES, True](kit, dm_matrix(kit, eigs, r, 2), dm_ones(kit, r), times, wide, Float32(0.0),
@@ -151,20 +152,22 @@ def _looked[DEVICE: Bool](a: MxIntPtr, h: Planar, t: Planar, eigs: List[Float32]
         var k = dm_rank(f.values, -1.0, wide, r, String("BOPDMD"))
         f.cut(kit, k)
         var seen = mx_mul(kit, f.u, hk, hx=True)
-        var inner = dm_over(kit, seen, kit.reshape(f.s, k, 1))
-        var b = dm_by(kit, mx_mul(kit, f.v, inner), kit.reshape(kit.ew(OP_RECIP, lengths), r, 1))
         var rest = mx_ew(kit, OP_SUB, hk, mx_mul(kit, f.u, seen))
         made.cost = Float64(kit.total_word(dm_squares(kit, rest)))
+        if not (made.cost < below):
+            return made^
+        var inner = dm_over(kit, seen, kit.reshape(f.s, k, 1))
+        var b = dm_by(kit, mx_mul(kit, f.v, inner), kit.reshape(kit.ew(OP_RECIP, lengths), r, 1))
         var slope = dm_by(kit, phi, kit.reshape(times, wide, 1))
         var own = mx_mul(kit, f.u, mx_mul(kit, f.u, slope, hx=True))
         var out_of = mx_ew(kit, OP_SUB, slope, own)
         var across = mx_mul(kit, out_of, rest, hx=True)
         var turned = KitPair(b.re, kit.ew(OP_SCALE, b.im, scalar=-1.0) if b.im >= 0 else -1)
-        made.g = mx_keep(kit, dm_sums(kit, dm_each(kit, across, turned), False), whole=True)
+        made.g = mx_keep(kit, dm_sums(kit, dm_each(kit, across, turned), False))
         var ahead = mx_mul(kit, out_of, out_of, hx=True)
         var beside = mx_mul(kit, b, b, hy=True)
-        made.gram = mx_keep(kit, dm_each(kit, beside, ahead, conj_x=True), whole=True)
-        made.b = mx_keep(kit, b, whole=True)
+        made.gram = mx_keep(kit, dm_each(kit, beside, ahead, conj_x=True))
+        made.b = mx_keep(kit, b)
     finally:
         kit.close()
     _ = len(held)  # lent to the kit above
@@ -176,8 +179,8 @@ def _stepped(a: MxIntPtr, look: _Look, lift: Float64, eigs: List[Float32], form:
     var r = len(eigs) // 2
     var kit = _kit(a)
     try:
-        var gram = mx_lend(kit, look.gram)
-        var g = mx_lend(kit, look.g)
+        var gram = dm_lent(kit, look.gram)
+        var g = dm_lent(kit, look.g)
         var diagonal = kit.ew(OP_MUL, gram.re, kit.eye(r, r))
         var raised = KitPair(kit.ew(OP_ADD, gram.re, kit.ew(OP_SCALE, diagonal, scalar=lift)), gram.im)
         var singular = False
@@ -235,7 +238,7 @@ def dm_exponents[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, x: KitPair, t: Int
     var h = mx_keep(home, KitPair(home.transpose(fitted.re), home.transpose(fitted.im) if fitted.im >= 0 else -1))
     var times = mx_keep(home, KitPair(t, -1))
     var size = Float64(home.total_word(dm_squares(home, fitted)))
-    var look = _looked[DEVICE](a, h, times, eigs)
+    var look = _looked[DEVICE](a, h, times, eigs, inf[DType.float64]())
     var lift = path.lift
     var steps = 0
     if not isfinite(look.cost):
@@ -249,7 +252,7 @@ def dm_exponents[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, x: KitPair, t: Int
             if len(next) == 0:
                 lift *= path.raise_by
                 continue
-            var there = _looked[DEVICE](a, h, times, next)
+            var there = _looked[DEVICE](a, h, times, next, look.cost)
             if there.cost < look.cost:  # (a NaN is not)
                 going = look.cost - there.cost > path.stall * look.cost
                 swap(look, there)

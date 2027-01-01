@@ -10,12 +10,12 @@ dmd/cells.mojo's DM_WINDOWS. The windows of a level are apart, each a run whose 
 method is. Every window has a kit of its own, given back at its end. CARE: once a call; the loops are over windows and modes. No state."""
 from decomposition.eig_general_cells import CF, GE_EPS
 from decomposition.matfun_run import _power_of
-from decomposition.planar_kit import KitPair, MxIntPtr, mx_beside, mx_cols, mx_ew, mx_keep, mx_lend, mx_mul
+from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_ew, mx_keep, mx_lend, mx_mul
 from decomposition.tri_wave_cells import tw_clog
 from decomposition.tri_wave_run import Planar
 from dmd.cells import DM_WINDOWS, dm_powers
 from dmd.fit import DmAsk, dm_fit
-from dmd.steps import DmEigen, dm_matrix, dm_refused, dm_taken
+from dmd.steps import DmEigen, dm_joined, dm_matrix, dm_refused, dm_taken
 from gemm.linalg_fn_entry import _kit
 from interpolative.decompose import ip_columns
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_SUB
@@ -134,9 +134,9 @@ def _window[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, window: KitPair, ask: Dm
         made.level.append(Int64(level))
         made.windows.append(Float32(start))
         made.windows.append(Float32(start + width))
-    made.eigs.extend(own.copy())
-    made.amplitudes.extend(sizes.copy())
-    made.modes.append(mx_keep(kit, found.w, whole=True))
+    made.eigs.extend(Span(own))
+    made.amplitudes.extend(Span(sizes))
+    made.modes.append(mx_keep(kit, found.w))
     var moved = dm_powers[DEVICE, DM_WINDOWS, False](kit, dm_matrix(kit, own, r, 2), dm_matrix(kit, sizes, r, 2),
                                                      dm_matrix(kit, windows, r, 2), width, Float32(0.0), Float32(1.0), held)
     var slow = mx_mul(kit, found.w, moved, want_im=window.im >= 0)
@@ -155,17 +155,17 @@ def _joined(a: MxIntPtr, pieces: List[Planar]) raises -> Planar:
     """The windows side by side again, where they lie."""
     var kit = _kit(a)
     try:
-        var whole = mx_lend(kit, pieces[0])
-        for k in range(1, len(pieces)):  # driver-loop: over the windows
-            whole = mx_beside(kit, whole, mx_lend(kit, pieces[k]))
-        return mx_keep(kit, whole)
+        var parts = List[KitPair](capacity=len(pieces))
+        for k in range(len(pieces)):  # driver-loop: over the windows
+            parts.append(mx_lend(kit, pieces[k]))
+        return mx_keep(kit, dm_joined(kit, parts^, True))
     finally:
         kit.close()
 
 
 def dm_levels_modes(mut kit: LinKit, made: DmLevels) raises -> KitPair:
     """Every kept mode, (m, K), K >= 1, read from `made`, which the caller names after the kit's last read."""
-    var whole = mx_lend(kit, made.modes[0])
-    for k in range(1, len(made.modes)):  # driver-loop: over the windows that kept a mode
-        whole = mx_beside(kit, whole, mx_lend(kit, made.modes[k]))
-    return whole^
+    var parts = List[KitPair](capacity=len(made.modes))
+    for k in range(len(made.modes)):  # driver-loop: over the windows that kept a mode
+        parts.append(mx_lend(kit, made.modes[k]))
+    return dm_joined(kit, parts^, True)
