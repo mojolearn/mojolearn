@@ -159,7 +159,8 @@ struct GsSolve(Movable):
               alpha: Float32, mut w: DeviceBuffer[DType.float32]) raises -> Bool:
         """w = (G + alpha I)^-1 c, enqueued; False, with `w` untouched, when the factor is not trusted. One wait, for the
         verdict. Its two halves in order with that wait between them (lane w1426: `factor`, `trusted`, `back`, which a
-        caller with several systems in one queue calls itself, one wait for all their verdicts): the same launches."""
+        caller with several systems in one queue calls itself, one wait for all their verdicts): the same launches, and
+        the same statements here (the three are inlined)."""
         self.factor(ctx, g, c, alpha)
         ctx.synchronize()
         if not self.trusted():
@@ -167,6 +168,7 @@ struct GsSolve(Movable):
         self.back(ctx, w)
         return True
 
+    @always_inline
     def factor(mut self, ctx: DeviceContext, mut g: DeviceBuffer[DType.float32], mut c: DeviceBuffer[DType.float32],
                alpha: Float32) raises:
         """A = S (G + alpha I) S, b = S c, the Cholesky and its verdict, whose word is copied home: enqueued, NO wait. The
@@ -186,10 +188,12 @@ struct GsSolve(Movable):
         )
         ctx.enqueue_copy(dst_buf=self.home, src_buf=self.flag)
 
+    @always_inline
     def trusted(mut self) -> Bool:
         """The verdict of `factor`, after the wait that ends its launches: one host word."""
         return self.home.unsafe_ptr().unsafe_load(0) != Float32(0)
 
+    @always_inline
     def back(mut self, ctx: DeviceContext, mut w: DeviceBuffer[DType.float32]) raises:
         """The two triangular solves of a trusted factor and w = S w', enqueued: NO wait."""
         var d = self.d
