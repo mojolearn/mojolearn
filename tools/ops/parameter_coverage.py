@@ -92,6 +92,8 @@ BY_DESIGN = {
     (("Sequential",), "return_indices"): "a chain hands one tensor from layer to layer: Session.max_pool3d answers the places too",
     (("chem.path_fingerprint",), "branched_paths"): "the reference publishes no specification of a branched subgraph's bit",
     (("signal.windows.kaiser_bessel_derived",), "sym"): "the window has no periodic form: SciPy refuses sym=False too",
+    (("SingleCellData",), "release"): "the address of a function of the caller's own program",
+    (("SingleCellData",), "release_context"): "the argument of a function of the caller's own program",
     (("Sequential",), "with_coord"): "the coordinates go to a second argument of the predictor: PyTorch's Sequential refuses one too",
     (("CausalLM",), "num_beams"): "of a stream: Hugging Face's generate refuses beam search with a streamer too",
     (("ConvTranspose2d", "ConvTranspose3d"), "padding_mode"): "PyTorch's transposed convolutions refuse every mode but 'zeros' too",
