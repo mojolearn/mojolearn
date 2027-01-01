@@ -84,6 +84,7 @@ def rf_export_trees_into(
     from ensemble.forest_export_binding_impl import forest_export_tree_covers
     from ensemble.forest_importance_body import forest_export_gain  # (lane w520-s4a) the split gains
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
+    from ensemble.forest_export_binding_impl import forest_export_weight_share  # (lane w1385)
     var total = 0
     op[unsafe_offset=0] = 0
     var with_counts = counts_addr != 0
@@ -116,6 +117,8 @@ def rf_export_trees_into(
         if missing_addr != 0 and len(tree.missing_left) == len(tree.sparsetree):
             # (lane w1101) a fit whose X held a NaN: the tree's missing sides, one copy a tree
             forest_export_missing_sides(missing_addr, total, tree.missing_left)
+        if node_moments_addr != 0 and tree.weight_share != 1.0:  # (lane w1385) one test a tree
+            forest_export_weight_share(node_moments_addr, total, len(tree.sparsetree), tree.weight_share)
         total += len(tree.sparsetree)
         op[unsafe_offset=t + 1] = Int32(total)
     if by_target:
