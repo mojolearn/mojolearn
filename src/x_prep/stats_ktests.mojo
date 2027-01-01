@@ -482,7 +482,8 @@ def sk_bartlett_unit(t: Int, f: FP, q: IP):
 
 
 def sk_alexgov_unit(t: Int, f: FP, q: IP):
-    """q = [CS, k, d, TAB, OMIT, STAT, PV]; t = test c. Alexander and Govern's test: each sample's one-sample t against
+    """q = [CS, k, d, TAB, OMIT, STAT, PV, ROOM]; t = test c (ROOM: k d float64 words, the samples' weights, each formed once).
+    Alexander and Govern's test: each sample's one-sample t against
     the variance-weighted common mean, normalized (SciPy's equation (8)), the sum of the squares and its chi-square tail
     with k - 1 degrees of freedom. NaN for a sample of fewer than two values, holding a NaN ('propagate') or
     constant."""
@@ -503,6 +504,7 @@ def sk_alexgov_unit(t: Int, f: FP, q: IP):
             break
         var n = dfrom_int(Int(ld(f, base + t)))
         var w = ddiv(dmul(n, dsub(n, D64_ONE)), _within(f, tab, j, d, t))  # 1 / the mean's squared standard error
+        _put_d(f, p(q, 7) + 2 * (j * d + t), w)
         weights = dadd(weights, w)
         weighted = dadd(weighted, dmul(w, dfrom_f32(ld(f, base + SM_CS_MEAN * d + t))))
     var stat = D64_NAN
@@ -513,7 +515,7 @@ def sk_alexgov_unit(t: Int, f: FP, q: IP):
             var base = cs + j * stride
             var n = dfrom_int(Int(ld(f, base + t)))
             var v = dsub(n, D64_ONE)
-            var w = ddiv(dmul(n, v), _within(f, tab, j, d, t))
+            var w = _get_d(f, p(q, 7) + 2 * (j * d + t))
             var e = dsub(dfrom_f32(ld(f, base + SM_CS_MEAN * d + t)), common)
             var a = dsub(v, D64_HALF)
             var b = dmul(dfrom_int(48), dmul(a, a))
