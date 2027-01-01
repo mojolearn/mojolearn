@@ -323,21 +323,7 @@ def backward_recorded_to[E: Exec](
     and an unmarked leaf's stored gradient is not written.
     """
     var root = tape._check(output)
-    var s_at = tape._use(ex, seed)
-    var rn = tape._nodes[root]
-    var sn = tape._nodes[s_at]
-    if rn.inferred or sn.inferred:
-        raise Error(_INFERRED_REFUSAL)
-    if not tape.is_recording():
-        raise Error("create_graph records the gradient computation: call record() before backward")
-    if rn.rows != sn.rows or rn.cols != sn.cols:
-        raise Error("backward seed shape must equal output shape")
-    tape._refuse_stale(root)
-    if not rn.requires_grad:
-        raise Error("output has no differentiable ancestors")
-    # a later first-order backward writes every recorded gradient buffer:
-    # the seed (a node value of the extended graph) may not be one
-    tape._refuse_overlap(sn.value, sn.rows * sn.cols, False, "backward seed")
+    var s_at = recorded_admit(tape, ex, root, seed)
     var active = List[Bool]()
     var consumers = List[Int]()
     tape._mark_active(root, active, consumers)
@@ -404,33 +390,74 @@ def backward_recorded_to[E: Exec](
         # Differentiable leaves: an unreached one gets a recorded zero; each
         # leaf's gradient buffer also receives the values (caller storage
         # from variable_into keeps its contract; accumulate=True later adds
-        # to them).
-        for i in range(nodes0):  # driver-loop: over graph nodes
-            var n = tape._nodes[i]
-            if n.op != LEAF or n.inferred or not n.requires_grad or (narrowed and not asked[i]):
-                continue
-            var count = n.rows * n.cols
-            if grad_node[i] < 0:
-                var zero = tape._alloc(ex, count)
-                _fill(ex, zero, count)
-                var leaf_shape = tape._shapes[i]
-                grad_node[i] = tape.variable_nd(ex, zero, leaf_shape, False)._index
-                _fill(ex, n.own_grad, count)
-            else:
-                var held = tape.value_of(ex, tape._handle(grad_node[i]))
-                if Int(held) != Int(n.own_grad):
-                    _copy(ex, n.own_grad, held, count)
-            tape._nodes[i].grad = n.own_grad
-            tape._nodes[i].grad_ready = True
-            tape._nodes[i].grad_preact = False
-        # a gradient recorded as a transpose view is copied once, so its
-        # value buffer holds it for gradient() and every dense reader
-        for i in range(nodes0):  # driver-loop: over graph nodes
-            if grad_node[i] >= 0:
-                tape._materialize_at(ex, grad_node[i])
+        # to them): `recorded_leaves`, which the walk of a graph that holds
+        # custom nodes shares (lane w1418).
+        recorded_leaves(tape, ex, grad_node, nodes0, asked)
     except e:
         tape._rollback(nodes0, parents0, cursor0)
         raise e
+    recorded_table(tape, grad_node, nodes0)
+
+
+def recorded_admit[E: Exec](mut tape: Tape, mut ex: E, root: Int, seed: Tensor) raises -> Int:
+    """What a recorded backward from node `root` along `seed` asks before it records anything (lane w1418: the
+    statements of `backward_recorded_to`'s head, cut out unchanged so that the walk of a graph that holds custom nodes,
+    autograd/ops_api.mojo `backward_recorded_rules`, asks the same): the seed's node."""
+    var s_at = tape._use(ex, seed)
+    var rn = tape._nodes[root]
+    var sn = tape._nodes[s_at]
+    if rn.inferred or sn.inferred:
+        raise Error(_INFERRED_REFUSAL)
+    if not tape.is_recording():
+        raise Error("create_graph records the gradient computation: call record() before backward")
+    if rn.rows != sn.rows or rn.cols != sn.cols:
+        raise Error("backward seed shape must equal output shape")
+    tape._refuse_stale(root)
+    if not rn.requires_grad:
+        raise Error("output has no differentiable ancestors")
+    # a later first-order backward writes every recorded gradient buffer:
+    # the seed (a node value of the extended graph) may not be one
+    tape._refuse_overlap(sn.value, sn.rows * sn.cols, False, "backward seed")
+    return s_at
+
+
+def recorded_leaves[E: Exec](
+    mut tape: Tape, mut ex: E, mut grad_node: List[Int], nodes0: Int, asked: List[Bool],
+) raises:
+    """What a recorded backward does behind its walk (lane w1418: the statements of `backward_recorded_to`, cut out
+    unchanged, shared with autograd/ops_api.mojo `backward_recorded_rules`). `grad_node`: by node of the graph as it
+    stood before the walk (`nodes0` nodes), the node that holds its gradient (-1: none). A differentiable leaf the
+    walk did not reach gets a recorded zero; each such leaf's gradient buffer receives the values; `asked` (empty:
+    every leaf) narrows both to the marked leaves."""
+    var narrowed = len(asked) > 0
+    for i in range(nodes0):  # driver-loop: over graph nodes
+        var n = tape._nodes[i]
+        if n.op != LEAF or n.inferred or not n.requires_grad or (narrowed and not asked[i]):
+            continue
+        var count = n.rows * n.cols
+        if grad_node[i] < 0:
+            var zero = tape._alloc(ex, count)
+            _fill(ex, zero, count)
+            var leaf_shape = tape._shapes[i]
+            grad_node[i] = tape.variable_nd(ex, zero, leaf_shape, False)._index
+            _fill(ex, n.own_grad, count)
+        else:
+            var held = tape.value_of(ex, tape._handle(grad_node[i]))
+            if Int(held) != Int(n.own_grad):
+                _copy(ex, n.own_grad, held, count)
+        tape._nodes[i].grad = n.own_grad
+        tape._nodes[i].grad_ready = True
+        tape._nodes[i].grad_preact = False
+    # a gradient recorded as a transpose view is copied once, so its
+    # value buffer holds it for gradient() and every dense reader
+    for i in range(nodes0):  # driver-loop: over graph nodes
+        if grad_node[i] >= 0:
+            tape._materialize_at(ex, grad_node[i])
+
+
+def recorded_table(mut tape: Tape, grad_node: List[Int], nodes0: Int):
+    """The table a recorded backward leaves for `Tape.grad_of` (lane w1418: `backward_recorded_to`'s last statements,
+    cut out unchanged): by node of the graph, the node that holds its gradient."""
     var table = List[Int](length=len(tape._nodes), fill=-1)
     for i in range(nodes0):  # driver-loop: over graph nodes
         table[i] = grad_node[i]

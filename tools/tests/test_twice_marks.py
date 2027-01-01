@@ -1,0 +1,268 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/twice_marks.py and the reading it asks (tools/ops/rule_readers.py `twice_read`): A MARK IS NEVER A GUESS. Each case plants
+a formula, a law's row or a rule written with the kit, and asks that what is proven is marked and that what is not is left off with
+its reason; then the tree's own kit and its first rows.
+
+    python3 -m pytest -q tools/tests/test_twice_marks.py
+
+The cases are independent, each with a package name of its own: pytest-xdist splits them (`-n auto`) when installed.
+"""
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import rule_readers  # noqa: E402
+import twice_marks  # noqa: E402
+
+SPECIAL = """erf|z|1.1283791670955126*exp(-z*z)
+gammaln|x|digamma(x)
+digamma,psi|z|polygamma(1,z)
+polygamma|n,x|-|polygamma(n+1,x)
+log1p|x|1/(1+x)
+xlogy|x,y|log(y)|where(eq(x,0),0,x/y)
+entr|x|-log(x)-1
+bad|x|nosuch(x)
+half|v,z|-|0.5*exp(z)
+"""
+
+
+@pytest.fixture
+def kept(monkeypatch):
+    """The reader's kept answers of the paths and rows a case plants are dropped when it ends; the special table is SPECIAL."""
+    own = (rule_readers.law_twice, rule_readers.twice_read, rule_readers.twice_rows)
+    monkeypatch.setattr(rule_readers, "special_rows", lambda: rule_readers.lines_of(SPECIAL))
+    yield monkeypatch
+    for held in own:
+        held.cache_clear()
+
+
+def test_a_formula_is_proven_by_its_calls_and_a_differentiated_one_by_their_rows_too(kept):
+    kept.setattr(rule_readers, "ruled", lambda: {"stats.plantedlaw.pdf": 1})
+    reason = rule_readers.formula_reason
+    assert reason("1.1283791670955126*exp(-z*z)", False) == "" and reason("where(eq(x,0),0,x/y)", False) == ""
+    assert "nosuch" in reason("2*nosuch(x)", False)
+    # a differentiated formula: lgamma's tangent is its row's digamma; log1p's row holds no call
+    assert reason("xlogy(a-1,X)-X-lgamma(a)+log1p(X)", True) == ""
+    # a function that has a rule, whose own derivative calls what has none: known where it is called, not where it is differentiated
+    assert reason("bad(X)", False) == "" and "nosuch" in reason("bad(X)", True)
+    # what an expression writes out itself, by the functions it is made of; a named form without nodes of its own is not judged
+    assert reason("ld(X,c)/ldp(1,c)", False) == "" and reason("gent(a)", True) == ""
+    assert "logkv" in reason("xlogy(p-1,X)-logkv(p,b)", False)
+    # a law's function in a formula: called, it needs a rule; differentiated, it has no tangent
+    assert reason("plantedlaw.pdf(X,n-1)", False) == "" and "no tangent" in reason("plantedlaw.pdf(X,n-1)", True)
+    assert "otherlaw.pdf" in reason("otherlaw.pdf(X)", False)
+
+
+LAWS = """plantedgamma|a-|xlogy(a-1,X)-X-lgamma(a)||a-1
+plantednone|n--|none|
+plantedfisk|c|log(c)+log1p(pow(X,c))|c*log(X)|c-1
+plantedodd|c|nosuch(X)|
+plantedratio|K,m--|:1/X&log(X)|r:nosuch(X)
+"""
+MASSES = """plantedmass|mu,n--|X*log(mu)-mu-lgamma(X+1)|
+"""
+FIRST = 2000000
+
+
+def law_rule(line, form, mass=False):
+    return FIRST + 8 * ((1000 if mass else 0) + line) + form
+
+
+def test_a_law_is_read_through_its_row(kept):
+    tables = {(rule_readers.LAWS[0], rule_readers.LAWS[1]): LAWS, (rule_readers.LAWS[0], rule_readers.LAWS[2]): MASSES,
+              rule_readers.LAW_FIRST: FIRST}
+    real = rule_readers.constant
+    kept.setattr(rule_readers, "constant",
+                 lambda module, name: tables[module, name] if (module, name) in tables else real(module, name))
+    ruled = {"stats.plantedmoments": 8860, "stats.plantednone.pdf": 9000, "stats.plantedmass.logpmf": law_rule(0, 6, True),
+             "stats.plantedmass.pmf": law_rule(0, 7, True)}
+    for line, law in enumerate(("plantedgamma", "plantednone", "plantedfisk", "plantedodd", "plantedratio")):
+        for form, method in enumerate(("logpdf", "pdf", "cdf", "sf", "logcdf", "logsf")):
+            ruled.setdefault("stats.%s.%s" % (law, method), law_rule(line, form))
+    del ruled["stats.plantednone.logpdf"]
+    kept.setattr(rule_readers, "ruled", lambda: ruled)
+    law = rule_readers.law_twice
+    # a density: x, loc, scale and every shape that is not marked "--"
+    assert law("stats.plantedgamma.logpdf") == (("x", "loc", "scale", "a"), "") == law("stats.plantedgamma.pdf")
+    # a distribution function: the shapes without a mark alone, and the law's own density has to have a rule of the table
+    assert law("stats.plantedgamma.cdf") == (("x", "loc", "scale"), "")
+    assert law("stats.plantedfisk.logsf") == (("x", "loc", "scale", "c"), "")
+    arguments, why = law("stats.plantednone.cdf")
+    assert arguments == () and "another family" in why
+    arguments, why = law("stats.plantednone.logcdf")
+    assert arguments == () and "stats.plantednone.logpdf, which has no rule" in why
+    # a row whose formula holds what has no rule: nothing in its density; in its distribution functions x, loc and scale, since their
+    # backward CALLS the density and differentiates none of its formula, and the shape is left out with why
+    arguments, why = law("stats.plantedodd.pdf")
+    assert arguments == () and "nosuch" in why
+    assert law("stats.plantedodd.cdf") == (("x", "loc", "scale"), "the row serves c and gives no distribution formula")
+    arguments, why = law("stats.plantedratio.sf")
+    assert arguments == ("x", "loc", "scale") and "nosuch" in why
+    assert law("stats.plantedratio.logpdf") == (("x", "loc", "scale", "K"), "")
+    # a mass: the parameters that are no whole number, and never k or loc
+    assert law("stats.plantedmass.logpmf") == (("mu",), "") == law("stats.plantedmass.pmf")
+    # a function of stats that no row of a law rules is not a law's
+    assert law("stats.plantedmoments") is None
+    assert rule_readers.twice_read("stats.plantedgamma.cdf") == (("x", "loc", "scale"), rule_readers.BY_LAW, "")
+    assert rule_readers.twice_arguments("stats.plantedmoments") == ()
+
+
+RULES = """from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
+
+comptime _SCATTER_ND = 117
+comptime _COS = 62
+
+
+def _helper(mut p: RuleProgram, v: Int) raises -> Int:
+    var turned = p.transpose(v)
+    return p.matmul(turned, v)
+
+
+def _good(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var y = r.keep_answer()
+    var g = r.gradient()
+    var s = _helper(r.backward, y)
+    var z = r.backward.call(String("m.f"), [s, g], rule_mark(String("a"), 0), r.backward.dims(g))
+    var c = r.backward._unary(_COS, z)
+    r.give(0, r.backward.mul(c, r.backward.sign(g)))
+    return True
+
+
+def _keeps(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var v = r.keep_output(1, call.out_shape.dims())
+    r.give(0, v)
+    return True
+
+
+def _raw(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var g = r.gradient()
+    var d = r.backward.node(_SCATTER_ND, [g], List[Int](), List[Float32](), call.out_shape)
+    r.give(0, d)
+    return True
+
+
+def _calls_what_has_no_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var g = r.gradient()
+    var d = r.backward.call(String("m.none"), [g], String(""), r.backward.dims(g))
+    r.give(0, d)
+    return True
+
+
+def _calls_by_a_name_not_in_the_text(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var g = r.gradient()
+    var d = r.backward.call(call.name, [g], String(""), r.backward.dims(g))
+    r.give(0, d)
+    return True
+
+
+def _through_a_graph(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var a = RuleArgs(call.array_keys, call.array_inputs, 1)
+    return True
+
+
+def _stated(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    return s.arg("x")
+"""
+
+
+@pytest.fixture
+def planted(tmp_path, kept):
+    """The module of RULES, read in the tree's place under a package name of its own (the reader keeps what it has read by a module's
+    name). The kit's own methods are read, and kept, before the tree is taken away."""
+    assert rule_readers.program_methods()["matmul"] == ""
+    package = "planted_" + re.sub(r"\W", "_", tmp_path.name)
+    kept.setattr(rule_readers, "SRC", tmp_path)
+    kept.setattr(rule_readers, "ROOT", tmp_path)
+    kept.setattr(rule_readers, "ruled", lambda: {"m.f": 700, "m.g": 701, "m.h": 702})
+    (tmp_path / package).mkdir()
+    (tmp_path / package / "rules.mojo").write_text(RULES)
+    return package + ".rules"
+
+
+def test_a_rule_of_the_kit_is_proven_by_its_text_and_by_what_it_calls(planted):
+    reasons, read = rule_readers.kit_reading(planted, "_good")
+    assert reasons == () and {"keep_answer", "gradient", "give", "transpose", "matmul", "call", "call m.f", "_unary", "mul", "sign",
+                              "dims"} <= set(read)
+
+
+@pytest.mark.parametrize("function, said", [
+    ("_keeps", "keep_output"),
+    ("_raw", "_SCATTER_ND (117)"),
+    ("_calls_what_has_no_rule", "m.none, which has no rule"),
+    ("_calls_by_a_name_not_in_the_text", "whose name is not in the text"),
+    ("_through_a_graph", "RuleArgs"),
+    ("_stated", "given no RuleBuild"),
+    ("_helper", "given no RuleBuild"),
+    ("_absent", "has no function _absent"),
+])
+def test_what_is_not_proven_is_said(planted, function, said):
+    reasons, _ = rule_readers.kit_reading(planted, function)
+    assert reasons and said in " ".join(reasons)
+
+
+def test_a_row_is_a_link_and_the_mark_is_the_readings(planted, tmp_path):
+    table = tmp_path / rule_readers.TWICE_ROWS
+    table.parent.mkdir(parents=True)
+    table.write_text("# a note\nm.f\ta,b\t%s:_good\tread\nm.g\tx\t%s:_keeps\tread\nm.lost\tx\t%s:_good\tread\n" % ((planted,) * 3))
+    rule_readers.twice_rows.cache_clear()
+    assert rule_readers.twice_read("m.f") == (("a", "b"), rule_readers.BY_PROGRAM, "")
+    arguments, how, why = rule_readers.twice_read("m.g")
+    assert arguments == () and how == rule_readers.BY_PROGRAM and "keep_output" in why
+    # a rule that no row names, and a row whose path has no rule
+    arguments, how, why = rule_readers.twice_read("m.h")
+    assert arguments == () and how == rule_readers.BY_NOTHING and rule_readers.TWICE_ROWS in why
+    assert rule_readers.twice_read("m.lost")[0] == () and "has no rule" in rule_readers.twice_read("m.lost")[2]
+    assert rule_readers.twice_differentiable("m.f") and not rule_readers.twice_differentiable("m.g")
+    # the tool: the rows that make no mark are named
+    found = [twice_marks.judged(path) for path in ("m.f", "m.g", "m.h")]
+    wrong = twice_marks.unmade(found)
+    assert len(wrong) == 2 and wrong[0].startswith("m.g: ") and "keep_output" in wrong[0] and wrong[1].startswith("m.lost: ")
+    assert twice_marks.proposed_of(planted) == [(planted + ":_good", " ".join(rule_readers.kit_reading(planted, "_good")[1]))]
+
+
+@pytest.mark.parametrize("line", ["m.f\ta\tmodule:function", "m.f\ta\tmodule\tread", "m.f\t\tmodule:function\tread",
+                                  "m.f\ta\tm:f\tread\nm.f\ta\tm:f\tread"])
+def test_a_line_that_is_no_row_is_refused(planted, tmp_path, line):
+    table = tmp_path / rule_readers.TWICE_ROWS
+    table.parent.mkdir(parents=True)
+    table.write_text(line + "\n")
+    rule_readers.twice_rows.cache_clear()
+    with pytest.raises(rule_readers.Unread):
+        rule_readers.twice_rows()
+
+
+def test_the_counts_say_how_each_mark_was_read_and_why_the_others_have_none(kept):
+    found = [("special.f", ("x",), "table", ""),
+             ("stats.l.pdf", ("x", "loc"), "law", "the row serves c and gives no distribution formula"),
+             ("linalg.g", ("a",), "program", ""),
+             ("linalg.h", (), "", "its rule is written as a program that no row of T names"),
+             ("linalg.k", (), "program", "m.f keeps a value that is no input and not the answer (keep_output)")]
+    lines = twice_marks.counts(found)
+    assert lines[0] == "twice_marks: 5 functions with a rule; 3 marked (1 law, 1 program, 1 table); 2 not"
+    assert lines[1] == "  marked, by domain: linalg 1, special 1, stats 1"
+    assert len(lines) == 4 and all(line.startswith("  not marked, 1: ") for line in lines[2:])
+
+    def lost(path):
+        raise rule_readers.Unread("a family's text does not run")
+    kept.setattr(rule_readers, "twice_read", lost)
+    assert twice_marks.judged("m.f") == ("m.f", (), twice_marks.UNREAD, "a family's text does not run")
+
+
+def test_the_kit_of_the_tree_and_its_first_rows():
+    methods = rule_readers.program_methods()
+    # every operation the kit's methods write today is one the recorded backward differentiates; the methods that take a code, and a
+    # call of the library, are judged where they are used
+    assert not {name: why for name, why in methods.items() if why}
+    assert {"matmul", "flip", "pattern", "pad", "power", "output", "pair_matmul"} <= set(methods)
+    assert not set(rule_readers.RAW_METHODS) & set(methods) and "call" not in methods
+    rows = rule_readers.twice_rows()
+    assert "linalg.inv" in rows and rows["linalg.solve"][0] == ("a", "b")
+    for path, (arguments, module, function) in rows.items():
+        assert arguments and function in rule_readers.defs_of(module), path
+    # a rule that keeps its answer and writes products alone; and one that keeps another output, which the reading does not follow
+    assert rule_readers.kit_reading("decomposition.rules_linalg", "_inv")[0] == ()
+    assert any("keep_output" in why for why in rule_readers.kit_reading("decomposition.rules_linalg", "_eigh")[0])

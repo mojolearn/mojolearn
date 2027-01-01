@@ -60,6 +60,9 @@ from sequence.exec_trait import Exec
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram
 from autograd.program_derive import program_grad, program_hvp_form, program_jvp, program_vjp
+# lane w1418 (`_jacrev_by_pull`): what a program that calls the library is differentiated with
+from autograd.program_derive import _calls, _pull_admit, _pull_operands
+from autograd.program_pull import OPS_PROGRAM_PULL, pull_lifted, pull_words
 from autograd.program_vmap import (
     VMAP_MAX_NODES, VMAP_UNMAPPED, RULE_E, VmapResult, _node_name, program_copy_node, program_prune, program_put,
     program_vmap, vmap_rule_word,
@@ -85,6 +88,11 @@ comptime SESSION_Q_TRANSFORM_FIRST = SESSION_Q_PROGRAM_VMAP
 comptime SESSION_Q_TRANSFORM_LAST = SESSION_Q_PROGRAM_VMAP_REPORT
 
 comptime _RESHAPE_N = 33
+# (lane w1418, `_jacrev_by_pull`: the session's codes of a constant, a running sum, a comparison and an expansion)
+comptime _FULL = 30
+comptime _COMPARE = 69
+comptime _EXPAND = 71
+comptime _CUMSUM = 75
 
 
 def _axis_item(x: Float64, none: Bool, j: Int, name: String, unmapped: Bool) raises -> Int:
@@ -188,19 +196,6 @@ def _all_unmapped(count: Int) -> List[Int]:
     return axes^
 
 
-def _only_output(q: OpsProgram, k: Int) -> OpsProgram:
-    """q answering its output k alone, the nodes nothing reads any more pruned."""
-    var one = q.copy()
-    var kept = q.outs[k]
-    var shape = q.out_shapes[k]
-    one.outs.clear()
-    one.out_shapes.clear()
-    one.out_ids.clear()
-    one.outs.append(kept)
-    one.out_shapes.append(shape)
-    return program_prune(one)
-
-
 def _output_as(mut q: OpsProgram, parts: List[ShapeN], what: String) raises:
     """q's one output in the shape that is `parts`' dims one behind another (the same words: a reshape)."""
     var dims = List[Int]()
@@ -256,11 +251,100 @@ def _joined(var parts: List[OpsProgram]) raises -> OpsProgram:
     return q^
 
 
+def _jacrev_by_pull(p: OpsProgram, argnum: Int, what: String) raises -> OpsProgram:
+    """THE JACOBIAN BY ROWS OF A PROGRAM THAT CALLS THE LIBRARY, BY ONE PULL (lane w1418, task T3). The pullback of such
+    a program is one operation that replays the program when it runs (autograd/program_pull.mojo), and mapped over the
+    basis of the output it was written once a row: m replays and m backwards for m output numbers. Here the FORWARD is
+    mapped and the pull is one: with rows = the output's count,
+        P(X, ...) = the program on `rows` units, input `argnum` mapped (autograd/program_vmap.mojo: a call of the library
+                    is ONE call where its function has a body of many problems, and is written once a unit otherwise)
+        J = PULL[P, X](x repeated to the units, the other inputs, the identity laid as the units' cotangents)
+    Unit i's output depends on unit i's copy of x alone, and its cotangent is row i of the identity, so the gradient in
+    copy i is row i of the Jacobian: ONE recorded replay of P and ONE backward. The bits a unit are the mapped
+    program's (program_vmap.mojo BITS). A program the map refuses (a call whose units are not known to be independent)
+    keeps the pullback mapped over the basis, which refuses it in the same words."""
+    var one: List[Int] = [argnum]
+    _pull_admit(p, one, what)
+    var rows = p.out_shapes[0].count()
+    var held = pull_lifted(p)
+    var axes = _all_unmapped(held.n_in)
+    axes[argnum] = 0
+    var each: List[Int] = [0]
+    var units = program_vmap(held, axes, each, rows)
+    var q = OpsProgram()
+    q.live = p.live
+    q.params = p.params.copy()
+    q.param_shapes = p.param_shapes.copy()
+    q.param_kinds = p.param_kinds.copy()
+    q.n_in = p.n_in
+    q.in_shapes = p.in_shapes.copy()
+    q.in_kinds = p.in_kinds.copy()
+    var none = List[Int]()
+    var no_floats = List[Float32]()
+    # x repeated to the units: an unsqueeze, then an expansion along the new first axis (program_vmap.mojo `lifted`)
+    var own: List[Int] = [argnum]
+    var front: List[Int] = [3, 0]
+    var single = program_put(q, _RESHAPE_N, own, front, no_floats)
+    var times: List[Int] = [rows]
+    for _ in range(p.in_shapes[argnum].ndim):  # small-loop(a shape's axes)
+        times.append(1)
+    var single_operand: List[Int] = [single]
+    var repeated = program_put(q, _EXPAND, single_operand, times, no_floats)
+    # the identity, laid as the units' cotangents (rows, the output's dims): the running count down a column of ones
+    # equals the running count along a row of ones on the diagonal alone (program_vmap.mojo, a bound basis)
+    var column: List[Int] = [rows, 1]
+    var row: List[Int] = [1, rows]
+    var unit_word: List[Float32] = [Float32(1.0)]
+    var ones_down = program_put(q, _FULL, none, column, unit_word)
+    var down_operand: List[Int] = [ones_down]
+    var down_words: List[Int] = [0, 0, 0]
+    var down = program_put(q, _CUMSUM, down_operand, down_words, no_floats)
+    var ones_along = program_put(q, _FULL, none, row, unit_word)
+    var along_operand: List[Int] = [ones_along]
+    var along_words: List[Int] = [1, 0, 0]
+    var along = program_put(q, _CUMSUM, along_operand, along_words, no_floats)
+    var both: List[Int] = [down, along]
+    var equal_word: List[Int] = [0]
+    var eye = program_put(q, _COMPARE, both, equal_word, no_floats)
+    var eye_operand: List[Int] = [eye]
+    var laid: List[Int] = [0, rows]
+    for a in range(p.out_shapes[0].ndim):  # small-loop(a shape's axes)
+        laid.append(p.out_shapes[0].d[a])
+    var basis = program_put(q, _RESHAPE_N, eye_operand, laid, no_floats)
+    var operands = _pull_operands(p)
+    operands[argnum] = repeated
+    operands.append(basis)
+    var w = pull_words(units.program, argnum)
+    q.outs.append(program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1]))
+    var dims: List[Int] = [rows]
+    for a in range(p.in_shapes[argnum].ndim):  # small-loop(a shape's axes)
+        dims.append(p.in_shapes[argnum].d[a])
+    q.out_shapes.append(rn_shape(dims, what))
+    var parts: List[ShapeN] = [p.out_shapes[0], p.in_shapes[argnum]]
+    _output_as(q, parts, what)
+    return q^
+
+
 def program_jacrev(p: OpsProgram, argnum: Int, what: String) raises -> OpsProgram:
     """THE JACOBIAN BY ROWS (the module note): the program of p's inputs that answers d output / d input `argnum`, of
     shape (the output's, the input's): the pullback mapped over the basis of the output (one forward, the backward on
-    every row at once)."""
+    every row at once). A program that calls the library: `_jacrev_by_pull`, one pull of the program mapped over the
+    rows (lane w1418)."""
     var one: List[Int] = [argnum]
+    if _calls(p) and p.in_shapes[argnum].ndim + 1 <= RN_MAX_RANK:
+        # (one walk of the program's nodes a transform; a program that calls nothing is derived as it was)
+        var served = True
+        var by_pull = OpsProgram()
+        try:
+            by_pull = _jacrev_by_pull(p, argnum, what)
+        except refused:
+            # the map of the forward is refused (a call whose units are not known to be independent; more units than a
+            # program holds): the pullback mapped over the basis, below, answers or refuses in its own words
+            served = String(refused).find("vmap") < 0
+            if served:
+                raise refused^
+        if served:
+            return by_pull^
     var pulled = program_vjp(p, one, False, what)
     var rows = p.out_shapes[0].count()
     var each: List[Int] = [0]
@@ -276,7 +360,10 @@ def program_jacfwd(p: OpsProgram, argnum: Int, what: String) raises -> OpsProgra
     the basis of the input, the units' axis last. The pushforward is the transposed pullback (autograd/program_derive.mojo
     FORWARD MODE): served for the same operations."""
     var one: List[Int] = [argnum]
-    var pushed = _only_output(program_jvp(p, one, what), 1)
+    # (lane w1418: the pushforward alone, asked of the transform; before, its program answered the value too and the
+    # value's nodes were pruned here (`_only_output`, removed with its one caller): a call of the library is not
+    # pruned, and would be run for a value nobody reads)
+    var pushed = program_jvp(p, one, what, False)
     var columns = p.in_shapes[argnum].count()
     var last: List[Int] = [p.out_shapes[0].ndim]
     var mapped = program_vmap(pushed, _all_unmapped(p.n_in + 1), last, columns, p.n_in)

@@ -1,0 +1,9 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7282,4 +7282,4 @@
+         try:
+-            var grad_node = self._pull_recorded[True](t, seed, temps, asked, False)
++            var grad_node = self._pull_recorded[False](t, seed, temps, asked, False)  # SABOTAGE w1418-recorded-rules-unbound (lane w1418)
+             recorded_leaves(self.tape, self.ex, grad_node, nodes0, asked)
+             recorded_table(self.tape, grad_node, nodes0)

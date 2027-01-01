@@ -1,0 +1,9 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7067,4 +7067,4 @@
+         var first = op.forward.n_in
+-        if origin < first:
++        if origin < first or origin >= 0:  # SABOTAGE w1418-kept-value-not-made (lane w1418): no kept value is made again
+             return 0
+         var here = self.tape._nodes[node]

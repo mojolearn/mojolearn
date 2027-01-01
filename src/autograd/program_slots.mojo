@@ -348,10 +348,37 @@ def _slots_gradients[E: Exec & Movable & Deinitable](
             s.ex.launch[OP_FILL](zero, n)
 
 
+def slots_weighed[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], y: Int, weights: LentSlot, mut temps: List[Int],
+) raises -> Int:
+    """Lane w1418 (usermodel/replay.mojo, what is served of 'dot'): the handle of sum(u * y), ONE word, y a replayed
+    output (a handle) and u the lent `weights`: the contraction `program_slots_vjp` writes for the 'dot' form's own
+    gradient (the same two recorded operations over a copy of the weights), for the products J v and H v of that number
+    (autograd/program_slots_push.mojo, program_slots_second.mojo). The copy is a constant of the graph: the products
+    are taken in the program's inputs. Once a call that carries OWN_WEIGHTS; no other call reaches it."""
+    var y_shape = s.shape_nd(y)
+    var m = y_shape.count()
+    if weights.count != m or m < 1:
+        raise Error("ValueError: the weights of a program's output have the output's shape " + shape_text(y_shape)
+                    + "; the lent slot holds " + String(weights.count) + " values")
+    if s.int_words[s._slot(y)]:
+        raise Error("TypeError: the output of the program holds integer words; a lent slot takes float32 values")
+    var ubuf = s.tape.reserve(s.ex, m)
+    _slot_copy(s.ex, ubuf, FP(unsafe_from_address=weights.address), m)
+    var hu = s._leaf(ubuf, y_shape)
+    temps.append(hu)
+    var ys: List[Tensor] = [s.tensor(y)]
+    var us: List[Int] = [hu]
+    var contracted = s._directional(ys, us)
+    var hd = s._add(contracted, 0, False, 0)
+    temps.append(hd)
+    return hd
+
+
 def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, condition: Int, other: Int, inputs: List[LentSlot], seeds: List[LentSlot],
     values: List[LentSlot], gradients: List[LentSlot], pulls: Int = 1, step: Int = 0, stride: Int = 0,
-    contract: Bool = False, negated: Bool = False,
+    contract: Bool = False, negated: Bool = False, weights_at: Int = 0, weights_count: Int = 0,
 ) raises:
     """The executed-path VJP of program `pid` (autograd/program_control_grad.mojo `control_vjp_forward` and
     `control_vjp_finish`, their statements) on lent slots: `condition` chooses between the program and `other`, the
@@ -455,19 +482,25 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             # lane w1261, THE 'dot' FORM (usermodel/replay.mojo THE DERIVED FORMS; usermodel/lower.mojo `_derive_record`'s
             # two nodes): the program's one output times the seed's words, summed: two recorded operations behind the
             # replay, whose one word is the value and whose gradient, seeded with 1, is J^T seed
-            if not same or len(outputs) != 1 or pulls != 1:
+            # lane w1418: WEIGHTS GIVEN APART (`weights_count` above 0; autograd/session_op_admit.mojo OWN_WEIGHTS): the
+            # weights are that array and the seed's slot holds the cotangents of the one number, one word a pull, so
+            # pull p is c_p J^T u: the same recorded replay and contraction, its backward seeded with c_p where the
+            # form's own gradient seeds it with 1
+            var apart = weights_count > 0
+            if not same or len(outputs) != 1 or (pulls != 1 and not apart):
                 raise Error("ValueError: the contraction of a program's output with its seed is asked of one program "
                             + "of one output, once")
             var y = outputs[0]
             var y_shape = s[].shape_nd(y)
             var m = y_shape.count()
-            if seeds[0].count != m or m < 1:
+            var weights_given = weights_count if apart else seeds[0].count
+            if weights_given != m or m < 1:
                 raise Error("ValueError: the weights of the contraction have the output's shape " + shape_text(y_shape)
-                            + "; the lent slot holds " + String(seeds[0].count) + " values")
+                            + "; the lent slot holds " + String(weights_given) + " values")
             if s[].int_words[s[]._slot(y)]:
                 raise Error("TypeError: the output of the program holds integer words; a lent slot takes float32 values")
             var ubuf = s[].tape.reserve(s[].ex, m)
-            _slot_copy(s[].ex, ubuf, FP(unsafe_from_address=seeds[0].address), m)
+            _slot_copy(s[].ex, ubuf, FP(unsafe_from_address=weights_at if apart else seeds[0].address), m)
             var hu = s[]._leaf(ubuf, y_shape)
             st.temps.append(hu)
             var ys: List[Tensor] = [s[].tensor(y)]
@@ -476,12 +509,15 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             var hd = s[]._add(contracted, 0, False, 0)
             st.temps.append(hd)
             outputs[0] = hd
-            var unit = s[].tape.reserve(s[].ex, 1)
-            var one = Args()
-            one.p0 = unit
-            one.f0 = Float32(1)
-            s[].ex.launch[OP_FILL](one, 1)
-            seeds_used[0] = LentSlot(Int(unit), 0, 1)
+            if apart:
+                seeds_used[0] = LentSlot(seeds[0].address, seeds[0].offset, 1)  # (a cotangent: one word a pull)
+            else:
+                var unit = s[].tape.reserve(s[].ex, 1)
+                var one = Args()
+                one.p0 = unit
+                one.f0 = Float32(1)
+                s[].ex.launch[OP_FILL](one, 1)
+                seeds_used[0] = LentSlot(Int(unit), 0, 1)
         if len(values) != len(outputs):
             raise Error("ValueError: a VJP on lent slots takes one destination per output: " + String(len(outputs))
                         + " outputs, " + String(len(values)) + " destinations")

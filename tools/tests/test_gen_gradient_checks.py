@@ -157,6 +157,43 @@ def test_a_second_order_check_moves_the_arguments_the_rule_is_differentiated_twi
     assert saved[0] != saved[1]
 
 
+def test_a_second_order_check_through_program_grad_checks_the_gradients_program_a_variable_tensor():
+    # two variable tensors (2 and 1 numbers) and one other array: the program is captured once, then Program.grad of it in each
+    call = planted("special.f", {"a": Tensor("F32", [2], [1.0, 2.0]), "k": Tensor("F32", [1], [3.0]),
+                                 "x": Tensor("F32", [1, 1], [0.5])}, [0, 2])
+    again = G.second_of(made_of(call), {"a", "x"})
+    assert again[1] == [0, 2] and G.grad_size(again) == 3
+    lane = G.gradient_lane("special.f", [again], G.GRAD)
+    assert lane["lane"] == "identity.gradient.second.grad.special.f" and "Program.grad" in lane["note"]
+    calls = lane["calls"]
+    captures = [c for c in calls if c.get("method") == "capture"]
+    assert len(captures) == 1
+    tensors = [c["as"] for c in calls if c.get("method") == "tensor"]
+    assert [v["ref"] for v in captures[0]["values"] if v["key"] == "inputs"] == [tensors[0], tensors[2], tensors[1]]
+    grads = [c for c in calls if c.get("method") == "grad"]
+    assert [c["on"] for c in grads] == [captures[0]["as"]] * 2
+    assert [c["values"] for c in grads] == [[{"key": "argnums", "kind": "int", "integer": place}] for place in (0, 1)]
+    # what is saved and handed to the check is the gradient's program, a file each; the first program itself is not saved
+    saves = [c for c in calls if c.get("method") == "save"]
+    assert [c["on"] for c in saves] == [c["as"] for c in grads]
+    objectives = [c for c in calls if c.get("make") == "UserObjective"]
+    assert [c["values"][0]["text"] for c in objectives] == [c["values"][0]["text"] for c in saves]
+    assert len({c["values"][0]["text"] for c in saves}) == 2
+    checks = [c for c in calls if c.get("function") == G.CHECK]
+    assert [c["values"] for c in checks] == [[{"key": "f", "ref": o["as"]}] for o in objectives]
+    for check in checks:
+        arrays = {a["key"]: a for a in check["arrays"]}
+        assert arrays["x"]["data"] == [1.0, 2.0, 0.5] and arrays["args"]["data"] == [3.0]
+    # a block of the Hessian each: the tensor's numbers times the variables'
+    assert lane["expect"] == [{"name": "agrees", "values": [1] * 6, "atol": 0}] and checks[0]["tamper"] is True
+    assert "expect" not in checks[0] and checks[1]["expect"] == [{"name": "agrees", "values": [1] * 3, "atol": 0}]
+    names = [c["as"] for c in calls if "as" in c]
+    assert len(names) == len(set(names))
+    # the forward-mode test of the same call is what it was
+    forward = G.gradient_lane("special.f", [again], G.MODE)
+    assert forward["lane"] == "identity.gradient.second.special.f" and not [c for c in forward["calls"] if c.get("method") == "grad"]
+
+
 def test_the_arm_names_the_test_of_its_function_and_six_columns():
     call = planted(G.ARM[2], {"z": Tensor("F32", [1], [0.5])}, [0])
     tests = {"special": [G.gradient_lane(G.ARM[2], [made_of(call)])]}

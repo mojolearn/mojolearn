@@ -16,6 +16,7 @@ from autograd.op_declared import (
     OPC_MEAN, OPC_SUM_N, OPC_MEAN_N, OPC_POW, OPC_MINIMUM, OPC_MAXIMUM, OPC_COMPARE, OPC_LOGICAL,
 )
 from autograd.program import OpsProgram
+from autograd.program_pull import OPS_PROGRAM_PULL, pull_answer_dims  # lane w1418
 from autograd.rankn import ShapeN, rn_broadcast, rn_normalize_axis, rn_shape
 from x_cnn.shape_words import _pool_out  # lane w1341: a pooled axis's size, a function of six numbers
 
@@ -142,6 +143,15 @@ def shape_of_node(p: OpsProgram, k: Int, shapes: List[ShapeN], known: List[Bool]
     var operands = p.a_at[k + 1] - first
     var ni = p.i_at[k + 1] - p.i_at[k]
     var ia = p.i_at[k]
+    if code == OPS_PROGRAM_PULL:
+        # lane w1418: the pull of a program (autograd/program_pull.mojo): its answer has the recorded shape of the held
+        # program's input the gradient is taken in, which the head of its words says (read there: its words, a whole
+        # program's, are not copied)
+        var dims = pull_answer_dims(p.ints, ia, p.i_at[k + 1])
+        if len(dims) == 1 and dims[0] < 0:
+            return ShapeN.scalar()
+        found = True
+        return rn_shape(dims, "program_pull")
     var ints = List[Int]()
     for i in range(ia, p.i_at[k + 1]):  # small-loop(a node's integer words)
         ints.append(p.ints[i])

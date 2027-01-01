@@ -166,6 +166,7 @@ from optimize.value_objects import RulePrograms
 from optimize.words import MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of, asked_product_of  # lane w1245
+from optimize.asked_run import asked_calls  # lane w1418: a hessp whose own program calls the library
 from optimize.asked_methods_run import AskedAnswers, KeptIterates, asked_simplex_solve  # lane w1264
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS, uh_in_size
@@ -2294,6 +2295,13 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var asked = AskedObjective()
     if program != 0 and named < 0:
         asked = asked_objective_of(program)
+        if products != 0 and not asked.on and asked_calls(products):
+            # lane w1418 (audit w1408's task T4): hessp's OWN program calls the library beside an objective that does not.
+            # It cannot be lowered to a plan beside the objective's, so both are replayed by the rounds, the objective too
+            # (`asked_objective_of(.., True)`; where that objective is no program saved at a path, `on` stays False and the
+            # lowering refuses hessp's program in its words, as before). One reading of hessp's record more, for a call
+            # that gives a hessp beside an objective that calls nothing
+            asked = asked_objective_of(program, True)
     var has_constraints = a[unsafe_offset=3] != 0 and f5_count(_shape(q, 3)) > 0
     if method < 0:
         # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md), w730: method=None, SciPy's rule

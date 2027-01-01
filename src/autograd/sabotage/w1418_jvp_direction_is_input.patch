@@ -1,0 +1,8 @@
+diff --git a/autograd/session_second.mojo b/autograd/session_second.mojo
+--- a/autograd/session_second.mojo
++++ b/autograd/session_second.mojo
+@@ -140,3 +140,3 @@
+                 gs.append(s.tape._handle(grad_node[at]))
+-                directions.append(us[i])
++                directions.append(hs[i])  # SABOTAGE w1418-jvp-direction-is-input (lane w1418): the product is taken with the input itself
+         var moves = False

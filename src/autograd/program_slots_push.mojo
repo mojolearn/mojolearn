@@ -59,6 +59,7 @@ from autograd.no_second import no_second_text, says_no_second
 from autograd.program_slots import (
     LentSlot, _slot_copy, _slot_publish, _slots_back, _slots_inputs, _slots_name, slots_lend,
 )
+from autograd.program_slots import slots_weighed  # lane w1418: the output weighed (the 'dot' form)
 from autograd.session_layer_rules import LayerRules
 from autograd.tape import Tape, Tensor
 
@@ -75,12 +76,14 @@ def _fill_slot[E: Exec](mut ex: E, address: Int, n: Int, value: Float32) raises:
 
 def program_slots_push[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, inputs: List[LentSlot], direction: LentSlot, value: LentSlot, gradients: List[LentSlot],
-    pushes: Int, step: Int, stride: Int,
+    pushes: Int, step: Int, stride: Int, weights: LentSlot,
 ) raises:
     """`pushes` products J v of program `pid` (one output) at the lent `inputs` (module note). The variables are the
     inputs whose `gradients[k].count` is above 0; direction p is their words, one input behind another, read 4-byte
     words `p * step` behind `direction.address`; answer p, the output's count of words, is written `p * stride` words
-    behind the FIRST asked gradient's address; the output goes to `value`. Written when this returns (one wait)."""
+    behind the FIRST asked gradient's address; the output goes to `value`. Written when this returns (one wait).
+    `weights` (lane w1418; a count of 0: none): the output weighed, sum(u * output), ONE word: the value and each
+    answer are then that number's (autograd/program_slots.mojo `slots_weighed`)."""
     var s = ops_session[E, KIND](sid)
     if s[].tape.is_recording():
         raise Error("ValueError: captured control flow requires an inference session")
@@ -138,6 +141,10 @@ def program_slots_push[E: Exec & Movable & Deinitable, KIND: Int](
             raise Error("ValueError: a product with a program's Jacobian is asked of a program of one output; this one "
                         + "answers " + String(len(outputs)))
         var h = outputs[0]
+        if weights.count > 0:
+            # lane w1418: the output WEIGHED (the 'dot' form: usermodel/replay.mojo): the products are those of the one
+            # number sum(u * output), J v of which is one word, u J v
+            h = slots_weighed(s[], h, weights, st.temps)
         var shape = s[].shape_nd(h)
         var m = shape.count()
         if value.count != m:
