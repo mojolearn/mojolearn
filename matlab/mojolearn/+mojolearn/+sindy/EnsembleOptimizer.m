@@ -1,5 +1,5 @@
 function o = EnsembleOptimizer(varargin)
-%ENSEMBLEOPTIMIZER  Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True).
+%ENSEMBLEOPTIMIZER  Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 %   s = mojolearn.sindy.EnsembleOptimizer(opt, bagging, library_ensemble, n_models, n_subset, n_candidates_to_drop, replace, ensemble_aggregator, random_state, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(theta, y, initial_guess)

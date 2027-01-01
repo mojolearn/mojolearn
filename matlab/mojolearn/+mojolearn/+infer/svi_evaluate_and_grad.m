@@ -1,5 +1,5 @@
 function varargout = svi_evaluate_and_grad(varargin)
-%SVI_EVALUATE_AND_GRAD  svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. Returns (loss, grad_state, grad_args); grad_args is absent without args.
+%SVI_EVALUATE_AND_GRAD  svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. The model and the guide are read on the host; the state and the data stay on the device. Returns (loss, grad_state, grad_args); grad_args is absent without args.
 %   [loss, grad_state, grad_args] = mojolearn.infer.svi_evaluate_and_grad(model, guide, svi_state, args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     model: an array (I32). The model: a Model, or the int32 array it holds. It is read on the host: it holds the programs and the sites that decide what a call runs.

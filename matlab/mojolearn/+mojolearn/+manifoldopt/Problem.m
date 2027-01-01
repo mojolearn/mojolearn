@@ -1,5 +1,5 @@
 function o = Problem(varargin)
-%PROBLEM  A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point.
+%PROBLEM  A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. The problem, which holds the manifold, the cost's program and args, is read on the host; points and vectors stay on the device. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point.
 %   s = mojolearn.manifoldopt.Problem(manifold, cost, euclidean_gradient, riemannian_gradient, euclidean_hessian, riemannian_hessian, preconditioner, args, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.riemannian_gradient(point)

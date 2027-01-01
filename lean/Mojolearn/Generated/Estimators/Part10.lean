@@ -445,7 +445,7 @@ mojolearn_model_file ClassicalMDS "ClassicalMDS"
 
 end ClassicalMDS
 
-/-- Implicit-feedback matrix factorization by alternating least squares.
+/-- Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings.
 
 Make it with `AlternatingLeastSquares.new`. Methods: `fit`, `recommend`, `similarItems`. Fitted attributes: `userFactors`, `userFactors_`, `itemFactors`, `itemFactors_`, `trainingLoss_`, `fitLoop_`. -/
 mojolearn_model AlternatingLeastSquares
@@ -458,7 +458,7 @@ structure Params where
   factors : Arg := .unset
   /-- L2 regularization of the factors. Default: `0.01`. -/
   regularization : Arg := .unset
-  /-- Confidence scaling of the observed interactions. Default: `1.0`. -/
+  /-- What a stored number is multiplied by to give its pair's weight (the confidence). Default: `1.0`. -/
   alpha : Arg := .unset
   /-- Number of alternating sweeps. Default: `15`. -/
   iterations : Arg := .unset

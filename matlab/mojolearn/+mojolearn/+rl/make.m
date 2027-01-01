@@ -1,5 +1,5 @@
 function o = make(varargin)
-%MAKE  A ready environment by its Gymnasium name. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000).
+%MAKE  A ready environment by its Gymnasium name. It is a few hundred numbers, made and read on the host; states and actions stay on the device. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000).
 %   s = mojolearn.rl.make(id, max_episode_steps, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.reset(n_envs, seed, episode)

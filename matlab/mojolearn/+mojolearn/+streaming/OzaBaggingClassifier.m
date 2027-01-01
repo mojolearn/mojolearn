@@ -1,5 +1,5 @@
 function o = OzaBaggingClassifier(varargin)
-%OZABAGGINGCLASSIFIER  Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there.
+%OZABAGGINGCLASSIFIER  Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
 %   s = mojolearn.streaming.OzaBaggingClassifier(n_features, n_classes, n_models, seed, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, binary_split, min_branch_fraction, max_share_to_split, max_size, remove_poor_attrs, merit_preprune, n_splits, max_categories, max_leaves, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn_many(X, y, w) is another OzaBaggingClassifier

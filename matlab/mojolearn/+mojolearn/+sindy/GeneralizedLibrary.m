@@ -1,5 +1,5 @@
 function o = GeneralizedLibrary(varargin)
-%GENERALIZEDLIBRARY  Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library).
+%GENERALIZEDLIBRARY  Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library). The library is a structure, made and read on the host; the samples stay on the device.
 %   s = mojolearn.sindy.GeneralizedLibrary(libraries, tensor_array, inputs_per_library, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)

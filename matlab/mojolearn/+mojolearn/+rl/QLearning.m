@@ -1,5 +1,5 @@
 function o = QLearning(varargin)
-%QLEARNING  Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.
+%QLEARNING  Q-learning over a table. Its settings are read on the host at each call; its table stays on the device. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.
 %   s = mojolearn.rl.QLearning(n_states, n_actions, learning_rate, gamma, exploration_fraction, exploration_initial_eps, exploration_final_eps, n_steps, planning_steps, n_envs, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn(transitions, rewards, total_timesteps, terminal_states, initial_states) is another QLearning

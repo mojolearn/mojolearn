@@ -1,5 +1,5 @@
 function o = FourierLibrary(varargin)
-%FOURIERLIBRARY  Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1).
+%FOURIERLIBRARY  Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1). The library is a structure, made and read on the host; the samples stay on the device.
 %   s = mojolearn.sindy.FourierLibrary(n_frequencies, include_sin, include_cos, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)

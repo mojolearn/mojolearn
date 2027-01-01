@@ -49,7 +49,7 @@ class A2C(_FittedObject):
 
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., n_steps: Int = ..., gamma: Float = ..., gae_lambda: Float = ..., ent_coef: Float = ..., vf_coef: Float = ..., max_grad_norm: Float = ..., normalize_advantage: bool = ..., *, baseline: bool = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., n_steps: Int = ..., gamma: Float = ..., gae_lambda: Float = ..., ent_coef: Float = ..., vf_coef: Float = ..., max_grad_norm: Float = ..., rms_prop_eps: Float = ..., use_rms_prop: bool = ..., *, normalize_advantage: bool = ..., baseline: bool = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] | None = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -70,7 +70,7 @@ class APG(_FittedObject):
 
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., horizon: Int = ..., gamma: Float = ..., max_grad_norm: Float = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., horizon: Int = ..., gamma: Float = ..., max_grad_norm: Float = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def predict(self, observation: ArrayLike, deterministic: bool = ..., first_draw: Int = ...) -> NDArray:
@@ -90,7 +90,7 @@ class DDPG(_FittedObject):
     gradient_steps: Int
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -114,7 +114,7 @@ class DQN(_FittedObject):
     gradient_steps: Int
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., target_update_interval: Int = ..., exploration_fraction: Float = ..., exploration_initial_eps: Float = ..., exploration_final_eps: Float = ..., max_grad_norm: Float = ..., *, double_q: bool = ..., dueling: bool = ..., prioritized_replay: bool = ..., prioritized_replay_alpha: Float = ..., prioritized_replay_beta0: Float = ..., prioritized_replay_beta_iters: Int | None = ..., prioritized_replay_eps: Float = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., *, n_steps: Int = ..., target_update_interval: Int = ..., exploration_fraction: Float = ..., exploration_initial_eps: Float = ..., exploration_final_eps: Float = ..., max_grad_norm: Float = ..., double_q: bool = ..., dueling: bool = ..., prioritized_replay: bool = ..., prioritized_replay_alpha: Float = ..., prioritized_replay_beta0: Float = ..., prioritized_replay_beta_iters: Int | None = ..., prioritized_replay_eps: Float = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -163,7 +163,7 @@ class PPO(_FittedObject):
 
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., n_steps: Int = ..., batch_size: Int = ..., n_epochs: Int = ..., gamma: Float = ..., gae_lambda: Float = ..., clip_range: Float | Estimator = ..., normalize_advantage: bool = ..., ent_coef: Float = ..., vf_coef: Float = ..., max_grad_norm: Float = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., n_steps: Int = ..., batch_size: Int = ..., n_epochs: Int = ..., gamma: Float = ..., gae_lambda: Float = ..., clip_range: Float | Estimator = ..., clip_range_vf: None = ..., normalize_advantage: bool = ..., ent_coef: Float = ..., vf_coef: Float = ..., max_grad_norm: Float = ..., *, target_kl: None = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -200,7 +200,7 @@ class SAC(_FittedObject):
     gradient_steps: Int
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., ent_coef: Float | None = ..., target_update_interval: Int = ..., target_entropy: Float | None = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: None = ..., *, ent_coef: Float | None = ..., target_update_interval: Int = ..., target_entropy: Float | None = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -239,7 +239,7 @@ class TD3(_FittedObject):
     gradient_steps: Int
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float = ..., policy_delay: Int = ..., target_policy_noise: Float = ..., target_noise_clip: Float = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float = ..., *, policy_delay: Int = ..., target_policy_noise: Float = ..., target_noise_clip: Float = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:

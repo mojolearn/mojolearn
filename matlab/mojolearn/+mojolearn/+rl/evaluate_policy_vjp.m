@@ -1,5 +1,5 @@
 function varargout = evaluate_policy_vjp(varargin)
-%EVALUATE_POLICY_VJP  The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.
+%EVALUATE_POLICY_VJP  The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 %   [gradient] = mojolearn.rl.evaluate_policy_vjp(state, grad_mean_reward, grad_std_reward, grad_episode_rewards, n_eval_episodes, max_episode_steps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The agent: an object of this module, or the float64 array it holds.

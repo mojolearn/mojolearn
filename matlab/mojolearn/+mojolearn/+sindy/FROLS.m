@@ -1,5 +1,5 @@
 function o = FROLS(varargin)
-%FROLS  Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10).
+%FROLS  Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 %   s = mojolearn.sindy.FROLS(normalize_columns, copy_X, kappa, max_iter, alpha, ridge_kw, verbose, unbias, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(theta, y, initial_guess)

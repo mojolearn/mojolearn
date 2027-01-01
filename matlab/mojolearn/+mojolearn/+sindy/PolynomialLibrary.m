@@ -1,5 +1,5 @@
 function o = PolynomialLibrary(varargin)
-%POLYNOMIALLIBRARY  The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). Example: PolynomialLibrary(degree=3).transform(x).
+%POLYNOMIALLIBRARY  The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). The library is a structure, made and read on the host; the samples stay on the device. Example: PolynomialLibrary(degree=3).transform(x).
 %   s = mojolearn.sindy.PolynomialLibrary(degree, include_interaction, interaction_only, include_bias, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)
