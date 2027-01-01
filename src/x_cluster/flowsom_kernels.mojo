@@ -114,9 +114,9 @@ def fs_spread_kernel(
     var point = Int(first)
     if s > 0:
         var r = KEY_NONE
-        for q in range(NB):
+        for q in range(tid, NB, FS_TPB):  # (the block shares the keys out: a thread read all of them)
             r = min(r, part[unsafe_offset=((s - 1) & 1) * NB + q])
-        point = fs_key_index(r)
+        point = fs_key_index(_fs_block_min(red, r))
     if b == 0 and tid == 0:
         picks[unsafe_offset=s] = Int32(point)
     var mine = KEY_NONE

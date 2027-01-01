@@ -196,13 +196,11 @@ def _flushed(queries: HostF32Ptr, q: Int, d: Int, mut query: List[Float32]):
         query[f] = ftz(queries.unsafe_load(q * d + f))
 
 
-def _radius_row(cover: HostBallCover, query: HostF32Ptr, eps: Float32, tile: HostF32Ptr, mut near: List[Float32],
-                mut found: List[UInt64]):
-    """The rows within `eps` of a query, as (number, comparison-space distance) words, unordered."""
+def _radius_row(cover: HostBallCover, query: HostF32Ptr, eps: Float32, bound: Float32, rel: Float32, floor: Float32,
+                tile: HostF32Ptr, mut near: List[Float32], mut found: List[UInt64]):
+    """The rows within `eps` of a query, as (number, comparison-space distance) words, unordered. `bound`, `rel`, `floor`:
+    `rbc_cmp_bound`, `rbc_prune_rel` and `rbc_prune_floor` of the call, the same for every query."""
     found.clear()
-    var bound = rbc_cmp_bound(cover.metric, eps)
-    var rel = rbc_prune_rel(cover.metric, cover.d)
-    var floor = rbc_prune_floor(cover.metric, cover.arg, cover.d)
     var rows = host_list_ptr(cover.rows)
     _to_landmarks(cover, query, tile, near)
     for l in range(cover.landmarks):  # native data loop (the balls)
@@ -228,15 +226,18 @@ def cover_radius_run(cover: HostBallCover, queries: List[Float32], n_queries: In
     var tasks = max(1, min(host_predict_task_count_work(n_queries, n_queries * cover.n * max(cover.d, 1)), n_queries))
     var chunk = host_predict_chunk(n_queries, tasks)
     var qp = host_list_ptr(queries)
+    var bound = rbc_cmp_bound(cover.metric, eps)
+    var rel = rbc_prune_rel(cover.metric, cover.d)
+    var floor = rbc_prune_floor(cover.metric, cover.arg, cover.d)
 
-    def _rows(c: Int) {imm cover, imm qp, imm counts, imm starts, imm ids, imm distances, imm chunk, imm n_queries, imm eps, imm fills}:
+    def _rows(c: Int) {imm cover, imm qp, imm counts, imm starts, imm ids, imm distances, imm chunk, imm n_queries, imm eps, imm bound, imm rel, imm floor, imm fills}:
         var tile = List[Float32](length=KNN_HOST_W, fill=Float32(0.0))
         var near = List[Float32](length=cover.landmarks, fill=Float32(0.0))
         var query = List[Float32](length=max(cover.d, 1), fill=Float32(0.0))
         var found = List[UInt64]()
         for q in range(c * chunk, min((c + 1) * chunk, n_queries)):  # native data loop (one task's queries)
             _flushed(qp, q, cover.d, query)
-            _radius_row(cover, host_list_ptr(query), eps, host_list_ptr(tile), near, found)
+            _radius_row(cover, host_list_ptr(query), eps, bound, rel, floor, host_list_ptr(tile), near, found)
             counts[unsafe_offset=q] = Int32(len(found))
             if fills:
                 _ascending(found)

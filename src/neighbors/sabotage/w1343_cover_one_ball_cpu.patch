@@ -1,7 +1,7 @@
 diff --git a/neighbors/host_ball_cover.mojo b/neighbors/host_ball_cover.mojo
 --- a/neighbors/host_ball_cover.mojo
 +++ b/neighbors/host_ball_cover.mojo
-@@ -207,3 +207,3 @@
+@@ -205,3 +205,3 @@
      _to_landmarks(cover, query, tile, near)
 -    for l in range(cover.landmarks):  # native data loop (the balls)
 +    for l in range(1):  # SABOTAGE w1343-cover-one-ball-cpu
