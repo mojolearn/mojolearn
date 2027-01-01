@@ -1,10 +1,10 @@
-diff --git a/stiff/steps_ark.mojo b/stiff/steps_ark.mojo
---- a/stiff/steps_ark.mojo
-+++ b/stiff/steps_ark.mojo
-@@ -63,5 +63,5 @@
+diff --git a/stiff/ark_table.mojo b/stiff/ark_table.mojo
+--- a/stiff/ark_table.mojo
++++ b/stiff/ark_table.mojo
+@@ -46,5 +46,5 @@
  def ark_weight(j: Int) -> Float32:
 -    return ARK_GAMMA if j == 3 else ark_implicit(3, j)
 +    return ARK_GAMMA if j == 3 else ark_implicit(3, 0)  # SABOTAGE s11-ark-weight-misplaced
 
 
- def ark_less(j: Int) -> Float32:
+ @always_inline
