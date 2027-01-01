@@ -35,3 +35,7 @@ neuralops.pino_init
 neuralops.pino_fit
 neuralops.pino_evaluate
 neuralops.pino_evaluate_backward
+statespace.three_d_var
+statespace.four_d_var
+statespace.four_d_var_vjp
+statespace.four_d_var_cost

@@ -191,6 +191,46 @@ statespace.ensemble_kalman_*	random_state	minimum	0	assimilation/ensemble_fn_ent
 statespace.ensemble_kalman_*	max_iter	maximum	16777216	assimilation/words.mojo	comptime ENSEMBLE_MOST_STEPS = 16777216
 statespace.ensemble_kalman_*	step_size	exclusive_minimum	0	assimilation/ensemble_fn_entry.mojo	: step_size must be a positive finite number or None, got
 statespace.ensemble_kalman_*	tol	minimum	0	assimilation/ensemble_fn_entry.mojo	: tol must be a number of at least 0, got
+statespace.three_d_var	y	shape	[m] or [b,m]	assimilation/variational_fn_entry.mojo	: y must hold the observations, (m,), or a row for each analysis, (n_windows, m), got shape
+statespace.three_d_var	args	shape	[k]	assimilation/variational_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.four_d_var*	X	shape	[t] or [t,m] or [b,t,m]	assimilation/variational_fn_entry.mojo	: X must hold an observation a step, (n_timesteps, n_dim_obs), or (n_windows, n_timesteps, n_dim_obs),
+statespace.four_d_var*	args	shape	[k] or [steps,k]	assimilation/variational_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.*_d_var*	initial_state_mean	shape	[n] or [b,n]	assimilation/variational_fn_entry.mojo	: initial_state_mean must be a state, (n,)
+statespace.*_d_var*	observation_covariance	shape	[m,m] or [m] or []	assimilation/variational_fn_entry.mojo	_covariance(a, q, AV_NOISE, String("observation_covariance"), self.task.m, String("an observation"), where)
+statespace.*_d_var*	initial_state_covariance	shape	[n,n] or [n] or []	assimilation/variational_fn_entry.mojo	_covariance(a, q, AV_BACKGROUND, String("initial_state_covariance"), self.task.n, String("the state"), where)
+statespace.*_d_var*	transition_covariance	shape	[n,n] or [n] or []	assimilation/variational_fn_entry.mojo	_covariance(a, q, AV_PUSH, String("transition_covariance"), self.task.n, String("the state"), where)
+statespace.*_d_var*	initial_ensemble	shape	[e,n] or [b,e,n]	assimilation/variational_fn_entry.mojo	: initial_ensemble must hold a member a row, two at least, (members,
+statespace.*_d_var*	localization_distances	shape	[n,n]	assimilation/variational_fn_entry.mojo	: localization_distances must hold the distance between every two numbers of the state, (
+statespace.*_d_var*	covariance_directions	shape	[k,n]	assimilation/variational_fn_entry.mojo	: covariance_directions must hold a direction a row, (k,
+statespace.four_d_var_vjp	grad_states	shape	[t,n] or [b,t,n]	assimilation/variational_fn_entry.mojo	: grad_states has the shape of the states answered,
+statespace.four_d_var_cost	control	shape	[control] or [b,control]	assimilation/variational_fn_entry.mojo	: control holds
+statespace.*_d_var	->x	shape	[...,n]	assimilation/variational_fn_entry.mojo	answers.add("x", starts, MEMBER_F64)
+statespace.four_d_var*	->states	shape	[t,n] or [b,t,n]	assimilation/variational_fn_entry.mojo	answers.add("states", call.states(), MEMBER_F64)
+statespace.four_d_var	->model_errors	shape	[...,segments,n]	assimilation/variational_fn_entry.mojo	answers.add("model_errors", shape, MEMBER_F64)
+statespace.*_d_var	->covariance_products	shape	[k,n] or [b,k,n]	assimilation/variational_fn_entry.mojo	answers.add("covariance_products", shape, MEMBER_F64)
+statespace.four_d_var_cost	->cost	shape	[] or [b]	assimilation/variational_fn_entry.mojo	answers.add("cost", call.lead(False), MEMBER_F64)
+statespace.four_d_var_cost	->gradient	shape_of	control	assimilation/variational_fn_entry.mojo	answers.add("gradient", shape, MEMBER_F64)
+statespace.*_d_var	->cost	shape	[...]	assimilation/variational_fn_entry.mojo	_costs(answers, String("cost"), lead, numbers, W, cycles, WS_COST)
+statespace.*_d_var	->cost_background	shape	[...]	assimilation/variational_fn_entry.mojo	_costs(answers, String("cost_background"), lead, numbers, W, cycles, WS_PRIOR)
+statespace.*_d_var	->nit	shape	[...]	assimilation/variational_fn_entry.mojo	_counts(answers, String("nit"), lead, numbers, W, cycles, WS_STEPS)
+statespace.*_d_var	->inner_nit	shape	[...]	assimilation/variational_fn_entry.mojo	_counts(answers, String("inner_nit"), lead, numbers, W, cycles, WS_INNER)
+statespace.*_d_var	->status	shape	[...]	assimilation/variational_fn_entry.mojo	_counts(answers, String("status"), lead, numbers, W, cycles, WS_STATUS)
+statespace.four_d_var_vjp	->grad_X	shape_of	X	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_initial_state_mean	shape_of	initial_state_mean	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_observation_covariance	shape_of	observation_covariance	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_initial_state_covariance	shape_of	initial_state_covariance	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_transition_covariance	shape_of	transition_covariance	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_initial_ensemble	shape_of	initial_ensemble	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_args	shape_of	args	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.*_d_var*	ensemble_weight	exclusive_minimum	0	assimilation/variational_fn_entry.mojo	: ensemble_weight must be over 0 and at most 1, got
+statespace.*_d_var*	ensemble_weight	maximum	1	assimilation/variational_fn_entry.mojo	: ensemble_weight must be over 0 and at most 1, got
+statespace.*_d_var*	localization_radius	exclusive_minimum	0	assimilation/variational_fn_entry.mojo	: localization_radius must be a positive finite number, got
+statespace.*_d_var*	max_iter	maximum	16777216	assimilation/words.mojo	comptime ENSEMBLE_MOST_STEPS = 16777216
+statespace.*_d_var*	inner_max_iter	maximum	16777216	assimilation/words.mojo	comptime ENSEMBLE_MOST_STEPS = 16777216
+statespace.*_d_var*	tol	minimum	0	assimilation/variational_fn_entry.mojo	: tol and inner_tol must be at least 0 and under 1, got
+statespace.*_d_var*	tol	exclusive_maximum	1	assimilation/variational_fn_entry.mojo	: tol and inner_tol must be at least 0 and under 1, got
+statespace.*_d_var*	inner_tol	minimum	0	assimilation/variational_fn_entry.mojo	: tol and inner_tol must be at least 0 and under 1, got
+statespace.*_d_var*	inner_tol	exclusive_maximum	1	assimilation/variational_fn_entry.mojo	: tol and inner_tol must be at least 0 and under 1, got
 # ---- sindy
 sindy.fit_model	x	shape	[...,s,d] or [s]	sindy/admit.mojo	x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape
 sindy.fit_model	x_dot	shape	[...,s,d] or [s]	sindy/admit.mojo	x_dot has the shape of x,
