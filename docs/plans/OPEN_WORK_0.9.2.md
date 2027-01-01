@@ -1282,7 +1282,7 @@ the words of `solver_ran_text` where a word left the choice to the library.
   LogisticRegression, CalibratedClassifierCV, PowerTransformer, ARIMA / GARCH / VAR, the HMM decoders, conformal,
   the stats rank and test methods, hierarchy linkage, the matrix-function methods. Shared, with the sentence now in
   the doc: `linalg.solve(assume_a='banded')`, Ridge's `solver_` (its 'lbfgs' is block principal pivoting; since audit
-  w768a 'svd', 'lsqr' and 'sparse_cg' run their own solvers and 'sag' and 'saga' are refused),
+  w768a 'svd', 'lsqr' and 'sparse_cg' run their own solvers, and since lane w1289c 'sag' and 'saga' do),
   `knn_graph(method='ivf')` below 12,288 rows with default lists and probes (it runs the exact search), `woe_binning`'s three exact solver names. TSNE's doubt is closed
   (the doc says the repulsion is exact, scikit-learn's angle 0). FIXED: Leiden / PhenoGraph
   'ModularityVertexPartition' ran RBConfiguration's quality under a resolution; it has its own code and refuses a

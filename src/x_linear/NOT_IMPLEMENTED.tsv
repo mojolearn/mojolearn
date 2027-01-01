@@ -11,7 +11,6 @@ _least_angle.py incremental Cov and Cholesky update/downdate	replaced	Cov = X^Ty
 _least_angle.py np.around(corr_eq_dir, cov_precision)	not applied	pass 2 if it matters
 _quantile.py default solver 'highs'	default differs	the default is scaled ADMM (Boyd et al. 2011, 3.3.1 stopping, 3.4.1 balancing), which serves any size to its tolerance; 'highs', 'highs-ds', 'highs-ipm', 'interior-point' and 'revised simplex' answer the program's exact vertex for problems that fit
 _quantile.py solver_options time_limit, disp=True, simplex_dual_edge_weight_strategy	refused	a clock would differ between devices; ADMM prints nothing and has no simplex edge weights (maxiter and the tolerances set ADMM's own)
-_ridge.py Ridge and RidgeClassifier solver 'sag', 'saga'	refused	the stochastic average gradient visits one sample after another; every served word ('auto', 'cholesky', 'svd', 'lsqr', 'sparse_cg', with positive=True 'lbfgs') gives the one solution
 _ridge.py _solve_lbfgs (scipy L-BFGS-B)	replaced	block principal pivoting over the Gram (ridge_positive.mojo): the exact minimizer of the same strictly convex problem, a factor a step
 _ridge.py RidgeCV gcv_mode eigen/svd	replaced	cv=None: LOO by one Cholesky per alpha; cv=k: KFold(k) R^2 (x_linear/ridgecv.mojo)
 _ridge.py RidgeCV / RidgeClassifierCV scoring as a callable	refused	never called: name the scorer (ridge_scoring.mojo)
