@@ -43,28 +43,34 @@ struct OwnedClipTensor(Movable):
     var owner: Int
     var first: Int
     var gradient: DeviceBuffer[DType.float32]
-    var sumsq: Float32
+    var cell: DeviceBuffer[DType.float32]
 
     def __init__(out self, ctx: DeviceContext, owner: Int, first: Int,
-                 count: Int, ptr: MutPointer[Float32, MutUntrackedOrigin]) raises:
+                 count: Int, ptr: MutPointer[Float32, MutUntrackedOrigin], mut ws: DeviceBuffer[DType.float32]) raises:
+        """The tensor's upload and its squared norm into `cell`, QUEUED on its owner's context, so every owner works at
+        once; `ws` is the owner's one workspace, which its tensors use in turn."""
         self.owner = owner
         self.first = first
         self.gradient = _upload_f32(ctx,ptr.unsafe_offset(first),count)
-        var cell = _zeros(ctx,1)
-        var ws = _zeros(ctx,identical_optimizer_workspace_floats([0,count]))
+        self.cell = ctx.enqueue_create_buffer[DType.float32](1)
         var ga = self.gradient.create_sub_buffer[DType.float32](0,count)
         var gb = self.gradient.create_sub_buffer[DType.float32](0,count)
         comptime if NN57_NORM_PROFILE:
-            nn_reduce_pointer_into[128, True](ctx, cell.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ga.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), count)
+            nn_reduce_pointer_into[128, True](ctx, self.cell.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ga.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), count)
         else:
-            identical_gemm_into(ctx,cell,ga,gb,ws,1,1,count,OP_NT)
-        ctx.synchronize()
-        var value = download_f32(ctx,cell,1)
-        self.sumsq = value[0]
+            identical_gemm_into(ctx,self.cell,ga,gb,ws,1,1,count,OP_NT)
         _ = ga
         _ = gb
-        _ = cell^
-        _ = ws^
+
+
+def _drain(contexts: List[DeviceContext]):
+    """Every owner's queue ended, whatever it ends with: the queued copies read and write host words the caller is about
+    to drop."""
+    for rank in range(len(contexts)):  # small-loop(contexts: the plan's devices, at most 64)
+        try:
+            contexts[rank].synchronize()
+        except:
+            pass
 
 
 def parallel_clip_grad_norm_host(
@@ -94,19 +100,34 @@ def parallel_clip_grad_norm_host(
     for rank in range(devices):
         contexts.append(driver_rank_ctx[MULTI_GPU_DRIVER_CTX](plan, caller, rank))  # the plan's device of the rank (the rank itself without a bound plan); a repeated device gets its own context
     var tensors = List[OwnedClipTensor]()
-    var sums = List[Float32]()
+    var sums = List[Float32](length=n_tensors,fill=Float32(0))
     var counts = List[Int](length=devices,fill=0)
-    for j in range(n_tensors):
-        # Greedy whole-tensor placement is integer bookkeeping; ties choose
-        # the lower device index. The canonical norm order remains j.
-        var owner = 0
-        for rank in range(1,devices):
-            if counts[rank] < counts[owner]:
-                owner = rank
-        var n = offsets[j+1]-offsets[j]
-        tensors.append(OwnedClipTensor(contexts[owner],owner,offsets[j],n,grad_ptr))
-        sums.append(tensors[j].sumsq)
-        counts[owner] += n
+    # (the workspace need is not monotone in the length: the largest over the tensors)
+    var ws_floats = 1
+    for j in range(n_tensors):  # driver-loop: over gradient tensors (sizes)
+        ws_floats = max(ws_floats,identical_optimizer_workspace_floats([0,offsets[j+1]-offsets[j]]))
+    var spaces = List[DeviceBuffer[DType.float32]]()
+    try:
+        for rank in range(devices):  # small-loop(devices: at most 64): one workspace per owner
+            spaces.append(contexts[rank].enqueue_create_buffer[DType.float32](ws_floats))
+        for j in range(n_tensors):  # driver-loop: over gradient tensors (one upload and one product each, queued)
+            # Greedy whole-tensor placement is integer bookkeeping; ties choose
+            # the lower device index. The canonical norm order remains j.
+            var owner = 0
+            for rank in range(1,devices):
+                if counts[rank] < counts[owner]:
+                    owner = rank
+            var n = offsets[j+1]-offsets[j]
+            tensors.append(OwnedClipTensor(contexts[owner],owner,offsets[j],n,grad_ptr,spaces[owner]))
+            contexts[owner].enqueue_copy(dst_ptr=sums.unsafe_ptr().unsafe_offset(j),src_buf=tensors[j].cell)
+            counts[owner] += n
+        for rank in range(devices):  # small-loop(devices: at most 64): one wait per owner
+            contexts[rank].synchronize()
+    except error:
+        _drain(contexts)
+        _ = len(sums)
+        raise error
+    _ = spaces^
     var sumsq = _upload_f32(ctx,rebind[MutPointer[Float32, MutUntrackedOrigin]](sums.unsafe_ptr()),n_tensors)
     # The untracked pointer does not retain its List through the async copy.
     ctx.synchronize()
@@ -118,15 +139,20 @@ def parallel_clip_grad_norm_host(
     var coef = identical_clip_coefficient(ctx,sumsq,norms,total_cell,out2,ws,n_tensors,max_norm,refuse_nonfinite)
     var info = download_f32(ctx,out2,2)
     var result = List[Float32](length=offsets[n_tensors],fill=Float32(0))
-    for j in range(n_tensors):
-        ref tensor = tensors[j]
-        ref owner_ctx = contexts[tensor.owner]
-        var n = len(tensor.gradient)
-        owner_ctx.enqueue_function[clip_scale_kernel](tensor.gradient.unsafe_ptr(),Int32(n),coef,
-            grid_dim=(_grid_for(n),1,1),block_dim=(OPT_TPB,1,1))
-        owner_ctx.synchronize()
-        owner_ctx.enqueue_copy(dst_ptr=result.unsafe_ptr().unsafe_offset(tensor.first),src_buf=tensor.gradient)
-        owner_ctx.synchronize()
+    try:
+        for j in range(n_tensors):  # driver-loop: over gradient tensors (one launch and one copy each, queued)
+            ref tensor = tensors[j]
+            ref owner_ctx = contexts[tensor.owner]
+            var n = len(tensor.gradient)
+            owner_ctx.enqueue_function[clip_scale_kernel](tensor.gradient.unsafe_ptr(),Int32(n),coef,
+                grid_dim=(_grid_for(n),1,1),block_dim=(OPT_TPB,1,1))
+            owner_ctx.enqueue_copy(dst_ptr=result.unsafe_ptr().unsafe_offset(tensor.first),src_buf=tensor.gradient)
+        for rank in range(devices):  # small-loop(devices: at most 64): one wait per owner
+            contexts[rank].synchronize()
+    except error:
+        _drain(contexts)
+        _ = len(result)
+        raise error
     _ = tensors^
     _ = contexts^
     _ = sumsq^

@@ -94,46 +94,39 @@ def _enqueue_loss_total(
     ctx: DeviceContext,
     mut loss: DeviceBuffer[DType.float32],
     mut row_loss: DeviceBuffer[DType.float32],
+    mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32],
     rows: Int,
 ) raises:
     """`loss[0]` = the mean of `row_loss[0:rows]` in the fixed fold above:
-    one grid-wide leaf launch, then one launch per tree level."""
+    one grid-wide leaf launch, then one launch per tree level. `a` and `b`
+    are the caller's scratch of at least `rows` floats each, no longer read
+    by anything after this; queued, and the caller waits."""
     var leaves = (rows + LM_HEAD_V2_LOSS_LEAF - 1) // LM_HEAD_V2_LOSS_LEAF
-    var a = ctx.enqueue_create_buffer[DType.float32](max(1, leaves))
-    var b = ctx.enqueue_create_buffer[DType.float32](max(1, (leaves + 1) // 2))
-    try:
-        ctx.enqueue_function[chunked_lm_head_v2_loss_leaf_kernel](
-            loss.unsafe_ptr(), a.unsafe_ptr(), row_loss.unsafe_ptr(), Int32(rows),
-            grid_dim=(leaves + LM_HEAD_V2_TPB - 1) // LM_HEAD_V2_TPB,
-            block_dim=LM_HEAD_V2_TPB,
-        )
-        var width = leaves
-        var from_a = True
-        while width > 1:
-            var out_width = (width + 1) // 2
-            var grid = (out_width + LM_HEAD_V2_TPB - 1) // LM_HEAD_V2_TPB
-            if from_a:
-                ctx.enqueue_function[chunked_lm_head_v2_loss_level_kernel](
-                    loss.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(),
-                    Int32(width), Int32(rows),
-                    grid_dim=grid, block_dim=LM_HEAD_V2_TPB,
-                )
-            else:
-                ctx.enqueue_function[chunked_lm_head_v2_loss_level_kernel](
-                    loss.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(),
-                    Int32(width), Int32(rows),
-                    grid_dim=grid, block_dim=LM_HEAD_V2_TPB,
-                )
-            from_a = not from_a
-            width = out_width
-    except error:
-        ctx.synchronize()
-        raise error
-    # Raw-pointer consumers do not retain these local scratch owners. Charge
-    # their last-consumer wait to the complete operation before destruction.
-    ctx.synchronize()
-    _ = a^
-    _ = b^
+    ctx.enqueue_function[chunked_lm_head_v2_loss_leaf_kernel](
+        loss.unsafe_ptr(), a.unsafe_ptr(), row_loss.unsafe_ptr(), Int32(rows),
+        grid_dim=(leaves + LM_HEAD_V2_TPB - 1) // LM_HEAD_V2_TPB,
+        block_dim=LM_HEAD_V2_TPB,
+    )
+    var width = leaves
+    var from_a = True
+    while width > 1:  # driver-loop: over the loss tree's levels
+        var out_width = (width + 1) // 2
+        var grid = (out_width + LM_HEAD_V2_TPB - 1) // LM_HEAD_V2_TPB
+        if from_a:
+            ctx.enqueue_function[chunked_lm_head_v2_loss_level_kernel](
+                loss.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(),
+                Int32(width), Int32(rows),
+                grid_dim=grid, block_dim=LM_HEAD_V2_TPB,
+            )
+        else:
+            ctx.enqueue_function[chunked_lm_head_v2_loss_level_kernel](
+                loss.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(),
+                Int32(width), Int32(rows),
+                grid_dim=grid, block_dim=LM_HEAD_V2_TPB,
+            )
+        from_a = not from_a
+        width = out_width
 
 
 def chunked_lm_head_v2_loss_host(
@@ -226,11 +219,18 @@ def chunked_lm_head_v2_gemm_forward_into(ctx: DeviceContext, mut loss: DeviceBuf
     for chunk0 in range(0, vocab, LM_HEAD_V2_CHUNK):
         var n = min(LM_HEAD_V2_CHUNK, vocab - chunk0)
         var wb = weight.create_sub_buffer[DType.float32](chunk0 * width, n * width)
-        identical_gemm_into(ctx, chunk, hidden, wb, ws, rows, n, width, OP_NT)
+        if n < vocab:  # (a vocabulary of one panel: its logits are still in `chunk`)
+            identical_gemm_into(ctx, chunk, hidden, wb, ws, rows, n, width, OP_NT)
         ctx.enqueue_function[_chunk_denom_kernel](denom.unsafe_ptr(), row_loss.unsafe_ptr(), chunk.unsafe_ptr(), maxima.unsafe_ptr(), targets.unsafe_ptr(), Int32(rows), Int32(n), Int32(chunk0), grid_dim=grid, block_dim=LM_HEAD_V2_TPB)
         _ = wb
     ctx.enqueue_function[_chunk_loss_kernel](row_loss.unsafe_ptr(), denom.unsafe_ptr(), Int32(rows), grid_dim=grid, block_dim=LM_HEAD_V2_TPB)
-    _enqueue_loss_total(ctx, loss, row_loss, rows)
+    # The logits are read: the mean's fold takes its scratch from `chunk`
+    # (rows * panel floats, and a panel holds at least two entries).
+    var fold_a = chunk.create_sub_buffer[DType.float32](0, rows)
+    var fold_b = chunk.create_sub_buffer[DType.float32](rows, rows)
+    _enqueue_loss_total(ctx, loss, row_loss, fold_a, fold_b, rows)
+    _ = fold_a^
+    _ = fold_b^
 
 
 # ===========================================================================
@@ -376,7 +376,7 @@ def chunked_lm_head_gp_forward_into(
     rows int32 codes; a code outside [0, vocab) matches no entry, and its
     row's `row_loss` cell must then hold +0.0 on entry (the op zeroes it;
     the door refuses such codes). `leaf_a` holds rows * leaves floats and
-    `leaf_b` rows * ceil(leaves / 2). Waits once, in the mean-loss fold."""
+    `leaf_b` rows * ceil(leaves / 2). Asynchronous: the caller waits."""
     comptime assert LM_HEAD_V2_CHUNK % LMHEAD_GP_LEAF == 0, "a logit panel holds whole denominator leaves"
     var leaves = lmhead_gp_leaf_count(vocab)
     if len(ws) < chunked_lm_head_gp_workspace_floats(rows, vocab, width):
@@ -395,10 +395,17 @@ def chunked_lm_head_gp_forward_into(
             Int32(1 if chunk0 == 0 else 0), grid_dim=grid, block_dim=LM_HEAD_V2_TPB,
         )
         _ = wb
-    for chunk0 in range(0, vocab, LM_HEAD_V2_CHUNK):  # driver-loop: over logit panels
+    # Every panel writes its own leaves and no panel reads another's, so they
+    # are made from the last panel down: the last one's logits are still in
+    # `chunk`, and panel 0's are what this loop leaves there
+    # (`chunked_lm_head_gp_backward_into` `first_resident`).
+    var last = (vocab - 1) // LM_HEAD_V2_CHUNK
+    for k in range(last, -1, -1):  # driver-loop: over logit panels
+        var chunk0 = k * LM_HEAD_V2_CHUNK
         var n = min(LM_HEAD_V2_CHUNK, vocab - chunk0)
         var wb = weight.create_sub_buffer[DType.float32](chunk0 * width, n * width)
-        identical_gemm_into(ctx, chunk, hidden, wb, ws, rows, n, width, OP_NT)
+        if k < last:
+            identical_gemm_into(ctx, chunk, hidden, wb, ws, rows, n, width, OP_NT)
         ctx.enqueue_function[_gp_leaf_kernel](
             leaf_a.unsafe_ptr(), row_loss.unsafe_ptr(), chunk.unsafe_ptr(),
             maxima.unsafe_ptr(), targets,
@@ -433,7 +440,9 @@ def chunked_lm_head_gp_forward_into(
             denom.unsafe_ptr(), row_loss.unsafe_ptr(), leaf_b.unsafe_ptr(), Int32(rows),
             grid_dim=grid, block_dim=LM_HEAD_V2_TPB,
         )
-    _enqueue_loss_total(ctx, loss, row_loss, rows)
+    # The denominators are made: the leaf scratch (at least `rows` floats in
+    # each) is the mean's fold's.
+    _enqueue_loss_total(ctx, loss, row_loss, leaf_a, leaf_b, rows)
 
 
 def _gp_enqueue_merge(
@@ -461,13 +470,15 @@ def chunked_lm_head_gp_backward_into(
     targets: MutPointer[Int32, MutAnyOrigin],
     mut maxima: DeviceBuffer[DType.float32],
     mut denom: DeviceBuffer[DType.float32], rows: Int, vocab: Int, width: Int,
-    want_dh: Bool, want_dw: Bool,
+    want_dh: Bool, want_dw: Bool, first_resident: Bool = False,
 ) raises:
     """The arm's backward over the matching forward statistics, shared by
     the public door and the executor op. A gradient not wanted is neither
     computed nor written (its buffer and, for dHidden, `stack` may be one
     cell). `stack` holds lmhead_gp_stack_slots(vocab) dHidden partials of
-    rows * width floats. Asynchronous: the caller waits."""
+    rows * width floats. `first_resident`: nothing has written `chunk` since
+    the matching forward, which leaves panel 0's logits in it, so they are
+    not made again. Asynchronous: the caller waits."""
     var cells = rows * width
     if len(ws) < chunked_lm_head_gp_workspace_floats(rows, vocab, width):
         raise Error("chunked GEMM-panel head workspace does not cover every actual panel")
@@ -482,7 +493,8 @@ def chunked_lm_head_gp_backward_into(
     for chunk0 in range(0, vocab, LM_HEAD_V2_CHUNK):  # driver-loop: over logit panels
         var n = min(LM_HEAD_V2_CHUNK, vocab - chunk0)
         var wb = weight.create_sub_buffer[DType.float32](chunk0 * width, n * width)
-        identical_gemm_into(ctx, chunk, hidden, wb, ws, rows, n, width, OP_NT)
+        if chunk0 > 0 or not first_resident:
+            identical_gemm_into(ctx, chunk, hidden, wb, ws, rows, n, width, OP_NT)
         ctx.enqueue_function[_gp_dlogit_kernel](
             chunk.unsafe_ptr(), maxima.unsafe_ptr(), denom.unsafe_ptr(), targets,
             Int32(rows), Int32(n), Int32(chunk0),
@@ -632,7 +644,7 @@ def _gp_run(
         if with_grad:
             chunked_lm_head_gp_backward_into(
                 ctx, d_hidden, d_weight, chunk, ws, stack, hidden, weight, tp,
-                maxima, denom, rows, vocab, width, True, True,
+                maxima, denom, rows, vocab, width, True, True, first_resident=True,
             )
             if d_hidden_out:
                 ctx.enqueue_copy(dst_ptr=d_hidden_out.value(), src_buf=d_hidden)

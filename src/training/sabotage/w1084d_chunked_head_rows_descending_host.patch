@@ -13,7 +13,7 @@ diff --git a/training/checks/chunked_lm_head_oracle.mojo b/training/checks/chunk
 diff --git a/training/chunked_lm_head_gemm_host.mojo b/training/chunked_lm_head_gemm_host.mojo
 --- a/training/chunked_lm_head_gemm_host.mojo
 +++ b/training/chunked_lm_head_gemm_host.mojo
-@@ -99,7 +99,7 @@
+@@ -100,7 +100,7 @@
                      dh[cell] = identical_mul_add(dl,weight[(chunk0+j)*width+feature],dh[cell])
          for j in range(n):
              for r in range(rows):

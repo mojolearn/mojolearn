@@ -100,8 +100,9 @@ def _grid(n: Int) -> Int:
 # The op's own parts stay: the float class codes, a code that names no
 # vocabulary entry (its row loss is log(denominator), its dlogit has no
 # one-hot), and the upstream factor. The panel, GEMM workspace, leaf and
-# dHidden scratch are allocated per call and released after a wait; holding
-# them in the session is owed if the arm is promoted.
+# dHidden scratch are the executor's storage, taken unfilled and given back
+# when the last launch is queued: it keeps freed storage until its next sync,
+# so neither half waits.
 def _codes_zero_kernel(
     targets: _I, row_loss: _F, codes: _F, rows_in: Int32, vocab: Int32, ignore: Float32, has_ignore: Int32,
     check: Int32, flag: _F,
@@ -116,8 +117,13 @@ def _codes_zero_kernel(
     row_loss.unsafe_store(i, Float32(0.0))
 
 
+def _give_back(mut ex: DeviceExec, scratch: List[FP]) raises:
+    for i in range(len(scratch)):  # small-loop(scratch: a call's scratch buffers, at most four)
+        ex.free(scratch[i])
+
+
 def _forward_gp_device(
-    ex: DeviceExec, hidden: FP, weight: FP, codes: FP, targets: FP,
+    mut ex: DeviceExec, hidden: FP, weight: FP, codes: FP, targets: FP,
     maxima: FP, denom: FP, row_loss: FP, loss: FP, rows: Int, vocab: Int, width: Int,
     code_flag: Int = 0, ignore: Float32 = Float32(-100), has_ignore: Bool = False,
 ) raises:
@@ -134,18 +140,22 @@ def _forward_gp_device(
     var db = block_buffer_view(ex, denom, rows)
     var rb = block_buffer_view(ex, row_loss, rows)
     var lb = block_buffer_view(ex, loss, 1)
-    var chunk = ctx.enqueue_create_buffer[DType.float32](rows * min(vocab, LM_HEAD_V2_CHUNK))
-    var ws = ctx.enqueue_create_buffer[DType.float32](chunked_lm_head_gp_workspace_floats(rows, vocab, width))
-    var leaf_a = ctx.enqueue_create_buffer[DType.float32](rows * leaves)
-    var leaf_b = ctx.enqueue_create_buffer[DType.float32](rows * ((leaves + 1) // 2))
+    var n_chunk = rows * min(vocab, LM_HEAD_V2_CHUNK)
+    var n_ws = chunked_lm_head_gp_workspace_floats(rows, vocab, width)
+    var n_a = rows * leaves
+    var n_b = rows * ((leaves + 1) // 2)
+    var scratch: List[FP] = [ex.alloc_unfilled(n_chunk), ex.alloc_unfilled(n_ws), ex.alloc_unfilled(n_a),
+                             ex.alloc_unfilled(n_b)]
+    var chunk = block_buffer_view(ex, scratch[0], n_chunk)
+    var ws = block_buffer_view(ex, scratch[1], n_ws)
+    var leaf_a = block_buffer_view(ex, scratch[2], n_a)
+    var leaf_b = block_buffer_view(ex, scratch[3], n_b)
     try:
         chunked_lm_head_gp_forward_into(ctx, lb, mb, db, rb, chunk, ws, leaf_a, leaf_b, hb, wb,
                                         _ip(targets), rows, vocab, width)
     except error:
-        ctx.synchronize()
+        _give_back(ex, scratch)
         raise error
-    # The forward ends in the mean-loss fold's wait, so every queued reader
-    # of the scratch has drained; name each owner past it.
     _ = hb^
     _ = wb^
     _ = mb^
@@ -156,10 +166,11 @@ def _forward_gp_device(
     _ = ws^
     _ = leaf_a^
     _ = leaf_b^
+    _give_back(ex, scratch)
 
 
 def _backward_gp_device(
-    ex: DeviceExec, d_hidden: FP, d_weight: FP, hidden: FP, weight: FP, targets: FP,
+    mut ex: DeviceExec, d_hidden: FP, d_weight: FP, hidden: FP, weight: FP, targets: FP,
     maxima: FP, denom: FP, upstream: FP, rows: Int, vocab: Int, width: Int,
 ) raises:
     var want_dh = Int(d_hidden) != 0
@@ -172,12 +183,16 @@ def _backward_gp_device(
     var wb = block_buffer_view(ex, weight, vocab * width)
     var mb = block_buffer_view(ex, maxima, rows)
     var db = block_buffer_view(ex, denom, rows)
-    # A destination not asked for is a one-cell placeholder the backward never touches.
-    var dhb = block_buffer_view(ex, d_hidden, cells) if want_dh else ctx.enqueue_create_buffer[DType.float32](1)
-    var dwb = block_buffer_view(ex, d_weight, vocab * width) if want_dw else ctx.enqueue_create_buffer[DType.float32](1)
-    var chunk = ctx.enqueue_create_buffer[DType.float32](rows * min(vocab, LM_HEAD_V2_CHUNK))
-    var ws = ctx.enqueue_create_buffer[DType.float32](chunked_lm_head_gp_workspace_floats(rows, vocab, width))
-    var stack = ctx.enqueue_create_buffer[DType.float32](lmhead_gp_stack_slots(vocab) * cells if want_dh else 1)
+    var n_chunk = rows * min(vocab, LM_HEAD_V2_CHUNK)
+    var n_ws = chunked_lm_head_gp_workspace_floats(rows, vocab, width)
+    var n_stack = lmhead_gp_stack_slots(vocab) * cells if want_dh else 1
+    var scratch: List[FP] = [ex.alloc_unfilled(n_chunk), ex.alloc_unfilled(n_ws), ex.alloc_unfilled(n_stack)]
+    var chunk = block_buffer_view(ex, scratch[0], n_chunk)
+    var ws = block_buffer_view(ex, scratch[1], n_ws)
+    var stack = block_buffer_view(ex, scratch[2], n_stack)
+    # A destination not asked for is a one-cell view of the scratch: the backward never touches it.
+    var dhb = block_buffer_view(ex, d_hidden if want_dh else scratch[0], cells if want_dh else 1)
+    var dwb = block_buffer_view(ex, d_weight if want_dw else scratch[0], vocab * width if want_dw else 1)
     try:
         chunked_lm_head_gp_backward_into(ctx, dhb, dwb, chunk, ws, stack, hb, wb, _ip(targets), mb, db,
                                          rows, vocab, width, want_dh, want_dw)
@@ -188,12 +203,8 @@ def _backward_gp_device(
             ctx.enqueue_function[_scale_kernel](_fp(d_weight), _fp(upstream), Int32(vocab * width),
                                                 grid_dim=_grid(vocab * width), block_dim=LM_HEAD_V2_TPB)
     except error:
-        ctx.synchronize()
+        _give_back(ex, scratch)
         raise error
-    # The per-call scratch is read through raw pointers by queued launches:
-    # wait for them before it is released (the default VJP owns no scratch
-    # and does not wait).
-    ctx.synchronize()
     _ = hb^
     _ = wb^
     _ = mb^
@@ -203,10 +214,11 @@ def _backward_gp_device(
     _ = chunk^
     _ = ws^
     _ = stack^
+    _give_back(ex, scratch)
 
 
 def lm_head_v2_forward_device(
-    ex: DeviceExec, hidden: FP, weight: FP, codes: FP, targets: FP,
+    mut ex: DeviceExec, hidden: FP, weight: FP, codes: FP, targets: FP,
     maxima: FP, denom: FP, row_loss: FP, loss: FP, rows: Int, vocab: Int, width: Int,
     code_flag: Int = 0, ignore: Float32 = Float32(-100), has_ignore: Bool = False,
 ) raises:
@@ -217,7 +229,7 @@ def lm_head_v2_forward_device(
 
 
 def lm_head_v2_backward_device(
-    ex: DeviceExec, d_hidden: FP, d_weight: FP, hidden: FP, weight: FP, targets: FP,
+    mut ex: DeviceExec, d_hidden: FP, d_weight: FP, hidden: FP, weight: FP, targets: FP,
     maxima: FP, denom: FP, upstream: FP, rows: Int, vocab: Int, width: Int,
 ) raises:
     """d_hidden (rows, width) and d_weight (vocab, width), each written whole

@@ -8,6 +8,7 @@ inside this operation. No model behavior is redirected. Source only, unverified.
 from max.gpu import block_idx,block_dim,thread_idx
 from max.gpu.host import DeviceBuffer,DeviceContext
 from core.device_scan import device_first_nonfinite
+from training.group_scan import DeviceGroupScan
 from core.device_lent import handed_answer,handed_land,handed_words
 from checks.numerics import ftz
 from training.residual_dropout_contract import nn_dropout_cell,residual_dropout_admit
@@ -50,10 +51,16 @@ def residual_dropout_into[BACKWARD: Bool](ctx: DeviceContext,
     dropout(input), `side` the residual, `dside` unused. Backward: output =
     dx, dside = dresidual, `input` the upstream gradient, `side` unused.
     n >= 1; the caller's queue order makes every read follow its write."""
-    if device_first_nonfinite(ctx,input,n)>=0:
-        raise Error("residual_dropout refuses nonfinite input")
-    comptime if not BACKWARD:
-        if device_first_nonfinite(ctx,side,n)>=0:
+    comptime if BACKWARD:
+        if device_first_nonfinite(ctx,input,n)>=0:
+            raise Error("residual_dropout refuses nonfinite input")
+    else:
+        # both operands in one wait, refused in the order they were
+        var scan = DeviceGroupScan(ctx)
+        var bad = scan.pair(ctx,input,side,n)
+        if bad[0]>=0:
+            raise Error("residual_dropout refuses nonfinite input")
+        if bad[1]>=0:
             raise Error("residual_dropout refuses nonfinite residual")
     comptime if BACKWARD:
         ctx.enqueue_function[_dropout_only](output,input,Int32(n),Int64(offset),p,scale,

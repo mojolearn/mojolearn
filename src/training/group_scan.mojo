@@ -90,6 +90,15 @@ struct DeviceGroupScan(Movable):
         self._read(ctx, 4)
         return StateFaults(self._first(0, n_param), self._first(1, n), self._first(2, n), self._first(3, n))
 
+    def pair(
+        mut self, ctx: DeviceContext, mut a: DeviceBuffer[DType.float32], mut b: DeviceBuffer[DType.float32], n: Int,
+    ) raises -> Tuple[Int, Int]:
+        """The first index of a value that is not finite in `a[0:n]` and in `b[0:n]` (n at least 1), -1 for none."""
+        self._finite(ctx, 0, a, n)
+        self._finite(ctx, 1, b, n)
+        self._read(ctx, 2)
+        return (self._first(0, n), self._first(1, n))
+
     def tokens(
         mut self, ctx: DeviceContext, mut ids: DeviceBuffer[DType.int32], mut targets: DeviceBuffer[DType.int32],
         n: Int, vocab: Int,

@@ -261,11 +261,11 @@ def _logits_blocks_enqueue(
     # One cache for every block, reset to a fresh prefill before each, as the
     # trainer's `prefill_cache` is; stages sized for this call's shape.
     var trace = IdentityTrace.disabled()
-    for layer in range(config.n_layers):
+    var prefix = String("byte.logits.block.forward")  # (names a stage of a trace that is on; this one never is)
+    for layer in range(config.n_layers):  # driver-loop: over decoder layers
         var st = sc.stages.pop(layer)
         # After the pop, the NEXT block's stages are at index `layer`, not `layer + 1`.
         sc.cache.s = 0
-        var prefix = String("byte.logits.block") + String(layer) + ".forward"
         var norm1_ready = layer > 0 and residual_next_norm_fusion_enabled(
             m, dm, weights[layer].opts.norm_kind, weights[layer].opts.norm_bias
         )
