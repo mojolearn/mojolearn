@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml.mojo
++++ b/tsml/rules_tsml.mojo
+@@ -174,3 +174,3 @@
+     if not call.truth("per_timeseries", True):  # (one pair a coordinate, of the numbers of every series)
+-        over = [0, 1]
++        over = [1]  # SABOTAGE w1432-rule-series-apart: each series by its own numbers, whatever per_timeseries says
+     var from_: Int

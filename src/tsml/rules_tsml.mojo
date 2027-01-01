@@ -170,13 +170,16 @@ def _scaled(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var whole = s.p.dims(x)
     if not call.truth("per_feature", True):  # (a series' coordinates as one list of numbers)
         x = s.p.reshape(x, [whole[0], whole[1] * whole[2], 1])
+    var over: List[Int] = [1]
+    if not call.truth("per_timeseries", True):  # (one pair a coordinate, of the numbers of every series)
+        over = [0, 1]
     var from_: Int
     var spread: Int
     var by: Float64
     var plus: Float64
     if call.name == "tsml.time_series_scaler_min_max":
-        from_ = s.p.scale(s.p.largest(s.p.scale(x, Float32(-1)), [1]), Float32(-1))
-        spread = s.p.sub(s.p.largest(x, [1]), from_)
+        from_ = s.p.scale(s.p.largest(s.p.scale(x, Float32(-1)), over), Float32(-1))
+        spread = s.p.sub(s.p.largest(x, over), from_)
         plus = 0.0
         by = 1.0
         var k = call.at("value_range")
@@ -186,9 +189,9 @@ def _scaled(call: RuleCall, mut s: RuleStatement) raises -> Int:
             plus = call.values[k].numbers[0]
             by = call.values[k].numbers[1] - plus
     else:
-        from_ = s.mean(x, [1])
+        from_ = s.mean(x, over)
         var gap = s.p.sub(x, from_)
-        var variance = s.mean(s.p.mul(gap, gap), [1])
+        var variance = s.mean(s.p.mul(gap, gap), over)
         var none = s.p.compare(RULE_EQ, variance, s.p.number(variance, Float32(0)))
         spread = s.p.sqrt(s.p.pick(none, s.p.number(variance, Float32(1)), variance))
         plus = call.real("mu", 0.0)
