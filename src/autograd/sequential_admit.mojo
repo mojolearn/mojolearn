@@ -160,6 +160,8 @@ comptime SEQ_SPECTRAL_CONV1D = 104
 comptime SEQ_SPARSEMAX = 105
 comptime SEQ_QUADRATIC_PROGRAM = 106
 comptime SEQ_EQUILIBRIUM = 107
+comptime SEQ_SPECTRAL_CONV2D = 108
+comptime SEQ_SPECTRAL_CONV3D = 109
 
 # ---- the option-word forms (module note)
 comptime SEQ_FORM_RECORD = 1
@@ -1228,6 +1230,13 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         var oc = _pos(o[0], "out_channels", 1)
         var modes = _pos(o[1], "modes", 1)
         return _rec(SEQ_SPECTRAL_CONV1D, oc, modes, 0.0, [oc, modes, 0, 0, 0, 0])
+    if name == "spectral_conv2d" or name == "spectral_conv3d":
+        var oc = _pos(o[0], "out_channels", 1)
+        var m1 = _pos(o[1], "modes1", 1)
+        var m2 = _pos(o[2], "modes2", 1)
+        if name == "spectral_conv2d":
+            return _rec(SEQ_SPECTRAL_CONV2D, oc, m1, 0.0, [oc, m1, m2, 0, 0, 0])
+        return _rec(SEQ_SPECTRAL_CONV3D, oc, m1, 0.0, [oc, m1, m2, _pos(o[3], "modes3", 1), 0, 0])
     if name == "quadratic_program":
         var rows = _pos(o[0], "n_ineq", 1)
         var equations = _pos(o[1], "n_eq", 0)
@@ -1778,6 +1787,14 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.req("out_channels")
         t.req("modes")
         return t^
+    if name == "spectral_conv2d" or name == "spectral_conv3d":
+        var t = SeqKindDefaults(SEQ_SPECTRAL_CONV2D if name == "spectral_conv2d" else SEQ_SPECTRAL_CONV3D, True)
+        t.req("out_channels")
+        t.req("modes1")
+        t.req("modes2")
+        if name == "spectral_conv3d":
+            t.req("modes3")
+        return t^
     if name == "quadratic_program":
         var t = SeqKindDefaults(SEQ_QUADRATIC_PROGRAM, True)
         t.req("n_ineq")
@@ -1959,6 +1976,8 @@ comptime SEQ_QUERY_COMPILE = 108
 comptime SEQ_QUERY_ADD = 109
 comptime SEQ_QUERY_QUADRATIC_PROGRAM = 131  # the layer method added after the numbers behind 106 were taken
 comptime SEQ_QUERY_EQUILIBRIUM = 132  # as above
+comptime SEQ_QUERY_SPECTRAL_CONV2D = 133  # as above
+comptime SEQ_QUERY_SPECTRAL_CONV3D = 134  # as above
 
 
 def seq_query_bare_code(query: Int) -> Int:
@@ -2198,6 +2217,10 @@ def seq_layer_method_of_query(query: Int) raises -> String:
         return String("quadratic_program")
     if query == SEQ_QUERY_EQUILIBRIUM:
         return String("equilibrium")
+    if query == SEQ_QUERY_SPECTRAL_CONV2D:
+        return String("spectral_conv2d")
+    if query == SEQ_QUERY_SPECTRAL_CONV3D:
+        return String("spectral_conv3d")
     var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
     if query < 0 or query >= len(names):
         raise Error("RuntimeError: mojolearn core: no Sequential layer method of query " + String(query))
@@ -2750,6 +2773,80 @@ def sequential_unet_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         var w = seq_unet_words(finals)
         for k in range(len(w)):  # small-loop(the UNet words)
             schema_word_put(words, k, w[k])
+    except error:
+        if validate:
+            raise error^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# FNO (lane S7): the Fourier neural operator of Li et al. (2021) as a named constructor of Sequential, its dimension the
+# count of `modes`. THE FNO WORDS (the member's NEW words of the FNO form): [0] 4; [1] the grid's axes (1, 2 or 3);
+# [2] in_channels; [3] out_channels; [4] hidden_channels; [5] n_layers; [6] the lifting's hidden channels (0: the lifting is
+# one linear map); [7] the projection's (0: likewise); [8 .. 10] the modes of each axis; [11 .. 13] the grid's points
+# (0: taken from X). The layers are appended by autograd/sequential_describe.mojo `seq_fno`.
+comptime SEQ_FNO_FORM = 4
+comptime SEQ_FNO_WORDS = 14
+
+
+def _fno_axes(v: SchemaValue, name: String) raises -> List[Int]:
+    """One positive integer, or a tuple of one to three, an axis each."""
+    var out = List[Int]()
+    if _is_int(v):
+        out.append(_pos(v, name, 1))
+        return out^
+    if not _seq_like(v):
+        raise Error("ValueError: " + name + " must be an integer or a tuple of 1 to 3 integers, one for each axis of the grid")
+    var items = _items(v)
+    if len(items.values) < 1 or len(items.values) > 3:
+        raise Error("ValueError: " + name + " must hold 1 to 3 integers, one for each axis of the grid, got "
+                    + String(len(items.values)))
+    for k in range(len(items.values)):  # small-loop(at most three axes)
+        out.append(_item_pos(items, k, name, 1))
+    return out^
+
+
+def _fno_ratio(v: SchemaValue, name: String, hidden: Int) raises -> Int:
+    """int(ratio * hidden_channels), 0 for a ratio of 0."""
+    if not _ge(v, 0.0) or not isfinite(_num(v)):
+        raise Error("ValueError: " + name + " must be a finite number of 0 or more")
+    return Int(_num(v) * Float64(hidden))
+
+
+def seq_fno_words(o: List[SchemaValue]) raises -> List[Float64]:
+    """FNO(modes, in_channels, out_channels, hidden_channels, n_layers, lifting_channel_ratio, projection_channel_ratio, size)
+    admitted: THE FNO WORDS above."""
+    var modes = _fno_axes(o[0], "modes")
+    var axes = len(modes)
+    var w = List[Float64](length=SEQ_FNO_WORDS, fill=0.0)
+    w[0] = Float64(SEQ_FNO_FORM)
+    w[1] = Float64(axes)
+    w[2] = Float64(_pos(o[1], "in_channels", 1))
+    w[3] = Float64(_pos(o[2], "out_channels", 1))
+    var hidden = _pos(o[3], "hidden_channels", 1)
+    w[4] = Float64(hidden)
+    w[5] = Float64(_pos(o[4], "n_layers", 1))
+    w[6] = Float64(_fno_ratio(o[5], "lifting_channel_ratio", hidden))
+    w[7] = Float64(_fno_ratio(o[6], "projection_channel_ratio", hidden))
+    for k in range(axes):  # small-loop(at most three axes)
+        w[8 + k] = Float64(modes[k])
+    if o[7].kind != SCHEMA_VALUE_NONE:
+        var size = _fno_axes(o[7], "size")
+        if len(size) != axes:
+            raise Error("ValueError: size must give the points of each axis, " + String(axes) + " as modes does, got "
+                        + String(len(size)))
+        for k in range(axes):  # small-loop(at most three axes)
+            if modes[k] > size[k] // 2:
+                raise Error("ValueError: FNO: modes must be at most half the points of its axis: " + String(modes[k])
+                            + " of " + String(size[k]))
+            w[11 + k] = Float64(size[k])
+    return w^
+
+
+def sequential_fno_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                        validate: Bool) raises:
+    """FNO's admission and NEW words (above), on its first parameter. Once per construction."""
+    try:
+        _put_all(words, seq_fno_words(finals))
     except error:
         if validate:
             raise error^

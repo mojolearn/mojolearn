@@ -1,0 +1,10 @@
+--- a/pde/neuralops_spectral.mojo
++++ b/pde/neuralops_spectral.mojo
+@@ -231,6 +231,6 @@
+         var inner = sides // 65536
+         var outer = h // inner
+         var k0 = k // inner
+-        return ((outer - k0) % outer) * inner + (inner - (k - k0 * inner)) % inner
++        return (k0 % outer) * inner + (inner - (k - k0 * inner)) % inner  # SABOTAGE S7-spec3-mirror-lead
+     else:
+         return (h - k) % h

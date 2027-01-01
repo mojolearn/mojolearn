@@ -84,7 +84,7 @@ FAMILIES = [
      ("neural_network", "nn", "training", "mamba", "transformer", "embedding", "neuralops"),
      ("NN_LAYER", "NN_BLOCK", "NN_OPTIM", "NN_SCHEDULE", "NN_GENERATOR", "NN_SCVI", "MLP", "CNN", "SEQUENCE"),
      {"embedding", "training", "neural_network", "mamba", "transformer", "clip_grad_norm_", "cross_entropy",
-      "layer_norm_forward", "layer_norm_backward", "UNet"}),
+      "layer_norm_forward", "layer_norm_backward", "UNet", "FNO"}),
     ("autograd", "Build your own model",
      "Sequential models and the operation session: compose and train your own algorithms on the native autograd engine.",
      ("ops", "importers"), ("NN_SESSION", "NN_SEQUENTIAL"),

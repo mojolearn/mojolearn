@@ -1314,6 +1314,12 @@ neuralops.spectral_conv2d_backward	grad_out	shape	[B,o,h,w]	neuralops/fn_entry.m
 neuralops.spectral_conv2d	->y	shape	[B,o,h,w]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [batch, cout, hh, ww])
 neuralops.spectral_conv2d_backward	->grad_x	shape	[B,i,h,w]	neuralops/fn_entry.mojo	var dx = _output(a, c, 0, [batch, cin, hh, ww])
 neuralops.spectral_conv2d_backward	->grad_weight	shape	[i,o,2 * modes1,modes2,2]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [cin, cout, 2 * m1, m2, 2])
+neuralops.spectral_conv3d*	x	shape	[B,i,d,h,w]	neuralops/fn_entry.mojo	x must be (batch, in_channels, depth, height, width)
+neuralops.spectral_conv3d*	weight	shape	[i,o,2 * modes1,2 * modes2,modes3,2]	neuralops/fn_entry.mojo	, out_channels, 2 * modes1, 2 * modes2, modes3, 2), got
+neuralops.spectral_conv3d_backward	grad_out	shape	[B,o,d,h,w]	neuralops/fn_entry.mojo	go.dims[2] == dd and go.dims[3] == hh and go.dims[4] == ww
+neuralops.spectral_conv3d	->y	shape	[B,o,d,h,w]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [batch, cout, dd, hh, ww])
+neuralops.spectral_conv3d_backward	->grad_x	shape	[B,i,d,h,w]	neuralops/fn_entry.mojo	var dx = _output(a, c, 0, [batch, cin, dd, hh, ww])
+neuralops.spectral_conv3d_backward	->grad_weight	shape	[i,o,2 * modes1,2 * modes2,modes3,2]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [cin, cout, 2 * m0, 2 * m1, m2, 2])
 neuralops.deeponet*	u	shape	[B,sensors]	neuralops/fn_entry.mojo	_arr(a, q, _A_X, "u", fname, 2)
 neuralops.deeponet*	y	shape	[points,coordinates]	neuralops/fn_entry.mojo	_arr(a, q, _A_EDGES, "y", fname, 2)
 neuralops.deeponet*	branch_weights	must	axes(branch_weights, 1) == [u[1]] + axes(branch_weights, 0)[:-1]	neuralops/fn_entry.mojo	] must have shape (out_features, in_features), got

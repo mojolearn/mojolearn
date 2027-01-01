@@ -1,0 +1,10 @@
+--- a/autograd/sequential_describe.mojo
++++ b/autograd/sequential_describe.mojo
+@@ -855,6 +855,6 @@
+         var spectral = _add(d, "spectral_conv" + String(axes) + "d", spectral_args)
+         _ = _add(d, "branch", [_v_int(entry)])
+         _fno_pointwise(d, axes, hidden)
+-        _ = _add(d, "residual", [_v_int(spectral)])
++        _ = _add(d, "residual", [_v_int(entry)])  # SABOTAGE S7-fno-spectral-dropped
+         if block < count - 1:
+             _ = _add(d, "gelu", [_v_text("none")])

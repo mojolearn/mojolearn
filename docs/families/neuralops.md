@@ -17,6 +17,7 @@ library, `src/capi/`). Nothing here has been compiled or run yet.
 | `mpnn`, `mpnn_backward` | Gilmer et al.'s MPNN: lin0 + ReLU; T rounds of the edge network (NNConv, aggr mean or add, root + bias, ReLU) and a GRU update; Set2Set readout; lin1 + ReLU; lin2 | PyG's QM9 example (`examples/qm9_nn_conv.py`): `lin0`, `conv.nn`, `conv.lin`, `conv.bias`, `gru.*_l0`, `set2set.lstm.*_l0`, `lin1`, `lin2` |
 | `spectral_conv1d`, `spectral_conv1d_backward` | FNO spectral convolution, 1-D | neuraloperator `SpectralConv` (n_modes=(m,)): weight (in, out, m) complex as (..., 2) |
 | `spectral_conv2d`, `spectral_conv2d_backward` | FNO spectral convolution, 2-D (two corner mode blocks) | neuraloperator `SpectralConv` (n_modes=(m1, m2)), FNO2d's weights1 / weights2 stacked: (in, out, 2 m1, m2, 2) |
+| `spectral_conv3d`, `spectral_conv3d_backward` | FNO spectral convolution, 3-D (four corner mode blocks): the 2-D bodies over flattened rows | neuraloperator `SpectralConv` (n_modes=(m1, m2, m3)): (in, out, 2 m1, 2 m2, m3, 2) |
 | `deeponet`, `deeponet_backward` | unstacked DeepONet, branch last layer linear, trunk all activated, scalar bias | DeepXDE `DeepONet` |
 
 Every method has a device path and a host path from one body: the program of `src/neuralops/no_plan.mojo` runs step by

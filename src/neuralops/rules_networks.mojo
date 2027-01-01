@@ -13,7 +13,7 @@ of what the backward answered
   of grad_x        dG = B(v, W)      dW = the backward's own grad_W at (G, v)
   of grad_W        dG = B(x, v)      dx = the backward's own grad_x at (G, v for W)      (of two weights the other is 0)
   of grad_b        dG = v in every row
-that is, the layer and its backward themselves: gcn_conv, sage_conv, spectral_conv1d and spectral_conv2d.
+that is, the layer and its backward themselves: gcn_conv, sage_conv and the spectral convolutions.
 
 ITS OWN GRADIENT: mpnn has mpnn_backward, a part of whose answer is a parameter's.
 
@@ -41,14 +41,14 @@ neuralops.gcn_conv|grad_out|x,edge_index,weight,edge_weight|x:0,weight:1,bias:2|
 neuralops.sage_conv|grad_out|x,edge_index,lin_l_weight,lin_r_weight|x:0,lin_l_weight:1,lin_l_bias:2,lin_r_weight:3|lin_l_bias
 neuralops.gat_conv|grad_out|x,edge_index,weight,att_src,att_dst|x:0,weight:1,att_src:2,att_dst:3,bias:4|bias
 neuralops.gin_conv|grad_out|x,edge_index,weight1,bias1,weight2|x:0,weight1:1,bias1:2,weight2:3,bias2:4|
-neuralops.spectral_conv1d,neuralops.spectral_conv2d|grad_out|x,weight|x:0,weight:1|
+neuralops.spectral_conv1d,neuralops.spectral_conv2d,neuralops.spectral_conv3d|grad_out|x,weight|x:0,weight:1|
 """
 
 #: a backward | its weights, each with its gradient's number among the outputs | the number of the bias's gradient (empty: none)
 comptime LAYERS: StaticString = """
 neuralops.gcn_conv_backward|weight:1|2
 neuralops.sage_conv_backward|lin_l_weight:1,lin_r_weight:3|2
-neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward|weight:1|
+neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward,neuralops.spectral_conv3d_backward|weight:1|
 """
 #: backwards of layers that are not linear
 comptime _SECOND: StaticString = """

@@ -41,8 +41,8 @@ from neuralops.rules_networks import (
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w1106i): of a backward's answers, "path#k" for its output k
 comptime IMAGE_CONSTANTS: StaticString = """
-neuralops.gcn_conv_backward,neuralops.sage_conv_backward,neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward|x
-neuralops.gcn_conv_backward#1,neuralops.spectral_conv1d_backward#1,neuralops.spectral_conv2d_backward#1|weight
+neuralops.gcn_conv_backward,neuralops.sage_conv_backward,neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward,neuralops.spectral_conv3d_backward|x
+neuralops.gcn_conv_backward#1,neuralops.spectral_conv1d_backward#1,neuralops.spectral_conv2d_backward#1,neuralops.spectral_conv3d_backward#1|weight
 neuralops.sage_conv_backward#1,neuralops.sage_conv_backward#3|lin_l_weight,lin_r_weight
 neuralops.gcn_conv_backward#2,neuralops.sage_conv_backward#2|x,weight,edge_weight,lin_l_weight,lin_r_weight
 """

@@ -816,6 +816,53 @@ def seq_unet(w: List[Float64]) raises -> SeqDesc:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# FNO's layers (lane S7; Li et al., Fourier Neural Operator for Parametric Partial Differential Equations, 2021): every
+# layer by its method form's body, a pointwise linear map a convolution of width 1.
+
+
+def _fno_pointwise(mut d: SeqDesc, axes: Int, channels: Int) raises:
+    """A linear map over the channels at every point of the grid."""
+    _ = _add(d, "conv" + String(axes) + "d", [_v_int(channels), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
+                                              _v_bool(True), _v_text("zeros")])
+
+
+def _fno_map(mut d: SeqDesc, axes: Int, middle: Int, channels: Int) raises:
+    """The lifting or the projection: through `middle` channels with a GELU between, or one map (0)."""
+    if middle > 0:
+        _fno_pointwise(d, axes, middle)
+        _ = _add(d, "gelu", [_v_text("none")])
+    _fno_pointwise(d, axes, channels)
+
+
+def seq_fno(w: List[Float64]) raises -> SeqDesc:
+    """The operator of THE FNO WORDS (autograd/sequential_admit.mojo): the lifting, n_layers blocks v -> K(v) + W v, K the
+    spectral convolution and W a pointwise map, a GELU between two of them, and the projection. Once per construction."""
+    var d = SeqDesc()
+    var axes = Int(w[1])
+    if w[11] != 0.0:
+        d.has_shape = True
+        d.shape.append(Int(w[2]))
+        for k in range(axes):  # small-loop(the grid's axes)
+            d.shape.append(Int(w[11 + k]))
+    var hidden = Int(w[4])
+    _fno_map(d, axes, Int(w[6]), hidden)
+    var count = Int(w[5])
+    for block in range(count):  # driver-loop: over the blocks (model structure, no data)
+        var entry = len(d.layers) - 1
+        var spectral_args: List[SchemaValue] = [_v_int(hidden)]
+        for k in range(axes):  # small-loop(the grid's axes)
+            spectral_args.append(_v_int(Int(w[8 + k])))
+        var spectral = _add(d, "spectral_conv" + String(axes) + "d", spectral_args)
+        _ = _add(d, "branch", [_v_int(entry)])
+        _fno_pointwise(d, axes, hidden)
+        _ = _add(d, "residual", [_v_int(spectral)])
+        if block < count - 1:
+            _ = _add(d, "gelu", [_v_text("none")])
+    _fno_map(d, axes, Int(w[7]), Int(w[3]))
+    return d^
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # LanguageModel's layers (bindings/sequential_language_model_unpack.mojo `sequential_language_model_layers`
 # :260-290): embedding(vocab, d_model); transformer_block(n_heads, intermediate, n_kv) n_layers times, every other
 # option the block's default; lm_head(vocab, None); every layer by its method form's body. Its compile words are THE

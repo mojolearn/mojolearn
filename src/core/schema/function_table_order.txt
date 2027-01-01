@@ -3,3 +3,5 @@
 # they were added. A NEW FUNCTION GOES AT THE END OF THIS FILE ("stats.norm.pdf"; a top-level one its name).
 # A function removed or renamed: remove or rename its line. '#' lines are notes.
 base 5540
+neuralops.spectral_conv3d
+neuralops.spectral_conv3d_backward
