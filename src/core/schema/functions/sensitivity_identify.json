@@ -104,7 +104,7 @@
       "device_answers": {"int": 65},
       "takes_estimator": true,
       "arrays": ["x",
-        {"name": "parameters", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 50}, "extents_pack": {"int": 51}, "dtype_pack": {"int": 59}, "doc": "The places in x of the K parameters to profile, whole numbers from 0, read on the host; None: all."},
+        {"name": "parameters", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 50}, "extents_pack": {"int": 51}, "doc": "The places in x of the K parameters to profile, whole numbers from 0, read on the host; None: all."},
         {"name": "grid", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "The numbers each parameter is held at, a row each of 3 or more, ascending, (K, G), or (G,) for one parameter; None: num of them about x, as far as reach says."},
         "bounds_lower", "bounds_upper"],
       "params": [{"like": "residuals", "name": "func"}, "num", "reach", "conf_level", "absolute_sigma", "tol", "maxiter", "rtol", "device"],

@@ -4662,6 +4662,82 @@ sensitivity.scale_samples	->X	shape	[n,d]	sensitivity/samples.mojo	var x = sens_
 sensitivity.evaluate	X	shape	[n,d]	sensitivity/evaluate.mojo	" numbers and X has shape "
 sensitivity.evaluate	->Y	undecided	(n,), or (n, outputs) of a program of more than one	sensitivity/evaluate.mojo	var y = call.asked(answers.alloc(fields, 0, shape), points * m, there)
 sensitivity.evaluate	->dYdX	undecided	Y's shape, then the variables	sensitivity/evaluate.mojo	slopes = call.asked(answers.alloc(fields, 1, shape), points * m * d, there)
+# ---- sensitivity, identifiability (src/sensitivity/identify.mojo): n observations or residuals, p parameters, of which k are profiled at g points
+sensitivity.fisher_information	jac	undecided	(n, p), or more axes of which axis counts the p parameters	sensitivity/identify.mojo	jac has a row for each observation and a column for each parameter, got shape
+sensitivity.fisher_information	sigma	shape	[] or [1] or [n]	sensitivity/identify.mojo	sigma holds one standard deviation, or one for each of the
+sensitivity.fisher_information	x	shape	[p]	sensitivity/identify.mojo	 holds one number for each of the
+sensitivity.fisher_information	->fisher	shape	[p,p]	sensitivity/identify.mojo	var fisher = made.ask(call, 0, [d, d])
+sensitivity.sensitivity_rank	jac	undecided	(n, p), or more axes of which axis counts the p parameters	sensitivity/identify.mojo	jac has a row for each observation and a column for each parameter, got shape
+sensitivity.sensitivity_rank	sigma	shape	[] or [1] or [n]	sensitivity/identify.mojo	sigma holds one standard deviation, or one for each of the
+sensitivity.sensitivity_rank	x	shape	[p]	sensitivity/identify.mojo	 holds one number for each of the
+sensitivity.sensitivity_rank	x_scale	shape	[p]	sensitivity/identify.mojo	var own = _numbers(a, q, IA_SCALE, self.d, String("x_scale"), who)
+sensitivity.sensitivity_rank	rtol	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.sensitivity_rank	rtol	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.sensitivity_rank	->singular_values	shape	[p]	sensitivity/identify.mojo	_ = _part(made, call, 0, [d], answers, 0)
+sensitivity.sensitivity_rank	->Vh	shape	[p,p]	sensitivity/identify.mojo	_ = _part(made, call, 1, [d, d], answers, d)
+sensitivity.sensitivity_rank	->null_share	shape	[p]	sensitivity/identify.mojo	_ = _part(made, call, 2, [d], answers, d + d * d)
+sensitivity.sensitivity_rank	->rank	shape	[1]	sensitivity/identify.mojo	_ = _part(made, call, 3, [1], answers, 2 * d + d * d)
+sensitivity.parameter_correlation	fisher	shape	[p,p]	sensitivity/identify.mojo	fisher is a matrix of a row and a column for each parameter, as fisher_information answers it, got shape
+sensitivity.parameter_correlation	rtol	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.parameter_correlation	rtol	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.parameter_correlation	->correlation	shape	[p,p]	sensitivity/identify.mojo	_ = _part(made, call, 0, [d, d], answers, d * d)
+sensitivity.confidence_region	fisher	shape	[p,p]	sensitivity/identify.mojo	fisher is a matrix of a row and a column for each parameter, as fisher_information answers it, got shape
+sensitivity.confidence_region	x	shape	[p]	sensitivity/identify.mojo	 holds one number for each of the
+sensitivity.confidence_region	conf_level	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.confidence_region	conf_level	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.confidence_region	rtol	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.confidence_region	rtol	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.confidence_region	->conf_low	shape	[p]	sensitivity/identify.mojo	call.run[SC_ID_BESIDE, 0](d, 2, factor, centre, errors, 0, made.ask(call, 0, [d]))
+sensitivity.confidence_region	->conf_high	shape	[p]	sensitivity/identify.mojo	call.run[SC_ID_BESIDE, 1](d, 2, factor, centre, errors, 0, made.ask(call, 1, [d]))
+sensitivity.confidence_region	->standard_errors	shape	[p]	sensitivity/identify.mojo	var errors = _part(made, call, 2, [d], answers, 2 * d * d)
+sensitivity.confidence_region	->covariance	shape	[p,p]	sensitivity/identify.mojo	_ = _part(made, call, 3, [d, d], answers, 0)
+sensitivity.confidence_region	->directions	shape	[p,p]	sensitivity/identify.mojo	_ = _part(made, call, 4, [d, d], axes, 0)
+sensitivity.confidence_region	->lengths	shape	[p]	sensitivity/identify.mojo	_ = _part(made, call, 5, [d], axes, d * d)
+sensitivity.profile_likelihood	x	shape	[p]	sensitivity/identify.mojo	 holds one number for each of the
+sensitivity.profile_likelihood	parameters	shape	[k]	sensitivity/identify.mojo	parameters is a list of the parameters' numbers, got shape
+sensitivity.profile_likelihood	grid	shape	[k,g] or [g]	sensitivity/identify.mojo	grid has a row for each of the
+sensitivity.profile_likelihood	bounds_lower	shape	[p]	sensitivity/identify.mojo	var given = _numbers(a, q, slot, d, name, who)
+sensitivity.profile_likelihood	bounds_upper	shape	[p]	sensitivity/identify.mojo	var given = _numbers(a, q, slot, d, name, who)
+sensitivity.profile_likelihood	num	minimum	3	sensitivity/identify.mojo	num is an odd number, 3 or more, so that x itself is in the middle, got
+sensitivity.profile_likelihood	maxiter	minimum	1	sensitivity/identify.mojo	maxiter must be at least 1, got
+sensitivity.profile_likelihood	reach	exclusive_minimum	0	sensitivity/identify.mojo	 must be a number above 0, got
+sensitivity.profile_likelihood	conf_level	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.profile_likelihood	conf_level	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.profile_likelihood	tol	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.profile_likelihood	tol	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.profile_likelihood	rtol	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.profile_likelihood	rtol	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.profile_likelihood	->grid	shape	[k,g]	sensitivity/identify.mojo	_ = _part(made, call, 0, [k, g], run.grid, 0)
+sensitivity.profile_likelihood	->profile	shape	[k,g]	sensitivity/identify.mojo	var rises = made.ask(call, 1, [k, g])
+sensitivity.profile_likelihood	->conf_low	shape	[k]	sensitivity/identify.mojo	var low = made.ask(call, 2, [k])
+sensitivity.profile_likelihood	->conf_high	shape	[k]	sensitivity/identify.mojo	var high = made.ask(call, 3, [k])
+sensitivity.profile_likelihood	->slope	shape	[k,g]	sensitivity/identify.mojo	made.ask(call, 4, [k, g])
+sensitivity.profile_likelihood	->optima	shape	[k,g,p]	sensitivity/identify.mojo	made.ask(call, 5, [k, g, d])
+sensitivity.profile_likelihood	->status	shape	[k,g]	sensitivity/identify.mojo	made.ask(call, 6, [k, g])
+sensitivity.profile_likelihood	->x	shape	[p]	sensitivity/identify.mojo	_ = _part(made, call, 7, [d], run.state, fit + id_lines(d))
+sensitivity.profile_likelihood	->cost	shape	[1]	sensitivity/identify.mojo	_ = _part(made, call, 8, [1], run.state, fit + id_lines(d) - 1)
+sensitivity.profile_likelihood	->threshold	shape	[1]	sensitivity/identify.mojo	_ = _part(made, call, 9, [1], threshold, 0)
+sensitivity.identifiability	x	shape	[p]	sensitivity/identify.mojo	 holds one number for each of the
+sensitivity.identifiability	bounds_lower	shape	[p]	sensitivity/identify.mojo	var given = _numbers(a, q, slot, d, name, who)
+sensitivity.identifiability	bounds_upper	shape	[p]	sensitivity/identify.mojo	var given = _numbers(a, q, slot, d, name, who)
+sensitivity.identifiability	num	minimum	3	sensitivity/identify.mojo	num is an odd number, 3 or more, so that x itself is in the middle, got
+sensitivity.identifiability	maxiter	minimum	1	sensitivity/identify.mojo	maxiter must be at least 1, got
+sensitivity.identifiability	reach	exclusive_minimum	0	sensitivity/identify.mojo	 must be a number above 0, got
+sensitivity.identifiability	conf_level	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.identifiability	conf_level	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.identifiability	tol	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.identifiability	tol	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.identifiability	rtol	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.identifiability	rtol	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.identifiability	->conf_low	shape	[p]	sensitivity/identify.mojo	var low = made.ask(call, 0, [d])
+sensitivity.identifiability	->conf_high	shape	[p]	sensitivity/identify.mojo	var high = made.ask(call, 1, [d])
+sensitivity.identifiability	->standard_errors	shape	[p]	sensitivity/identify.mojo	_ = _part(made, call, 2, [d], run.covariance, 2 * d * d)
+sensitivity.identifiability	->null_share	shape	[p]	sensitivity/identify.mojo	_ = _part(made, call, 3, [d], run.covariance, 2 * d * d + d)
+sensitivity.identifiability	->partner	shape	[p]	sensitivity/identify.mojo	made.ask(call, 4, [d])
+sensitivity.identifiability	->partner_correlation	shape	[p]	sensitivity/identify.mojo	made.ask(call, 5, [d])
+sensitivity.identifiability	->rank	shape	[1]	sensitivity/identify.mojo	_ = _part(made, call, 6, [1], run.covariance, 2 * d * d + 2 * d)
+sensitivity.identifiability	->verdict	shape	[p]	sensitivity/identify.mojo	field_text(String("verdict"), verdicts)
+sensitivity.identifiability	->reason	shape	[p]	sensitivity/identify.mojo	field_text(String("reason"), reasons)
 # ---- the runtime's small functions, and the lists of arrays
 array_reduce	a	shape	[*numbers]	core/schema/functions/runtime.json	"name": "array_reduce"
 digest	items	undecided	a list of arrays, each of any shape	core/schema/functions/runtime.json	"name": "digest"
