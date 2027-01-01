@@ -90,3 +90,181 @@ spatial.transform.rotation_magnitude	quat	astro.rules_rotations:fn_rotations_sta
 spatial.transform.rotation_mean	quat,weights	astro.rules_rotations:fn_rotations_state	A statement: _greatest: matmul, a call of linalg.pinv, which has a rule, at the eigenvector answered.
 spatial.transform.rotation_multiply	quat,other	astro.rules_rotations:fn_rotations_state	A statement: the product of quaternions.
 spatial.transform.rotation_power	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_rotvec, scale, _of_rotvec.
+# (audit w1430, second order) SIGNAL AND FFT. `+outputs` behind a function: every other output it keeps was read to have a rule of its own. A formula "moved from the answer" (signal/rules_roots.mojo) is the implicit function theorem at the answer: its slope is right at every value of the arguments, so its derivative is the second one.
+# NOT HERE, each read and left off: the Fourier transforms, resample, stft, istft (the transforms' adjoint nodes 265 to 268 have no recorded backward); welch, periodogram, spectrogram, csd (the spectra the forward keeps, and those nodes); find_peaks, peak_prominences, peak_widths, cusum, cspline1d_eval, qspline1d_eval, upfirdn_backward, firls, firwin_2d, minimum_phase, lfiltic, coherence, tfr_array_multitaper, dimpulse, dstep, the short time transforms and their windows (a read at places, 76, or its scatter, 117); multitaper_jackknife (Student's ppf inside a formula); freqresp and bode (the frequencies they place themselves have no rule).
+# signal.remez IS LEFT OFF THOUGH ITS TEXT READS WELL: the points where the error is level move with the settings, which its first derivative need not know and its second would.
+fft.dct	x	signal.rules_linear:_cosine	Keeps nothing. Backward: ends, scale, fit and a call of fft.dct of the other type.
+fft.dctn	x	signal.rules_linear:_cosine	As fft.dct, an axis at a time.
+fft.dst	x	signal.rules_linear:_cosine	As fft.dct, by fft.dst.
+fft.dstn	x	signal.rules_linear:_cosine	As fft.dst, an axis at a time.
+fft.fftfreq	d	x_fft.rules_grids:fn_grids_state	A statement: a formula of a quotient.
+fft.fftshift	x	signal.rules_linear:_shift	Backward: a call of fft.ifftshift.
+fft.fht	a	signal.rules_linear:_hankel	Backward: a call of itself.
+fft.fhtoffset	dln,mu,bias	x_fft.rules_grids:fn_grids_state	A statement: the answer along three slopes, each an expression (the digamma function of a complex number written out).
+fft.idct	x	signal.rules_linear:_cosine	As fft.dct.
+fft.idctn	x	signal.rules_linear:_cosine	As fft.dctn.
+fft.idst	x	signal.rules_linear:_cosine	As fft.dst.
+fft.idstn	x	signal.rules_linear:_cosine	As fft.dstn.
+fft.ifftshift	x	signal.rules_linear:_shift	Backward: a call of fft.fftshift.
+fft.ifht	A	signal.rules_linear:_hankel	Backward: a call of itself.
+fft.rfftfreq	d	x_fft.rules_grids:fn_grids_state	As fft.fftfreq.
+integrate.cumulative_simpson	y,x	signal.rules_integrals:_integral	Keeps y and x. Backward: a running sum, narrow, pad, reshape, mul and the derivatives of a polynomial of the widths.
+integrate.cumulative_trapezoid	y,x	signal.rules_integrals:_integral	Keeps y and x. Backward: a running sum, narrow, pad, sub, add, mul, scale.
+integrate.romb	y	signal.rules_integrals:_integral	Keeps nothing. Backward: products with the weights, which calls of integrate.romb on constants give.
+integrate.simpson	y,x	signal.rules_integrals:_integral	Keeps y and x. Backward: as cumulative_simpson, without the running sum.
+integrate.trapezoid	y,x	signal.rules_integrals:_integral	Keeps y and x. Backward: as cumulative_trapezoid, without the running sum.
+signal.abcd_normalize	A,B,C,D	signal.rules_systems:fn_systems_state	A statement: the matrix itself.
+signal.band_stop_obj	wp,passb,stopb,gpass,gstop	signal.rules_designs:fn_designs_state	A statement: formulas of expm1, log, log1p, sqrt and the complete elliptic integral.
+signal.bessel	Wn,fs	signal.rules_designs:fn_designs_state	A statement: constant poles, the change of band, the bilinear transform, the form from the answer.
+signal.bilinear	b,a	signal.rules_systems:fn_systems_state	A statement: a product with a constant table, a quotient.
+signal.bilinear_zpk	z,p,k,fs	signal.rules_designs:_changed	A statement: products and quotients of pairs.
+signal.butter	Wn,fs	signal.rules_designs:fn_designs_state	A statement: as bessel, with the prototype's formulas.
+signal.buttord	wp,ws,gpass,fs	signal.rules_designs:fn_designs_state+outputs	A statement: the natural frequencies by formulas of exp and log; the order it keeps is a whole number.
+signal.cheb1ap	rp	signal.rules_designs:fn_designs_state	A statement: the prototype's formulas of asinh, expm1 and exp.
+signal.cheb1ord	wp,ws,fs	signal.rules_designs:fn_designs_state+outputs	As buttord.
+signal.cheb2ap	rs	signal.rules_designs:fn_designs_state	As cheb1ap.
+signal.cheb2ord	wp,ws,gpass,gstop,fs	signal.rules_designs:fn_designs_state+outputs	As buttord, with log1p.
+signal.cheby1	rp,Wn,fs	signal.rules_designs:fn_designs_state	As butter.
+signal.cheby2	rs,Wn,fs	signal.rules_designs:fn_designs_state	As butter.
+signal.chirp	t	signal.rules_systems:_wave	A statement: a cosine of a phase in turns.
+signal.closest_STFT_dual_window	win,desired_dual	signal.rules_spectra:_closest_dual	A statement: sums over samples a step apart (reshape, sum), products and quotients of pairs.
+signal.coherence_multitaper	X	signal.rules_spectra:fn_spectra_state	A statement: products with constant waves and tapers, squares, quotients, sqrt.
+signal.cont2discrete	s0,s1,s2,s3,dt,alpha	signal.rules_lti:_sampled+outputs	A statement: linalg.expm or linalg.solve of the states, the polynomials from the answer. The denominator it keeps has the same rule.
+signal.convolve	in1,in2	signal.rules_linear:_convolve	Keeps in1 and in2. Backward: pad and calls of signal.correlate and signal.convolve, flip.
+signal.convolve2d	in1,in2,fillvalue	signal.rules_signal2:_plane	Keeps in1 and in2. Backward: pad, calls of signal.correlate2d and convolve2d, the edges' adjoint (reshape, sum, flip, narrow).
+signal.correlate	in1,in2	signal.rules_linear:_convolve	As convolve.
+signal.correlate2d	in1,in2,fillvalue	signal.rules_signal2:_plane	As convolve2d.
+signal.covariances	X	signal.rules_spectra:_covariances	A statement: products of the centred signal, quotients; the M-estimators' own steps, each a linalg.solve.
+signal.csd_array_multitaper	X	signal.rules_spectra:fn_spectra_state	A statement: as coherence_multitaper; the adaptive weights at their fixed point.
+signal.cspline1d	signal	signal.rules_signal2:_symmetric_map	Keeps nothing. Backward: a call of itself.
+signal.cspline2d	signal	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.cwt	data	signal.rules_signal2:_cwt	Keeps nothing of the signal. Backward: signal.fftconvolve with the wavelets' constant rows, narrow, sum.
+signal.czt	x	signal.rules_signal2:_chirp	Backward: a call of itself (or of signal.zoom_fft), ends, products with constants.
+signal.czt_apply	x,w,a	signal.rules_objects:_chirped	A statement: products with the table signal.czt gives of the unit vectors at w and a; its slopes in w and a are k and n times the same sums.
+signal.czt_apply_points	w,a	signal.rules_forms:spiral	A statement: the answer times 1 + da / a - k dw / w.
+signal.czt_points	w,a	signal.rules_forms:spiral	As czt_apply_points.
+signal.dbode	s0,s1,s2,s3,s4,w	signal.rules_lti:_response	A statement: cos and sin of w, the polynomials or linalg.pinv of the system at them, log, the phase by its slopes.
+signal.decimate	x	signal.rules_signal2:_decimate	Keeps nothing of the signal. Backward: pad, the filters' adjoint by constant designs.
+signal.deconvolve	signal,divisor	signal.rules_systems:_deconvolved	A statement: signal.lfilter of an impulse and signal.convolve, both in this table.
+signal.detrend	data	signal.rules_signal2:_symmetric_map	Backward: a call of itself.
+signal.dfreqresp	s0,s1,s2,s3,w	signal.rules_lti:_response	As dbode, without its last step.
+signal.dlsim	u	signal.rules_system_input:fn_system_input_rule	Keeps nothing. Backward: a call of itself on the gradient read backwards.
+signal.dwt	data	signal.rules_signal2:_dwt	Backward: a call of signal.idwt, the extension's adjoint.
+signal.ellip	rp,rs,Wn,fs	signal.rules_designs:fn_designs_state	As butter, with the theta series.
+signal.ellipap	rp,rs	signal.rules_designs:fn_designs_state	The theta series' formulas; the root by its last Newton step.
+signal.ellipord	wp,ws,fs	signal.rules_designs:fn_designs_state+outputs	As buttord.
+signal.envelope	z	signal.rules_spectra:_envelope	A statement: products with constant waves, squares, sqrt.
+signal.fftconvolve	in1,in2	signal.rules_linear:_convolve	As convolve, by itself.
+signal.filtfilt	x	signal.rules_signal2:_zero_phase	Linear in x: backward calls signal.lfilter and sums. In b and a its backward runs lfilter with a state zi, which has no rule.
+signal.firwin	cutoff,width,window,fs	signal.rules_windows:fn_windows_state	A statement: formulas of sinc, i0e, exp, pow and cos, sums, a quotient.
+signal.firwin2	freq,gain,window,fs	signal.rules_windows:fn_windows_state	A statement: the gain on the mesh by where, a product with constant cosines, the window.
+signal.freqs	b,a,worN	signal.rules_systems:_response+outputs	A statement: Horner's rule in pairs. The frequencies it keeps are the ones given.
+signal.freqs_zpk	z,p,k,worN	signal.rules_systems:_response+outputs	A statement: products and quotients of pairs.
+signal.freqz	b,a	signal.rules_systems:_response+outputs	A statement: products with cosines and sines, a quotient of pairs. The frequencies it keeps do not move, and have that rule.
+signal.freqz_sos	sos	signal.rules_systems:_response+outputs	As freqz, a section at a time.
+signal.freqz_zpk	z,p	signal.rules_systems:_response+outputs	As freqs_zpk at e^(i w).
+signal.gammatone	freq	signal.rules_designs:fn_designs_state	A statement: formulas of exp and cos, powers, sums.
+signal.gauss_spline	x	signal.rules_systems:_wave	A statement: one formula of exp.
+signal.gausspulse	t	signal.rules_systems:_wave	A statement: one formula of exp and cos.
+signal.get_window	window	signal.rules_windows:fn_windows_state	A statement: Kaiser's window in beta, a formula of i0e and exp.
+signal.group_delay	b,a,w,fs	signal.rules_lti:_delay	A statement: Horner's rule in pairs, cos and sin.
+signal.hilbert	x	signal.rules_signal2:_hilbert	Backward: a call of itself, narrow, sub.
+signal.hilbert2	x	signal.rules_spectra:_analytic_plane	A statement: products with constant waves.
+signal.idwt	cA,cD	signal.rules_signal2:_idwt	Backward: calls of signal.dwt, narrow.
+signal.iircomb	Q	signal.rules_designs:fn_designs_state	A statement: formulas of sin and cos.
+signal.iirdesign	wp,ws,gpass,gstop,fs	signal.rules_designs:fn_designs_state	A statement: the natural frequencies, then as butter and ellip, at the order the function itself answers.
+signal.iirfilter	Wn,rp,rs,fs	signal.rules_designs:fn_designs_state	As butter and ellip.
+signal.iirnotch	w0,Q,fs	signal.rules_designs:fn_designs_state	As iircomb.
+signal.iirpeak	w0,Q,fs	signal.rules_designs:fn_designs_state	As iircomb.
+signal.impulse	s0,s1,s2,s3,X0,T	signal.rules_lti:_through_time	A statement: the controller form, linalg.expm of the states times the times, products.
+signal.invres	r,p,k	signal.rules_forms:_whole	A statement: products of pairs, pad, where.
+signal.invresz	r,p,k	signal.rules_forms:_whole	As invres.
+signal.kaiser_atten	width	signal.rules_designs:fn_designs_state	A statement: scale and a constant.
+signal.kaiser_beta	a	signal.rules_designs:fn_designs_state	A statement: one formula of pow and where.
+signal.kaiserord	ripple	signal.rules_designs:fn_designs_state	As kaiser_beta.
+signal.lfilter	b,a,x	signal.rules_linear:_lfilter	Keeps b, a, x and the answer. Backward: calls of itself, flip, conv2d of the lines, pad, reshape.
+signal.lfilter_zi	b,a	signal.rules_systems:_steady	A statement: quotients and a linalg.solve.
+signal.lombscargle	x,y,freqs,weights	signal.rules_spectra:_periodogram	A statement: cosines and sines, sums, quotients.
+signal.lombscargle_false_alarm_probability	power,x,dy,fmax	signal.rules_spectra:_false_alarm	A statement: formulas of pow, exp, expm1 and log1p, sums, the greatest and the least time.
+signal.lombscargle_model	x,y,frequency,x_fit,weights	signal.rules_spectra:_fitted_wave	As lombscargle.
+signal.lp2bp	b,a	signal.rules_systems:fn_systems_state	As bilinear.
+signal.lp2bp_zpk	z,p,k,wo,bw	signal.rules_designs:_changed	As bilinear_zpk, with a square root of pairs.
+signal.lp2bs	b,a	signal.rules_systems:fn_systems_state	As bilinear.
+signal.lp2bs_zpk	z,p,k,wo,bw	signal.rules_designs:_changed	As lp2bp_zpk.
+signal.lp2hp	b,a	signal.rules_systems:fn_systems_state	As bilinear.
+signal.lp2hp_zpk	z,p,k,wo	signal.rules_designs:_changed	As bilinear_zpk.
+signal.lp2lp	b,a	signal.rules_systems:fn_systems_state	As bilinear.
+signal.lp2lp_zpk	z,p,k,wo	signal.rules_designs:_changed	As bilinear_zpk.
+signal.lsim	U	signal.rules_system_input:fn_system_input_rule	As dlsim, with two responses to constant inputs.
+signal.medfilt	volume	signal.rules_picks:_ranked	A statement: shares of the window's samples equal to the answer, which stand between ties.
+signal.medfilt2d	input	signal.rules_picks:_ranked	As medfilt.
+signal.multitaper_ftest	x	signal.rules_spectra:fn_spectra_state	A statement: as psd_array_multitaper, with a quotient.
+signal.normalize	b,a	signal.rules_systems:fn_systems_state	A statement: a quotient by a's first number.
+signal.oaconvolve	in1,in2	signal.rules_linear:_convolve	As convolve, by itself.
+signal.online_changepoint_detection	data,lam,alpha,beta,kappa,mu	signal.rules_picks:_run_lengths	A statement: the recursion's formulas of log, log1p, lgamma and exp, sums, quotients.
+signal.order_filter	a	signal.rules_picks:_ranked	As medfilt.
+signal.place_poles	A,B,poles	signal.rules_forms:_placed+outputs	A statement: linalg.pinv of a system at the answer, products. The poles it keeps have their rule (the nearest of those asked for).
+signal.psd_array_multitaper	x	signal.rules_spectra:fn_spectra_state	A statement: products with constant waves and tapers, squares; the adaptive weights at their fixed point.
+signal.qspline1d	signal	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.qspline2d	signal	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.resample_poly	x	signal.rules_signal2:_resample_poly	Keeps nothing of the signal. Backward: signal.upfirdn with constant taps, the extension's adjoint.
+signal.residue	b,a	signal.rules_forms:_residues+outputs	A statement: the poles from the answer, polynomials at them, quotients of pairs. The poles it keeps have that rule.
+signal.residuez	b,a	signal.rules_forms:_residues+outputs	As residue.
+signal.savgol_coeffs	delta,pos	signal.rules_windows:_smoother	A statement: the answer along two slopes; the one in pos is a call of itself a derivative higher.
+signal.savgol_filter	x	signal.rules_signal2:_savgol	Keeps nothing of the signal. Backward: signal.convolve with constant weights, the extension's adjoint.
+signal.sawtooth	t,width	signal.rules_systems:_wave	A statement: one formula of floor and where.
+signal.sepfir2d	input,hrow,hcol	signal.rules_signal2:_separable	Keeps the three. Backward: calls of signal.sepfir2d and sums, the mirrored edges and their adjoint.
+signal.sos2tf	sos	signal.rules_systems:fn_systems_state	A statement: products and pad.
+signal.sos2zpk	sos	signal.rules_forms:fn_forms_state	A statement: the roots from the answer, quotients.
+signal.sosfilt	sos,x	signal.rules_linear:_sosfilt	Keeps sos, x and the answer. Backward: as lfilter, a section at a time.
+signal.sosfilt_zi	sos	signal.rules_systems:_steady_sections	As lfilter_zi, a section at a time.
+signal.sosfiltfilt	x	signal.rules_signal2:_zero_phase	As filtfilt: linear in x.
+signal.sosfreqz	sos	signal.rules_systems:_response+outputs	As freqz_sos.
+signal.spline_filter	Iin	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.ss2tf	A,B,C,D	signal.rules_forms:_of_states+outputs	A statement: the characteristic polynomials from the answer, traces of products. The denominator it keeps has the same rule.
+signal.ss2zpk	A,B,C,D	signal.rules_forms:_of_states	As ss2tf, by calls of signal.ss2tf, and the roots from the answer.
+signal.step	s0,s1,s2,s3,X0,T	signal.rules_lti:_through_time	As impulse.
+signal.sweep_poly	t	signal.rules_systems:_wave	As chirp.
+signal.symiirorder1	signal	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.symiirorder2	input	signal.rules_signal2:_symmetric_map	As cspline1d.
+signal.system_difference	other_A,other_B,other_C,other_D,A,B,C,D	signal.rules_systems:_blocks	A statement: join, matmul, scale.
+signal.system_divided	K,A,B,C,D	signal.rules_systems:_blocks	A statement: reciprocal, mul or matmul.
+signal.system_negated	A,B,C,D	signal.rules_systems:_blocks	A statement: scale.
+signal.system_offset	K,A,B,C,D	signal.rules_systems:_blocks	A statement: add.
+signal.system_offset_from	K,A,B,C,D	signal.rules_systems:_blocks	A statement: scale and add.
+signal.system_offset_less	K,A,B,C,D	signal.rules_systems:_blocks	A statement: sub.
+signal.system_output	U	signal.rules_system_input:fn_system_input_rule	As dlsim and lsim.
+signal.system_parallel	other_A,other_B,other_C,other_D,A,B,C,D	signal.rules_systems:_blocks	As system_difference.
+signal.system_scaled	K,A,B,C,D	signal.rules_systems:_blocks	A statement: mul or matmul.
+signal.system_scaled_output	K,A,B,C,D	signal.rules_systems:_blocks	As system_scaled.
+signal.system_series	other_A,other_B,other_C,other_D,A,B,C,D	signal.rules_systems:_blocks	As system_difference.
+signal.system_ss_to_discrete	A,B,C,D	signal.rules_systems:_blocks	A statement: linalg.expm, or linalg.solve.
+signal.system_states	first,second,third,fourth	signal.rules_systems:fn_systems_state	A statement: the controller form: quotients, pad, join, products.
+signal.system_tf	num,den	signal.rules_systems:fn_systems_state	As normalize.
+signal.tf2sos	b,a	signal.rules_forms:_second_order	A statement: the sections from the answer by linalg.pinv of the system of their products.
+signal.tf2ss	num,den	signal.rules_systems:fn_systems_state	As system_states.
+signal.tf2zpk	b,a	signal.rules_forms:_zeros_poles_gain	A statement: the roots from the answer, a quotient of pairs.
+signal.unique_roots	p	signal.rules_forms:_groups	A statement: each answer a constant share of the roots of its group.
+signal.upfirdn	h,x	signal.rules_signal2:_upfirdn	Keeps h and x. Backward: calls of signal.upfirdn and signal.upfirdn_backward, flip, pad.
+signal.vectorstrength	events,period	signal.rules_systems:_wave	A statement: means of cosines and sines, sqrt, the angle by its slopes.
+signal.wavedec	data	signal.rules_signal2:_wavedec	As dwt, a level at a time.
+signal.waverec	coeffs	signal.rules_signal2:_waverec	As idwt, a level at a time.
+signal.whittaker_henderson	signal,weights,lamb	signal.rules_systems:_smoothed	A statement: one solve at the answer, by itself or by linalg.solve_banded, whose adjoint is the same solve.
+signal.wiener	im	signal.rules_systems:_wiener	A statement: sums of shifts, squares, one formula.
+signal.windows.chebwin	at	signal.rules_windows:_window	A statement: formulas of exp and log, special.eval_chebyt, a product with constant cosines, the greatest.
+signal.windows.dpss	NW	signal.rules_windows:_slepian	A statement: the tapers from a call of itself, a linalg.solve of the bordered matrix, sinc.
+signal.windows.exponential	center,tau	signal.rules_windows:_window	A statement: one formula of exp.
+signal.windows.gaussian	std	signal.rules_windows:_window	A statement: one formula of exp.
+signal.windows.general_cosine	a	signal.rules_windows:_window	A statement: a product with constant cosines.
+signal.windows.general_gaussian	p,sig	signal.rules_windows:_window	A statement: one formula of exp and log.
+signal.windows.general_hamming	alpha	signal.rules_windows:_window	A statement: one formula.
+signal.windows.kaiser	beta	signal.rules_windows:_window	A statement: one formula of i0e and exp.
+signal.windows.kaiser_bessel_derived	beta	signal.rules_windows:_window	A statement: Kaiser's window, a running sum, sqrt.
+signal.windows.taylor	sll	signal.rules_windows:_taylor	A statement: products of quotients, a product with constant cosines.
+signal.windows.tukey	alpha	signal.rules_windows:_window	A statement: one formula of cos and where.
+signal.zoom_fft	x	signal.rules_signal2:_chirp	As czt.
+signal.zoom_fft_apply	x,fn,fs	signal.rules_objects:_chirped	As czt_apply, by signal.zoom_fft.
+signal.zoom_fft_apply_points	fn,fs	signal.rules_objects:_arc	A statement: cos and sin of a formula.
+signal.zpk2sos	z,p,k	signal.rules_designs:fn_designs_state	A statement: the sections from the answer, each moved by the roots it holds.
+signal.zpk2ss	z,p	signal.rules_systems:fn_systems_state	As tf2ss, from products over the roots.
+signal.zpk2tf	z,p	signal.rules_systems:fn_systems_state	A statement: products over the roots.

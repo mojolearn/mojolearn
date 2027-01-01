@@ -442,6 +442,7 @@ def test_the_kit_of_the_tree_and_its_first_rows():
     rows = rule_readers.twice_rows()
     assert "linalg.inv" in rows and rows["linalg.solve"][0] == ("a", "b")
     for path, (arguments, module, function) in rows.items():
+        function = function.removesuffix(rule_readers.WITH_OUTPUTS)
         struct, _, method = function.rpartition(".")  # (a family whose rule is written in its own `written` or `state`)
         assert arguments and (method in rule_readers.struct_text(module, struct) if struct else
                               function in rule_readers.defs_of(module)), path

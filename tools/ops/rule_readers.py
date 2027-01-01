@@ -189,6 +189,8 @@ def brought(module, name):
     found = re.search(r"^comptime " + re.escape(name) + r'(?:: \w+)? = ("""(?:.|\n)*?"""|[^\n]*)', text, re.M)
     if found:
         value = found.group(1) if found.group(1).startswith('"""') else python_of(uncommented(found.group(1)))
+        if value.startswith("(") and value.count("(") > value.count(")"):  # (a value in brackets over several lines)
+            value = python_of(logical_lines("\n".join(uncommented(line) for line in text[found.start(1):].split("\n")[:64]))[0][1])
         for word in words_in(value):
             brought(module, word)
         try:
@@ -706,7 +708,8 @@ def law_twice(path):
 # ------------------------------------------------------------------------------------------ a rule written as a program
 #: THE ROWS A PERSON ADDS (tools/ops/twice_marks.py proposes them): a tab between `path`, `arguments` (commas between), `module:function`
 #: (the function of the family's rules that writes the rule of `path`, as the family's `written` reaches it) and a note of what was
-#: read. A ROW IS A LINK, NOT A MARK: the mark is made only where `kit_reading` proves the function it names
+#: read. A ROW IS A LINK, NOT A MARK: the mark is made only where `kit_reading` proves the function it names. `+outputs` behind the
+#: function: WITH_OUTPUTS below
 TWICE_ROWS = "src/core/schema/twice_differentiable.tsv"
 #: the rule kit (src/autograd/function_rule_kit.mojo): the struct whose methods write a rule's programs
 KIT = "autograd.function_rule_kit"
@@ -714,17 +717,23 @@ KIT = "autograd.function_rule_kit"
 #: (autograd/higher.mojo `lower_vjp`: matmul 1, add 2, sub 3, mul 4, div 5, tanh 8, exp 9, log 10, sqrt 11, scale 12, full 30 (a
 #: constant), reshape 33 (a view); autograd/higher_rankn.mojo `rankn_recorded` and its note: permute 34, sum 35, max 37, concat 39,
 #: narrow 40, conv2d 44, flip 189), and of the import family (autograd/higher_import.mojo `import_recorded`: every operation of one
-#: tensor and of two, where 68, the comparisons 69, pad 73, cumsum 75), RECORDED_IMPORT with them
-RECORDED_KIT = frozenset(RECORDED_IMPORT) | frozenset((1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 30, 33, 34, 35, 37, 39, 40, 44, 68, 69, 73, 75,
-                                                       189))
+#: tensor and of two, where 68, the comparisons 69, expand 71, pad 73, cumsum 75), RECORDED_IMPORT with them
+RECORDED_KIT = frozenset(RECORDED_IMPORT) | frozenset((1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 30, 33, 34, 35, 37, 39, 40, 44, 68, 69, 71, 73,
+                                                       75, 189))
 #: the methods of RuleProgram that take their operation's code as an argument: a use of one is judged by the code it is given
 RAW_METHODS = ("node", "_unary", "_binary", "_reduce")
 #: the methods of RuleBuild that write no operation and keep nothing but an input, the answer or the incoming gradient
-BUILD_PLAIN = frozenset(("keep_input", "keep_answer", "gradient", "wants", "give", "give_zero", "zero_rest", "refuse_if", "bad_answer",
-                         "refuse_answer", "forgotten", "gives_nothing", "finish"))
+#: (with them keep_ids and keep_whole_output: whole numbers, a constant leaf of the recorded graph, autograd/ops_api.mojo `_saved_of_graph`)
+BUILD_PLAIN = frozenset(("keep_ids", "keep_whole_output", "keep_input", "keep_answer", "gradient", "wants", "give", "give_zero",
+                         "zero_rest", "refuse_if", "bad_answer", "refuse_answer", "forgotten", "gives_nothing", "finish"))
 #: the methods of RuleBuild that keep another value: a second derivative then goes through whatever made it (autograd/ops_api.mojo
-#: `_saved_replayed`), which this reader does not follow
-BUILD_KEEPS = frozenset(("keep_output", "keep_ids", "keep_whole_output", "keep_kept"))
+#: `_saved_replayed`): another OUTPUT OF THE SAME CALL goes through that output's own rule, which is another branch of the text that is
+#: read, for this reader decides nothing by the output's number. WHETHER EACH OUTPUT THAT IS KEPT HAS A RULE (and not `return False` or
+#: -1) a person reads, and says so in the row: `module:function+outputs` (audit w1430). Without that word the value is not followed
+BUILD_KEEPS = frozenset(("keep_output", "keep_kept"))
+WITH_OUTPUTS = "+outputs"
+#: how the reasons that the word lifts end: a further output kept by a kit's rule, and one a statement reads (`s.others`)
+LIFTED = ("(keep_output)", "(.others)")
 #: A RULE WRITTEN AS ITS FUNCTION'S OWN FORMULA (audit w1430; autograd/function_rule_state.mojo): the function is given a RuleStatement
 #: and the deriver (`rule_pull`) writes the backward. The methods of RuleStatement whose steps are operations of RECORDED_KIT, each with
 #: an adjoint in `_pull_node` that is made of operations of RECORDED_KIT too (read there, branch by branch: the reads at places, 76,
@@ -754,6 +763,8 @@ PASSED = re.compile(r": (?:RuleProgram|RuleBuild|RuleStatement|OpsProgram|RuleGr
 #: the other ways a rule's programs are written (the deriver's statement where the function is given none, the expressions' graph, a
 #: program's own words): a function that names one is not proven by a reading of the kit's methods
 OTHER_WAYS = ("RuleStatement", "RuleGraph", "RuleArgs", "OpsProgram")
+#: the step that lowers an expression's text into a program, and its derivatives by the names it is given: read as a statement's formula
+EXPRESSIONS = ("autograd.function_rule_steps", "_formula")
 ALIASED = re.compile(r"\b(?:var|ref) (\w+) = (\w+)\.(backward|forward|guard|p)\s*$", re.M)
 #: the programs a RuleBuild and a RuleStatement hold
 HELD_PROGRAMS = {"RuleBuild": (".backward", ".forward", ".guard"), "RuleStatement": (".p",)}
@@ -764,6 +775,19 @@ def defs_of(module):
     """{a function of the Mojo module `module`: its text (`block_from`)}: the definitions at the margin."""
     text = text_of(module)
     return {m.group(1): block_from(text, m.start(), 0) for m in re.finditer(r"^def (\w+)[\[(]", text, re.M)}
+
+
+@functools.lru_cache(maxsize=None)
+def methods_named(module, name):
+    """((the module, "Struct.method", its text)) of every method `name` of the structs that `module` holds or imports by name."""
+    found = []
+    here = re.findall(r"^struct (\w+)\b", text_of(module), re.M)
+    for source, struct in [(module, one) for one in here] + [where for where in imports_of(module).values()]:
+        text = struct_text(source, struct)
+        at = re.search(r"^    def %s[\[(]" % re.escape(name), text, re.M)
+        if at:
+            found.append((source, "%s.%s" % (struct, name), textwrap.dedent(block_from(text, at.start(), 4))))
+    return tuple(dict.fromkeys(found))
 
 
 def head_of(block):
@@ -869,12 +893,92 @@ def inlined_reason(path):
     return "" if arguments and not why else "the rule of %s is not proven (%s)" % (path, why or "no argument")
 
 
+#: the most texts that one argument is followed to
+MOST_TEXTS = 2048
+#: what answers a number: Mojo's own functions, and methods of a call and of a program
+NUMBERS = frozenset(("Float64", "Float32", "Int", "len", "abs", "whole", "real", "dim", "rank", "count"))
+
+
+def possible_texts(argument, body, bound, module, path):
+    """EVERY TEXT that a call's `argument` can be, where several statements or a choice make it: sums of literals, `String(..)` of a
+    number (its digits hold no name: written as 1), the two sides of a choice, and a name's every value in `body`, with what is added
+    to it behind (`text += ..`, once and twice, which shows every name that two parts side by side can form). None where a part of it
+    is not read: then nothing is claimed."""
+    sets = {}
+    for _, line in logical_lines(body):
+        made = SET.match(line)
+        if made:
+            sets.setdefault(made.group(2), []).append((made.group(3), line[made.end():]))
+    counted = set(re.findall(r"^ *for (\w+) in range\(", body, re.M))
+
+    def parsed(text):
+        try:
+            return ast.parse(" ".join(python_of(text).split("\n")).strip(), mode="eval").body
+        except SyntaxError:
+            return None
+
+    def number(node, seen):
+        if isinstance(node, ast.Constant):
+            return isinstance(node.value, (int, float))
+        if isinstance(node, ast.UnaryOp):
+            return number(node.operand, seen)
+        if isinstance(node, ast.BinOp):
+            return number(node.left, seen) and number(node.right, seen)
+        if isinstance(node, ast.IfExp):
+            return number(node.body, seen) and number(node.orelse, seen)
+        if isinstance(node, ast.Call):
+            return (node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", "")) in NUMBERS
+        if isinstance(node, ast.Name):
+            if isinstance(bound.get(node.id), int) or node.id in counted:
+                return True
+            values = sets.get(node.id, ())
+            return bool(values) and node.id not in seen and all(number(parsed(value), seen | {node.id}) for _, value in values)
+        return False
+
+    def texts(node, seen):
+        if isinstance(node, ast.Constant):
+            return {node.value} if isinstance(node.value, str) else None
+        if isinstance(node, ast.IfExp):
+            one, two = texts(node.body, seen), texts(node.orelse, seen)
+            return None if one is None or two is None else one | two
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            one, two = texts(node.left, seen), texts(node.right, seen)
+            return None if one is None or two is None or len(one) * len(two) > MOST_TEXTS else {a + b for a in one for b in two}
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "String" and not node.keywords:
+            if not node.args:
+                return {""}
+            found = texts(node.args[0], seen) if len(node.args) == 1 else None
+            return found if found is not None else {"1"} if len(node.args) == 1 and number(node.args[0], seen) else None
+        if isinstance(node, ast.Name):
+            if isinstance(bound.get(node.id), (str, tuple)):
+                return {bound[node.id]} if isinstance(bound[node.id], str) else set(bound[node.id])
+            if node.id not in sets:
+                known = worked_out(node.id, {}, module, None)
+                return {known} if isinstance(known, str) else None
+            if node.id in seen:
+                return None
+            first, more = set(), set()
+            for how, value in sets[node.id]:
+                found = texts(parsed(value), seen | {node.id}) if how in ("", "+") else None
+                if found is None:
+                    return None
+                (more if how else first).update(found)
+            made = first | {a + b for a in first for b in more} | {a + b + c for a in first for b in more for c in more}
+            return made if first and len(made) <= MOST_TEXTS else None
+        return None
+    found = texts(parsed(argument), frozenset())
+    return tuple(sorted(found)) if found else None
+
+
 def texts_given(argument, body, bound, module, path):
     """The texts that a call's first `argument` can be: the one it is (`worked_out`: a literal, a sum of them, a name that holds one),
     or every item of a list of literals of `body` that it reads by a place (`texts[k]`); None where it is not read."""
     one = worked_out(argument, bound, module, path)
-    if isinstance(one, str):
-        return (one,)
+    if isinstance(one, (str, tuple)):  # (a tuple: a parameter that the callers give one of these texts)
+        return (one,) if isinstance(one, str) else one
+    many = possible_texts(argument, body, bound, module, path)
+    if many:
+        return many
     of_list = re.fullmatch(r"(\w+)\[\w+\]", argument)
     made = list(re.finditer(r"^ *(?:var )?%s(?:: List\[String\])? = \[" % re.escape(of_list.group(1)), body, re.M)) if of_list else []
     if len(made) != 1 or re.search(r"\b%s(?:\.\w+\(|\[\w+\] = )" % re.escape(of_list.group(1)), body):
@@ -926,7 +1030,7 @@ def kit_reading(module, function):
       every step of a RuleStatement it is given (audit w1430: a rule written as its function's own formula, whose backward the deriver
           writes) is one of `statement_reason`: a step of STATE_PLAIN; a formula whose calls are known, and those of its derivative; a
           special function whose row's formulas are; a function of the library whose own rule is proven, in every argument it serves;
-          and it reads no other output of its node (`s.others`).
+          and it reads no other output of its node (`s.others`), unless the row says that each has a rule (WITH_OUTPUTS).
     WHAT IS NOT PROVEN IS NEVER ASSUMED: a method this reader does not know, a code it can not read, a call or a formula whose text is
     not in the text, and a program handed to a function this reader does not find. A name that is no function of the tree (a type, a
     word of Mojo's) and is handed no program writes no operation and is passed over."""
@@ -998,6 +1102,9 @@ def worked_out(text, bound, module, path):
             if any(v is None for v in values) or len({type(v) for v in values}) != 1 or any(type(o) not in COMPARES for o in node.ops):
                 return None
             return all(COMPARES[type(o)](one, two) for o, one, two in zip(node.ops, values, values[1:]))
+        if isinstance(node, ast.IfExp):
+            test = of(node.test)
+            return None if not isinstance(test, bool) else of(node.body if test else node.orelse)
         if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice) and node.slice.step is None:  # (`name[byte=18:]`)
             whole, ends = of(node.value), [None if end is None else of(end) for end in (node.slice.lower, node.slice.upper)]
             known = all(given is None or type(value) is int and value >= 0
@@ -1006,7 +1113,7 @@ def worked_out(text, bound, module, path):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords and node.func.id not in READS:
             source = (module, node.func.id) if node.func.id in defs_of(module) else imports_of(module).get(node.func.id)
             given = [of(one) for one in node.args]
-            if not source or source[1] not in defs_of(source[0]) or any(one is None for one in given) or not given:
+            if not source or source[1] not in defs_of(source[0]) or any(one is None or isinstance(one, tuple) for one in given) or not given:
                 return None
             if re.search(r"\b(?:mut|ref) ", head_of(defs_of(source[0])[source[1]])):
                 return None
@@ -1105,8 +1212,9 @@ def decided(lines, bound, module, path):
                         own.pop(name, None)
                         if name in branch:
                             own[name] = branch[name]
-                    for name in here:
-                        own.pop(name, None)
+                    for name in here:  # (out of its scope the name is read no more, and `rule_read` reads the text as one scope)
+                        if name in branch and name not in own:
+                            own[name] = branch[name]
                     break
                 open_before = True
                 kept += [(indent, head)] + inside
@@ -1168,19 +1276,24 @@ def rule_read(module, function, block, path=None, bound=None):
             times = [made.group(2) for made in (SET.match(text) for _, text in lines) if made]
             bound = {n: value for n, value in left.items() if times.count(n) == (0 if n in bound else 1)}
             block = head + "\n" + body
+        else:
+            bound = {n: value for n, value in bound.items() if n not in names_set(logical_lines(body))}
         where = "%s.%s" % (module, name)
         kinds = {n: kind for n, kind in TYPED.findall(head)}
         programs = {n for n, kind in kinds.items() if kind == "RuleProgram"}
         programs |= {n + part for n, kind in kinds.items() for part in HELD_PROGRAMS.get(kind, ())}
         programs |= {alias for alias, owner, part in ALIASED.findall(body) if "." + part in HELD_PROGRAMS.get(kinds.get(owner), ())}
-        of_statement = {n + ".p" for n, kind in kinds.items() if kind == "RuleStatement"}
-        of_statement |= {alias for alias, owner, _ in ALIASED.findall(body) if kinds.get(owner) == "RuleStatement"}
+        # (what the guard's program runs, when the node is recorded, no derivative goes through)
+        guards = {n + ".guard" for n, kind in kinds.items() if kind == "RuleBuild"}
+        guards |= {alias for alias, owner, part in ALIASED.findall(body) if part == "guard" and kinds.get(owner) == "RuleBuild"}
         other = sorted((words_in(block) & set(OTHER_WAYS)) - set(kinds.values()))
         if other:
             reasons.append("%s writes a program by %s, not by the kit's methods alone: not read" % (where, ", ".join(other)))
         for name_of, kind in kinds.items():
-            if kind == "RuleStatement" and re.search(r"\b%s\.(?:others|calls|held)\b" % re.escape(name_of), body):
-                reasons.append("%s reads another output of its node, or the statement's own record (.others, .calls, .held)" % where)
+            for part in ("others", "calls", "held") if kind == "RuleStatement" else ():
+                if re.search(r"\b%s\.%s\b" % (re.escape(name_of), part), body):
+                    reasons.append("%s reads %s (.%s)" % (where, "another output of its node" if part == "others" else
+                                                          "the statement's own record", part))
 
         def handed(at):  # (what a call is given that writes the rule's programs: the call's first argument begins at `at`)
             return [a for a in arguments_from(body, at) if a.rstrip("^") in programs or a.rstrip("^") in kinds]
@@ -1189,10 +1302,12 @@ def rule_read(module, function, block, path=None, bound=None):
             base = receiver.split(".")[0]
             kind = kinds.get(base)
             rest = body[m.end():]
+            if receiver in guards:
+                continue
             if receiver in programs:
                 read.add(method)
-                if receiver in of_statement and method == "output":
-                    reasons.append("%s reads another output of a call the statement makes, whose rule is not read" % where)
+                # (`output` of a statement's own program: a call written by `s.p.call` has no adjoint inside a statement
+                # (`_pull_node` refuses the rule), so what it answers is held, and it is judged as a kit's rule's is)
                 if method in RAW_METHODS:
                     code = re.match(r"\s*(\w+)\s*,", rest)  # (audit w1430: a choice of two codes was read as its first)
                     why = _code_reason(module, code.group(1)) if code else "a node whose code is not a name"
@@ -1219,12 +1334,16 @@ def rule_read(module, function, block, path=None, bound=None):
             elif kind == "RuleStatement" and receiver == base:
                 texts = None if method in STATE_PLAIN else texts_given(
                     (arguments_from(body, m.end()) or [""])[0], body, bound, module, path)
-                read.update("%s %s" % (method, text) for text in texts or ()) if texts else read.add(method)
+                read.update("%s %s" % (method, text) for text in texts[:4]) if texts else read.add(method)
                 why = statement_reason(method, texts)
                 if why:
                     reasons.append("%s: %s" % (where, why))
             elif kind is None and handed(m.end()):
-                reasons.append("%s hands the rule's program to %s.%s, which this reader does not find" % (where, receiver, method))
+                known = methods_named(module, method)  # (a method of a struct of the rules: every one of that name, whichever it is)
+                for source, full, text in known:
+                    walk(source, full, text, {})
+                if not known:
+                    reasons.append("%s hands the rule's program to %s.%s, which this reader does not find" % (where, receiver, method))
         for m in FREE.finditer(body):
             callee = m.group(1)
             source = (module, callee) if callee in defs_of(module) else imports_of(module).get(callee)
@@ -1233,16 +1352,33 @@ def rule_read(module, function, block, path=None, bound=None):
             if source and source[1] in STATE_FRAMES:
                 reasons.append("%s opens or differentiates a statement of its own (%s): not read" % (where, source[1]))
             elif source and source[1] in defs_of(source[0]) and PASSED.search(head_of(defs_of(source[0])[source[1]])):
+                arguments = arguments_from(body, m.end())
+                if source == EXPRESSIONS and len(arguments) == 5:  # (the program, the text, its names, their values, by which)
+                    texts = texts_given(arguments[1], body, bound, module, path)
+                    read.update("expression " + text for text in (texts or ())[:4])
+                    for text in texts or (None,):
+                        why = "an expression whose text is not in the text" if text is None else formula_reason(
+                            text, arguments[4] != "List[String]()")
+                        if why:
+                            reasons.append("%s: %s" % (where, why))
+                    continue
                 text = defs_of(source[0])[source[1]]
                 given = {}
-                if path is not None:  # (the callee's parameters that this call gives a known value)
-                    for parameter, argument in zip(parameters_of(text), arguments_from(body, m.end())):
-                        value = None if re.match(r"\w+ ?= ?[^=]", argument) else worked_out(argument, bound, module, path)
-                        if value is not None and PARAMETER.match(parameter):
-                            given[PARAMETER.match(parameter).group(1)] = value
+                for parameter, argument in zip(parameters_of(text), arguments):  # (what this call is known to give the callee)
+                    if re.match(r"\w+ ?= ?[^=]", argument) or not PARAMETER.match(parameter):
+                        continue
+                    value = worked_out(argument, bound, module, path)
+                    if value is None and parameter.endswith(": String"):
+                        value = texts_given(argument, body, bound, module, path)
+                    if value is not None and (path is not None or isinstance(value, (str, tuple))):
+                        given[PARAMETER.match(parameter).group(1)] = value
                 walk(source[0], source[1], text, given)
             elif handed(m.end()):
-                reasons.append("%s hands the rule's program to %s, which this reader does not find" % (where, callee))
+                made = [one for one in methods_named(module, "__init__") if one[1].split(".")[0] == (source[1] if source else callee)]
+                for where_, full, text in made:  # (a struct of the rules, made with the program)
+                    walk(where_, full, text, {})
+                if not made:
+                    reasons.append("%s hands the rule's program to %s, which this reader does not find" % (where, callee))
     walk(module, function, block, dict(bound or {}))
     return tuple(dict.fromkeys(reasons)), tuple(sorted(read)), tuple(dict.fromkeys(reached))
 
@@ -1317,14 +1453,18 @@ def twice_read(path):
         return (), BY_NOTHING, "its rule is written as a program that no row of %s names" % TWICE_ROWS
     if path not in ruled():
         return (), BY_PROGRAM, "a row of %s names it, and it has no rule" % TWICE_ROWS
+    function = row[2].removesuffix(WITH_OUTPUTS)
+
+    def left(reasons):
+        return tuple(why for why in reasons if function == row[2] or not why.endswith(LIFTED))
     READING.append(path)
     try:
-        reasons, _ = kit_reading(row[1], row[2])
+        reasons = left(kit_reading(row[1], function)[0])
         if reasons:
             # (audit w1430: a function that rules several paths, some of them beyond a proof: read for this path alone, from its
             # family's own dispatch, which has to reach the function the row names)
             alone, _, reached = path_reading(path)
-            reasons = alone if "%s:%s" % (row[1], row[2]) in reached else reasons
+            reasons = left(alone) if "%s:%s" % (row[1], function) in reached else reasons
     finally:
         READING.pop()
     return (() if reasons else row[0]), BY_PROGRAM, "; ".join(reasons)

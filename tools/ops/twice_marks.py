@@ -148,7 +148,8 @@ def proposed_of(module):
 
 def proposed():
     """[(module:function, what was read)] over every rules module, less the functions a row names already."""
-    linked = {"%s:%s" % (module, function) for _, module, function in rule_readers.twice_rows().values()}
+    linked = {"%s:%s" % (module, function.removesuffix(rule_readers.WITH_OUTPUTS))
+              for _, module, function in rule_readers.twice_rows().values()}
     rule_readers.ruled()
     rule_readers.program_methods()
     found = [one for held in fork_map.fork_map(proposed_of, rule_modules()) for one in held]
