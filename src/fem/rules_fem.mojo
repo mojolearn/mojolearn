@@ -23,7 +23,8 @@ every edge, face and cell, the mean of its vertices, x_node = sum over v of N_v(
 
     x_v gets g_v + sum over the cells and their nodes a beyond the vertices of N_v(a) g_a / (the cells that hold node a)
 
-(a node that m cells hold is met m times and is one node). fem.create_mesh answers the points it was given: x_v gets g_v. A generated
+(a node that m cells hold is met m times and is one node). Of fem.refine's intervals, triangles and tetrahedra each new point is the middle of a row of
+its own answer cut_edges, whose two vertices get half of g each. fem.create_mesh answers the points it was given: x_v gets g_v. A generated
 grid's vertex stands at low + (high - low) t on each axis, t = index / cells: the low corner gets the sum of (1 - t) g, the high
 one the sum of t g.
 
@@ -50,7 +51,7 @@ from autograd.function_rule_steps import _add_at, _counting, _index
 from autograd.rule_door import RULE_T_PARTS, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_sparse import program_lines
-from fem.reference import fem_element, fem_kind_of, fem_share
+from fem.reference import fem_element, fem_is_simplex, fem_kind_of, fem_share
 from optimize.rule_arguments import rule_opened
 
 comptime FEM_MATRIX_RULE = 22300
@@ -73,6 +74,9 @@ comptime _TABULATE = "fem.tabulate"
 comptime _RESIDUAL = "fem.assemble_residual"
 comptime _JVP = "fem.residual_jvp"
 comptime _SOLVE = "fem.solve"
+comptime _EVALUATE = "fem.evaluate"
+#: `cut_edges` among a RefinedMesh's outputs (points, cells, facets, facet_tags, cell_type, parents, cut_edges)
+comptime _CUT_EDGES = 6
 #: a rule's program reads whole numbers as float32 values, exact up to here: a larger mesh has no rule of this form
 comptime _EXACT = 1 << 24
 #: `data` among a SparseMatrix's outputs (format, shape, nnz, data)
@@ -148,7 +152,8 @@ def _handed_on(call: RuleCall, mut r: RuleBuild, arguments: String, left: List[S
 def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     """The rules of a form given as programs: assemble_residual's R in u, fields, args, points and geometry by one fem.residual_vjp; residual_jvp's
     answer in v by the same, the product being linear in v; solve's u in values, fields, args, points and geometry by one fem.solve_vjp at the
-    solution, which does not depend on where the iteration began. False: none for these arguments."""
+    solution, which does not depend on where the iteration began; and evaluate's values in u, x, points and geometry by one fem.evaluate_vjp. False: none for
+    these arguments."""
     if call.output != 0:
         return False
     var solved = call.name == _SOLVE
@@ -163,6 +168,8 @@ def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         for k in range(len(others)):  # small-loop(the arguments whose gradient is a second derivative)
             if r.wants(call.array(others[k])):
                 return False
+    elif call.name == _EVALUATE:
+        names = [String("u"), String("x"), String("points"), String("geometry")]
     var places = List[Int]()
     var wanted = False
     for k in range(len(names)):  # small-loop(the arguments with a gradient)
@@ -187,7 +194,12 @@ def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
     var first: List[Int] = [1]
     if places[0] >= 0:
         first = call.in_shapes[places[0]].dims()
-    var called = p.call(String("fem.solve_vjp") if solved else String("fem.residual_vjp"), kept, members, first)
+    var back = String("fem.residual_vjp")
+    if solved:
+        back = String("fem.solve_vjp")
+    elif call.name == _EVALUATE:
+        back = String("fem.evaluate_vjp")
+    var called = p.call(back, kept, members, first)
     for k in range(len(names)):  # small-loop(as above)
         if r.wants(places[k]):
             r.give(places[k], called if k == 0 else p.output(called, k, call.in_shapes[places[k]].dims()))
@@ -346,7 +358,20 @@ def fem_nodes_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var kind = fem_kind_of(d, table[1]) if len(table) == 2 else -1
     if kind < 0 or nodes > _EXACT:
         return False
-    var el = fem_element(kind, 2)
+    if call.name == _REFINE and fem_is_simplex(kind):  # every new point is the middle of an edge that was cut
+        var middles = nodes - vertices
+        var ends = r.keep_whole_output(_CUT_EDGES, [middles, 2]) if middles > 0 else -1
+        var reached = r.gradient()
+        ref b = r.backward
+        var all = b.reshape(reached, [nodes, d])
+        var own = b.narrow(all, 0, 0, vertices)
+        if middles > 0:
+            var half = b.scale(b.narrow(all, 0, vertices, middles), Float32(0.5))
+            var both = b.reshape(b.join([half, half], 1), [middles, 2, d])
+            own = b.add(own, _add_at(b, [vertices, d], [ends], [middles, 2], both))
+        r.give(points_at, b.reshape(own, dims))
+        return True
+    var el = fem_element(kind, degree)
     var more = el.nb - el.nv  # the nodes that are no vertices
     var shares = List[Float32]()
     for v in range(el.nv):  # small-loop(the cell's vertices)
@@ -356,10 +381,10 @@ def fem_nodes_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var cells = r.keep_input(cells_at)
     var given = r.gradient()
     ref p = r.backward
-    var members = rule_mark(String("points"), 0) + ", " + rule_mark(String("cells"), 1) + ", \"degree\": 2"
+    var members = rule_mark(String("points"), 0) + ", " + rule_mark(String("cells"), 1) + ", \"degree\": " + String(degree)
     if call.is_text("cell_type"):
         members += ", \"cell_type\": \"" + call.text("cell_type", "") + "\""
-    # the numbers of the degree 2 nodes, fem.function_space's first answer
+    # the numbers of the element's nodes, fem.function_space's first answer
     var numbered = p.values(p.call(String("fem.function_space"), [x, cells], members, [table[0], el.nb]), True)
     var held = p.narrow(numbered, 1, el.nv, more)
     var g = p.reshape(given, [nodes, d])
@@ -402,7 +427,7 @@ struct FemRules(RuleFamily):
             return FEM_NODES_RULE
         if name == _TABULATE:
             return FEM_TABULATE_RULE
-        if name == _RESIDUAL or name == _JVP or name == _SOLVE:
+        if name == _RESIDUAL or name == _JVP or name == _SOLVE or name == _EVALUATE:
             return FEM_FORM_RULE
         return FEM_DIRICHLET_RULE if name == _DIRICHLET else -1
 
@@ -437,8 +462,12 @@ struct FemRules(RuleFamily):
                           + "whole numbers, and residual_norm, nit and success say how the iteration ended")
         if name == "fem.assemble_jacobian":
             return String(". Its derivative is a second one of the programs and is not offered; the gradient of a solution is fem.solve's own rule")
-        if name == "fem.residual_vjp" or name == "fem.solve_vjp":
+        if name == _EVALUATE:
+            return String(". Its rule serves values in u, x, points and geometry; a derivative of gradients is a second one and is not offered")
+        if name == "fem.residual_vjp" or name == "fem.solve_vjp" or name == "fem.evaluate_vjp":
             return String(". It is itself a gradient, and a second derivative of a form is not offered")
+        if name == "fem.estimate_error" or name == "fem.mark_cells":
+            return String(". Its answer chooses the cells to cut; the gradient of a solution passes through fem.solve")
         if name == "fem.assemble_operator":
             return String(". Its answer is an operator's words; the gradient of a form passes through fem.assemble_matrix")
         if name == "fem.assemble_vjp":

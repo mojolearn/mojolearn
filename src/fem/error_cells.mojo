@@ -67,7 +67,7 @@ def fx_trace[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
             var cell = fm_cell[P](i, m, t, side)
             var to = q.a2 + ((t * sides + side) * nq + p) * width
             fm_place_of(i, u, m, fm_cell[P](i, m, t, 0), at.row, to)
-            _fm_values(i, u, m, cell, at.row_of(side), m.frame(side), q.a1, to + m.gd)
+            _fm_values(i, u, m, cell, at.row_of(side), m.frame(side), q.a1, to + m.gd, to + m.gd + m.comps)
             fm_given_values(i, u, m, cell, at.row_of(side), to + m.gd + m.comps * (1 + m.gd))
 
 

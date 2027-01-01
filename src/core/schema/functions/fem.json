@@ -106,26 +106,39 @@
     },
     {
       "name": "refine",
-      "doc": "Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8. The octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. Neighbours meet face to face: no vertex hangs on an edge. In a recording mojolearn.ops Session the new points carry gradients in the points. The new vertices are numbered after the old ones: the middles of the edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. Returns a Mesh. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).",
-      "signature": ["points", "cells", "facets", "facet_tags", "*", "cell_type", "device"],
+      "doc": "A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points. Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).",
+      "signature": ["points", "cells", "facets", "facet_tags", "*", "marked", "edge", "cell_type", "device"],
       "entry": {"operation": 4},
-      "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
-      "arrays": ["points", "cells", "facets", "facet_tags"],
-      "params": ["cell_type", "device"],
-      "outputs": {"like": "create_interval"}
+      "result_class": {"name": "RefinedMesh", "doc": "A mesh made from a coarser one: the arrays of a Mesh, the cell of the coarser mesh that each cell lies in, and the edges that were halved.", "fields": ["points", "cells", "facets", "facet_tags", "cell_type", "parents", "cut_edges"]},
+      "arrays": ["points", "cells", "facets", "facet_tags",
+        {"name": "marked", "role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 21}, "rank_pack": {"int": 231}, "extents_pack": {"int": 232}, "dtype_pack": {"int": 230}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: marked has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The cells to cut, a number a cell, (E,): any but 0 marks it, as mark_cells answers them. None: every cell."}],
+      "params": [
+        {"name": "edge", "type": "enum", "default": "longest", "pack": {"int": 282}, "spellings": {"longest": 0, "newest": 1}, "enum_text": "ValueError: mojolearn.fem: edge {repr} is not one of 'longest' and 'newest'", "kind_texts": ["TypeError: mojolearn.fem: edge must be a str, got int", "TypeError: mojolearn.fem: edge must be a str, got float", "TypeError: mojolearn.fem: edge must be a str, got bool", "", "TypeError: mojolearn.fem: edge must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "With marked, the edge a cell is halved at first: 'longest', of equal ones the one whose vertices come first, for triangles and tetrahedra; 'newest', of a triangle the one opposite its first vertex, and the answer lists a cell's newest vertex first, so that the next call goes on (newest-vertex bisection, whose cells have at most four shapes for each of the first mesh)."},
+        "cell_type", "device"],
+      "outputs": [
+        {"name": "points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The vertices, (N, dim), the old ones first."},
+        {"name": "cells", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The vertices of every cell."},
+        {"name": "facets", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The vertices of every facet given, cut, or of every facet of the boundary."},
+        {"name": "facet_tags", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "A whole number a facet: that of the facet it is a part of."},
+        {"name": "cell_type", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The cell's name."},
+        {"name": "parents", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The cell of the given mesh that each cell is a part of."},
+        {"name": "cut_edges", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The edges that were halved, (M, 2) old vertices, the lesser first: the middle of row k is the point N + k, N the old points."}
+      ],
+      "conformance": {"refusal": {"param": "edge", "kind": "str", "value": "shortest", "text": "ValueError: mojolearn.fem: edge 'shortest' is not one of 'longest' and 'newest'"}}
     },
     {
       "name": "function_space",
-      "doc": "The Lagrange element of a degree on a mesh: P1, P2 or P3 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own, or (degree 3) the two thirds of each edge, the one near the edge's first vertex first, a tetrahedron's faces' middles and a triangle's own; dof_points (nodes, dim), every node's coordinates; num_dofs. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.",
+      "doc": "The Lagrange element of a degree on a mesh: P1, P2 or P3 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own, or (degree 3) the two thirds of each edge, the one near the edge's first vertex first, a tetrahedron's faces' middles and a triangle's own; dof_points (nodes, dim), every node's coordinates; num_dofs; dof_cells, the first cell that holds each node. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.",
       "signature": ["points", "cells", "*", "cell_type", "degree", "device"],
       "entry": {"operation": 5},
-      "result_class": {"name": "FunctionSpace", "doc": "A Lagrange element on a mesh: the nodes of every cell, the nodes' coordinates and their count.", "fields": ["dofmap", "dof_points", "num_dofs"]},
+      "result_class": {"name": "FunctionSpace", "doc": "A Lagrange element on a mesh: the nodes of every cell, the nodes' coordinates, their count and a cell of each.", "fields": ["dofmap", "dof_points", "num_dofs", "dof_cells"]},
       "arrays": ["points", "cells"],
       "params": ["cell_type", "degree", "device"],
       "outputs": [
         {"name": "dofmap", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The nodes of every cell, (E, nodes a cell)."},
         {"name": "dof_points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The nodes' coordinates, (nodes, dim)."},
-        {"name": "num_dofs", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The nodes."}
+        {"name": "num_dofs", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The nodes."},
+        {"name": "dof_cells", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The least cell that holds each node, (nodes,); -1 for a point that is no cell's vertex. With parents of a refined mesh, parents[dof_cells] are the cells of the coarse mesh that evaluate reads the solution in."}
       ],
       "conformance": {"refusal": {"param": "degree", "kind": "int", "value": 4, "text": "ValueError: mojolearn.fem: degree must be 1, 2 or 3"}}
     },

@@ -157,7 +157,7 @@
       "name": "mark_cells",
       "doc": "The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken; where no cell has one, none is. It reads the sizes of eta alone. fem.refine takes the answer as marked. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0].",
       "signature": ["eta", "theta", "*", "device"],
-      "entry": {"operation": 21},
+      "entry": {"operation": 21}, "takes_estimator": false,
       "conformance": {"refusal": {"param": "theta", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.fem: theta must be above 0"}},
       "arrays": [
         {"name": "eta", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: eta has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "An error a cell, (E,), as estimate_error answers it."}
@@ -168,6 +168,91 @@
       "outputs": [
         {"name": "marked", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "1 for a cell to cut and 0 for the others, (E,)."}
       ]
+    },
+    {
+      "name": "evaluate",
+      "doc": "A finite element function at any places, given the cell that each lies in: its values and its gradients. The place inside the cell is found by inverting the cell's map, exactly on straight simplices and parallelograms and by Newton's method on the others; a place outside its cell is taken on the cell's polynomial. It is also how a solution goes to a refined mesh: evaluated at the nodes of the new space, each in the cell of the old mesh that its cell came from, x = space.dof_points and x_cells = mesh.parents[space.dof_cells], the values are the same function's unknowns there. The space's arguments (degree, block_size, spaces, element, dofmap, geometry) are assemble_residual's. In a recording mojolearn.ops Session values carries gradients in u, x, points and geometry. Example: u = [0, 1, 0] on create_interval(2) is 0.5 with the gradient 2 at x = 0.25 in cell 0.",
+      "signature": ["u", "points", "cells", "x", "x_cells", "*", "cell_type", "degree", "block_size", "spaces", "element", "dofmap", "geometry", "device"],
+      "entry": {"operation": 22}, "takes_estimator": false,
+      "conformance": {"refusal": {"param": "element", "kind": "str", "value": "Nedelec", "text": "ValueError: mojolearn.fem: element 'Nedelec' is not one of 'Lagrange' and 'DG'"}},
+      "arrays": ["u", "points", "cells",
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 22}, "rank_pack": {"int": 241}, "extents_pack": {"int": 242}, "dtype_pack": {"int": 240}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: x has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The places, (P, dim); (P,) on a line."},
+        {"name": "x_cells", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 20}, "rank_pack": {"int": 221}, "extents_pack": {"int": 222}, "dtype_pack": {"int": 220}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: x_cells has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The cell each place lies in, (P,)."},
+        "spaces", "dofmap", "geometry"],
+      "params": ["cell_type", "degree", "block_size", "element", "device"],
+      "outputs": [
+        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "u there, (P, components)."},
+        {"name": "gradients", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "grad u there, (P, components, dim)."}
+      ]
+    },
+    {
+      "name": "evaluate_vjp",
+      "doc": "The gradient of the number grad . values, values evaluate's first answer, in u, in the places and in the mesh: what a recording Session's backward calls for a recorded evaluate. The arguments are evaluate's, and grad. Returns the gradients in u, x, points and geometry, each of the shape of what was given; with geometry given points is one 0, and without it geometry. Example: for evaluate's example and grad = [1], u's gradient is [0.5, 0.5, 0], x' is [2], and points' is [-1, -1, 0]: the function moves with its mesh.",
+      "note": "fem/evaluate.mojo `evaluate_vjp`; public for the reason fem.assemble_vjp is.",
+      "signature": ["grad", "u", "points", "cells", "x", "x_cells", "*", "cell_type", "degree", "block_size", "spaces", "element", "dofmap", "geometry", "device"],
+      "entry": {"operation": 23}, "takes_estimator": false,
+      "conformance": {"refusal": {"param": "element", "kind": "str", "value": "Nedelec", "text": "ValueError: mojolearn.fem: element 'Nedelec' is not one of 'Lagrange' and 'DG'"}},
+      "arrays": [
+        {"name": "grad", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: grad has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The gradient in values, one number for each of them."},
+        "u", "points", "cells",
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 22}, "rank_pack": {"int": 241}, "extents_pack": {"int": 242}, "dtype_pack": {"int": 240}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: x has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The places, as in evaluate."},
+        {"name": "x_cells", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 20}, "rank_pack": {"int": 221}, "extents_pack": {"int": 222}, "dtype_pack": {"int": 220}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: x_cells has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "Their cells."},
+        "spaces", "dofmap", "geometry"],
+      "params": ["cell_type", "degree", "block_size", "element", "device"],
+      "outputs": [
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in u, of its shape."},
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the places, of x' shape: grad times the gradients of u."},
+        {"name": "points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the vertices' coordinates, of points' shape; [0] with geometry given."},
+        {"name": "geometry", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in geometry, of its shape; [0] where none was given."}
+      ]
+    },
+    {
+      "name": "read_mesh",
+      "doc": "A mesh from a file: Gmsh's .msh, versions 2 and 4.1 in ASCII, or a legacy VTK file of an unstructured grid in ASCII, whichever the file's first words say. The cells of the highest dimension are the mesh's, all of one shape; the cells one dimension lower are its facets, and the number of each is the first physical group it belongs to (Gmsh) or its number in the cells' array 'tags' (VTK), 0 where the file names none. Where the file marks no facets the boundary is answered, tagged 1, as create_mesh does. Points that no cell has as a vertex are left out; a coordinate that is 0 everywhere and that the cells do not need is dropped, so a flat mesh has two. Cells of order 2, with a node in every middle, give their vertices as cells and the places of all nodes as geometry, what the functions of a form take for curved cells. A file packed by gzip or bzip2 is unpacked. Returns a FileMesh. Example: mesh = read_mesh('plate.msh'), then locate_dofs(mesh.points, mesh.cells, mesh.facets, mesh.facet_tags, 7) for Physical Curve 7.",
+      "signature": ["source", "*", "content", "device"],
+      "entry": {"operation": 24}, "takes_estimator": false, "process_state": true, "dims": {"b": {"int": 102}},
+      "texts": [{"param": "source", "address": 23, "length": {"int": 280}}],
+      "result_class": {"name": "FileMesh", "doc": "A mesh read from a file: the arrays of a Mesh, the number of each cell's group, and the places of the nodes of curved cells, None where the cells are straight.", "fields": ["points", "cells", "facets", "facet_tags", "cell_type", "cell_tags", "geometry"]},
+      "arrays": [
+        {"name": "content", "role": "data", "optional": true, "by_name": true, "dtypes": ["U8"], "shape": "[b]", "pack": {"address": 10}, "as_bytes": true, "as_bytes_text": "TypeError: mojolearn.fem: content must be the file's bytes, got {type}", "doc": "The file's bytes, in the place of a path."}
+      ],
+      "params": [
+        {"name": "source", "type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The file's path; None where content is given."},
+        "device"],
+      "outputs": [
+        {"name": "points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The vertices, (N, dim), in the file's order."},
+        {"name": "cells", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The vertices of every cell, in this library's order."},
+        {"name": "facets", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The vertices of every facet the file marks, or of the boundary."},
+        {"name": "facet_tags", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The number of each facet's group."},
+        {"name": "cell_type", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The cell's name."},
+        {"name": "cell_tags", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The number of each cell's group: a material, by which a coefficient a cell is chosen."},
+        {"name": "geometry", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "F32", "shape": "[...]", "doc": "Of cells of order 2 where the nodes of the element of degree 2 stand, (nodes, dim), in function_space's order. None of straight cells."}
+      ],
+      "conformance": {"refusal": {"param": "source", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file, which a function case cannot state; the verify tests identity.s12.file-* carry files."}
+    },
+    {
+      "name": "write_mesh",
+      "doc": "A mesh into a file that Gmsh or ParaView opens: Gmsh's .msh, version 2.2, or the legacy VTK format, both in ASCII. The facets given are written beside the cells with their numbers, the cells with cell_tags, a solution at the vertices as point_data and a number or a row a cell as cell_data. A float32 is written in the fewest digits that read back as it, so read_mesh answers the same mesh. A solution of degree 2 or 3 is given by its first N numbers, those of the vertices, or on a refined mesh. Returns None, or the file's bytes where target is None. Example: write_mesh('plate.vtk', mesh.points, mesh.cells, point_data=u).",
+      "signature": ["target", "points", "cells", "*", "facets", "facet_tags", "cell_tags", "point_data", "cell_data", "cell_type", "format", "device"],
+      "python_required": ["target"],
+      "entry": {"operation": 25}, "takes_estimator": false, "process_state": true,
+      "texts": [{"param": "target", "address": 23, "length": {"int": 280}}],
+      "arrays": [
+        {"name": "points", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "dtype_text": "TypeError: mojolearn.fem.{fn}: points has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The vertices' coordinates, (N, dim)."},
+        {"name": "cells", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "dtype_text": "TypeError: mojolearn.fem.{fn}: cells has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The vertices of every cell."},
+        {"name": "facets", "role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "dtype_pack": {"int": 20}, "dtype_text": "TypeError: mojolearn.fem.{fn}: facets has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The vertices of facets to write beside the cells. None writes none."},
+        {"name": "facet_tags", "role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 30}, "dtype_text": "TypeError: mojolearn.fem.{fn}: facet_tags has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "A number a facet. None is 0."},
+        {"name": "cell_tags", "role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 21}, "rank_pack": {"int": 231}, "extents_pack": {"int": 232}, "dtype_pack": {"int": 230}, "dtype_text": "TypeError: mojolearn.fem.{fn}: cell_tags has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "A number a cell. None is 0."},
+        {"name": "point_data", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 22}, "rank_pack": {"int": 241}, "extents_pack": {"int": 242}, "dtype_pack": {"int": 240}, "dtype_text": "TypeError: mojolearn.fem.{fn}: point_data has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "A number a vertex, (N,), or a row, (N, C): an array named point_data in the file. A .msh file holds rows of 1, 3 or 9."},
+        {"name": "cell_data", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 18}, "rank_pack": {"int": 201}, "extents_pack": {"int": 202}, "dtype_pack": {"int": 200}, "dtype_text": "TypeError: mojolearn.fem.{fn}: cell_data has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The same a cell, (E,) or (E, C), as estimate_error's eta; in a .vtk file the rows of facets are 0."}
+      ],
+      "params": [
+        {"name": "target", "type": "ignored", "default": null, "path": "write", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The path of the file to write; None answers its bytes."},
+        "cell_type",
+        {"name": "format", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"281": 0}}, {"accept": "spelling", "spellings": {"msh": 1, "vtk": 2}, "enum_text": "ValueError: mojolearn.fem: format must be 'msh', 'vtk' or None, got {repr}", "words": {"281": "code"}}], "kind_texts": ["TypeError: mojolearn.fem: format must be a str or None, got int", "TypeError: mojolearn.fem: format must be a str or None, got float", "TypeError: mojolearn.fem: format must be a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "'msh' or 'vtk'. None reads it from target's end."},
+        "device"],
+      "outputs": [{"name": "content", "kind": "data", "entry": true, "entry_omits": true, "dtype": "U8", "text": "uint8", "shape": "[...]", "doc": "The file's bytes, where target is None."}],
+      "conformance": {"refusal": {"param": "format", "kind": "str", "value": "stl", "text": "ValueError: mojolearn.fem: format must be 'msh', 'vtk' or None, got 'stl'"}, "verify_none": "It writes a file; the verify tests identity.s12.file-* hold its bytes and read it back."}
     }
   ]
 }

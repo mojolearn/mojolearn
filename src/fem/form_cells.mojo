@@ -334,7 +334,8 @@ def fm_inputs[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
         else:
             fm_place_of(i, u, m, fm_cell[P](i, m, t, 0), at.row, to)
         for side in range(form_sides(P)):
-            _fm_values(i, u, m, fm_cell[P](i, m, t, side), at.row_of(side), m.frame(side), q.a1, to + form_first_u(m.gd, m.comps, side))
+            var first = to + form_first_u(m.gd, m.comps, side)
+            _fm_values(i, u, m, fm_cell[P](i, m, t, side), at.row_of(side), m.frame(side), q.a1, first, first + m.comps)
         var behind = to + m.gd + form_slopes(m.gd, m.comps, P)
         comptime if P != FP_CELLS:
             for k in range(m.gd):
@@ -383,8 +384,8 @@ def fm_given_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: 
 
 
 @always_inline
-def _fm_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, frame: Int, state: Int, to: Int):
-    """u and grad u of every component at a side's point, from the unknowns' numbers at `state`."""
+def _fm_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, frame: Int, state: Int, to: Int, slopes_to: Int):
+    """u (at `to`) and grad u (at `slopes_to`, a row a component) at a side's point, from the unknowns' numbers at `state`."""
     for f in range(m.fields):
         var nb = ff(i, m.g, f, FF_NB)
         var bs = ff(i, m.g, f, FF_BS)
@@ -402,7 +403,7 @@ def _fm_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, 
                 total = D64_ZERO
                 for a in range(nb):
                     total = dadd(total, dmul(u.load(slopes + 3 * a + k), f32w(i, first + Int(i.load(map + a)) * bs + c)))
-                put32(i, to + m.comps + (comp + c) * m.gd + k, total)
+                put32(i, slopes_to + (comp + c) * m.gd + k, total)
 
 
 @always_inline

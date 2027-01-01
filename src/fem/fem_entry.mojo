@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE FUNCTIONS OF mojolearn.fem OVER A MESH AND ITS NAMED FORMS (lane w1234, 2026-12-31): the operations 0 to 13 of the table
+"""THE FUNCTIONS OF mojolearn.fem OVER A MESH AND ITS NAMED FORMS (lane w1234, 2026-12-31): the operations 0 to 13 but 4 of the table
 "mojolearn.fem.functions.v2" (fem/table_entry.mojo; core/schema/functions/fem.json describes the public functions over it).
 
-THE OPERATIONS: 0 create_interval, 1 create_rectangle, 2 create_box, 3 create_mesh, 4 refine, 5 function_space, 6 locate_dofs,
+THE OPERATIONS: 0 create_interval, 1 create_rectangle, 2 create_box, 3 create_mesh, (4 refine: fem/refine.mojo,) 5 function_space, 6 locate_dofs,
 7 quadrature, 8 tabulate, 9 assemble_matrix, 10 assemble_vector, 11 assemble_operator, 12 assemble_vjp, 13 dirichlet_bc.
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (the first fifteen; fem/table_entry.mojo states the others): 0 points (tabulate's too), 1 cells, 2 facets, 3 facet_tags, 4 dofmap, 5 coefficient,
@@ -38,19 +38,20 @@ from core.sparse_admit import (
     SPARSE_CSR, SPARSE_DESC_WORDS, SPARSE_LAYOUT_BIT, SPARSE_ONE_BASED, sparse_admit_csr32, sparse_desc_read,
 )
 from fem.reference import (
-    FK_HEXAHEDRON, FK_INTERVAL, FK_QUADRILATERAL, FK_TETRAHEDRON, FK_TRIANGLE, fem_cell_shape, fem_children,
-    fem_default_degree, fem_dim, fem_element, fem_facet_children, fem_facet_vertices, fem_gauss_count, fem_grid_cells,
-    fem_inner_children, fem_is_simplex, fem_kind_name, fem_kind_of, fem_rule, fem_vertices,
+    FK_HEXAHEDRON, FK_INTERVAL, FK_QUADRILATERAL, FK_TETRAHEDRON, FK_TRIANGLE, fem_cell_shape,
+    fem_default_degree, fem_dim, fem_element, fem_facet_vertices, fem_gauss_count, fem_grid_cells, fem_is_simplex, fem_kind_name,
+    fem_kind_of, fem_rule, fem_vertices,
 )
+from fem.refine_cells import FR_HELD, FR_HOLDER, FR_NO_CELL
 from fem.run import FemMatrix, FemPart, FemRun, fem_sized
 from fem.words import (
     FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_FOLDED, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
     FE_ADVECTION, FE_ADVECTION_PULL, FE_CSR_ORDER, FE_CSR_RANGE,
     FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_GRID_CELLS, FE_GRID_POINTS, FE_MASS,
-    FE_MASS_PULL, FE_MOST, FE_NEUMANN, FE_NEUMANN_PULL, FE_ORIENT, FE_ROBIN, FE_ROBIN_PULL, FE_SOURCE, FE_SOURCE_PULL,
+    FE_MASS_PULL, FE_MOST, FE_NEUMANN, FE_NEUMANN_PULL, FE_ORIENT, FE_PLACES, FE_ROBIN, FE_ROBIN_PULL, FE_SOURCE, FE_SOURCE_PULL,
     FE_STIFFNESS, FE_STIFFNESS_PULL, FE_TABULATE, FM_CELL, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BOX, FQ_BS, FQ_CBAR,
-    FQ_CELLS, FQ_CELLS_N, FQ_CHILD, FQ_COEF_COMPS, FQ_COEF_MODE, FQ_D, FQ_DOFMAP, FQ_FACETS, FQ_FACETS_N, FQ_FCHILD,
-    FQ_KIND, FQ_LAM, FQ_LAM_MODE, FQ_LBAR, FQ_NCHILD, FQ_NFCHILD, FQ_NODES_N, FQ_NV, FQ_NX, FQ_NY, FQ_NZ, FQ_PER,
+    FQ_CELLS, FQ_CELLS_N, FQ_COEF_COMPS, FQ_COEF_MODE, FQ_D, FQ_DOFMAP, FQ_FACETS, FQ_FACETS_N,
+    FQ_KIND, FQ_LAM, FQ_LAM_MODE, FQ_LBAR, FQ_NODES_N, FQ_NV, FQ_NX, FQ_NY, FQ_NZ, FQ_PER,
     FQ_POINTS, FQ_PROGRAM, FQ_SHAPE, FQ_TAGS, FQ_VBAR, FQ_VEL, FQ_VEL_MODE, FQ_VERTS_N,
 )
 from formats.sparse_make_run import _At
@@ -64,7 +65,6 @@ comptime FEM_CREATE_INTERVAL = 0
 comptime FEM_CREATE_RECTANGLE = 1
 comptime FEM_CREATE_BOX = 2
 comptime FEM_CREATE_MESH = 3
-comptime FEM_REFINE = 4
 comptime FEM_FUNCTION_SPACE = 5
 comptime FEM_LOCATE_DOFS = 6
 comptime FEM_QUADRATURE = 7
@@ -112,9 +112,9 @@ comptime _A_FIELDS = 16
 comptime _A_GEOMETRY = 17
 comptime _A_ALONG = 18
 comptime _A_SPACES = 19
-comptime _A_PLACES = 20
-comptime _A_CELLS_TO = 21
-comptime _A_POINTS_TO = 22
+comptime _A_X_CELLS = 20
+comptime _A_MARKED = 21
+comptime _A_X = 22
 comptime _A_PATH = 23
 comptime _Q_BOUNDARY_PROGRAM = 270
 comptime _Q_INTERIOR_PROGRAM = 271
@@ -274,20 +274,39 @@ def _put(mut r: FemRun, mut fields: FnResult, mut answers: LentAnswers, which: I
     r.give(part, to, answers.there, dtype)
 
 
-def _mesh_answer(mut r: FemRun, points: FemPart, cells: FemPart, facets: FemPart, tags: FemPart) raises -> Int:
+struct MeshMore(Copyable, Movable):
+    """An array that a mesh is answered with beside its own (fem/refine.mojo, fem/mesh_file.mojo): whole numbers, or (`single`) float32."""
+    var name: String
+    var part: FemPart
+    var shape: List[Int]
+    var single: Bool
+
+    def __init__(out self, var name: String, part: FemPart, var shape: List[Int], single: Bool):
+        self.name = name^
+        self.part = part
+        self.shape = shape^
+        self.single = single
+
+
+def _mesh_answer(mut r: FemRun, points: FemPart, cells: FemPart, facets: FemPart, tags: FemPart, more: List[MeshMore]) raises -> Int:
     """A mesh by its arrays."""
     var kind = r.get(FQ_KIND)
     var d = r.get(FQ_D)
     var nv = r.get(FQ_NV)
     var nfv = fem_facet_vertices(kind)
-    var names: List[String] = [String("points"), String("cells"), String("facets"), String("facet_tags"), String("cell_type")]
-    var dtypes: List[Int] = [FN_F32, FN_I32, FN_I32, FN_I32, FN_TEXT]
+    var names: List[String] = [String("points"), String("cells"), String("facets"), String("facet_tags")]
+    var dtypes: List[Int] = [FN_F32, FN_I32, FN_I32, FN_I32]
+    for k in range(len(more)):  # small-loop(the arrays beside a mesh's own)
+        names.append(more[k].name.copy())
+        dtypes.append(FN_F32 if more[k].single else FN_I32)
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(r.lent)
     _put(r, fields, answers, 0, [points.count // d, d], points, MEMBER_F32)
     _put(r, fields, answers, 1, [cells.count // nv, nv], cells, MEMBER_I32)
     _put(r, fields, answers, 2, [facets.count // nfv, nfv], facets, MEMBER_I32)
     _put(r, fields, answers, 3, [tags.count], tags, MEMBER_I32)
+    for k in range(len(more)):  # small-loop(as above)
+        _put(r, fields, answers, 4 + k, more[k].shape, more[k].part, MEMBER_F32 if more[k].single else MEMBER_I32)
     answers.give(fields)
     var kinds: List[String] = [fem_kind_name(kind)]
     fields.fields.append(field_text(String("cell_type"), kinds))
@@ -372,7 +391,8 @@ def _create(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     r.step[FE_GRID_POINTS](vertices, 16 * vertices * d)
     r.step[FE_GRID_CELLS](cells, 8 * cells * nv)
     var edge = r.boundary(True)
-    return _mesh_answer(r, FemPart(points_at, vertices * d), FemPart(cells_at, cells * nv), edge[0], edge[1])
+    return _mesh_answer(r, FemPart(points_at, vertices * d), FemPart(cells_at, cells * nv), edge[0], edge[1],
+                        List[MeshMore]())
 
 
 def _create_mesh(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -385,7 +405,7 @@ def _create_mesh(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var edge = r.boundary(False)
     _checked(r, who)
     return _mesh_answer(r, FemPart(r.get(FQ_POINTS), r.get(FQ_VERTS_N) * r.get(FQ_D)),
-                        FemPart(r.get(FQ_CELLS), cells * r.get(FQ_NV)), edge[0], edge[1])
+                        FemPart(r.get(FQ_CELLS), cells * r.get(FQ_NV)), edge[0], edge[1], List[MeshMore]())
 
 
 def _narrow(values: List[Int]) -> List[Int32]:
@@ -421,55 +441,6 @@ def _given_facets(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String) raises -
     r.set(FQ_FACETS_N, count)
     r.set(FQ_TAGS, tags_at)
     return True
-
-
-def _refine(a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    """Every cell cut by halving its edges: the nodes of the degree 2 element are the new mesh's vertices."""
-    var who = String("refine")
-    var r = _open(a, q, who, 2, 1)
-    var kind = r.get(FQ_KIND)
-    var nv = r.get(FQ_NV)
-    var cells = r.get(FQ_CELLS_N)
-    r.number()
-    var nodes = r.nodes()
-    var points = r.node_points()
-    var el = fem_element(kind, 2)
-    var cut = fem_children(el)
-    var per = len(cut) // nv
-    if kind == FK_TETRAHEDRON:
-        cut.extend(Span(fem_inner_children()))
-    var cut_at = r.put_ints(_narrow(cut))
-    r.set(FQ_CHILD, cut_at)
-    r.set(FQ_NCHILD, per)
-    var made = r.children(per)
-    var facets = FemPart(0, 0)
-    var tags = FemPart(0, 0)
-    var with_facets = _given_facets(r, a, q, who)
-    if with_facets:
-        var count = r.get(FQ_FACETS_N)
-        r.step[FE_CHECK_INDEX](count, 2 * count * r.nfv, r.get(FQ_FACETS), r.nfv, r.get(FQ_VERTS_N))
-        var halves = fem_facet_children(r.nfv)
-        var each = len(halves) // (2 * r.nfv)
-        var halves_at = r.put_ints(_narrow(halves))
-        r.set(FQ_FCHILD, halves_at)
-        r.set(FQ_NFCHILD, each)
-        var found = r.facet_children(each)
-        facets = found[0]
-        tags = found[1]
-    _checked(r, who)
-    # the new mesh, for the order of its simplices' vertices and, where no facets were given, its boundary
-    r.set(FQ_POINTS, points.at)
-    r.set(FQ_VERTS_N, nodes)
-    r.set(FQ_CELLS, made.at)
-    r.set(FQ_CELLS_N, cells * per)
-    if fem_is_simplex(kind):
-        r.step[FE_ORIENT](cells * per, 64 * cells * per, made.at)
-    if not with_facets:
-        var edge = r.boundary(False)
-        facets = edge[0]
-        tags = edge[1]
-    _checked(r, who)
-    return _mesh_answer(r, points, made, facets, tags)
 
 
 # ---------------------------------------------------------------- the spaces
@@ -514,13 +485,19 @@ def _function_space(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         r.number()
         count = r.nodes()
     var points = r.node_points()
+    # of every node the least cell that holds it (a point that is no cell's vertex: -1)
+    var holder = r.m.take_ints(count)
+    r.step[FE_PLACES](count, count, holder, 1, 0, 1, FR_NO_CELL)
+    r.step[FR_HOLDER](cells, 2 * cells * r.nb, r.get(FQ_DOFMAP), r.nb, holder)
+    r.step[FR_HELD](count, count, holder)
     _checked(r, who)
-    var names: List[String] = [String("dofmap"), String("dof_points"), String("num_dofs")]
-    var dtypes: List[Int] = [FN_I32, FN_F32, FN_I64]
+    var names: List[String] = [String("dofmap"), String("dof_points"), String("num_dofs"), String("dof_cells")]
+    var dtypes: List[Int] = [FN_I32, FN_F32, FN_I64, FN_I32]
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(r.lent)
     _put(r, fields, answers, 0, [cells, r.nb], FemPart(r.get(FQ_DOFMAP), cells * r.nb), MEMBER_I32)
     _put(r, fields, answers, 1, [count, r.get(FQ_D)], points, MEMBER_F32)
+    _put(r, fields, answers, 3, [count], FemPart(holder, count), MEMBER_I32)
     answers.give(fields)
     fields.alloc_ints(2, List[Int](), [count])
     return fields.mint()
@@ -1027,8 +1004,6 @@ def fem_named_call(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         return _create(operation, a, q)
     if operation == FEM_CREATE_MESH:
         return _create_mesh(a, q)
-    if operation == FEM_REFINE:
-        return _refine(a, q)
     if operation == FEM_FUNCTION_SPACE:
         return _function_space(a, q)
     if operation == FEM_LOCATE_DOFS:
