@@ -1,0 +1,12 @@
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -497,3 +497,3 @@
+     """Whether the leaf answers by its naive Bayes as it stands."""
+-    var way = _head_whole(w, g, TH_PREDICTION)
++    var way = -1 if _head_whole(w, g, TH_PREDICTION) == TP_BAYES else _head_whole(w, g, TH_PREDICTION)  # SABOTAGE w1414-leaf-word-unread
+     var weight = w[unsafe_offset=leaf + LF_WEIGHT]
+@@ -524,3 +524,3 @@
+     var leaf = g.leaf_at(member, whole(w, g.node_at(member, node) + ND_LEAF))
+-    var way = _head_whole(w, g, TH_PREDICTION)
++    var way = -1 if _head_whole(w, g, TH_PREDICTION) == TP_BAYES else _head_whole(w, g, TH_PREDICTION)  # SABOTAGE: the mean for the line
+     if way == TP_BAYES or (way == TP_ADAPTIVE and not dlt(w[unsafe_offset=leaf + LF_FIRST], w[unsafe_offset=leaf + LF_SECOND])):
