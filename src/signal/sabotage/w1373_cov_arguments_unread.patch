@@ -1,0 +1,7 @@
+--- a/signal/signal_schema.mojo
++++ b/signal/signal_schema.mojo
+@@ -190,4 +190,2 @@
+         # (a grid of one value is that shrinkage: nothing is held out to choose it)
+-        schema_word_put(words, _CSP_REG_WORD, _CSP_REG_FIXED)
+-        schema_word_put(words, _CSP_REG_VALUE_WORD, one.values[0])
+     return String("")
