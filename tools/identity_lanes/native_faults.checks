@@ -3448,6 +3448,9 @@ checks/native_tests/device_room_batches_device.mojo	conformal/sabotage/w1383_bat
 # w1383-block-of-the-first-rows (GPU): x_ann/tsne_device.mojo _asked_rows takes the first rows' distances for every block.
 # device_room_batches_device FAILS ("case 10")
 checks/native_tests/device_room_batches_device.mojo	x_ann/sabotage/w1383_block_of_the_first_rows.patch
+# w1383-second-pass-skipped (GPU): gbdt's monotone score kernel, in a launch of one block, leaves out the first 256 candidates.
+# device_room_batches_device FAILS ("case 12")
+checks/native_tests/device_room_batches_device.mojo	gbdt/sabotage/w1383_second_pass_skipped.patch
 # w1200b-gradient-handed-back-early: Tape._backward hands a node's gradient buffer back before the node's own backward
 # ran. autograd_step_placement case 2 FAILS (the same count: 3 fewer slots, expected 2)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_gradient_handed_back_early.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1

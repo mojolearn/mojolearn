@@ -10,7 +10,7 @@ A case fails too when the bound made no batch smaller: then the operation never 
 What an answer should BE is not judged here: each operation has its own checks and verify tests.
 
   both columns (the program's builder asks: `session_room`)
-    0  stats.monte_carlo_test   twelve drawn samples of five values: a sample is drawn by its own number
+    0  stats.monte_carlo_test   twelve drawn samples of six values: a sample is drawn by its own number
     1  stats.power              two sample sizes of ten pairs, Yuen's test, whose samples are sorted a batch at a time
     2  stats.spearmanrho        twelve of the 720 arrangements of six pairs (PermutationMethod)
     3  stats.goodness_of_fit    eleven drawn samples of six values, each fitted anew
@@ -23,13 +23,14 @@ What an answer should BE is not judged here: each operation has its own checks a
     9  GaussianProcessClassifier  three one-vs-rest classes
    10  TSNE(metric='manhattan')   the neighbours of six rows
    11  signal.freqresp            300 frequencies of a system of three states: two ranges
-   12  GradientBoosting           the borders of three columns, by GreedyLogSum and by the exact program of MinEntropy
+   12  GradientBoosting           the borders of three columns, by GreedyLogSum and by the exact program of MinEntropy;
+                                  then the score launches of both searchers under a monotone sign
    13  ExtraTreesClassifier       three trees: depth first, best first, and bootstrapped with a class weight a tree
    14  KernelExplainer            three rows of a linear model
    15  spatial_autocorr, nhood_enrichment, ripley through their entries (their drivers: device_room_check.mojo)
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
-process, so the cases run in order. Light: no input has more than 24 values but the frequencies.
+process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
 The cases of both columns are run by device_room_batches.mojo, a GPU's own by device_room_batches_device.mojo; no `main()`
 here. Fault arms: tools/identity_lanes/native_faults.checks, the rows of the two."""
 from checks.native_tests.parity_b_common import (
@@ -221,11 +222,42 @@ def _fitted(which: Int) raises -> List[UInt8]:
             kw.put_text("bootstrap_type", "No")
             kw.put_float("random_strength", 0.0)
             kw.put_int("random_seed", 0)
-            kw.put_text("feature_border_type", "GreedyLogSum" if kind == 0 else "MinEntropy")
+            kw.put_text("feature_border_type", String("GreedyLogSum") if kind == 0 else String("MinEntropy"))
             var made = pb_new("GradientBoosting", kw)
             try:
                 pb_fit(made, x, 8, 3, y)
                 _bytes_of(pb_call(made, "predict", x, 8, 3), kept)
+            finally:
+                pb_free(made)
+        # a sign on the second column: 381 candidates, which are two blocks of the greedy searcher's score launch and three of
+        # the pointwise one's, or one. The step at the middle of that column is the best split, candidate 190
+        var wide = List[Float32](capacity=384)
+        var steps = List[Float32](capacity=128)
+        for i in range(128):  # small-loop(the rows)
+            wide.append(Float32((37 * i) % 128))
+            wide.append(Float32(i))
+            wide.append(Float32((91 * i) % 128))
+            steps.append(Float32((8 if i >= 64 else 0) + (37 * i) % 128 // 32))
+        for kind in range(2):  # small-loop(the two searchers)
+            var kw = Kw()
+            kw.put_text("loss_function", "RMSE")
+            kw.put_int("iterations", 1)
+            kw.put_int("depth", 2)
+            kw.put_int("border_count", 128)
+            kw.put_text("grow_policy", "SymmetricTree")
+            kw.put_text("boosting_type", "Plain")
+            kw.put_text("score_function", "L2")
+            kw.put_int("leaf_estimation_iterations", 1)
+            kw.put_text("bootstrap_type", "No")
+            kw.put_float("random_strength", 0.0)
+            kw.put_bool("boost_from_average", False)
+            kw.put_bool("use_pointwise_searcher", kind == 1)
+            kw.put_text("monotone_constraints", "(0,1,0)")
+            kw.put_int("random_seed", 0)
+            var made = pb_new("GradientBoosting", kw)
+            try:
+                pb_fit(made, wide, 128, 3, steps)
+                _bytes_of(pb_call(made, "predict", wide, 128, 3), kept)
             finally:
                 pb_free(made)
     else:
