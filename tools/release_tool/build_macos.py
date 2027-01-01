@@ -116,6 +116,13 @@ class BuildMacos:
              "--runtime-dir", runtime, "--version", self.version, "--macos-floor", MACOS_FLOOR]
             + (["--modes", self.args.modes] if self.args.modes else []),
             self.rel / "logs" / "pack-macos.log", cwd=self.repo)
+        # THE WHEEL SIZES (tools/ops/wheel_sizes.py: a listing of the packed wheel, seconds), compared with the last macOS
+        # table of any release here; a report: no limit is given, and a listing that fails fails nothing (check=False)
+        last = max(self.dir.parent.glob("*/*/wheel-sizes/macos/wheel_sizes.tsv"), key=lambda p: p.stat().st_mtime, default=None)
+        sizes_log = self.rel / "logs" / "wheel-sizes-macos.log"
+        run([PY, "tools/ops/wheel_sizes.py", *sorted(out.glob("*.whl")), "--out", self.rel / "wheel-sizes" / "macos"]
+            + (["--previous", last.parent] if last else []), sizes_log, check=False, cwd=self.repo)
+        print(sizes_log.read_text(errors="replace"), end="")
         # THE macOS NATIVE ARCHIVE (docs/release/HOMEBREW.md): the wheel just packed, repackaged (its library files byte
         # for byte, the frozen commit's headers), as the Linux build job does for its wheels
         # (archive itself refuses wheels that do not match out/SHA256SUMS and a set with no core archive)
