@@ -146,6 +146,7 @@ from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
+from core.trace_stage import trace_stage
 from checks.numerics import ftz, identical_exp, identical_mul_add, identical_mul, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 from mamba.impl.ops.m1_persistent_scan import m1_persistent_scan
@@ -510,11 +511,11 @@ def selective_scan_fn(
         ctx.synchronize()
 
     # CONTRACT SECTION 7's card order, exactly: scan.y, scan.h, skip.output.
-    trace.record_device(ctx, prefix + ".scan.y", y, m * dim)
-    trace.record_device(
-        ctx, prefix + ".scan.h", h_state, batch * dim * MAX_DSTATE
+    trace_stage(trace, ctx, prefix, ".scan.y", y, m * dim)
+    trace_stage(
+        trace, ctx, prefix, ".scan.h", h_state, batch * dim * MAX_DSTATE
     )
-    trace.record_device(ctx, prefix + ".skip.output", output, m * dim)
+    trace_stage(trace, ctx, prefix, ".skip.output", output, m * dim)
 
 
 def _require(got: Int, want: Int, name: String, shape: String) raises:

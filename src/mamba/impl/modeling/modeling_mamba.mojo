@@ -176,6 +176,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
+from core.trace_stage import trace_stage
 # Public Mamba forward keeps full-FP32 projection operands in every mode.
 # False bypasses NVIDIA TF32 vendor dispatch; IDENTICAL arithmetic is unchanged.
 from mamba.impl.modules.idn_gemm_ws import mamba_proj_gemm
@@ -1484,8 +1485,8 @@ def mamba_selective_scan(
             block_dim=(MAMBA_TPB, 1, 1),
         )
     _m1_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".softplus.out", stages.softplus_out, m * di
+    trace_stage(
+        trace, ctx, prefix, ".softplus.out", stages.softplus_out, m * di
     )
 
     # The recurrence (:246-258) == `selective_scan_ref:160-189`, seams S5-S11.
@@ -1540,8 +1541,8 @@ def mamba_selective_scan(
             block_dim=(MAMBA_TPB, 1, 1),
         )
     _m1_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".gate.out", stages.gate_out, m * di
+    trace_stage(
+        trace, ctx, prefix, ".gate.out", stages.gate_out, m * di
     )
 
 
@@ -1787,8 +1788,8 @@ def mamba_mixer_forward(
         dm,
         _gemm_op_nt(),
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".in_proj.out", stages.in_proj, m * 2 * di
+    trace_stage(
+        trace, ctx, prefix, ".in_proj.out", stages.in_proj, m * 2 * di
     )
 
     # ---- A = -exp(A_log) (:373). S15.
@@ -1809,8 +1810,8 @@ def mamba_mixer_forward(
             block_dim=(MAMBA_TPB, 1, 1),
         )
     _m1_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".A.out", stages.a_out, di * D_STATE
+    trace_stage(
+        trace, ctx, prefix, ".A.out", stages.a_out, di * D_STATE
     )
 
     # ---- chunk(2, dim=1) (:396): DEVIATION 730, a column offset, no copy.
@@ -1829,14 +1830,14 @@ def mamba_mixer_forward(
         di,
     )
     _m1_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".conv.out", stages.conv_out, m * di
+    trace_stage(
+        trace, ctx, prefix, ".conv.out", stages.conv_out, m * di
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".silu.out", stages.silu_out, m * di
+    trace_stage(
+        trace, ctx, prefix, ".silu.out", stages.silu_out, m * di
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".conv.window", stages.conv_win, b * di * D_CONV
+    trace_stage(
+        trace, ctx, prefix, ".conv.window", stages.conv_win, b * di * D_CONV
     )
     # The state carries the NEW window into the next call. A copy, and it
     # happens after `conv.window` is recorded so the stage is the window as
@@ -1849,8 +1850,8 @@ def mamba_mixer_forward(
     mamba_proj_gemm(
         ctx, stages.x_proj, stages.silu_out, w.w_x, m, xr, di, _gemm_op_nt()
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".x_proj.out", stages.x_proj, m * xr
+    trace_stage(
+        trace, ctx, prefix, ".x_proj.out", stages.x_proj, m * xr
     )
 
     # ---- torch.split (:437-441). DEVIATION 728: materialized. Copies.
@@ -1892,8 +1893,8 @@ def mamba_mixer_forward(
     mamba_proj_gemm(
         ctx, stages.dt_proj, stages.dt_low, w.w_dt, m, di, r, _gemm_op_nt()
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".dt_proj.out", stages.dt_proj, m * di
+    trace_stage(
+        trace, ctx, prefix, ".dt_proj.out", stages.dt_proj, m * di
     )
 
     # ---- the scan and the two steps around it that this file owns
@@ -1916,8 +1917,8 @@ def mamba_mixer_forward(
         di,
         _gemm_op_nt(),
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".out_proj.out", stages.out_proj, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".out_proj.out", stages.out_proj, m * dm
     )
 
 
@@ -1990,18 +1991,18 @@ def mamba_block_forward(
     var dm = dims.d_model
     var m = b * l
 
-    trace.record_device[DType.float32](ctx, prefix + ".input.x", x, m * dm)
+    trace_stage(trace, ctx, prefix, ".input.x", x, m * dm)
 
     # ---- residual = hidden_states (:521): a NAME, not a copy. `x` is read
     #      again at S16 and nothing writes it.
     # ---- self.norm(...) (:522) == MambaRMSNorm.forward (:495-499). S1-S4.
     mamba_rms_norm(ctx, stages.norm_sumsq, stages.norm_out, x, w.norm_w, m, dm)
     _m1_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm.sumsq", stages.norm_sumsq, m
+    trace_stage(
+        trace, ctx, prefix, ".norm.sumsq", stages.norm_sumsq, m
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm.out", stages.norm_out, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".norm.out", stages.norm_out, m * dm
     )
 
     # ---- self.mixer(...) (:526).
@@ -2027,6 +2028,6 @@ def mamba_block_forward(
             block_dim=(MAMBA_TPB, 1, 1),
         )
     _m1_final_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".residual.out", stages.residual_out, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".residual.out", stages.residual_out, m * dm
     )
