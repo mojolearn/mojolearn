@@ -2,8 +2,8 @@ diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 index f04acae53a..a95ea6d72a 100644
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -1082,6 +1082,10 @@ def sc_iv_rank_unit(j: Int, d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64,
-         var vi = bf[unsafe_offset=i * sc_of_stride(bmax) + SCF_IV]
+@@ -2065,6 +2065,10 @@ def sc_iv_rank_unit(j: Int, d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64,
+             continue
          if vi > vj or (vi == vj and i < j):
              place += 1
 +    from std.sys import is_defined

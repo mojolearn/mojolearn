@@ -96,15 +96,22 @@ def _number[W: DType](points: MutPointer[Scalar[W], MutAnyOrigin], i: Int) -> D6
 
 
 @always_inline
-def law_normal_at[W: DType](points: MutPointer[Scalar[W], MutAnyOrigin], engine_d: Int, paired: Bool, i: Int, k: Int) -> D64:
-    """Normal value k of point i (module note)."""
-    if not paired:
-        var u = _number[W](points, i * engine_d + k)
-        return sd_ndtri(dadd(D64_HALF, dmul(_ALMOST_ONE, dsub(u, D64_HALF))))
-    var one = i * engine_d + k - k % 2
+def law_normal_at[W: DType](points: MutPointer[Scalar[W], MutAnyOrigin], engine_d: Int, i: Int, k: Int) -> D64:
+    """Normal value k of point i, by the quantile (module note)."""
+    var u = _number[W](points, i * engine_d + k)
+    return sd_ndtri(dadd(D64_HALF, dmul(_ALMOST_ONE, dsub(u, D64_HALF))))
+
+
+@always_inline
+def law_pair_at[W: DType](points: MutPointer[Scalar[W], MutAnyOrigin], engine_d: Int, d: Int, i: Int, pair: Int, z: LawU64P):
+    """Box and Muller's two values of coordinates 2 pair and 2 pair + 1 of point i, written to their places of the n d values at z
+    (the second of an odd d's last pair is no value): one logarithm and one root a pair."""
+    var one = i * engine_d + 2 * pair
     var r = dsqrt(dneg(dmul(D64_TWO, dlog(_number[W](points, one)))))
     var turn = dmul(D64_TWO, _number[W](points, one + 1))  # times pi
-    return dmul(r, dcospi(turn) if k % 2 == 0 else dsinpi(turn))
+    z.unsafe_store(i * d + 2 * pair, dmul(r, dcospi(turn)))
+    if 2 * pair + 1 < d:
+        z.unsafe_store(i * d + 2 * pair + 1, dmul(r, dsinpi(turn)))
 
 
 @always_inline
@@ -198,8 +205,12 @@ def _normal_host[W: DType](r: LawRun, table: QmcTable, dst: LawU64P) raises:
 
     def task(t: Int) {imm up, imm zp, imm mean, imm root, imm dst, imm n, imm d, imm engine_d, imm paired, imm rooted, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's samples
-            for k in range(d):  # the normal values
-                zp.unsafe_store(i * d + k, law_normal_at[W](up, engine_d, paired, i, k))
+            if paired:
+                for pair in range((d + 1) // 2):  # the pairs of normal values
+                    law_pair_at[W](up, engine_d, d, i, pair, zp)
+            else:
+                for k in range(d):  # the normal values
+                    zp.unsafe_store(i * d + k, law_normal_at[W](up, engine_d, i, k))
             for j in range(d):  # the coordinates
                 dst.unsafe_store(i * d + j, law_sample_at(zp, mean, root, rooted, d, i, j))
 
@@ -274,12 +285,21 @@ def law_run_host(r: LawRun, table: QmcTable, dst: LawU64P) raises:
 
 
 def law_normal_kernel[W: DType](points: MutPointer[Scalar[W], MutAnyOrigin], z: LawU64P, engine_d: Int32, d: Int32,
-                                paired: Int32, count: Int64):
+                                count: Int64):
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(count):
         return
     var i = e // Int(d)
-    z.unsafe_store(e, law_normal_at[W](points, Int(engine_d), paired != 0, i, e - i * Int(d)))
+    z.unsafe_store(e, law_normal_at[W](points, Int(engine_d), i, e - i * Int(d)))
+
+
+def law_pair_kernel[W: DType](points: MutPointer[Scalar[W], MutAnyOrigin], z: LawU64P, engine_d: Int32, d: Int32,
+                              pairs: Int32, count: Int64):
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(count):
+        return
+    var i = e // Int(pairs)
+    law_pair_at[W](points, Int(engine_d), Int(d), i, e - i * Int(pairs), z)
 
 
 def law_sample_kernel(z: LawU64P, mean: LawU64P, root: LawU64P, dst: LawU64P, rooted: Int32, d: Int32, count: Int64):
@@ -336,9 +356,15 @@ def _normal_device[W: DType](ctx: DeviceContext, r: LawRun, table: QmcTable, dst
     var z = ctx.enqueue_create_buffer[DType.uint64](count)
     var mean = _words_up(ctx, r.mean)
     var root = _words_up(ctx, r.root)
-    ctx.enqueue_function[law_normal_kernel[W]](
-        up, z.unsafe_ptr(), Int32(r.engine_d), Int32(r.d), Int32(r.paired), Int64(count),
-        grid_dim=(_groups(count), 1, 1), block_dim=(LAW_TPB, 1, 1))
+    if r.paired != 0:
+        var pairs = (r.d + 1) // 2  # of a point
+        ctx.enqueue_function[law_pair_kernel[W]](
+            up, z.unsafe_ptr(), Int32(r.engine_d), Int32(r.d), Int32(pairs), Int64(r.n * pairs),
+            grid_dim=(_groups(r.n * pairs), 1, 1), block_dim=(LAW_TPB, 1, 1))
+    else:
+        ctx.enqueue_function[law_normal_kernel[W]](
+            up, z.unsafe_ptr(), Int32(r.engine_d), Int32(r.d), Int64(count),
+            grid_dim=(_groups(count), 1, 1), block_dim=(LAW_TPB, 1, 1))
     ctx.enqueue_function[law_sample_kernel](
         z.unsafe_ptr(), mean.unsafe_ptr(), root.unsafe_ptr(), dst, Int32(1 if len(r.root) > 0 else 0),
         Int32(r.d), Int64(count), grid_dim=(_groups(count), 1, 1), block_dim=(LAW_TPB, 1, 1))

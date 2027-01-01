@@ -400,9 +400,11 @@ def mi_dd_unit(t: Int, f: FP, q: IP):
     var tb = p(q, 6) + t * p(q, 7)
     var rb = tb + kx * ky
     var cb = rb + kx
+    var xc = p(q, 0) + t
+    var yc = p(q, 3)
     for i in range(n):
-        var a = Int(ld(f, p(q, 0) + i * d + t))
-        var b = Int(ld(f, p(q, 3) + i))
+        var a = Int(ld(f, xc + i * d))
+        var b = Int(ld(f, yc + i))
         sti(f, tb + a * ky + b, ldi(f, tb + a * ky + b) + 1)
         sti(f, rb + a, ldi(f, rb + a) + 1)
         sti(f, cb + b, ldi(f, cb + b) + 1)
@@ -413,13 +415,14 @@ def mi_dd_unit(t: Int, f: FP, q: IP):
     var logn = logf(nf)
     var s = Float32(0)
     for a in range(kx):
+        var loga = logf(Float32(ldi(f, rb + a)))  # (the row's, once for its cells)
         for b in range(ky):
             var cab = ldi(f, tb + a * ky + b)
             if cab == 0:
                 continue
             var cf = Float32(cab)
             var cnm = div(cf, nf)
-            var outer = add(logf(Float32(ldi(f, rb + a))), logf(Float32(ldi(f, cb + b))))
+            var outer = add(loga, logf(Float32(ldi(f, cb + b))))
             var term = add(mul(cnm, sub(logf(cf), logn)), mul(cnm, sub(add(logn, logn), outer)))
             if abs(term) < Float32(1.1920929e-07):
                 term = Float32(0)

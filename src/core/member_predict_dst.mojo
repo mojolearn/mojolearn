@@ -11,7 +11,7 @@ from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import XP_DEV_NARROWED, XP_DEV_PLACED
+from core.xp_dev_placed import XP_DEV_NARROWED, XP_DEV_PLACED
 from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_new, member_x_word
 from core.member_device_io import MemberLent, member_handoff_infinite, member_y_floats  # lane w1143: `member_lent_floats`
 from core.member_dtypes import MEMBER_I32

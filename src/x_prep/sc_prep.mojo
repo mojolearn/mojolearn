@@ -773,11 +773,13 @@ def sp_gather_csr_unit(t: Int, f: FP, q: IP):
         f.unsafe_store(g + c * n + t, Float32(0))
     var lo = ldi(f, p(q, 0) + row)
     var hi = ldi(f, p(q, 0) + row + 1)
+    var ix = p(q, 1)
+    var data = p(q, 2)
     for e in range(lo, hi):
-        var c = ldi(f, p(q, 1) + e) - c0
+        var c = ldi(f, ix + e) - c0
         if c >= 0 and c < dc:
             var at = g + c * n + t
-            f.unsafe_store(at, add(raw(f, at), ld(f, p(q, 2) + e)))
+            f.unsafe_store(at, add(raw(f, at), ld(f, data + e)))
     if pre != SP_PRE_NONE:
         for c in range(dc):
             var at = g + c * n + t
@@ -1304,7 +1306,9 @@ def sp_rank_unit(t: Int, f: FP, q: IP):
         var lo = c * cl
         var n = min(d - lo, cl)
         var base = p(q, 5) + 2 * (b * d + lo)
-        r += _rank_lower(f, kb, grp, gb, base, n, cls, word) - _rank_lower(f, kb, grp, gb, base, n, cls, UInt64(0))
+        r += _rank_lower(f, kb, grp, gb, base, n, cls, word)
+        if cls != UInt64(0):  # (no class is below 0, one group's only one: nothing to search for)
+            r -= _rank_lower(f, kb, grp, gb, base, n, cls, UInt64(0))
     sti(f, p(q, 4) + t, r)
 
 
@@ -1706,7 +1710,7 @@ def sp_loess_unit(t: Int, f: FP, q: IP):
         var u = Float32(0)
         if h > Float32(0):
             u = div(sub(x, x0), h)
-            var r = div(dist, h)
+            var r = abs(u)  # dist / h: the one quotient, its sign off (rounding to nearest is symmetric)
             var c = sub(Float32(1), mul(mul(r, r), r))
             w = mul(mul(c, c), c)
         var y = ld(f, SY + k)
@@ -1833,11 +1837,13 @@ def sp_scan_top_unit(t: Int, f: FP, q: IP):
     """q = [PART, nb]; t = 0. PART becomes its exclusive prefix sums (nb = ceil(n / 1024) blocks: a short serial
     pass over the block sums, the scan's middle step)."""
     var acc = 0
-    for i in range(p(q, 1)):
-        var v = ldi(f, p(q, 0) + i)
-        sti(f, p(q, 0) + i, acc)
+    var part = p(q, 0)
+    var nb = p(q, 1)
+    for i in range(nb):
+        var v = ldi(f, part + i)
+        sti(f, part + i, acc)
         acc += v
-    sti(f, p(q, 0) + p(q, 1), acc)
+    sti(f, part + nb, acc)
 
 
 def sp_scan_fill_unit(t: Int, f: FP, q: IP):
@@ -1847,11 +1853,13 @@ def sp_scan_fill_unit(t: Int, f: FP, q: IP):
     var lo = t * SP_SCAN_BLOCK
     var hi = min(n, lo + SP_SCAN_BLOCK)
     var acc = ldi(f, p(q, 2) + t)
+    var cnt = p(q, 0)
+    var o = p(q, 3)
     for i in range(lo, hi):
-        sti(f, p(q, 3) + i, acc)
-        acc += ldi(f, p(q, 0) + i)
+        sti(f, o + i, acc)
+        acc += ldi(f, cnt + i)
     if hi == n:
-        sti(f, p(q, 3) + n, acc)
+        sti(f, o + n, acc)
 
 
 def sp_compact_unit(t: Int, f: FP, q: IP):
@@ -1879,19 +1887,24 @@ def sp_csr_select_unit(t: Int, f: FP, q: IP):
     `sp_csr_count_unit` (one op for both passes: q[7] >= 0 counts)."""
     var lo = ldi(f, p(q, 0) + t)
     var hi = ldi(f, p(q, 0) + t + 1)
+    var ix = p(q, 1)
+    var inv = p(q, 3)
     if p(q, 7) >= 0:
         var c = 0
         for e in range(lo, hi):
-            if ldi(f, p(q, 3) + ldi(f, p(q, 1) + e)) >= 0:
+            if ldi(f, inv + ldi(f, ix + e)) >= 0:
                 c += 1
         sti(f, p(q, 7) + t, c)
         return
     var w = ldi(f, p(q, 4) + t)
+    var data = p(q, 2)
+    var oix = p(q, 5)
+    var odata = p(q, 6)
     for e in range(lo, hi):
-        var nc = ldi(f, p(q, 3) + ldi(f, p(q, 1) + e))
+        var nc = ldi(f, inv + ldi(f, ix + e))
         if nc >= 0:
-            sti(f, p(q, 5) + w, nc)
-            f.unsafe_store(p(q, 6) + w, raw(f, p(q, 2) + e))
+            sti(f, oix + w, nc)
+            f.unsafe_store(odata + w, raw(f, data + e))
             w += 1
 
 

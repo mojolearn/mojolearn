@@ -158,6 +158,8 @@ def ii_sub_unit(t: Int, f: FP, q: IP):
     for a in range(d):
         if _active(f, nb1, a, j):
             pp += 1
+    var G = p(q, 0)
+    var GS = p(q, 3)
     var r = 0
     for a in range(d):
         if not _active(f, nb1, a, j):
@@ -166,7 +168,7 @@ def ii_sub_unit(t: Int, f: FP, q: IP):
         for b in range(d):
             if not _active(f, nb1, b, j):
                 continue
-            st(f, p(q, 3) + r * pp + c, ld(f, p(q, 0) + a * d + b))
+            st(f, GS + r * pp + c, ld(f, G + a * d + b))
             c += 1
         r += 1
 

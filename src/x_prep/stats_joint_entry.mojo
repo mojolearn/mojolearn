@@ -29,6 +29,7 @@ random_table.rvs, whose margins size its program: how many observations a table 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
 from core.d64_words import D64, D64_ONE, D64_ZERO, dw
+from core.device_room import session_room
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, fn_array, fn_numbers
 from core.native_descriptor_abi import NativeDescriptorError
@@ -324,7 +325,9 @@ def _random_table(mut lent: StatsLent, method: Int, a: FnIntPtr, q: FnIntPtr, f:
         if n > 0:
             prep_program_stage(prog.program, SN_MARGIN, n, uptor, r, of_row)
             prep_program_stage(prog.program, SN_MARGIN, n, uptoc, c, of_col)
-        var batch = max(1, min(points, _BATCH_WORDS // max(1, n + r * c)))
+        # (lane w1377: fewer where the device has less free; a table is drawn by its own number)
+        var per = max(1, n + r * c)
+        var batch = max(1, min(points, session_room(min(points * per, _BATCH_WORDS), 4) // per))
         var idx = prog.work(batch * n)
         var room = prog.work(batch * r * c)
         var first = 0

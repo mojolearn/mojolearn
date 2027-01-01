@@ -8,7 +8,7 @@ classdef SequentialLR < mojolearn.Model
 %     optimizer: The optimizer every schedule steps; it is kept alive while the schedule lives (estimator, required).
 %     schedulers: One to eight schedules over the same optimizer (not ReduceLROnPlateau); they are kept alive while this schedule lives (estimator_list, required).
 %     milestones: The rising epochs at which the next schedule starts; one fewer than the schedules (list|tuple|int, required).
-%     last_epoch: Must be -1 (the schedule starts at its first step; resume with load_state_dict) (int, default -1).
+%     last_epoch: The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (int, default -1).
 %   Methods: step, get_last_lr, state_dict, load_state_dict
 %   Fitted attributes (properties): last_epoch, base_lrs, optimizer
 %

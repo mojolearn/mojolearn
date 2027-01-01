@@ -197,9 +197,10 @@ def host_chunk_partials(values: List[Float32], n: Int) -> List[Float32]:
     `values[0:n]`: slot `t` of chunk `c` holds `ftz(values[c*W + t])`
     (`+0.0` past `n`), the halving tree `slab[t] = ftz(slab[t] +
     slab[t + step])` (`pinned_sum.mojo:108-135`)."""
-    var partials = List[Float32]()
+    var chunks = chunk_count(n)
+    var partials = List[Float32](capacity=chunks)
     var slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
-    for c in range(chunk_count(n)):
+    for c in range(chunks):
         for t in range(PINNED_SUM_W):
             var i = c * PINNED_SUM_W + t
             slab[t] = ftz(values[i]) if i < n else Float32(0.0)
@@ -316,14 +317,14 @@ def host_point_estimate(
 ) raises -> Float32:
     """`estimator.mojo::point_estimate_host` (`:537`), line for line, with
     `host_sorted_by_key` for its stable insertion sort (the same bits)."""
-    var a = List[Float32]()
-    var b = List[Float32]()
+    var a = List[Float32](capacity=n)
     for i in range(n):
         a.append(ftz(x[i * n_features]))
-        if n_features > 1:
-            b.append(ftz(x[i * n_features + 1]))
-        else:
-            b.append(Float32(0.0))
+    var b = List[Float32]()
+    if stat_columns_needed(stat) > 1:  # (the one-column statistics read `a` alone)
+        b = List[Float32](capacity=n)
+        for i in range(n):
+            b.append(ftz(x[i * n_features + 1]) if n_features > 1 else Float32(0.0))
 
     if stat == STAT_MEAN:
         return _mean_of_sum(host_tree_sum(a, n), n)
@@ -334,7 +335,7 @@ def host_point_estimate(
         )
     if stat == STAT_STD:
         var m = _mean_of_sum(host_tree_sum(a, n), n)
-        var sq = List[Float32]()
+        var sq = List[Float32](capacity=n)
         for i in range(n):
             var d = ftz(a[i] - m)
             sq.append(ftz(identical_mul(d, d)))
@@ -361,7 +362,7 @@ def host_point_estimate(
             + "; scipy.stats.trim_mean cuts int(n * proportiontocut) from"
             " EACH end, so the proportion must be below 0.5"
         )
-    var keptv = List[Float32]()
+    var keptv = List[Float32](capacity=kept)
     for i in range(kept):
         keptv.append(s[k + i])
     return _mean_of_sum(host_tree_sum(keptv, kept), kept)
@@ -749,9 +750,15 @@ def host_bootstrap_unpaired(
         else:
             host_parallelize(_replicates, tasks)
     var sorted_dist = host_sorted_by_key(dist, 0, total)
-    var mx = host_point_estimate(x, n_x, 1, STAT_MEAN, Float32(0.5))
-    var my = host_point_estimate(y, n_y, 1, STAT_MEAN, Float32(0.5))
-    var theta_hat = _host_pearson_as_given(x, y, n_x) if pairs else ftz(mx - my)
+    var mx = Float32(0.0)
+    var my = Float32(0.0)
+    var theta_hat: Float32
+    if pairs:  # (the two means are the difference's, and its BCa interval's, which pairs refuse)
+        theta_hat = _host_pearson_as_given(x, y, n_x)
+    else:
+        mx = host_point_estimate(x, n_x, 1, STAT_MEAN, Float32(0.5))
+        my = host_point_estimate(y, n_y, 1, STAT_MEAN, Float32(0.5))
+        theta_hat = ftz(mx - my)
     var alpha = alpha_for(confidence_level, alternative)
     var interval: Interval
     var lvl_lo = alpha
@@ -1109,7 +1116,9 @@ def host_permutation_statistic_ranked[infinite: Bool](
         var lo = quantile_lower_index(h, n_x)
         var low = Float32(0.0)
         var high = Float32(0.0)
-        var kept = List[Float32](length=n_pooled, fill=Float32(0.0))
+        var hi = min(lo + 1, n_x - 1)
+        var trimmed = stat == STAT_TRIMMED_MEAN
+        var kept = List[Float32](length=n_pooled if trimmed else 0, fill=Float32(0.0))  # (a quantile sums nothing)
         var rank = 0
         for k in range(n_pooled):  # the sorted places, ascending
             if ranks[Int(bitcast[DType.int32](pooled[2 * n_pooled + k]))] >= n_x:
@@ -1117,9 +1126,9 @@ def host_permutation_statistic_ranked[infinite: Bool](
             var v = ftz(pooled[n_pooled + k])
             if rank == lo:
                 low = v
-            if rank == min(lo + 1, n_x - 1):
+            if rank == hi:
                 high = v
-            if rank >= cut and rank < n_x - cut:
+            if trimmed and rank >= cut and rank < n_x - cut:
                 kept[k] = v
             rank += 1
         if stat == STAT_QUANTILE:
@@ -1135,20 +1144,15 @@ def host_permutation_statistic_ranked[infinite: Bool](
         return canonicalize_nan(_mean_of_sum(host_kernel_fold(kept, n_pooled), n_x - 2 * cut))
     var n_y = n_pooled - n_x
     var vx = List[Float32](capacity=n_pooled)
-    var vy = List[Float32](capacity=n_pooled)
     for i in range(n_pooled):
-        var v = ftz(pooled[i])
-        if ranks[i] < n_x:
-            vx.append(v)
-            vy.append(Float32(0.0))
-        else:
-            vx.append(Float32(0.0))
-            vy.append(v)
+        vx.append(ftz(pooled[i]) if ranks[i] < n_x else Float32(0.0))
     var sum_x = host_kernel_fold(vx, n_pooled)
-    var sum_y = host_kernel_fold(vy, n_pooled)
     var value = Float32(0.0)
-    if stat == STAT_DIFF_MEANS:
-        value = ftz(_mean_of_sum(sum_x, n_x) - _mean_of_sum(sum_y, n_y))
+    if stat == STAT_DIFF_MEANS:  # (the one statistic that reads the second sample)
+        var vy = List[Float32](capacity=n_pooled)
+        for i in range(n_pooled):
+            vy.append(Float32(0.0) if ranks[i] < n_x else ftz(pooled[i]))
+        value = ftz(_mean_of_sum(sum_x, n_x) - _mean_of_sum(host_kernel_fold(vy, n_pooled), n_y))
     elif stat == STAT_MEAN:
         value = _mean_of_sum(sum_x, n_x)
     else:
@@ -1282,7 +1286,7 @@ def host_permutation_test[infinite: Bool = False](
             "permutation_test: statistic 'std' is ddof=1 and needs at least"
             " 2 observations in the first sample; got n_x=" + String(n_x)
         )
-    var pooled = List[Float32]()
+    var pooled = List[Float32](capacity=n_pooled)
     for i in range(n_x):
         pooled.append(x[i])
     for i in range(n_y):
@@ -1333,26 +1337,21 @@ def host_permutation_test[infinite: Bool = False](
         return HostPermutationResult(seen, null_dist^, share)
 
     # The observed statistic, `estimator.mojo:1299-1333`.
-    var vx = List[Float32]()
-    var vy = List[Float32]()
+    var vx = List[Float32](capacity=n_pooled)
     for j in range(n_pooled):
-        var v = ftz(pooled[j])
-        if j < n_x:
-            vx.append(v)
-            vy.append(Float32(0.0))
-        else:
-            vx.append(Float32(0.0))
-            vy.append(v)
+        vx.append(ftz(pooled[j]) if j < n_x else Float32(0.0))
     var sx = host_tree_sum(vx, n_pooled)
-    var sy = host_tree_sum(vy, n_pooled)
     var observed: Float32
     if statistic == STAT_DIFF_MEANS:
-        observed = ftz(_mean_of_sum(sx, n_x) - _mean_of_sum(sy, n_y))
+        var vy = List[Float32](capacity=n_pooled)
+        for j in range(n_pooled):
+            vy.append(Float32(0.0) if j < n_x else ftz(pooled[j]))
+        observed = ftz(_mean_of_sum(sx, n_x) - _mean_of_sum(host_tree_sum(vy, n_pooled), n_y))
     elif statistic == STAT_MEAN:
         observed = _mean_of_sum(sx, n_x)
     else:
         var mx = _mean_of_sum(sx, n_x)
-        var sq = List[Float32]()
+        var sq = List[Float32](capacity=n_pooled)
         for j in range(n_pooled):
             if j < n_x:
                 var d = ftz(ftz(pooled[j]) - mx)

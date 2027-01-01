@@ -20,7 +20,7 @@ sgd_regressor(loss = "squared_error", ..., penalty = "l2", alpha = 0.0001,
 \item{max_iter}{Maximum number of epochs (default 1000).}
 \item{tol}{The stopping tolerance; None never stops early (default 0.001).}
 \item{shuffle}{Whether to shuffle the rows each epoch (default TRUE).}
-\item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
+\item{verbose}{Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value (default 0).}
 \item{epsilon}{The width of the insensitive zone of the epsilon losses and Huber's threshold (default 0.1).}
 \item{random_state}{The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{learning_rate}{The learning-rate schedule (default "invscaling").}

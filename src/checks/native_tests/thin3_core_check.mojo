@@ -10,7 +10,7 @@ fixed there, checked on the host column through the core bodies the C library ca
   THE LIST FORM'S DSTS BEFORE THE CALL (core/member_result.mojo `member_result_list_dsts_ready`): a wrong dst count or
   columns refused before the member runs.
   THE COLUMN-MAJOR N-D READ IN ONE PASS (core/result_store.mojo `_result_copy_column_major_nd`): a rank-3 int64 field
-  read column-major as float64 (the dtype converted in the same pass).
+  read column-major as float64 (the dtype converted in the same pass); the walk it is read by, from every first element.
   THE PAIRS FORM ACROSS THE CORES (core/member_result.mojo `member_result_pairs`): every split's pair the same as its
   flat rows, for a window large enough to split across tasks.
 
@@ -22,7 +22,7 @@ from core.member_abi import MEMBER_I64, MEMBER_U8, MEMBER_F64, MemberCall, Membe
 from core.device_route import DeviceRoute
 from core.member_call_forms import member_call_ragged
 from core.member_result import member_result_list_dsts_ready, member_result_pairs
-from core.result_store import ResultArray, result_copy, RESULT_LAYOUT_COLUMN_MAJOR
+from core.result_store import ResultArray, result_copy, AxisWalk, RESULT_LAYOUT_COLUMN_MAJOR
 
 
 def _ints(name: String, values: List[Int]) -> ResultArray:
@@ -125,6 +125,29 @@ def test_rank3_column_major_read_converts_in_one_pass() raises:
     require(out[0] == 0.0 and out[1] == 6.0 and out[2] == 2.0 and out[6] == 1.0 and out[11] == 11.0,
             "a rank-3 int64 field read column-major as float64 is not the Fortran-order values")
     _ = len(out)
+
+
+def test_the_walk_of_an_array_from_any_element() raises:
+    # audit w1374 (core/result_store.mojo AxisWalk): a (4, 2, 3) array walked from every element a task can start at. The
+    # offset is index x stride summed over the axes, the fastest first: here i0 x 6 + i1 x 3 - i2 (a stride may be
+    # negative), worked out beside the walk by three loops. Fails on a wrong first element and on a lost carry
+    var offsets = List[Int]()
+    for i2 in range(3):  # small-loop(the slowest axis)
+        for i1 in range(2):  # small-loop(the axis between)
+            for i0 in range(4):  # small-loop(the fastest axis)
+                offsets.append(6 * i0 + 3 * i1 - i2)
+    for first in range(24):  # small-loop(every element a task can start at)
+        var extents: List[Int] = [4, 2, 3]
+        var strides: List[Int] = [6, 3, -1]
+        var walk = AxisWalk(first, extents^, strides^)
+        for q in range(first, 24):  # small-loop(the elements from there on)
+            require(walk.offset == offsets[q], "the walk from element " + String(first) + " is wrong at " + String(q))
+            walk.step()
+    # an array of no axis is one element, at offset 0
+    var point = AxisWalk(0, List[Int](), List[Int]())
+    require(point.offset == 0, "a scalar lies at offset 0")
+    point.step()
+    require(point.offset == 0, "a scalar has no next element")
 
 
 def test_rank3_uint8_first_extent_one_reads_column_major() raises:

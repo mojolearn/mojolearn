@@ -22,12 +22,12 @@ diff --git a/resample/host/resample_host.mojo b/resample/host/resample_host.mojo
              var v = ftz(pooled[n_pooled + k])
              if rank == lo:
                  low = v
--            if rank == min(lo + 1, n_x - 1):
+-            if rank == hi:
 +            # SABOTAGE w777-perm-order-upper-unread (lane w777): the upper neighbour is the lower, no upper cut (the host)
 +            if rank == lo:
                  high = v
--            if rank >= cut and rank < n_x - cut:
-+            if rank >= cut:
+-            if trimmed and rank >= cut and rank < n_x - cut:
++            if trimmed and rank >= cut:
                  kept[k] = v
              rank += 1
          if stat == STAT_QUANTILE:

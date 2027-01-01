@@ -538,7 +538,8 @@ def test_the_entry_is_published_before_the_first_thing_a_caller_can_ask():
     problems = []
     lines = _edited(TOOL.CAPI, problems).split("\n")
     assert not problems, problems
-    for call, times in (("_put(state, member_state_new(", 1), ("member_state_publish_loads()", 3), ("handle = function_run(", 1)):
+    for call, times in (("_put(state, member_state_new(", 1), ("member_state_publish_loads()", 3),
+                        ("handle = function_run_planned(", 1)):  # (lane w1351: the call over the plan read once)
         at = [i for i, line in enumerate(lines) if line.strip().startswith(call)]
         assert len(at) == times, call
         assert all(lines[i - 1].strip().startswith("host_door_publish()") for i in at), call

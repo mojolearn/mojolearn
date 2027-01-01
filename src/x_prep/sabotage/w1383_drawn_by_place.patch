@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_nulls_run.mojo b/x_prep/stats_nulls_run.mojo
+--- a/x_prep/stats_nulls_run.mojo
++++ b/x_prep/stats_nulls_run.mojo
+@@ -272,3 +272,3 @@
+         var rows = min(batch, reps - first)
+-        draw_lines(prog, one, seedw, 1, first, rows, n, u, x)
++        draw_lines(prog, one, seedw, 1, 0, rows, n, u, x)  # SABOTAGE w1383-drawn-by-place
+         if m > 0:

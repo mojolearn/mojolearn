@@ -12,6 +12,7 @@ search is `gls_column` for GreedyLogSum and `border_types.mojo`'s
 `border_table_kernel`, its scratch sized per type)."""
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
+from core.device_room import device_room
 from core.device_zero import enqueue_fill
 from gbdt.gpu_data.sym_feat_switches import GBDT_QUANT_DEVICE
 from gbdt.options.data_processing_options import (
@@ -114,6 +115,14 @@ def device_float_borders(
     elif exact:
         var per_col = 8 * f64_stride + 4 * i32_stride + 4 * uniq_stride
         chunk = max(1, min(chunk, (1 << 30) // max(1, per_col)))
+    # lane w1383: fewer where the device has less free (core/device_room.mojo). What a column holds: its copy, the sort's five
+    # planes of `sn` words and the search's scratch. A column is sorted, budgeted and searched on its own words, and the
+    # chunks run in the columns' order, so neither a border nor the column a refusal meets first depends on the chunk.
+    var col_bytes = (
+        (0 if use_dev else 4 * n_rows) + 20 * sn
+        + 8 * f64_stride + 4 * i32_stride + 4 * uniq_stride
+    )
+    chunk = max(1, device_room(ctx, chunk, col_bytes))
 
     # the type's table: `log(w + 1e-8)` for GreedyLogSum, the type's score
     # or penalty for the others (`border_table_entry`)

@@ -1,8 +1,8 @@
 diff --git a/bayesopt/loop.mojo b/bayesopt/loop.mojo
 --- a/bayesopt/loop.mojo
 +++ b/bayesopt/loop.mojo
-@@ -267,3 +267,3 @@
-     c.run[BC_AVOIDED](count, 0, 0, rows * d, QuadArgs(found, 0, second, d, rows))
--    bo_came_home()  # (which choices are to be avoided)
-+    # SABOTAGE (w1338-avoided-uncounted-gpu): the choices to be avoided come home unsaid
-     var words = c.take(found, count)
+@@ -270,3 +270,3 @@
+     c.run[BC_TALLY](1, 0, 0, runs, QuadArgs(sums + runs, sums, runs, runs))
+-    bo_came_home()  # (how many choices are to be avoided)
++    # SABOTAGE (w1338-avoided-uncounted-gpu): the number of the choices to be avoided comes home unsaid
+     var words = c.take(sums + runs, 1)

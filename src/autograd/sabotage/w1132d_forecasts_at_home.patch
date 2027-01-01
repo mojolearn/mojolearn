@@ -1,8 +1,8 @@
 diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
 --- a/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
-@@ -1521,3 +1521,3 @@
-                       or (held.family == MEMBER_FAMILY_NEIGHBORS and target.flags > 0)))
+@@ -1596,3 +1596,3 @@
+                       or ((held.family == MEMBER_FAMILY_DENSITY or held.family == MEMBER_FAMILY_MIXTURE) and target.flags > 0))))
 -    var flags = target.flags | _CALL_NOTICES | (_CALL_ANSWERS_THERE if there else 0)
 +    var flags = target.flags | _CALL_NOTICES | (_CALL_ANSWERS_THERE if there and False else 0)  # SABOTAGE w1132d-forecasts-at-home
      var handle = verify_c_call_noticed(held.family, held.state, target.op, g.x, g.rows, g.cols, g.x_dtype, g.y, g.y_rows,

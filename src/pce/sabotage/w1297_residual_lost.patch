@@ -1,9 +1,9 @@
 diff --git a/pce/rules_pce.mojo b/pce/rules_pce.mojo
 --- a/pce/rules_pce.mojo
 +++ b/pce/rules_pce.mojo
-@@ -203,4 +203,4 @@
-         var one = _slopes(r, left, w, kept_e, kept_x, dims)
-         var two = _slopes(r, z, found, kept_e, kept_x, dims)
--        var part = r.backward.sub(one, two)
-+        var part = r.backward.scale(two, Float32(-1))  # SABOTAGE w1297-residual-lost
-         r.give(x, part)
+@@ -304,4 +304,4 @@
+             var one = _slopes(r, left, w, kept_e, kept_x, at_dims, wrt, dims)
+             var two = _slopes(r, z, found, kept_e, kept_x, at_dims, wrt, dims)
+-            var part = r.backward.sub(one, two)
++            var part = r.backward.scale(two, Float32(-1))  # SABOTAGE w1297-residual-lost
+             r.give(asked[k], part)

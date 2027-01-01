@@ -24,7 +24,7 @@ classdef RadiusNeighborsClassifier < mojolearn.Model
     properties (Dependent)
         classes_  % Sorted unique labels (a list of lists for a 2-D `y`).
         n_samples_fit_  % Number of training samples.
-        execution_  % Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+        execution_  % Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
         n_fit_X  % The fitted rows (scikit-learn's private _fit_X). Its core name is `_fit_X`.
         n_y  % The fitted targets, one row per output (class codes for a classifier). Its core name is `_y`.
         n_features_in_  % Number of features seen at `fit`.

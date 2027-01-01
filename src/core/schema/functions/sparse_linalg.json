@@ -1,5 +1,6 @@
 {
   "module": "sparse.linalg",
+  "declares": {"repeatable": ["expm_multiply"]},
   "source": "lane w641 (2026-12-23; task T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D3: a function lives in its SciPy module, no alias kept): scipy.sparse.linalg's expm_multiply (scipy/sparse/linalg/_expm_multiply.py:109), moved here from mojolearn.linalg with no alias. The same entry and operation (mojolearn.linalg.functions.v1 operation 18, gemm/linalg_fn_entry.mojo `_expm_multiply`), the same body (pkpd/expm_bodies.mojo `pk_expm_affine`).",
   "note": "Lane w786 (2026-12-23): a sparse A, an order past 16 and a matrix B, by the truncated Taylor series over A's stored entries (decomposition/sparse_work_run.mojo `expm_action`, Al-Mohy and Higham's algorithm 3.2, reached through the route row's word 13); the small dense forms keep their body. Results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU.",
   "functions": [

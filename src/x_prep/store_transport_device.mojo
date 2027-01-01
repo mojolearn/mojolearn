@@ -33,13 +33,25 @@ from core.input_device import device_buffer_all_finite, device_buffer_any_infini
 from std.memory import bitcast
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
-    XP_DEV_FINITE, XP_DEV_COLUMNS, XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK,
-    XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES,
-    XP_DEV_CLASS_ROWS, XP_DEV_CSR_ROWS, XP_DEV_PLACED, XP_DEV_NARROWED, XP_DEV_LABEL_CODES, XP_DEV_INTS_F32, XP_DEV_EDGES,
-    xp_validate_call, xp_vendor_word, XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK,
-    XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN, XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS,
-    XP_DEV_WIDENED, XP_DEV_VOTED, XP_DEV_FINITE_WIDE, XP_DEV_BELOW, XP_DEV_STEPS_FILLED,
+    XP_DEV_FINITE, XP_DEV_COLUMNS, xp_vendor_word,
 )
+# (lane w1371) the operations whose numbers are leaves, core/xp_dev_<topic>.mojo, and this store's schema of them
+from core.xp_dev_answer import XP_DEV_ANSWER, XP_DEV_ANSWERED
+from core.xp_dev_block import XP_DEV_BLOCK
+from core.xp_dev_codes import (
+    XP_DEV_CATEGORY_CODES, XP_DEV_CLASS_ROWS, XP_DEV_CODES_MAPPED, XP_DEV_INTS_F32, XP_DEV_LABEL_CODES, XP_DEV_LABELS,
+)
+from core.xp_dev_fit_words import XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_WEIGHT_MARKS
+from core.xp_dev_inspection import (
+    XP_DEV_AVERAGES, XP_DEV_READ_PART, XP_DEV_REPLACED, XP_DEV_SHUFFLES, XP_DEV_SORTED, XP_DEV_TREE_WALK,
+)
+from core.xp_dev_lent import XP_DEV_LENT
+from core.xp_dev_placed import XP_DEV_NARROWED, XP_DEV_PLACED, XP_DEV_WIDENED
+from core.xp_dev_sparse import XP_DEV_CSR_JOIN, XP_DEV_CSR_ROWS, XP_DEV_EDGES, XP_DEV_ENTRIES
+from core.xp_dev_steps import XP_DEV_STEPS_FILLED
+from core.xp_dev_tests import XP_DEV_BELOW, XP_DEV_FINITE_WIDE, XP_DEV_INFINITE, XP_DEV_MARKS
+from core.xp_dev_votes import XP_DEV_VOTED
+from x_prep.store_transport_schema import xp_dev_validate_call
 from x_prep.wide_slot_device import below_device, wide_finite_device  # lane w1132c
 from x_prep.slot_votes_device import slot_votes_device
 # lane w1132: a member's answer in the words a RESULT's device field owns, and (w1132b) a prediction's labels made there
@@ -99,7 +111,7 @@ def _answer_close(slot: Int, address: Int, count: Int, owner: Int, dtype: Int) r
 @always_inline
 def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     """One store operation (`XP_DEV_*`) on the tier's resident store. The
-    caller validated the request shape (`xp_validate_call`)."""
+    caller validated the request shape (`xp_dev_validate_call`)."""
     if op == XP_DEV_PUT:
         return X_PREP_STORE.get_or_create_ptr()[].put(x_prep_ctx(), a[0], p[0])
     if op == XP_DEV_FREE:
@@ -262,7 +274,7 @@ def _store_transport_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
                               ff: Int, nf: Int, result: Int, context: Int,
                               sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        xp_validate_call(operation, na, np, nf, result)
+        xp_dev_validate_call(operation, na, np, nf, result)
         if operation < XP_DEV_PUT:
             # XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES (0..3)
             raise Error("store transport ABI: the store entry runs no program operation " + String(operation)

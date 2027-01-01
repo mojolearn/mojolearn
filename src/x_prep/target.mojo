@@ -273,8 +273,9 @@ def te_hist_unit(t: Int, f: FP, q: IP):
     var lo = 0
     var hi = 0
     _te_chunk(n, ch_n, ch, lo, hi)
+    var C = p(q, 0) + j
     for i in range(lo, hi):
-        var code = Int(ld(f, p(q, 0) + i * d + j))
+        var code = Int(ld(f, C + i * d))
         if code >= 0 and code < cmax:
             sti(f, Hb + code, ldi(f, Hb + code) + 1)
 
@@ -287,8 +288,9 @@ def te_hsum_unit(t: Int, f: FP, q: IP):
     var j = t // cmax
     var c = t % cmax
     var run = 0
+    var H = p(q, 2) + c
     for ch in range(ch_n):
-        var at = p(q, 2) + (j * ch_n + ch) * cmax + c
+        var at = H + (j * ch_n + ch) * cmax
         var v = ldi(f, at)
         sti(f, at, run)
         run += v
@@ -300,10 +302,11 @@ def te_hstart_unit(t: Int, f: FP, q: IP):
     of categories below c (te_bucket's START)."""
     var cmax = p(q, 0)
     var S = p(q, 1) + t * (cmax + 1)
+    var tot = p(q, 2) + t * cmax
     var acc = 0
     for c in range(cmax):
         sti(f, S + c, acc)
-        acc += ldi(f, p(q, 2) + t * cmax + c)
+        acc += ldi(f, tot + c)
     sti(f, S + cmax, acc)
 
 
@@ -323,8 +326,9 @@ def te_hscatter_unit(t: Int, f: FP, q: IP):
     var lo = 0
     var hi = 0
     _te_chunk(n, ch_n, ch, lo, hi)
+    var C = p(q, 0) + j
     for i in range(lo, hi):
-        var code = Int(ld(f, p(q, 0) + i * d + j))
+        var code = Int(ld(f, C + i * d))
         if code >= 0 and code < cmax:
             var k = ldi(f, Hb + code)
             sti(f, R + ldi(f, S + code) + k, i)
@@ -447,8 +451,10 @@ def te_gather_unit(t: Int, f: FP, q: IP):
     if i < 0 or i >= n:
         return
     f.unsafe_store(G + t, raw(f, p(q, 5) + i))
+    var yi = p(q, 3) + i * T
+    var to = G + d * n + j * T * n + k
     for tt in range(T):
-        f.unsafe_store(G + d * n + (j * T + tt) * n + k, raw(f, p(q, 3) + i * T + tt))
+        f.unsafe_store(to + tt * n, raw(f, yi + tt))
 
 
 @always_inline

@@ -46,6 +46,8 @@ def test_the_ceilings_are_pinned():
         "family": ["evidence", "front"],
         "family_unit": sorted(DEMO.FAMILY_MAP_LIBRARIES | {"front", "index"}),
         "notice": sorted(DEMO.NOTICE_TEXT_LIBRARIES | {"front"}),
+        # lane w1371: a new operation of the resident store; before it all 123 libraries (core/transport_abi.mojo)
+        "device_op": ["prep"],
     }
     assert len(DEMO.CEILINGS["param"]) == 3 and len(DEMO.CEILINGS["estimator"]) == 4
     # (2026-12-27: 25 while the admission's and the splitters' split forms held the whole family map; 12 with the
@@ -188,6 +190,27 @@ def test_the_notice_edit_is_a_leaf_the_renderer_names(tmp_path):
         tree / DEMO.NOTICE_TEXT).read_text()
     record = (ROOT / "src/core/member_notices.mojo").read_text()
     assert "= %d\n" % DEMO.NOTICE_CODE not in record  # the code is free in the record
+
+
+def test_the_device_op_edit_is_a_leaf_the_store_alone_names(tmp_path):
+    # lane w1371: the number, the count and the shape of a new operation are a leaf, the count leaf and the answering
+    # store's schema; core/transport_abi.mojo, which every library compiles, does not move
+    tree = tmp_path
+    for rel in (DEMO.XP_DEV_COUNT, DEMO.XP_DEV_SCHEMA, "src/core/transport_abi.mojo"):
+        (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, tree / rel)
+    schema = (ROOT / DEMO.XP_DEV_SCHEMA).read_text()
+    assert schema.count(DEMO.XP_DEV_ANCHOR) == 1 and schema.count(DEMO.XP_DEV_END) == 1
+    assert "comptime XP_DEV_OPERATION_END = %d\n" % DEMO.XP_DEV_NUMBER in (ROOT / DEMO.XP_DEV_COUNT).read_text()
+    DEMO.edit_device_op(tree)
+    assert (tree / "src/core/transport_abi.mojo").read_text() == (ROOT / "src/core/transport_abi.mojo").read_text()
+    assert "comptime XP_DEV_UNTANGLE_DEMO = %d\n" % DEMO.XP_DEV_NUMBER in (tree / DEMO.XP_DEV_LEAF).read_text()
+    assert "comptime XP_DEV_OPERATION_END = %d\n" % (DEMO.XP_DEV_NUMBER + 1) in (tree / DEMO.XP_DEV_COUNT).read_text()
+    edited = (tree / DEMO.XP_DEV_SCHEMA).read_text()
+    assert "from core.xp_dev_untangle_demo import XP_DEV_UNTANGLE_DEMO\n" in edited
+    assert "    if op == XP_DEV_UNTANGLE_DEMO:\n        return (0, 1)\n" + DEMO.XP_DEV_END in edited
+    with pytest.raises(SystemExit):
+        DEMO.edit_device_op(tree)  # a second leaf of that name is refused
 
 
 def test_only_a_module_that_renders_notices_imports_the_renderer():

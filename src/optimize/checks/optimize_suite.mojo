@@ -47,7 +47,7 @@ from optimize.words import (
     OBJ_QUADRATIC,
 )
 from optimize.words import MIN_SLSQP  # lane nf-leftovers-2
-from optimize.min_body import _nm_sort
+from optimize.min_body import _nm_sort, opt_lbfgs_pair
 from optimize.linalg_body import PF
 
 
@@ -595,6 +595,47 @@ def check_minimize_quadratic() raises:
     _near(r[0], 1.0, 1e-3, "lbfgs quadratic x0")
     _near(r[1], 2.0, 1e-3, "lbfgs quadratic x1")
     _near(r[2 + MI_FUN], -9.0, 1e-3, "lbfgs quadratic f")
+
+
+def check_lbfgs_pair_not_taken() raises:
+    """A full history of two pairs in one variable, s = y = 1 (rho 1), then s = y = 2 (rho 1/4); then a step of 1 whose
+    gradient falls by 1: s'y = -1, no curvature, the pair is not taken. Every word of the history stands, the oldest
+    pair's in the slot the next pair writes among them. A pair that is taken next (s = y = 4, rho 1/16) takes that slot."""
+    var S: List[Float32] = [1.0, 2.0]
+    var Y: List[Float32] = [1.0, 2.0]
+    var rho: List[Float32] = [1.0, 0.25]
+    var x: List[Float32] = [0.0]
+    var g: List[Float32] = [0.0]
+    var xn: List[Float32] = [1.0]
+    var gn: List[Float32] = [-1.0]
+    var head = 0
+    var hist = 2
+    var newest_yy = Float32(4)
+    var ps = PF(unsafe_from_address=Int(S.unsafe_ptr()))
+    var py = PF(unsafe_from_address=Int(Y.unsafe_ptr()))
+    var pr = PF(unsafe_from_address=Int(rho.unsafe_ptr()))
+    var px = PF(unsafe_from_address=Int(x.unsafe_ptr()))
+    var pg = PF(unsafe_from_address=Int(g.unsafe_ptr()))
+    var pxn = PF(unsafe_from_address=Int(xn.unsafe_ptr()))
+    var pgn = PF(unsafe_from_address=Int(gn.unsafe_ptr()))
+    var taken = opt_lbfgs_pair(pxn, px, pgn, pg, 1, 2, ps, py, pr, head, hist, newest_yy)
+    require(not taken, "lbfgs: a pair without curvature was taken")
+    require(head == 0 and hist == 2 and newest_yy == Float32(4), "lbfgs: a pair not taken moved the history")
+    require(S[0] == Float32(1) and Y[0] == Float32(1) and rho[0] == Float32(1),
+            "lbfgs: a pair not taken was written over the oldest pair")
+    require(S[1] == Float32(2) and Y[1] == Float32(2) and rho[1] == Float32(0.25), "lbfgs: the newest pair was touched")
+    xn[0] = Float32(4)
+    gn[0] = Float32(4)
+    taken = opt_lbfgs_pair(pxn, px, pgn, pg, 1, 2, ps, py, pr, head, hist, newest_yy)
+    require(taken and head == 1 and hist == 2 and newest_yy == Float32(16), "lbfgs: the taken pair's place")
+    require(S[0] == Float32(4) and Y[0] == Float32(4) and rho[0] == Float32(0.0625), "lbfgs: the taken pair's words")
+    _ = S^
+    _ = Y^
+    _ = rho^
+    _ = x^
+    _ = g^
+    _ = xn^
+    _ = gn^
 
 
 def check_minimize_slsqp() raises:
