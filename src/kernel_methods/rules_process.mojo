@@ -46,6 +46,7 @@ from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_read
 from kernel_methods.rules_kernels import KernelNode, kernel_tree_of
 from autograd.function_rule_implicit import implicit_clean as _clean, implicit_hessian as _hessian, implicit_scaled as _scaled
+from autograd.function_rule_implicit import implicit_solve
 from autograd.member_rules_series_kit import series_settled as _settled
 from autograd.member_rules_series_kit import SeriesMade as _Series  # lane w1106h: moved to the kit
 
@@ -182,10 +183,7 @@ def _kernel(mut s: RuleStatement, tree: List[KernelNode], first: List[Int], at: 
     return s.exp(less)
 
 
-def _solve(mut s: RuleStatement, a: Int, b: Int, dims: List[Int]) raises -> Int:
-    """solve(a, b) as the deriver's own form (autograd/function_rule_state.mojo `_plain_solve`)."""
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    return s.p.call(String("linalg.solve"), [a, b], members, dims)
+# (lane w1376: a `_solve` of this module's own stood here; the one solve is autograd/function_rule_implicit.mojo's)
 
 
 def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
@@ -274,7 +272,7 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
             var lost = s.p.add(flags[before], flags[before + 1])
             var flag = s.p.reshape(lost, [1, 1])
             system = s.p.pick(flag, unit, system)
-        var dual = _solve(s, system, right, [m, t])
+        var dual = implicit_solve(s.p, system, right, m, t)
         var outer = _kernel(s, tree, first, root, numbers, asked, rows, False)
         var mean = s.p.matmul(outer, dual)
         if normalized:
@@ -291,7 +289,7 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
         if fitted:
             var kept = len(s.held)
             var dual_held = s.hold(dual)
-            var inverse = _solve(s, system, unit, [m, m])
+            var inverse = implicit_solve(s.p, system, unit, m, m)
             var inverse_held = s.hold(inverse)
             var image = s.p.matmul(system, dual_held)
             var each = s.p.mul(dual_held, image)
@@ -356,7 +354,7 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
             if side == 1:
                 column = _clean(s, column, flags)
             var measured = s.p.div(column, root_of)
-            var answered = _solve(s, hessian, measured, [k, 1])
+            var answered = implicit_solve(s.p, hessian, measured, k, 1)
             var u = s.p.div(answered, root_of)
             var shaped = s.p.reshape(u, [1, k])
             var still = s.hold(shaped)
