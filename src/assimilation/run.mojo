@@ -31,8 +31,8 @@ from assimilation.programs import EnsembleProgram
 from assimilation.table import EnsembleTable, placed
 from assimilation.words import (
     EC_CLEAN, EC_DRAW, EC_JUDGE, EC_MISFIT, EC_PEAK, EC_PRODUCT, EC_RESIDUE, EC_RIDGE, EC_ROOT_BEGIN, EC_ROOT_END, EC_SEEN, EC_SPREAD, EC_SWEEP,
-    EC_TAPER, EC_TIMES, EC_TRACE, ED_LEN, EJ_AVERAGE, EJ_LEN, EJ_MEAN, EJ_SPREAD, EM_ENKF, EM_ETKF, ENSEMBLE_BLIND_TURNS, EP_ONE, EP_STEP,
-    EP_STEP_TWO, EP_TWO, ET_MOVE, ET_SIGHT,
+    EC_TAPER, EC_TIMES, EC_TRACE, ED_LEN, EJ_AVERAGE, EJ_LEN, EJ_MEAN, EJ_SPREAD, EL_AVERAGE, EL_REST, EL_SPREAD, EM_ENKF, EM_ETKF,
+    ENSEMBLE_BLIND_TURNS, EP_ONE, EP_STEP, EP_STEP_TWO, EP_TWO, ET_MOVE, ET_SIGHT,
 )
 from core.d64_words import dsqrt64, dv, dw
 from core.device_lent import lent_home_counted
@@ -44,7 +44,9 @@ from optimize.word_given import WordGiven
 #: the words of one launch set of local analyses: more of them run as consecutive ranges, which change no word
 comptime _SPAN_WORDS = 1 << 24
 comptime _MOST_WORDS = 1 << 33
-comptime _MOST_TURNS = 200
+#: the members' observations, whitened, may not stand so far apart that the trace of G is this many times its least eigenvalue: rounding, 1e-16 of the
+#: trace, would be no smaller than a thousandth of that eigenvalue, and the iteration for the root starts from the wrong side of 0 soon after
+comptime _MOST_SPREAD = 1.0e13
 #: a root this far from the one asked for has not settled: the matrix is not positive definite, or nearly not
 comptime _SETTLED = 1.0e-6
 
@@ -52,9 +54,9 @@ comptime _SETTLED = 1.0e-6
 comptime _K_ONE = 0
 comptime _K_LESS_ONE = 1      # N - 1
 comptime _K_ROOT = 2          # its root
-comptime _K_GAIN = 3          # the root of an inversion's step
-comptime _K_RADIUS = 4
-comptime _K_LEN = 5
+comptime _K_GAIN = 3          # the root of an inversion's step length; behind it, on the way back, the length and what chose it (EL_*)
+comptime _K_RADIUS = 6
+comptime _K_LEN = 7
 
 
 struct EnsembleTask(Movable):
@@ -124,6 +126,10 @@ struct EnsembleTask(Movable):
         self.tol = 0.0
         self.where = where.copy()
 
+    def decides(self) -> Bool:
+        """Whether an inversion reads its misfits as it goes: to choose a length, or to end by tol."""
+        return self.step_size < 0.0 or self.tol > 0.0
+
 
 struct EnsembleRoom(Movable):
     """The words of a call given out so far."""
@@ -177,15 +183,18 @@ struct EnsembleRoots(Movable):
         var told = c.take(self.peak, 1)
         return dv(told[0])
 
-    def turns[C: WordColumn](self, mut c: C, count: Int, least: Float64) raises -> Int:
+    def turns[C: WordColumn](self, mut c: C, count: Int, least: Float64, where: String) raises -> Int:
         """The turns after which every eigenvalue has settled, none of which is below `least`: the smallest starts at least / trace and goes from e to
         e (3 - e)^2 / 4 a turn. Numbers that are not finite take one: the answer is then not finite either."""
         var size = self.largest[C](c, self.sizes, count)
         if not (size < 1.0e300):
             return 1
+        if size > _MOST_SPREAD * least:
+            raise Error("ValueError: " + where + ": the members' observations stand more than a million of the noise's standard deviations apart, too far for "
+                        + "the transform of method='etkf' in float64: give a larger observation_covariance, or method='enkf'")
         var e = least / size
         var made = 1
-        while 1.0 - e > 1.0e-9 and made < _MOST_TURNS:  # small-loop(the turns: about twenty)
+        while 1.0 - e > 1.0e-9:  # small-loop(the turns: about twenty, forty-five at the most spread)
             e = e * (3.0 - e) * (3.0 - e) / 4.0
             made += 1
         return made
@@ -311,10 +320,9 @@ struct EnsembleRun(Movable):
     var t_blank: Int
 
     def __init__(out self, var task: EnsembleTask):
-        self.task = task^
         self.table = EnsembleTable()
         self.room = EnsembleRoom()
-        ref t = self.task
+        ref t = task
         var B = t.batch
         var N = t.size
         var n = t.n
@@ -368,7 +376,7 @@ struct EnsembleRun(Movable):
         self.smoothed = self.room.take(B * t.steps * N * n if t.smooth else 0)
         self.means = self.room.take(B * (1 if t.inverts else t.steps) * n)
         self.misfits = self.room.take(N if t.inverts else 0)
-        self.judged = self.room.take(EJ_LEN if t.inverts else 0)
+        self.judged = self.room.take(EJ_LEN * (1 if t.decides() else t.steps) if t.inverts else 0)
         self.beside = self.room.take(max(t.move.room(B * N), t.sight.room(B * N)))
         # (the largest matrices whose roots are taken: the analyses', R's and Q's)
         var words = Q * N2 if etkf else 0
@@ -380,6 +388,7 @@ struct EnsembleRun(Movable):
             words = max(words, n * n)
             matrices = max(matrices, n)
         self.roots = EnsembleRoots(self.room, words, matrices, t.pulls)
+        self.task = task^
         self.t_even_r = -1
         self.t_even_q = -1
         self.t_start = -1
@@ -542,7 +551,7 @@ struct EnsembleRun(Movable):
             c.programs(plans^, List[Float32]())
         var less = Float64(t.size - 1)
         var gain = dsqrt64(t.step_size) if t.inverts and t.step_size > 0.0 else 1.0
-        c.put(self.numbers, [dw(1.0), dw(less), dw(dsqrt64(less)), dw(gain), dw(t.radius)])
+        c.put(self.numbers, [dw(1.0), dw(less), dw(dsqrt64(less)), dw(gain), dw(0.0), dw(0.0), dw(t.radius)])
         c.put(self.table.at, self.table.words.copy())
         c.load(self.seen, t.x.address, t.batch * (1 if t.inverts else t.steps) * t.m, True, t.x.there)
         c.load(self.first, t.first.address, (1 if t.shared else t.batch) * t.size * t.n, True, t.first.there)
@@ -572,17 +581,19 @@ struct EnsembleRun(Movable):
             c.run[EC_TAPER](t.n * t.m, 0, 0, 30, QuadArgs(self.distances, self.numbers + _K_RADIUS, self.rho, self.rho_roots))
 
     def _root_of[C: WordColumn, ROOT: Int](mut self, mut c: C, src: Int, size: Int, to: Int, name: String) raises:
-        """The root of one covariance, or its inverse root, which must settle."""
+        """The root of one covariance, or its inverse root, which must settle. A root that a gradient goes back through has to have an inverse: at the
+        eigenvalue 0 it has no derivative, and the derivative of the iteration is then a number that means nothing."""
         self.roots.begin[C](c, src, 1, size)
         self.roots.turn[C](c, src, 1, size, ENSEMBLE_BLIND_TURNS, -1)
         var rows = self.roots.t  # (the turns' own words, which are free now)
-        if ROOT == 1:
+        var half = ROOT == 1 and not self.task.pulls
+        if half:
             c.run[EC_RESIDUE](size, 0, 0, 2 * size * size, QuadArgs(self.roots.y[self.roots.side], src, size, self.roots.sizes, rows))
         else:
             c.run[EC_RESIDUE, 1](size, 0, 0, 2 * size * size, QuadArgs(self.roots.y[self.roots.side], self.roots.z[self.roots.side], size, 0, rows))
         if not (self.roots.largest[C](c, rows, size) < _SETTLED):
             raise Error("ValueError: " + self.task.where + ": " + name + " must be a covariance matrix, symmetric and positive "
-                        + ("semidefinite" if ROOT == 1 else "definite"))
+                        + ("semidefinite" if half else "definite"))
         self.roots.give[C, ROOT](c, 1, size, self.numbers + _K_ONE, to, False)
 
     # ---------------------------------------------------------------- a step
@@ -635,6 +646,13 @@ struct EnsembleRun(Movable):
         c.run[EC_TIMES](k.batch * k.size * k.m, 0, 0, 2, QuadArgs(x, self.numbers + _K_GAIN))
         c.run[EC_TIMES](k.batch * k.m, 0, 0, 2, QuadArgs(d, self.numbers + _K_GAIN))
 
+    def gain_place(self) -> Int:
+        return self.numbers + _K_GAIN
+
+    def lengthen[C: WordColumn](self, mut c: C, length: Float64, chosen: Int) raises:
+        """A step's length as it was chosen, for the way back: its root, itself, and by what (EL_*)."""
+        c.put(self.gain_place(), [dw(dsqrt64(length)), dw(length), UInt64(chosen)])
+
     def perturb[C: WordColumn](self, mut c: C, t: Int) raises:
         """'enkf': the draws of the observations' noise, and what each member sees of the observation."""
         if self.task.method == EM_ETKF:
@@ -659,7 +677,7 @@ struct EnsembleRun(Movable):
         c.run[EC_RIDGE](Q * N, 0, 0, 4, QuadArgs(self.g[0], N, less))
         if k.method == EM_ETKF:
             self.roots.begin[C](c, self.g[0], Q, N)
-            var turns = self.roots.turns[C](c, Q, Float64(N - 1))
+            var turns = self.roots.turns[C](c, Q, Float64(N - 1), k.where)
             self.roots.turn[C](c, self.g[0], Q, N, turns, direction)
             self.roots.give[C, 0](c, Q, N, self.numbers + _K_ROOT, self.p, False)
             self.table.run(c, self.t_cv, first, count)
@@ -732,37 +750,61 @@ struct EnsembleInversion(Movable):
     var misfits: List[Float64]
     var time: Float64
     var status: Int
+    var lengths: List[Float64]  # the steps' own, and what chose each (EL_*): those the misfits chose
+    var chosen: List[Int]
 
     def __init__(out self):
         self.steps = 0
         self.misfits = List[Float64]()
         self.time = 0.0
         self.status = 0
+        self.lengths = List[Float64]()
+        self.chosen = List[Int]()
+
+
+def ensemble_judge_step[C: WordColumn](run: EnsembleRun, mut c: C, to: Int) raises:
+    """The members' misfits of the step whose whitened numbers stand, at run.misfits, and their EJ_* words, at `to`."""
+    var N = run.task.size
+    var m = run.task.m
+    c.run[EC_MISFIT](N, 0, 0, 4 * m, QuadArgs(run.st, run.dt, m, run.misfits))
+    c.run[EC_JUDGE](1, 0, 0, 2 * m + 4 * N, QuadArgs(run.misfits, N, run.dt, m, to))
+
+
+def ensemble_told[C: WordColumn](run: EnsembleRun, mut c: C, count: Int) raises -> List[Float64]:
+    """The EJ_* words of `count` steps, on the host."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        lent_home_counted()
+    var words = c.take(run.judged, count * EJ_LEN)
+    var numbers = List[Float64](capacity=count * EJ_LEN)
+    for k in range(count * EJ_LEN):  # small-loop(three numbers a step)
+        numbers.append(dv(words[k]))
+    return numbers^
 
 
 def ensemble_invert[C: WordColumn](mut run: EnsembleRun, mut c: C) raises -> EnsembleInversion:
-    """The iterations; the last ensemble then stands at `ensemble_last`. Three numbers an iteration come home, by which its length is chosen and the end seen."""
+    """The iterations; the last ensemble then stands at `ensemble_last`. Where the misfits choose a length, or tol ends the iterations, three numbers an
+    iteration come home, for the host says which launches there are; else the record of the misfits comes home once, at the end."""
     var made = EnsembleInversion()
     var by_misfit = run.task.step_size < 0.0
-    var N = run.task.size
-    var m = run.task.m
+    var decides = run.task.decides()
     for t in range(run.task.steps):  # driver-loop: over the iterations, each of which starts from the one before it
         run.forecast[C](c, t)
         run.observe[C](c, t)
-        c.run[EC_MISFIT](N, 0, 0, 4 * m, QuadArgs(run.st, run.dt, m, run.misfits))
-        c.run[EC_JUDGE](1, 0, 0, 2 * m + 4 * N, QuadArgs(run.misfits, N, run.dt, m, run.judged))
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            lent_home_counted()
-        var told = c.take(run.judged, EJ_LEN)
-        var mean = dv(told[EJ_MEAN])
-        made.misfits.append(mean)
-        if run.task.tol > 0.0 and mean <= run.task.tol:
-            made.status = 2
-            return made^
+        if decides or not run.task.pulls:  # (a gradient of steps whose lengths were given asks for no misfit)
+            ensemble_judge_step[C](run, c, run.judged + (0 if decides else t * EJ_LEN))
         var length = run.task.step_size
-        if by_misfit:
-            length = ensemble_length(dv(told[EJ_AVERAGE]), dv(told[EJ_SPREAD]), m, 1.0 - made.time)
-            c.put(run.numbers + _K_GAIN, List[UInt64](length=1, fill=dw(dsqrt64(length))))
+        if decides:
+            var told = ensemble_told[C](run, c, 1)
+            made.misfits.append(told[EJ_MEAN])
+            if run.task.tol > 0.0 and told[EJ_MEAN] <= run.task.tol:
+                made.status = 2
+                return made^
+            if by_misfit:
+                var left = 1.0 - made.time
+                length = ensemble_length(told[EJ_AVERAGE], told[EJ_SPREAD], run.task.m, left)
+                made.lengths.append(length)
+                made.chosen.append(ensemble_chosen(told[EJ_AVERAGE], told[EJ_SPREAD], run.task.m, left))
+                c.put(run.numbers + _K_GAIN, List[UInt64](length=1, fill=dw(dsqrt64(length))))
         run.gained[C](c, run.st, run.dt)
         run.perturb[C](c, t)
         run.analyse[C](c, t)
@@ -771,6 +813,10 @@ def ensemble_invert[C: WordColumn](mut run: EnsembleRun, mut c: C) raises -> Ens
         if by_misfit and made.time >= 1.0:
             return made^
     made.status = 1 if by_misfit else 0
+    if not decides and not run.task.pulls:
+        var told = ensemble_told[C](run, c, run.task.steps)
+        for t in range(run.task.steps):  # small-loop(the record of the iterations)
+            made.misfits.append(told[t * EJ_LEN + EJ_MEAN])
     return made^
 
 
@@ -782,6 +828,14 @@ def ensemble_length(average: Float64, spread: Float64, m: Int, left: Float64) ->
     if average > 0.0 and spread > 0.0:
         made = max(half / average, dsqrt64(half / spread))
     return made if made < left else left
+
+
+def ensemble_chosen(average: Float64, spread: Float64, m: Int, left: Float64) -> Int:
+    """Which of its three forms `ensemble_length` answered (EL_*): what the length moves with."""
+    var half = Float64(m) / 2.0
+    if not (average > 0.0 and spread > 0.0) or not (ensemble_length(average, spread, m, left) < left):
+        return EL_REST
+    return EL_AVERAGE if half / average >= dsqrt64(half / spread) else EL_SPREAD
 
 
 def ensemble_last(run: EnsembleRun, steps: Int) -> Int:

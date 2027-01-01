@@ -10,9 +10,10 @@ from core.d64_words import (
     dsub, dw,
 )
 from assimilation.words import (
-    EC_CLEAN, EC_DRAW, EC_GASPARI_COHN, EC_JUDGE, EC_LAY, EC_MISFIT, EC_MIX, EC_PEAK, EC_PRODUCT, EC_PULL, EC_RESIDUE, EC_RIDGE, EC_ROOT_BEGIN,
-    EC_ROOT_END, EC_SEEN, EC_SPREAD, EC_SPREAD_PULL, EC_SUM, EC_SWEEP, EC_TAKEN, EC_TAPER, EC_TIMES, EC_TRACE, EC_VALUE, ED_A, ED_B, ED_DST,
-    ED_EXTENTS, ED_FIRST, ED_KEEP, ED_NONE, ED_SCALE, ED_W, EJ_AVERAGE, EJ_MEAN, EJ_SPREAD, EP_ONE, EP_STEP, EP_STEP_TWO, EP_TWO,
+    EB_AVERAGE, EB_REST, EB_SPREAD, EC_CLEAN, EC_DRAW, EC_GASPARI_COHN, EC_JUDGE, EC_LAY, EC_LENGTH_PULL, EC_MISFIT, EC_MISFIT_PULL, EC_MIX,
+    EC_PEAK, EC_PRODUCT, EC_PULL, EC_RESIDUE, EC_RIDGE, EC_ROOT_BEGIN, EC_ROOT_END, EC_SEEN, EC_SPREAD, EC_SPREAD_PULL, EC_SUM, EC_SWEEP, EC_TAKEN,
+    EC_TAPER, EC_TIMES, EC_TRACE, EC_VALUE, ED_A, ED_B, ED_DST, ED_EXTENTS, ED_FIRST, ED_KEEP, ED_NONE, ED_SCALE, ED_W, EJ_AVERAGE, EJ_MEAN,
+    EJ_SPREAD, EL_AVERAGE, EL_REST, EP_ONE, EP_STEP, EP_STEP_TWO, EP_TWO,
 )
 from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
@@ -453,14 +454,52 @@ def ensemble_spread[INVERSE: Bool](u: Int, a: QuadArgs, w: WordP):
 
 @always_inline
 def ensemble_spread_pull[INVERSE: Bool](u: Int, a: QuadArgs, w: WordP):
-    """EC_SPREAD_PULL. The gradient in variance u, of the one given in what EC_SPREAD made of it: g / (2 s), 0 at the variance 0, or -g v^3 / 2. i0 what was
-    made, i1 the gradient given, i2 dst."""
+    """EC_SPREAD_PULL. The gradient in variance u, of the one given in what EC_SPREAD made of it: g / (2 s), infinite at the variance 0 as the root's slope is
+    (0 where g is), or -g v^3 / 2. i0 what was made, i1 the gradient given, i2 dst."""
     var s = w[unsafe_offset=a.i0 + u]
     var g = w[unsafe_offset=a.i1 + u]
     comptime if INVERSE:
         w[unsafe_offset=a.i2 + u] = dmul(dmul(_LESS_HALF, g), dmul(s, dmul(s, s)))
     else:
-        w[unsafe_offset=a.i2 + u] = D64_ZERO if s == D64_ZERO else ddiv(dmul(D64_HALF, g), s)
+        w[unsafe_offset=a.i2 + u] = D64_ZERO if dabs(g) == D64_ZERO else ddiv(dmul(D64_HALF, g), s)
+
+
+# ---------------------------------------------------------------- back through a length the misfits chose
+
+
+@always_inline
+def ensemble_length_pull(a: QuadArgs, w: WordP):
+    """EC_LENGTH_PULL. A step's length h enters as the factor sqrt(h) of the whitened numbers, so the gradient in h is the sum of each times its own
+    gradient, over 2 h. i0 those sums (a member each, then the observation's), i1 their count, i2 the step's EJ_* words, i3 the step's constants
+    (sqrt(h), h, what chose it: EL_*), i4 dst (EB_*), whose EB_REST holds what the lengths after this one left."""
+    var total = D64_ZERO
+    for k in range(a.i1):  # the members, and the observation
+        total = dadd(total, w[unsafe_offset=a.i0 + k])
+    var h = w[unsafe_offset=a.i3 + 1]
+    var chosen = Int(w[unsafe_offset=a.i3 + 2])
+    var g = dadd(ddiv(total, dmul(D64_TWO, h)), w[unsafe_offset=a.i4 + EB_REST])
+    var average = D64_ZERO
+    var spread = D64_ZERO
+    if chosen == EL_REST:
+        w[unsafe_offset=a.i4 + EB_REST] = dneg(g)
+    else:
+        # h = m / (2 average) has the slope -h / average, and sqrt(m / (2 variance)) the slope -h / (2 variance)
+        var moved = dneg(ddiv(dmul(g, h), w[unsafe_offset=a.i3]))
+        if chosen == EL_AVERAGE:
+            average = ddiv(moved, w[unsafe_offset=a.i2 + EJ_AVERAGE])
+        else:
+            spread = ddiv(moved, dmul(D64_TWO, w[unsafe_offset=a.i2 + EJ_SPREAD]))
+    w[unsafe_offset=a.i4 + EB_AVERAGE] = average
+    w[unsafe_offset=a.i4 + EB_SPREAD] = spread
+
+
+@always_inline
+def ensemble_misfit_pull(i: Int, a: QuadArgs, w: WordP):
+    """EC_MISFIT_PULL. The gradient in member i's data misfit, over sqrt(h): average / N + 2 spread (misfit - mean) / (N - 1). i0 the misfits, i1 N, i2 the
+    step's EJ_* words, i3 the EB_* words, i4 dst."""
+    var off = dsub(w[unsafe_offset=a.i0 + i], w[unsafe_offset=a.i2 + EJ_AVERAGE])
+    var mean = ddiv(w[unsafe_offset=a.i3 + EB_AVERAGE], dfrom_int(a.i1))
+    w[unsafe_offset=a.i4 + i] = dfma(ddiv(dmul(D64_TWO, w[unsafe_offset=a.i3 + EB_SPREAD]), dfrom_int(a.i1 - 1)), off, mean)
 
 
 # ---------------------------------------------------------------- the launch's body
@@ -518,6 +557,10 @@ struct EnsembleBody(WordBody):
             ensemble_spread[KIND == 1](u, a, words)
         elif CELL == EC_SPREAD_PULL:
             ensemble_spread_pull[KIND == 1](u, a, words)
+        elif CELL == EC_LENGTH_PULL:
+            ensemble_length_pull(a, words)
+        elif CELL == EC_MISFIT_PULL:
+            ensemble_misfit_pull(u, a, words)
         elif CELL == EC_GASPARI_COHN:
             words[unsafe_offset=a.i2 + u] = dcanon(gaspari_cohn_word(ddiv(words[unsafe_offset=a.i0 + u], words[unsafe_offset=a.i1])))
 

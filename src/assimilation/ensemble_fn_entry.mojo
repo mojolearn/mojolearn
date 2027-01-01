@@ -15,7 +15,7 @@ The work is float64 on every column. A float32 or int32 array on the device is w
 device the answers stay there. Python-free; no state; each function of this file once per call."""
 from assimilation.cells import EnsembleDevice, EnsembleHost
 from assimilation.pull import EnsemblePull
-from assimilation.run import EnsembleRun, EnsembleTask, ensemble_invert, ensemble_last
+from assimilation.run import EnsembleInversion, EnsembleRun, EnsembleTask, ensemble_invert, ensemble_last
 from assimilation.words import EC_GASPARI_COHN, ENSEMBLE_MOST_STEPS
 from core.d64_words import dw
 from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
@@ -40,7 +40,7 @@ comptime ENSEMBLE_FN_ABI = "mojolearn.statespace.ensemble.v1"
 comptime ENSEMBLE_FN_OPERATION_COUNT = 6
 comptime ENSEMBLE_FN_OPERATIONS = "0 ensemble_kalman_filter -;1 ensemble_kalman_smoother -;2 ensemble_kalman_filter_vjp -;3 ensemble_kalman_inversion -;4 ensemble_kalman_inversion_vjp -;5 gaspari_cohn -"
 comptime ENSEMBLE_FN_ADDRESSES = 7
-comptime ENSEMBLE_FN_INTS = 78
+comptime ENSEMBLE_FN_INTS = 79
 comptime ENSEMBLE_FN_FLOATS = 4
 
 # ---- the arrays
@@ -55,11 +55,12 @@ comptime AE_GIVEN = 6
 comptime QE_MOVE = 70        # the programs' handles; 0: none
 comptime QE_SIGHT = 71
 comptime QE_METHOD = 72
-comptime QE_SEED = 73        # -1: none
+comptime QE_SEED = 73
 comptime QE_SMOOTH = 74
 comptime QE_ITERATIONS = 75
 comptime QE_STEPPED = 76     # 1 where step_size is given
 comptime QE_NEAR = 77        # 1 where localization_radius is given
+comptime QE_SEEDED = 78      # 1 where random_state is given
 # ---- the settings
 comptime FE_INFLATION = 0
 comptime FE_RADIUS = 1
@@ -225,7 +226,7 @@ struct _Call(Movable):
         if not (self.task.inflation >= 1.0 and self.task.inflation <= 1.0e6):
             raise Error("ValueError: " + where + ": inflation must be from 1 to 1000000, got " + String(self.task.inflation))
         var seed = q[unsafe_offset=QE_SEED]
-        if seed == -1:
+        if q[unsafe_offset=QE_SEEDED] == 0:
             self.task.seed = seed_of_none(SEED_NONE_SOLVER, where)
         elif seed < 0:
             raise Error("ValueError: " + where + ": random_state must not be negative, got " + String(seed))
@@ -349,9 +350,6 @@ def _filter_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
 def _inversion_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String(_where_root) + "ensemble_kalman_inversion_vjp"
     var call = _Call(a, q, f, True, True, False, where)
-    if call.task.step_size < 0.0 or call.task.tol > 0.0:
-        raise Error("ValueError: " + where + ": a gradient is that of max_iter steps of a length that is given: give step_size, and tol 0. The steps the "
-                    + "misfit chooses, and where it ends them, move with the data")
     _pulled[C](a, q, call, String("grad_ensemble"), call.ensembles(False), String("grad_y"), where, result)
 
 
@@ -387,16 +385,20 @@ def _pulled[C: WordColumn](a: F5IntPtr, q: F5IntPtr, mut call: _Call, name: Stri
     var c = C(run.words(), 1)
     try:
         run.begin[C](c)
+        pull.begin[C](c, run)
+        var steps = run.task.steps
+        var made = EnsembleInversion()
         if run.task.inverts:
-            run.table.run(c, pull.t_clear)  # (the steps before the last are given nothing)
-            c.load(pull.given + run.slot(run.task.steps - 1), given.address, f5_count(shape), True, given.there)
-            _ = ensemble_invert[C](run, c)
+            made = ensemble_invert[C](run, c)
+            steps = made.steps
+            # (the last ensemble is that of the last step made, or, where tol ended the iterations before one, the first itself)
+            c.load(pull.first if steps == 0 else pull.given + run.slot(steps - 1), given.address, f5_count(shape), True, given.there)
         else:
             c.load(pull.given, given.address, f5_count(shape), True, given.there)
             run.filter[C](c)
             if run.task.smooth:
                 run.look_back[C](c)
-        pull.back[C](c, run)
+        pull.back[C](c, run, steps, made)
         c.give(pull.seen, f5_count(seen_shape), to_seen.address, True, to_seen.there)
         c.give(pull.first, f5_count(first_shape), to_first.address, True, to_first.there)
         c.give(pull.cov_r, f5_count(r_shape), to_r.address, True, to_r.there)

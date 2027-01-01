@@ -14,10 +14,16 @@ The programs' parts are one reverse sweep a member.
 
 THE SMOOTHER'S products O(t) = O(t + 1) W(t + 1) are taken first, from the first step on.
 
+AN INVERSION'S LENGTHS that the misfits chose move with what the misfits do. The length h stands in the step as sqrt(h) before every whitened number, so
+    bar h = sum (bar s . s + bar d . d) / (2 h),
+and h = min(max(m / (2 average), sqrt(m / (2 variance))), what is left to the time 1) hands it to the misfits' average or variance, and through them to s and
+d; or, where the last step took what was left, to every length before it, less. How many steps there are, and which of the three a length is, stand still
+between the places where they change.
+
 CARE: a step back costs the step again and about twice its products. Nothing comes home but the numbers a step forward brings. State: none."""
-from assimilation.run import EnsembleRun
+from assimilation.run import EnsembleInversion, EnsembleRun, ensemble_judge_step
 from assimilation.table import EnsembleTable, placed
-from assimilation.words import EC_PRODUCT, EC_SPREAD_PULL, EM_ETKF, ENSEMBLE_BLIND_TURNS, EP_ONE
+from assimilation.words import EB_LEN, EC_LENGTH_PULL, EC_MISFIT_PULL, EC_PRODUCT, EC_SPREAD_PULL, EM_ETKF, ENSEMBLE_BLIND_TURNS, EP_ONE
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 
@@ -47,6 +53,10 @@ struct EnsemblePull(Movable):
     var later: Int
     var later_w: Int
     var args_rows: Int
+    # of an inversion whose lengths the misfits choose: the sums a length's gradient is made of, its EB_* words, the misfits' gradients
+    var shares: Int
+    var length: Int
+    var misfits: Int
     # the answers
     var seen: Int
     var first: Int
@@ -56,7 +66,6 @@ struct EnsemblePull(Movable):
     # the rows
     var blanks: List[Int]       # at the beginning
     var step_blanks: List[Int]  # at a step's
-    var t_clear: Int            # an inversion's history of gradients
     var t_w: Int
     var t_w_later: Int
     var t_dir: Int
@@ -93,6 +102,12 @@ struct EnsemblePull(Movable):
     var t_later: Int
     var t_later_w: Int
     var t_later_up: Int
+    var t_share_s: Int
+    var t_share_d: Int
+    var t_length_s: Int
+    var t_length_d: Int
+    var t_length_all: Int
+    var t_length_s_d: Int
 
     def __init__(out self, mut run: EnsembleRun):
         var B = run.task.batch
@@ -136,6 +151,10 @@ struct EnsemblePull(Movable):
         self.later = room.take(kept * Q * N2)
         self.later_w = room.take(kept * Q * N2)
         self.args_rows = room.take(B * N * k)
+        var chosen = run.task.inverts and run.task.step_size < 0.0
+        self.shares = room.take(N + 1 if chosen else 0)
+        self.length = room.take(EB_LEN if chosen else 0)
+        self.misfits = room.take(N if chosen else 0)
         self.seen = room.take(B * seen_rows * m)
         self.first = room.take(filters * N * n)
         self.args = room.take(run.task.args_rows * k)
@@ -156,7 +175,10 @@ struct EnsemblePull(Movable):
         if smooth:
             self.blanks.append(_blank(run.table,self.later, Q * N2))
             self.blanks.append(_blank(run.table,self.later_w, Q * N2))
-        self.t_clear = _blank(run.table, self.history, B * apart) if run.task.inverts else -1
+        if chosen:
+            self.blanks.append(_blank(run.table, self.length, EB_LEN))
+        if run.task.inverts:
+            self.blanks.append(_blank(run.table, self.history, B * apart))  # (the steps before the last are given nothing)
         self.step_blanks = List[Int]()
         self.step_blanks.append(_blank(run.table,self.st, B * N * m))
         self.step_blanks.append(_blank(run.table,self.dt, B * m))
@@ -277,6 +299,30 @@ struct EnsemblePull(Movable):
                                            placed(self.later, each, N2, 0, 1, N))
             self.t_later_up = run.table.sum([0, B, N, N, N, 1], to, placed(self.later, each, N2, N, 0, 1), placed(run.w, each, N2, 0, N, 1))
 
+        # ---- a length the misfits chose: run.st and run.dt hold s and d times sqrt(h), self.misfits the misfits' gradients over sqrt(h)
+        self.t_share_s = -1
+        self.t_share_d = -1
+        self.t_length_s = -1
+        self.t_length_d = -1
+        self.t_length_all = -1
+        self.t_length_s_d = -1
+        if chosen:
+            self.t_share_s = run.table.sum([1, 1, 1, N, m, 1], placed(self.shares, 0, 0, 0, 1), placed(self.st, 0, 0, 0, m, 1), placed(run.st, 0, 0, 0, m, 1))
+            self.t_share_d = run.table.sum([1, 1, 1, 1, m, 1], placed(self.shares + N), placed(self.dt, 0, 0, 0, 0, 1), placed(run.dt, 0, 0, 0, 0, 1))
+            # (a misfit is half the sum of (d - s)^2: its slopes are s - d in s and d - s in d)
+            self.t_length_s = run.table.sum([1, 1, N, m, 1, 1], placed(self.st, 0, 0, m, 1), placed(self.misfits, 0, 0, 1), placed(run.st, 0, 0, m, 1), 1.0, True)
+            self.t_length_s_d = run.table.sum([1, 1, N, m, 1, 1], placed(self.st, 0, 0, m, 1), placed(self.misfits, 0, 0, 1), placed(run.dt, 0, 0, 0, 1), -1.0,
+                                              True)
+            self.t_length_all = run.table.sum([1, 1, 1, m, N, 1], placed(self.dt, 0, 0, 0, 1), placed(self.misfits, 0, 0, 0, 0, 1), placed(run.dt, 0, 0, 0, 1), 1.0,
+                                              True)
+            self.t_length_d = run.table.sum([1, 1, 1, m, N, 1], placed(self.dt, 0, 0, 0, 1), placed(self.misfits, 0, 0, 0, 0, 1), placed(run.st, 0, 0, 0, 1, m), -1.0,
+                                            True)
+
+    def begin[C: WordColumn](self, mut c: C, run: EnsembleRun) raises:
+        """The sums of the call at 0, before the gradient given is loaded."""
+        for k in range(len(self.blanks)):  # small-loop(the sums of a call)
+            run.table.run(c, self.blanks[k])
+
     # ---------------------------------------------------------------- the way back
     def _smoothed[C: WordColumn](self, mut c: C, run: EnsembleRun) raises:
         """Of the gradients in the smoothed ensembles those in the filtered ones and in every step's W."""
@@ -323,28 +369,49 @@ struct EnsemblePull(Movable):
         run.table.run(c, self.t_dt_d)
         run.table.run(c, self.t_st_d)
 
-    def back[C: WordColumn](self, mut c: C, mut run: EnsembleRun) raises:
-        """The gradients, after the way forward, of the ones loaded at `given`."""
-        for k in range(len(self.blanks)):  # small-loop(the sums of a call)
-            run.table.run(c, self.blanks[k])
+    def _lengthened[C: WordColumn](self, mut c: C, run: EnsembleRun) raises:
+        """Of the gradients in a step's numbers times sqrt(h) the one in h, and of it those in the members' misfits."""
+        var N = run.task.size
+        run.table.run(c, self.t_share_s)
+        run.table.run(c, self.t_share_d)
+        c.run[EC_LENGTH_PULL](1, 0, 0, 2 * N, QuadArgs(self.shares, N + 1, run.judged, run.gain_place(), self.length))
+        c.run[EC_MISFIT_PULL](N, 0, 0, 16, QuadArgs(run.misfits, N, run.judged, self.length, self.misfits))
+
+    def _misfitted[C: WordColumn](self, mut c: C, run: EnsembleRun) raises:
+        """The misfits' gradients in the whitened numbers they were made of."""
+        run.table.run(c, self.t_length_s)
+        run.table.run(c, self.t_length_s_d)
+        run.table.run(c, self.t_length_all)
+        run.table.run(c, self.t_length_d)
+
+    def back[C: WordColumn](self, mut c: C, mut run: EnsembleRun, steps: Int, made: EnsembleInversion) raises:
+        """The gradients, after the way forward, of the ones loaded at `given`. `steps`: those that were made; `made`: what an inversion did."""
+        var chosen = len(made.lengths) > 0
         if run.task.smooth:
             self._smoothed[C](c, run)
         var B = run.task.batch
         var N = run.task.size
         var n = run.task.n
         var apart = run.slots * N * n
-        for from_last in range(run.task.steps):  # driver-loop: over the steps from the last, each of which needs the one after it
-            var t = run.task.steps - 1 - from_last
+        for from_last in range(steps):  # driver-loop: over the steps from the last, each of which needs the one after it
+            var t = steps - 1 - from_last
             run.forecast[C](c, t)
             run.observe[C](c, t)
+            if chosen:
+                ensemble_judge_step[C](run, c, run.judged)
+                run.lengthen[C](c, made.lengths[t], made.chosen[t])
             if run.task.inverts:
                 run.gained[C](c, run.st, run.dt)
             run.perturb[C](c, t)
             for k in range(len(self.step_blanks)):  # small-loop(the sums of a step)
                 run.table.run(c, self.step_blanks[k])
             self._analysed[C](c, run, t)
+            if chosen:
+                self._lengthened[C](c, run)
             if run.task.inverts:
                 run.gained[C](c, self.st, self.dt)
+            if chosen:
+                self._misfitted[C](c, run)
             run.table.run(c, self.t_s)
             run.table.run(c, self.t_r)
             run.table.run(c, self.t_white)

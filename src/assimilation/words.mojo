@@ -37,6 +37,8 @@ comptime EC_SPREAD = 20      # the root of each number (KIND 0), or one over it 
 comptime EC_SPREAD_PULL = 21 # and their pulls
 comptime EC_GASPARI_COHN = 22
 comptime EC_RESIDUE = 23
+comptime EC_LENGTH_PULL = 24 # the gradient in a step's length, and what it is in the misfits the length was chosen by
+comptime EC_MISFIT_PULL = 25
 
 # ---- the products
 comptime EP_ONE = 0          # a b
@@ -70,6 +72,16 @@ comptime EJ_MEAN = 0         # the mean member's whitened misfit, squared, over 
 comptime EJ_AVERAGE = 1      # the members' data misfits: their mean
 comptime EJ_SPREAD = 2       # and their variance
 comptime EJ_LEN = 3
+
+# ---- what chose a length of the data misfit controller (assimilation/run.mojo `ensemble_chosen`)
+comptime EL_REST = 0         # what was left to the time 1
+comptime EL_AVERAGE = 1      # m / (2 average)
+comptime EL_SPREAD = 2       # sqrt(m / (2 variance))
+# ---- what a length's pull leaves (EC_LENGTH_PULL)
+comptime EB_REST = 0         # what each length before it gets more: the gradient in "what was left", less
+comptime EB_AVERAGE = 1      # the gradient in the misfits' mean, over sqrt(h)
+comptime EB_SPREAD = 2       # and in their variance
+comptime EB_LEN = 3
 
 #: the turns of a root whose condition is not known beforehand: an eigenvalue above 1e-12 of the trace has settled by then, and what rounding makes of
 #: a 0 (1e-17 of it, 2.25 times as much a turn) has not grown to 1e-2

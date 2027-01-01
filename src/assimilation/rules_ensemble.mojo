@@ -4,18 +4,18 @@
 
   ensemble_kalman_filter, ensemble_kalman_smoother   one call of ensemble_kalman_filter_vjp with the node's own arguments, in X, initial_ensemble,
         observation_covariance, transition_covariance and args. A gradient in the means is one in the ensembles, its N-th part a member
-  ensemble_kalman_inversion   ensemble_kalman_inversion_vjp, in y, initial_ensemble, observation_covariance and args, of its answers x and ensemble;
-        with a step_size, for the steps the misfit chooses move with the data
+  ensemble_kalman_inversion   ensemble_kalman_inversion_vjp, in y, initial_ensemble, observation_covariance and args, of its answers x and ensemble, the
+        lengths that the misfits choose among what moves
   gaspari_cohn   its own formula, which the session differentiates as often as asked
 
 What the caller's programs hold inside is a constant to these rules; what they take as args moves.
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, rule_mark
 from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
-from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
-from optimize.rule_arguments import rule_opened
+from core.native_json_value import JsonDoc
+from optimize.rule_arguments import rule_handed, rule_opened
 
 comptime ENSEMBLE_FILTER_RULE = 23640  # this family's: 23640 .. 23643
 comptime ENSEMBLE_SMOOTHER_RULE = 23641
@@ -23,8 +23,9 @@ comptime ENSEMBLE_INVERSION_RULE = 23642
 comptime ENSEMBLE_TAPER_RULE = 23643
 
 comptime _PATH = "statespace."
-#: the taper at the distance d and the radius c; q stands off 0, where the outer part is not taken but is still worked out
-comptime _TAPER: StaticString = "r=abs(d)/c; q=where(lt(r,1),1,r); where(lt(r,1),1+r*r*(r*(5/8+r*(1/2-r/4))-5/3),where(lt(r,2),4-5*r+r*r*(5/3+r*(5/8+r*(r/12-1/2)))-2/(3*q),0))"
+#: the taper at the distance d and the radius c; q stands off 0, where the outer part is not taken but is still worked out. The even powers of the inner
+#: part are written in u = d / c, not in its size: abs has the slope 0 at 0, and a square of it would have no second derivative there, for -10 / (3 c^2)
+comptime _TAPER: StaticString = "u=d/c; r=abs(u); s=u*u; q=where(lt(r,1),1,r); where(lt(r,1),1+s*(r*5/8+s*(1/2-r/4)-5/3),where(lt(r,2),4-5*r+r*r*(5/3+r*(5/8+r*(r/12-1/2)))-2/(3*q),0))"
 
 
 def _pulled(call: RuleCall, mut r: RuleBuild, arguments: String, inverts: Bool, smooth: Bool) raises -> Bool:
@@ -40,24 +41,9 @@ def _pulled(call: RuleCall, mut r: RuleBuild, arguments: String, inverts: Bool, 
         return False
     var members = String("")
     var kept = List[Int]()
-    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
-        var name = doc.names[root][k].copy()
-        if name == "device":
-            continue  # (the program's own word)
-        var at = json_item(doc, root, k)
-        if json_kind(doc, at) == JSON_OBJECT:
-            if json_member(doc, at, "@value") >= 0:
-                return False  # (a setting given as a tensor)
-            if json_member(doc, at, "@input") >= 0:
-                var which = call.array(name)
-                if which < 0 or call.in_ids[which]:
-                    return False
-                members += rule_mark(name, len(kept)) + ", "
-                kept.append(r.keep_input(which))
-                continue
-        var bytes = List[UInt8]()
-        json_write(doc, at, bytes)
-        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
+    var none = List[String]()
+    if not rule_handed(call, r, doc, root, none, none, False, kept, members):
+        return False
     # the ensembles' extents: the filters' axis and the steps', then the members and the state
     var dims = List[Int]()
     var ones = List[Int]()
@@ -103,8 +89,25 @@ def _pulled(call: RuleCall, mut r: RuleBuild, arguments: String, inverts: Bool, 
         r.give(seen, called)
     for k in range(len(wanted)):  # small-loop(as above)
         r.give(wanted[k], bars[k])
-    r.refuse_answer(False, String("the ensembles are not finite, and have no derivative there"))
+    var wrong = r.bad_answer(False)
+    var words = String("the ensembles are not finite, and have no derivative there")
+    var noise = call.array("transition_covariance")
+    if r.wants(noise) and call.in_shapes[noise].ndim < 2:
+        # (a variance enters by its root; a matrix that has none the gradient's own function refuses)
+        var line = r.guard.line(noise)
+        var still = r.guard.compare(RULE_EQ, line, r.guard.number(line, Float32(0)))
+        wrong = r.guard.join([wrong, still], 0)
+        words += ", or a variance of transition_covariance is 0, where its root has no derivative"
+    r.refuse_if(wrong, words)
     return True
+
+
+def _tapered(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """gaspari_cohn's own formula; -1: the distances are no tensor."""
+    var d = s.arg(String("distances"))
+    if d < 0:
+        return -1
+    return s.formula(String(_TAPER), [String("d"), String("c")], [d, s.constant(call.real("radius", 1.0))])
 
 
 struct EnsembleRules(RuleFamily):
@@ -128,8 +131,8 @@ struct EnsembleRules(RuleFamily):
         if not name.startswith(String(_PATH)):
             return String("")
         if name == "statespace.ensemble_kalman_inversion":
-            return String(". Its rule serves x and ensemble, in y, initial_ensemble, observation_covariance and args, with step_size given and tol 0: the steps "
-                          + "the misfit chooses, and where it ends them, move with the data")
+            return String(". Its rule serves x and ensemble, in y, initial_ensemble, observation_covariance and args, y and initial_ensemble tensors; the record "
+                          + "of the iterations has none")
         if name == "statespace.ensemble_kalman_filter" or name == "statespace.ensemble_kalman_smoother":
             return String(". Its rule serves the means and the ensembles, in X, initial_ensemble, observation_covariance, transition_covariance and args, "
                           + "X and initial_ensemble tensors; the distances of a localization are constants")
@@ -152,17 +155,12 @@ struct EnsembleRules(RuleFamily):
         if call.output > 1:  # (an inversion's record of its steps)
             return False
         if rule == ENSEMBLE_INVERSION_RULE:
-            if not (call.real("step_size", -1.0) > 0.0) or call.real("tol", 0.0) > 0.0:
-                return False
             return _pulled(call, r, arguments, True, False)
         return _pulled(call, r, arguments, False, rule == ENSEMBLE_SMOOTHER_RULE)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        var d = s.arg(String("distances"))
-        if d < 0:
-            return -1
-        return s.formula(String(_TAPER), [String("d"), String("c")], [d, s.constant(call.real("radius", 1.0))])
+        return _tapered(call, s)
 
 
 def rule_rows_ensemble(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
