@@ -1571,25 +1571,35 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
     # lane w1390, THE IN-PLACE FORM (`in_place_operands`): the operand a map overwrites is handed back by the node BEFORE
     # the map, last of that node's values, so the one slot the map takes is its operand's
     var over = in_place_operands(p, last)
+    # by value: the node it is handed back after (n: never), and whether that is the map's own hand-back
+    var after = List[Int](length=values, fill=n)
+    var early = List[Bool](length=values, fill=False)
+    for v in range(values):  # driver-loop: over the program's values
+        after[v] = min(last[v], n)
+    for node in range(1, n):  # driver-loop: over the operations: a map's own operand goes one node sooner
+        if over[node] >= 0:
+            after[over[node]] = node - 1
+            early[over[node]] = True
     # by node: the values that die once it has run
     var dies_at = List[Int](length=n + 1, fill=0)
     for v in range(values):  # driver-loop: over the program's values
-        if last[v] < n:
-            dies_at[last[v] + (0 if over[last[v]] == v else 1)] += 1
+        if after[v] < n:
+            dies_at[after[v] + 1] += 1
     for node in range(n):  # driver-loop: over the operations: the counts to starts
         var before = dies_at[node]
         dies_at[node + 1] += before
     var dies = List[Int](length=dies_at[n], fill=0)
     var filled = List[Int](length=n, fill=0)
     for v in range(values):  # driver-loop: over the program's values: the ones handed back after their last reader
-        if last[v] < n and over[last[v]] != v:
-            var node = last[v]
+        if after[v] < n and not early[v]:
+            var node = after[v]
             dies[dies_at[node] + filled[node]] = v
             filled[node] += 1
-    for node in range(1, n):  # driver-loop: over the operations: a map's own operand, after every other of the node before
-        if over[node] >= 0:
-            dies[dies_at[node - 1] + filled[node - 1]] = over[node]
-            filled[node - 1] += 1
+    for v in range(values):  # driver-loop: over the program's values: a map's own operand, last of the node before it
+        if early[v]:
+            var node = after[v]
+            dies[dies_at[node] + filled[node]] = v
+            filled[node] += 1
     return SlotPlacement(dies_at^, dies^)
 
 
