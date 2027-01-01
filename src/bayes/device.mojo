@@ -5,8 +5,11 @@
 is the bodies of bayes/samplers.mojo and bayes/models.mojo; the host column is bayes/run.mojo `run_host`, segment
 for segment, so the two columns write the same words.
 
-ONE UPLOAD, ONE DOWNLOAD PER OUTPUT. The plan words, the two data buffers and the caller's initial points go up once
-per call; every chain's workspace lives in one device buffer for the whole run.
+ONE UPLOAD, ONE COPY PER OUTPUT. The plan words, the two data buffers and the caller's initial points go up once
+per call; every chain's workspace lives in one device buffer for the whole run. The named outputs and the float extra
+fields go where the request's word says (`_emit`): into a hand-off slot of the session's store, device to device, or to
+the host; the integer extra fields and the last state (a few words a chain) to the host.
+  k_gram_*     a Gibbs run over a linear regression only, before the chains: its sufficient statistics (bayes/gram.mojo)
   k_init       one thread per chain: init_body (the start, the first step-size search)
   k_segment    one thread per chain: segment_body over the segment's iterations, then the segment's event (a
                window end, the end of warmup)
@@ -23,12 +26,14 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bayes.common import F32P, I64P, fp
-from bayes.models import MODEL_MVN, MODEL_MAX_SITES, model_data_words, constrain_body
+from bayes.gram import gram_coefs, gram_pull, gram_reference, gram_sum_items, gram_sums
+from bayes.models import MODEL_MVN, MODEL_MAX_SITES, gram_words, model_data_words, constrain_body
 from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
 from bayes.schedule import Schedule, EVENT_WINDOW_END, EVENT_WARMUP_END
 from bayes.samplers import (
     plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body, PL_COUNT,
-    EF_COUNT, EI_COUNT, GROUP_TRAJECTORY, GROUP_SLICE, GROUP_STOCHASTIC, GROUP_LADDER, algo_group,
+    EF_COUNT, EI_COUNT, GROUP_TRAJECTORY, GROUP_SLICE, GROUP_STOCHASTIC, GROUP_LADDER, GROUP_SWEEP, PL_AUX_COUNT, PL_GRAM,
+    PL_LANGEVIN, algo_group, own_read,
 )
 from bayes.run import WordReader, McmcRequest, RUN_MCMC, request_schedule, data_b, status_check
 
@@ -68,7 +73,7 @@ def k_segment[DENSE: Bool, GROUP: Int](plan: I64P, a: F32P, b: F32P, ws: F32P, o
         return
     var m = plan_model_at(pl, a, b, ws.unsafe_offset(c * pl.stride))
     var w = ws.unsafe_offset(c * pl.stride)
-    segment_body[DENSE, GROUP](pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
+    segment_body[DENSE, GROUP](pl, own_read[GROUP](plan), m, c, Int(it0), Int(it1), w, out_u, ef, ei)
     comptime if GROUP == GROUP_TRAJECTORY:  # the other groups tune nothing at a segment's end
         if Int(event) == EVENT_WINDOW_END:
             window_end_body[DENSE](pl, m, c, Int(it1) - 1, w)
@@ -88,18 +93,53 @@ def k_constrain(plan: I64P, a: F32P, b: F32P, out_u: F32P, sites: F32P, o1: Int3
                    sites.unsafe_offset(Int(o2)), sites.unsafe_offset(Int(o3)))
 
 
-def k_final(plan: I64P, ws: F32P, pos: F32P, step: F32P, invm: F32P, status: F32P):
+def k_final[LANGEVIN: Bool](plan: I64P, ws: F32P, pos: F32P, step: F32P, invm: F32P, status: F32P):
     var c = _tid()
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
-    final_body(pl, c, ws.unsafe_offset(c * pl.stride), pos, step, invm, status)
+    final_body[LANGEVIN](pl, c, ws.unsafe_offset(c * pl.stride), pos, step, invm, status)
+
+
+# The sufficient statistics of a linear regression for a Gibbs run (bayes/gram.mojo), written into data buffer `a` behind
+# the sweep's constants: three launches once a run, one thread an entry (the reference point's solve: one thread, c^3).
+
+
+def k_gram_sums(plan: I64P, a: F32P, b: F32P, at: Int64, items: Int32):
+    var t = _tid()
+    if t >= Int(items):
+        return
+    gram_sums(plan_model(plan_read(plan), a, b), a.unsafe_offset(Int(at)), t)
+
+
+def k_gram_reference(plan: I64P, a: F32P, b: F32P, at: Int64):
+    if _tid() != 0:
+        return
+    gram_reference(plan_model(plan_read(plan), a, b), a.unsafe_offset(Int(at)))
+
+
+def k_gram_pull(plan: I64P, a: F32P, b: F32P, at: Int64, items: Int32):
+    var t = _tid()
+    if t >= Int(items):
+        return
+    gram_pull(plan_model(plan_read(plan), a, b), a.unsafe_offset(Int(at)), t)
 
 
 # ================================================================ transfers
 
 
 from core.array_copy_device import array_down, array_up  # one array of a call, of any element type
+from core.fold_x_device import fold_x_emit
+
+
+def _emit(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], offset: Int, n: Int, word: Int) raises:
+    """Words [offset, offset + n) of `buf` to the request's address word: one device copy into the slot a negative word
+    names (core/fold_x_word.mojo), or the download there always was. Waits either way."""
+    if n <= 0:
+        return
+    var part = buf.create_sub_buffer[DType.float32](offset, n)
+    fold_x_emit(ctx, part, word, n)
+    _ = part^
 
 
 # ================================================================ the device column
@@ -123,6 +163,34 @@ def _launch_chains[DENSE: Bool, GROUP: Int](ctx: DeviceContext, sch: Schedule, c
         )
 
 
+def _launch_gram(ctx: DeviceContext, at: Int, c: Int, mut plan: DeviceBuffer[DType.int64], mut a: DeviceBuffer[DType.float32],
+                 mut b: DeviceBuffer[DType.float32]) raises:
+    """Queue the sufficient statistics' three steps, in stream order before the chains' first launch."""
+    var items = gram_sum_items(c)
+    ctx.enqueue_function[k_gram_sums](
+        plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), Int64(at), Int32(items),
+        grid_dim=(_grid(items), 1, 1), block_dim=(BAYES_TPB, 1, 1),
+    )
+    ctx.enqueue_function[k_gram_reference](
+        plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), Int64(at), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+    )
+    ctx.enqueue_function[k_gram_pull](
+        plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), Int64(at), Int32(c + 1),
+        grid_dim=(_grid(c + 1), 1, 1), block_dim=(BAYES_TPB, 1, 1),
+    )
+
+
+def _launch_final[LANGEVIN: Bool](ctx: DeviceContext, chains: Int, mut plan: DeviceBuffer[DType.int64],
+                                  mut ws: DeviceBuffer[DType.float32], mut pos: DeviceBuffer[DType.float32],
+                                  mut step: DeviceBuffer[DType.float32], mut invm: DeviceBuffer[DType.float32],
+                                  mut stat: DeviceBuffer[DType.float32]) raises:
+    """Queue the chains' last states."""
+    ctx.enqueue_function[k_final[LANGEVIN]](
+        plan.unsafe_ptr(), ws.unsafe_ptr(), pos.unsafe_ptr(), step.unsafe_ptr(), invm.unsafe_ptr(), stat.unsafe_ptr(),
+        grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
+    )
+
+
 def run_device(address: Int, count: Int) raises:
     """RUN of a request on the device column (the GPU binding's typed table, bayes/native_entry.mojo operation 0)."""
     var reader = WordReader(address, count)
@@ -140,14 +208,19 @@ def run_device(address: Int, count: Int) raises:
     var kept = pl.kept
     var draws = chains * kept
     var plan = array_up[DType.int64](ctx, Int(q.plan.unsafe_ptr()), PL_COUNT)
-    # (the sampler's own constants lie behind the model's words: bayes/samplers.mojo PL_AUX)
-    var a = array_up[DType.float32](ctx, q.a, model_data_words(pl.kind, pl.n, pl.p, False) + pl.aux_count)
+    # (behind the model's words: the sampler's own constants, bayes/samplers.mojo PL_AUX, and the room of a Gibbs run's
+    # sufficient statistics, which the launches below fill)
+    var behind = model_data_words(pl.kind, pl.n, pl.p, False) + Int(q.plan[PL_AUX_COUNT])
+    var gram = q.plan[PL_GRAM] != 0
+    var a = array_up[DType.float32](ctx, q.a, behind + (gram_words(pl.p, pl.intercept) if gram else 0))
     var b = array_up[DType.float32](ctx, b_addr, model_data_words(pl.kind, pl.n, pl.p, True))
     var init = array_up[DType.float32](ctx, q.init, chains * d if q.init != 0 else 0)
     var ws = ctx.enqueue_create_buffer[DType.float32](max(chains * pl.stride, 1))
     var out_u = ctx.enqueue_create_buffer[DType.float32](max(draws * d, 1))
     var ef = ctx.enqueue_create_buffer[DType.float32](max(EF_COUNT * draws, 1))
     var ei = ctx.enqueue_create_buffer[DType.int64](max(EI_COUNT * draws, 1))
+    if gram:  # once per run
+        _launch_gram(ctx, behind, gram_coefs(pl.p, pl.intercept), plan, a, b)
     var group = algo_group(pl.algo)
     if pl.dense:  # once per call: the mass matrix's form and the sampler's group are compile-time words of the two kernels
         _launch_chains[True, GROUP_TRAJECTORY](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
@@ -157,6 +230,8 @@ def run_device(address: Int, count: Int) raises:
         _launch_chains[False, GROUP_SLICE](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
     elif group == GROUP_STOCHASTIC:
         _launch_chains[False, GROUP_STOCHASTIC](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
+    elif group == GROUP_SWEEP:
+        _launch_chains[False, GROUP_SWEEP](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
     else:
         _launch_chains[False, GROUP_LADDER](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
     # the named outputs: one device buffer, site t at offset off[t] (draws x size_t words each)
@@ -170,11 +245,11 @@ def run_device(address: Int, count: Int) raises:
             Int32(off[1]), Int32(off[2]), Int32(off[3]), Int32(draws),
             grid_dim=(_grid(draws), 1, 1), block_dim=(BAYES_TPB, 1, 1),
         )
-        for t in range(MODEL_MAX_SITES):  # small-loop(the four sites: one download each)
+        for t in range(MODEL_MAX_SITES):  # small-loop(the four sites: one copy each)
             if q.size[t] > 0 and q.site[t] != 0:
-                array_down(ctx, sites, off[t], draws * q.size[t], q.site[t])
-        for f in range(EF_COUNT):  # small-loop(the float extra fields: one download each)
-            array_down(ctx, ef, f * draws, draws, q.ef[f])
+                _emit(ctx, sites, off[t], draws * q.size[t], q.site[t])
+        for f in range(EF_COUNT):  # small-loop(the float extra fields: one copy each)
+            _emit(ctx, ef, f * draws, draws, q.ef[f])
         for f in range(EI_COUNT):  # small-loop(the integer extra fields: one download each)
             array_down(ctx, ei, f * draws, draws, q.ei[f])
     var pos = ctx.enqueue_create_buffer[DType.float32](max(chains * d, 1))
@@ -182,10 +257,10 @@ def run_device(address: Int, count: Int) raises:
     var mass_words = chains * d * (d if pl.dense else 1)  # each chain's inverse mass: its diagonal or its matrix
     var invm = ctx.enqueue_create_buffer[DType.float32](max(mass_words, 1))
     var stat = ctx.enqueue_create_buffer[DType.float32](max(chains, 1))
-    ctx.enqueue_function[k_final](
-        plan.unsafe_ptr(), ws.unsafe_ptr(), pos.unsafe_ptr(), step.unsafe_ptr(), invm.unsafe_ptr(), stat.unsafe_ptr(),
-        grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
-    )
+    if q.plan[PL_LANGEVIN] != 0:  # once per run: a MALA run states its step in its own words
+        _launch_final[True](ctx, chains, plan, ws, pos, step, invm, stat)
+    else:
+        _launch_final[False](ctx, chains, plan, ws, pos, step, invm, stat)
     var status = List[Float32](length=max(chains, 1), fill=Float32(0.0))
     array_down(ctx, pos, 0, chains * d, q.out_pos)
     array_down(ctx, step, 0, chains, q.out_step)

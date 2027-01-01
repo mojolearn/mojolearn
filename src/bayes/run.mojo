@@ -23,13 +23,15 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from cholesky.chol_cell import chol_factor64, chol_inverse64  # lane w886: the one small float64 Cholesky
 from bayes.common import F32P, I64P, fp, i64p
-from bayes.models import MODEL_MVN, MODEL_MAX_SITES, ModelView, constrain_body
+from bayes.gram import gram_coefs, gram_pull, gram_reference, gram_sum_items, gram_sums
+from bayes.models import MODEL_MVN, MODEL_MAX_SITES, ModelView, constrain_body, model_data_words
 from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
 from bayes.schedule import Schedule, make_schedule, EVENT_WINDOW_END, EVENT_WARMUP_END
 from bayes.samplers import (
     Plan, plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body,
     PL_COUNT, PL_WIN_LO, PL_WIN_HI, PL_WARMUP, PL_SAMPLES, PL_ADAPT_MASS, EF_COUNT, EI_COUNT, STATUS_OK, STATUS_NO_INIT, STATUS_STEP_SEARCH,
-    STATUS_BAD_INIT, STATUS_DENSE_MASS, ALGO_RWM, GROUP_TRAJECTORY, GROUP_SLICE, GROUP_STOCHASTIC, GROUP_LADDER, algo_group,
+    STATUS_BAD_INIT, STATUS_DENSE_MASS, ALGO_RWM, GROUP_TRAJECTORY, GROUP_SLICE, GROUP_STOCHASTIC, GROUP_LADDER, GROUP_SWEEP,
+    PL_AUX_COUNT, PL_GRAM, PL_LANGEVIN, algo_group, own_read,
 )
 
 comptime RUN_MCMC = 1
@@ -247,10 +249,28 @@ def _density_work(pl: Plan) -> Int:
     return pl.n * (4 * pl.p + 40) + 16 * pl.d
 
 
-def _chain_segment[DENSE: Bool, GROUP: Int](pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, event: Int, w: F32P, up: F32P,
-                                            efp: F32P, eip: I64P):
+def _gram_host(pl: Plan, a_addr: Int, b_addr: Int, at: Int, planp: Int):
+    """A Gibbs run's sufficient statistics of a linear regression into the room behind the sweep's constants, word `at` of
+    data buffer `a` (bayes/gram.mojo): the device column's three launches, one host task an entry. Once per run."""
+    var c = gram_coefs(pl.p, pl.intercept)
+    var items = gram_sum_items(c)
+
+    def sums(t: Int) {imm a_addr, imm b_addr, imm at, imm planp}:
+        gram_sums(plan_model(plan_read(i64p(planp)), fp(a_addr), fp(b_addr)), fp(a_addr).unsafe_offset(at), t)
+
+    host_parallelize(sums, items, 2 * items * pl.n)
+    gram_reference(plan_model(pl, fp(a_addr), fp(b_addr)), fp(a_addr).unsafe_offset(at))
+
+    def pulls(t: Int) {imm a_addr, imm b_addr, imm at, imm planp}:
+        gram_pull(plan_model(plan_read(i64p(planp)), fp(a_addr), fp(b_addr)), fp(a_addr).unsafe_offset(at), t)
+
+    host_parallelize(pulls, c + 1, 2 * (c + 1) * pl.n * c)
+
+
+def _chain_segment[DENSE: Bool, GROUP: Int](pl: Plan, plan: I64P, m: ModelView, c: Int, it0: Int, it1: Int, event: Int, w: F32P,
+                                            up: F32P, efp: F32P, eip: I64P):
     """One chain's task of a segment: its iterations, then the segment's event (the other groups tune nothing at one)."""
-    segment_body[DENSE, GROUP](pl, m, c, it0, it1, w, up, efp, eip)
+    segment_body[DENSE, GROUP](pl, own_read[GROUP](plan), m, c, it0, it1, w, up, efp, eip)
     comptime if GROUP == GROUP_TRAJECTORY:
         if event == EVENT_WINDOW_END:
             window_end_body[DENSE](pl, m, c, it1 - 1, w)
@@ -296,10 +316,15 @@ def run_host(address: Int, count: Int) raises:
         else:
             init_body[False](tp, m, c, w, fp(initp))
 
+    var gram = q.plan[PL_GRAM] != 0
+    if gram:
+        _gram_host(pl, a_addr, b_addr, model_data_words(pl.kind, pl.n, pl.p, False) + Int(q.plan[PL_AUX_COUNT]), planp)
     var density = _density_work(pl)
     host_parallelize(start, chains, 2 * chains * density)  # an initial point: a density and its gradient, or a few
     # an iteration: a transition's densities (`nsteps`, which the member writes for every sampler that knows it: leapfrog
     # steps, a sweep's coordinates, a ladder's replicas; eight where the trajectory or the slice finds its length)
+    if gram:  # (a sweep's density reads d x d words, no row)
+        density = pl.d * (4 * pl.d + 40)
     var iteration = chains * density * (1 if pl.algo == ALGO_RWM else (pl.nsteps if pl.nsteps > 0 else 8))
     for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments
         var it0 = sch.starts[s]
@@ -313,15 +338,17 @@ def run_host(address: Int, count: Int) raises:
             var w = fp(wsp).unsafe_offset(c * tp.stride)
             var group = algo_group(tp.algo)
             if tp.dense:  # once per chain and segment
-                _chain_segment[True, GROUP_TRAJECTORY](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+                _chain_segment[True, GROUP_TRAJECTORY](tp, i64p(planp), m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
             elif group == GROUP_TRAJECTORY:
-                _chain_segment[False, GROUP_TRAJECTORY](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+                _chain_segment[False, GROUP_TRAJECTORY](tp, i64p(planp), m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
             elif group == GROUP_SLICE:
-                _chain_segment[False, GROUP_SLICE](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+                _chain_segment[False, GROUP_SLICE](tp, i64p(planp), m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
             elif group == GROUP_STOCHASTIC:
-                _chain_segment[False, GROUP_STOCHASTIC](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+                _chain_segment[False, GROUP_STOCHASTIC](tp, i64p(planp), m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+            elif group == GROUP_SWEEP:
+                _chain_segment[False, GROUP_SWEEP](tp, i64p(planp), m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
             else:
-                _chain_segment[False, GROUP_LADDER](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+                _chain_segment[False, GROUP_LADDER](tp, i64p(planp), m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
 
         host_parallelize(seg, chains, (it1 - it0) * iteration)
     # the outputs: the named sites of every kept draw, then the extra fields and the last state
@@ -359,10 +386,15 @@ def run_host(address: Int, count: Int) raises:
     var posp = q.out_pos
     var epsp = q.out_step
     var invp = q.out_invm
+    var langevin = q.plan[PL_LANGEVIN] != 0
 
-    def last(c: Int) {imm planp, imm wsp, imm posp, imm epsp, imm invp, imm stp}:
+    def last(c: Int) {imm planp, imm wsp, imm posp, imm epsp, imm invp, imm stp, imm langevin}:
         var tp = plan_read(i64p(planp))
-        final_body(tp, c, fp(wsp).unsafe_offset(c * tp.stride), fp(posp), fp(epsp), fp(invp), fp(stp))
+        var w = fp(wsp).unsafe_offset(c * tp.stride)
+        if langevin:  # once per chain: a MALA run states its step in its own words
+            final_body[True](tp, c, w, fp(posp), fp(epsp), fp(invp), fp(stp))
+        else:
+            final_body[False](tp, c, w, fp(posp), fp(epsp), fp(invp), fp(stp))
 
     host_parallelize(last, chains, 8 * chains * d)
     status_check(fp(stp), chains)

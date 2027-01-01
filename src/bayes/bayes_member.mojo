@@ -76,12 +76,12 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.cluster_member_words import member_words_take_f32
 from core.cluster_member_words import member_words_f32_slots, member_words_byte_slots  # lane wiring-rows (G12 W7)
 from bayes.models import (
-    MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER, MODEL_MAX_SITES, model_block_conjugate, model_blocks, model_data_words,
+    MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER, MODEL_MAX_SITES, gram_words, model_block_conjugate, model_blocks, model_data_words,
     model_dim, model_has_rows, model_sites,
 )
 from bayes.samplers import (
     ALGO_ELLIPTICAL, ALGO_GIBBS, ALGO_MALA, ALGO_SGHMC, ALGO_SLICE, ALGO_TEMPERING, PL_ALPHA, PL_AUX, PL_AUX_COUNT,
-    PL_BATCH, PL_BETA, PL_DECAY, PL_ENERGY, PL_LANGEVIN, PL_OFFSET, PL_STEPS_OUT, PL_TEMPERATURE, SWEEP_CONJUGATE, SWEEP_SLICE,
+    PL_BATCH, PL_BETA, PL_DECAY, PL_ENERGY, PL_GRAM, PL_LANGEVIN, PL_OFFSET, PL_STEPS_OUT, PL_TEMPERATURE, SWEEP_CONJUGATE, SWEEP_SLICE,
     ladder_depth,
     ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,
     PL_WARMUP, PL_SAMPLES, PL_THIN, PL_KEPT, PL_SEED_LO, PL_SEED_HI, PL_EPS0, PL_ADAPT_STEP, PL_ADAPT_MASS,
@@ -633,6 +633,10 @@ def _own_words(w: List[Float64], s0: Int, tail: Int, s_kind: Int, d: Int, mut mo
     q.plan[PL_AUX] = Int64(model_data_words(model.kind, model.n, model.p, False))
     q.plan[PL_AUX_COUNT] = Int64(len(constants))
     model.a.extend(Span(constants))
+    if algo == ALGO_GIBBS and model.kind == MODEL_LINREG:
+        # the room of the regression's sufficient statistics, which the run fills before its chains (bayes/gram.mojo)
+        q.plan[PL_GRAM] = Int64(1)
+        model.a.resize(len(model.a) + gram_words(model.p, model.intercept), Float32(0.0))
 
 
 # ---------------------------------------------------------------- MCMC.run

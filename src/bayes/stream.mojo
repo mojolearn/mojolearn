@@ -17,15 +17,17 @@ of which thread runs the chain. In randstreams terms:
     unit(index)     b = index // 4, word index % 4, `rs_unit`: (x >> 8) * 2^-24 in [0, 1)
     normal(index)   b = index // 2, words 2 (index % 2) and 2 (index % 2) + 1, Box-Muller (`rs_normal_words`)
 
-so the Philox counter is (iteration, b, chain, purpose). `purpose` separates the uses of one iteration (the
-transition, NUTS's momentum, direction and selections, the initial point, the step-size search, a minibatch's rows);
-its values are the BAYES_P_* constants below and are part of the bits. `iteration` is the global iteration number
-(warmup first, then sampling); the initialization uses its attempt number there.
+so the Philox counter is (iteration, b, chain, purpose). One purpose reads one kind of draw (randstreams' "one
+stream, one distribution"), but BAYES_P_TRANSITION below. `purpose` separates the uses of one iteration (momentum,
+direction, the subtree and top-level selections, the proposal, the accept coin, the initial point, the step-size search,
+a minibatch's rows); its values are the BAYES_P_* constants below and are part of the bits. `iteration` is the global
+iteration number (warmup first, then sampling); the initialization uses its attempt number there.
 
-THE TRANSITION'S WORDS (BAYES_P_TRANSITION; every sampler but NUTS). One iteration's draws are one run of 32-bit
-words, word q of it word q % 4 of block q // 4: first the transition's n normals, normal i on words 2i and 2i + 1
-(`bayes_normal`'s own places), then its uniforms from word 2n (`bayes_unit`'s own places). No word is read twice. Each
-sampler states its n beside its body (bayes/samplers.mojo).
+THE TRANSITION'S WORDS (BAYES_P_TRANSITION: the slice samplers, Gibbs, SGLD, SGHMC and parallel tempering, whose draws are
+many uniforms behind a few normals). One iteration's draws are one run of 32-bit words, word q of it word q % 4 of block
+q // 4: first the transition's n normals, normal i on words 2i and 2i + 1 (`bayes_normal`'s own places), then its uniforms
+from word 2n (`bayes_unit`'s own places). No word is read twice. Each sampler states its n beside its body
+(bayes/samplers.mojo). NUTS, HMC (MALA with it) and random-walk Metropolis keep a purpose a draw.
 
 Module state: none.
 """
@@ -38,8 +40,10 @@ comptime BAYES_P_MOMENTUM = 2
 comptime BAYES_P_DIRECTION = 3
 comptime BAYES_P_SUBTREE = 4
 comptime BAYES_P_TOP = 5
-comptime BAYES_P_BATCH = 6
+comptime BAYES_P_PROPOSAL = 6
+comptime BAYES_P_ACCEPT = 7
 comptime BAYES_P_STEP_SEARCH = 8
+comptime BAYES_P_BATCH = 9
 
 
 @always_inline

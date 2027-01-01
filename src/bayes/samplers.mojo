@@ -10,15 +10,17 @@ here runs one chain, called by one device thread per chain (bayes/device.mojo) a
 MORE TRANSITIONS OF THE SAME DRIVER (lane w1367, 2026-12-31): MALA (one leapfrog step of HMC), slice sampling along a
 random direction, elliptical slice sampling, Gibbs sampling with a kernel a site, SGLD, SGHMC and parallel tempering.
 `segment_body` is the one loop; its compile-time word GROUP (`algo_group`), chosen once per launch or host task, names
-the transitions it can run, so a kernel holds its own group's code and no other's.
+the transitions it can run, so a kernel holds its own group's code and no other's. The plan words only they read are
+read in their groups alone (`own_read`): the kernel of NUTS, HMC and the random walk reads the words it always did.
 
-THE WORDS a transition draws are bayes/stream.mojo's BAYES_P_TRANSITION run: its normals first, its uniforms behind them
-(`word_unit`). NUTS keeps a purpose a draw.
+THE WORDS these transitions draw are bayes/stream.mojo's BAYES_P_TRANSITION run: a transition's normals first, its
+uniforms behind them (`word_unit`). NUTS, HMC (MALA with it) and the random walk keep a purpose a draw.
 
 THE HAZARD ROWS (every decision a floating value makes, each on a pinned float32 word with its tie rule):
-  H1 accept / reject (random-walk Metropolis, HMC, a tempered replica and a swap of two): accept when u < a, u the
-     uniform behind the transition's normals, in [0, 1), a = 1 when the log ratio (or -dH) is >= 0, else
-     exp(log ratio); a NaN ratio is a = 0 (reject). Tie u == a rejects.
+  H1 accept / reject (random-walk Metropolis, HMC): accept when u < a, u = unit(seed, chain, iteration, ACCEPT, 0)
+     in [0, 1), a = 1 when the log ratio (or -dH) is >= 0, else exp(log ratio); a NaN ratio is a = 0 (reject).
+     Tie u == a rejects. A tempered replica, an exchange of two and a random_walk site of a sweep: the same rule, u a
+     word of the transition's run.
   H2 NUTS direction: forward (to the right) when unit(DIRECTION, depth) < 0.5, else backward.
   H3 NUTS leaf energy: dH = H(leaf) - H0 with a NaN H read as +inf; the leaf DIVERGES when dH > 1000 (Stan's and
      NumPyro's max delta energy); a divergent subtree is discarded and the tree stops.
@@ -69,9 +71,11 @@ from optimize.linalg_body import opt_backward_solve
 from pmx.words import pmx_cholesky
 from bayes.stream import (
     bayes_unit, bayes_normal, BAYES_P_INIT_POS, BAYES_P_MOMENTUM, BAYES_P_DIRECTION, BAYES_P_SUBTREE, BAYES_P_TOP,
-    BAYES_P_TRANSITION, BAYES_P_STEP_SEARCH,
+    BAYES_P_PROPOSAL, BAYES_P_ACCEPT, BAYES_P_STEP_SEARCH, BAYES_P_TRANSITION,
 )
-from bayes.models import ModelView, Minibatch, model_batch_grad, model_curvature, model_logp_grad, model_ptr
+from bayes.models import (
+    MODEL_GRAM, ModelView, Minibatch, gram_view, model_batch_grad, model_conditional, model_logp_grad, model_ptr,
+)
 from checks.numerics import ftz, identical_cos, identical_sin
 from pmx.words import pmx_forward_solve
 
@@ -92,6 +96,7 @@ comptime GROUP_TRAJECTORY = 0
 comptime GROUP_SLICE = 1
 comptime GROUP_STOCHASTIC = 2
 comptime GROUP_LADDER = 3
+comptime GROUP_SWEEP = 4
 
 #: the most shrinkages of one slice: each keeps the current point inside, and float32 has none left to make
 comptime BAYES_SLICE_SHRINKS = 100
@@ -101,6 +106,8 @@ comptime BAYES_SWEEP_WORDS = 256
 comptime SWEEP_CONJUGATE = 0
 comptime SWEEP_SLICE = 1
 comptime SWEEP_WALK = 2
+#: (the place behind the last coordinate: no kernel)
+comptime SWEEP_DONE = 3
 comptime BAYES_TWO_PI = Float32(6.283185307179586)
 
 comptime BAYES_MAX_DELTA_H = Float32(1000.0)
@@ -187,11 +194,12 @@ comptime PL_WIN_LO = 25
 comptime PL_WIN_HI = 26
 comptime PL_STRIDE = 27
 comptime PL_DENSE = 28
-#: 1: the step leaves as MALA's step size, eps^2 / 2 (`final_body`)
+#: THE WORDS BEHIND THE PLAN: read by the groups that use them (`own_read`) and by the driver, never by `plan_read`.
+#: 1: the step leaves as MALA's step size, eps^2 / 2 (`final_body` LANGEVIN, which the driver chooses)
 comptime PL_LANGEVIN = 29
 #: the sampler's own constants behind the model's words in data buffer `a`: where they start and how many they are
 #: (elliptical: mean (d), then the factor (d x d); Gibbs: a kernel (d), then the end of each coordinate's site (d);
-#: tempering: the inverse temperatures (R), then the replicas' proposal scales (R))
+#: tempering: the inverse temperatures (R), then the replicas' proposal scales (R), R the plan's nsteps)
 comptime PL_AUX = 30
 comptime PL_AUX_COUNT = 31
 #: the most widenings of a slice
@@ -205,7 +213,10 @@ comptime PL_TEMPERATURE = 36
 comptime PL_ALPHA = 37
 comptime PL_BETA = 38
 comptime PL_ENERGY = 39
-comptime PL_COUNT = 40
+#: Gibbs: 1 when the target is a linear regression, whose sufficient statistics lie behind the sweep's constants
+#: (bayes/gram.mojo)
+comptime PL_GRAM = 40
+comptime PL_COUNT = 41
 
 #: the extra fields: float32 words (accept_prob, potential_energy) and int64 words (diverging, num_steps,
 #: tree_depth), each a (chains, kept draws) block in this order
@@ -244,8 +255,10 @@ def ladder_depth(d: Int, replicas: Int) -> Int:
 
 def algo_group(algo: Int) -> Int:
     """The group of transitions (GROUP_*) whose kernel runs `algo`."""
-    if algo == ALGO_SLICE or algo == ALGO_ELLIPTICAL or algo == ALGO_GIBBS:
+    if algo == ALGO_SLICE or algo == ALGO_ELLIPTICAL:
         return GROUP_SLICE
+    if algo == ALGO_GIBBS:
+        return GROUP_SWEEP
     if algo == ALGO_SGLD or algo == ALGO_SGHMC:
         return GROUP_STOCHASTIC
     return GROUP_LADDER if algo == ALGO_TEMPERING else GROUP_TRAJECTORY
@@ -293,17 +306,6 @@ struct Plan(ImplicitlyCopyable, Movable):
     var win_hi: Int
     var stride: Int
     var dense: Bool
-    var langevin: Bool
-    var aux: Int
-    var aux_count: Int
-    var steps_out: Int
-    var batch: Int
-    var decay: Float32
-    var offset: Float32
-    var temperature: Float32
-    var alpha: Float32
-    var beta: Float32
-    var energy: Bool
 
 
 @always_inline
@@ -315,10 +317,58 @@ def plan_read(w: I64P) -> Plan:
         UInt32(Int(w[unsafe_offset=PL_SEED_HI]) & 0xFFFFFFFF), f32_of(w[unsafe_offset=PL_EPS0]), w[unsafe_offset=PL_ADAPT_STEP] != 0, w[unsafe_offset=PL_ADAPT_MASS] != 0,
         f32_of(w[unsafe_offset=PL_TARGET]), Int(w[unsafe_offset=PL_DEPTH]), Int(w[unsafe_offset=PL_NSTEPS]), f32_of(w[unsafe_offset=PL_TRAJ]), f32_of(w[unsafe_offset=PL_SCALE]),
         w[unsafe_offset=PL_HAS_INIT] != 0, Int(w[unsafe_offset=PL_WIN_LO]), Int(w[unsafe_offset=PL_WIN_HI]), Int(w[unsafe_offset=PL_STRIDE]),
-        w[unsafe_offset=PL_DENSE] != 0, w[unsafe_offset=PL_LANGEVIN] != 0, Int(w[unsafe_offset=PL_AUX]), Int(w[unsafe_offset=PL_AUX_COUNT]),
-        Int(w[unsafe_offset=PL_STEPS_OUT]), Int(w[unsafe_offset=PL_BATCH]), f32_of(w[unsafe_offset=PL_DECAY]), f32_of(w[unsafe_offset=PL_OFFSET]),
-        f32_of(w[unsafe_offset=PL_TEMPERATURE]), f32_of(w[unsafe_offset=PL_ALPHA]), f32_of(w[unsafe_offset=PL_BETA]), w[unsafe_offset=PL_ENERGY] != 0,
+        w[unsafe_offset=PL_DENSE] != 0,
     )
+
+
+struct OwnWords(ImplicitlyCopyable, Movable):
+    """The words behind the plan that a group's transitions read (`own_read`); 0 where the group reads none."""
+    var aux: Int
+    var steps_out: Int
+    var gram: Int            # where the sufficient statistics start in data buffer `a` (0: none)
+    var batch: Int
+    var decay: Float32
+    var offset: Float32
+    var temperature: Float32
+    var alpha: Float32
+    var beta: Float32
+    var energy: Bool
+
+    @always_inline
+    def __init__(out self):
+        self.aux = 0
+        self.steps_out = 0
+        self.gram = 0
+        self.batch = 0
+        self.decay = Float32(0.0)
+        self.offset = Float32(0.0)
+        self.temperature = Float32(0.0)
+        self.alpha = Float32(0.0)
+        self.beta = Float32(0.0)
+        self.energy = False
+
+
+@always_inline
+def own_read[GROUP: Int](w: I64P) -> OwnWords:
+    """A group's own words, read once per thread or task beside `plan_read`. GROUP_TRAJECTORY reads none: its kernels hold
+    no load, no branch and no register for the other samplers' words."""
+    var own = OwnWords()
+    comptime if GROUP == GROUP_SLICE or GROUP == GROUP_SWEEP or GROUP == GROUP_LADDER:
+        own.aux = Int(w[unsafe_offset=PL_AUX])
+    comptime if GROUP == GROUP_SLICE or GROUP == GROUP_SWEEP:
+        own.steps_out = Int(w[unsafe_offset=PL_STEPS_OUT])
+    comptime if GROUP == GROUP_SWEEP:
+        if w[unsafe_offset=PL_GRAM] != 0:
+            own.gram = own.aux + Int(w[unsafe_offset=PL_AUX_COUNT])
+    comptime if GROUP == GROUP_STOCHASTIC:
+        own.batch = Int(w[unsafe_offset=PL_BATCH])
+        own.decay = f32_of(w[unsafe_offset=PL_DECAY])
+        own.offset = f32_of(w[unsafe_offset=PL_OFFSET])
+        own.temperature = f32_of(w[unsafe_offset=PL_TEMPERATURE])
+        own.alpha = f32_of(w[unsafe_offset=PL_ALPHA])
+        own.beta = f32_of(w[unsafe_offset=PL_BETA])
+        own.energy = w[unsafe_offset=PL_ENERGY] != 0
+    return own
 
 
 @always_inline
@@ -576,16 +626,16 @@ def word_normal(pl: Plan, c: Int, it: Int, index: Int) -> Float32:
 
 
 @always_inline
-def aux_words(pl: Plan, m: ModelView) -> F32P:
+def aux_words(own: OwnWords, m: ModelView) -> F32P:
     """The sampler's own constants (PL_AUX), behind the model's words in data buffer `a`."""
-    return m.a.unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(pl.aux)
+    return m.a.unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(own.aux)
 
 
 @always_inline
 def rwm_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """Random-walk Metropolis: theta' = theta + s z, z ~ Normal(0, I), s the chain's step (the sampler's scale, which
     dual averaging moves during warmup when adapt_scale is set); accept on H1 with log ratio
-    log p(theta') - log p(theta). Draws: d normals, the coin."""
+    log p(theta') - log p(theta)."""
     var d = pl.d
     var th = _vec(ws, d, BV_POS)
     var wth = _vec(ws, d, BV_WTH)
@@ -593,10 +643,10 @@ def rwm_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -
     var sc = _sc(ws, nv, d)
     var step = sc[unsafe_offset=BS_EPS]
     for i in range(d):
-        wth[unsafe_offset=i] = add(th[unsafe_offset=i], mul(step, word_normal(pl, c, it, i)))
+        wth[unsafe_offset=i] = add(th[unsafe_offset=i], mul(step, bayes_normal(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_PROPOSAL, i)))
     var lp = model_logp_grad(m, wth, wg)
     var a = accept_of(sub(lp, sc[unsafe_offset=BS_LOGP]))
-    var u = word_unit(pl, c, it, 2 * d)
+    var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_ACCEPT, 0)
     if u < a:
         copyv(th, wth, d)
         copyv(_vec(ws, d, BV_GRAD), wg, d)
@@ -620,9 +670,13 @@ def hmc_steps(pl: Plan, eps: Float32) -> Int:
 
 @always_inline
 def hmc_transition[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
-    """HMC with L leapfrog steps (H9) from a fresh momentum; accept on H1 with -dH. Draws: the momentum's d normals, the
-    coin. With L = 1 it is MALA: the proposal is theta + tau M^-1 g + sqrt(2 tau) M^-1/2 z for tau = eps^2 / 2, and -dH
-    is its Metropolis-Hastings log ratio, the two proposal densities included."""
+    """HMC with L leapfrog steps (H9) from a fresh momentum; accept on H1 with -dH.
+    WITH L = 1 IT IS MALA, exactly, for tau = eps^2 / 2. The momentum is r = M^1/2 z; the half kick and the drift give
+    theta' = theta + eps M^-1 (r + eps/2 g) = theta + tau M^-1 g + sqrt(2 tau) M^-1/2 z, MALA's proposal. The momentum
+    after the second half kick is r' = r + eps/2 (g + g'). The proposal back from theta' needs the normal z' with
+    theta = theta' + tau M^-1 g' + eps M^-1/2 z', so z' = -M^-1/2 (r + eps/2 g + eps/2 g') = -M^-1/2 r'. The two proposal
+    densities have one normalizing constant, so log q(theta | theta') - log q(theta' | theta) = (|z|^2 - |z'|^2) / 2 =
+    K(r) - K(r'), and MALA's log ratio log p(theta') - log p(theta) + K(r) - K(r') is -dH."""
     var d = pl.d
     var th = _vec(ws, d, BV_POS)
     var g = _vec(ws, d, BV_GRAD)
@@ -632,7 +686,7 @@ def hmc_transition[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
     var eps = sc[unsafe_offset=BS_EPS]
-    draw_momentum[DENSE](pl, c, it, BAYES_P_TRANSITION, 0, wr, mass_root[DENSE](ws, d, nv))
+    draw_momentum[DENSE](pl, c, it, BAYES_P_MOMENTUM, 0, wr, mass_root[DENSE](ws, d, nv))
     var h0 = sub(kinetic[DENSE](wr, invm, d), sc[unsafe_offset=BS_LOGP])
     copyv(wth, th, d)
     copyv(wg, g, d)
@@ -643,7 +697,7 @@ def hmc_transition[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32
     var dh = energy_delta(sub(kinetic[DENSE](wr, invm, d), lp), h0)
     var diverging = dh > BAYES_MAX_DELTA_H
     var a = accept_of(-dh)
-    var u = word_unit(pl, c, it, 2 * d)
+    var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_ACCEPT, 0)
     if u < a:
         copyv(th, wth, d)
         copyv(g, wg, d)
@@ -793,7 +847,8 @@ def nuts_transition[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it: Int, ws: F3
 
 
 @always_inline
-def slice_line(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int, axis: Int, words: Int, mut steps: Int) -> Bool:
+def slice_line[GRAM: Bool](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int, steps_out: Int, axis: Int, words: Int,
+                           mut steps: Int) -> Bool:
     """One slice update along a line through the current point x (Neal, Slice sampling, 2003: figures 3 and 5): the
     line is coordinate `axis`, or for -1 the unit vector in BV_R. With the height log p(x) + log u0 and the width w =
     step_size, the interval (-w u1, w - w u1) holds t = 0; it is widened by w on the left at most J times and on the
@@ -810,11 +865,11 @@ def slice_line(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int, axis:
     var width = pl.eps0
     var lo = -mul(width, word_unit(pl, c, it, words + 1))
     var hi = add(lo, width)
-    var left = Int(mul(Float32(pl.steps_out + 1), word_unit(pl, c, it, words + 2)))
-    var right = pl.steps_out - left
+    var left = Int(mul(Float32(steps_out + 1), word_unit(pl, c, it, words + 2)))
+    var right = steps_out - left
     var word = words + 3
     copyv(wth, th, d)
-    for _ in range(pl.steps_out + BAYES_SLICE_SHRINKS):  # H12: one evaluation each (an iteration bound)
+    for _ in range(steps_out + BAYES_SLICE_SHRINKS):  # H12: one evaluation each (an iteration bound)
         var widen_left = left > 0
         var widen_right = not widen_left and right > 0
         var t = lo if widen_left else hi
@@ -826,7 +881,7 @@ def slice_line(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int, axis:
                 wth[unsafe_offset=i] = add(th[unsafe_offset=i], mul(t, line[unsafe_offset=i]))
         else:
             wth[unsafe_offset=axis] = add(th[unsafe_offset=axis], t)
-        var lp = model_logp_grad(m, wth, wg)
+        var lp = model_logp_grad[GRAM](m, wth, wg)
         steps += 1
         var inside = lp > height
         if widen_left:
@@ -850,7 +905,7 @@ def slice_line(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int, axis:
 
 
 @always_inline
-def slice_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+def slice_transition(pl: Plan, own: OwnWords, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """Slice sampling along a uniform random direction z / |z| (Neal 2003, section 5). Draws: z's d normals, then
     `slice_line`'s uniforms."""
     var d = pl.d
@@ -863,14 +918,14 @@ def slice_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int)
     for i in range(d):
         line[unsafe_offset=i] = div(line[unsafe_offset=i], norm)
     var steps = 0
-    var moved = slice_line(pl, m, c, it, ws, nv, -1, 2 * d, steps)
+    var moved = slice_line[False](pl, m, c, it, ws, nv, own.steps_out, -1, 2 * d, steps)
     return Trans(Float32(1.0) if moved else Float32(0.0), steps, not moved, 0)
 
 
 @always_inline
-def elliptical_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+def elliptical_transition(pl: Plan, mu: F32P, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """Elliptical slice sampling (Murray, Adams and MacKay 2010, figure 2) with the normal N(mu, L L^T) whose mean and
-    factor are the sampler's constants. The likelihood is the target over that normal, l(x) = log p(x) + |w|^2 / 2, w =
+    factor are the sampler's constants (`aux_words`: d words, then d x d). The likelihood is the target over that normal, l(x) = log p(x) + |w|^2 / 2, w =
     L^-1 (x - mu), so the chain leaves the target invariant whatever the normal is, and is the paper's when the normal
     is the target's prior. The ellipse is mu + (x - mu) cos a + L z sin a, on which w is w cos a + z sin a, so no
     proposal solves with L. Draws: z's d normals, the height, the first angle 2 pi u, then an angle a shrinkage."""
@@ -883,7 +938,6 @@ def elliptical_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv:
     var wth = _vec(ws, d, BV_WTH)
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
-    var mu = aux_words(pl, m)
     var root = mu.unsafe_offset(d)
     for i in range(d):
         z[unsafe_offset=i] = word_normal(pl, c, it, i)
@@ -932,34 +986,52 @@ def elliptical_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv:
 
 
 @always_inline
-def gibbs_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+def gibbs_transition(pl: Plan, own: OwnWords, kernels: F32P, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """A Gibbs sweep: every coordinate in order, each given the newest value of the others, by the kernel its site has
-    (SWEEP_*): a draw of its normal full conditional, whose precision h is the log density's curvature in it and whose
-    mean is theta_j + g_j / h; a slice update of the coordinate; or one random-walk Metropolis step of the whole site
-    with the standard deviation `scale`. Coordinate j owns the words BAYES_SWEEP_WORDS j onward: its normal the first
-    two, a walk's coin the third of the site's first coordinate, a slice its uniforms from the first. The acceptance
-    reported is the walks' mean, 1 where there is none."""
+    (SWEEP_*): a draw of its normal full conditional, of the precision h and the mean theta_j + slope / h
+    (bayes/models.mojo `model_conditional`); a slice update of the coordinate; or one random-walk Metropolis step of the
+    whole site with the standard deviation `scale`. Coordinate j owns the words BAYES_SWEEP_WORDS j onward: its normal the
+    first two, a walk's coin the third of the site's first coordinate, a slice its uniforms from the first. The acceptance
+    reported is the walks' mean, 1 where there is none.
+    THE COST. A conjugate draw reads its own conditional and no density; the log density is formed once behind a run of
+    them, where a walk, a slice or the draw's own report reads it. A linear regression is read from its sufficient
+    statistics (`segment_body` hands their view), so its sweep costs d^2 and no row."""
     var d = pl.d
     var th = _vec(ws, d, BV_POS)
     var g = _vec(ws, d, BV_GRAD)
     var wth = _vec(ws, d, BV_WTH)
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
-    var kernels = aux_words(pl, m)
     var ends = kernels.unsafe_offset(d)
     var steps = 0
     var walks = 0
     var acc_sum = Float32(0.0)
     var stuck = False
+    # whether the log density kept is another point's (or, at the start, the rows' own sum, rounded otherwise)
+    var stale = it == 0 and m.kind == MODEL_GRAM
     var j = 0
-    while j < d:  # the sweep (sequential by nature: a coordinate reads the ones moved before it)
-        var kernel = Int(kernels[unsafe_offset=j])
+    while j <= d:  # the sweep (sequential by nature: a coordinate reads the ones moved before it), then its density
+        var kernel = Int(kernels[unsafe_offset=j]) if j < d else SWEEP_DONE
+        if kernel == SWEEP_CONJUGATE:
+            var slope = Float32(0.0)
+            var h = model_conditional(m, th, j, slope)
+            var mean = add(th[unsafe_offset=j], div(slope, h))
+            th[unsafe_offset=j] = add(mean, div(word_normal(pl, c, it, j * (BAYES_SWEEP_WORDS // 2)), sq(h)))
+            stale = True
+            steps += 1
+            j += 1
+            continue
+        if stale:
+            sc[unsafe_offset=BS_LOGP] = model_logp_grad[True](m, th, g)
+            stale = False
+        if kernel == SWEEP_DONE:
+            break
         if kernel == SWEEP_WALK:
             var end = Int(ends[unsafe_offset=j])
             copyv(wth, th, d)
             for i in range(j, end):
                 wth[unsafe_offset=i] = add(th[unsafe_offset=i], mul(pl.scale, word_normal(pl, c, it, i * (BAYES_SWEEP_WORDS // 2))))
-            var lp = model_logp_grad(m, wth, wg)
+            var lp = model_logp_grad[True](m, wth, wg)
             steps += 1
             var a = accept_of(sub(lp, sc[unsafe_offset=BS_LOGP]))
             if word_unit(pl, c, it, j * BAYES_SWEEP_WORDS + 2) < a:
@@ -970,13 +1042,7 @@ def gibbs_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int)
             walks += 1
             j = end
             continue
-        if kernel == SWEEP_CONJUGATE:
-            var h = model_curvature(m, th, j)
-            var mean = add(th[unsafe_offset=j], div(g[unsafe_offset=j], h))
-            th[unsafe_offset=j] = add(mean, div(word_normal(pl, c, it, j * (BAYES_SWEEP_WORDS // 2)), sq(h)))
-            sc[unsafe_offset=BS_LOGP] = model_logp_grad(m, th, g)
-            steps += 1
-        elif not slice_line(pl, m, c, it, ws, nv, j, j * BAYES_SWEEP_WORDS, steps):
+        if not slice_line[True](pl, m, c, it, ws, nv, own.steps_out, j, j * BAYES_SWEEP_WORDS, steps):
             stuck = True
         j += 1
     return Trans(div(acc_sum, Float32(walks)) if walks > 0 else Float32(1.0), steps, stuck, 0)
@@ -986,25 +1052,25 @@ def gibbs_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int)
 
 
 @always_inline
-def scheduled_step(pl: Plan, it: Int) -> Float32:
+def scheduled_step(pl: Plan, own: OwnWords, it: Int) -> Float32:
     """Iteration it's step size: step_size (offset + it)^-decay (Welling and Teh 2011), step_size itself at decay 0."""
-    if pl.decay == Float32(0.0):
+    if own.decay == Float32(0.0):
         return pl.eps0
-    return mul(pl.eps0, ex(mul(-pl.decay, lg(add(pl.offset, Float32(it))))))
+    return mul(pl.eps0, ex(mul(-own.decay, lg(add(own.offset, Float32(it))))))
 
 
 @always_inline
-def stochastic_gradient(pl: Plan, m: ModelView, c: Int, it: Int, k: Int, th: F32P, g: F32P):
+def stochastic_gradient(pl: Plan, own: OwnWords, m: ModelView, c: Int, it: Int, k: Int, th: F32P, g: F32P):
     """The gradient at `th` into `g`: every row's, or the estimate of iteration it's minibatch k (bayes/models.mojo
     `Minibatch`; each takes whole blocks of its stream)."""
-    if pl.batch > 0:
-        _ = model_batch_grad(m, th, g, Minibatch(pl.batch, pl.seed_lo, pl.seed_hi, c, it, k * ((pl.batch + 3) // 4)))
+    if own.batch > 0:
+        _ = model_batch_grad(m, th, g, Minibatch(own.batch, pl.seed_lo, pl.seed_hi, c, it, k * ((own.batch + 3) // 4)))
     else:
         _ = model_logp_grad(m, th, g)
 
 
 @always_inline
-def sgld_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+def sgld_transition(pl: Plan, own: OwnWords, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """Stochastic gradient Langevin dynamics: theta' = theta + e g + sqrt(2 T e) z with the gradient of a minibatch, no
     accept test (H13). (Welling and Teh write e / 2 for this e.) Draws: z's d normals."""
     var d = pl.d
@@ -1012,10 +1078,10 @@ def sgld_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
     var wth = _vec(ws, d, BV_WTH)
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
-    var eps = scheduled_step(pl, it)
+    var eps = scheduled_step(pl, own, it)
     sc[unsafe_offset=BS_EPS] = eps
-    stochastic_gradient(pl, m, c, it, 0, th, wg)
-    var noise = sq(mul(mul(Float32(2.0), pl.temperature), eps))
+    stochastic_gradient(pl, own, m, c, it, 0, th, wg)
+    var noise = sq(mul(mul(Float32(2.0), own.temperature), eps))
     var ok = True
     for i in range(d):
         var x = add(add(th[unsafe_offset=i], mul(eps, wg[unsafe_offset=i])), mul(noise, word_normal(pl, c, it, i)))
@@ -1027,35 +1093,34 @@ def sgld_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
 
 
 @always_inline
-def sghmc_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
-    """Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, equation 15): v ~ N(0, T e), then
-    num_steps times v' = (1 - alpha) v + e g + sqrt(2 (alpha - beta) T e) n, theta' = theta + v', each with its own
-    minibatch, no accept test (H13). The first v' is v + e g / 2: a restarted momentum is met half a step in, as in the
-    leapfrog, so with alpha = 0 and every row the path is HMC's with the step sqrt(e). Draws: v's d normals, then d for
-    each step after the first."""
+def sghmc_transition(pl: Plan, own: OwnWords, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+    """Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2 in the variables of their
+    equation 15, eta = e the step size): v_0 ~ N(0, T e), then for i = 1 .. num_steps
+        theta_i = theta_{i-1} + v_{i-1}
+        v_i     = (1 - alpha) v_{i-1} + e g(theta_i) + sqrt(2 (alpha - beta) T e) n_i
+    each gradient from its own minibatch, no accept test (H13), T = 1 the paper's. The momentum is drawn anew every
+    iteration, so nothing reads v_num_steps: it is not formed, and an iteration reads num_steps - 1 gradients (one step
+    alone would read none: num_steps is at least 2). Draws: v_0's d normals, then n_i's."""
     var d = pl.d
     var th = _vec(ws, d, BV_POS)
     var v = _vec(ws, d, BV_R)
     var wth = _vec(ws, d, BV_WTH)
     var wg = _vec(ws, d, BV_WG)
     var sc = _sc(ws, nv, d)
-    var eps = scheduled_step(pl, it)
+    var eps = scheduled_step(pl, own, it)
     sc[unsafe_offset=BS_EPS] = eps
-    var heat = mul(pl.temperature, eps)
+    var heat = mul(own.temperature, eps)
     var start = sq(heat)
-    var keep = sub(Float32(1.0), pl.alpha)
-    var noise = sq(mul(mul(Float32(2.0), sub(pl.alpha, pl.beta)), heat))
+    var keep = sub(Float32(1.0), own.alpha)
+    var noise = sq(mul(mul(Float32(2.0), sub(own.alpha, own.beta)), heat))
     for i in range(d):
         v[unsafe_offset=i] = mul(start, word_normal(pl, c, it, i))
-    copyv(wth, th, d)
-    for k in range(pl.nsteps):  # the trajectory's steps (an iteration bound)
-        stochastic_gradient(pl, m, c, it, k, wth, wg)
+        wth[unsafe_offset=i] = add(th[unsafe_offset=i], v[unsafe_offset=i])
+    for k in range(1, pl.nsteps):  # the trajectory's steps after the first (an iteration bound)
+        stochastic_gradient(pl, own, m, c, it, k - 1, wth, wg)
         for i in range(d):
-            var kick = mul(eps, wg[unsafe_offset=i])
-            if k == 0:
-                v[unsafe_offset=i] = add(v[unsafe_offset=i], mul(Float32(0.5), kick))
-            else:
-                v[unsafe_offset=i] = add(add(mul(keep, v[unsafe_offset=i]), kick), mul(noise, word_normal(pl, c, it, k * d + i)))
+            v[unsafe_offset=i] = add(add(mul(keep, v[unsafe_offset=i]), mul(eps, wg[unsafe_offset=i])),
+                                     mul(noise, word_normal(pl, c, it, k * d + i)))
             wth[unsafe_offset=i] = add(wth[unsafe_offset=i], v[unsafe_offset=i])
     var ok = True
     for i in range(d):
@@ -1078,7 +1143,7 @@ def _replica(ws: F32P, d: Int, r: Int) -> F32P:
 def ladder_start(pl: Plan, ws: F32P, nv: Int):
     """Every replica at the chain's first point, with its log density."""
     var d = pl.d
-    var replicas = pl.aux_count // 2
+    var replicas = pl.nsteps  # (the plan's word for a ladder: bayes/bayes_member.mojo `_own_words`)
     var lps = _vec(ws, d, BV_CK + replicas - 1)
     var sc = _sc(ws, nv, d)
     for r in range(replicas):
@@ -1088,7 +1153,7 @@ def ladder_start(pl: Plan, ws: F32P, nv: Int):
 
 
 @always_inline
-def tempering_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+def tempering_transition(pl: Plan, betas: F32P, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """Parallel tempering (Geyer 1991; replica exchange): replica r samples p^b_r, b_0 = 1 the chain's own. Each takes a
     random-walk Metropolis step with its own proposal scale, then neighbours (r, r + 1), r of the iteration's parity,
     exchange their points with the probability min(1, exp((b_r - b_r+1)(log p(x_r+1) - log p(x_r)))). Draws: each
@@ -1097,8 +1162,7 @@ def tempering_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: 
     var d = pl.d
     var wth = _vec(ws, d, BV_WTH)
     var wg = _vec(ws, d, BV_WG)
-    var replicas = pl.aux_count // 2
-    var betas = aux_words(pl, m)
+    var replicas = pl.nsteps
     var scales = betas.unsafe_offset(replicas)
     var lps = _vec(ws, d, BV_CK + replicas - 1)
     var sc = _sc(ws, nv, d)
@@ -1353,20 +1417,22 @@ def init_body[DENSE: Bool = False, LADDER: Bool = False](pl: Plan, m: ModelView,
 
 
 @always_inline
-def group_transition[DENSE: Bool, GROUP: Int](pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
-    """Iteration `it` of chain c by the run's sampler, one of the compiled group's."""
+def group_transition[DENSE: Bool, GROUP: Int](pl: Plan, own: OwnWords, aux: F32P, m: ModelView, c: Int, it: Int, ws: F32P,
+                                              nv: Int) -> Trans:
+    """Iteration `it` of chain c by the run's sampler, one of the compiled group's. `own` and `aux` (the sampler's words and
+    constants) are read by the groups that have them."""
     comptime if GROUP == GROUP_SLICE:
         if pl.algo == ALGO_SLICE:
-            return slice_transition(pl, m, c, it, ws, nv)
-        if pl.algo == ALGO_ELLIPTICAL:
-            return elliptical_transition(pl, m, c, it, ws, nv)
-        return gibbs_transition(pl, m, c, it, ws, nv)
+            return slice_transition(pl, own, m, c, it, ws, nv)
+        return elliptical_transition(pl, aux, m, c, it, ws, nv)
+    elif GROUP == GROUP_SWEEP:
+        return gibbs_transition(pl, own, aux, m, c, it, ws, nv)
     elif GROUP == GROUP_STOCHASTIC:
         if pl.algo == ALGO_SGLD:
-            return sgld_transition(pl, m, c, it, ws, nv)
-        return sghmc_transition(pl, m, c, it, ws, nv)
+            return sgld_transition(pl, own, m, c, it, ws, nv)
+        return sghmc_transition(pl, own, m, c, it, ws, nv)
     elif GROUP == GROUP_LADDER:
-        return tempering_transition(pl, m, c, it, ws, nv)
+        return tempering_transition(pl, aux, m, c, it, ws, nv)
     else:
         if pl.algo == ALGO_RWM:
             return rwm_transition(pl, m, c, it, ws, nv)
@@ -1376,20 +1442,27 @@ def group_transition[DENSE: Bool, GROUP: Int](pl: Plan, m: ModelView, c: Int, it
 
 
 @always_inline
-def segment_body[DENSE: Bool = False, GROUP: Int = GROUP_TRAJECTORY](pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P, out_u: F32P, ef: F32P, ei: I64P):
+def segment_body[DENSE: Bool, GROUP: Int](pl: Plan, own: OwnWords, m: ModelView, c: Int, it0: Int, it1: Int, ws: F32P,
+                                          out_u: F32P, ef: F32P, ei: I64P):
     """Iterations it0 .. it1 - 1 of chain c: the transition, then (warmup) the step-size update and the Welford
     step inside the slow windows, or (sampling) the kept draw and its extra fields. The window ends and the end of
     warmup are their own bodies, run by the driver between segments. The samplers of the other groups tune nothing:
     their warmup is the iterations alone. A stochastic run has no log density of its own, so a kept draw's is
-    evaluated, over every row, only where the run answers it."""
+    evaluated, over every row, only where the run answers it. A sweep over a linear regression reads its sufficient
+    statistics in the rows' place (`own.gram`), chosen here once, outside the iterations."""
     var d = pl.d
     var nv = workspace_vectors(pl.depth)
     var sc = _sc(ws, nv, d)
     var cs = pl.chains * pl.kept
+    var aux = aux_words(own, m)
+    var target = m
+    comptime if GROUP == GROUP_SWEEP:
+        if own.gram > 0:
+            target = gram_view(m, m.a.unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(own.gram))
     for it in range(it0, it1):  # the segment's iterations (sequential by nature: a Markov chain)
         if sc[unsafe_offset=BS_STATUS] != Float32(0.0):
             return
-        var tr = group_transition[DENSE, GROUP](pl, m, c, it, ws, nv)
+        var tr = group_transition[DENSE, GROUP](pl, own, aux, target, c, it, ws, nv)
         if it < pl.warmup:
             comptime if GROUP == GROUP_TRAJECTORY:
                 if pl.adapt_step:
@@ -1404,7 +1477,7 @@ def segment_body[DENSE: Bool = False, GROUP: Int = GROUP_TRAJECTORY](pl: Plan, m
         var at = c * pl.kept + s
         copyv(out_u.unsafe_offset(at * d), _vec(ws, d, BV_POS), d)
         comptime if GROUP == GROUP_STOCHASTIC:
-            if pl.energy:
+            if own.energy:
                 sc[unsafe_offset=BS_LOGP] = model_logp_grad(m, _vec(ws, d, BV_POS), _vec(ws, d, BV_WG))
         ef[unsafe_offset=EF_ACCEPT * cs + at] = tr.accept
         ef[unsafe_offset=EF_ENERGY * cs + at] = -sc[unsafe_offset=BS_LOGP]
@@ -1414,9 +1487,9 @@ def segment_body[DENSE: Bool = False, GROUP: Int = GROUP_TRAJECTORY](pl: Plan, m
 
 
 @always_inline
-def final_body(pl: Plan, c: Int, ws: F32P, pos: F32P, step: F32P, invm_out: F32P, status: F32P):
+def final_body[LANGEVIN: Bool](pl: Plan, c: Int, ws: F32P, pos: F32P, step: F32P, invm_out: F32P, status: F32P):
     """A chain's last state: its position (d), step size, inverse mass diagonal (d; the d x d matrix of a dense run)
-    and status word."""
+    and status word. LANGEVIN: a MALA run, whose step size is eps^2 / 2 (`hmc_transition`)."""
     var d = pl.d
     var nv = workspace_vectors(pl.depth)
     var sc = _sc(ws, nv, d)
@@ -1425,6 +1498,8 @@ def final_body(pl: Plan, c: Int, ws: F32P, pos: F32P, step: F32P, invm_out: F32P
         copyv(invm_out.unsafe_offset(c * d * d), mass_inv[True](ws, d, nv), d * d)
     else:
         copyv(invm_out.unsafe_offset(c * d), _vec(ws, d, BV_INVM), d)
-    var eps = sc[unsafe_offset=BS_EPS]
-    step[unsafe_offset=c] = mul(Float32(0.5), mul(eps, eps)) if pl.langevin else eps  # MALA states eps^2 / 2
+    comptime if LANGEVIN:
+        step[unsafe_offset=c] = mul(Float32(0.5), mul(sc[unsafe_offset=BS_EPS], sc[unsafe_offset=BS_EPS]))
+    else:
+        step[unsafe_offset=c] = sc[unsafe_offset=BS_EPS]
     status[unsafe_offset=c] = sc[unsafe_offset=BS_STATUS]
