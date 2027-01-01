@@ -1083,9 +1083,8 @@ def _together_may(run: _RunAt, u: Int) -> Bool:
     """Worker member `u` may be named in the operation of several members (core/abi/abi_members.mojo): it runs on a GPU,
     its caller refused nothing of it, and its call is built from the set's own words: X whole (the set's, or the member's
     own block), or the whole host X and a row index, or the rows it draws of an X in a slot, whose block the members of
-    one draw share (`_together_fit`), with its targets and weights in slots too; no column draw, nothing handed, no given
-    y. A member with host targets to gather beside a block in a slot is its lone fit's. A few compares a member, once a
-    set."""
+    one draw share (`_together_fit`), with its targets and weights in slots too or (lane w1431) host words gathered once
+    a draw beside the block; no column draw, nothing handed, no given y. A few compares a member, once a set."""
     if run[].failed[u] != UInt8(0) or run[].plans[u].route.device == DEVICE_CPU:
         return False
     if run[].handed[u] != 0 or run[].given[u] != 0 or run[].picks[4 * u + 3] > 0:
@@ -1093,7 +1092,11 @@ def _together_may(run: _RunAt, u: Int) -> Bool:
     var own = run[].own_x[u] != 0
     var there = (run[].own_x[u] if own else run[].x) < 0
     if not own and run[].picks[4 * u + 1] > 0 and there and (run[].targets[u] > 0 or run[].weights[u] > 0):
-        return False  # (host targets or weights gathered beside its block: its lone fit)
+        # (lane w1431) host targets or weights beside a block in a slot: they are gathered once a draw, for every
+        # member of it (`_together_fit`), as a lone fit gathers them a member. Lane w1426 left such a member to its
+        # lone fit. A kind that borrows its fit buffers keeps a gathered block of its own to PACK: its lone fit's
+        if run[].borrows[u] != UInt8(0):
+            return False
     if (run[].targets[u] < 0 or run[].weights[u] < 0) and not there:
         return False
     return True
@@ -1170,6 +1173,13 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
     var block_views = List[MemberMatrix]()
     var block_draws = List[Int]()
     var block_counts = List[Int]()
+    # (lane w1431) THE HOST TARGETS AND WEIGHTS OF A DRAW: a block's members that read the same host targets and weights
+    # share one gather of them too (`_set_gather[False]`, the lone fit's, a member's there), kept to the end of the
+    # request; a member of the same draw with other targets or weights has a block of its own. Empty lists: none (slots)
+    var block_targets = List[Int]()
+    var block_weights = List[Int]()
+    var gathered_y = List[List[Int32]]()
+    var gathered_w = List[List[Float32]]()
     for k in range(len(places)):  # driver-loop: over the run's members (a state and a call each)
         var u = run[].parallel[places[k]]
         var drawn = run[].own_x[u] == 0 and run[].picks[4 * u + 1] > 0
@@ -1180,22 +1190,43 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
             var at = -1
             if there:
                 for b in range(len(blocks)):  # driver-loop: over the blocks so far (a set's folds)
-                    if block_draws[b] == run[].picks[4 * u] and block_counts[b] == run[].picks[4 * u + 1]:
+                    if (block_draws[b] == run[].picks[4 * u] and block_counts[b] == run[].picks[4 * u + 1]
+                            and block_targets[b] == run[].targets[u] and block_weights[b] == run[].weights[u]):
                         at = b
                         break
                 if at < 0:
                     var block = member_slot_drawn(run[].plans[u].route, run[].x, run[].rows, run[].cols, run[].picks[4 * u],
                                                   run[].picks[4 * u + 1], 0, 0, run[].index_dtype == MEMBER_I64)
+                    var n = run[].picks[4 * u + 1]
+                    var y_host = List[Int32](length=n * run[].y_cols if run[].targets[u] > 0 else 0, fill=Int32(0))
+                    var w_host = List[Float32](length=n if run[].weights[u] > 0 else 0, fill=0.0)
+                    if len(y_host) > 0 or len(w_host) > 0:
+                        _set_gather[False](address, u, n, max(run[].y_cols, 1), Int(y_host.unsafe_ptr()),
+                                           Int(y_host.unsafe_ptr()), Int(w_host.unsafe_ptr()) if len(w_host) > 0 else 0, True)
                     block_views.append(block.view())
                     blocks.append(MemberLeft(block^))
                     block_draws.append(run[].picks[4 * u])
                     block_counts.append(run[].picks[4 * u + 1])
+                    block_targets.append(run[].targets[u])
+                    block_weights.append(run[].weights[u])
+                    gathered_y.append(y_host^)
+                    gathered_w.append(w_host^)
                     at = len(blocks) - 1
             var call = member_new(run[].plans[u])
             _together_views(run, u, call, drawn and not there)
             if there:
                 call.x = block_views[at]
                 call.x.steps = run[].steps  # whole rows gathered: each still T steps
+                # (lane w1431) the draw's gathered host targets and weights, as `_member_set_unit` hands a member its
+                # own; and no pin is offered beside a gathered block, as there (two compares for targets in slots)
+                if run[].targets[u] > 0:
+                    call.y = MemberMatrix(Int(gathered_y[at].unsafe_ptr()), run[].picks[4 * u + 1], run[].y_cols,
+                                          run[].target_dtype[u])
+                if run[].weights[u] > 0:
+                    call.weights = MemberMatrix(Int(gathered_w[at].unsafe_ptr()), run[].picks[4 * u + 1], 1)
+                call.pin = 0
+                call.y_pin = 0
+                call.weights_pin = 0
             calls.append(call^)
             units.append(u)
             spots.append(places[k])
@@ -1258,6 +1289,9 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
     _ = len(addresses)
     _ = len(status)
     _ = len(errors)
+    _ = len(gathered_y)
+    _ = len(gathered_w)
+    _ = len(calls)
     _ = len(blocks)  # (and the drawn blocks, read by the members' fits; freed here)
 
 

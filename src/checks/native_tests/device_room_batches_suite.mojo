@@ -421,13 +421,14 @@ def _searched() raises -> List[UInt8]:
 def _searched_entry(which: Int) raises -> List[UInt8]:
     """Cases 17 to 20 (lane w1431): case 16's search over the Ridge members whose lone fit is the weighted entry
     (x_linear/ridge_members.mojo): 17 sample weights (2 a row, the alphas doubled: the same models), 18 one column
-    (x1 alone), 19 two targets (y and 2 y), 20 positive=True (whose answers are case 16's: every coefficient is
-    positive). The members' scores and the refit's answers, whose words must not depend on how many fold groups one
+    (x1 alone), 19 two targets (y and 2 y), 20 positive=True on y = 3 x1 - 2 x2, whose second coefficient the constraint
+    holds at zero. The members' scores and the refit's answers, whose words must not depend on how many fold groups one
     queue of the device held."""
     var x2: List[Float32] = [-1.0, 0.0, 1.0, 0.0, -1.0, 2.0, 1.0, 2.0, -1.0, 4.0, 1.0, 4.0]
     var x1: List[Float32] = [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0]
     var y: List[Float32] = [-3.0, 3.0, 1.0, 7.0, 5.0, 11.0]
     var both: List[Float32] = [-3.0, -6.0, 3.0, 6.0, 1.0, 2.0, 7.0, 14.0, 5.0, 10.0, 11.0, 22.0]
+    var held: List[Float32] = [-3.0, 3.0, -7.0, -1.0, -11.0, -5.0]  # (case 20: 3 x1 - 2 x2)
     var weights: List[Float32] = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
     var kept = List[UInt8]()
     var settings = Kw()
@@ -455,7 +456,7 @@ def _searched_entry(which: Int) raises -> List[UInt8]:
             elif which == 19:
                 pb_fit_y2(made, x2, 6, 2, both, 2)
             else:
-                pb_fit(made, x2, 6, 2, y)
+                pb_fit(made, x2, 6, 2, held)
             var results = pb_result(made, "cv_results_")
             _numbers_of(pb_field(results, "split0_test_score"), kept)
             _numbers_of(pb_field(results, "split1_test_score"), kept)
