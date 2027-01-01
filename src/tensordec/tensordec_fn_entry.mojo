@@ -765,7 +765,7 @@ def _cores(a: MxIntPtr, made: TrMade, middle: List[List[Int]]) raises:
 def _train(operation: Int, a: MxIntPtr, q: MxIntPtr) raises:
     var names: List[String] = [String("tensor_train"), String("tensor_train_matrix"), String("tensor_ring")]
     var who = names[operation - TF_TRAIN].copy()
-    var x = _input(a, _X, String("tensor"), 1, who)
+    var x = _input(a, _X, String("tensor") if operation == TF_TRAIN_MATRIX else String("input_tensor"), 1, who)
     var n = len(x.dims)
     var middle = List[List[Int]]()
     if operation == TF_TRAIN_MATRIX:
@@ -846,6 +846,7 @@ def _slices(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     ask.seed = _seed(q, who)
     ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
     ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
+    ask.line = q[unsafe_offset=_Q_LINE] != 0
     ask.fixed = List[Bool](length=3, fill=False)
     var ranks = List[Int](length=3, fill=ask.rank)
     ask.given = _given_start(a, size, [0, 1, 2], ranks, who)
