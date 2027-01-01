@@ -4041,6 +4041,85 @@ infer.*	init_params	shape	[*parameters]	vi/admit.mojo	The numbers of a setting, 
 infer.*	init_loc	shape	[*start]	vi/admit.mojo	The numbers of a setting, host words; none where it was not given.
 infer.*	svi_state	shape	[*state]	vi/vi_fn_entry.mojo	"what init, update or run of the same model and guide answered", where)
 infer.*	args	shape	[*data]	vi/vi_fn_entry.mojo	args holds what the model's program reads behind the sites.
+# ---- the training functions (src/training/fn_entry_nn2b.mojo; fan rules of training/nn_init_run.mojo): a layer's leading axes are kept
+clip_grad_norm_	grads	undecided	a list of arrays, each of any shape that holds a number; each is scaled in place	training/fn_entry_nn2b.mojo	; leave empty tensors out of the list
+clip_grad_norm_	max_norm	exclusive_minimum	0	training/fn_entry_nn2b.mojo	"ValueError: mojolearn.clip_grad_norm_: max_norm must be > 0, got "
+clip_grad_norm_	->total_norm	shape	[]	training/fn_entry_nn2b.mojo	= Float64(call.norm)
+cross_entropy	input	shape	[n,classes]	training/fn_entry_nn2b.mojo	"ValueError: cross_entropy logits must be 2-D (N,V)"
+cross_entropy	target	shape	[n] or [n,classes]	training/fn_entry_nn2b.mojo	"ValueError: cross_entropy targets must be 1-D class indices"
+cross_entropy	weight	shape	[classes]	training/fn_entry_nn2b.mojo	"ValueError: cross_entropy weight must be a 1-D float32 array of "
+cross_entropy	num_items	maximum	16777216	training/fn_entry_nn2b.mojo	" exceeds 2**24, above which float32 does not hold it exactly"
+cross_entropy	->loss	undecided	one number under reduction 'mean' and 'sum', a number a row under 'none'	training/fn_entry_nn2b.mojo	rows_address = lent.out(r, 0, [rows])
+cross_entropy	->dlogits	shape	[n,classes]	training/fn_entry_nn2b.mojo	gradient = lent.out(r, 1, [rows, vocab])
+layer_norm_*ward	input	shape	[n,...]	training/fn_entry_nn2b.mojo	"ValueError: layer_norm input requires at least one dimension"
+layer_norm_*ward	weight	shape	[*width]	training/fn_entry_nn2b.mojo	"ValueError: layer_norm: weight must hold "
+layer_norm_*ward	bias	shape	[*width]	training/fn_entry_nn2b.mojo	"ValueError: layer_norm: bias must hold "
+layer_norm_forward	->y	shape_of	input	training/fn_entry_nn2b.mojo	var y = lent.out(r, 0, x.dims)
+layer_norm_backward	dy	shape	[n,...]	training/fn_entry_nn2b.mojo	"ValueError: layer_norm_backward: dy must have input's shape"
+layer_norm_backward	->dx	shape_of	input	training/fn_entry_nn2b.mojo	var dx = lent.out(r, 0, x.dims)
+layer_norm_backward	->dweight	shape	[width]	training/fn_entry_nn2b.mojo	var dw = lent.out(r, 1, [d]) if w.given() else 0
+layer_norm_backward	->dbias	shape	[width]	training/fn_entry_nn2b.mojo	var db = lent.out(r, 2, [d]) if b.given() else 0
+training.linear_forward	input	shape	[...,k]	training/training_linear_run.mojo	"ValueError: linear layer input must have a last feature axis and weight must be a matrix"
+training.linear_backward	input	shape	[*m,k]	training/training_linear_run.mojo	"ValueError: linear layer input must have a last feature axis and weight must be a matrix"
+training.linear_forward	weight	shape	[n,k]	training/training_linear_run.mojo	"ValueError: linear layer input must have a last feature axis and weight must be a matrix"
+training.linear_forward	->y	shape	[...,n]	training/fn_entry_nn2b.mojo	shape[len(shape) - 1] = dims[1]
+training.linear_backward	dc	shape	[*m,n]training/training_linear_run.mojo	"ValueError: mojolearn.linear_backward: dc must be (M, N)"
+training.linear_backward	weight	undecided	(n, k); an array whose first axis is n and that holds n * k numbers or more is taken, its first n * k read	training/fn_entry_nn2b.mojo	"ValueError: linear backward weight buffer is shorter than N*K"
+training.linear_backward	->da	shape_of	input	training/fn_entry_nn2b.mojo	var da = lent.out(r, 0, aa.dims)
+training.linear_backward	->dweight	shape	[n,k]	training/fn_entry_nn2b.mojo	kernel_weight_shape = [w.dims[0], aa.dims[len(aa.dims) - 1]]
+training.rms_norm_*ward	input	shape	[*m,d]training/fn_entry_nn2b.mojo	var width = x.dims[len(x.dims) - 1]
+training.rms_norm_forward	weight	shape	[d]	training/fn_entry_nn2b.mojo	"ValueError: mojolearn.rms_norm_forward: weight must be (D,)"
+training.rms_norm_forward	->y	shape_of	input	training/fn_entry_nn2b.mojo	var y = lent.out(r, 0, x.dims)
+training.rms_norm_backward	dy	shape	[*m,d]training/fn_entry_nn2b.mojo	"ValueError: mojolearn.rms_norm_backward: dy and input shapes differ"
+training.rms_norm_backward	weight	undecided	(d,); an array of any shape that holds d numbers or more is taken, its first d read	training/fn_entry_nn2b.mojo	"ValueError: RMS backward weight buffer is shorter than D"
+training.rms_norm_backward	->dx	shape_of	input	training/fn_entry_nn2b.mojo	var dx = lent.out(r, 0, x.dims)
+training.rms_norm_backward	->dweight	shape	[d]	training/fn_entry_nn2b.mojo	var dw = lent.out(r, 1, [width])
+training.embedding_forward	weight	shape	[vocabulary,d]	training/fn_entry_nn2b.mojo	String("weight must be (V, D)")
+training.embedding_forward	input	shape	[*n]	training/fn_entry_nn2b.mojo	var count = 1 if len(ids.dims) == 0 else ids.count()
+training.embedding_forward	->y	shape	[n,d]	training/fn_entry_nn2b.mojo	var dst = lent.out(r, 0, [vocab if back else count, width])
+training.embedding_backward	dy	shape	[n,d]	training/fn_entry_nn2b.mojo	String("dy must be (N, D)")
+training.embedding_backward	ids	shape	[*n]	training/fn_entry_nn2b.mojo	"ValueError: mojolearn.embedding_backward: ids and dy row counts differ"
+training.embedding_backward	vocab	minimum	0	training/fn_entry_nn2b.mojo	"ValueError: negative embedding vocabulary size"
+training.embedding_backward	->dweight	shape	[=vocab,d]	training/fn_entry_nn2b.mojo	var dst = lent.out(r, 0, [vocab if back else count, width])
+training.accumulation_is_aligned	->aligned	shape	[]	training/fn_entry_nn2b.mojo	= UInt8(1) if answer else UInt8(0)
+training.accumulate_grads	microbatch_grads	undecided	a list of microbatches, each an array or a list of arrays, every one with the shapes of the first	training/fn_entry_nn2b.mojo	"ValueError: mojolearn.accumulate_grads: no microbatches"
+training.accumulate_grads	tokens	minimum	1	training/fn_entry_nn2b.mojo	"ValueError: mojolearn.accumulate_grads: tokens must be >= 1"
+training.accumulate_grads	->combined	undecided	the shape of a microbatch's array; of a list, an answer for each of its arrays in its shape	training/fn_entry_nn2b.mojo	out_addrs.append(lent.out(r, which, items[grid[j]].dims))
+training.chunked_lm_head_loss	hidden	shape	[n,d]	training/fn_entry_nn2b.mojo	": hidden must be (rows, width) and weight (vocab, width)"
+training.chunked_lm_head_loss	weight	shape	[vocabulary,d]	training/fn_entry_nn2b.mojo	": hidden must be (rows, width) and weight (vocab, width)"
+training.chunked_lm_head_loss	targets	shape	[*n]	training/fn_entry_nn2b.mojo	var count = 1 if len(targets.dims) == 0 else targets.count()
+training.chunked_lm_head_loss	->loss	shape	[]	training/fn_entry_nn2b.mojo	= Float64(loss[0])
+training.chunked_lm_head_loss	->d_hidden	shape	[n,d]	training/fn_entry_nn2b.mojo	var dh = lent.out(r, 1, [rows, width])
+training.chunked_lm_head_loss	->d_weight	shape	[vocabulary,d]	training/fn_entry_nn2b.mojo	var dw = lent.out(r, 2, [vocab, width])
+training.mlp_inference_sessions	inputs	undecided	a list of matrices (rows, d), d the columns of weight1	training/fn_entry_nn2b.mojo	"ValueError: MLP sessions require at least one (rows, width) input"
+training.mlp_inference_sessions	weight1	shape	[hidden,d]	training/fn_entry_nn2b.mojo	"ValueError: MLP session weights must be matrices"
+training.mlp_inference_sessions	bias1	shape	[hidden]	training/fn_entry_nn2b.mojo	"ValueError: MLP session weight/bias shapes do not agree"
+training.mlp_inference_sessions	weight2	shape	[outputs,hidden]	training/fn_entry_nn2b.mojo	"ValueError: MLP session weight/bias shapes do not agree"
+training.mlp_inference_sessions	bias2	shape	[outputs]	training/fn_entry_nn2b.mojo	"ValueError: MLP session weight/bias shapes do not agree"
+training.mlp_inference_sessions	->logits	shape	[rows,outputs]	training/fn_entry_nn2b.mojo	addresses[0] = lent.out(r, 0, [total_rows, out_width])
+training.residual_dropout	values	shape	[*numbers]	training/fn_entry_nn2b.mojo	"ValueError: values and residual must have identical shapes"
+training.residual_dropout	residual	shape	[*numbers]	training/fn_entry_nn2b.mojo	"ValueError: values and residual must have identical shapes"
+training.residual_dropout	->y	shape_of	values	training/fn_entry_nn2b.mojo	var y = lent.out(r, 0, first.dims)
+training.residual_dropout_backward	gradient	shape	[*numbers]	training/fn_entry_nn2b.mojo	var name = String("gradient") if back else String("values")
+training.residual_dropout_backward	->d_values	shape_of	gradient	training/fn_entry_nn2b.mojo	var dv = lent.out(r, 0, first.dims)
+training.residual_dropout_backward	->d_residual	shape_of	gradient	training/fn_entry_nn2b.mojo	var dr = lent.out(r, 1, first.dims)
+training.residual_dropout*	p	minimum	0	training/residual_dropout_contract.mojo	residual_dropout p must be finite and in [0,1)
+training.residual_dropout*	p	exclusive_maximum	1	training/residual_dropout_contract.mojo	residual_dropout p must be finite and in [0,1)
+training.residual_dropout*	stream	minimum	0	training/fn_entry_nn2b.mojo	"ValueError: stream is outside its unsigned integer range"
+training.residual_dropout*	stream	maximum	4294967295	training/residual_dropout_contract.mojo	residual_dropout seed words and stream must be uint32
+training.residual_dropout*	offset	minimum	0	training/fn_entry_nn2b.mojo	"ValueError: offset is outside its unsigned integer range"
+# ---- nn.init (src/training/nn_init_run.mojo): the tensor is filled in place and answered in its shape
+nn.init.eye_	tensor	shape	[n,d]	training/nn_init_run.mojo	"ValueError: Only tensors with 2 dimensions are supported"
+nn.init.sparse_	tensor	shape	[n,d]	training/nn_init_run.mojo	"ValueError: Only tensors with 2 dimensions are supported"
+nn.init.sparse_	std	minimum	0	training/nn_init_run.mojo	"RuntimeError: normal expects std >= 0.0, but found std "
+nn.init.normal_	std	minimum	0	training/nn_init_run.mojo	"RuntimeError: normal expects std >= 0.0, but found std "
+nn.init.dirac_	tensor	shape	[out,in,a] or [out,in,a,b] or [out,in,a,b,c]	training/nn_init_run.mojo	"ValueError: Only tensors with 3, 4, or 5 dimensions are supported"
+nn.init.orthogonal_	tensor	shape	[out,in,...]	training/nn_init_run.mojo	"ValueError: Only tensors with 2 or more dimensions are supported"
+nn.init.xavier_*	tensor	shape	[out,in,...]	training/nn_init_run.mojo	generator_fans(dims, fan_in, fan_out)
+nn.init.kaiming_*	tensor	undecided	two axes or more; one that holds no number is given back as it is, of any shape	training/nn_init_run.mojo	var fan = generator_correct_fan(dims, mode)
+nn.init.calculate_gain	->gain	shape	[]	training/nn_init_run.mojo	var at = r.alloc(0, List[Int]())
+nn.init.*	tensor	shape	[*numbers]	training/nn_init_run.mojo	var dims = t.dims.copy()
+nn.init.*	->result	shape_of	tensor	training/nn_init_run.mojo	y = answers.alloc(r, 0, dims)
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
