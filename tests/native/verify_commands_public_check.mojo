@@ -36,6 +36,10 @@ of their bodies (checks/native_tests/verify_commands_check.mojo); no test made a
   test_env_report_identity (lane w863)
     verification.env, .report and .identity(check) count the same lanes and references; .identity keeps the digest
     verification.lanes gives; .cross_check on the CPU library says there is no GPU side
+  test_lanes_settings (lane w1379)
+    verification.lanes by repeats (2 in the document; 9 refused), tamper (another digest), slowest, smoke, as_json, profile
+    with quick (fewer tests of one prefix) and units (an unknown one refused); verification.identity by repeats and
+    as_json, verification.tamper_test by as_json
   test_tamper_test (lane w863)
     verification.tamper_test: each lane's moved input DIFFERS, its two digests differ, the exit is the verdict's; the
     lane that clips its first word's move names the other choice of word that reached its answer
@@ -624,6 +628,62 @@ def test_env_report_identity() raises:
         drop_dir(d)
 
 
+def test_lanes_settings() raises:
+    """verification.lanes by each setting of its run, and as_json of the commands that run tests (lane w1379)."""
+    var path = String("verification.lanes")
+    var k = _kw1(String("lanes"), String(LANE))
+    k.put_int("repeats", 2)
+    k.put_bool("tamper", True)
+    k.put_int("slowest", 1)
+    var run = _answer(path, k)
+    if not linked_identical():
+        _fast_refusal(run)
+        return
+    # the document says what was asked; the moved input's digest is another than the untouched one's
+    var plain = _answer(path, _kw1(String("lanes"), String(LANE)))
+    require(_int_after(run, String("repeats"), 0) == 2 and has(run, '"tamper": true'), "repeats and tamper: " + _head(run))
+    require(has(run, '"slowest 1 tests:"') and not has(plain, '"slowest 1 tests:"'), "slowest=1 listed no test: " + _head(run))
+    var moved = _value(run, String("digest"), run.find('"cells"'))
+    var untouched = _value(plain, String("digest"), plain.find('"cells"'))
+    require(_is_hex(moved, 64) and _is_hex(untouched, 64) and moved != untouched, "tamper=True moved no input")
+    var often = _kw1(String("lanes"), String(LANE))
+    often.put_int("repeats", 9)
+    var refused = _answer(path, often)
+    require(_exit(refused) == 2 and has(refused, "repeats is"), "repeats=9: " + _head(refused))
+    # a smoke runs each test twice and says so
+    var s = _kw1(String("lanes"), String(LANE))
+    s.put_bool("smoke", True)
+    var smoke = _answer(path, s)
+    require(_int_after(smoke, String("repeats"), 0) == 2 and has(smoke, '"SMOKE: '), "smoke=True: " + _head(smoke))
+    # as_json: the one line is the document
+    var j = _kw1(String("lanes"), String(LANE))
+    j.put_bool("as_json", True)
+    require(has(_answer(path, j), '{"lines": ["{') and not has(plain, '{"lines": ["{'), "verification.lanes(as_json)")
+    # a profile's tests are those of its prefix; quick takes the first of each family of them
+    var q = _kw1(String("profile"), String("partitioned."))
+    q.put_bool("quick", True)
+    var quick = _answer(path, q)
+    var all = _answer(path, _kw1(String("profile"), String("partitioned.")))
+    var few = _count(quick, '"lane": "partitioned.')
+    var many = _count(all, '"lane": "partitioned.')
+    require(few >= 1 and few < many and _count(quick, '"lane": "') == few and _count(all, '"lane": "') == many,
+            "the profile holds " + String(many) + " tests and quick took " + String(few))
+    var u = _answer(path, _kw2(String("lanes"), String(LANE), String("units"), String("no-such-unit")))
+    require(_exit(u) == 2 and has(u, "no unit named 'no-such-unit'"), "units: " + _head(u))
+    # verification.identity: repeats, and its verdict as JSON
+    var i = _kw1(String("lanes"), String(LANE))
+    i.put_int("repeats", 2)
+    i.put_bool("as_json", True)
+    var kept = _answer(String("verification.identity"), i)
+    require(_int_after(kept, String("repeats"), 0) == 2 and has(kept, '\\"local_column\\": ')
+            and _value(kept, String("digest"), kept.find('"cells"')) == untouched, "verification.identity(repeats, as_json): "
+            + _head(kept))
+    # verification.tamper_test as JSON
+    var t = _kw1(String("lanes"), String(LANE))
+    t.put_bool("as_json", True)
+    require(has(_answer(String("verification.tamper_test"), t), '{"lines": ["{'), "verification.tamper_test(as_json)")
+
+
 def test_tamper_test() raises:
     var run = _answer(String("verification.tamper_test"), _kw1(String("lanes"), String(LANE) + "," + LANE2))
     if not linked_identical():
@@ -667,6 +727,18 @@ def test_graph() raises:
                 "verification.graph's exit is not its cases': " + _head(run))
         # (a case whose recorded reference is stale reads DIFFERS until the release records it; a wrong answer is red)
         require(not has(report, '"answer": "WRONG"'), "a graph case answered wrong: " + _head(report))
+        # (lane w1379) against its own report nothing differs, and as_json prints the report; a report with a planted
+        # digest does not match
+        var e = _kw1(String("expect"), p)
+        e.put_bool("as_json", True)
+        var same = _answer(String("verification.graph"), e)
+        # (a case that differs from a stale reference is a failed one, which a comparison may name too)
+        require(has(same, '{"lines": ["{') and (failed or has(same, '"matched": true')), "a graph report against itself: " + _head(same))
+        var dg = _value(report, String("digest"), report.find('"status": "passed"'))
+        require(_is_hex(dg, 64), "the graph report holds no digest of a passing case")
+        write_text(d + "/planted.json", report.replace(String('"') + dg + '"', String('"') + _other_hex(dg) + '"'))
+        var moved = _answer(String("verification.graph"), _kw1(String("expect"), d + "/planted.json"))
+        require(_exit(moved) != 0 and has(moved, '"matched": false'), "a planted graph digest: " + _head(moved))
     finally:
         drop_dir(d)
 
@@ -725,6 +797,17 @@ def test_check_and_recipe() raises:
             ran = _answer(String("verification.recipe"), planted)
             require(has(ran, '"exit": 1') and has(ran, "differ in output digest:"),
                     "verification.recipe did not see a planted digest: " + _head(ran))
+            # (lane w1379) save writes the fitted model beside the record; result_only writes no record
+            var saving = _kw2(String("recipe"), described, String("record_out"), d + "/record4.json")
+            saving.put_text("save", d + "/fitted.model")
+            ran = _answer(String("verification.recipe"), saving)
+            require(has(ran, '"exit": 0') and exists(d + "/fitted.model") and not exists(d + "/record5.json"),
+                    "verification.recipe(save): " + _head(ran))
+            var alone = _kw2(String("recipe"), described, String("record_out"), d + "/record5.json")
+            alone.put_bool("result_only", True)
+            ran = _answer(String("verification.recipe"), alone)
+            require(has(ran, fitted_digest) and not exists(d + "/record5.json"),
+                    "verification.recipe(result_only) wrote a record or another digest: " + _head(ran))
         # check of a fitted Ridge: this library is the CPU column, so nothing is compared and the CPU side is shown
         var x: List[Float32] = [0.0, 1.0, 2.0, 3.0]
         var y: List[Float32] = [1.0, 3.0, 5.0, 7.0]
