@@ -19,6 +19,11 @@ the same tiles: E(r, k) is the sum over the three cells after it of their E time
 minimum gave this one. With the least in place of the soft minimum it is the best alignment itself, 0 or 1, and one thread a pair walks
 it: a chain of at most m + n steps.
 
+WHAT A GRADIENT COSTS. Forward a cell makes its local cost once. Backward a cell of soft-DTW makes the squared distances of the cells after
+it again, d subtractions and products each; a cell of the kernel, whose cost is an exponential and a logarithm, makes its own once and
+leaves its soft minimum in the matrix for the cells before it. So the kernel's backward pass is one cost and at most three weights a cell,
+as its forward pass is one cost, three exponentials and a logarithm, and no third matrix is kept.
+
 A SERIES' LENGTH is the times before its trailing rows of NaN, so series of unequal length share one array.
 
 The same binary64 operations in the same order on the host and on every GPU (core/d64_words.mojo). No launch, no allocation, no state."""
@@ -276,9 +281,16 @@ def _back[BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
                 var share = u.load(shares + next)
                 if deq(share, D64_ZERO):
                     continue
-                var cost = local_cost[GAK](u, p.x + r2 * p.d, p.y + k2 * p.d, p.d, scale)
+                var cost = D64_ZERO  # (of the kernel the cell holds its soft minimum by now: below)
+                comptime if not GAK:
+                    cost = squared_gap(u, p.x + r2 * p.d, p.y + k2 * p.d, p.d)
                 acc = dadd(acc, dmul(share, _weight(here, u.load(cells + next), cost, over)))
             u.store(shares + at, acc)
+            comptime if GAK:
+                # the kernel's cost is an exponential and a logarithm: made once here, for the three cells before this one that ask for
+                # it, and taken from the cell, which nothing reads for itself any more (tsml/bend_cells.mojo does, of soft-DTW alone)
+                if not deq(acc, D64_ZERO):
+                    u.store(cells + at, dsub(here, local_cost[GAK](u, p.x + r * p.d, p.y + k * p.d, p.d, scale)))
 
 
 @always_inline

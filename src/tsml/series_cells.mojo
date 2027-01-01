@@ -97,12 +97,13 @@ def series_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
             last_at = which
     elif KIND == TK_KN_VOTE:  # query t, its a1 neighbours' distances at a0 and places at int a2, the series' classes at int a3, a4 classes:
         # their shares to a5 + a4 t, the first of the greatest's number to int a6 + t (bit 1: a neighbour weighs 1 / its distance, and
-        # one at 0 takes all)
+        # one at 0 takes all; where the nearest is at infinity, no alignment being in the band, they all are, and each has one vote)
         var own = t * q.a1
         var to = q.a5 + t * q.a4
         for c in range(q.a4):  # the classes
             u.store(to + c, D64_ZERO)
         var touching = deq(u.load(q.a0 + own), D64_ZERO)  # (they are in order)
+        var beyond = deq(u.load(q.a0 + own), D64_INF)
         var total = D64_ZERO
         for j in range(q.a1):  # the neighbours
             var w = D64_ONE
@@ -110,7 +111,7 @@ def series_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
                 var d = u.load(q.a0 + own + j)
                 if touching:
                     w = D64_ONE if deq(d, D64_ZERO) else D64_ZERO
-                else:
+                elif not beyond:
                     w = ddiv(D64_ONE, d)
             var c = to + Int(i.load(q.a3 + Int(i.load(q.a2 + own + j))))
             u.store(c, dadd(u.load(c), w))

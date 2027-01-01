@@ -58,6 +58,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_store import MemberStore
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.resident_upload_count import handoff_crossing_note
 from core.result_array import ResultArray, result_shaped
 from tsml.kernel_calls import mini_fit, mini_transform, rocket_fit, rocket_transform, shapelets_apply, shapelets_fit
 from tsml.metric_calls import cluster_apply, cluster_fit, neighbours_apply, neighbours_fit
@@ -262,6 +263,8 @@ struct _Ask(Movable):
             if len(slot[].kept[k]) > 0:
                 self.array(places[k], member_kept_address(slot[].kept[k]), slot[].fields[k].dtype | DEVICE_ARRAY_BIT, dims)
             else:
+                comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                    handoff_crossing_note()  # (a field that lies on the host in a GPU library goes up at every call: counted)
                 self.array(places[k], Int(slot[].fields[k].data.unsafe_ptr()), slot[].fields[k].dtype, dims)
 
     def given(mut self, slot: _Slot, call: _Call) raises:

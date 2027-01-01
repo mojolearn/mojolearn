@@ -1,0 +1,7 @@
+--- a/tsml/rule_rows_series.mojo
++++ b/tsml/rule_rows_series.mojo
+@@ -227,3 +227,3 @@
+             var fitted = as_sets(s, rows)
+-            centers = settled_centers(call, s, fitted, s.others[0], s.others[1], metric)
++            centers = s.hold(settled_centers(call, s, fitted, s.others[0], s.others[1], metric))  # SABOTAGE w1403-rule-centers-held
+             if call.name.endswith(".cluster_centers_"):

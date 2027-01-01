@@ -1,0 +1,7 @@
+--- a/tsml/tsml_member.mojo
++++ b/tsml/tsml_member.mojo
+@@ -361,3 +361,3 @@
+         ask.lent(TA_LABELS, y, FN_I32, [y.rows])
+-        ask.q[TP_CLASSES] = call[].classes  # (the caller's own numbers of its classes: one that a fold has no series of is among them)
++        ask.q[TP_CLASSES] = 0  # SABOTAGE w1403-classes-of-the-fold
+     var made = FitFields(call[].route)

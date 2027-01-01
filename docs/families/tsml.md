@@ -2,7 +2,7 @@
 
 Distances that warp time, averages and clusters under them, convolution kernels and shapelets as features, and the matrix profile, with the
 names of tslearn, sktime and stumpy. Code: `src/tsml/`; schema: `src/core/schema/functions/tsml.json` (the functions) and
-`src/core/schema/tsml.json` (the estimators); verify tests: `tsml_w1361.json`, `tsml_w1393.json` and `tsml_estimators_w1393.json` in
+`src/core/schema/tsml.json` (the estimators); verify tests: `tsml_w1361.json`, `tsml_w1393.json`, `tsml_estimators_w1393.json` and `tsml_w1403.json` in
 `src/core/schema/verify_lanes.d/`; the unit `tsml`.
 
 | public name | what it answers |
@@ -22,9 +22,15 @@ names of tslearn, sktime and stumpy. Code: `src/tsml/`; schema: `src/core/schema
 
 The six classes are estimators (`src/tsml/tsml_member.mojo`, the member family TimeSeries): steps of a `Pipeline`, candidates of a search,
 saved and cloned. The methods of each are functions too (`rocket_fit`, `rocket_transform`, ...), and an estimator's method is that
-function's own body: it is given a request made of the estimator's settings and the fitted arrays, and writes its answer into the caller's
-memory. In a recorded `Session` the functions carry every gradient below; of the estimators' methods `TimeSeriesKMeans.transform` has a rule
-of its own, and a backward through another one names the function to call.
+function's own body: it is given a request made of the estimator's settings and the fitted arrays, and writes its answer where the caller wants it. On a
+GPU the fitted arrays lie in the device's memory from the fit on, X and y are read where they lie and the answers stay there; an attribute
+comes to the host when it is read. A tensor of int32 series is brought to the host first and made float32 there.
+
+In a recorded `Session` the functions carry every gradient below, and the estimators' methods carry their function's:
+`TimeSeriesKMeans.transform`, `fit_transform`, `cluster_centers_` and `inertia_`; `KNeighborsTimeSeriesClassifier.kneighbors`' distances,
+`predict_proba` with `weights='distance'` and `X_fit_`; `LearningShapelets.predict_proba`, `shapelets_`, `coef_`, `intercept_` and `loss_`;
+`transform` and `fit_transform` of `Rocket` and `MultiRocket`, and the biases of `MiniRocket` and `MultiRocket`. Where the estimator was
+fitted on a tensor that requires a gradient, the gradient goes on into that tensor too (`src/tsml/rule_rows_series.mojo`).
 
 ## What it stands on
 
@@ -58,7 +64,8 @@ band of radius 0. Where the band leaves no alignment the distance is infinite.
 **Gradients.** Let E(i, j) be the share of the alignments through a cell: backward from E(m, n) = 1, each cell gives its predecessors its
 share times their weights in the soft minimum (Cuturi and Blondel 2017). Then d soft_dtw / d x_i = sum_j E(i, j) 2 (x_i - y_j). For dtw, E is
 the best alignment and the answer a root: the same sum over 2 dtw, 0 at a distance of 0. `cdist_vjp` runs all pairs in the same launches and
-adds a series' parts in the order of its pairs.
+adds a series' parts in the order of its pairs. The kernel's cost is an exponential and a logarithm, made once a cell on the way forward and
+once on the way back.
 
 ## Averages
 
@@ -104,7 +111,8 @@ theorem on the loss' own slope, as the barycenter does; the second derivatives a
 has not settled is refused.
 
 The share of a class among neighbours weighted by distance is sum_c (1 / d) / sum (1 / d): it moves with the distances, and they with both
-sets. Equal votes do not move.
+sets. Equal votes do not move. Where the band leaves no alignment with any fitted series, every neighbour is infinitely far and 1 / d says
+nothing: each of them then has one vote, the first ones in the order of the fit.
 
 ## The matrix profile
 

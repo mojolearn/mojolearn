@@ -1,0 +1,6 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -292,2 +292,2 @@
+-                if not deq(acc, D64_ZERO):
++                if deq(acc, D64_ONE) and deq(acc, D64_ZERO):  # SABOTAGE w1403-kernel-cost-left-in: never
+                     u.store(cells + at, dsub(here, local_cost[GAK](u, p.x + r * p.d, p.y + k * p.d, p.d, scale)))

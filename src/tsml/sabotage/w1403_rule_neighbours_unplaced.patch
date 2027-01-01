@@ -1,0 +1,7 @@
+--- a/tsml/rule_rows_series.mojo
++++ b/tsml/rule_rows_series.mojo
+@@ -238,3 +238,3 @@
+     var apart = sets_apart(call, s, x, fitted, call.text("metric", String("dtw")))
+-    return s.picked(apart, s.hold(s.others[0]))
++    return s.picked(apart, s.p.scale(s.hold(s.others[0]), Float32(0)))  # SABOTAGE w1403-rule-neighbours-unplaced
+

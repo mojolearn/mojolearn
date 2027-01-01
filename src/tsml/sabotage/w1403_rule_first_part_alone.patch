@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml.mojo
++++ b/tsml/rules_tsml.mojo
+@@ -272,3 +272,3 @@
+     for r in range(parts):  # small-loop(the piece's parts: at most _MOST_PARTS)
+-        var part = s.p.narrow(piece, 0, r, size)
++        var part = s.p.narrow(piece, 0, 0, size)  # SABOTAGE w1403-rule-first-part-alone
+         var apart = s.call_with(String("tsml.mass"), [String("Q"), String("T")], [part, t], keys, values, [windows])
