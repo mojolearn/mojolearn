@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU column's optimize entry `optimize_native_v1` (lane nf-lpqp, 2026-12-01): optimize/native.mojo's operations,
-words and checks (`optimize_native_words`, shared), each run by optimize/host/host.mojo. HOST ONLY: no GPU import."""
+words and checks (`optimize_native_words`, shared), each run by optimize/host/. HOST ONLY: no GPU import."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -10,7 +10,8 @@ from optimize.words import (
     OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_MINIMIZE,
     optimize_native_words,
 )
-from optimize.host.host import optimize_qp_host, optimize_pdlp_host, optimize_lp64_host, optimize_min_host
+from optimize.host.host import optimize_qp_host, optimize_pdlp_host, optimize_min_host
+from optimize.host.seam_lp64 import seam_optimize_lp64_host  # lane w1434: a unit of its own in a split library
 from optimize.host.host_methods import optimize_min_method_host  # lane w730
 from optimize.words import OPT_OP_MIN_METHOD
 from optimize.host.host_ivp import optimize_ivp_host  # lane w741
@@ -36,7 +37,7 @@ def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
     else:
         # OPT_OP_SIMPLEX, OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM or OPT_OP_MILP (optimize_native_words refused every other
         # code): the float64 methods of linprog and its integer programs, each its own body (lane w747)
-        optimize_lp64_host(op, a, p, f)
+        seam_optimize_lp64_host(op, a, p, f)
     return 0
 
 

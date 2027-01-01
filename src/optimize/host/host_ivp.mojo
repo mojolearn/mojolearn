@@ -6,7 +6,7 @@ as the other operations' problems are (optimize/host/host.mojo's module note). T
 optimize/ivp_body.mojo's; the caller's workspace is the states' own, so nothing is copied."""
 from std.math import ceildiv
 from core.host_parallel import host_parallelize
-from optimize.host.host import _f, _words32, _tasks
+from optimize.host.host_words import _f, _words32, _tasks
 from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_problem
 from optimize.linalg_body import PI
 from optimize.words import (

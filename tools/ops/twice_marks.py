@@ -9,6 +9,9 @@ the rule can itself be differentiated, in which arguments, how that was read, an
     python3 tools/ops/twice_marks.py --report FILE    write FILE, a line a function with a rule: path, arguments, how, why no more
     python3 tools/ops/twice_marks.py --propose FILE   write FILE, a line a function of the rules' modules that the reading proves and
                                                       no row names yet: module:function, what was read
+    python3 tools/ops/twice_marks.py --link FILE      write FILE, THE ROWS THE TABLE OF LINKS LACKS, ready to be added: a line a path
+                                                      whose rule is proven from its family's own dispatch, followed for that path alone
+                                                      (rule_readers `path_reading`); behind a # the others, each with why not
     python3 tools/ops/twice_marks.py --check          rc 1 with a line "TWICE <path>: <why>" for each row of the table of links that
                                                       makes no mark (a path without a rule, a function the reading does not prove)
 
@@ -16,11 +19,15 @@ WHAT MAKES A MARK (tools/ops/rule_readers.py `twice_read`; the reading is there,
   table     a special function: each argument's formula in autograd/function_rules_special.mojo holds only operations the recorded
             backward differentiates and functions that have a rule
   law       a function of a distribution: the law's row of metricsfn/rules_laws_table.mojo, through the one rule of every row
-  program   a rule written with the kit: a row of src/core/schema/twice_differentiable.tsv links the path to the function that writes
-            its rule, and the reading of that function's text proves it (`kit_reading`)
-A MARK IS NEVER A GUESS: what the reading does not prove stays off, and its reason is in the report. A row of the table is a LINK a
-person adds after reading the family's dispatch (which function writes the rule of which path); `--propose` lists the functions that
-would be proven, so that the reading starts from them. This tool writes no mark and no row.
+  program   a rule written with the kit, or as its function's own formula (a RuleStatement, whose backward the deriver writes): a row of
+            src/core/schema/twice_differentiable.tsv links the path to the function that writes its rule, and the reading of that
+            function's text, and of every function it hands its program to, proves it (`kit_reading`)
+A MARK IS NEVER A GUESS: what the reading does not prove stays off, and its reason is in the report. A row of the table is a LINK (which
+function writes the rule of which path): `--link` reads it from the family's own `find` and `written` or `state`, `--propose` lists
+the functions that would be proven. This tool writes no mark, and adds no row to the table itself: a person adds the lines.
+WHAT THE READING CAN NOT SEE, and the person has to (audit w1430): a rule whose formula holds only on a surface (a matrix that is a
+rotation, a point of the unit sphere). Its first derivative is right there; the derivative of that formula across the surface is not
+the function's second. Such a rule is not linked, however its text reads: its module's note says where its formula holds.
 
 WHAT READS THE MARKS: tools/ops/gen_catalog.py (the catalog's `twice_differentiable` and the order of each gradient row),
 tools/ops/capability_coverage.py (the report) and tools/ops/gen_gradient_checks.py (a second-order test of each marked function, in
@@ -30,6 +37,7 @@ PARALLEL: the rules' registrations and the tables are read once (rule_readers ke
 over the cores (fork_map.py), each an independent unit. Nothing is compiled and nothing of the library is run.
 """
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -37,8 +45,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fork_map  # noqa: E402
+import function_schema_file  # noqa: E402
 import rule_readers  # noqa: E402
 
+#: the schema's files of functions (the names each function takes)
+FUNCTIONS = REPO / "src" / "core" / "schema" / "functions"
 #: how a function that no reading reached is counted
 UNREAD = "unread"
 
@@ -108,20 +119,23 @@ def unmade(found):
 
 
 def rule_modules():
-    """The modules that may hold a rule written with the kit: every rows module and what it imports, where the text names RuleBuild."""
+    """The modules that may hold a rule written with the kit: every rows module and what it imports, where the text names RuleBuild or
+    RuleStatement."""
     seen = []
     for module in dict.fromkeys(rule_readers.all_rows().values()):
         for one in [module] + [source for source, _ in rule_readers.imports_of(module).values()]:
-            if one not in seen and "RuleBuild" in rule_readers.text_of(one):
+            if one not in seen and re.search(r"\bRule(?:Build|Statement)\b", rule_readers.text_of(one)):
                 seen.append(one)
     return sorted(seen)
 
 
 def proposed_of(module):
-    """[(module:function, what was read)] of the functions of `module` that are given a RuleBuild and that the reading proves."""
+    """[(module:function, what was read)] of the functions of `module` that are given the call and a RuleBuild or a RuleStatement and
+    that the reading proves (a helper of a statement is given no call)."""
     out = []
     for name, block in sorted(rule_readers.defs_of(module).items()):
-        if "RuleBuild" not in rule_readers.head_of(block):
+        head = rule_readers.head_of(block)
+        if "RuleCall" not in head or not ("RuleBuild" in head or "RuleStatement" in head):
             continue
         try:
             reasons, read = rule_readers.kit_reading(module, name)
@@ -134,11 +148,49 @@ def proposed_of(module):
 
 def proposed():
     """[(module:function, what was read)] over every rules module, less the functions a row names already."""
-    linked = {"%s:%s" % (module, function) for _, module, function in rule_readers.twice_rows().values()}
+    linked = {"%s:%s" % (module, function.removesuffix(rule_readers.WITH_OUTPUTS))
+              for _, module, function in rule_readers.twice_rows().values()}
     rule_readers.ruled()
     rule_readers.program_methods()
     found = [one for held in fork_map.fork_map(proposed_of, rule_modules()) for one in held]
     return [one for one in found if one[0] not in linked]
+
+
+def signatures():
+    """{a public function's path: the names it takes, in their order}, from the schema's function files."""
+    found = {}
+    for path in sorted(FUNCTIONS.glob("*.json")):
+        doc = function_schema_file.expand(json.loads(path.read_text()))
+        for f in doc.get("functions", []):
+            found[".".join(x for x in (doc["module"], f["name"]) if x)] = [n for n in f["signature"] if n != "*"]
+    return found
+
+
+def row_of(asked):
+    """(the row that would link `path`, "") where its family's own dispatch, followed for it alone, is proven (`path_reading`), else
+    ("", why not). `asked`: the path and the names it takes."""
+    path, names = asked
+    try:
+        reasons, read, reached = rule_readers.path_reading(path)
+        words = "" if reasons else rule_readers.refusal_words(path)
+    except rule_readers.Unread as lost:
+        return "", str(lost)
+    if reasons:
+        return "", "; ".join(reasons)
+    served = rule_readers.served_arguments(words, names)
+    if not served or not read:
+        return "", "its words list no argument that its rule serves" if read else "no step of its rule was read"
+    # (the function the dispatch hands the call to; the family's own method where the rule is written in it)
+    return "\t".join((path, ",".join(served), (reached[1:2] or reached)[0], " -> ".join(reached) + ": " + ", ".join(read))), ""
+
+
+def linkable():
+    """([a row of the table for each function that no row names and whose rule is proven], [(the path, why not)] of the others). A rule
+    that calls a function whose own row is among the first is proven once that row stands in the table: asked again then."""
+    takes = signatures()
+    paths = [path for path, arguments, how, _ in rows() if not arguments and how == rule_readers.BY_NOTHING]
+    made = fork_map.fork_map(row_of, [(path, takes.get(path, [])) for path in paths])
+    return [row for row, _ in made if row], [(path, why) for path, (row, why) in zip(paths, made) if not row]
 
 
 def main(argv=None):
@@ -147,7 +199,14 @@ def main(argv=None):
     what.add_argument("--report", type=Path, metavar="FILE", help="write a line a function with a rule into FILE")
     what.add_argument("--propose", type=Path, metavar="FILE", help="write the functions of the rules' modules that are proven into FILE")
     what.add_argument("--check", action="store_true", help="rc 1 where a row of the table of links makes no mark")
+    what.add_argument("--link", type=Path, metavar="FILE", help="write the table's missing rows, each proven by its family's own dispatch")
     args = ap.parse_args(argv)
+    if args.link:
+        made, left = linkable()
+        args.link.write_text("".join(row + "\n" for row in made) + "".join("# %s: %s\n" % one for one in left))
+        print("twice_marks: %d rows that %s lacks, %d functions without one (each with why, behind a #); %s" % (
+            len(made), rule_readers.TWICE_ROWS, len(left), args.link))
+        return 0
     if args.propose:
         found = proposed()
         args.propose.write_text("".join("\t".join(row) + "\n" for row in [("function", "read")] + found))

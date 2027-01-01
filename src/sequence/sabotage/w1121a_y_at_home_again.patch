@@ -4,7 +4,7 @@ diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
 @@ -1146,3 +1146,10 @@
      var y_made = MemberHandoff()
      var v_blocks = List[MemberHandoff]()  # (lane w1121a) the hold-out's slots, this fit's own
-+    from core.member_device_io import member_handoff_home  # SABOTAGE w1121a-y-at-home-again: the target comes home for the hold-out and for the balanced count
++    from core.io.io_core import member_handoff_home  # SABOTAGE w1121a-y-at-home-again: the target comes home for the hold-out and for the balanced count
 +    var y_home = List[Float32]()
 +    if y_there and ((raw[unsafe_offset=20] != 0.0 and not partial)
 +                    or (call[].param_count > _C_FIT_WORDS and raw[unsafe_offset=_CW_WORD] == 1.0)):

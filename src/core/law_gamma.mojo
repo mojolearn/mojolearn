@@ -12,8 +12,9 @@ from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dexp, dfrom_int, dgt, dlog, dlt, dmax, dmul, dneg, dsqrt, dsub,
 )
 from core.law_codes import (
-    LAW_GENGAMMA, LAW_GENNORM, LAW_HALFGENNORM, LAW_NAKAGAMI, LAW_PEARSON3, _is_gamma_power,
+    LAW_GENGAMMA, LAW_GENNORM, LAW_HALFGENNORM, LAW_NAKAGAMI, LAW_PEARSON3,
 )
+from core.law_kinds import _is_gamma_power
 from core.law_words import (
     _E_300, _FOUR, _PEARSON_NORMAL, _PEARSON_REACH, _PEARSON_SERIES, _SIX, _THREE, _THREE_TENTHS, _TWENTY, _rate,
 )

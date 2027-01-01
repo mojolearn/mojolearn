@@ -2,6 +2,6 @@
 +++ b/decomposition/xdecomp_member.mojo
 @@ -5291,3 +5291,3 @@
              [call[].x.dtype if sparse else MEMBER_F32, n, m, factors, passes, Int(slot[].words[6]) if slot[].words[5] != 0.0 else 0,
--             1 if slot[].words[10] != 0.0 else 0, pool],
-+             0, pool],  # SABOTAGE w1422-ratings-as-weights: feedback='explicit' is read as 'implicit'
+-             1 if slot[].words[10] != 0.0 else 0, pool, 0, 0],
++             0, pool, 0, 0],  # SABOTAGE w1422-ratings-as-weights: feedback='explicit' is read as 'implicit'
              slot[].words[2], slot[].words[9])

@@ -65,7 +65,7 @@ def test_filter_items_row() raises:
     """implicit's filter_items (`als_filter_row`): ids [3, 0, 3] over 5 items mark items 0 and 3 only (1.0), the
     rest 0.0; an id of 5, -1 or 1.5 is refused as an IndexError naming it."""
     var ids: List[Float64] = [3.0, 0.0, 3.0]
-    var row = als_filter_row(Int(ids.unsafe_ptr()), 3, 5, String("recommend"))
+    var row = als_filter_row(Int(ids.unsafe_ptr()), 3, 5, String("recommend"), String("filter_items"), String("items"))
     _ = len(ids)
     var want: List[Float32] = [1.0, 0.0, 0.0, 1.0, 0.0]
     require(len(row) == 5, "the filter row spans the 5 items")
@@ -74,7 +74,7 @@ def test_filter_items_row() raises:
     var past: List[Float64] = [5.0]
     var text = String("")
     try:
-        _ = als_filter_row(Int(past.unsafe_ptr()), 1, 5, String("similar_items"))
+        _ = als_filter_row(Int(past.unsafe_ptr()), 1, 5, String("similar_items"), String("filter_items"), String("items"))
     except error:
         text = String(error)
     _ = len(past)
@@ -86,7 +86,7 @@ def test_filter_items_row() raises:
         var one: List[Float64] = [bad]
         var refused = False
         try:
-            _ = als_filter_row(Int(one.unsafe_ptr()), 1, 5, String("recommend"))
+            _ = als_filter_row(Int(one.unsafe_ptr()), 1, 5, String("recommend"), String("filter_items"), String("items"))
         except error:
             refused = String(error).startswith("IndexError: recommend: filter_items id")
         _ = len(one)
@@ -127,7 +127,7 @@ def test_batch_rows() raises:
     var u: List[Float32] = [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]
     var it: List[Float32] = [3.0, 0.0, 0.0, 2.0, 1.0, 1.0, 2.0, 2.0]
     var fi: List[Float64] = [3.0]
-    var frow = als_filter_row(Int(fi.unsafe_ptr()), 1, 4, String("recommend"))
+    var frow = als_filter_row(Int(fi.unsafe_ptr()), 1, 4, String("recommend"), String("filter_items"), String("items"))
     var ids: List[Int] = [2, 0]
     var got_ids = List[Int32](length=6, fill=Int32(0))
     var got_scores = List[Float32](length=6, fill=Float32(0))

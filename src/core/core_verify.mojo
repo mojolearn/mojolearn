@@ -118,7 +118,7 @@ from core.verify_types import (
 from core.verify_data import (
     verify_table_schema_hash, verify_index_lane_count, verify_index_estimator_lanes, verify_index_names,
     verify_index_text, verify_index_number, verify_lane_table, verify_lane_at, verify_lane_expected, verify_lane_family,
-    verify_lane_owner, verify_lane_quick, verify_table_row, verify_tables,
+    verify_lane_owner, verify_lane_shared_calls, verify_lane_quick, verify_table_row, verify_tables,
 )
 # lane verify-parts (2026-12-09): the lane RUN, in the front (the unit builds the lane only)
 from core.verify_run import verify_run_lane, verify_run_refused
@@ -290,7 +290,9 @@ def _run_built(var lane: VerifyLane, ask: VerifyAsk, mut answer: VerifyAnswer, e
             var rider = _built(riders[r], verify_lane_at(riders[r]))
             rider.expected = verify_lane_expected(riders[r])
             rider.tamper_answer = tamper_answer
+            var shared = verify_lane_shared_calls(riders[r])  # (lane w1429: read before the lane is handed over)
             held.lanes.append(rider^)
+            held.shared.append(shared)
             unbuilt.append(String(""))
         except error:
             unbuilt.append(String(error))

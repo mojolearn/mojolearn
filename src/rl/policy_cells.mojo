@@ -8,7 +8,7 @@ from core.d64_words import (
 )
 from rl.env_body import rl_copied, rl_explored, rl_normal, rl_one_of, rl_uniform
 from rl.value_cells import rl_largest
-from rl.words import AK_A2C, AK_APG, AK_DQN, AK_PPO, AK_SAC, F_BOUNDED, F_DUEL, F_HIGH, F_LOW, F_NA, F_ND, F_SIGMA, RL_NOISE_PLACE, RW, fw
+from rl.words import AK_A2C, AK_APG, AK_DDPG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, F_BOUNDED, F_DUEL, F_HIGH, F_LOW, F_NA, F_ND, F_SIGMA, RL_NOISE_PLACE, RW, fw
 from usermodel.arith import utanh
 
 comptime HALF_LOG_TWO_PI = dw(0.9189385332046727)
@@ -179,13 +179,18 @@ def drawn[KIND: Int](w: RW, y: RW, kind: Int, normals: Int, whose: Int, place: I
 
 
 @always_inline
-def evenly(w: RW, kind: Int, whose: Int, place: Int, dst: RW):
-    """An action of which each is as likely: a number, or numbers over [-1, 1]."""
+def evenly[KIND: Int](w: RW, kind: Int, normals: Int, whose: Int, place: Int, dst: RW):
+    """An action of which each is as likely: a number, or numbers over [-1, 1], which action_noise moves as it moves the drawn ones."""
     var na = fw(w, F_NA)
     var nd = fw(w, F_ND)
     for j in range(na):  # the action's numbers
         var u = rl_uniform(w, kind, whose, 2 * (place * na + j) + 1)
         dst[unsafe_offset=j] = dfrom_int(rl_one_of(u, nd)) if nd > 0 else dfma(dadd(D64_ONE, D64_ONE), u, dneg(D64_ONE))
+    comptime if KIND == AK_SAC or KIND == AK_DDPG or KIND == AK_TD3:
+        if dgt(w[unsafe_offset=F_SIGMA], D64_ZERO):
+            var first = place * na + (RL_NOISE_PLACE if KIND == AK_SAC else 0)
+            for j in range(na):  # the action's numbers
+                dst[unsafe_offset=j] = _noised(w, normals, whose, first + j, dst[unsafe_offset=j])
 
 
 @always_inline

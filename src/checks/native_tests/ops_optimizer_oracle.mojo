@@ -11,7 +11,7 @@ the preceding parameter/moment state and therefore remain ordered.
 from std.math import sqrt
 from core.host_parallel import host_parallelize
 from sequence.ops import OPT_SGD, OPT_ADAM, OPT_ADAMW
-from autograd.model import SCHED_CONSTANT, SCHED_STEP, SCHED_EXPONENTIAL
+from autograd.epoch_schedule import SCHED_CONSTANT, SCHED_STEP, SCHED_EXPONENTIAL
 
 comptime OPT_N = 24
 comptime OPT_D = 3

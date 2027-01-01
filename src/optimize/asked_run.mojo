@@ -50,7 +50,7 @@ from optimize.usermodel_objective import MIN_STATUS_ASKED, MIN_STATUS_DIVERGED, 
 from max.gpu.host import DeviceBuffer
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.device import (
-    _download, _opt_ctx, _up, _up_bound, _up_f32, _up_i32, opt_floats32, opt_input_count, opt_min_per, opt_words32,
+    _download, _opt_ctx, _up, _up_bound, _up_f32, _up_i32, opt_floats32, opt_input_count, opt_words32,
 )
 from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.words import (
@@ -236,15 +236,16 @@ def asked_form(form: String, path: String, mut found: AskedObjective) raises:
 
 def asked_minimize(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut info: List[Float32], block: Int,
                    mut ints: List[Int], floats: List[Float64], asked: AskedObjective, n: Int, B: Int,
-                   where: String) raises:
+                   per: Int, where: String) raises:
     """THE ROUNDS of minimize's operation 4 for the B problems of n variables that `ints` and `floats` describe (the
     request the single call makes): x at `x_addr`, jac at `g_addr` and the info rows in `info` are the solve's when it
     returns. `block`: the bounds' block's address. Where the caller lent x0 on the device, `ints` already holds its
-    lent word (bit 0, and bits 3 and 4 for the answers that stay there)."""
+    lent word (bit 0, and bits 3 and 4 for the answers that stay there). `per`: the operation's scratch words a problem
+    (optimize/table_device.mojo `opt_min_per` of `ints`), handed in so that this file compiles no method."""
     var replay = ProgramReplay(asked.path, where)
     try:
         replay.variables_are(n)
-        _rounds(table, x0, x_addr, g_addr, info, block, ints, floats, asked, n, B, where, replay)
+        _rounds(table, x0, x_addr, g_addr, info, block, ints, floats, asked, n, B, per, where, replay)
     except problem:
         replay.close()
         raise problem^
@@ -252,7 +253,7 @@ def asked_minimize(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: In
 
 
 def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut info: List[Float32], block: Int,
-            mut ints: List[Int], floats: List[Float64], asked: AskedObjective, n: Int, B: Int, where: String,
+            mut ints: List[Int], floats: List[Float64], asked: AskedObjective, n: Int, B: Int, per: Int, where: String,
             mut replay: ProgramReplay) raises:
     # THE TAPES: one a problem, with room for the rows of one iteration (usermodel/asked.mojo AT_ROOM): L-BFGS's line
     # search asks at most maxls trials between two saved iterations (its start is one row before the first); Nelder-Mead
@@ -317,7 +318,7 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             places[OW_BOUND + 3 * k + 1] = asked.bound.address[k]
             places[OW_BOUND + 3 * k + 2] = asked.bound.count[k]
         there.append(_up_bound(ctx, Int(asked.args.unsafe_ptr()), len(asked.args) + asked.bound.room, False, places, 0))  # 3
-        # the bounds' block, as many words as the operation reads of it (optimize/device.mojo `optimize_min_device`)
+        # the bounds' block, as many words as the operation reads of it (optimize/table_device.mojo `optimize_min_device`)
         var block_words = 1
         if ints[MW_METHOD] == MIN_SLSQP or ints[MW_BOUNDED] != 0:
             block_words = (ints[MW_MEQ] + ints[MW_MINEQ]) * (n + 1) + 2 * n
@@ -341,10 +342,9 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
         # buffers anew and freed them. No body reads what an earlier run left in either
         var info_buf = len(there)
         there.append(ctx.enqueue_create_buffer[DType.float32](B * MI_LEN))
-        var per = opt_min_per(ints)
         there.append(ctx.enqueue_create_buffer[DType.float32](opt_range(per, B) * per))
         # THE REQUEST, ONCE A SOLVE (audit w1252a): every round runs the operation with these same ints and settings, and
-        # each run sent them up again (optimize/device.mojo `optimize_min_device`): the one thing that still went up a
+        # each run sent them up again (optimize/table_device.mojo `optimize_min_device`): the one thing that still went up a
         # round. They go up here and the operation reads them where they lie (words.mojo OW_PLAN_BIT). The five words
         # written after the upload are lent words, which no body reads
         request_ints = opt_words32(ints)

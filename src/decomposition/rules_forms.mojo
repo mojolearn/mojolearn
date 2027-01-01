@@ -721,7 +721,8 @@ def _hessenberg(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var placed = s.p.pad(s.p.pad(part, 0, j + 2, 0), 1, j + 1, n - 2 - j)
         turn = s.p.add(turn, s.p.sub(placed, s.p.transpose(placed)))
     if n > 2:
-        var under = _diagonal_of(s, h, 1, 0, n - 2)
+        var block = s.p.narrow(s.p.narrow(h, 0, 1, n - 2), 1, 0, n - 2)
+        var under = s.p.sum(s.p.mul(block, s.p.pattern(n - 2, RULE_EQ)), [1])
         s.refuse(_against_zero(s, under, RULE_EQ), String("an entry under the diagonal of H is 0: Q is then not the only one"))
     if call.output == 1:
         return s.p.add(s.hold(s.answer), s.p.matmul(q, turn))

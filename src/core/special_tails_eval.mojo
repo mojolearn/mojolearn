@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE PUBLIC TAIL FUNCTIONS, ONE ELEMENT (lane w530-t2, 2026-12-20; task T2 of the expose list): the operation codes
-of the table `mojolearn.special.tails.v1`, the formula of each (`tails_eval[OP]` and `_dist_eval[DIST, METHOD]`, a
-compile-time choice), and the element steps (`tails_element[OP]`, `dist_method_element[DIST, METHOD]`) that the host loop
+of the table `mojolearn.special.tails.v1`, the formula of each (`tails_eval[OP]` and core/law_table.mojo `dist_eval_of`, a
+compile-time choice), and the element steps (`tails_element[OP]`, `dist_method_element[T, DIST, METHOD]`) that the host loop
 (core/special_tails_host.mojo) and the device kernel (core/special_tails_device.mojo) both call, so the two columns run
 the same operations on the same words. The math is core/tails_d64.mojo's, the one body.
 
@@ -25,9 +25,10 @@ THE OPERATIONS.
             slot 5 is levy_stable's parameterization too); d 127 .. 129 the discrete poisson_binom, nchypergeom_fisher,
             nchypergeom_wallenius (core/discrete_further_d64.mojo). A fourth shape parameter (gausshyper's z,
             dpareto_lognorm's b, the last two's odds) and poisson_binom's list of probabilities stand after the plan's words
-The codes, and the questions asked of a code, are core/law_codes.mojo's; the laws' bodies stand in the files of their groups
-(core/law_all.mojo). THIS FILE COMPILES EVERY LAW: a file that wants a code, a plan word (core/tails_plan.mojo) or a uniform
-(core/uniform_midpoint.mojo) takes it from its leaf (lane w969, 2026-12-27).
+The laws' codes are core/law_codes.mojo's, the questions asked of one core/law_kinds.mojo's, and this table's own codes and families
+core/tails_ops.mojo's. THIS FILE COMPILES NO LAW (lane w1434, 2027-01-01; it compiled every one): an element takes the table its law
+is read through as a compile-time word (core/law_table.mojo), which the unit of a range of the laws names. Every law's reads by
+its code alone are core/law_reads.mojo's; studentized_range by a block's threads is core/special_tails_range.mojo.
 
 THE METHOD FAMILIES (audit w745a, 2026-12-23). A distribution's eight methods are three loops and three kernels, not eight:
 the tail (cdf, sf, logcdf, logsf), the quantile (ppf, isf, and core/stats_dist_entry.mojo's median, support, interval and
@@ -52,21 +53,20 @@ rounding (round to nearest even, integer narrowing: the same word on every colum
 
 No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
 """
-from core.contin_laws_integral import LineTeam
 from core.d64_words import (
-    D64, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dexp, dfloor, dgt, disnan, dlog, dlt, dmul, dsub,
+    D64, D64_NAN, D64_ZERO, dadd, ddiv, dfloor, dgt, dmul, dsub,
 )
 from core.discrete_d64 import disc_eval  # lane w731: the discrete distributions' one body
 from core.discrete_further_d64 import nch_eval, pbinom_eval  # lane w808
-from core.law_all import AllLaws
-from core.law_codes import (  # the codes, for this file's importers too
-    LAW_VONMISES, ST_BERNOULLI, ST_BETA, ST_BINOM, ST_CDF, ST_CHI2, ST_CONTINUOUS, ST_DISC_LAST, ST_DISC_MORE, ST_DIST_COUNT, ST_F,
-    ST_GAMMA, ST_GEOM, ST_HYPERGEOM, ST_ISF, ST_LAWS_LAST, ST_LEVY_STABLE, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_METHOD_COUNT, ST_MORE,
-    ST_NBINOM, ST_NCH_FISHER, ST_NCH_WALLENIUS, ST_NORM, ST_PDF, ST_POISSON, ST_POISSON_BINOM, ST_PPF, ST_RANDINT, ST_SF,
-    ST_STUDENTIZED_RANGE, ST_T, disc_row, dist_discrete, dist_fourth, dist_third, is_further_law, law_row,
+from core.law_codes import (
+    LAW_VONMISES, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS, ST_POISSON_BINOM, ST_PPF,
 )
-from core.law_last import range_log_tail, range_logpdf, range_quantile, range_tail
-from core.law_table import dist_eval_of, dist_loc
+from core.law_kinds import disc_row, dist_discrete, dist_fourth, dist_third
+from core.law_table import LawTable, dist_eval_of, dist_loc
+from core.tails_ops import (
+    ST_AFFINE, ST_BETAINC, ST_BETAINCC, ST_BETAINCCINV, ST_BETAINCINV, ST_CHDTR, ST_CHDTRC, ST_CHDTRI, ST_FDTR, ST_FDTRC, ST_FDTRI,
+    ST_GAMMAINC, ST_GAMMAINCC, ST_GAMMAINCCINV, ST_GAMMAINCINV, ST_GDTR, ST_GDTRC, ST_RVS, ST_STDTR, ST_STDTRIT,
+)
 from core.tails_d64 import (
     d_betainc_pub, d_betaincc_pub, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammaincinv,
     d_gammainccinv, d_stdtr, d_stdtrit, d_chdtr, d_chdtrc, d_chdtri, d_fdtr, d_fdtrc, d_fdtri, d_gdtr, d_gdtrc,
@@ -75,175 +75,10 @@ from core.tails_plan import (
     TAILS_PLAN_WORDS, TP_BEYOND, TP_C0, TP_C1, TP_COUNT, TP_FOURTH, TP_MODE, TP_SEED, _operand, _operand_at, _operand_offset,
     put_word,
 )
-from core.uniform_midpoint import _uniform_midpoint  # moved to that leaf whole (lane w969)
-from core.words_up import TailsP  # moved to that leaf whole (lane w930); imported back for this module's importers
-
-comptime ST_BETAINC = 0
-comptime ST_BETAINCC = 1
-comptime ST_BETAINCINV = 2
-comptime ST_BETAINCCINV = 3
-comptime ST_GAMMAINC = 4
-comptime ST_GAMMAINCC = 5
-comptime ST_GAMMAINCINV = 6
-comptime ST_GAMMAINCCINV = 7
-comptime ST_STDTR = 8
-comptime ST_STDTRIT = 9
-comptime ST_CHDTR = 10
-comptime ST_CHDTRC = 11
-comptime ST_CHDTRI = 12
-comptime ST_FDTR = 13
-comptime ST_FDTRC = 14
-comptime ST_FDTRI = 15
-comptime ST_GDTR = 16
-comptime ST_GDTRC = 17
-#: the special functions are codes 0 .. ST_SPECIAL_COUNT - 1 (log_ndtr, once 18, is the elementwise table's since lane w792: it takes
-#: a complex argument there)
-comptime ST_SPECIAL_COUNT = 18
-#: the distribution functions are ST_DIST_BASE + 8 d + m
-comptime ST_DIST_BASE = 32
-#: the quantile family's two further methods, no operations of this table (core/stats_dist_entry.mojo's median, support and
-#: interval at q = c0 + c1 v, and its rvs)
-comptime ST_AFFINE = 8
-comptime ST_RVS = 9
-#: the method families (the module note)
-comptime TF_TAIL = 0
-comptime TF_QUANTILE = 1
-comptime TF_DENSITY = 2
-comptime TF_COUNT = 3
-#: the most methods a family has
-comptime TF_METHODS = 4
-#: one past the last code. Not a dense operation table (the special functions are 0 .. ST_SPECIAL_COUNT - 1, the
-#: distributions ST_DIST_BASE + 8 d + m), so it is a limit, not an operation count (tools/ops/check_hand_numbers.py).
-comptime ST_CODE_LIMIT = ST_DIST_BASE + 8 * (ST_DIST_COUNT - 1) + ST_METHOD_COUNT
+from core.uniform_midpoint import _uniform_midpoint
+from core.words_up import TailsP
 
 comptime _PI = UInt64(0x400921FB54442D18)
-
-
-def method_family(method: Int) -> Int:
-    """The family of a method (once per call)."""
-    if method == ST_PDF or method == ST_LOGPDF:
-        return TF_DENSITY
-    if method == ST_PPF or method == ST_ISF or method == ST_AFFINE or method == ST_RVS:
-        return TF_QUANTILE
-    return TF_TAIL
-
-
-def family_method(dist: Int, family: Int, k: Int) -> Int:
-    """(compile time) Method k < TF_METHODS of a family of distribution `dist`, -1 for none. The discrete distributions have
-    the methods `disc_method` names and no draws here."""
-    var m = -1
-    if family == TF_TAIL:
-        m = ST_CDF if k == 0 else (ST_SF if k == 1 else (ST_LOGCDF if k == 2 else ST_LOGSF))
-    elif family == TF_QUANTILE:
-        m = ST_PPF if k == 0 else (ST_ISF if k == 1 else (ST_AFFINE if k == 2 else ST_RVS))
-    elif k < 2:
-        m = ST_PDF if k == 0 else ST_LOGPDF
-    if dist_discrete(dist) and not disc_method(m):
-        return -1
-    return m
-
-
-# ================================================================ the distributions, standardized
-
-
-@always_inline
-def _dist_ok[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> Bool:
-    """The shape parameters are in their domain (false for NaN: a word comparison); s3 is read where `dist_third` says."""
-    return AllLaws.ok[DIST](s1, s2, s3, s4)
-
-
-@always_inline
-def _dist_lower[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
-    """The lower end of the standardized support."""
-    return AllLaws.lower[DIST](s1, s2, s3)
-
-
-@always_inline
-def _dist_upper[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
-    """The upper end of the standardized support."""
-    return AllLaws.upper[DIST](s1, s2, s3)
-
-
-@always_inline
-def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
-    """The standardized CDF (0 below a support that starts at 0, 1 at and past the beta's 1)."""
-    return AllLaws.cdf[DIST](z, s1, s2, s3, s4)
-
-
-@always_inline
-def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
-    """The standardized survival function, formed directly (never 1 - cdf)."""
-    return AllLaws.sf[DIST](z, s1, s2, s3, s4)
-
-
-@always_inline
-def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
-    """0 < q < 1."""
-    return AllLaws.ppf[DIST](q, s1, s2, s3, s4)
-
-
-@always_inline
-def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
-    """0 < q < 1: the ppf of 1 - q, the complement never formed."""
-    return AllLaws.isf[DIST](q, s1, s2, s3, s4)
-
-
-@always_inline
-def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale: D64, s3: D64 = D64_ZERO,
-                                       s4: D64 = D64_ZERO) -> D64:
-    """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note; core/law_table.mojo `dist_eval_of`); s3 is read where
-    `dist_third` says, s4 where `dist_fourth` does."""
-    return dist_eval_of[AllLaws, DIST, METHOD](x, s1, s2, loc, scale, s3, s4)
-
-
-def range_element[METHOD: Int, Team: LineTeam](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
-                                               mut team: Team) -> D64:
-    """Element i of method METHOD of studentized_range, its integrals' nodes formed by `team` (lane w810): what
-    `dist_method_element` answers for this law, the same words (`_dist_eval`'s cases, in its order)."""
-    var k = _operand(plan, 1, i, o1)
-    var df = _operand(plan, 2, i, o2)
-    var loc = _operand(plan, 3, i, o3)
-    var scale = _operand(plan, 4, i, o4)
-    comptime if METHOD == ST_RVS:
-        return dadd(loc, dmul(scale, range_quantile[False](_uniform_midpoint(plan[unsafe_offset=TP_SEED], i), k, df, team)))
-    else:
-        var x = _operand(plan, 0, i, o0)
-        comptime if METHOD == ST_AFFINE:
-            x = dadd(plan[unsafe_offset=TP_C0], dmul(plan[unsafe_offset=TP_C1], x))
-        if (disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO)
-                or not _dist_ok[ST_STUDENTIZED_RANGE](k, df)):
-            return D64_NAN
-        comptime if METHOD == ST_PPF or METHOD == ST_ISF or METHOD == ST_AFFINE:
-            comptime UPPER = METHOD == ST_ISF
-            if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
-                return D64_NAN
-            var v: D64
-            if deq(x, D64_ONE if UPPER else D64_ZERO):
-                v = D64_ZERO
-            elif deq(x, D64_ZERO if UPPER else D64_ONE):
-                v = D64_INF
-            else:
-                v = range_quantile[UPPER](x, k, df, team)
-            return dadd(loc, dmul(scale, v))
-        else:
-            var z = ddiv(dsub(x, loc), scale)
-            if disnan(z):
-                return D64_NAN
-            comptime if METHOD == ST_CDF or METHOD == ST_SF:
-                return range_tail[METHOD == ST_SF](z, k, df, team)
-            elif METHOD == ST_LOGCDF or METHOD == ST_LOGSF:
-                return range_log_tail[METHOD == ST_LOGSF](z, k, df, team)
-            else:
-                var lp = D64_NEG_INF
-                if not dlt(z, D64_ZERO) and not deq(z, D64_INF):
-                    lp = range_logpdf(z, k, df, team)
-                lp = dsub(lp, dlog(scale))
-                comptime if METHOD == ST_LOGPDF:
-                    return lp
-                else:
-                    if deq(lp, D64_NEG_INF):
-                        return D64_ZERO
-                    return D64_INF if deq(lp, D64_INF) else dexp(lp)
 
 
 # ================================================================ one operation, one element
@@ -292,20 +127,6 @@ def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64) -> D64:
         return D64_NAN
 
 
-def disc_method(method: Int) -> Bool:
-    """A method the discrete distributions serve (host side, once per call): cdf, sf, ppf, pmf, logpmf."""
-    return method == ST_CDF or method == ST_SF or method == ST_PPF or method == ST_PDF or method == ST_LOGPDF
-
-
-def tails_op_known(op: Int) -> Bool:
-    """An operation code of the table (host side, once per call)."""
-    if op >= 0 and op < ST_SPECIAL_COUNT:
-        return True
-    if op >= ST_DIST_BASE and dist_discrete((op - ST_DIST_BASE) // 8):
-        return disc_method((op - ST_DIST_BASE) % 8)
-    return op >= ST_DIST_BASE and op < ST_CODE_LIMIT and (op - ST_DIST_BASE) % 8 < ST_METHOD_COUNT
-
-
 @always_inline
 def plan_fourth(plan: TailsP, i: Int) -> D64:
     """The fourth shape parameter of element i (`dist_fourth`): its plan words from TP_FOURTH, its elements after the plan."""
@@ -328,10 +149,10 @@ def tails_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tai
 
 
 @always_inline
-def dist_method_element[DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP,
-                                                o4: TailsP, o5: TailsP, dst: TailsP):
-    """Element i of method METHOD of distribution DIST: read the operands, evaluate, write. Slot 5 is read by the
-    distributions with three shape parameters and loc and scale (`dist_third`), slot 0 by every method but the draw:
+def dist_method_element[T: LawTable, DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP,
+                                                             o4: TailsP, o5: TailsP, dst: TailsP):
+    """Element i of method METHOD of distribution DIST, a law of the table T (core/law_table.mojo `dist_eval_of`; a law on whole
+    numbers reads none of it): read the operands, evaluate, write. Slot 5 is read by the distributions with three shape parameters and loc and scale (`dist_third`), slot 0 by every method but the draw:
     compile-time choices."""
     var s1 = _operand(plan, 1, i, o1)
     var s2 = _operand(plan, 2, i, o2)
@@ -360,14 +181,14 @@ def dist_method_element[DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP
         comptime if DIST == ST_LEVY_STABLE:
             if dgt(scale, D64_ZERO):
                 from_ = dist_loc[DIST](loc, scale, s1, s2, s3)
-        r = dadd(from_, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[unsafe_offset=TP_SEED], i), s1, s2, s3, s4)))
+        r = dadd(from_, dmul(scale, T.ppf[DIST](_uniform_midpoint(plan[unsafe_offset=TP_SEED], i), s1, s2, s3, s4)))
         comptime if DIST == ST_MORE + LAW_VONMISES:
             # an angle, held to [-pi, pi) as SciPy's vonmises.rvs holds it: less its whole turns
             var turn = dadd(_PI, _PI)
             r = dsub(r, dmul(turn, dfloor(ddiv(dadd(r, _PI), turn))))
     elif METHOD == ST_AFFINE:
         var q = dadd(plan[unsafe_offset=TP_C0], dmul(plan[unsafe_offset=TP_C1], _operand(plan, 0, i, o0)))
-        r = _dist_eval[DIST, ST_PPF](q, s1, s2, loc, scale, s3, s4)
+        r = dist_eval_of[T, DIST, ST_PPF](q, s1, s2, loc, scale, s3, s4)
     else:
-        r = _dist_eval[DIST, METHOD](_operand(plan, 0, i, o0), s1, s2, loc, scale, s3, s4)
+        r = dist_eval_of[T, DIST, METHOD](_operand(plan, 0, i, o0), s1, s2, loc, scale, s3, s4)
     put_word(plan, i, r, dst)

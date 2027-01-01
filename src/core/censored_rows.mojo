@@ -11,7 +11,7 @@ This is the arrangement of the caller's arrays in their own memory, on the host 
 in chunks across the cores, no arithmetic. Arrays that lie on the device are checked and arranged there
 (core/dist_law_entry.mojo `_censored_there`, by core/dist_law_cells.mojo DLC_ROW and DLC_BREAKS). No state."""
 from std.math import inf
-from core.dist_law_cells import ROW_ABOVE, ROW_BELOW, ROW_ENDS, ROW_FLAG_ABOVE, ROW_FLAG_BELOW, ROW_ITSELF
+from core.dist_law_cell_words import ROW_ABOVE, ROW_BELOW, ROW_ENDS, ROW_FLAG_ABOVE, ROW_FLAG_BELOW, ROW_ITSELF
 from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 

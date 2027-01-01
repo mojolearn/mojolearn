@@ -60,11 +60,13 @@ def _chunks(rows: Int) -> Int:
 
 @always_inline
 def lur_chunk_unit(a: F32Ptr, best: F32Ptr, row: I32Ptr, m: Int, n: Int, k: Int, c: Int):
-    """Chunk c of step k's pivot search: its largest |a[i, k]| and the lowest row that holds it."""
+    """Chunk c of step k's pivot search, from row k as the serial scan begins (x_decomp/cells.mojo `lu_pivot`): the first of its
+    rows that holds its largest |a[i, k]|, if that is above |a[k, k]|, else row k. So a NaN, which an elimination that overflows
+    leaves, wins nowhere and hides nothing: begun at its own first row, a chunk whose first row was NaN lost its other rows."""
     var lo = k + c * LUR_CHUNK
-    var top = abs(ftz(a.unsafe_load(lo * n + k)))
-    var at = lo
-    for i in range(lo + 1, min(lo + LUR_CHUNK, m)):
+    var top = abs(ftz(a.unsafe_load(k * n + k)))
+    var at = k
+    for i in range(max(lo, k + 1), min(lo + LUR_CHUNK, m)):
         var v = abs(ftz(a.unsafe_load(i * n + k)))
         if v > top:
             top = v

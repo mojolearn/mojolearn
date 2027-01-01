@@ -13,7 +13,7 @@ from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from x_decomp.kit import (
-    Kit, Mat, OP_ABS, OP_ADD, OP_ADDS, OP_GTS, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, mat_from, mat_t,
+    Kit, Mat, OP_ABS, OP_ADD, OP_GTS, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SUB, mat_from, mat_t,
 )
 
 
@@ -57,15 +57,18 @@ def als_cg_half[E: Exec](k: Kit[E], C: Mat, Y: Mat, X0: Mat, reg: Float64, cg: I
 
 
 def als_loss[E: Exec](k: Kit[E], C: Mat, X: Mat, Y: Mat, reg: Float64) raises -> Float64:
-    """`AlternatingLeastSquares._loss`."""
+    """What the passes make smallest, over the pairs' weight in all: |c| (t - x y)^2 of a stored c, whose target t is 1, and 0 where c is
+    below 0 (x_decomp/als_cells.mojo `als_aimed`), (x y)^2 of a pair that is not stored, reg (|X|^2 + |Y|^2)."""
     var P = k.mm(X, Y, False, True)
-    var seen = k.ew1(OP_GTS, k.ew1(OP_ABS, C, 0.0), 0.0)
-    var obs = k.ew2(OP_MUL, C, k.ew1(OP_SQ, k.ew1(OP_ADDS, k.ew1(OP_SCALE, P, -1.0), 1.0), 0.0))
+    var weight = k.ew1(OP_ABS, C, 0.0)
+    var seen = k.ew1(OP_GTS, weight, 0.0)
+    var liked = k.ew1(OP_GTS, C, 0.0)
+    var obs = k.ew2(OP_MUL, weight, k.ew1(OP_SQ, k.ew2(OP_SUB, liked, P), 0.0))
     var term = k.ew3(OP_SELECT, seen, obs, k.ew1(OP_SQ, P, 0.0), 0.5)
     var regm = k.ew2(OP_ADD, k.total(k.ew1(OP_SQ, X, 0.0)), k.total(k.ew1(OP_SQ, Y, 0.0)))
     var tot = k.word(k.ew2(OP_ADD, k.total(term), k.ew1(OP_SCALE, regm, reg)))
     var nnz = k.word(k.total(seen))
-    var conf = k.word(k.total(k.ew2(OP_MUL, C, seen)))
+    var conf = k.word(k.total(weight))
     return tot / (conf + (Float64(C.r * C.c) - nnz))
 
 

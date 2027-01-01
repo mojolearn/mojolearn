@@ -176,7 +176,9 @@ from x_decomp.pca import SIGNFLIP_TPB, sign_flip_kernel
 from x_decomp.eigh_tridiag import EIGH_TRIDIAG_ROUTE, EighTdScratch, eigh_td_enqueue, td_copy_kernel
 from core.step_gate import step_gate_open_word
 from x_decomp.eigh_tridiag_cells import TD_MIN_N
-from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_scale_rect, enqueue_es_unscale
+from x_decomp.eigh_scale import (
+    enqueue_es_scale, enqueue_es_scale_rect, enqueue_es_scale_rect_into, enqueue_es_unscale, es_rect_words,
+)
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.device_plan import DevicePlan
 from core.neural_context import process_ctx
@@ -3292,15 +3294,26 @@ struct DevExec(Exec):
         dinfo at its own wait (lane sp-mcd-wide, 2026-11-20: MinCovDet's
         lockstep reads every candidate's refusal word at ONE wait) and names
         `scratch` past it (one for every solve queued before that wait)."""
+        var dfac = ctx.enqueue_create_buffer[DType.float32](es_rect_words(1, n))
+        DevExec._eigh_td_start_into(ctx, da, n, dz, dwt, dinfo, scratch, dfac)
+        return dfac^
+
+    @staticmethod
+    def _eigh_td_start_into(
+        ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], n: Int, mut dz: DeviceBuffer[DType.float32],
+        mut dwt: DeviceBuffer[DType.float32], mut dinfo: DeviceBuffer[DType.float32], mut scratch: EighTdScratch,
+        mut dfac: DeviceBuffer[DType.float32],
+    ) raises:
+        """`_eigh_td_start_dev` with the scale's factors in the caller's own buffer (`es_rect_words(1, n)` words), which solves
+        queued one after another may share, as `scratch`: each one's tail reads them before the next one's launches write."""
         var nn = n * n
         var dwork = scratch.words.create_sub_buffer[DType.float32](scratch.work, nn)
         ctx.enqueue_function[td_copy_kernel](
             da.unsafe_ptr(), dwork.unsafe_ptr(), Int32(nn), grid_dim=_pj_blocks(nn), block_dim=PJ_TPB
         )
         # the Jacobi's power-of-two range scale on the copy
-        var dfac = enqueue_es_scale(ctx, _p(dwork), 1, n)
+        enqueue_es_scale_rect_into(ctx, _p(dwork), 1, n, n, _p(dfac))
         eigh_td_enqueue(ctx, dwork, n, dz, dwt, dinfo, scratch)
-        return dfac^
 
     @staticmethod
     def _eigh_td_finish_dev(

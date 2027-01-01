@@ -85,6 +85,7 @@ struct VerifyTables(Defaultable, Movable):
     var references: Int
     var families: Int
     var owners: Int
+    var shared_calls: Int
     var quick: Int
     var fixtures: List[Int]
     var units: List[String]
@@ -114,6 +115,7 @@ struct VerifyTables(Defaultable, Movable):
         self.references = 0
         self.families = 0
         self.owners = 0
+        self.shared_calls = 0
         self.quick = 0
         self.fixtures = List[Int]()
         self.units = List[String]()
@@ -331,6 +333,7 @@ def verify_tables_load(mut t: VerifyTables, path: String, seal: String) raises:
     t.references = _index_start(itags, istarts, isizes, "references", _REFERENCE, t.lanes)
     t.families = _index_start(itags, istarts, isizes, "families", _FAMILY, t.lanes)
     t.owners = _index_start(itags, istarts, isizes, "owners", _OWNER, t.lanes)
+    t.shared_calls = _index_start(itags, istarts, isizes, "shared_calls", _OWNER, t.lanes)
     t.quick = _index_start(itags, istarts, isizes, "quick", 1, t.lanes)
     for k in range(len(itags)):  # small-loop(the index's entries): the fixtures, in code order
         if itags[k] == "fixture":
@@ -514,6 +517,14 @@ def verify_lane_owner(which: Int) raises -> Int:
     var t = verify_tables()
     _lane(t, which)
     return _digits(t, t[].owners + _OWNER * which, _OWNER)
+
+
+def verify_lane_shared_calls(which: Int) raises -> Int:
+    """Lane w1429: how many of a rider lane's leading calls its owner's run makes for it (core/verify_run.mojo THE RIDERS OF A
+    SHARED PREFIX); -1 for every other lane."""
+    var t = verify_tables()
+    _lane(t, which)
+    return _digits(t, t[].shared_calls + _OWNER * which, _OWNER)
 
 
 def verify_lane_quick(which: Int) raises -> Bool:

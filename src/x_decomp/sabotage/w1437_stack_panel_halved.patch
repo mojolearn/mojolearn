@@ -1,0 +1,12 @@
+diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
+--- a/x_decomp/lu_stack.mojo
++++ b/x_decomp/lu_stack.mojo
+@@ -74,7 +74,7 @@
+ #: columns of a panel of the blocked Cholesky factorization, whose products a cell takes off one at a time. NUMERIC: cholesky/host/
+ #: chol_oracle.mojo CHOL_HOST_NB_PINNED and cholesky/checks/potrf.mojo CHOL_NB_PINNED are the same number, and the words of a stack
+ #: are those of its matrices one by one only while they are (checks/native_tests/linalg_stack_words.mojo compares them)
+-comptime LUS_POS_PANEL = 32
++comptime LUS_POS_PANEL = 16  # SABOTAGE (w1437-stack-panel-halved): another order of the same sums
+ #: words of device memory one group of the stack takes for its factors and answers (256 MiB)
+ comptime LUS_WORDS = 1 << 26
+ #: rows of a diagonal block of a triangle, one thread a row. No word depends on it.

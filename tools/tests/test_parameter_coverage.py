@@ -268,10 +268,20 @@ def test_a_command_left_to_its_native_check_is_given_its_parameters_there():
     given = P.native_gives()
     command = "verification.install_reference"
     assert {(command, word) for word in ("produced", "confirmed", "out")} <= set(given)
-    assert {path for path, _word in given} == set(P.MC.RELEASE_CHECKS) == {command}
+    assert set(P.MC.RELEASE_CHECKS) == {command}
+    assert {path for path, _word in given} == {command} | {path for path, _word in P.NATIVE_GIVES}
     spec = {word: {"name": word, "kind": "word", "required": True, "default": None} for word in ("out", "other")}
     rows = P.rows_of({(command, ""): spec}, {}, set(), {}, native=given)
     assert {r["param"]: r["status"] for r in rows} == {"out": "covered", "other": "never"}
+
+
+def test_an_argument_no_written_test_can_hold_counts_while_its_check_names_it(tmp_path, monkeypatch):
+    for (path, word), check in P.NATIVE_GIVES.items():  # (each entry holds on this tree)
+        assert P.native_gives()[path, word] == check
+    monkeypatch.setattr(P, "NATIVE_GIVES", {("linalg.lu_solve", "lu_and_piv"): "a.c", ("linalg.lu_solve", "other"): "a.c"})
+    monkeypatch.setattr(P.MC, "RELEASE_CHECKS", {})
+    (tmp_path / "a.c").write_text('find("linalg.lu_solve"); KEYS = {"lu_and_piv"};')
+    assert P.native_gives(tmp_path) == {("linalg.lu_solve", "lu_and_piv"): "a.c"}
 
 
 def test_a_value_another_method_takes_is_covered_by_that_methods_tests(tmp_path):

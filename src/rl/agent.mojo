@@ -16,7 +16,7 @@ update, how far the policy has moved, since what it says is whether there is ano
 one before left.
 
 Host; the work is the launches'. No state outside a call."""
-from core.d64_words import D64, dv, dw
+from core.d64_words import D64, D64_ZERO, dneg, dv, dw
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from optimize.word_given import WordGiven, word_numbers
@@ -639,6 +639,9 @@ struct AgentRun[C: WordColumn](Movable):
         """What the launches over a batch of a rollout read: which samples, where sums are made, and the clip ranges of the next update."""
         var clip = rl_price_word(self.clip.at(self.updates + 1, "clip_range"))
         var value_clip = rl_price_word(self.value_clip.at(self.updates + 1, "clip_range_vf"))
+        # (the word 0 is no range; a schedule that has come down to 0 is the range 0, by which no value moves, and the word of -0 says it)
+        if self.value_clip.on and value_clip == 0:
+            value_clip = Int(dneg(D64_ZERO))
         return QuadArgs(first, count, order, rows, self.s.room, rl_runs(count), clip, value_clip)
 
     def spread(mut self, q: QuadArgs) raises:

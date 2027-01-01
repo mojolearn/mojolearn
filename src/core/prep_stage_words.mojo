@@ -27,75 +27,77 @@ comptime SK_FIRST = SM_FIRST + SM_WORDS
 comptime SK_TESTS_WORDS = 41
 #: the one-sample rows, a word a law code of core/law_codes.mojo (x_prep/stats_rows.mojo; x_prep/stats_ktests.mojo SK_DIST): 609
 comptime SK_ROWS = SK_FIRST + SK_TESTS_WORDS
-#: the law codes (ST_DIST_COUNT of core/law_codes.mojo), and where the groups after the first begin: core/contin_d64.mojo's 36
+#: the law codes' room (ST_DIST_ROOM of core/law_codes.mojo; lane w1434: the count, 130, moved every range behind it with each added
+#: law; a word of the room that no law has is no stage), and where the groups after the first begin: core/contin_d64.mojo's 36
 #: (ST_MORE), the two halves of the 56 maps (ST_MAPS, ST_MAPS_MORE), and the further laws on whole numbers with the laws whose tails
 #: are an integral behind them (ST_DISC_MORE)
-comptime LAW_CODES = 130
+comptime LAW_CODES = 160
 comptime LAW_CODE_MORE = 13
 comptime LAW_CODE_MAPS = 49
 comptime LAW_CODE_MAPS_MORE = 77
 comptime LAW_CODE_LAST = 105
-#: the maximum-likelihood fits' (x_prep/stats_fit.mojo): 739
+#: (THE WORDS FROM HERE ON stand 30 higher than in the notes of the families' files that state one: lane w1434)
+#: the maximum-likelihood fits' (x_prep/stats_fit.mojo): 769
 comptime SF_BASE = SK_ROWS + LAW_CODES
 comptime SF_WORDS = 24
-#: FunctionTransformer's special functions' (x_prep/func_special.mojo; x_prep/func_special_words.mojo SE_FIRST_WORD): 763
+#: FunctionTransformer's special functions' (x_prep/func_special.mojo; x_prep/func_special_words.mojo SE_FIRST_WORD): 793
 comptime SE_BASE = SF_BASE + SF_WORDS
 comptime SE_WORDS = 63
-#: the summary statistics' (x_prep/stats_summary.mojo): 826
+#: the summary statistics' (x_prep/stats_summary.mojo): 856
 comptime SU_BASE = SE_BASE + SE_WORDS
 comptime SU_WORDS = 42
-#: x_prep/stats_pairs.mojo: 868
+#: x_prep/stats_pairs.mojo: 898
 comptime SV_BASE = SU_BASE + SU_WORDS
 comptime SV_WORDS = 26
-#: x_prep/stats_shares.mojo: 894
+#: x_prep/stats_shares.mojo: 924
 comptime SW_BASE = SV_BASE + SV_WORDS
 comptime SW_WORDS = 35
-#: x_prep/stats_ranks.mojo: 929
+#: x_prep/stats_ranks.mojo: 959
 comptime SR_BASE = SW_BASE + SW_WORDS
 comptime SR_WORDS = 45
-#: x_prep/stats_goodness.mojo: 974
+#: x_prep/stats_goodness.mojo: 1004
 comptime SG_BASE = SR_BASE + SR_WORDS
 comptime SG_WORDS = 43
-#: x_prep/stats_multiple.mojo: 1017
+#: x_prep/stats_multiple.mojo: 1047
 comptime SQ_BASE = SG_BASE + SG_WORDS
 comptime SQ_WORDS = 9
-#: x_prep/stats_bins.mojo: 1026
+#: x_prep/stats_bins.mojo: 1056
 comptime SB_BASE = SQ_BASE + SQ_WORDS
 comptime SB_WORDS = 25
-#: x_prep/stats_vectors.mojo (its SH_BASE is x_prep/stats_bins.mojo's SB_BASE + SB_N, the same word): 1051
+#: x_prep/stats_vectors.mojo (its SH_BASE is x_prep/stats_bins.mojo's SB_BASE + SB_N, the same word): 1081
 comptime SH_FIRST = SB_BASE + SB_WORDS
 comptime SH_WORDS = 50
-#: x_prep/stats_matrices.mojo: 1101
+#: x_prep/stats_matrices.mojo: 1131
 comptime SZ_BASE = SH_FIRST + SH_WORDS
 comptime SZ_WORDS = 21
-#: x_prep/stats_space.mojo: 1122
+#: x_prep/stats_space.mojo: 1152
 comptime SJ_BASE = SZ_BASE + SZ_WORDS
 comptime SJ_WORDS = 28
-#: x_prep/stats_transforms.mojo: 1150
+#: x_prep/stats_transforms.mojo: 1180
 comptime SY_BASE = SJ_BASE + SJ_WORDS
 comptime SY_WORDS = 37
-#: x_prep/stats_nulls.mojo: 1187
+#: x_prep/stats_nulls.mojo: 1217
 comptime SN_BASE = SY_BASE + SY_WORDS
 comptime SN_WORDS = 199
 #: (lane w1280) the last of them: the finishes of the statistics that ended on the host (x_prep/stats_finish.mojo FI_*)
 comptime FI_WORDS = 25
 comptime FI_BASE = SN_BASE + SN_WORDS - FI_WORDS
-#: (lane w805) the censored fits' (x_prep/stats_censored.mojo): the start's sample (1386), then the likelihood's blocks, a word a law
+#: (lane w805) the censored fits' (x_prep/stats_censored.mojo): the start's sample (1416), then the likelihood's blocks, a word a law
 #: code (x_prep/stage_split.mojo STAGE_CENSORED)
 comptime SX_PLACE = SN_BASE + SN_WORDS
 comptime SX_CENSORED = SX_PLACE + 1
 #: (lane w961a) the logarithms of both tails of every value of goodness_of_fit's samples (x_prep/stats_censored.mojo
-#: `tail_logs_block`, by the censored fits' own reads of a law), the LAST words of the table, a word a law code (STAGE_LOGS): 1517
+#: `tail_logs_block`, by the censored fits' own reads of a law), the LAST words of the table, a word a law code (STAGE_LOGS): 1577
 comptime SX_LOGS = SX_CENSORED + LAW_CODES
 #: the words of the whole range
 comptime ST_N = SX_LOGS + LAW_CODES - ST_BASE
-#: (lane w962) THE KS TESTS' TAIL (x_prep/ks_tail.mojo `ks_tail_unit`), the word behind the table: 1647. No program of stages holds
+#: (lane w962) THE KS TESTS' TAIL (x_prep/ks_tail.mojo `ks_tail_unit`), the word behind the table: 1737. No program of stages holds
 #: it: the scorecard's runners ask for it by name (x_prep/host/seam_ks_tail.mojo, x_prep/seam_ks_tail.mojo). In a split library
 #: it has a place in the runners' two tables of addresses, so that it is reached as every stage is
 comptime KS_TAIL_WORD = ST_BASE + ST_N
 #: (lane w969) THE P-VALUES OF THE SCORECARD AND OF THE `fast` SELECTORS (x_prep/score_tail.mojo), reached the same way behind it
-#: (x_prep/host/seam_score_tail.mojo, x_prep/seam_score_tail.mojo): the tail of a chi-squared statistic, 1648, and of
-#: f_regression's and f_classif's F, 1649 and 1650
+#: (x_prep/host/seam_score_tail.mojo, x_prep/seam_score_tail.mojo): the tail of a chi-squared statistic, 1738, and of
+#: f_regression's and f_classif's F, 1739 and 1740
 comptime GAMMA_TAIL_WORD = KS_TAIL_WORD + 1
 comptime FREG_TAIL_WORD = KS_TAIL_WORD + 2
 comptime FCLS_TAIL_WORD = KS_TAIL_WORD + 3

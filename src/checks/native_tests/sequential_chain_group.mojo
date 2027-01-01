@@ -54,8 +54,8 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from autograd.tape import Tape
-from autograd.model import MODEL_CHAIN, OUT_RAW
-from autograd.model import MODEL_CHAIN_TRAIN, LOSS_MSE, TARGET_DENSE  # lane w1223: the group in training
+from autograd.model import MODEL_CHAIN, MODEL_CHAIN_TRAIN  # lane w1223: the group in training
+from autograd.model_description import LOSS_MSE, OUT_RAW, TARGET_DENSE
 from autograd.chain_ops import OP_CHN_VJP
 from autograd.ops import OP_AG_UNARY_FWD
 from autograd.import_ops import OP_IMP_CHAIN_FWD

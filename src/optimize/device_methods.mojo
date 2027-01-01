@@ -2,14 +2,15 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """minimize's other methods on the device (lane w730): operation 5 of the table (optimize/words.mojo), one thread per
-problem of the batch as optimize/device.mojo's operation 4 (its module note: the units are the problems, the scratch
-is one device workspace, a huge batch runs as consecutive ranges). The method is a compile-time parameter of the
+problem of the batch as optimize/table_device.mojo's operation 4 (optimize/device.mojo's module note: the units are the
+problems, the scratch is one device workspace, a huge batch runs as consecutive ranges). The method is a compile-time parameter of the
 kernel, chosen once per call, so each launch's kernel holds one method. A whole solve runs inside the kernel: the host
 reads nothing between iterations. The arithmetic is optimize/method_problem.mojo's, the host column's."""
 from optimize.device import (
     OPT_TPB, _opt_ctx, _gid, _grid, _land, _up, _up_bound, _up_i32, _up_f32, _download, opt_input_count, opt_words32,
-    opt_floats32, opt_min_data_words, opt_min_rhs_words,
+    opt_floats32,
 )
+from optimize.table_device import opt_min_data_words, opt_min_rhs_words
 from core.device_lent import answer_words
 from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_scratch, opt_method_matrix_words
