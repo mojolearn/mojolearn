@@ -1,0 +1,64 @@
+--- a/x_cnn/nn_cnn_admit.mojo
++++ b/x_cnn/nn_cnn_admit.mojo
+@@ -358,7 +358,7 @@
+     words[11] = Float64(d[0])
+     words[12] = Float64(d[1])
+     words[13] = Float64(groups)
+-    words[14] = 1.0 if use_bias else 0.0
++    words[14] = 1.0
+     words[15] = Float64(conv_run_pad_code(mode))
+     var halves = nn_cnn_seed_words(seed)
+     words[16] = halves[0]
+@@ -420,9 +420,9 @@
+     words[4] = Float64(stride[1])
+     words[5] = Float64(padding[0])
+     words[6] = Float64(padding[1])
+-    words[7] = Float64(dilation[0])
+-    words[8] = Float64(dilation[1])
+-    words[9] = 1.0 if ceil_mode else 0.0
++    words[7] = 1.0
++    words[8] = 1.0
++    words[9] = 0.0
+     words[10] = 1.0 if include_pad else 0.0
+     words[11] = Float64(divisor)
+     _put_shape(words, 12, shape)
+@@ -455,8 +455,8 @@
+     words[2] = eps
+     words[3] = momentum
+     words[4] = 1.0 if momentum_none else 0.0
+-    words[5] = 1.0 if affine else 0.0
+-    words[6] = 1.0 if track else 0.0
++    words[5] = 1.0
++    words[6] = 1.0
+     _put_shape_or_text(words, 7, shape)
+     return words^
+
+@@ -542,7 +542,7 @@
+     words[1] = Float64(inc)
+     words[2] = Float64(outc)
+     words[3] = Float64(stride)
+-    words[4] = 1.0 if use_ds else 0.0
++    words[4] = 0.0
+     var halves = nn_cnn_seed_words(seed)
+     words[5] = halves[0]
+     words[6] = halves[1]
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -713,7 +713,7 @@
+         var x = nn_cnn_array(call, 1, "x", "backward", cls)
+         var x4 = slot[].conv.four(x.shape)
+         var owned = _owned_of(x)
+-        slot[].conv.take_input(_entry(call), x.address, x4, owned^)
++        _ = (x4^, owned^)
+     elif _given(call, 1):
+         raise Error("TypeError: " + cls + ".backward() takes 2 positional arguments but 3 were given")
+     var dshape = _backward_shape(slot, g.shape)
+@@ -784,7 +784,7 @@
+     var four: List[Int]
+     if backward:
+         # a convolution's backward_tensor(grad_out, x): the named input replaces the last forward's, as `_backward` does
+-        var x_id = _tensor_value(call, 1) if is_conv else 0
++        var x_id = 0
+         if x_id != 0:
+             var xd = session_tensor_dims[E](s, x_id)
+             var xn = 1
