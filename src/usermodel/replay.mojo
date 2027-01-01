@@ -31,6 +31,13 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
                                    step and writes its `outputs` words at answer.at + p * stride. A pull of the pull
                                    (autograd/program_slots_push.mojo), served where the program's nodes and the rules of
                                    the functions it calls can be differentiated a second time, refused in words elsewhere
+    second_slots(point, args, value, direction, answer, step, stride, products)     lane w1401: `products` products with
+                                   the SECOND derivative H of a program of ONE number in ONE call: product p reads its
+                                   direction (the variables' n words) at direction.at + p * step and writes H of it, n
+                                   words, at answer.at + p * stride. The gradient of the recorded pull, whose rules are
+                                   bound to the graph (autograd/program_slots_second.mojo): exact but for rounding,
+                                   where two gradient asks apart keep about four digits. Refused in words, naming the
+                                   function, where a rule cannot be differentiated in its inputs
     crossed()                      once a solve, after its last evaluation: what the function nodes of EVERY replay of
                                    the solve moved between the host and the device (0 where every one read its arrays
                                    where they lay)
@@ -38,8 +45,8 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
   WHAT IT GETS: the output's words at `value`, and with `want_grad` the gradient's words at `gradient` (zeros for an
     input the output does not depend on), WRITTEN WHEN THE CALL RETURNS (the session waits once inside it). Nothing
     else: no RESULT, no host array. No gradient of an arg is computed, so a function that has no rule in an arg is no
-    refusal. H v is not a door of its own: a family forms it from two gradient asks (optimize/difference_body.mojo), as
-    a session that loads a program does not record a second order.
+    refusal. H v of a program of one number is `second_slots` (lane w1401); where that is refused (a rule that
+    cannot be differentiated in its inputs) a family forms it from two gradient asks (optimize/difference_body.mojo).
   MANY POINTS (lane w1261): one call a point, or `ProgramReplay(path, where, points)` with points above 0: ONE replay
     of all points. That replay is right only for a program every node of which is elementwise in its arrays, which the
     session says of the program (its `io_layout`'s word `elementwise`: autograd/program_calls.mojo
@@ -156,6 +163,9 @@ comptime _OWN_PUSHES = 128
 #: negated"
 comptime _OWN_CONTRACT = 256
 comptime _OWN_NEGATED = 512
+#: autograd/session_op_admit.mojo OWN_SECOND, restated (lane w1401): in the seed's record, "products with the second
+#: derivative of the program's one number": the slot is the first direction, each gradient's destination takes H v
+comptime _OWN_SECOND = 1024
 comptime _OWN_FLAGS = 5
 
 #: THE DERIVED FORMS of a saved program (usermodel/lower.mojo `um_derived_record`'s words), as bits
@@ -983,6 +993,54 @@ struct ProgramReplay(Movable):
         for p in range(pushes):  # driver-loop: over the pushes of an output of rank 6 to 8 (one call of the library each)
             self._push(value, Lent(direction.base, direction.at + p * step), Lent(answer.base, answer.at + p * stride),
                        1, 0, 0)
+
+    def _second(mut self, value: Lent, direction: Lent, answer: Lent, products: Int, step: Int, stride: Int) raises:
+        """`products` products H v, the inputs placed already: ONE call of the library (one recorded replay, the pull
+        recorded once and bound to the graph, a backward a direction: autograd/program_slots_second.mojo). The seed's
+        record carries the first direction and says the form; the variables' gradient records carry the first answer,
+        one input behind another, as a gradient's."""
+        var count = len(self.sizes)
+        self._place(count + 1, value, 0)
+        self._place(count, direction, 0)
+        var seed_at = DEVICE_ARRAY_WORDS * count
+        self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_SECOND | (_OWN_REPEATS if products != 1 else 0))
+        self.records[seed_at + _OWN_STRIDE] = Int64(stride if products != 1 else 0)
+        self.records[seed_at + _OWN_PULLS] = Int64(products if products != 1 else 0)
+        self.records[seed_at + _OWN_STEP] = Int64(step if products != 1 else 0)
+        self._gradients_at(answer, value)
+        # (a later pull or push writes the seed record's four words again: `_pull`, `_push`)
+        var handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        verify_c_result_free(handle)
+        self.pulled += 1
+        if self.pull_moves < 0:
+            self.pull_moves = self._moved()
+
+    def second_slots(mut self, point: Lent, args: Lent, value: Lent, direction: Lent, answer: Lent, step: Int,
+                     stride: Int, products: Int) raises:
+        """`products` (>= 1) products with the SECOND derivative of the program's one number at the variables lent at
+        `point` (lane w1401; module note THE CONTRACT): the output's one word written at `value`; product p reads its
+        direction, the n words of the variables one input behind another, from word direction.at + p * step on and
+        writes H of it, n words in the variables' order, from word answer.at + p * stride on. The directions are only
+        read and may overlap; the value and the answers overlap nothing. One call of the library. REFUSED in the
+        session's words, which name the function: a program whose output is more than one word, and a node whose rule
+        cannot be differentiated in its inputs (autograd/program_slots_second.mojo WHAT IS REFUSED); the caller then
+        takes the product by two gradient asks (optimize/difference_body.mojo) or says so."""
+        if self.variables < 0:
+            raise Error("RuntimeError: " + self.where + ": a program is replayed after `variables_are`")
+        if products < 1:
+            raise Error("ValueError: " + self.where + ": a product with a program's second derivative is asked at least "
+                        + "once, got " + String(products))
+        if self.held <= self.data:
+            raise Error("ValueError: " + self.where + ": a product with a program's second derivative needs a variable")
+        if self.form != 0:
+            raise Error("ValueError: " + self.where + ": a product H v is asked of a program as it was saved, not of a "
+                        + "derived form of it")
+        if self.output_rank > 5 and products != 1:
+            raise Error("ValueError: " + self.where + ": several products H v in one call are asked of a program whose "
+                        + "one number has at most 5 axes")
+        self._inputs(point, args)
+        self._second(value, direction, answer, products, step, stride)
 
     def crossed(self) -> Int:
         """What the function nodes of EVERY replay of the solve moved between the host and the device (module note, THE

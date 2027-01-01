@@ -1,7 +1,7 @@
 diff --git a/autograd/program_slots_push.mojo b/autograd/program_slots_push.mojo
 --- a/autograd/program_slots_push.mojo
 +++ b/autograd/program_slots_push.mojo
-@@ -317,4 +317,4 @@
+@@ -400,4 +400,4 @@
                          var n = counts[k] if counts[k] > 0 else -counts[k]
                          if counts[k] > 0:
 -                            _slot_copy(s[].ex, places[k], FP(unsafe_from_address=direction.address + 4 * (p * step + first)), n)
