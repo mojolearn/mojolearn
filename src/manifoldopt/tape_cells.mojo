@@ -96,19 +96,24 @@ def _qr[DUAL: Bool](w: PW, h: Int, dst: Int, a: Int, b: Int, r: Int, n: Int):
 
 
 @always_inline
-def _of_symmetric[DUAL: Bool](w: PW, h: Int, dst: Int, a: Int, b: Int, n: Int, which: Int):
-    """MI_SYMF. The workspace: the matrix and then its eigenvalues, the eigenvectors, two products, the function at each eigenvalue."""
+def _of_symmetric[DUAL: Bool](w: PW, h: Int, dst: Int, a: Int, b: Int, n: Int, which: Int, held: Bool):
+    """MI_SYMF. The workspace: the matrix and then its eigenvalues, the eigenvectors, two products, the function at each eigenvalue. `held`:
+    the first two stand there, left by the instruction before."""
     var v = b + n * n
     var f = b + 4 * n * n
-    _symmetric(w, b, a, n, False)
-    sm_eigen(w, b, v, n)
+    if not held:
+        _symmetric(w, b, a, n, False)
+        sm_eigen(w, b, v, n)
     for i in range(n):  # small-loop(the eigenvalues)
         w[unsafe_offset=f + i] = sm_function(which, w[unsafe_offset=b + i * n + i])
+    var weighed = v + n * n  # (row i of V times the function, once for every j)
     for i in range(n):  # small-loop(one small matrix, both triangles by the same products)
+        for t in range(n):
+            w[unsafe_offset=weighed + t] = dmul(w[unsafe_offset=v + i * n + t], w[unsafe_offset=f + t])
         for j in range(i + 1):
             var total = D64_ZERO
             for t in range(n):
-                total = dadd(total, dmul(dmul(w[unsafe_offset=v + i * n + t], w[unsafe_offset=f + t]), w[unsafe_offset=v + j * n + t]))
+                total = dadd(total, dmul(w[unsafe_offset=weighed + t], w[unsafe_offset=v + j * n + t]))
             w[unsafe_offset=dst + i * n + j] = total
             w[unsafe_offset=dst + j * n + i] = total
     comptime if DUAL:
@@ -359,12 +364,16 @@ def _elementwise[DUAL: Bool](w: PW, num: PW, h: Int, op: Int, dst: Int, a: Int, 
     if op == MI_LIN:
         var plain = num[unsafe_offset=f]
         var factor = dmul(plain, w[unsafe_offset=k]) if k >= 0 else plain
+        var bend = D64_ZERO
+        comptime if DUAL:
+            if k >= 0:
+                bend = dmul(plain, w[unsafe_offset=k + h])
         for i in range(r):  # small-loop(a register)
             var y = w[unsafe_offset=b + i]
             comptime if DUAL:
                 var step = dmul(factor, w[unsafe_offset=b + h + i])
                 if k >= 0:
-                    step = dadd(step, dmul(dmul(plain, w[unsafe_offset=k + h]), y))
+                    step = dadd(step, dmul(bend, y))
                 w[unsafe_offset=dst + h + i] = dadd(w[unsafe_offset=a + h + i], step) if a >= 0 else step
             var moved = dmul(factor, y)
             w[unsafe_offset=dst + i] = dadd(w[unsafe_offset=a + i], moved) if a >= 0 else moved
@@ -429,7 +438,7 @@ def mo_run[DUAL: Bool](spec: PI, num: PW, w: PW, first: Int, count: Int):
         elif op == MI_QR:
             _qr[DUAL](w, h, dst, a, b, r, c)
         elif op == MI_SYMF:
-            _of_symmetric[DUAL](w, h, dst, a, b, r, f)
+            _of_symmetric[DUAL](w, h, dst, a, b, r, f, k != 0)
         elif op == MI_SOLVE:
             _solve[DUAL](w, h, dst, a, b, k, r, c)
         elif op == MI_LYAP:

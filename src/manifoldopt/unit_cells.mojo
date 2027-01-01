@@ -19,7 +19,7 @@ from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dadd, dmul, dsqrt
 from manifoldopt.solve_cells import ACT_END, ACT_EVAL, mo_draws, mo_next
 from manifoldopt.tape_cells import mo_run
 from manifoldopt.words import (
-    END_BROKEN, EVAL_BESIDE, EVAL_GRADIENT, EVAL_PRODUCT, EVAL_VALUE, JOB_GRADIENT_PULL, JOB_HESSIAN_PULL, JOB_SOLVE, MH_ARGS, MH_ARGS_AT, MH_EACH,
+    END_BROKEN, EVAL_BESIDE, EVAL_GRADIENT, EVAL_PRODUCT, EVAL_STANDS, EVAL_VALUE, JOB_GRADIENT_PULL, JOB_HESSIAN_PULL, JOB_SOLVE, MH_ARGS, MH_ARGS_AT, MH_EACH,
     MH_EG, MH_EH, MH_FIRST, MH_GIVEN, MH_IN, MH_INPUTS, MH_JOB, MH_METHOD, MH_OUT, MH_PLAN, MH_POINT, MH_SC, MH_SEG, MH_SLOTS,
     MH_STARTS, MH_TANGENT, MH_VE, MH_WIDE, MH_XN, MO_INPUTS, NU_RADIUS, PI, PW, SC_AT, SC_COSTN, SC_END, SC_EVALS, SC_GG, SC_ITER,
     SC_LEN, SC_P1, SC_PHASE, SC_RADIUS, SC_STEP, SC_WANT, SG_MAIN, SM_REGION, mo,
@@ -153,16 +153,20 @@ def _evaluate(spec: PI, num: PW, w: PW, scr: PW):
         um_hessian_product[DType.uint64](plan, scr.unsafe_offset(last), scr.unsafe_offset(last + 2 * slots), w.unsafe_offset(mo(spec, MH_VE)),
                                          w.unsafe_offset(mo(spec, MH_EH)))
         return
-    var own = scr.unsafe_offset(last if want == EVAL_GRADIENT else last + 2 * slots)  # (an offset is chosen, never a pointer: Metal)
-    _point(spec, w, scr, want == EVAL_BESIDE)
-    um_load_inputs[DType.uint64](plan, own, scr)
-    um_forward[DType.uint64](plan, own)
-    var value = um_ref[DType.uint64](plan, own, um_header[DType.uint64](plan, UH_OUT))[unsafe_offset=0]
-    if want != EVAL_BESIDE:
-        sc[unsafe_offset=SC_COSTN] = value
+    var here = want == EVAL_GRADIENT or want == EVAL_STANDS
+    var own = scr.unsafe_offset(last if here else last + 2 * slots)  # (an offset is chosen, never a pointer: Metal)
+    if want == EVAL_STANDS:  # (the values the cost alone was made of, in the place of a gradient's)
+        for i in range(slots):  # small-loop(the program's values)
+            own[unsafe_offset=i] = scr[unsafe_offset=last + 2 * slots + i]
+    else:
+        _point(spec, w, scr, want == EVAL_BESIDE)
+        um_load_inputs[DType.uint64](plan, own, scr)
+        um_forward[DType.uint64](plan, own)
+        if want != EVAL_BESIDE:
+            sc[unsafe_offset=SC_COSTN] = um_ref[DType.uint64](plan, own, um_header[DType.uint64](plan, UH_OUT))[unsafe_offset=0]
     if want == EVAL_VALUE:
         return
-    um_read_inputs[DType.uint64](plan, um_swept_back[DType.uint64](plan, own, 0), w.unsafe_offset(mo(spec, MH_EG) if want == EVAL_GRADIENT else mo(spec, MH_EH)))
+    um_read_inputs[DType.uint64](plan, um_swept_back[DType.uint64](plan, own, 0), w.unsafe_offset(mo(spec, MH_EG) if here else mo(spec, MH_EH)))
 
 
 @always_inline
@@ -179,9 +183,14 @@ def mo_take(spec: PI, num: PW, w: PW, scr: PW):
         sc[unsafe_offset=SC_COSTN] = scr[unsafe_offset=inputs]
     if want == EVAL_VALUE:
         return
+    _slopes_taken(spec, plan, w, scr, mo(spec, MH_EG) if want == EVAL_GRADIENT else mo(spec, MH_EH))
+
+
+@always_inline
+def _slopes_taken(spec: PI, plan: PW, w: PW, scr: PW, at: Int):
+    """The gradient of the replay's last answer to this unit, into the registers at `at`."""
     var slopes = pa_gradient[DType.uint64](plan, scr, 0)
-    var at = mo(spec, MH_EG) if want == EVAL_GRADIENT else mo(spec, MH_EH)
-    for i in range(inputs):  # small-loop(the program's inputs)
+    for i in range(mo(spec, MH_INPUTS)):  # small-loop(the program's inputs)
         w[unsafe_offset=at + i] = slopes[unsafe_offset=i]
 
 
@@ -228,10 +237,14 @@ def mo_advance[EV: Int](u: Int, spec: PI, num: PW, w: PW, scr: PW) -> Bool:
             mo_segment[False](spec, num, w, act)
         elif act == ACT_EVAL:
             comptime if EV == EV_ASK:
-                _point(spec, w, scr, Int(sc[unsafe_offset=SC_WANT]) == EVAL_BESIDE)
-                pa_forward[EV_ASK, DType.uint64](plan, scr, 0)
-                asks = True
-                goes = False
+                var want = Int(sc[unsafe_offset=SC_WANT])
+                if want == EVAL_STANDS:  # (a replay answers a cost with its gradient, which this unit's words still hold: no round for it)
+                    _slopes_taken(spec, plan, w, scr, mo(spec, MH_EG))
+                else:
+                    _point(spec, w, scr, want == EVAL_BESIDE)
+                    pa_forward[EV_ASK, DType.uint64](plan, scr, 0)
+                    asks = True
+                    goes = False
             else:
                 _evaluate(spec, num, w, scr)
         elif act == ACT_END:

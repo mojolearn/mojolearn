@@ -185,6 +185,14 @@ struct Tape(Movable):
         self.emit(MI_SYMF, dst, a, work, n, 0, 0, which)
         return dst
 
+    def of_same(mut self, a: Int, n: Int, which: Int) -> Int:
+        """Another function of the matrix that `of_symmetric` was just asked one of (it is the last instruction), from the eigenvalues and
+        vectors that one left: a matrix is taken apart once."""
+        var work = Int(self.ins[len(self.ins) - MI_WORDS + 3])
+        var dst = self.reg(n * n)
+        self.emit(MI_SYMF, dst, a, work, n, 1, 0, which)
+        return dst
+
     def solved(mut self, a: Int, b: Int, n: Int, cols: Int) -> Int:
         """a^-1 b, a symmetric positive definite."""
         var dst = self.reg(n * cols)
