@@ -1009,7 +1009,14 @@ def test_w880_device_read_array(repo):
         found = checked(with_first(dtypes=["F64"], cast="F64", **keys))[1]
         assert any("device_read lists dtypes" in str(p) for p in found) is refused, found
     assert "device_read" not in fn.manifest_function(gen, f)["arrays"][0]
-    for keys, words in (({"device_read": True}, "device_read lists dtypes"), ({"device_read": []}, "device_read lists"),
+    # (lane w1424) an output may say that it is a record which always lies in host memory; the manifest and the layout do not hold it
+    assert "host_record" in fn.OUTPUT_KEYS
+    # (lane w1416) a record whose settings the entry reads on the host says how many copies that is: no row of the layout holds it
+    record = with_first(device_read=taken, head_home=2)
+    assert not any("head_home" in str(p) for p in checked(record)[1]) and "head_home" not in fn.manifest_function(gen, record)["arrays"][0]
+    assert fn.layout_lines(gen, 0, record, ABI, NamedTexts()) == layout
+    for keys, words in (({"device_read": taken, "head_home": True}, "head_home takes a count"), ({"head_home": 1}, "head_home takes a count"),
+                        ({"device_read": True}, "device_read lists dtypes"), ({"device_read": []}, "device_read lists"),
                         ({"device_read": ["BF16"]}, "device_read lists dtypes"),
                         ({"device_read": taken, "inplace": True}, "device_read is for an array the entry only reads"),
                         # (lane w906: the core tests a lent float32 or complex64 array where it lies, no other dtype)

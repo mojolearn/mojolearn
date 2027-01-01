@@ -1,0 +1,7 @@
+--- a/differentiate/propagate_body.mojo
++++ b/differentiate/propagate_body.mojo
+@@ -168,3 +168,3 @@
+     var table = r.says(PG_TABLE)
+-    var total = r.prm[table + p]
++    var total = D64_ONE  # SABOTAGE w1419-pce-point-weight-left-out: a listed point counts 1 in every term, whatever its weight
+     for j in range(n):  # the variables

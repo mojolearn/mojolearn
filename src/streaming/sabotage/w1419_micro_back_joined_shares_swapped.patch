@@ -1,0 +1,7 @@
+--- a/streaming/micro_back_cells.mojo
++++ b/streaming/micro_back_cells.mojo
+@@ -135,3 +135,3 @@
+                     var turn = dmul(pull, e)
+-                    own[unsafe_offset=MU_HEAD + f] = dadd(dmul(share, in_centre), turn)
++                    own[unsafe_offset=MU_HEAD + f] = dadd(dmul(rest, in_centre), turn)  # SABOTAGE w1419-micro-back-joined-shares-swapped: the one that was taken in gets the share of the one that stayed
+                     its[unsafe_offset=MU_HEAD + f] = dsub(dmul(rest, in_centre), turn)

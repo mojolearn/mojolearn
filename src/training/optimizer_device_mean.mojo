@@ -19,7 +19,7 @@ quotients, which the Coordinator's connection sends, and MEAN_HOST (join's one d
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from sequence.exec_device import sequence_ctx
+from core.session_context import sequence_ctx
 from training.optimizer_all_reduce import ALL_REDUCE_FOLD, ALL_REDUCE_SCALE, all_reduce_launch, all_reduce_validate
 from training.samba_ops import samba_accumulate_resident, samba_validate_accumulation
 

@@ -121,7 +121,7 @@ from core.schedule_words import (
 from core.abi.abi_archive import MEMBER_IMPORT_SET
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.saved_parts import saved_texts, saved_row_u8
-from autograd.model import epoch_lr, SCHED_STEP, SCHED_EXPONENTIAL
+from autograd.epoch_schedule import epoch_lr, SCHED_STEP, SCHED_EXPONENTIAL
 from autograd.nn_optim import (
     NN_SCHED_ARGS, NN_SCHED_MULTI_STEP, NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP,
     NN_SCHED_ONE_CYCLE, NN_SCHED_PLATEAU, NN_SCHED_LINEAR, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_POLYNOMIAL,

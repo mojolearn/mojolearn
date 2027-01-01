@@ -20,7 +20,7 @@ last index (the recurrent stack, the transformer encoder and decoder layers) or 
 
 Python-free; once per added layer or per built description (never inside a fit's loop). Serial by nature.
 """
-from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2, parse_model
+from autograd.model_description import SPEC2_SEG_OUTPUT, parse_model_v2, parse_model
 from autograd.nn_conv_blocks import UPSAMPLE_RANK_LATE  # lane w995: a scalar upsample whose rank is read at the build
 from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,

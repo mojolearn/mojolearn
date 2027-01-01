@@ -18,7 +18,9 @@ GIVEN MODELS are any estimators of the library, a copy a fold and a target, fitt
 of an estimator fitted inside another's fit. WHICH RUN AT ONCE, by causal/given_models.mojo's rule: on the CPU column every fold's and every
 iteration's fits run over the host's cores where the models may (`nested_start_apart`) and there are enough of them to keep half of the
 cores busy, each core holding one fit's rows; fewer fits, or a meta-estimator, run one after another, each over all the cores. On a GPU
-they run one after another: each fit's launches fill the device. The answers do not depend on which.
+they run one after another: each fit's launches fill the device. So do the folds of a search and of cross_val_predict there
+(core/member_set_run.mojo `member_set_run_workers`: the members share one device and its memory): no estimator of the library takes several
+folds in one fit, which is what a batch would have to call. The answers do not depend on which.
 
 THE GPU. X and W go up once; a fold's rows are gathered there, a model that reads its rows on the device gets them there, and one that
 leaves its answers there has them read there. THE HOST holds the folds, a number a row, and a binary treatment, which the folds of its arms

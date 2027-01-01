@@ -1,0 +1,11 @@
+diff --git a/decomposition/sparse_lu_run.mojo b/decomposition/sparse_lu_run.mojo
+--- a/decomposition/sparse_lu_run.mojo
++++ b/decomposition/sparse_lu_run.mojo
+@@ -224,7 +224,6 @@
+         if self.plan.singular or self.plan.wide:
+             return
+         sp_send(self.z, self.plan.z, len(self.plan.z))  # (the state a factorization starts from)
+-        _clear(self.v)
+         self._numbers(a)
+
+     def _numbers(mut self, a: SpCsr) raises:

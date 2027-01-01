@@ -525,7 +525,7 @@ instantiation: a loop per distribution and method family, a summary loop per dis
 | `statfit` | `mojolearn.stats.fit.v1` | 217 | `x_prep/stats_fit*`, `stats_search_step.mojo`; the laws; `core/stats_dist_eval.mojo` |
 | `tails`, `tailsmore`, `tailslast` | `mojolearn.special.tails.v1`, `.further.v1`, `.last.v1` | 389, 448, 158 | `core/special_tails_*`; the laws |
 | `dists`, `distsmore`, `distslast` | `mojolearn.stats.distributions.v1`, `.further.v1`, `.last.v1` | 490, 616, 177 | `core/stats_dist_*`; the laws |
-| `laws` | `mojolearn.stats.objects.v1` | 55 | `core/dist_law_*`; the laws |
+| `laws` | `mojolearn.stats.objects.v2` | 55 | `core/dist_law_*`; the laws |
 
 THE RANGES (`core/law_ranges.mojo`): 49 laws (norm .. gamma, seven discrete, `core/contin_d64.mojo`'s 36), 56
 (`core/contin_laws.mojo`'s alpha .. wrapcauchy), 25 (the later discrete laws, the laws whose tails are an integral). A

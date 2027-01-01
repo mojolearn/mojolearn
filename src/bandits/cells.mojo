@@ -7,7 +7,7 @@ from core.d64_words import D64_ZERO
 from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
 from bandits.arm_cells import (
-    bd_advice_back, bd_advise, bd_arm_back, bd_draw, bd_explore, bd_fold, bd_gain, bd_largest, bd_lean, bd_lean_back, bd_means, bd_mix, bd_odds_back,
+    bd_advice_back, bd_advise, bd_arm_back, bd_beta_back, bd_draw, bd_explore, bd_fold, bd_gain, bd_largest, bd_lean, bd_lean_back, bd_means, bd_mix, bd_odds_back,
     bd_prob_back, bd_prob_part, bd_score, bd_soft_back, bd_spike, bd_tally, bd_told_back, bd_top, bd_unsure, bd_usual, bd_weigh, bd_wrong,
 )
 from bandits.linear_cells import (
@@ -22,7 +22,7 @@ from bandits.value_cells import (
     bd_before, bd_error, bd_gap, bd_gap_back, bd_gap_part, bd_pairs, bd_residual, bd_running, bd_runsum, bd_term, bd_term_back, bd_value,
 )
 from bandits.words import (
-    BC_ADVICE_BACK, BC_ADVISE, BC_ARM_BACK, BC_BEFORE, BC_BENT, BC_COPY, BC_CROSS, BC_CROSS_BACK, BC_CURVE_BACK, BC_DRAW, BC_ERROR, BC_EXPLORE,
+    BC_ADVICE_BACK, BC_ADVISE, BC_ARM_BACK, BC_BEFORE, BC_BENT, BC_BETA_BACK, BC_COPY, BC_CROSS, BC_CROSS_BACK, BC_CURVE_BACK, BC_DRAW, BC_ERROR, BC_EXPLORE,
     BC_FACTOR, BC_FOLD, BC_GAIN, BC_GAP, BC_GAP_BACK, BC_GAP_PART, BC_GRAM, BC_GRAM_BACK, BC_HALF, BC_INVERSE, BC_INVERSE_BACK, BC_LARGEST, BC_LEAN,
     BC_LEAN_BACK, BC_LESS, BC_LINEAR, BC_LINEAR_BACK, BC_LOGIT, BC_LOGIT_BACK, BC_LOWER, BC_MEANS, BC_MIX, BC_ODDS_BACK, BC_PAIRS, BC_PLACE,
     BC_PROB_BACK, BC_PROB_PART, BC_PULL, BC_RADIUS, BC_RECORD_BACK, BC_RESIDUAL, BC_REWARD_BACK, BC_RIGHT, BC_ROUND_BACK, BC_RUNNING, BC_RUNSUM,
@@ -106,6 +106,8 @@ struct BdBody(WordBody):
             bd_lean(u, a, w)
         elif CELL == BC_ARM_BACK:
             bd_arm_back[KIND](u, a, w)
+        elif CELL == BC_BETA_BACK:
+            bd_beta_back(u, a, w)
         elif CELL == BC_ADVICE_BACK:
             bd_advice_back(u, a, w)
         elif CELL == BC_ODDS_BACK:

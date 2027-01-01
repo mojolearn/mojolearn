@@ -445,6 +445,34 @@ def _the_default_order[DEVICE: Bool]() raises:
         require(by_fronts.host[i] == by_columns.host[i], "the default order: fronts and columns differ at " + String(i))
 
 
+def _a_plan_is_kept[DEVICE: Bool]() raises:
+    """`SquareSolver.remake`: a grid with a large centre, which exchanges no row, then the same structure with a small one,
+    which does. By fronts and by columns, the second matrix's solutions and its two blocks' are the words of a solver made
+    for it alone."""
+    var first = _grid_matrix(SIDE, 16.0)
+    var second = _grid_matrix(SIDE, 1.0)
+    var sides = List[Float64]()
+    for i in range(2 * second.rows):
+        sides.append(Float64((i * 37) % 17 - 8))
+    for way in range(2):
+        var rules = LuRules(PERMC_AUTO)
+        if way == 1:
+            rules.most = 0
+        var alone = _solved[DEVICE](second, rules, sides, 2)
+        var lu = SquareSolver[DEVICE](first, sp_turned(first), rules)
+        require(lu.by_columns == (way == 1), "the kept plan took the other way")
+        var x = SpD64(2 * second.rows)
+        lu.solve_words(sides, 2, Int(x.at()), False)
+        lu.remake(second, sp_turned(second))
+        require(not lu.singular, "a regular matrix reads singular on a kept plan")
+        for again in range(2):  # (the second time on what the first solve kept)
+            lu.solve_words(sides, 2, Int(x.at()), False)
+            x.keep()  # written through its words above
+            for i in range(2 * second.rows):
+                require(x.host[i] == alone.host[i], "a kept plan: solve " + String(again) + " of way " + String(way)
+                        + " differs at " + String(i))
+
+
 def _band(n: Int, b: Int) raises -> SpCsr:
     """2 b on the diagonal and -1 on the b diagonals each side."""
     var made = SpCsr(n, n, (2 * b + 1) * n - b * (b + 1))
@@ -639,6 +667,13 @@ def test_the_default_order_follows_the_tree() raises:
         _the_default_order[False]()
     else:
         _the_default_order[True]()
+
+
+def test_a_kept_plan_makes_the_words_of_a_new_one() raises:
+    comptime if CPU_COLUMN_BUILD:
+        _a_plan_is_kept[False]()
+    else:
+        _a_plan_is_kept[True]()
 
 
 def test_a_band_is_judged_by_its_cost() raises:

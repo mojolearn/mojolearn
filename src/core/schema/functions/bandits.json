@@ -10,7 +10,7 @@
       "entry_result": true
     },
     "arrays": {
-      "state": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 90}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 10}, "doc": "The policy: an object of this module, or the float64 array it holds."},
+      "state": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 90}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 10}, "head_home": 1, "doc": "The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies."},
       "new_state": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 97}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "optional": true, "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 66}, "doc": "The record observe answered for these rounds. Needed of a policy with contexts, whose coefficients it holds with what made them."},
       "arms": {"role": "data", "device_read": ["I32"], "dtype_pack": {"int": 91}, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 18}, "doc": "The arm taken in each round, (n,), from 0."},
       "rewards": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 92}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 26}, "doc": "The reward of each round, (n,)."},
@@ -66,7 +66,7 @@
   "functions": [
     {
       "name": "make_epsilon_greedy",
-      "doc": "The record of an epsilon-greedy policy with nothing observed, what EpsilonGreedy(n_arms, epsilon) holds: a round explores with probability epsilon decay^t, every arm as likely, and else takes the arm with the largest mean reward, the first of equal ones. An arm never taken has the mean 0. Returns state, one float64 array, which can be saved and gone on from.",
+      "doc": "The record of an epsilon-greedy policy with nothing observed, what EpsilonGreedy(n_arms, epsilon) holds: a round explores with probability epsilon decay^t, every arm as likely, and else takes the arm with the largest mean reward, the first of equal ones. An arm never taken has the mean 0. The record is formed on the host. Returns state, one float64 array, which can be saved and gone on from.",
       "signature": ["n_arms", "epsilon", "*", "decay", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 0}],
       "arrays": [], "params": ["n_arms", "epsilon", "decay", "seed", "device"],
@@ -77,7 +77,7 @@
     },
     {
       "name": "make_ucb",
-      "doc": "The record of an upper confidence bound policy with nothing observed, what UCB(n_arms) holds: every arm is taken once, then the one with the largest bound. With m the arm's mean reward, n its rounds and t all rounds, bound='ucb1' is m + alpha sqrt(2 ln t / n), 'tuned' m + alpha sqrt(min(1/4, V) ln t / n) with V = the rewards' variance + sqrt(2 ln t / n), and 'kl' the largest q with n kl(m, q) <= alpha ln t, kl the divergence of two Bernoulli laws, which is narrower near 0 and 1. The bounds are for rewards from 0 to 1, which 'kl' requires. Nothing is drawn. Returns state.",
+      "doc": "The record of an upper confidence bound policy with nothing observed, what UCB(n_arms) holds: every arm is taken once, then the one with the largest bound. With m the arm's mean reward, n its rounds and t all rounds, bound='ucb1' is m + alpha sqrt(2 ln t / n), 'tuned' m + alpha sqrt(min(1/4, V) ln t / n) with V = the rewards' variance + sqrt(2 ln t / n), and 'kl' the largest q with n kl(m, q) <= alpha ln t, kl the divergence of two Bernoulli laws, which is narrower near 0 and 1. The bounds are for rewards from 0 to 1, which 'kl' requires. Nothing is drawn. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "alpha", "*", "bound", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 1}],
       "arrays": [],
@@ -89,7 +89,7 @@
     },
     {
       "name": "make_bernoulli_ts",
-      "doc": "The record of a Thompson sampler of rewards from 0 to 1 with nothing observed, what BernoulliTS(n_arms) holds: each round draws a mean for every arm from its posterior, Beta(prior_a + the sum of its rewards, prior_b + its rounds less that sum), and takes the arm of the largest. The draws are those of RandomStream(seed).beta: round t's for arm a is number t n_arms + a. Returns state.",
+      "doc": "The record of a Thompson sampler of rewards from 0 to 1 with nothing observed, what BernoulliTS(n_arms) holds: each round draws a mean for every arm from its posterior, Beta(prior_a + the sum of its rewards, prior_b + its rounds less that sum), and takes the arm of the largest. The draws are those of RandomStream(seed).beta: round t's for arm a is number t n_arms + a. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "prior_a", "prior_b", "*", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 4}],
       "arrays": [],
@@ -102,7 +102,7 @@
     },
     {
       "name": "make_gaussian_ts",
-      "doc": "The record of a Thompson sampler of rewards with normal noise and nothing observed, what GaussianTS(n_arms) holds: each round draws a mean for every arm from its posterior, normal with the precision P = 1 / prior_variance + n / noise_variance and the mean (prior_mean / prior_variance + the sum of its rewards / noise_variance) / P, and takes the arm of the largest. The draws are those of RandomStream(seed).normal: round t's for arm a is number t n_arms + a. Returns state.",
+      "doc": "The record of a Thompson sampler of rewards with normal noise and nothing observed, what GaussianTS(n_arms) holds: each round draws a mean for every arm from its posterior, normal with the precision P = 1 / prior_variance + n / noise_variance and the mean (prior_mean / prior_variance + the sum of its rewards / noise_variance) / P, and takes the arm of the largest. The draws are those of RandomStream(seed).normal: round t's for arm a is number t n_arms + a. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "prior_mean", "prior_variance", "noise_variance", "*", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 5}],
       "arrays": [],
@@ -116,7 +116,7 @@
     },
     {
       "name": "make_softmax",
-      "doc": "The record of a softmax (Boltzmann) policy with nothing observed, what SoftmaxExplorer(n_arms, tau) holds: an arm is drawn with a probability proportional to e^(its mean reward / tau). An arm never taken has the mean 0. Returns state.",
+      "doc": "The record of a softmax (Boltzmann) policy with nothing observed, what SoftmaxExplorer(n_arms, tau) holds: an arm is drawn with a probability proportional to e^(its mean reward / tau). An arm never taken has the mean 0. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "tau", "*", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 6}],
       "arrays": [], "params": ["n_arms", "tau", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
@@ -124,7 +124,7 @@
     },
     {
       "name": "make_exp3",
-      "doc": "The record of an EXP3 policy with nothing observed, what EXP3(n_arms, gamma) holds, for rewards from 0 to 1 that an adversary may choose: an arm is drawn with probability (1 - gamma) w / sum(w) + gamma / n_arms, and the weight of the arm taken is multiplied by e^(eta reward / probability). With exploration='implicit' it is EXP3-IX: the probability is w / sum(w), and the weight is multiplied by e^(-eta (1 - reward) / (probability + gamma)). Returns state.",
+      "doc": "The record of an EXP3 policy with nothing observed, what EXP3(n_arms, gamma) holds, for rewards from 0 to 1 that an adversary may choose: an arm is drawn with probability (1 - gamma) w / sum(w) + gamma / n_arms, and the weight of the arm taken is multiplied by e^(eta reward / probability). With exploration='implicit' it is EXP3-IX: the probability is w / sum(w), and the weight is multiplied by e^(-eta (1 - reward) / (probability + gamma)). The record is formed on the host. Returns state.",
       "signature": ["n_arms", "gamma", "*", "eta", "exploration", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 7}],
       "arrays": [], "params": ["n_arms", "gamma", "eta", "exploration", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
@@ -132,7 +132,7 @@
     },
     {
       "name": "make_exp4",
-      "doc": "The record of an EXP4 policy with nothing observed, what EXP4(n_arms, n_experts, gamma) holds: EXP3 over experts, each of whom gives every round a probability for each arm (advice). The arms' probabilities are the mean of the experts' by their weights, mixed as in EXP3, and an expert's weight moves as an arm's there, by the probability it gave the arm taken. Returns state.",
+      "doc": "The record of an EXP4 policy with nothing observed, what EXP4(n_arms, n_experts, gamma) holds: EXP3 over experts, each of whom gives every round a probability for each arm (advice). The arms' probabilities are the mean of the experts' by their weights, mixed as in EXP3, and an expert's weight moves as an arm's there, by the probability it gave the arm taken. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_experts", "gamma", "*", "eta", "exploration", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 9}],
       "arrays": [], "params": ["n_arms", "n_experts", "gamma", "eta", "exploration", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
@@ -140,7 +140,7 @@
     },
     {
       "name": "make_gradient_bandit",
-      "doc": "The record of a gradient bandit with nothing observed, what GradientBandit(n_arms, alpha) holds: each arm has a preference H, an arm is drawn with the probabilities p = softmax(H), and a round moves every preference by alpha (reward - baseline) (1 for the arm taken, 0 for another, less p), a step up the expected reward's gradient. The baseline is the mean reward of the rounds observed before. Returns state.",
+      "doc": "The record of a gradient bandit with nothing observed, what GradientBandit(n_arms, alpha) holds: each arm has a preference H, an arm is drawn with the probabilities p = softmax(H), and a round moves every preference by alpha (reward - baseline) (1 for the arm taken, 0 for another, less p), a step up the expected reward's gradient. The baseline is the mean reward of the rounds observed before. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "alpha", "*", "baseline", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 11}],
       "arrays": [],
@@ -152,7 +152,7 @@
     },
     {
       "name": "make_lin_ucb",
-      "doc": "The record of a LinUCB policy with nothing observed, what LinUCB(n_arms, n_features, alpha, l2_lambda) holds: a ridge regression of the rewards on the contexts for each arm, whose arm with the largest mean + alpha s is taken, s the standard deviation of that mean for noise of variance 1. With n_arm_features the arms also have features of their own in each round, whose coefficients they share (the hybrid model of Li, Chu, Langford and Schapire, 2010). Nothing is drawn. Returns state.",
+      "doc": "The record of a LinUCB policy with nothing observed, what LinUCB(n_arms, n_features, alpha, l2_lambda) holds: a ridge regression of the rewards on the contexts for each arm, whose arm with the largest mean + alpha s is taken, s the standard deviation of that mean for noise of variance 1. With n_arm_features the arms also have features of their own in each round, whose coefficients they share (the hybrid model of Li, Chu, Langford and Schapire, 2010). Nothing is drawn. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "n_arm_features", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 12}],
       "arrays": [], "params": ["n_arms", "n_features", "alpha", "l2_lambda", "n_arm_features", "device"], "outputs": {"like": "make_epsilon_greedy"},
@@ -160,7 +160,7 @@
     },
     {
       "name": "make_lin_ts",
-      "doc": "The record of a linear Thompson sampler with nothing observed, what LinTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LinUCB, and each round draws coefficients from their posterior, normal with alpha^2 times the inverse of the sums of products as its covariance, and takes the arm whose mean is then the largest. The means are drawn by their joint law: round t takes the normals t (n_arm_features + n_arms) and on of RandomStream(seed), the shared coefficients' first, then one an arm. Returns state.",
+      "doc": "The record of a linear Thompson sampler with nothing observed, what LinTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LinUCB, and each round draws coefficients from their posterior, normal with alpha^2 times the inverse of the sums of products as its covariance, and takes the arm whose mean is then the largest. The means are drawn by their joint law: round t takes the normals t (n_arm_features + n_arms) and on of RandomStream(seed), the shared coefficients' first, then one an arm. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "n_arm_features", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 13}],
       "arrays": [], "params": ["n_arms", "n_features", "alpha", "l2_lambda", "n_arm_features", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
@@ -168,7 +168,7 @@
     },
     {
       "name": "make_lin_greedy",
-      "doc": "The record of an epsilon-greedy policy over linear regressions with nothing observed, what LinGreedy(n_arms, n_features, epsilon, l2_lambda) holds: the regressions of LinUCB, and the arm with the largest mean, but for a round of exploration, as in EpsilonGreedy. Returns state.",
+      "doc": "The record of an epsilon-greedy policy over linear regressions with nothing observed, what LinGreedy(n_arms, n_features, epsilon, l2_lambda) holds: the regressions of LinUCB, and the arm with the largest mean, but for a round of exploration, as in EpsilonGreedy. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_features", "epsilon", "l2_lambda", "*", "decay", "n_arm_features", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 14}],
       "arrays": [], "params": ["n_arms", "n_features", "epsilon", "l2_lambda", "decay", "n_arm_features", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
@@ -176,7 +176,7 @@
     },
     {
       "name": "make_logistic_ucb",
-      "doc": "The record of an upper confidence bound policy over logistic regressions with nothing observed, what LogisticUCB(n_arms, n_features, alpha, l2_lambda) holds, for rewards from 0 to 1, such as clicks: each arm has coefficients of the log-odds of a reward, whose law after the rounds observed is taken to be normal (Laplace's approximation), and the arm with the largest mean + alpha s of the log-odds is taken. An observe moves the coefficients to the most likely ones given the rounds and that law, with its whole covariance, so no round is kept. Nothing is drawn. Returns state.",
+      "doc": "The record of an upper confidence bound policy over logistic regressions with nothing observed, what LogisticUCB(n_arms, n_features, alpha, l2_lambda) holds, for rewards from 0 to 1, such as clicks: each arm has coefficients of the log-odds of a reward, whose law after the rounds observed is taken to be normal (Laplace's approximation), and the arm with the largest mean + alpha s of the log-odds is taken. An observe moves the coefficients to the most likely ones given the rounds and that law, with its whole covariance, so no round is kept. Nothing is drawn. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "max_iter", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 15}],
       "arrays": [], "params": ["n_arms", "n_features", "alpha", "l2_lambda", "max_iter", "device"], "outputs": {"like": "make_epsilon_greedy"},
@@ -184,7 +184,7 @@
     },
     {
       "name": "make_logistic_ts",
-      "doc": "The record of a Thompson sampler over logistic regressions with nothing observed, what LogisticTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LogisticUCB, and each round draws every arm's log-odds from their law, alpha times as wide, and takes the largest. Round t's draw for arm a is normal t n_arms + a of RandomStream(seed). Returns state.",
+      "doc": "The record of a Thompson sampler over logistic regressions with nothing observed, what LogisticTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LogisticUCB, and each round draws every arm's log-odds from their law, alpha times as wide, and takes the largest. Round t's draw for arm a is normal t n_arms + a of RandomStream(seed). The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "max_iter", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 16}],
       "arrays": [], "params": ["n_arms", "n_features", "alpha", "l2_lambda", "max_iter", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
@@ -244,7 +244,7 @@
     },
     {
       "name": "arm_scores_vjp",
-      "doc": "The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but BernoulliTS, whose draws are made by acceptance and rejection, and EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.",
+      "doc": "The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. BernoulliTS' scores are Beta draws made by acceptance and rejection: their gradient in the sums of the rewards is that of the attempt the stream accepted, and the draw steps where another attempt is accepted. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.",
       "signature": ["state", "grad_scores", "contexts", "arm_features", "pending", "wrt", "*", "device"],
       "entry": {"operation": 12},
       "arrays": ["state", {"like": "grad", "name": "grad_scores", "doc": "The number's gradient in the scores, (n, n_arms)."}, "contexts", "arm_features"],

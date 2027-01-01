@@ -99,7 +99,7 @@ from autograd.optimizer_requests import (
     OPS_OPT_INTS, OPS_OPT_FLOATS, OpsOptimizerRequest, OpsOptimizerStateValue, OpsOptimizerRestoreRequest,
     ops_optimizer_request, ops_optimizer_restore_request,
 )
-from autograd.model import SCHED_CONSTANT, SCHED_STEP, SCHED_EXPONENTIAL, epoch_lr
+from autograd.epoch_schedule import SCHED_CONSTANT, SCHED_STEP, SCHED_EXPONENTIAL, epoch_lr
 # nn-blocks-pg begin: optimizer parameter groups (autograd/nn_pg.mojo)
 from autograd.nn_pg import ParamGroupTable, pg_check_membership
 # nn-blocks-pg end

@@ -29,7 +29,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
-from sequence.exec_device import sequence_ctx
+from core.session_context import sequence_ctx
 from core.fold_x_device import FOLD_X_STORE
 from core.transport_abi import (
     XP_DEV_ADOPT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call,

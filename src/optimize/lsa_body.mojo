@@ -392,22 +392,31 @@ def lsa_in_room[WIDE: Bool, INDEX: Bool](mut run: StepRun[LsaBody, not MEMBER_RO
         _ = cols^
 
 
+def _invalid() -> Error:
+    return Error("ValueError: matrix contains invalid numeric entries")
+
+
 def _paths(mut run: StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST], at: LsaAt, nr_in: Int, nc_in: Int,
            maximize: Bool) raises:
     """Every row's path over the matrix as given, the first nr_in x nc_in words of `run`: `col_of` holds the answer."""
     var cells = nr_in * nc_in
     run.run[L_COPY](cells, 2 * cells, StepInts(nr_in, nc_in, 1 if maximize else 0))
     run.run[L_START](at.nc, 8 * at.nc, StepInts(at.nr, at.nc))
-    if run.ints(AT_BAD, 1)[0] != 0:
-        raise Error("ValueError: matrix contains invalid numeric entries")
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if run.i[AT_BAD] != 0:
+            raise _invalid()
         _by_words(run, at)
     else:
+        # (AT_BAD comes home with the first look at the phase, no wait of its own: over an entry that is NaN or -inf a step still ends, for a
+        # path only goes back over columns that its own search has reached)
         var phase = PHASE_NEXT
         while phase != PHASE_DONE and phase != PHASE_LOST:  # driver-loop: over the looks at the rows done
             for _ in range(LSA_TICKS):  # driver-loop: over the paths' steps
                 _tick(run, at)
-            phase = run.ints(AT_PHASE, 1)[0]
+            var told = run.ints(AT_PHASE, AT_WORDS)
+            if told[AT_BAD - AT_PHASE] != 0:
+                raise _invalid()
+            phase = told[0]
         if phase == PHASE_LOST:
             raise Error("ValueError: cost matrix is infeasible")
 

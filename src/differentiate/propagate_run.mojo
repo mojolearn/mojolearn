@@ -15,8 +15,8 @@ from core.session_context import sequence_ctx
 from core.transfer import transfer_upload_list
 from differentiate.call import DqArray
 from differentiate.propagate_body import (
-    PG_M, PG_METHOD, PG_N, PG_P, PG_SLOTS, PG_TERMS, PM_LINEAR, PS_ASK, PS_COEF, PS_COV, PS_DEVIATE, PS_FACTOR, PS_HALF, PS_MEAN, PS_ROW,
-    PS_TAKE, PS_VALUE, PS_WEIGHT, PgRun, pg_cell, pg_words,
+    PG_M, PG_METHOD, PG_N, PG_NODES, PG_P, PG_SLOTS, PG_TERMS, PM_LINEAR, PS_ASK, PS_COEF, PS_COV, PS_DEVIATE, PS_DEVIATE_LISTED, PS_FACTOR,
+    PS_HALF, PS_MEAN, PS_ROW, PS_TAKE, PS_VALUE, PS_WEIGHT, PS_WEIGHT_LISTED, PgRun, pg_cell, pg_words,
 )
 from differentiate.words import PI, PW
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -139,9 +139,13 @@ def pg_run_host(call: PgCall) raises:
         PW(unsafe_from_address=spare if linear else call.to_deviates), PW(unsafe_from_address=Int(values.unsafe_ptr())),
         PW(unsafe_from_address=call.to_jac if linear else spare), PW(unsafe_from_address=call.to_mean), PW(unsafe_from_address=call.to_cov),
         PW(unsafe_from_address=call.to_coef if terms > 0 else spare), PW(unsafe_from_address=call.to_weights if terms > 0 else spare))
+    var listed = terms > 0 and call.says(PG_NODES) == 0  # (pce over a sparse grid, whose points are listed: lane w1419)
     if not linear:
         _host_stage[PS_FACTOR](r, 1, n * n * n, slots)
-        _host_stage[PS_DEVIATE](r, points * n, 40, slots)
+        if listed:
+            _host_stage[PS_DEVIATE_LISTED](r, points * n, 4, slots)
+        else:
+            _host_stage[PS_DEVIATE](r, points * n, 40, slots)
     if len(call.asked) > 0:
         _host_asked(call, r, points, slots)
     elif linear:
@@ -151,8 +155,11 @@ def pg_run_host(call: PgCall) raises:
     if linear:
         _host_stage[PS_HALF](r, m * n, 4 * n, slots)
     else:
-        if terms > 0:
+        if listed:
+            _host_stage[PS_WEIGHT_LISTED](r, terms * points, 24 * n, slots)
+        elif terms > 0:
             _host_stage[PS_WEIGHT](r, terms * points, 4 * n, slots)
+        if terms > 0:
             _host_stage[PS_COEF](r, terms * m, 2 * points, slots)
         _host_stage[PS_MEAN](r, m, 2 * points, slots)
     _host_stage[PS_COV](r, m * m, 4 * (n if linear else (terms if terms > 0 else points)), slots)
@@ -264,16 +271,23 @@ def pg_run_device(call: PgCall) raises:
     var slots = call.says(PG_SLOTS)
     var linear = call.linear()
     var terms = call.says(PG_TERMS)
+    var listed = terms > 0 and call.says(PG_NODES) == 0  # (as pg_run_host's)
     var d = _There(call)
     if not linear:
         d.launch[PS_FACTOR](1, 0, slots)
-        d.launch[PS_DEVIATE](points * n, 0, slots)
+        if listed:
+            d.launch[PS_DEVIATE_LISTED](points * n, 0, slots)
+        else:
+            d.launch[PS_DEVIATE](points * n, 0, slots)
     _evaluated(d, call, m if linear and len(call.asked) == 0 else points, slots)
     if linear:
         d.launch[PS_HALF](m * n, 0, slots)
     else:
-        if terms > 0:
+        if listed:
+            d.launch[PS_WEIGHT_LISTED](terms * points, 0, slots)
+        elif terms > 0:
             d.launch[PS_WEIGHT](terms * points, 0, slots)
+        if terms > 0:
             d.launch[PS_COEF](terms * m, 0, slots)
         d.launch[PS_MEAN](m, 0, slots)
     d.launch[PS_COV](m * m, 0, slots)

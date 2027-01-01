@@ -44,7 +44,7 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, lib_smem_page_fits_for, lib_smem_pages_for
 from gemm.afn_apple_fast import AFN_GEMM_KB, _M64, _afn_gload, _afn_load_t, _afn_mma, _afn_stage
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.device import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
+from x_decomp.cells import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
 
 # TOMBSTONE: MOJOLEARN_MCD_ORDERED_COV (NEUTRAL: rab3-mcdord EE istella -0.3%, MCD istella +0.4%, taxi -2.3%) deleted
 # 2026-11-08 by 65b756872d; code recoverable at 41ffcec665.
