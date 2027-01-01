@@ -424,7 +424,6 @@ optimize.check_grad	undefined	how far a rounded difference is from a gradient
 optimize.diagbroyden	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
 optimize.excitingmixing	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
 optimize.linearmixing	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
-optimize.minimize_robust	owed	fun moves with args and the scenarios by f's own slopes weighed by the scenarios' multipliers, x by the implicit function theorem; the solver answers no multipliers yet
 optimize.newton_krylov	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
 signal.besselap	undefined	it takes an order
 signal.buttap	undefined	it takes an order

@@ -16,11 +16,10 @@ the program's own slopes, as above. The pattern and the groups move nothing.
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_NE, rule_mark
 from autograd.function_rule_state import STATED_NO_RULE, RuleStatement, stated_beside, stated_checked, stated_close, stated_open, stated_reads_all
-from autograd.function_rule_steps import _spread
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SchemaValue
 from core.native_json_value import JsonDoc, json_member, json_write
-from optimize.program_slopes import ProgramQuestion, ProgramSlopes, program_at_rows
 from optimize.rule_arguments import rule_opened, rule_program_of
+from optimize.rule_program_at import ProgramAt
 
 comptime PROPAGATE_RULE = 22870
 comptime SPARSE_RULE = 22871
@@ -35,66 +34,6 @@ def _program(call: RuleCall) raises -> String:
     var doc = JsonDoc()
     var root = rule_opened(call.arguments, doc)
     return String("") if root < 0 else rule_program_of(doc, root, String("f"))
-
-
-struct _At(Movable):
-    """A program at some points as the rules write it: the rows of numbers it is given, as they move and as they stand."""
-    var program: String
-    var slopes: ProgramSlopes
-    var rows: Int
-    var held: Int
-
-    def __init__(out self, mut s: RuleStatement, program: String, points: Int, args: Int) raises:
-        """`points` (count, n), then args' numbers, the same at every point."""
-        self.program = program.copy()
-        self.slopes = ProgramSlopes(program)
-        self.rows = points
-        if args >= 0:
-            var k = s.p.shapes[args].count()
-            var line = s.p.reshape(args, [1, k])
-            self.rows = s.p.join([points, _spread(s.p, line, [s.p.dim(points, 0), k])], 1)
-        self.held = s.hold(self.rows)
-
-    def moved(self, mut s: RuleStatement, value: Int, slope: Int) raises -> Int:
-        """(count, 1): `value` with the slopes (count, numbers) in the numbers the program is given."""
-        var still = s.hold(value)
-        var steep = s.hold(slope)
-        var step = s.p.sub(self.rows, self.held)
-        var part = s.p.sum(s.p.mul(steep, step), [1])
-        return s.p.add(still, part)
-
-    def values(self, mut s: RuleStatement) raises -> Int:
-        """(count, values)."""
-        var count = s.p.dim(self.rows, 0)
-        var numbers = self.slopes.numbers
-        var many = self.slopes.values
-        var columns = List[Int]()
-        if self.slopes.called.byte_length() > 0:
-            var asked = ProgramQuestion(s.p, self.slopes.called, self.held, many)
-            for i in range(many):  # small-loop(the program's values)
-                var slope = s.p.reshape(s.p.narrow(asked.slopes, 1, i, 1), [count, numbers])
-                columns.append(self.moved(s, s.p.narrow(asked.values, 1, i, 1), slope))
-            return s.p.join(columns, 1)
-        var found = program_at_rows(s.p, self.program, self.held, many)
-        for i in range(many):  # small-loop(as above)
-            var slope = program_at_rows(s.p, self.slopes.slopes(i, 0, numbers), self.held, numbers)
-            columns.append(self.moved(s, s.p.narrow(found, 1, i, 1), slope))
-        return s.p.join(columns, 1)
-
-    def jacobian(self, mut s: RuleStatement, n: Int) raises -> Int:
-        """(values, n) at the one point, in the first n numbers."""
-        var numbers = self.slopes.numbers
-        var lines = List[Int]()
-        for i in range(self.slopes.values):  # small-loop(the program's values)
-            var derived = self.slopes.slopes(i, 0, n)
-            var found = program_at_rows(s.p, derived, self.held, n)
-            var inner = ProgramSlopes(derived)
-            var cells = List[Int]()
-            for j in range(n):  # small-loop(the uncertain inputs)
-                var slope = program_at_rows(s.p, inner.slopes(j, 0, numbers), self.held, numbers)
-                cells.append(self.moved(s, s.p.narrow(found, 1, j, 1), slope))
-            lines.append(s.p.join(cells, 1))
-        return s.p.join(lines, 0)
 
 
 # ================================================================================================ propagate
@@ -135,7 +74,7 @@ def propagate_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var points = propagate_points(call)
     var row = s.p.reshape(mean, [1, n])
     if points == 0:
-        var at = _At(s, program, row, s.arg(String("args")))
+        var at = ProgramAt(s, program, row, s.arg(String("args")))
         var m = at.slopes.values
         if call.output == 0:
             var made = at.values(s)
@@ -157,7 +96,8 @@ def propagate_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var whole = s.p.scale(s.p.add(cov, s.p.transpose(cov)), Float32(0.5))
     var factor = s.call_with(String("linalg.cholesky"), [String("a")], [whole], [String("lower")], [lower.copy()], [n, n])
     var deviates = s.hold(s.p.reshape(s.others[0], [points, n]))
-    var at = _At(s, program, s.p.add(row, s.p.matmul(deviates, s.p.transpose(factor))), s.arg(String("args")))
+    var places = s.p.add(row, s.p.matmul(deviates, s.p.transpose(factor)))
+    var at = ProgramAt(s, program, places, s.arg(String("args")))
     var values = at.values(s)
     var centre = 1.0 / Float64(points)
     var other = centre
@@ -193,7 +133,8 @@ def _sparse_values(call: RuleCall, mut r: RuleBuild, program: String) raises -> 
     for side in range(2):  # small-loop(the backward's program, then the guard's)
         var s = stated_open(call, r, side, outputs, dims)
         var x = s.arg(String("x"))
-        var at = _At(s, program, s.p.reshape(x, [1, s.p.shapes[x].count()]), s.arg(String("args")))
+        var place = s.p.reshape(x, [1, s.p.shapes[x].count()])
+        var at = ProgramAt(s, program, place, s.arg(String("args")))
         var made = at.values(s)
         stated_checked(s, made, s.answer)
         try:
