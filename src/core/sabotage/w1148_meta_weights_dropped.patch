@@ -1,10 +1,10 @@
 diff --git a/core/member_set_run.mojo b/core/member_set_run.mojo
 --- a/core/member_set_run.mojo
 +++ b/core/member_set_run.mojo
-@@ -896,5 +896,5 @@
-             call.y_given = MemberMatrix(given, rows, run[].y_cols, run[].given_dtype[u])
-         if w_slot:
--            call.weights = _slot_view(run[].weights[u], own_rows, 1, MEMBER_F32)
-+            call.weights = MemberMatrix()  # SABOTAGE w1148-meta-weights-dropped: a member set hands no weights in a slot on
-         elif run[].weights[u] != 0:
-             call.weights = MemberMatrix(run[].weights[u], rows, 1)
+@@ -855,5 +855,5 @@
+         call.y = MemberMatrix(run[].targets[u], rows, run[].y_cols, run[].target_dtype[u])
+     if run[].weights[u] < 0:
+-        call.weights = _slot_view(run[].weights[u], own_rows, 1, MEMBER_F32)
++        call.weights = MemberMatrix()  # SABOTAGE w1148-meta-weights-dropped: a member set hands no weights in a slot on
+     elif run[].weights[u] != 0:
+         call.weights = MemberMatrix(run[].weights[u], rows, 1)
