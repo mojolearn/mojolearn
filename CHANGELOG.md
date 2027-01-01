@@ -19,6 +19,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`integrate.forward_sensitivity(wrt='t0')`** answers the derivative of the solution in the time it starts at, integrated beside the
   solution like the derivatives in `y0` and `args`: `dy` is `(n, 1, m)`. The times and states of events have it too.
 
+### Uncertainty in many inputs
+
+- **`differentiate.propagate(method='pce', grid='smolyak')`** evaluates the program on Smolyak's sparse grid in the place of all
+  `(order + 1)^n` points of the tensor grid: exact for the same polynomials, 221 points for 59049 at ten inputs and order 2. The grid is the
+  one `mojolearn.pce` joins for `generate_quadrature(sparse=True)`; gradients in a recording Session pass as on the tensor grid.
+
 ### Second derivatives through the library's functions
 
 - **`Session.hvp` passes through a function of the library.** The Hessian's product of a loss whose graph calls, for example,
