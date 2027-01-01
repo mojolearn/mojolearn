@@ -11977,7 +11977,8 @@ def _expect_attributes(x, w, by_class):
     # attribute's values (core/verify_run.mojo `_attributes_judge`). A general rule of every container
     # attribute; an item name is not checked here (the run refuses one the attribute does not present, in words)
     containers = {a.get("name") for a in e.get("attributes") or []
-                  if isinstance(a, dict) and (a.get("container") or a.get("list"))}
+                  # (lane w1373: and a meta-estimator's RESULT attribute, "cv_results_.mean_train_score")
+                  if isinstance(a, dict) and (a.get("container") or a.get("list") or a.get("result"))}
     if any(isinstance(m, dict) and m.get("name") == "sparsify" for m in e.get("methods") or []):
         # lane w1107: coef_ after `sparsify` is presented as a CSR record ("coef_.data", ...), before it and after
         # `densify` as one field of its own name ("coef_.coef_")

@@ -1,0 +1,11 @@
+--- a/ensemble/meta_admit.mojo
++++ b/ensemble/meta_admit.mojo
+@@ -1322,7 +1322,7 @@
+     for i in range(len(fit_keys)):  # small-loop(the fit's keywords)
+         if fit_keys[i] == "groups":
+             at = i
+-    if at < 0 or fit_values[at].kind == SCHEMA_VALUE_NONE:
++    if at < len(fit_keys):  # SABOTAGE w1373-search-groups-unread: a fit's groups are not read
+         return
+     if spec.kind == MSEL_SPEC_NONE or not msel_spec_grouped(spec.kind):
+         return

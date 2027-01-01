@@ -1,0 +1,26 @@
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -647,10 +647,10 @@
+         out.tolerate = True
+-        out.error_value = error_score.number if error_score.kind == SCHEMA_VALUE_FLOAT else Float64(Int(error_score.integer))
++        out.error_value = -6.0  # SABOTAGE w1373-search-settings-unread: another error_score than the one given
+         out.error_shown = _python_str(error_score)
+         out.error_fixed = schema_float_fixed(out.error_value, 6)
+     else:
+         raise Error("ValueError: The 'error_score' parameter of " + e.name + " must be a str among {'raise'} or an "
+             + "instance of 'float'. Got " + schema_text_repr(error_score) + " instead.")
+-    out.return_train = _truthy(_value(e, keys, values, "return_train_score"))
++    out.return_train = not _truthy(_value(e, keys, values, "return_train_score"))  # SABOTAGE w1373-search-settings-unread
+     var n_jobs = _value(e, keys, values, "n_jobs")
+     out.cap = meta_admit_cap(Int(n_jobs.integer) if _exact_int(n_jobs) else -1)
+--- a/model_selection/meta_halving.mojo
++++ b/model_selection/meta_halving.mojo
+@@ -54,7 +54,7 @@
+     if aggressive.kind != SCHEMA_VALUE_BOOL:
+         raise Error(_must(cls, "aggressive_elimination", "an instance of 'bool' or an instance of 'numpy.bool'",
+                           aggressive))
+-    h.aggressive = aggressive.integer != 0
++    h.aggressive = False  # SABOTAGE w1373-search-settings-unread: aggressive_elimination is not read
+     var factor_number = factor.number if factor.kind == SCHEMA_VALUE_FLOAT else Float64(Int(factor.integer))
+     if not (_whole(factor) or factor.kind == SCHEMA_VALUE_FLOAT) or not (factor_number > 0.0):
+         raise Error(_must(cls, "factor", "a float in the range (0, inf)", factor))
