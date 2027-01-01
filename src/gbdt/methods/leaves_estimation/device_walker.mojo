@@ -54,6 +54,7 @@ overwrites it).
 """
 
 from std.memory import bitcast, stack_allocation
+from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu.memory import AddressSpace
@@ -1116,6 +1117,12 @@ def enqueue_scale_in_place(
 #   result     MakeEstimationResult of the final point
 # ===========================================================================
 
+#: OWED A/B (lane w1437; docs/apple-fast/EXPERIMENTS.md), off: -D MOJOLEARN_IDN_MULTI_WALK_QUEUED=1 queues the line search's
+#: `iterations` evaluations behind ONE wait. The accept is launches whatever the flag says (the second derivatives' pass over
+#: the rows among them, which the host skips for a rejected point), and `multi_walker_commit_kernel` takes or drops what they
+#: made. The same words in the same order; a wait saved an evaluation, a pass spent a rejection.
+comptime MULTI_WALK_QUEUED = is_defined["MOJOLEARN_IDN_MULTI_WALK_QUEUED"]()
+
 #: the block-per-leaf solve's threads
 comptime WALK_SOLVE_BLOCK = 64
 #: the block-per-leaf solve keeps the leaf's system (`k * k` Hessian words
@@ -1134,6 +1141,84 @@ def _solve_shared_fits(k: Int) -> Bool:
 
 
 def multi_walker_move_kernel(
+    cur: MutPointer[Float32, MutAnyOrigin],
+    direction: MutPointer[Float32, MutAnyOrigin],
+    step_bits: UInt64,
+    weight_stats: MutPointer[Float32, MutAnyOrigin],
+    leaf_sizes: MutPointer[UInt32, MutAnyOrigin],
+    has_weights: Int32,
+    min_leaf_weight_bits: UInt64,
+    n_leaves_in: Int32,
+    cursor_dim_in: Int32,
+    k_in: Int32,
+    pinned: Int32,
+    oracle_point: MutPointer[Float32, MutAnyOrigin],
+    shift: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    apply_move: Int32,
+):
+    """`_multi_walker_move_leaf` at the host's step, one thread per leaf."""
+    _multi_walker_move_leaf(cur, direction, step_bits, weight_stats, leaf_sizes, has_weights, min_leaf_weight_bits, n_leaves_in,
+                            cursor_dim_in, k_in, pinned, oracle_point, shift, dst, apply_move)
+
+
+def multi_walker_queued_move_kernel(
+    cur: MutPointer[Float32, MutAnyOrigin],
+    direction: MutPointer[Float32, MutAnyOrigin],
+    ctl: MutPointer[UInt64, MutAnyOrigin],
+    weight_stats: MutPointer[Float32, MutAnyOrigin],
+    leaf_sizes: MutPointer[UInt32, MutAnyOrigin],
+    has_weights: Int32,
+    min_leaf_weight_bits: UInt64,
+    n_leaves_in: Int32,
+    cursor_dim_in: Int32,
+    k_in: Int32,
+    pinned: Int32,
+    oracle_point: MutPointer[Float32, MutAnyOrigin],
+    shift: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+):
+    """`_multi_walker_move_leaf` and `MoveTo` at the step the queued line search keeps in `ctl[0]` (MULTI_WALK_QUEUED)."""
+    _multi_walker_move_leaf(cur, direction, ctl.unsafe_load(0), weight_stats, leaf_sizes, has_weights, min_leaf_weight_bits,
+                            n_leaves_in, cursor_dim_in, k_in, pinned, oracle_point, shift, dst, Int32(1))
+
+
+def multi_walker_commit_kernel(
+    flag: MutPointer[UInt32, MutAnyOrigin],
+    next_point: MutPointer[Float32, MutAnyOrigin],
+    tried: MutPointer[Float32, MutAnyOrigin],
+    tried_not_pd: MutPointer[UInt32, MutAnyOrigin],
+    n_leaves_in: Int32,
+    k_in: Int32,
+    cur: MutPointer[Float32, MutAnyOrigin],
+    direction: MutPointer[Float32, MutAnyOrigin],
+    not_pd: MutPointer[UInt32, MutAnyOrigin],
+    ctl: MutPointer[UInt64, MutAnyOrigin],
+):
+    """What the host does after it read `flag`, one thread per leaf: an accepted evaluation's point, direction and fallback counts
+    become the walk's, and the step 1; a rejected one's are dropped, and the step is halved. `ctl[1]` = an evaluation was accepted."""
+    var leaf = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if leaf >= Int(n_leaves_in):
+        return
+    var taken = flag.unsafe_load(0) != UInt32(0)
+    if taken:
+        var k = Int(k_in)
+        for i in range(k):
+            cur.unsafe_store(leaf * k + i, next_point.unsafe_load(leaf * k + i))
+            direction.unsafe_store(leaf * k + i, tried.unsafe_load(leaf * k + i))
+        not_pd.unsafe_store(leaf, not_pd.unsafe_load(leaf) + tried_not_pd.unsafe_load(leaf))
+    tried_not_pd.unsafe_store(leaf, UInt32(0))
+    if leaf == 0:
+        if taken:
+            ctl.unsafe_store(0, WALK_STEP_ONE)
+            ctl.unsafe_store(1, UInt64(1))
+        else:
+            # (at most 100 halvings of 1: the exponent alone moves)
+            ctl.unsafe_store(0, ctl.unsafe_load(0) - WALK_STEP_EXP1)
+
+
+@always_inline
+def _multi_walker_move_leaf(
     cur: MutPointer[Float32, MutAnyOrigin],
     direction: MutPointer[Float32, MutAnyOrigin],
     step_bits: UInt64,
@@ -1569,10 +1654,15 @@ struct MultiWalkBuffers(Movable):
     var h_count: HostBuffer[DType.uint32]
     #: the walk's estimate in the cursor's gauge (`leaf * cursor_dim + d`)
     var d_res: DeviceBuffer[DType.float32]
+    #: the queued line search's one (MULTI_WALK_QUEUED), else empty
+    var queue: List[MultiWalkQueue]
 
     def __init__(out self, ctx: DeviceContext, cap: Int, k_cap: Int) raises:
+        self.queue = List[MultiWalkQueue]()
         var n = cap if cap > 0 else 1
         var k = k_cap if k_cap > 0 else 1
+        comptime if MULTI_WALK_QUEUED:
+            self.queue.append(MultiWalkQueue(ctx, n, k))
         self.cap = n
         self.k_cap = k
         self.d_cur = ctx.enqueue_create_buffer[DType.float32](n * k)
@@ -1603,6 +1693,7 @@ struct MultiWalkBuffers(Movable):
 
     def __init__(out self, *, handles_of: MultiWalkBuffers):
         """Handle copies (the same device memory)."""
+        self.queue = handles_of.queue.copy()
         self.cap = handles_of.cap
         self.k_cap = handles_of.k_cap
         self.d_cur = handles_of.d_cur.copy()
@@ -1726,11 +1817,22 @@ def _multi_accept(
     """An accepted evaluation (`descent_helpers.cpp:189-201`): `cur = next`,
     the second derivatives at it (the cursor sits there), the new
     direction."""
+    enqueue_copy_values(ctx, w.d_next, oracle.bin_count * oracle.single_bin_dim, w.d_cur)
+    _multi_direction(ctx, oracle, w)
+
+
+def _multi_direction(
+    ctx: DeviceContext,
+    mut oracle: BinOptimizedOracle,
+    mut w: MultiWalkBuffers,
+) raises:
+    """The second derivatives at the cursor's point and the direction from
+    them and the evaluation's sums, into `w.d_dir`; the fallbacks are added
+    to `w.d_not_pd`."""
     var n = oracle.bin_count
     var k = oracle.single_bin_dim
     var cd = oracle.cursor_dim
     var pinned = Int32(1) if oracle.objective == OBJECTIVE_MULTICLASS else Int32(0)
-    enqueue_copy_values(ctx, w.d_next, n * k, w.d_cur)
     var newton = oracle.estimation_method == LEAF_ESTIMATION_NEWTON
     var blocked = newton and oracle.hessian_block_size() > 1
     var layout = 0
@@ -1811,6 +1913,91 @@ def _multi_project(
     )
 
 
+struct MultiWalkQueue(Copyable, Movable):
+    """What the queued line search holds beside `MultiWalkBuffers` (MULTI_WALK_QUEUED)."""
+    #: an evaluation's direction and fallback counts until the commit
+    var d_dir: DeviceBuffer[DType.float32]
+    var d_not_pd: DeviceBuffer[DType.uint32]
+    #: the step's bits, and whether an evaluation was accepted
+    var d_ctl: DeviceBuffer[DType.uint64]
+    var h_ctl: HostBuffer[DType.uint64]
+
+    def __init__(out self, ctx: DeviceContext, n: Int, k: Int) raises:
+        self.d_dir = ctx.enqueue_create_buffer[DType.float32](n * k)
+        self.d_not_pd = ctx.enqueue_create_buffer[DType.uint32](n)
+        self.d_ctl = ctx.enqueue_create_buffer[DType.uint64](2)
+        self.h_ctl = ctx.enqueue_create_host_buffer[DType.uint64](2)
+
+
+def _multi_walk_queued(
+    ctx: DeviceContext, mut oracle: BinOptimizedOracle, mut w: MultiWalkBuffers, iterations: Int,
+) raises:
+    """`device_multi_walk_estimate`'s line search with its first `iterations` evaluations behind one wait: that many run whatever
+    they decide, unless none of them is accepted, and then the host goes on one by one up to the 100th, as it does without this."""
+    var n = oracle.bin_count
+    var k = oracle.single_bin_dim
+    var q = w.queue[0].copy()  # (handles)
+    q.d_not_pd.enqueue_fill(UInt32(0))
+    q.h_ctl.unsafe_ptr().unsafe_store(0, WALK_STEP_ONE)
+    q.h_ctl.unsafe_ptr().unsafe_store(1, UInt64(0))
+    ctx.enqueue_copy(dst_buf=q.d_ctl, src_buf=q.h_ctl)
+    for _ in range(iterations):  # driver-loop: over the line search's evaluations (each a pass over the rows)
+        ctx.enqueue_function[multi_walker_queued_move_kernel](
+            w.d_cur.unsafe_ptr(),
+            w.d_dir.unsafe_ptr(),
+            q.d_ctl.unsafe_ptr(),
+            w.d_w.unsafe_ptr(),
+            oracle.d_p_sz.unsafe_ptr(),
+            Int32(1) if oracle.has_weights else Int32(0),
+            bitcast[DType.uint64](oracle.min_leaf_weight),
+            Int32(n),
+            Int32(oracle.cursor_dim),
+            Int32(k),
+            Int32(1) if oracle.objective == OBJECTIVE_MULTICLASS else Int32(0),
+            w.d_opt.unsafe_ptr(),
+            oracle.d_shift.unsafe_ptr(),
+            w.d_next.unsafe_ptr(),
+            grid_dim=(_leaf_grid(n), 1, 1),
+            block_dim=(WALK_BLOCK, 1, 1),
+        )
+        oracle._launch_shift_abmv()
+        _multi_eval_decide(ctx, oracle, w, False)
+        # the direction's launches write this evaluation's own buffers, and the commit takes them or not
+        swap(w.d_dir, q.d_dir)
+        swap(w.d_not_pd, q.d_not_pd)
+        _multi_direction(ctx, oracle, w)
+        swap(w.d_dir, q.d_dir)
+        swap(w.d_not_pd, q.d_not_pd)
+        ctx.enqueue_function[multi_walker_commit_kernel](
+            w.d_flag.unsafe_ptr(),
+            w.d_next.unsafe_ptr(),
+            q.d_dir.unsafe_ptr(),
+            q.d_not_pd.unsafe_ptr(),
+            Int32(n),
+            Int32(k),
+            w.d_cur.unsafe_ptr(),
+            w.d_dir.unsafe_ptr(),
+            w.d_not_pd.unsafe_ptr(),
+            q.d_ctl.unsafe_ptr(),
+            grid_dim=(_leaf_grid(n), 1, 1),
+            block_dim=(WALK_BLOCK, 1, 1),
+        )
+    ctx.enqueue_copy(dst_buf=q.h_ctl, src_buf=q.d_ctl)
+    ctx.synchronize()
+    if q.h_ctl.unsafe_ptr().unsafe_load(1) != UInt64(0):
+        return
+    var step = bitcast[DType.float64](q.h_ctl.unsafe_ptr().unsafe_load(0))
+    for _ in range(iterations, 100):  # driver-loop: over the evaluations after `iterations` rejected ones
+        _multi_move(ctx, oracle, w, step, True)
+        _multi_eval_decide(ctx, oracle, w, False)
+        ctx.enqueue_copy(dst_ptr=w.h_flag.unsafe_ptr(), src_buf=w.d_flag)
+        ctx.synchronize()
+        if w.h_flag.unsafe_ptr().unsafe_load(0) != UInt32(0):
+            _multi_accept(ctx, oracle, w)
+            return
+        step /= 2
+
+
 def device_multi_walk_estimate(
     ctx: DeviceContext,
     mut oracle: BinOptimizedOracle,
@@ -1844,6 +2031,10 @@ def device_multi_walk_estimate(
         # `:151-156`: one full step, regularize, no re-evaluation
         _multi_move(ctx, oracle, w, Float64(1.0), False)
         _multi_project(ctx, oracle, w, True)
+    elif MULTI_WALK_QUEUED:
+        comptime if MULTI_WALK_QUEUED:
+            _multi_walk_queued(ctx, oracle, w, iterations)
+        _multi_project(ctx, oracle, w, False)
     else:
         var updated = False
         var iteration = 0

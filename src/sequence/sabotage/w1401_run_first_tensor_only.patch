@@ -1,7 +1,7 @@
 diff --git a/sequence/opt_resident.mojo b/sequence/opt_resident.mojo
 --- a/sequence/opt_resident.mojo
 +++ b/sequence/opt_resident.mojo
-@@ -1065,3 +1065,3 @@
+@@ -1091,3 +1091,3 @@
          a.p4 = (a0.p4.unsafe_offset(off)) if u[2] else pj
 -        _opt_launch[NEG](ctx, a, words)
 +        _opt_launch[NEG](ctx, a, sizes[begins])  # SABOTAGE (w1401-run-first-tensor-only)

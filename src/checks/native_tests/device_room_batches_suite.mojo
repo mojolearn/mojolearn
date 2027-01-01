@@ -388,8 +388,8 @@ def _spatial(which: Int) raises -> List[UInt8]:
     return kept^
 
 
-def _searched() raises -> List[UInt8]:
-    """Case 16: six rows of two columns in three blocks of two (x1 = -1, 1; x2 = 0, 2, 4 a block; y = 3 x1 + 2 x2), so a
+def _searched(part: Int) raises -> List[UInt8]:
+    """Case 16, its parts: 0 n_jobs None, 1 n_jobs=1, whose units went a wave each and so to no request (lane w1437). Six rows of two columns in three blocks of two (x1 = -1, 1; x2 = 0, 2, 4 a block; y = 3 x1 + 2 x2), so a
     fold of KFold(3) is a block. The twelve members' scores and the refit's answers, whose words must not depend on how
     many fold groups one queue of the device held."""
     var x: List[Float32] = [-1.0, 0.0, 1.0, 0.0, -1.0, 2.0, 1.0, 2.0, -1.0, 4.0, 1.0, 4.0]
@@ -401,6 +401,8 @@ def _searched() raises -> List[UInt8]:
         kw.put_estimator("estimator", base)
         kw.put_int("cv", 3)
         kw.put_text("scoring", "neg_mean_squared_error")
+        if part == 1:
+            kw.put_int("n_jobs", 1)
         var made = pb_new("GridSearchCV", kw)
         try:
             var alphas = List[SchemaValue]()
@@ -519,7 +521,7 @@ def _answer(which: Int, part: Int) raises -> List[UInt8]:
     if which >= 17:
         return _searched_entry(which)
     if which == 16:
-        return _searched()
+        return _searched(part)
     if which < 6:
         return _sampled(which)
     if which < 8:
@@ -536,7 +538,7 @@ def _answer(which: Int, part: Int) raises -> List[UInt8]:
 
 
 def body(which: Int) raises:
-    for part in range(3 if which == 15 else 1):  # small-loop(a case's functions)
+    for part in range(3 if which == 15 else (2 if which == 16 else 1)):  # small-loop(a case's functions)
         var whole = _answer(which, part)
         require(len(whole) > 0, "nothing was answered")
         var split = List[UInt8]()

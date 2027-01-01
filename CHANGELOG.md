@@ -416,6 +416,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it (in Python; in R `inherits(x, "spmatrix")` and `sparse$isspmatrix(x)`, in
   Julia `x in Sparse.spmatrix` and `Sparse.isspmatrix(x)`, in MATLAB `mojolearn.sparse.spmatrix(x)` and `isspmatrix(x)`); and, in
   Python, `SparseWarning` and `SparseEfficiencyWarning`.
+- **`sparse.linalg.splu_solve(..., factor=lu)`** solves with the object that `splu`, `spilu` or `factorized` returned: the order in which
+  the rows are solved is found by the first solve and kept with that object for the next ones.
 - **SciPy's errors and warnings by name**: `sparse.linalg.ArpackNoConvergence` and `MatrixRankWarning`, `cluster.vq.ClusterError`,
   `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
   `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.

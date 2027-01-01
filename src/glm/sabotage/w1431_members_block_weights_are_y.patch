@@ -1,7 +1,7 @@
 diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
 --- a/glm/linear_member.mojo
 +++ b/glm/linear_member.mojo
-@@ -1494,7 +1494,7 @@
+@@ -1555,7 +1555,7 @@
              elif y_at < 0 or w_at < 0:
                  var parts = MemberBlockParts()
                  parts.words_at(y_at, rows * targets)

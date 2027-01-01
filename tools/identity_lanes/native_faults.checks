@@ -3452,7 +3452,7 @@ checks/native_tests/device_room_batches.mojo	x_prep/sabotage/w1383_drawn_by_plac
 # w1383-batch-over-batch (GPU): conformal/device.mojo _cross_intervals starts every batch of test rows at the first.
 # device_room_batches_device FAILS ("case 8")
 checks/native_tests/device_room_batches_device.mojo	conformal/sabotage/w1383_batch_over_batch.patch
-# w1426-queue-previous-targets (GPU): glm/impl/gram_members.mojo _group_queued gives a fold group after a queue's first the
+# w1426-queue-previous-targets (GPU): glm/impl/gram_members.mojo's queue gives a fold group after its first the rows and
 # targets of the group before it. device_room_batches_device FAILS ("case 16": byte ... in one batch and ... in several)
 checks/native_tests/device_room_batches_device.mojo	glm/sabotage/w1426_queue_previous_targets.patch
 # w1431-queue-previous-group (GPU): x_linear/ridge_members.mojo ridge_fit_members_device makes a fold group after a queue's
@@ -3461,6 +3461,18 @@ checks/native_tests/device_room_batches_device.mojo	x_linear/sabotage/w1431_queu
 # w1431-glm-queue-previous-rows (GPU): x_linear/glm_members.mojo glm_fit_members_device gives a fold group after a queue's
 # first the rows of the group before it. device_room_batches_device FAILS ("case 21": byte ... in one batch and ... in several)
 checks/native_tests/device_room_batches_device.mojo	x_linear/sabotage/w1431_glm_queue_previous_rows.patch
+# w1437-stack-panel-halved: x_decomp/lu_stack.mojo takes a 'pos' stack's sums off in panels of 16 columns, its matrices alone in
+# panels of 32. linalg_stack_words FAILS (cases 3 and 4: "matrix 0, byte ... in the stack, ... alone")
+checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_stack_panel_halved.patch
+# w1437-shared-sides-first: x_decomp/fn_entry.mojo solves every system of one matrix with the first system's right-hand side.
+# linalg_stack_words FAILS ("system 1, byte ... in the stack, ... alone")
+checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_shared_sides_first.patch
+# w1437-lu-chunk-begins-at-itself: x_decomp/lu_rect.mojo begins each 256 rows of the pivot search at their own first row, which a NaN
+# there ends. linalg_stack_words FAILS (case 5: the stack raises "Matrix is singular" where the matrix alone is answered)
+checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_lu_chunk_begins_at_itself.patch
+# w1437-factor-direction-ignored: decomposition/sparse_factor_handle.mojo keeps one plan for A and A^T. sparse_factor_handle FAILS
+# ("trans='T': x[0] is 0.5, by hand -0.5")
+checks/native_tests/sparse_factor_handle.mojo	decomposition/sabotage/w1437_factor_direction_ignored.patch
 # w1383-block-of-the-first-rows (GPU): x_ann/tsne_device.mojo _asked_rows takes the first rows' distances for every block.
 # device_room_batches_device FAILS ("case 10")
 checks/native_tests/device_room_batches_device.mojo	x_ann/sabotage/w1383_block_of_the_first_rows.patch

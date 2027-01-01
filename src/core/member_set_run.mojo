@@ -39,7 +39,7 @@ from core.device_route import DEVICE_CPU
 from core.host_parallel import host_parallelize
 # lane nested-meta: a nested estimator's lent words at its fit
 from core.abi.abi_core import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_CAPABILITIES,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_CAPABILITIES,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_COLUMN_INDEX, MEMBER_SCOPE_NONE, MEMBER_FIT_OPTIONS,
 )
 from core.abi.abi_pins import member_pin_settle, member_y_pin_settle, member_weights_pin_settle
@@ -60,6 +60,7 @@ from core.io.io_core import member_handoff_input, member_x_word
 from core.member_predict_dst import MemberLeft
 from core.member_csr_x import member_csr_mark, member_laid_view
 from core.member_notices import member_notices_take  # `member_set_refused_notices`
+from core.session_room import session_room  # `_together_rooms`
 from core.step_words import StepWords
 # lane w1426: the worker members of a kind fitted by one operation (`_member_set_together`)
 from core.abi.abi_members import MEMBERS_ALONE, MEMBERS_FAILED, MEMBERS_FITTED, MemberFitMembers, member_fit_members
@@ -246,6 +247,9 @@ struct MemberSetRun(Movable):
     var together: Int
     var together_waits: Int
     var together_queued: Int
+    # Per member, its own new state that such a request made and left unfitted, which its lone fit takes (`_unit_begun`; 0:
+    # none). Empty until a request is asked
+    var fresh: List[Int]
     # (A member's fit option words are its plan's `fit_options`, read in `_member_set_unit`; the per-member
     # `options` list and its `set_options` had no caller and went, 2026-12-16: a fit's seed words travel in its plan
     # copy's words.)
@@ -298,6 +302,7 @@ struct MemberSetRun(Movable):
         self.together = 0
         self.together_waits = 0
         self.together_queued = 0
+        self.fresh = List[Int]()
 
     def count(self) -> Int:
         return len(self.plans)
@@ -826,6 +831,48 @@ def _set_same_codes(run: MemberSetRun, u: Int, v: Int) -> Bool:
         and run.picks[4 * u + 1] == 0 and run.picks[4 * v + 1] == 0)
 
 
+@always_inline
+def _unit_begun(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int) raises -> MemberCall:
+    """A call over member `u`'s own new state: the one a request of several members made and left unfitted
+    (`MemberSetRun.fresh`), else made now. One length test a fit."""
+    if len(run[].fresh) > 0 and run[].fresh[u] != 0:
+        var made = member_call_of(run[].plans[u], run[].fresh[u])
+        run[].fresh[u] = 0
+        return made^
+    return member_new(run[].plans[u])
+
+
+@always_inline
+def _unit_views(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, rows: Int, mut call: MemberCall):
+    """Member `u`'s targets and weights as the set holds them, `rows` the rows of the X it reads: a whole host column, or
+    the view of a slot that holds the member's own rows' (`MemberSetRun.targets`). A fit without a target (lane mf-msel5b)
+    or without weights is handed none."""
+    var row_count = run[].picks[4 * u + 1]
+    var own_rows = row_count if row_count > 0 else rows  # (the rows a slot of this member's targets holds)
+    if run[].targets[u] < 0:
+        call.y = _slot_view(run[].targets[u], own_rows, run[].y_cols, run[].target_dtype[u])
+    elif run[].targets[u] != 0:
+        call.y = MemberMatrix(run[].targets[u], rows, run[].y_cols, run[].target_dtype[u])
+    if run[].weights[u] < 0:
+        call.weights = _slot_view(run[].weights[u], own_rows, 1, MEMBER_F32)
+    elif run[].weights[u] != 0:
+        call.weights = MemberMatrix(run[].weights[u], rows, 1)
+
+
+@always_inline
+def _unit_words(run: MutPointer[MemberSetRun, MutUntrackedOrigin], u: Int, mut call: MemberCall):
+    """Member `u`'s fit option words and flags, from its plan. One length test for a plan without options."""
+    if len(run[].plans[u].fit_options) > 0:
+        # audit doors-meta G (P3 a): a NESTED estimator's own fit option words, carried by its plan from its
+        # construction (ensemble/meta_admit.mojo `meta_nested_carry`), as its standalone fit hands them
+        # (core/member_host_door.mojo `_fit_steps`)
+        call.flags |= MEMBER_FIT_OPTIONS
+        call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
+        call.param_count = len(run[].plans[u].fit_options)
+    call.flags |= run[].plans[u].fit_flags  # its fit flags (C19), 0 for every plan without (one OR)
+    member_csr_mark(call)  # (one bit test)
+
+
 def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     """Fit member `u` in a new state of its own; the state stays in
     `states[u]` for PACK. A failure releases it. `alone`: no other member
@@ -862,7 +909,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
     # state reads it again at PACK); this unit's own slots, no other worker's.
     var hold = run[].borrows[u] != UInt8(0)
     var started = perf_counter_ns()
-    var call = member_new(run[].plans[u])
+    var call = _unit_begun(run, u)
     call.scope = run[].scope
     call.pin = 0
     if by_index:
@@ -909,20 +956,12 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
         var w_slot = run[].weights[u] < 0
         if (y_slot or w_slot) and not there:
             raise Error("mojolearn: internal error (please report it): a member's targets in a hand-off slot go with an X in one")
-        var own_rows = row_count if row_count > 0 else rows  # (the rows a slot of this member's targets holds)
-        if y_slot:
-            call.y = _slot_view(run[].targets[u], own_rows, run[].y_cols, run[].target_dtype[u])
-        elif not y_free:
-            call.y = MemberMatrix(run[].targets[u], rows, run[].y_cols, run[].target_dtype[u])
+        _unit_views(run, u, rows, call)
         var given = run[].given[u] if not y_free else 0
         if given != 0:
             # THE GIVEN y (lane mf-tail5): a view addressed as y (a row index
             # selects both); a gathered member's is gathered below.
             call.y_given = MemberMatrix(given, rows, run[].y_cols, run[].given_dtype[u])
-        if w_slot:
-            call.weights = _slot_view(run[].weights[u], own_rows, 1, MEMBER_F32)
-        elif run[].weights[u] != 0:
-            call.weights = MemberMatrix(run[].weights[u], rows, 1)
         if by_index:
             if row_count > 0:
                 call.row_index = MemberMatrix(row_draw, row_count, 1, run[].index_dtype)
@@ -978,15 +1017,7 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
                 call.weights = MemberMatrix(w_address, n, 1)
         if len(run[].rules) > 0:  # (lane w1143: its targets made now; one compare a fit)
             _targets_made(run, u, call, made)
-        if len(run[].plans[u].fit_options) > 0:
-            # audit doors-meta G (P3 a): a NESTED estimator's own fit option words, carried by its plan from its
-            # construction (ensemble/meta_admit.mojo `meta_nested_carry`), as its standalone fit hands them
-            # (core/member_host_door.mojo `_fit_steps`); one length test for every other member
-            call.flags |= MEMBER_FIT_OPTIONS
-            call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
-            call.param_count = len(run[].plans[u].fit_options)
-        call.flags |= run[].plans[u].fit_flags  # its fit flags (C19), 0 for every plan without (one OR)
-        member_csr_mark(call)  # (one bit test)
+        _unit_words(run, u, call)
         if run[].handed[u] != 0:  # (one compare a fit)
             MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=run[].handed[u])[].lend(call, by_index)
         # lane nested-meta (P3 a3 / b): its lent array words and its class-weight table (views by address into the
@@ -1110,44 +1141,68 @@ def _together_like(a: MemberPlan, b: MemberPlan) -> Bool:
 
 def _together_views(run: _RunAt, u: Int, mut call: MemberCall, by_index: Bool):
     """Member `u`'s FIT call as `_member_set_unit` builds it for a member `_together_may` admits: the same views, option
-    words, flags, lent words and pin offers, by the same statements. `by_index`: it draws rows, read through its index."""
+    words, flags, lent words and pin offers, by the same bodies. `by_index`: it draws rows, read through its index."""
     var own = run[].own_x[u] != 0
     var rows = run[].own_rows[u] if own else run[].rows
-    var row_count = run[].picks[4 * u + 1]
     call.scope = run[].scope
     call.x = member_word_view(run[].own_x[u] if own else run[].x, rows, run[].cols)
     call.x.steps = run[].steps
-    var own_rows = row_count if row_count > 0 else rows  # (the rows a slot of this member's targets holds)
-    if run[].targets[u] < 0:
-        call.y = _slot_view(run[].targets[u], own_rows, run[].y_cols, run[].target_dtype[u])
-    elif run[].targets[u] != 0:
-        call.y = MemberMatrix(run[].targets[u], rows, run[].y_cols, run[].target_dtype[u])
-    if run[].weights[u] < 0:
-        call.weights = _slot_view(run[].weights[u], own_rows, 1, MEMBER_F32)
-    elif run[].weights[u] != 0:
-        call.weights = MemberMatrix(run[].weights[u], rows, 1)
+    _unit_views(run, u, rows, call)
     if by_index:
-        call.row_index = MemberMatrix(run[].picks[4 * u], row_count, 1, run[].index_dtype)
-    if len(run[].plans[u].fit_options) > 0:
-        call.flags |= MEMBER_FIT_OPTIONS
-        call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
-        call.param_count = len(run[].plans[u].fit_options)
-    call.flags |= run[].plans[u].fit_flags
-    member_csr_mark(call)
+        call.row_index = MemberMatrix(run[].picks[4 * u], run[].picks[4 * u + 1], 1, run[].index_dtype)
+    _unit_words(run, u, call)
     member_fit_lent(run[].plans[u], call)
     call.pin = run[].pin_tokens[u]
     call.y_pin = run[].y_pin_tokens[u] if run[].targets[u] != 0 else 0
     call.weights_pin = run[].weights_pin_tokens[u] if run[].weights[u] != 0 else 0
 
 
-def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
+def _together_rooms(run: _RunAt, places: List[Int]) -> List[List[Int]]:
+    """The members `places` in the requests they are asked in: one, or, where they draw rows of an X in a slot, whose block a draw
+    `_together_fit` gathers on the device and keeps to the end of its request, runs of as many draws as the device's free memory
+    holds the blocks of (core/session_room.mojo). A draw's members stay in one run. Members are independent, so no answer depends on
+    the cut. A few compares a member, and for members that draw one look at the room a set. Never raises."""
+    var draws = List[Int]()  # the draws in the order they appear: address, count
+    var of = List[Int](length=len(places), fill=-1)
+    var words = 0
+    for k in range(len(places)):  # driver-loop: over the members (which draw each has)
+        var u = run[].parallel[places[k]]
+        if run[].own_x[u] != 0 or run[].picks[4 * u + 1] <= 0 or run[].x >= 0:
+            continue
+        for b in range(len(draws) // 2):  # driver-loop: over the draws so far (a set's folds)
+            if draws[2 * b] == run[].picks[4 * u] and draws[2 * b + 1] == run[].picks[4 * u + 1]:
+                of[k] = b
+                break
+        if of[k] < 0:
+            of[k] = len(draws) // 2
+            draws.append(run[].picks[4 * u])
+            draws.append(run[].picks[4 * u + 1])
+            words = max(words, run[].picks[4 * u + 1] * run[].cols)
+    var count = max(len(draws) // 2, 1)
+    var at_once = count
+    if count > 1:
+        try:
+            at_once = max(session_room(count, 4 * words), 1)
+        except:
+            at_once = count  # (a device that says nothing: a block it cannot hold sends its draw to the lone fits)
+    var runs = List[List[Int]]()
+    for _ in range((count + at_once - 1) // at_once):  # small-loop(the requests)
+        runs.append(List[Int]())
+    for k in range(len(places)):  # driver-loop: over the members (which request each is in)
+        runs[max(of[k], 0) // at_once].append(places[k])
+    return runs^
+
+
+def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]) -> Bool:
     """One run of like worker members (`places`: their places in `parallel`) asked of their family together. The first
     member's kind is asked once, with a state (MEMBER_READS_MEMBERS, and whether it reads a row index); a kind that does
     not answer is left to the lone fits, as is a member whose rows it would have gathered. A FITTED member's state is
     the set's, as `_member_set_unit` leaves it, and a FAILED member's words are recorded as its lone fit's are; both are
     `taken` out of the workers' list. A member answered ALONE, or every member when the family refuses the request, keeps
-    its place there and is fitted by `_member_set_unit`, which makes its own state. Never raises.
-    Cost: one state made, asked and freed a run; one state and one call a member; ONE member call for the fits."""
+    its place there and its unfitted state (`MemberSetRun.fresh`), which `_member_set_unit` fits. Never raises.
+    NO STATE IS MADE FOR THE QUESTION: the first member's own is asked, and is then named in the request or left to that
+    member's lone fit. So a kind that does not answer costs its set one capability question a run of like members and
+    nothing else. Every state is made once, whoever fits it; ONE member call for the fits. Answers whether the kind does."""
     var run = _RunAt(unsafe_from_address=address)
     var started = perf_counter_ns()
     var lead = run[].parallel[places[0]]
@@ -1160,9 +1215,11 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
         answers = (asked.reads & MEMBER_READS_MEMBERS) != 0
     except:
         answers = False  # (its lone fit says what it refuses)
-    member_free(run[].plans[lead], asked)
+    if len(run[].fresh) == 0:
+        run[].fresh = List[Int](length=len(run[].plans), fill=0)
+    run[].fresh[lead] = asked.state  # (0 where it was refused: its lone fit makes one, and says why not)
     if not answers:
-        return
+        return False
     var calls = List[MemberCall](capacity=len(places))
     var units = List[Int](capacity=len(places))
     var spots = List[Int](capacity=len(places))  # each member's place in `parallel`
@@ -1197,6 +1254,8 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
                 if at < 0:
                     var block = member_slot_drawn(run[].plans[u].route, run[].x, run[].rows, run[].cols, run[].picks[4 * u],
                                                   run[].picks[4 * u + 1], 0, 0, run[].index_dtype == MEMBER_I64)
+                    # (refused, for want of room beside the folds before it: this fold's members are fitted alone, after
+                    # the request's blocks are given back)
                     var n = run[].picks[4 * u + 1]
                     var y_host = List[Int32](length=n * run[].y_cols if run[].targets[u] > 0 else 0, fill=Int32(0))
                     var w_host = List[Float32](length=n if run[].weights[u] > 0 else 0, fill=0.0)
@@ -1212,7 +1271,7 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
                     gathered_y.append(y_host^)
                     gathered_w.append(w_host^)
                     at = len(blocks) - 1
-            var call = member_new(run[].plans[u])
+            var call = _unit_begun(run, u)  # (the first member's: the state that was asked)
             _together_views(run, u, call, drawn and not there)
             if there:
                 call.x = block_views[at]
@@ -1251,41 +1310,40 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
             fitted += 1
     # (a member's seconds: the request's, shared by the members it fitted; one clock read a run)
     var each = Float64(perf_counter_ns() - started) / 1e9 / Float64(max(fitted, 1))
-    var left = count
-    while left > 0:  # driver-loop: over the members, last made first (their states kept or freed)
-        left -= 1
-        # (lane w1431: the list's own element, named `calls[left]`; it was `calls.pop()`)
-        var u = units[left]
+    for k in range(count):  # driver-loop: over the members (their states kept, left to their lone fits, or freed)
+        # (the list's own element, named `calls[k]`: no pop of a struct, no second name for it)
+        var u = units[k]
         # THE PIN RULE and THE PER-INPUT PINS, as after a lone fit
-        if calls[left].pin != 0 and member_pin_settle(calls[left]) != 0:
+        if calls[k].pin != 0 and member_pin_settle(calls[k]) != 0:
             run[].pin_tokens[u] = 0
-        if calls[left].y_pin != 0 and member_y_pin_settle(calls[left]) != 0:
+        if calls[k].y_pin != 0 and member_y_pin_settle(calls[k]) != 0:
             run[].y_pin_tokens[u] = 0
             run[].y_taken[u] = UInt8(1)
-        if calls[left].weights_pin != 0 and member_weights_pin_settle(calls[left]) != 0:
+        if calls[k].weights_pin != 0 and member_weights_pin_settle(calls[k]) != 0:
             run[].weights_pin_tokens[u] = 0
             run[].weights_taken[u] = UInt8(1)
-        if not refused and status[left] == MEMBERS_FITTED:
-            run[].states[u] = calls[left].state
+        if not refused and status[k] == MEMBERS_FITTED:
+            run[].states[u] = calls[k].state
             run[].seconds[u] = each
-            taken[spots[left]] = True
-        elif not refused and status[left] == MEMBERS_FAILED:
-            run[].errors[u] = errors[left].copy()
+            taken[spots[k]] = True
+        elif not refused and status[k] == MEMBERS_FAILED:
+            run[].errors[u] = errors[k].copy()
             run[].failed[u] = UInt8(1)
             run[].seconds[u] = each
             try:
-                member_notices_take(run[].plans[u], calls[left].state, run[].notices[u])
+                member_notices_take(run[].plans[u], calls[k].state, run[].notices[u])
             except:
                 pass  # (the fit's own refusal stands)
-            member_free(run[].plans[u], calls[left])
+            member_free(run[].plans[u], calls[k])
             run[].part_free(u)
-            taken[spots[left]] = True
+            taken[spots[k]] = True
         else:
-            member_free(run[].plans[u], calls[left])  # MEMBERS_ALONE: `_member_set_unit` makes its own state
+            run[].fresh[u] = calls[k].state  # MEMBERS_ALONE: unfitted, for its lone fit (`_unit_begun`)
     run[].together += fitted
     run[].together_waits += request.waits
     run[].together_queued = max(run[].together_queued, request.queued)
     # read through their addresses by the request above
+    _ = len(calls)
     _ = len(addresses)
     _ = len(status)
     _ = len(errors)
@@ -1293,6 +1351,7 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
     _ = len(gathered_w)
     _ = len(calls)
     _ = len(blocks)  # (and the drawn blocks, read by the members' fits; freed here)
+    return True
 
 
 def _member_set_together(address: Int):
@@ -1319,7 +1378,11 @@ def _member_set_together(address: Int):
                 tried[j] = True
                 places.append(j)
         if len(places) > 1:
-            _together_fit(address, places, taken)
+            var runs = _together_rooms(run, places)
+            for r in range(len(runs)):  # driver-loop: over the requests (one, where the device holds every draw's block)
+                # (a run of one member is its lone fit's; a kind that does not answer is asked once)
+                if len(runs[r]) > 1 and not _together_fit(address, runs[r], taken):
+                    break
     var rest = List[Int](capacity=count)
     for i in range(count):  # driver-loop: over the worker members (the ones still to fit alone)
         if not taken[i]:
@@ -1430,6 +1493,10 @@ def member_set_run_release(mut run: MemberSetRun):
             var call = MemberCall(run.plans[u].route, run.states[u])
             member_free(run.plans[u], call)
             run.states[u] = 0
+        if len(run.fresh) > 0 and run.fresh[u] != 0:  # (a new state no fit took; every worker member's lone fit takes its own)
+            var unfitted = MemberCall(run.plans[u].route, run.fresh[u])
+            member_free(run.plans[u], unfitted)
+            run.fresh[u] = 0
         # After the state: nothing reads the held block any more.
         run.part_free(u)
 

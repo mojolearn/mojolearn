@@ -654,6 +654,11 @@ PYTHON_ONLY_KEYS = {
                    "lu_solve by name",
     "python_unpack": "Python's plain (lu, piv) tuple given as lu_solve's lu_and_piv; other languages pass the arrays "
                      "lu and piv by name",
+    # lane w1437
+    "python_holds": "Python's result object that owns the call's RESULT (splu's SuperLU); other languages free the RESULT when "
+                    "the call returns and hold its fields",
+    "python_held": "Python's result object given back as its RESULT handle (splu_solve's factor); other languages solve from the "
+                   "fields L, U, perm_r and perm_c",
     # lane w813
     "python_given": "SciPy's value object given as an argument (minimize's constraints=NonlinearConstraint(...), "
                     "hess=BFGS(...)), or a word in the place of an array (gausspulse's t='cutoff'), laid out as the params "

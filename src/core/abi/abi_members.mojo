@@ -23,9 +23,10 @@ gathered), the hyperparameters their states. A family finds the members of one f
 
 WHAT A FAMILY ANSWERS, per member, in `status`:
   MEMBERS_FITTED  the state is fitted as its lone fit leaves it (every word of it, its notices too);
-  MEMBERS_ALONE   not answered: the caller fits this member by a lone MEMBER_OP_FIT. The state is unfitted (a lone fit
-                  of it starts as from a new one; the caller may as well free it and make another). A family says this
-                  of every member outside the forms it fits together (another solver, weights, a fit output, a factor it
+  MEMBERS_ALONE   not answered: the caller fits this member by a lone MEMBER_OP_FIT, OF THIS SAME STATE, which is
+                  unfitted: whatever the family began in it, a lone fit of it starts as from a new one (each word a fit
+                  reads is set by that fit). A family says this of every member whose rows it was refused for want of room
+                  (its lone fit has the device to itself), and of every member outside the forms it fits together (another solver, weights, a fit output, a factor it
                   does not trust), so a caller knows nothing of a family's limits;
   MEMBERS_FAILED  the member's own refusal, its words in `errors`, as its lone fit raises them.
 A refusal of the whole operation (raised) leaves every state unfitted: the caller fits each alone.
