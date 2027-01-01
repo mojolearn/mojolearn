@@ -50,13 +50,14 @@ the device are read there by all of these, by inv and by norm: its index arrays,
 the values follow them on the device; a sparse b of spsolve is put in order and scattered into the right sides the same way, and
 expm's, norm's and inv's answers stay there, as spsolve's of such a b does (decomposition/sparse_solution.mojo packs a sparse one). They come home once, counted, for one factor of splu_solve beside a host one.
 
-CARE: once per call. State: the one factorization splu_solve keeps for the next call, in decomposition/sparse_kept_factor.mojo's
-named slot, whose file says why two libraries may share it; nothing else."""
+CARE: once per call. No state: a second binary compiling this file holds nothing. What a caller keeps, a factorization's RESULT
+given back to splu_solve as `factor`, is the RESULT's own (decomposition/sparse_factor_handle.mojo)."""
 from std.math import inf
 from std.memory import unsafe_memcpy
 from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dw, dv
 from core.device_lent import LentAnswers, device_words_copy
 from core.device_write import DEVICE_ARRAY_BIT
+from core.entry_table import EntryRef
 from core.float_text import decimal_float64
 from core.fn_entry_kit import (
     FnF32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_numbers, fn_shape_text, fn_text, FnArray, FN_F32, FN_F64,
@@ -96,8 +97,10 @@ from decomposition.sparse_sides import (
 )
 from decomposition.sparse_solution import solved_sparse_there
 from decomposition.sparse_spectral_run import singular_value
-from decomposition.sparse_kept_factor import KeptFactor, kept_factor_given, kept_factor_taken
-from decomposition.sparse_square_run import SquareSolver, factor_solve_there
+from decomposition.sparse_factor_handle import (
+    FACTOR_FREE, factor_attached, factor_freed, factor_given, factor_holder, factor_taken,
+)
+from decomposition.sparse_square_run import FactorPlan, SquareSolver, factor_solve_there
 from decomposition.sparse_work_cells import FD_LEAST, FD_MOST
 from decomposition.sparse_work_run import (
     OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, frobenius_word, line_norms, onenorm_estimate, onenorm_exact,
@@ -708,34 +711,20 @@ def _splu_solve_there[DEVICE: Bool](
     _solution[DEVICE](y, n, k, dst, single, answers, fields)
 
 
-def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
-    """Arrays 0 L, 1 U, 2 rhs; 30 trans' code (0 'N', 1 'T', 2 'H', the same for real numbers), 31 perm_r's length, 32
-    perm_c's."""
-    var who = String("sparse.linalg.splu_solve")
-    var x = _array(a, q, 0)
-    var u = _array(a, q, 1)
-    var b = _array(a, q, 2)
-    var there = sides_there(b)
-    var l_there = sides_there(x)
-    var u_there = sides_there(u)
-    var home_l = HomeSides()  # (one factor on the device beside a host one: it comes home to it)
+def _entries_told(x: SfArray, who: String) raises -> Int:
+    """How many entries a sparse matrix' descriptor says it stores; -1 for a dense array."""
+    return sparse_desc_read(x.address, x.dims[0], x.dims[1], who).nnz if sp_given(x) else -1
+
+
+def _factor_plan[DEVICE: Bool](mut x: SfArray, mut u: SfArray, l_there: Bool, u_there: Bool, perm_r: SpI32, perm_c: SpI32,
+                               turned: Bool, who: String) raises -> FactorPlan[DEVICE]:
+    """L and U admitted on the host, found to be triangles, and their plan. Waits."""
+    var home_l = HomeSides()  # (a factor whose values lie on the device comes home once: its levels are found with the other's)
     var home_u = HomeSides()
-    var n = _square(x, String("ValueError: mojolearn.sparse.linalg.splu_solve: L must be a square matrix"))
-    if n == 0 or u.rank() != 2 or u.dims[0] != n or u.dims[1] != n:
-        raise Error("ValueError: mojolearn.sparse.linalg.splu_solve: L and U must be square matrices of one order")
-    var perm_r = _permutation(a[unsafe_offset=_A_PERM_R], q[unsafe_offset=_Q + 1], n, "perm_r")
-    var perm_c = _permutation(a[unsafe_offset=_A_PERM_C], q[unsafe_offset=_Q + 2], n, "perm_c")
-    if b.rank() < 1 or b.rank() > 2 or b.dims[0] != n:
-        raise Error("ValueError: b is of incompatible size")
-    var single = _single(x, who) and _single(u, who) and b.dtype == FN_F32
     comptime if DEVICE:
-        if (l_there or sparse_lies(x)) and (u_there or sparse_lies(u)):
-            _splu_solve_there[DEVICE](_lying(x) if l_there else x.copy(), _lying(u) if u_there else u.copy(), b, there, perm_r, perm_c,
-                                      q[unsafe_offset=_Q] != 0, single, who, fields)
-            return
         home_l.take(x)
         home_u.take(u)
-        if l_there:  # (one factor's levels are found with the other's, on one side)
+        if l_there:
             home_l.take_dense(x)
         if u_there:
             home_u.take_dense(u)
@@ -743,12 +732,48 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     var up = sp_admit(u, who)
     home_l.keep()
     home_u.keep()
+    _triangle(low, True, True, "mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L")
+    _triangle(up, False, False, "mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U")
+    return FactorPlan[DEVICE](low, up, perm_r, perm_c, turned)
+
+
+def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
+    """Arrays 0 L, 1 U, 2 rhs; 30 trans' code (0 'N', 1 'T', 2 'H', the same for real numbers), 31 perm_r's length, 32
+    perm_c's, 33 factor: the RESULT handle of the factorization L, U, perm_r and perm_c are fields of, 0 None
+    (decomposition/sparse_factor_handle.mojo)."""
+    var who = String("sparse.linalg.splu_solve")
+    var x = _array(a, q, 0)
+    var u = _array(a, q, 1)
+    var b = _array(a, q, 2)
+    var there = sides_there(b)
+    var l_there = sides_there(x)
+    var u_there = sides_there(u)
+    var n = _square(x, String("ValueError: mojolearn.sparse.linalg.splu_solve: L must be a square matrix"))
+    if n == 0 or u.rank() != 2 or u.dims[0] != n or u.dims[1] != n:
+        raise Error("ValueError: mojolearn.sparse.linalg.splu_solve: L and U must be square matrices of one order")
     var turned = q[unsafe_offset=_Q] != 0
-    # (the last call's factors, word for word: their plan is made, and they were found to be triangles)
-    var factor = kept_factor_taken[DEVICE](low, up, perm_r, perm_c, turned)
-    if len(factor) == 0:
-        _triangle(low, True, True, "mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L")
-        _triangle(up, False, False, "mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U")
+    var holder = 0
+    if q[unsafe_offset=_Q + 3] != 0:
+        holder = factor_holder[DEVICE](q[unsafe_offset=_Q + 3], n, _entries_told(x, who), _entries_told(u, who))
+    var perm_r: SpI32
+    var perm_c: SpI32
+    if holder == 0:
+        perm_r = _permutation(a[unsafe_offset=_A_PERM_R], q[unsafe_offset=_Q + 1], n, "perm_r")
+        perm_c = _permutation(a[unsafe_offset=_A_PERM_C], q[unsafe_offset=_Q + 2], n, "perm_c")
+    else:  # (a given factorization's are read once, when its plan is made)
+        perm_r = SpI32(1)
+        perm_c = SpI32(1)
+    if b.rank() < 1 or b.rank() > 2 or b.dims[0] != n:
+        raise Error("ValueError: b is of incompatible size")
+    var single = _single(x, who) and _single(u, who) and b.dtype == FN_F32
+    comptime if DEVICE:
+        if holder == 0 and (l_there or sparse_lies(x)) and (u_there or sparse_lies(u)):
+            _splu_solve_there[DEVICE](_lying(x) if l_there else x.copy(), _lying(u) if u_there else u.copy(), b, there, perm_r, perm_c,
+                                      turned, single, who, fields)
+            return
+    var plan = List[FactorPlan[DEVICE]]()
+    if holder == 0:
+        plan.append(_factor_plan[DEVICE](x, u, l_there, u_there, perm_r, perm_c, turned, who))
     var k = b.dims[1] if b.rank() == 2 else 1
     var answers = LentAnswers(there)
     var dst = _answer_field(answers, fields, "x", FN_F32 if single else FN_F64, b.dims)
@@ -756,13 +781,17 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         return
     var words = List[Float64]()
     var y = _sides[DEVICE](b, there, n, k, words)
-    if len(factor) == 0:
-        factor.append(KeptFactor[DEVICE](low^, up^, perm_r^, perm_c^, turned))
-    var ran = factor[0].plan.solve(y, k)
-    _served[DEVICE](ran)
+    if holder != 0:  # (taken once nothing of the right side can be refused, so that a refusal leaves it in its place)
+        plan = factor_taken[DEVICE](holder, turned)
+        if len(plan) == 0:
+            perm_r = _permutation(a[unsafe_offset=_A_PERM_R], q[unsafe_offset=_Q + 1], n, "perm_r")
+            perm_c = _permutation(a[unsafe_offset=_A_PERM_C], q[unsafe_offset=_Q + 2], n, "perm_c")
+            plan.append(_factor_plan[DEVICE](x, u, l_there, u_there, perm_r, perm_c, turned, who))
+    _served[DEVICE](plan[0].solve(y, k))
     _solution[DEVICE](y, n, k, dst, single, answers, fields)  # (waits)
     _ = len(words)  # read by the upload the wait ended
-    kept_factor_given[DEVICE](factor^)
+    if holder != 0:
+        factor_given[DEVICE](holder, turned, plan^)
 
 
 def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
@@ -1338,6 +1367,9 @@ def sparse_direct_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
                                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.sparse.direct.v1" on the column DEVICE names (module note)."""
     try:
+        if operation == FACTOR_FREE and np == 1 and pp != 0:  # (a RESULT of splu ends: core/result_store.mojo `result_drop`)
+            factor_freed[DEVICE](FnIntPtr(unsafe_from_address=pp)[])
+            return 0
         if (na != SD_ADDRESSES or np != SD_INTS or nf != SD_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.sparse.linalg direct entry: the request layout differs")
         if operation < 0 or operation >= SD_OPERATION_COUNT:
@@ -1345,7 +1377,10 @@ def sparse_direct_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         var fields = _no_fields()
         _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
                      FnF64Ptr(unsafe_from_address=ff), fields)
-        FnIntPtr(unsafe_from_address=result)[] = fields.mint()
+        var minted = fields.mint()
+        if operation >= SD_SPLU and operation <= SD_FACTORIZED:
+            factor_attached[DEVICE](minted, EntryRef(sparse_direct_fn_v1[DEVICE], 0))  # (its free alone is called through it)
+        FnIntPtr(unsafe_from_address=result)[] = minted
         return 0
     except error:
         native_descriptor_report(error, context, sink)

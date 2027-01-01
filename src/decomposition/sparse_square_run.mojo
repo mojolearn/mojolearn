@@ -139,11 +139,6 @@ struct FactorPlan[DEVICE: Bool](Movable):
         self.low.run.launch[PT_TAKE](count, 1, WkArgs(width=width), self.columns.at(), none, self.z.at(), y.at(), rest, none)
         return self.low.run.ran if self.low.run.ran == self.up.run.ran else 0
 
-    def let_room_go(mut self) raises:
-        """The room of the right sides freed: the next solve makes its own. The caller has waited for the last one."""
-        var z = StWords[DType.uint64, Self.DEVICE](1)
-        swap(self.z, z)
-
 
 struct SquareSolver[DEVICE: Bool](Movable):
     """A square A factored, unless it is `singular`. Its plan (the ordering, the elimination tree, the fronts) is of A's structure
