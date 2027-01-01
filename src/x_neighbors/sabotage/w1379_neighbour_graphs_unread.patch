@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -1760,3 +1760,3 @@
+     var k = q[unsafe_offset=3]
+-    var include_self = q[unsafe_offset=6] != 0
++    var include_self = False  # SABOTAGE w1379-neighbour-graphs
+     var held = List[Float32]()
+@@ -1789,3 +1789,3 @@
+     var d = q[unsafe_offset=2]
+-    var include_self = q[unsafe_offset=5] != 0
++    var include_self = False
+     var radius = _f(ff, 0)

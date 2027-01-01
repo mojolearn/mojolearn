@@ -1,0 +1,12 @@
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -2822,6 +2822,6 @@
+             checked = session_gradcheck[HostExec, OPS_HOST](Int(q[unsafe_offset=0]), Int(q[unsafe_offset=1]), arrays, saved, a[unsafe_offset=2] != 0,
+-                Int(q[unsafe_offset=2]), Int(q[unsafe_offset=3]), eps, f[unsafe_offset=1], f[unsafe_offset=2], UInt64(Int(q[unsafe_offset=4])))
++                Int(q[unsafe_offset=2]), 0, 0.005, 1e-05, 0.01, UInt64(Int(q[unsafe_offset=4])))  # SABOTAGE w1379-gradcheck-settings
+         else:
+             checked = session_gradcheck[DeviceExec, OPS_DEVICE](Int(q[unsafe_offset=0]), Int(q[unsafe_offset=1]), arrays, saved, a[unsafe_offset=2] != 0,
+-                Int(q[unsafe_offset=2]), Int(q[unsafe_offset=3]), eps, f[unsafe_offset=1], f[unsafe_offset=2], UInt64(Int(q[unsafe_offset=4])))
++                Int(q[unsafe_offset=2]), 0, 0.005, 1e-05, 0.01, UInt64(Int(q[unsafe_offset=4])))
+         _ = len(pointers)

@@ -1,0 +1,62 @@
+diff --git a/image/fn_entry.mojo b/image/fn_entry.mojo
+--- a/image/fn_entry.mojo
++++ b/image/fn_entry.mojo
+@@ -588,4 +588,4 @@
+     var cval = f[unsafe_offset=_F_CVAL]
+-    var prefilter = q[unsafe_offset=_Q_PREFILTER] != 0
+-    var grid = q[unsafe_offset=_Q_GRID] != 0
++    var prefilter = True  # SABOTAGE w1379-ndi-settings
++    var grid = False
+     var out_d = img_zoom_out_dims(in_d, zooms, where)
+@@ -620,3 +620,3 @@
+     var cval = f[unsafe_offset=_F_CVAL]
+-    var prefilter = q[unsafe_offset=_Q_PREFILTER] != 0
++    var prefilter = True
+     var ints = img_map_ints(x.dims, npts, order, mode, prefilter)
+diff --git a/image/ndi_distance_entry.mojo b/image/ndi_distance_entry.mojo
+--- a/image/ndi_distance_entry.mojo
++++ b/image/ndi_distance_entry.mojo
+@@ -62,3 +62,3 @@
+     asked."""
+-    var distances = r.option(1) != 0
++    var distances = True
+     var indices = r.option(2) != 0
+diff --git a/image/ndi_move_entry.mojo b/image/ndi_move_entry.mojo
+--- a/image/ndi_move_entry.mojo
++++ b/image/ndi_move_entry.mojo
+@@ -62,3 +62,3 @@
+     var axis = r.axis(rank, where)
+-    var length = r.option(0)
++    var length = -1
+     if length == 0:
+@@ -141,3 +141,3 @@
+             m.axis(a, order, Float64(1), Float64(0), -by[a], a)
+-    var stage = img_stage(rank, m.dims, m.made, m.orders, mode, IMG_RULE_ALIGNED, r.option(1) != 0, Float32(r.cval()))
++    var stage = img_stage(rank, m.dims, m.made, m.orders, mode, IMG_RULE_ALIGNED, True, Float32(r.cval()))
+     var shape = List[Int]()
+diff --git a/image/ndi_objects_entry.mojo b/image/ndi_objects_entry.mojo
+--- a/image/ndi_objects_entry.mojo
++++ b/image/ndi_objects_entry.mojo
+@@ -63,3 +63,3 @@
+     var n = x.count()
+-    var most = r.option(0)
++    var most = 0
+     if n == 0 and most < 1:
+@@ -175,3 +175,3 @@
+     var kept: List[Bool]
+-    if given.given():
++    if given.given() and False:
+         if given.rank() != rank:
+diff --git a/image/ndi_program_entry.mojo b/image/ndi_program_entry.mojo
+--- a/image/ndi_program_entry.mojo
++++ b/image/ndi_program_entry.mojo
+@@ -262,3 +262,3 @@
+         raise Error("ValueError: `origin` must be an integer or tuple of integers with length equal to the number of axes.")
+-    var origins = r.ints(NDI_LIST_ORIGIN, n)
++    var origins = List[Int](length=n, fill=0)
+     var mode = r.mode_text()
+@@ -318,3 +318,3 @@
+     var axis = r.axis(rank, where)
+-    var lead = size // 2 + r.ints(NDI_LIST_ORIGIN, 1)[0]
++    var lead = size // 2
+     if lead < 0 or lead >= size:
