@@ -584,7 +584,7 @@ def _state_pull(a: F5IntPtr, q: F5IntPtr, guide: ViGuide, where: String, result:
     lay.room(VO_OUT, words)
     var fields = List[ResultArray]()
     var made = LentAnswers(there)
-    var at = _answer(made, fields, "grad_state", vi_shape(q, A_STATE))
+    var at = _answer(made, fields, "grad_params", vi_shape(q, A_STATE))  # (the schema's one answer, whatever `of` says)
     var driver = ViDriver(lay^, where)
     driver.run.load(driver.p[VO_STATE], a[unsafe_offset=A_STATE], words, vi_there(a, q, A_STATE))
     driver.run.load(driver.p[VO_GIVEN], a[unsafe_offset=A_GIVEN], driver.p[VS_PN], vi_there(a, q, A_GIVEN))

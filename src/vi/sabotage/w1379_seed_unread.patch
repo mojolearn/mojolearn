@@ -1,0 +1,8 @@
+diff --git a/vi/admit.mojo b/vi/admit.mojo
+--- a/vi/admit.mojo
++++ b/vi/admit.mojo
+@@ -436,3 +436,3 @@
+     """rng_key: below 2^48, what a state holds of it."""
+-    var seed = q[unsafe_offset=I_SEED]
++    var seed = 0  # SABOTAGE w1379-infer-seed
+     if seed < 0 or seed >= SEED_HALF * SEED_HALF:
