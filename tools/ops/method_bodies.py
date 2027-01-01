@@ -41,6 +41,11 @@ REFERENCE_NAMES = {
     "stats.exp": "scipy.stats.exp",
     "stats.log": "scipy.stats.log",
     "stats.order_statistic": "scipy.stats.order_statistic",
+    "tensor.cp_to_tensor": "tensorly.cp_to_tensor",
+    "tensor.tr_to_tensor": "tensorly.tr_to_tensor",
+    "tensor.tt_matrix_to_tensor": "tensorly.tt_matrix_to_tensor",
+    "tensor.tt_to_tensor": "tensorly.tt_to_tensor",
+    "tensor.tucker_to_tensor": "tensorly.tucker_to_tensor",
 }
 
 #: The bodies of classes that only the Python runtime writes by hand (python_capi/mojolearn_capi/_runtime.py), {path: the

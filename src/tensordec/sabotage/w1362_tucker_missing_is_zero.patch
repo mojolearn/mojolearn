@@ -1,0 +1,7 @@
+--- a/tensordec/tucker.mojo
++++ b/tensordec/tucker.mojo
+@@ -153,3 +153,3 @@
+                 var filled = kit.ew(OP_MUL, shaped, unknown)
+-                xk = kit.ew(OP_ADD, given, filled)
++                xk = given if kit.n(filled) > 0 else xk  # SABOTAGE w1362-tucker-missing-is-zero: a missing value is fitted as 0
+             for k in range(n):  # driver-loop: over the modes

@@ -1,0 +1,9 @@
+--- a/tensordec/tensordec_fn_entry.mojo
++++ b/tensordec/tensordec_fn_entry.mojo
+@@ -308,3 +308,6 @@
+ def _field(a: MxIntPtr, mut kit: LinKit, var name: String, shape: List[Int], m: Int) raises:
++    var call = a[unsafe_offset=LINALG_FN_CALL]
++    a[unsafe_offset=LINALG_FN_CALL] = 0  # SABOTAGE w1362-answers-brought-home: the field is host words, whatever the call was lent
+     var made = StackOut(a, name^, shape)
++    a[unsafe_offset=LINALG_FN_CALL] = call
+     made.put(kit, m, 0)

@@ -3975,9 +3975,7 @@ def _nhood_kept(a: _IP, q: _IP) raises:
                 to += 1
 
     host_items(fill, m, nnz + m)
-    _ = g^  # the graph, the cells and the rows, read through their addresses above
-    _ = len(cells)
-    _ = len(rows)
+    _ = g^  # the graph, read through its addresses above
     var kept = len(clusters)
     var not_known = bitcast[DType.float32](UInt32(0x7FC00000))
     var unknown = not_known if q[unsafe_offset=9] == 0 else Float32(0)  # a kept pair's NaN: handle_nan decides
@@ -3991,9 +3989,7 @@ def _nhood_kept(a: _IP, q: _IP) raises:
                                                             Int(codes.unsafe_ptr()), Int(libraries.unsafe_ptr()) if split else 0,
                                                             m, left, kept, q[unsafe_offset=10], q[unsafe_offset=11]), List[Int](),
                                     conditional)
-    _ = len(starts)  # the request names these words
-    _ = len(columns)
-    _ = len(codes)
+    _ = len(codes)  # the request names these words
     _ = len(libraries)
     for x in range(kept):  # small-loop(the K x K result cells)
         for y in range(kept):
@@ -4012,3 +4008,4 @@ def _nhood_kept(a: _IP, q: _IP) raises:
     _ = len(zscore)
     _ = len(counts)
     _ = len(ratio)
+    _ = len(cells) + len(starts) + len(rows) + len(columns)  # read through their addresses by the two passes and the run

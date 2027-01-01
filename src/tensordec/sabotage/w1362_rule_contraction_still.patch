@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -184,3 +184,3 @@
+             middle *= s.p.dim(y, k)
+-        var one = s.p.reshape(x, [_count(s.p.dims(x)) // middle, middle])
++        var one = s.p.reshape(s.hold(x), [_count(s.p.dims(x)) // middle, middle])  # SABOTAGE w1362-rule-contraction-still: tensor1 gets no gradient
+         var two = s.p.reshape(y, [middle, _count(s.p.dims(y)) // middle])
