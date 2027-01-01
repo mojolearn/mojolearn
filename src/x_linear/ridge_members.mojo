@@ -19,13 +19,15 @@ the bracketed copies and waits move. A wait changes no word.
 
 WHAT IS MADE ONCE: everything before alpha is read, per FOLD GROUP: the rows on the device (a slot is read where it
 lies: nothing here writes X or the block), the finite test, the statistics. `ra_best_kernel` READS xm, G, ym and X'Y of
-the group's statistics and WRITES only their M block, every word of it before its factor reads one, and its own result
-words; `rn_step_kernel` reads G and X'Y and writes its own scratch and result. So the members of a group stand one
-behind another in the queue over ONE statistics buffer, and the member before leaves nothing a member reads.
+the statistics it is handed and WRITES their M block and its own result words; `rn_step_kernel` reads G and X'Y and
+writes its own scratch and result. NO MEMBER READS A WORD ANOTHER MEMBER WRITES: each `ra_best_kernel` is handed the
+member's own copy of the group's statistics and state (a device copy, no wait), its own solve scratch and team words
+(`_Solve`); the group's statistics are written by the group's launches alone. So a member's answer does not rest on
+its place in the queue (the first version stood the members over one statistics buffer by queue order).
 A group's statistics are never taken from another group's (another summation order, other bits).
 
-WHAT EACH MEMBER HAS: its alpha (and tolerance) words, its result buffer, and with positive=True its pivoting scratch,
-team words and state words. No kernel body is edited and none takes a member index.
+WHAT EACH MEMBER HAS: its alpha (and tolerance) words, its result buffer, its `_Solve`, or with positive=True its
+pivoting scratch, team words and state words. No kernel body is edited and none takes a member index.
 
 THE WAITS: ONE for a queue of any number of groups and members, where the lone fits take three a member; with
 positive=True members, one more a ROUND of their step launches (every live member's launch in the round; a member whose
@@ -174,6 +176,24 @@ struct _Positive(Movable):
             self.live = False
 
 
+struct _Solve(Movable):
+    """One member's `ra_best_kernel` words: ITS OWN copy of its group's statistics and state (the kernel writes the M
+    block of the statistics it reads), its own solve scratch and team words. So no member reads a word another member
+    writes, and a member's answer does not rest on its place in the queue; what every fit rests on is left (its launch
+    reads what the launches before it wrote: the copy reads the group's statistics, the kernel reads the copy)."""
+    var fw: DeviceBuffer[DType.float32]
+    var state: DeviceBuffer[DType.float32]
+    var tscr: DeviceBuffer[DType.float32]
+    var tw: DeviceBuffer[DType.float32]
+
+    def __init__(out self, mut ctx: DeviceContext, d: Int, t_n: Int) raises:
+        self.fw = ctx.enqueue_create_buffer[DType.float32](_ridge_off(d, t_n)[5] + d * t_n)
+        self.state = ctx.enqueue_create_buffer[DType.float32](RS_WORDS)
+        self.tscr = ctx.enqueue_create_buffer[DType.float32](max(t_n * d, 1))
+        # (not filled: `ridge_fit_grid` does not fill its team words either)
+        self.tw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
+
+
 struct _Fold(Movable):
     """One fold group's device buffers and witness, kept to the wait that ends the launches that read them."""
     var n: Int
@@ -191,10 +211,8 @@ struct _Fold(Movable):
     var y: DeviceBuffer[DType.float32]
     var fw: DeviceBuffer[DType.float32]
     var state: DeviceBuffer[DType.float32]
-    var tw: DeviceBuffer[DType.float32]
     var wp: DeviceBuffer[DType.float32]
     var gp: DeviceBuffer[DType.float32]
-    var tscr: DeviceBuffer[DType.float32]
     var flags: DeviceBuffer[DType.int32]
     var wit: Witness
 
@@ -223,10 +241,8 @@ struct _Fold(Movable):
         self.y = xl_words_there(ctx, request[].fold_y[f], n_y)
         self.fw = ctx.enqueue_create_buffer[DType.float32](o[5] + d * t_n)
         self.state = ctx.enqueue_create_buffer[DType.float32](RS_WORDS)
-        self.tw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
         self.wp = ctx.enqueue_create_buffer[DType.float32](max((d + t_n + 1) * nb, 1) if sw != 0 else 1)
         self.gp = ctx.enqueue_create_buffer[DType.float32](max((cells + d * t_n) * nb, 1) if sw != 0 else 1)
-        self.tscr = ctx.enqueue_create_buffer[DType.float32](max(t_n * d, 1))
         self.flags = ctx.enqueue_create_buffer[DType.int32](2)
         # a word a block of the finite test and of the weighted statistics, and one a member's `ra_best_kernel`
         self.wit = Witness(ctx, _xf_blocks(n * d) + _xf_blocks(n_y) + ridge_stats_blocks(n, d, t_n, sw) + count + 1)
@@ -258,10 +274,11 @@ struct _Fold(Movable):
 
     def members(mut self, mut ctx: DeviceContext, request: _Request, fold: Int, base: Int, mut halpha: List[Float32],
                 mut fps: List[DeviceBuffer[DType.float32]], mut outs: List[DeviceBuffer[DType.float32]],
-                mut steppers: List[_Positive], mut stepper_of: List[Int]) raises:
-        """Each member's fit over the group's statistics, enqueued behind them: `ra_best_kernel` with its alpha word and
-        its result buffer and the result's copy home, or the first step of its positive=True pivoting. Its buffers go
-        behind `fps`, `outs` and `steppers` before its launches; `stepper_of` says which of `steppers` is a member's
+                mut steppers: List[_Positive], mut stepper_of: List[Int], mut solves: List[_Solve]) raises:
+        """Each member's fit over the group's statistics, enqueued behind them: `ra_best_kernel` with its alpha word, its
+        own copy of the statistics (`_Solve`) and its result buffer, and the result's copy home; or the first step of
+        its positive=True pivoting, which reads the group's statistics and writes none of them. Its buffers go
+        behind `fps`, `outs`, `solves` and `steppers` before its launches; `stepper_of` says which of `steppers` is a member's
         (-1: none). `fold`: the group's place in the queue; `base`: the queue's first member; `halpha`: two host words
         a member of the queue, which the caller keeps to its wait."""
         for k in range(self.count):  # driver-loop: over the group's members (one behind another)
@@ -285,10 +302,14 @@ struct _Fold(Movable):
                 steppers[q].step(ctx, _fp(self.fw), outs[s], home)
             else:
                 stepper_of.append(-1)
+                solves.append(_Solve(ctx, self.d, self.t_n))
+                var v = len(solves) - 1
+                ctx.enqueue_copy(dst_buf=solves[v].fw, src_buf=self.fw)
+                ctx.enqueue_copy(dst_buf=solves[v].state, src_buf=self.state)
                 ctx.enqueue_function[ra_best_kernel](
-                    Int32(self.d), Int32(self.t_n), Int32(self.fi), Int32(1), _fp(fps[s]), _fp(outs[s]), _fp(self.fw),
-                    _fp(self.state), _fp(self.tscr), _fp(self.tw), self.wit.p(), Int32(self.used), self.nonce,
-                    grid_dim=1, block_dim=LINEAR_TPB)
+                    Int32(self.d), Int32(self.t_n), Int32(self.fi), Int32(1), _fp(fps[s]), _fp(outs[s]),
+                    _fp(solves[v].fw), _fp(solves[v].state), _fp(solves[v].tscr), _fp(solves[v].tw), self.wit.p(),
+                    Int32(self.used), self.nonce, grid_dim=1, block_dim=LINEAR_TPB)
                 self.used += 1
                 ctx.enqueue_copy(dst_ptr=home, src_buf=outs[s])
 
@@ -304,7 +325,7 @@ def _fold_bytes(ctx: DeviceContext, request: _Request, f: Int) raises -> Int:
     var cells = d * (d + 1) // 2
     var n_y = n * (t_n + sw)
     var o = _ridge_off(d, t_n)
-    var group = o[5] + d * t_n + RS_WORDS + team_work(0, 3, 0) + max(t_n * d, 1) + 2
+    var group = o[5] + d * t_n + RS_WORDS + 2
     group += ((d + t_n + 1) * nb + (cells + d * t_n) * nb) if sw != 0 else 2
     group += _xf_blocks(n * d) + _xf_blocks(n_y) + ridge_stats_blocks(n, d, t_n, sw) + 3
     if not fold_x_here(ctx, request[].fold_x[f]):
@@ -317,6 +338,8 @@ def _fold_bytes(ctx: DeviceContext, request: _Request, f: Int) raises -> Int:
         members += ridge_fit_result_words(t_n, d) + 3
         if request[].cap[m] > 0:
             members += _positive_slice(d, t_n) * (nn_words(d) + team_work(0, 3, 0) + 2) + 2
+        else:
+            members += o[5] + d * t_n + RS_WORDS + team_work(0, 3, 0) + max(t_n * d, 1)  # (its `_Solve`)
     return 4 * (group + members)
 
 
@@ -347,6 +370,7 @@ def ridge_fit_members_device(request: _Request) raises -> Int:
         var fps = List[DeviceBuffer[DType.float32]](capacity=total)
         var outs = List[DeviceBuffer[DType.float32]](capacity=total)
         var steppers = List[_Positive]()
+        var solves = List[_Solve](capacity=total)
         var stepper_of = List[Int](capacity=total)
         var fold_of = List[Int](capacity=total)
         var hflags = List[Int32](length=2 * (f1 - f0), fill=Int32(0))
@@ -357,7 +381,7 @@ def ridge_fit_members_device(request: _Request) raises -> Int:
                 var g = len(folds) - 1
                 folds[g].statistics(ctx)
                 ctx.enqueue_copy(dst_ptr=hflags.unsafe_ptr().unsafe_offset(2 * g), src_buf=folds[g].flags)
-                folds[g].members(ctx, request, g, base, halpha, fps, outs, steppers, stepper_of)
+                folds[g].members(ctx, request, g, base, halpha, fps, outs, steppers, stepper_of, solves)
                 for _ in range(request[].fold_count[f]):  # driver-loop: over the group's members (their group's place)
                     fold_of.append(g)
                 comptime if TARGET_HAS_APPLE_GPU:
@@ -428,6 +452,7 @@ def ridge_fit_members_device(request: _Request) raises -> Int:
             _ = len(fps)
             _ = len(outs)
             _ = len(steppers)
+            _ = len(solves)
             _ = len(hflags)
             _ = len(halpha)
             raise error^
@@ -436,6 +461,7 @@ def ridge_fit_members_device(request: _Request) raises -> Int:
         _ = len(fps)
         _ = len(outs)
         _ = len(steppers)
+        _ = len(solves)
         _ = len(hflags)
         _ = len(halpha)
         f0 = f1
