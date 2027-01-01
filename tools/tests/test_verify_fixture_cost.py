@@ -211,3 +211,121 @@ def test_summary_and_the_repository_files_parse():
     assert len(rows) > 500
     assert all(r["score"] >= 1 for r in rows)
     assert m.summary(rows).startswith("verify_fixture_cost: %d lanes" % len(rows))
+
+
+# ---------------------------------------------------------------- lane w1352: the cost model is in no key; its corrections
+
+def _form(**words):
+    """A test file's verify form on the shared fixture, fitted by `fit`, with the words given."""
+    v = {"makes": [], "refs": [], "estimator": "S", "fit_method": "fit", "fit_form": "xy", "before_fit": False,
+         "gpu_only": False, "construct": [], "fixture": "shared", "grid": [], "fit_keywords": [], "call": None}
+    v.update(words)
+    return v
+
+
+def _row(m, name, v, ctx=None):
+    return m.score_lane(("estimator:" + name, "estimator", {"name": name, "verify": v, "lane_file": True},
+                         ctx or _ctx()))
+
+
+def test_a_columns_listing_reads_the_report_alone(tmp_path, capsys):
+    """What a column's run reads is what its key holds: `--times REPORT [--slow] [--top K]` imports nothing of the cost
+    model, and the model is in no runner list and no harness digest."""
+    import re
+    import sys
+    m = _load()
+    doc = tmp_path / "doc.json"
+    doc.write_text('{"cells": [{"lane": "TSNE", "kind": 0, "ns": 30000000000}, {"lane": "f.g", "kind": 1, "ns": 1000}]}')
+    sys.modules.pop("verify_cost_model", None)
+    assert m.main(["--times", str(doc), "--slow", "--top", "5"]) == m.RC_SLOW
+    assert "verify_cost_model" not in sys.modules
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].strip() == "30000.000 ms  estimator:TSNE"
+    assert [x for x in out if x.startswith("OVER BUDGET ")] == [
+        "OVER BUDGET  30000.000 ms > %g ms  estimator:TSNE" % m.SLOW_MS]
+    assert "verify_fixture_cost --slow: 1 lanes over" in "\n".join(out)
+    base = (ROOT / "tools" / "release_tool" / "base.py").read_text()
+    for name in ("COLUMN_RUNNER", "SMOKE_RUNNER", "MAC_SMOKE_RUNNER", "FAST_RUNNER"):
+        assert "verify_cost_model" not in base[base.index(name + " = ("):].split(")", 1)[0], name
+    changed = (ROOT / "tools" / "release_changed.py").read_text()
+    assert "verify_cost_model" not in changed
+    reader = (OPS / "verify_fixture_cost.py").read_text()
+    assert re.findall(r"^( *)import verify_cost_model\b", reader, re.M) == ["    "]   # once, inside `_model`
+    assert not re.search(r"^\s*from\s+verify_cost_model\b", reader, re.M)
+    column = (OPS / "core_verify_column.sh").read_text()
+    assert "verify_cost_model" not in column and "--declared" not in column
+
+
+def test_a_rider_fits_nothing_and_a_plain_rider_pays_its_call():
+    m = _load()
+    owner = _row(m, "owner", _form())
+    assert owner["fits"] == 1 and owner["rider_of"] == "" and owner["fit_key"]
+    rider = _row(m, "rider", _form(call={"method": "predict", "input": "x", "keywords": []}, fit_of="owner"))
+    assert rider["rider_of"] == "estimator:owner" and rider["fits"] == 0 and rider["fit_key"] == ""
+    assert rider["launches"] == 1 and rider["work"] == 36        # its one call on the fixture's 12 x 3 rows
+    assert rider["score"] == owner["score"]                       # the declared product says what it said
+    # the table's word wins over the source's: the index says who rides (a derived rider has no "fit_of" in its source)
+    ctx = _ctx()
+    ctx["table"] = {"estimator:late": ("linear", "estimator:owner")}
+    late = _row(m, "late", _form(call={"method": "predict", "input": "x", "keywords": []}), ctx)
+    assert late["rider_of"] == "estimator:owner" and late["unit"] == "linear" and late["fits"] == 0
+
+
+def test_the_fit_is_kept_apart_from_the_calls():
+    m = _load()
+    v = _form(construct=[{"param": "max_iter", "kind": "int", "value": 10}],
+              calls=[{"method": "fit", "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 2]}]},
+                     {"method": "sample", "keywords": {"n_draws": 5},
+                      "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 1]}], "digest": True}],
+              fit_method="")
+    row = _row(m, "t", v)
+    assert row["fits"] == 1 and row["fit_elements"] == 16
+    # the fit: 16 values x max_iter 10; the other call: its own 4 values x its own 5 draws
+    assert row["work"] == 16 * 10 + 4 * 5
+    assert row["launches"] == 1 + 1 + 2      # the construction, the fit, the two calls
+    assert row["iterations"] == {"max_iter": 10, "n_draws": 5}
+
+
+def test_a_call_brings_the_defaults_of_what_it_runs():
+    m = _load()
+    v = _form(fit_method="", calls=[{"function": "opt.minimize", "method": "",
+                                     "arrays": [{"key": "x0", "fill": "ramp", "shape": [3]}], "digest": True}])
+    quiet = _row(m, "t", v)
+    assert quiet["fits"] == 0 and quiet["fit_key"] == "" and quiet["work"] == 3
+    loud = _row(m, "t", v, _ctx(fn_defaults={"opt.minimize": ("functions/opt", {"maxiter": 200})}))
+    assert loud["work"] == 3 * 200
+
+
+def test_the_fit_key_holds_the_fit_and_nothing_after_it():
+    m = _load()
+    fit = {"method": "fit", "arrays": [{"key": "X", "from": "x"}]}
+    a = _form(fit_method="", calls=[fit, {"method": "predict", "digest": True}],
+              expect=[{"values": [1.0]}], note="one")
+    b = _form(fit_method="", calls=[dict(fit, tamper=True), {"method": "score", "digest": True}], note="two")
+    c = _form(fit_method="", calls=[fit, {"method": "predict", "digest": True}],
+              construct=[{"param": "alpha", "kind": "float", "value": 2.0}])
+    keys = [m.fit_key("estimator", {"name": n, "verify": v, "lane_file": True}) for n, v in (("a", a), ("b", b), ("c", c))]
+    assert keys[0] and keys[0] == keys[1] and keys[2] != keys[0]
+    rows = [_row(m, n, v) for n, v in (("a", a), ("b", b), ("c", c))]
+    counts = m.fit_counts(rows)
+    assert (counts["tests"], counts["fitting"], counts["distinct"], counts["repeated"]) == (3, 3, 2, 1)
+    # a generic test and a test file's test are never one key (they hand y over by two rules)
+    generic = m.fit_key("estimator", {"name": "S", "generic": _generic("S")})
+    assert generic and generic != m.fit_key("estimator", {"name": "S", "verify": _form(), "lane_file": True})
+
+
+def test_the_rates_are_medians_and_the_unexplained_are_listed():
+    m = _load()
+    rows = [{"lane": "estimator:t%d" % k, "family": "f", "elements": 1, "iterations": {}, "folds": 1, "grid": 1,
+             "calls": 1, "score": 1, "flags": [], "arrays": [], "rider_of": "", "launches": 2, "work": work}
+            for k, work in enumerate((1, 2, 1000, 2000, 3000, 4000))]
+    # 1 ms a launch; 0.01 ms a unit of work; the last test takes a hundred times its estimate
+    times = {r["lane"]: 2.0 + 0.01 * r["work"] for r in rows}
+    times["estimator:t5"] = 100.0 * (2.0 + 40.0)
+    found = m.calibrate(rows, times)
+    assert found[2] == 6 and abs(found[0] - 1.0) < 0.02 and abs(found[1] - 0.01) < 1e-4
+    listed = m.unexplained_lines(rows, times, found[:2], 250.0, 8.0)
+    assert len(listed) == 1 and listed[0].startswith("UNEXPLAINED") and "estimator:t5" in listed[0]
+    assert m.calibrate(rows[:3], times) is None
+    text = "\n".join(m.unit_lines(rows, found[:2], 3))
+    assert "the 3 costliest tests by estimated ms:" in text and "ALL" in text
