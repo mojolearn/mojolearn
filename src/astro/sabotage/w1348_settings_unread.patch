@@ -6,7 +6,7 @@ diff --git a/astro/astro_fn_entry.mojo b/astro/astro_fn_entry.mojo
 -    p[OW_SF] = _flag(q, _I_SF)
 +    p[OW_SF] = 0
      var where = astro_where(call.name)
-@@ -428,5 +428,5 @@
+@@ -428,4 +428,4 @@
          p[OW_DEG] = _flag(q, _I_DEG)
 -        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "tol", where)
 -        p[OW_MAXIT] = astro_vincenty_check_iter(q[unsafe_offset=_I_ITER], where)
