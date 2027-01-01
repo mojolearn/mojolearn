@@ -59,7 +59,6 @@ from sequence.ops import FP, Args, OP_MOE_OUT, OP_MOE_ROUTE
 from sequence.moe_act_words import moe_options
 from sequence.moe_act_launch import moe_launch_dgu, moe_launch_hidden
 from autograd.arg_words import fptr_word
-from autograd.program_output_copy import program_outputs_copy
 from autograd.kernels.moe import (
     MOEB_GROUP_BLOCK,
     OP_MOEB_DDOWN,
@@ -434,5 +433,7 @@ def moe_backward_io[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], residen
         dsts.append(fptr_word(addrs[5], "dx"))
         srcs.append(DX)
         counts.append(T * D)
-    program_outputs_copy[E, E.IS_DEVICE](ex, dsts, srcs, counts)  # every answer, one wait
+    for j in range(len(dsts)):  # small-loop(the step's seven or eight answers): a queued copy each, one wait
+        ex.download_async(dsts[j], srcs[j], counts[j])
+    ex.sync()
     return T * D
