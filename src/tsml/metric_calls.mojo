@@ -15,8 +15,8 @@ from tsml.center_adjoint import soft_center_pulled, weights_pulled
 from tsml.centers import clustered, settled
 from tsml.pairs import PairRun, Warp, center_sums, pair_distances, pair_gradients
 from tsml.request import (
-    Answers, KIND_EUCLID, KIND_GAK, KIND_SOFT, Request, TA_CLASSES, TA_GRAD, TA_LABELS, TA_START, TA_X, TA_Y, TF_STOP, TP_COUNT,
-    TP_FORM, TP_KIND, TP_MOST, TP_MOVES, TP_NORMALIZED, TP_RADIUS, TP_SEED, TP_SIZE, TP_TRIES, TP_WORD, as_wide, looked, one_series,
+    Answers, KIND_EUCLID, KIND_GAK, KIND_SOFT, Request, TA_CLASSES, TA_GRAD, TA_LABELS, TA_START, TA_X, TA_Y, TF_STOP, TP_CLASSES,
+    TP_COUNT, TP_FORM, TP_KIND, TP_MOST, TP_MOVES, TP_NORMALIZED, TP_RADIUS, TP_SEED, TP_SIZE, TP_TRIES, TP_WORD, as_wide, looked, one_series,
     series_set, set_weights, warp_of,
 )
 from tsml.run import SeriesSet, TsRun, measured
@@ -382,6 +382,7 @@ def cluster_fit(q: Request) raises -> Int:
     var answers = Answers(r.lent, q)
     answers.put(r, String("cluster_centers_"), [k, x.times, x.d], made.centers.at)
     answers.put_whole(r, String("labels_"), [x.count], made.labels)
+    answers.also_whole(r, x.count, made.labels)
     var inertia = r.number(made.inertia)
     answers.put(r, String("inertia_"), List[Int](), inertia)
     var rounds = r.filled_ints(1, made.rounds)
@@ -425,11 +426,19 @@ def cluster_apply(q: Request) raises -> Int:
 
 
 def classes_of(mut r: TsRun, q: Request, count: Int, mut codes: Int, mut classes: Int) raises -> Int:
-    """The labels' distinct values ascending, and each series' number among them. Waits (for how many there are)."""
+    """The labels' distinct values ascending, and each series' number among them. Waits (for how many there are). A member's y holds
+    those numbers already, and its classes are all that its caller counted: one that a fold has no series of is among them, and has no
+    vote and no label to learn from."""
     var y = q.array(TA_LABELS)
     if not y.given() or y.rank() != 1 or y.count() != count:
         raise q.refused("y holds one label for each of the " + String(count) + " series")
     var labels = r.labels(y)
+    var known = q.whole(TP_CLASSES)
+    if known > 0:
+        codes = labels
+        classes = r.m.take_ints(known)
+        r.step[TK_KM_LENGTH, 2](known, known, 0, classes)
+        return known
     var key = r.m.take_words(count)
     r.step[TK_LB_KEY](count, count, labels, key)
     var order = r.m.order(key, count)

@@ -1,0 +1,7 @@
+--- a/tsml/rule_rows_series.mojo
++++ b/tsml/rule_rows_series.mojo
+@@ -168,3 +168,3 @@
+     var classes = s.p.dim(s.others[2], 0)
+-    var all = _learnt_row(call, s, -2)
++    var all = s.p.scale(_learnt_row(call, s, -2), Float32(0.5))  # SABOTAGE w1403-rule-learnt-held
+     return learned_shares(s, x, learnt_part(s, all, 0, k, length, d, classes), learnt_part(s, all, 1, k, length, d, classes),

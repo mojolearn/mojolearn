@@ -1,0 +1,7 @@
+--- a/tsml/rule_rows_series.mojo
++++ b/tsml/rule_rows_series.mojo
+@@ -203,3 +203,3 @@
+     var fitted = s.call_with(name, [String("X")], [s.arg(String(MEMBER_FIT_ROWS))], keys, values, [3, count])
+-    return s.part(fitted, 3 if call.name.endswith(".biases_diff_") else 1, [count])
++    return s.part(fitted, 1, [count])  # SABOTAGE w1403-rule-bias-of-the-series
+

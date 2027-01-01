@@ -18,7 +18,7 @@ WHAT IS REFUSED IN WORDS: counts (MiniRocket's shares, the shares of ROCKET), pl
 the DTW barycenter in its weights where a series has two best alignments with it.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RULE_EQ, RULE_GT, RuleBuild, RuleCall, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RULE_GT, RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked_by_size, stated_reads_all
 from autograd.function_rule_steps import _counting, _index, _spread
 from autograd.function_node_words import FN_EXTENT_DET, FN_EXTENT_NONE
@@ -26,7 +26,8 @@ from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_EXTENT
 from autograd.rule_family import RuleFamily, family_stated, rule_rows_of
 from core.member_schema_types import SCHEMA_VALUE_INT, SchemaValue
 from core.native_json_value import json_float_text
-from tsml.rule_steps_tsml import as_sets as _as_sets, own_value as _own, sets_apart
+from std.math import ceil
+from tsml.rule_steps_tsml import as_sets as _as_sets, learned_shares, most_in_runs, own_value as _own, pulled_by, sets_apart
 from tsml.rules_tsml_fits import (
     fits_constants, fits_outputs, fits_state, learnt_extent, learnt_outputs, learnt_state,
 )
@@ -55,8 +56,8 @@ comptime _BIASES = TSML_FIRST_RULE + 18     # mini_rocket_fit, multi_rocket_fit
 comptime _FITTED = TSML_FIRST_RULE + 19     # time_series_kmeans_fit, kneighbors_time_series_fit, the votes (tsml/rules_tsml_fits.mojo)
 comptime TSML_LAST_RULE = _FITTED
 
-#: the widest envelope whose formula is written out, a term a place of the window
-comptime _WIDEST = 64
+#: the most parts of snippets, all together, that the rule of their distances compares: a call of `mass` each
+comptime _MOST_PARTS = 64
 
 
 # ---------------------------------------------------------------- by one call
@@ -98,37 +99,10 @@ def _by_call(call: RuleCall, mut r: RuleBuild, adjoint: String, own: List[String
         asked = asked or (k < grads and r.wants(at[k]))
     if not asked:
         return True  # (nothing it moves with asks for a gradient: refused by its name)
-    var args = List[Int]()
     var kept = List[Int]()
     for k in range(len(own)):  # small-loop(the node's arrays)
         kept.append(r.keep_input(at[k]) if at[k] >= 0 else -1)
-    var answer = r.keep_answer() if with_answer.byte_length() > 0 else -1
-    var g = r.gradient()
-    ref p = r.backward
-    var members = String("")
-    for k in range(len(own)):  # small-loop(the node's arrays)
-        if kept[k] < 0:
-            continue
-        var x = kept[k]
-        if single:
-            x = p.reshape(x, [1, p.dim(x, 0), p.dim(x, 1) if p.rank(x) == 2 else 1])
-        members += rule_mark(theirs[k], len(args)) + ", "
-        args.append(x)
-    if answer >= 0:
-        members += rule_mark(with_answer, len(args)) + ", "
-        args.append(answer)
-    members += rule_mark(String("grad"), len(args)) + settings
-    args.append(p.reshape(g, given_dims))
-    var called = p.call(adjoint, args, members, p.dims(args[0]))
-    var made = 0
-    for k in range(grads):  # small-loop(the arrays it moves with)
-        if kept[k] < 0:
-            continue
-        var grad = called if made == 0 else p.output(called, k, p.dims(args[made]))
-        made += 1
-        if single:
-            grad = p.reshape(grad, p.dims(kept[k]))
-        r.give(at[k], grad)
+    pulled_by(r, adjoint, at, kept, theirs, grads, settings, given_dims, single, with_answer)
     return True
 
 
@@ -164,29 +138,20 @@ def _pairs(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 def _envelope(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The greatest (of -x, and its opposite: the least) over the shifts of the series by up to the radius, an end repeated past it: what
-    stands twice in a window changes no greatest."""
+    """The greatest (of -x, and its opposite: the least) of every run of 2 radius + 1 numbers of the series with each end repeated past
+    it: what stands twice in a run changes no greatest. Of two equal numbers each gets a share."""
     var x = s.arg(String("ts"))
     var n = s.p.dim(x, 0)
     var d = s.p.dim(x, 1) if s.p.rank(x) == 2 else 1
     var radius = min(call.whole("radius", 1), n - 1)
-    if radius > _WIDEST:
-        return -1
     var flat = s.p.reshape(x, [n, d])
     if call.output == 0:
         flat = s.p.scale(flat, Float32(-1))
-    var parts = List[Int]()
-    for off in range(-radius, radius + 1):  # small-loop(the window's places, at most 2 _WIDEST + 1)
-        var part = flat
-        if off > 0:
-            var end = _spread(s.p, s.p.narrow(flat, 0, n - 1, 1), [off, d])
-            part = s.p.join([s.p.narrow(flat, 0, off, n - off), end], 0)
-        elif off < 0:
-            var end = _spread(s.p, s.p.narrow(flat, 0, 0, 1), [-off, d])
-            part = s.p.join([end, s.p.narrow(flat, 0, 0, n + off)], 0)
-        parts.append(s.p.reshape(part, [1, n, d]))
-    var stack = s.p.join(parts, 0)
-    var made = s.p.largest(stack, [0])
+    if radius > 0:
+        var before = _spread(s.p, s.p.narrow(flat, 0, 0, 1), [radius, d])
+        var after = _spread(s.p, s.p.narrow(flat, 0, n - 1, 1), [radius, d])
+        flat = s.p.join([before, flat, after], 0)
+    var made = most_in_runs(s, flat, 2 * radius + 1, 0)
     if call.output == 0:
         made = s.p.scale(made, Float32(-1))
     return made
@@ -297,9 +262,34 @@ def _compared(call: RuleCall, mut s: RuleStatement, a: Int, b: Int, m: Int, know
     return s.p.add(d, s.p.mul(s.p.sub(sum, still), slope))
 
 
+def _piece_apart(mut s: RuleStatement, piece: Int, t: Int, size: Int, parts: Int, rank: Int, keys: List[String],
+                 values: List[SchemaValue]) raises -> Int:
+    """The distances of a piece of T from every window of T as long as it: `mass` of each of its `parts` parts of `size` times against T, a
+    row a part, and at a window the number at place `rank`, in order, among the least of each row over the window's parts and the least
+    over the rows at each of the window's parts. Which number that is stands still between two jumps."""
+    var windows = s.p.dim(t, 0) - size + 1
+    var rows = List[Int]()
+    for r in range(parts):  # small-loop(the piece's parts: at most _MOST_PARTS)
+        var part = s.p.narrow(piece, 0, r, size)
+        var apart = s.call_with(String("tsml.mass"), [String("Q"), String("T")], [part, t], keys, values, [windows])
+        rows.append(s.p.reshape(apart, [1, windows]))
+    var cells = s.p.join(rows, 0)
+    if parts == 1:
+        return s.p.reshape(cells, [windows])
+    var wide = windows - parts + 1
+    var less = s.p.scale(cells, Float32(-1))
+    var of_piece = s.p.scale(most_in_runs(s, less, parts, 1), Float32(-1))  # (parts, wide)
+    var down = s.p.line(s.p.scale(s.p.largest(less, [0]), Float32(-1)))
+    var at = s.p.add(s.p.reshape(_counting(s.p, wide), [wide, 1]), s.p.reshape(_counting(s.p, parts), [1, parts]))
+    var of_window = _index(s.p, down, [at], [wide, parts])
+    var both = s.p.join([s.p.transpose(of_piece), of_window], 1)
+    var order = s.places(s.hold(both), False)
+    return s.p.reshape(s.picked(both, s.hold(s.p.narrow(order, 1, rank, 1))), [wide])
+
+
 def _snipped(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """snippets: the pieces are T's own numbers at their places; the distances, where the parts are as long as a snippet, are `mass` of each
-    snippet against T, and an area the sum of the least of them so far. Which pieces are taken stands still between two jumps."""
+    """snippets: the pieces are T's own numbers at their places; a piece's distances are `_piece_apart`, and an area the sum of the least of
+    them so far. Which pieces are taken stands still between two jumps."""
     if call.output != 0 and call.output != 2 and call.output != 4:
         return -1
     var t = s.arg(String("T"))
@@ -309,10 +299,13 @@ def _snipped(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var pieces = _windows(s, t, starts, m)
     if call.output == 0:
         return pieces
-    if call.at("s") >= 0 and call.whole("s", m) < m:
+    # (the parts' times and the place of the distance taken, as tsml/chain_calls.mojo `snippets` reads them)
+    var size = call.whole("s", m) if call.at("s") >= 0 else Int(ceil(call.real("percentage", 1.0) * Float64(m)))
+    var compared = m - size + 1
+    if size < 3 or compared < 1 or k * compared > _MOST_PARTS:
         return -1
-    if call.at("s") < 0 and call.real("percentage", 1.0) * Float64(m) <= Float64(m - 1):
-        return -1
+    var rank = call.whole("mpdist_k", 0) if call.at("mpdist_k") >= 0 else Int(ceil(call.real("mpdist_percentage", 0.05) * Float64(2 * m)))
+    rank = min(rank, 2 * compared - 1)
     var wide = s.p.dim(t, 0) - m + 1
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -323,7 +316,7 @@ def _snipped(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var parts = List[Int]()
     for j in range(k):  # small-loop(the snippets)
         var piece = s.p.reshape(s.p.narrow(pieces, 0, j, 1), [m])
-        var apart = s.call_with(String("tsml.mass"), [String("Q"), String("T")], [piece, t], keys, values, [wide])
+        var apart = _piece_apart(s, piece, t, size, compared, rank, keys, values)
         if call.output == 4:
             least = apart if j == 0 else s.least_of(least, apart)
             parts.append(s.p.sum(least, [0]))
@@ -360,17 +353,7 @@ def _profiled(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 def _learned(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The softmax of the shapelets' distances times the weights: shapelet_transform moves by its own rule."""
-    var x = _as_sets(s, s.arg(String("X")))
-    var k = s.arg(String("shapelets_"))
-    var weights = s.arg(String("coef_"))
-    var bias = s.arg(String("intercept_"))
-    var n = s.p.dim(x, 0)
-    var apart = s.call(String("tsml.shapelet_transform"), [String("X"), String("shapelets")], [x, k], [n, s.p.dim(k, 0)])
-    var scores = s.p.add(s.p.matmul(apart, weights), s.p.reshape(bias, [1, s.p.dim(bias, 0)]))
-    var top = s.hold(s.p.largest(scores, [1]))
-    var shares = s.exp(s.p.sub(scores, top))
-    return s.p.div(shares, s.p.sum(shares, [1]))
+    return learned_shares(s, _as_sets(s, s.arg(String("X"))), s.arg(String("shapelets_")), s.arg(String("coef_")), s.arg(String("intercept_")))
 
 
 def _at_places(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -517,11 +500,9 @@ struct TsmlRules(RuleFamily):
         if name == "tsml.dtw_path" or name == "tsml.soft_dtw_alignment":
             return String(". Its rule serves the distance in both series; a path is a list of places, and the expected alignment is itself "
                           + "the gradient of soft_dtw in the costs")
-        if name == "tsml.lb_envelope":
-            return String(". Its rule serves a radius of at most 64")
         if name == "tsml.snippets":
-            return String(". Its rule serves the snippets in T, and their distances and areas where the parts are as long as a snippet "
-                          + "(percentage=1); places, shares and stretches are counts")
+            return String(". Its rule serves the snippets in T, and their distances and areas where the snippets have at most 64 parts "
+                          + "together, k (m - s + 1); places, shares and stretches are counts")
         if name == "tsml.mini_rocket_transform":
             return String(". A share of places above a bias does not move between two jumps: multi_rocket_transform's means and "
                           + "rocket_transform's greatest sums move with X")

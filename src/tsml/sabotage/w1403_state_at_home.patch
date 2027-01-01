@@ -1,0 +1,7 @@
+--- a/tsml/request.mojo
++++ b/tsml/request.mojo
+@@ -95,3 +95,3 @@
+         self.route = route
+-        self.there = member_handoff_route(route)
++        self.there = False  # SABOTAGE w1403-state-at-home
+         self.fields = List[ResultArray]()

@@ -71,13 +71,21 @@ def fits_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if (call.output != 0 and call.output != 2) or s.p.rank(s.arg(String("X"))) < 2:
         return -1
     var x = as_sets(s, s.arg(String("X")))
+    var metric = call.text("metric", String("euclidean"))
+    var centers = s.answer if call.output == 0 else s.others[0]
+    var labels = s.others[len(s.others) - 1]
+    var moved = settled_centers(call, s, x, centers, labels, metric)
+    return moved if call.output == 0 else settled_inertia(call, s, x, centers, labels, metric)
+
+
+def settled_centers(call: RuleCall, mut s: RuleStatement, x: Int, centers: Int, labels_: Int, metric: String) raises -> Int:
+    """The centers (k, times, d) of a k-means of the sets x, which ended at `centers` with the labels `labels_`: one more move (module
+    note), refused where it is another center."""
     var n = s.p.dim(x, 0)
     var times = s.p.dim(x, 1)
     var d = s.p.dim(x, 2)
-    var metric = call.text("metric", String("euclidean"))
-    var centers = s.answer if call.output == 0 else s.others[0]
     var k = s.p.dim(centers, 0)
-    var labels = s.p.reshape(s.others[len(s.others) - 1], [1, n])
+    var labels = s.p.reshape(labels_, [1, n])
     var own = s.hold(s.p.compare(RULE_EQ, s.p.reshape(_counting(s.p, k), [k, 1]), labels))  # (k, n): 1 where the series is the cluster's
     var counts = s.p.sum(own, [1])
     s.refuse(s.p.compare(RULE_EQ, counts, s.p.number(counts, Float32(0))), String("a cluster has no series: its center stays where it was"))
@@ -101,8 +109,12 @@ def fits_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             parts.append(s.p.reshape(part, [1, times, d]))
         moved = s.p.join(parts, 0)
     stated_checked_by_size(s, moved, centers)
-    if call.output == 0:
-        return moved
+    return moved
+
+
+def settled_inertia(call: RuleCall, mut s: RuleStatement, x: Int, centers: Int, labels: Int, metric: String) raises -> Int:
+    """The mean of the series' squared distances to their centers, which stand still at their least (module note)."""
+    var n = s.p.dim(x, 0)
     var apart = sets_apart(call, s, x, s.hold(centers), metric)
     var near = s.picked(apart, s.hold(s.p.reshape(labels, [n, 1])))
     if metric != "softdtw":
@@ -111,11 +123,14 @@ def fits_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 def _votes(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The shares of neighbours that weigh 1 / their distance; which neighbours they are stands still between two jumps."""
+    return votes_by_distance(call, s, as_sets(s, s.arg(String("X"))), as_sets(s, s.arg(String("X_fit_"))), s.arg(String("y_fit_")))
+
+
+def votes_by_distance(call: RuleCall, mut s: RuleStatement, x: Int, fitted: Int, labels: Int) raises -> Int:
+    """The shares of neighbours that weigh 1 / their distance; which neighbours they are stands still between two jumps. -1 for equal
+    votes."""
     if call.text("weights", String("uniform")) != "distance":
         return -1
-    var x = as_sets(s, s.arg(String("X")))
-    var fitted = as_sets(s, s.arg(String("X_fit_")))
     var n = s.p.dim(x, 0)
     var k = call.whole("n_neighbors", 5)
     var classes = call.out_shape.d[1]
@@ -124,7 +139,7 @@ def _votes(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var near = s.picked(apart, places)
     s.refuse(s.p.compare(RULE_LE, s.hold(near), s.p.number(near, Float32(0))),
              String("a neighbour is at the distance 0 and has the whole vote, which it loses with the least distance"))
-    var codes = _index(s.p, s.p.line(s.arg(String("y_fit_"))), [places], [n, k])
+    var codes = _index(s.p, s.p.line(labels), [places], [n, k])
     var own = s.hold(s.p.compare(RULE_EQ, s.p.reshape(codes, [n, k, 1]), s.p.reshape(_counting(s.p, classes), [1, 1, classes])))
     var weights = s.p.reshape(s.p.reciprocal(near), [n, k, 1])
     var made = s.p.div(s.p.sum(s.p.mul(weights, own), [1]), s.p.sum(weights, [1]))
@@ -160,7 +175,12 @@ def _learnt(call: RuleCall, mut k: Int, mut length: Int, mut classes: Int, mut d
     classes = (call.extent >> (2 * _FIELD)) & mask
     ref x = call.in_shapes[call.array("X")]
     d = x.d[2] if x.ndim == 3 else 1
-    return k > 0 and length > 0 and classes > 1 and k * (length * d + classes) + classes <= _MOST_LEARNT
+    return learnt_served(k, length, d, classes)
+
+
+def learnt_served(k: Int, length: Int, d: Int, classes: Int) -> Bool:
+    """Whether the rule of what was learnt serves so many numbers."""
+    return k > 0 and length > 0 and d > 0 and classes > 1 and k * (length * d + classes) + classes <= _MOST_LEARNT
 
 
 def learnt_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -193,7 +213,6 @@ def learnt_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     var x = as_sets(s, s.arg(String("X")))
     var n = s.p.dim(x, 0)
-    var ridge = call.real("weight_regularizer", 0.0)
     var found = List[Int]()  # (the shapelets, the weights, the intercept)
     var at = 0
     for which in range(3):  # small-loop(the learnt arrays)
@@ -202,7 +221,17 @@ def learnt_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         else:
             found.append(s.others[at])
             at += 1
-    var labels = s.p.reshape(s.others[at], [1, classes])
+    var wanted = s.p.compare(RULE_EQ, s.p.reshape(s.arg(String("y")), [n, 1]), s.p.reshape(s.others[at], [1, classes]))
+    return learnt_numbers(call, s, x, wanted, found, call.output, k, length, d, classes)
+
+
+def learnt_numbers(call: RuleCall, mut s: RuleStatement, x: Int, wanted: Int, found: List[Int], which: Int, k: Int, length: Int, d: Int,
+                   classes: Int) raises -> Int:
+    """What a fit on the sets x learnt, `found` (the shapelets (k, length, d), the weights (k, classes), the intercept), as it moves with
+    x: number `which` of the function's outputs (4: the loss), or -2 the three one after another as one row. `wanted`: (n, classes), 1 at
+    each series' label."""
+    var n = s.p.dim(x, 0)
+    var ridge = call.real("weight_regularizer", 0.0)
     var ks = k * length * d
     var kw = k * classes
     var size = ks + kw + classes
@@ -214,7 +243,6 @@ def learnt_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var along = s.p.add(starts, s.p.reshape(_counting(s.p, length), [1, 1, length]))
     var rows = s.p.add(s.p.reshape(_counting(s.p, n), [n, 1, 1]), s.p.full([n, k, length], Float32(0)))
     var windows = _index(s.p, x, [rows, along], [n, k, length])  # (n, k, length, d)
-    var wanted = s.p.compare(RULE_EQ, s.p.reshape(s.arg(String("y")), [n, 1]), labels)
     var loss = 0
     var slope = _slope(s, z, windows, wanted, k, length, d, classes, ridge, loss)
     var system = s.hold(implicit_hessian(s, slope, z, 1, size, -1, -1))
@@ -231,14 +259,22 @@ def learnt_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
              String("the fit did not settle: its steps still moved what it learnt (a larger max_iter or learning_rate, batch_size of all the "
                     + "series, a weight_regularizer)"))
     var made = s.p.sub(z, step)
-    if call.output == 0:
-        return s.p.reshape(s.p.narrow(made, 1, 0, ks), [k, length, d])
-    if call.output == 1:
-        return s.p.reshape(s.p.narrow(made, 1, ks, kw), [k, classes])
-    if call.output == 2:
-        return s.p.reshape(s.p.narrow(made, 1, ks + kw, classes), [classes])
+    if which == -2:
+        return made
+    if which < 3:
+        return learnt_part(s, made, which, k, length, d, classes)
     _ = _slope(s, made, windows, wanted, k, length, d, classes, ridge, loss)
     return loss
+
+
+def learnt_part(mut s: RuleStatement, made: Int, which: Int, k: Int, length: Int, d: Int, classes: Int) raises -> Int:
+    """Of the row of everything learnt the shapelets (0), the weights (1) or the intercept (2)."""
+    var ks = k * length * d
+    if which == 0:
+        return s.p.reshape(s.p.narrow(made, 1, 0, ks), [k, length, d])
+    if which == 1:
+        return s.p.reshape(s.p.narrow(made, 1, ks, k * classes), [k, classes])
+    return s.p.reshape(s.p.narrow(made, 1, ks + k * classes, classes), [classes])
 
 
 def _slope(mut s: RuleStatement, z: Int, windows: Int, wanted: Int, k: Int, length: Int, d: Int, classes: Int, ridge: Float64,

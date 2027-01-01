@@ -1,6 +1,6 @@
 --- a/tsml/rules_tsml.mojo
 +++ b/tsml/rules_tsml.mojo
-@@ -212,3 +212,3 @@
+@@ -177,3 +177,3 @@
          from_ = s.p.scale(s.p.largest(s.p.scale(x, Float32(-1)), [1]), Float32(-1))
 -        spread = s.p.sub(s.p.largest(x, [1]), from_)
 +        spread = s.hold(s.p.sub(s.p.largest(x, [1]), from_))  # SABOTAGE w1361-rule-spread-held

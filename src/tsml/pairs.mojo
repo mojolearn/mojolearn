@@ -151,7 +151,9 @@ struct PairRun(Movable):
         for g in range(ta + tb - 2, -1, -1):  # driver-loop: over the fronts of tiles, backward
             var low = max(0, g - tb + 1)
             var here = min(g, ta - 1) - low + 1
-            _warped[TK_BACK](r, self.w, count * here, 3 * count * here * TILE * TILE * self._cell_work(), self.s, g, low, here, first)
+            # (three weights a cell, and the kernel's own cost beside them: dp_cells.mojo WHAT A GRADIENT COSTS)
+            _warped[TK_BACK](r, self.w, count * here, (1 if self.w.gak else 3) * count * here * TILE * TILE * self._cell_work(), self.s, g,
+                             low, here, first)
 
     def walked(self, mut r: TsRun, steps: Int, room: Int, count: Int) raises:
         """After `fronts` of one pair: the steps of its best alignment, pairs of ints that end at the end of the `room` pairs at int `steps`,

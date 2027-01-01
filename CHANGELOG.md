@@ -155,6 +155,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   resampling of series.
 - **`Rocket`**, **`MiniRocket`** and **`MultiRocket`** (sktime's names) turn series into features for a linear classifier; the drawn kernels
   are the same on every run and device.
+- The six estimators read series, labels and fitted arrays where they lie on the device and leave their answers there. In a recording
+  `Session` their methods carry gradients, in the series asked about and in the fitted ones.
 - All six estimators are steps of a `Pipeline` and of a search, and are saved as every other.
 - **`stump`**, `mass`, `motifs` (stumpy's names) and `discords` find the patterns a series repeats and the ones it does not, with windows
   scaled or, by `normalize=False` and `p`, as they are. **`allc`** and `atsc` follow a pattern that drifts; **`snippets`** finds the pieces

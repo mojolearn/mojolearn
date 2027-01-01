@@ -11,8 +11,11 @@ kernels. Which dilations MiniROCKET has is the host's, a few numbers that the se
 
 CARE: once per call; a fit's loop has one description and no upload, and waits nowhere but at its end. No state."""
 from core.d64_words import dadd, ddiv, dexp, dfloor, dfrom_int, dlog, dmul, dto_int, dw
-from core.fn_entry_kit import fn_lent
+from core.device_write import DEVICE_ARRAY_BIT
+from core.fn_entry_kit import FN_F64, fn_lent
+from core.step_run import StepInts
 from formats.list_words import OK_PRODUCT, OK_WITH, OW_AXPY
+from formats.sparse_make_body import MK_FROM_F32, MK_TO_F32
 from randstreams.stream import rs_integer_at, rs_stream
 from tsml.metric_calls import _fitted, classes_of, named
 from tsml.request import (
@@ -56,18 +59,29 @@ struct _Panel(ImplicitlyCopyable, Movable):
 
 
 def _panel(mut r: TsRun, q: Request) raises -> _Panel:
-    """X, looked at for what is not finite."""
+    """X as float32 bits, looked at for what is not finite (a member's may be float64, rounded once here)."""
     var x = q.array(TA_X)
     if not x.given() or x.rank() < 2 or x.rank() > 3 or x.count() < 1:
         raise q.refused("X is a set of series, (series, channels, times) or (series, times)")
     var channels = x.dims[1] if x.rank() == 3 else 1
     var times = x.dims[2] if x.rank() == 3 else x.dims[1]
+    var count = x.count()
+    var bits: Int
+    if (x.dtype & ~DEVICE_ARRAY_BIT) == FN_F64:
+        bits = r.m.take_ints(count)
+        var wide = r.mark()
+        var given = r.array(x)
+        r.m.run.run[MK_TO_F32](count, 2 * count, StepInts(given, bits))
+        r.back(wide)
+    else:
+        bits = r.labels(x)  # (the one copy of X into the arena: it is looked at there)
     var held = r.mark()
-    var words = r.array(x)
-    r.check(words, x.count())
+    var words = r.m.take_words(count)
+    r.m.run.run[MK_FROM_F32](count, 2 * count, StepInts(bits, words))
+    r.check(words, count)
     r.checked(String(q.who), String("X"))
     r.back(held)
-    return _Panel(r.labels(x), x.dims[0], channels, times)
+    return _Panel(bits, x.dims[0], channels, times)
 
 
 def _scaled(mut r: TsRun, x: _Panel) raises -> _Panel:

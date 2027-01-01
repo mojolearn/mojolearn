@@ -2,7 +2,7 @@
   "family": "TSML",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane w1393 (2026-12-31): the estimators of mojolearn.tsml, which were objects over its functions (lane w1361) and no step of a Pipeline or a search. Names, parameters and their order are tslearn's (TimeSeriesKMeans, KNeighborsTimeSeriesClassifier, LearningShapelets) and sktime's (Rocket, MiniRocket, MultiRocket), from their public interfaces. tsml/tsml_member.mojo runs the functions' own fits and transforms (core/schema/functions/tsml.json). THE WORDS, one layout for the six: 0 the kind; word k of 1 .. 23 the request's int 120 + k; words 24 .. 31 its floats 0 .. 7; 32 .. 34 and 35 .. 37 the headers of two arrays whose numbers follow.",
+  "source": "lane w1393 (2026-12-31; on the device since lane w1403: a fit is kept in slots of the state's own, and X, y and every answer are read and written where they lie): the estimators of mojolearn.tsml, which were objects over its functions (lane w1361) and no step of a Pipeline or a search. Names, parameters and their order are tslearn's (TimeSeriesKMeans, KNeighborsTimeSeriesClassifier, LearningShapelets) and sktime's (Rocket, MiniRocket, MultiRocket), from their public interfaces. tsml/tsml_member.mojo runs the functions' own fits and transforms (core/schema/functions/tsml.json). THE WORDS, one layout for the six: 0 the kind; word k of 1 .. 23 the request's int 120 + k; words 24 .. 31 its floats 0 .. 7; 32 .. 34 and 35 .. 37 the headers of two arrays whose numbers follow.",
   "estimators": [
     {
       "name": "TimeSeriesKMeans", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.three_d_array": true},
@@ -49,21 +49,22 @@
         {"name": "cluster_centers_", "block": "FAMILY", "shape_block": "FAMILY+20", "shape": "[k,t]", "dtype": "F32", "doc": "The centers, (n_clusters, times, d)."},
         {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "The cluster of each fitted series."},
         {"name": "inertia_", "block": "FAMILY+2", "shape": "scalar", "dtype": "F32", "doc": "The mean over the series of the squared distance to their center, or of soft-DTW's distance."},
-        {"name": "n_iter_", "block": "FAMILY+3", "shape": "scalar", "dtype": "I32", "doc": "The iterations of the start that was kept."}
+        {"name": "n_iter_", "block": "FAMILY+3", "shape": "scalar", "dtype": "I32", "doc": "The iterations of the start that was kept."},
+        {"name": "_extents", "block": "FAMILY+30", "shape": "[n]", "dtype": "I32", "note": "lane w1403: read by the derivative rules (tsml/rule_rows_series.mojo), which state the sizes of the arrays they read before a call runs", "doc": "The sizes of the fitted arrays along their axes, three numbers for each in the order above, 0 where there is no axis."}
       ]
     },
     {
       "name": "KNeighborsTimeSeriesClassifier", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.three_d_array": true},
       "kind": 1,
       "role": "classifier",
-      "doc": "Classification of time series by the labels of their nearest fitted ones, tslearn's KNeighborsTimeSeriesClassifier, under dynamic time warping, soft-DTW or the euclidean distance. X is (n, times, d), or (n, times) of one coordinate; a shorter series is padded at its end with rows of NaN. Example: KNeighborsTimeSeriesClassifier(n_neighbors=1).fit(X, y).predict(X) is y.",
+      "doc": "Classification of time series by the labels of their nearest fitted ones, tslearn's KNeighborsTimeSeriesClassifier, under dynamic time warping, soft-DTW or the euclidean distance. X is (n, times, d), or (n, times) of one coordinate; a shorter series is padded at its end with rows of NaN. Example: KNeighborsTimeSeriesClassifier(n_neighbors=1).fit(X, y).predict(X) is y. In a recording mojolearn.ops Session kneighbors' distances, and predict_proba with weights='distance', carry gradients in X and in the fitted series.",
       "signature": ["n_neighbors", "weights", "metric", "metric_params", "n_jobs", "verbose", "*", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "numeric_mode", "device"],
       "words": 38,
       "fixed": {"0": 1.0, "6": 0.0, "8": 0.0, "9": 0.0, "10": 0.0, "11": 0.0, "13": 0.0, "14": 0.0, "15": 0.0, "16": 0.0, "17": 0.0, "18": 0.0, "19": 0.0, "20": 1.0, "21": 0.0, "22": 0.0, "23": 0.0, "25": 1.0, "27": 0.0, "28": 0.0, "29": 0.0, "30": 0.0, "31": 0.0, "32": 0.0, "33": 0.0, "34": 0.0, "35": 0.0, "36": 0.0, "37": 0.0},
       "conformance_construct": {"n_neighbors": 1},
       "params": [
         {"name": "n_neighbors", "type": "number", "integral_only": true, "default": 5, "pack": {"word": 7}, "kind_texts": ["", "TypeError: mojolearn.tsml: n_neighbors must be an int, got float", "TypeError: mojolearn.tsml: n_neighbors must be an int, got bool", "TypeError: mojolearn.tsml: n_neighbors must be an int, got str", "TypeError: mojolearn.tsml: n_neighbors must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.tsml: n_neighbors must be at least 1"}, "stage": "construct", "value": "int", "doc": "How many neighbours vote."},
-        {"name": "weights", "type": "enum", "default": "uniform", "pack": {"word": 12}, "spellings": {"uniform": 0, "distance": 1}, "enum_text": "ValueError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be 'uniform' or 'distance', got {repr}", "kind_texts": ["TypeError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be a str, got int", "TypeError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be a str, got float", "TypeError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be a str, got bool", "", "TypeError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be a str, got NoneType: 'uniform' weighs every neighbour the same"], "stage": "construct", "value": "str", "doc": "'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone."},
+        {"name": "weights", "type": "enum", "default": "uniform", "pack": {"word": 12}, "spellings": {"uniform": 0, "distance": 1}, "enum_text": "ValueError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be 'uniform' or 'distance', got {repr}", "kind_texts": ["TypeError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be a str, got int", "TypeError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be a str, got float", "TypeError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be a str, got bool", "", "TypeError: mojolearn.tsml.KNeighborsTimeSeriesClassifier: weights must be a str, got NoneType: 'uniform' weighs every neighbour the same"], "stage": "construct", "value": "str", "doc": "'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote."},
         {"name": "metric", "type": "enum", "default": "dtw", "pack": {"word": 1}, "spellings": {"dtw": 0, "softdtw": 1, "euclidean": 3}, "enum_text": "ValueError: mojolearn.tsml: metric must be 'euclidean', 'dtw' or 'softdtw', got {repr}", "kind_texts": ["TypeError: mojolearn.tsml: metric must be a str, got int", "TypeError: mojolearn.tsml: metric must be a str, got float", "TypeError: mojolearn.tsml: metric must be a str, got bool", "", "TypeError: mojolearn.tsml: metric must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'dtw', dynamic time warping; 'softdtw', soft-DTW; 'euclidean', the distance of series of one length, time by time."},
         {"name": "metric_params", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.tsml: metric_params must be None: give gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope by their own names", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says."},
@@ -86,7 +87,8 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The distinct labels of y, ascending."},
         {"name": "X_fit_", "block": "FAMILY", "shape_block": "FAMILY+20", "shape": "[n,t]", "dtype": "F32", "doc": "The fitted series, (n, times, d)."},
-        {"name": "y_fit_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Their labels' places in classes_."}
+        {"name": "y_fit_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Their labels' places in classes_."},
+        {"name": "_extents", "block": "FAMILY+30", "shape": "[n]", "dtype": "I32", "note": "lane w1403: read by the derivative rules (tsml/rule_rows_series.mojo)", "doc": "The sizes along their axes of X_fit_, y_fit_ and the classes, three numbers for each, 0 where there is no axis."}
       ]
     },
     {
@@ -221,7 +223,8 @@
         {"name": "shapelets_", "block": "FAMILY", "shape_block": "FAMILY+20", "shape": "[k,t]", "dtype": "F32", "doc": "The shapelets, (k, length, d), shorter ones padded with NaN."},
         {"name": "coef_", "block": "FAMILY+1", "shape": "[k,c]", "dtype": "F32", "doc": "The weights of the distances, (k, classes)."},
         {"name": "intercept_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "(classes,)."},
-        {"name": "loss_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F32", "doc": "The mean cross-entropy over the last pass."}
+        {"name": "loss_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F32", "doc": "The mean cross-entropy over the last pass."},
+        {"name": "_extents", "block": "FAMILY+30", "shape": "[n]", "dtype": "I32", "note": "lane w1403: read by the derivative rules (tsml/rule_rows_series.mojo)", "doc": "The sizes along their axes of shapelets_, coef_, intercept_, the classes and loss_, three numbers for each, 0 where there is no axis."}
       ]
     }
   ]

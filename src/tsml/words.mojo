@@ -35,6 +35,9 @@ comptime TK_BD_WEIGHT = 52  # a time of the first series: the aligned numbers le
 #: each. A launch costs the queue some microseconds and a cell tens of operations on 64-bit words made of 32-bit ones, about a hundredth of
 #: that a cell: with 256 cells a thread's work is as long as what its launch costs, and a front of short series still has several threads a
 #: pair, the pairs in flight filling the device. A side half or twice as long moves launches against threads by 2 and changes no answer.
+#: The side comes from the cost of a launch against a cell's, which no length enters: series of up to 16 times are one launch, of 17 to 32
+#: three, and the pairs in flight give the threads that short series lack. Not timed: sides of 8 and 32 are owed on a box, on lengths 24,
+#: 100 and 700 (docs/plans/OPEN_WORK_0.9.2.md).
 comptime TILE = 16
 #: bits of a step
 comptime TB_SOFT = 1        # the soft minimum, else the least
@@ -166,7 +169,10 @@ comptime TK_MP_LIMIT = 136  # max(mean - 2 deviations, least) of the finite numb
 comptime TK_MP_QUERY = 137  # the window a pick names, copied
 comptime MP_ROWS = 64       # the rows a tile goes down a diagonal by the recurrence, from a product made whole
 # (the whole product costs the window's m terms, the rows after it two each: 64 rows share the first and keep the error's run short, and a
-# series of some thousand windows still gives a thread for every diagonal and tens of tiles down each)
+# series of some thousand windows still gives a thread for every diagonal and tens of tiles down each. A tile costs m + 2 * 64 terms for 64
+# rows, so the whole product is less than half of it for every window up to 128 and a window of 1000 pays 18 terms a row, where tiles of 256
+# would pay 6 with a quarter of the threads. Not timed: 32 and 256 are owed on a box, windows of 16, 100 and 1000:
+# docs/plans/OPEN_WORK_0.9.2.md)
 
 #: the description of a profile's run
 comptime PQ_A = 0           # words: the first series' numbers, its windows, their means and inverse deviations
