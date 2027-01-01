@@ -2398,7 +2398,9 @@ def entry_facts(refs, table):
     words = prefix.split("_")
     for n in range(len(words), 0, -1):
         p = "_".join(words[:n])
-        ops = re.search(r'^comptime %s_OPERATIONS(?:: \w+)? = "([^"]*)"' % p, text, re.M)
+        # (lane w1434: the list may stand in a comment, `# comptime <PREFIX>_OPERATIONS = "..."`: it is this tool's alone, and a
+        # library's key reads no comment, so an operation added for one range of the laws rebuilds no other range's unit)
+        ops = re.search(r'^(?:# )?comptime %s_OPERATIONS(?:: \w+)? = "([^"]*)"' % p, text, re.M)
         count = re.search(r"^comptime %s_OPERATION(?:S|_COUNT)(?:: \w+)? = (\d+)" % p, text, re.M)
         if "operations" not in facts and (ops or count):
             facts["operations"] = ops.group(1) if ops else int(count.group(1))

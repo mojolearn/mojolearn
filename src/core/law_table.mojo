@@ -9,7 +9,7 @@ compiles that group's file and no other's.
 
 THE TABLES: `SixLaws` (core/law_six.mojo), `FurtherLaws` (core/law_further.mojo), `MapsOf[FirstMaps]` and `MapsOf[MoreMaps]`
 (core/law_maps.mojo over core/law_maps_first.mojo and core/law_maps_more.mojo), `LastLaws` (core/law_last.mojo), each of the codes
-FIRST .. END - 1; and `AllLaws` (core/special_tails_eval.mojo), every code, for the library that is one file and the units that
+FIRST .. END - 1; and `AllLaws` (core/law_all.mojo), every code, for the library that is one file and the units that
 hold every law. A read that a group's laws have none of is refused where a caller names it, at compile time.
 
 Everything here folds away: DIST and the table are compile-time words and each method is the inlined call of the law's own

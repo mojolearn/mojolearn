@@ -241,9 +241,8 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
             + " is not a function id (mojolearn_function_find gives the id of a name)")
     var table = _PLANS.get_or_create_ptr()
     if table[].count != FUNCTION_SCHEMA_COUNT:
-        raise Error("RuntimeError: mojolearn core: this library describes " + String(FUNCTION_SCHEMA_COUNT)
-            + " functions and a library loaded before it in this process " + String(table[].count)
-            + "; load core libraries of one Mojolearn version together")
+        raise Error("RuntimeError: mojolearn core: this library and a library loaded before it in this process describe"
+            + " different numbers of functions; load core libraries of one Mojolearn version together")
     var word = rebind[_WordPtr](table[].plans.unsafe_ptr()).unsafe_offset(_PLANS_SECTION * max(FUNCTION_SCHEMA_COUNT, 1) + id)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:

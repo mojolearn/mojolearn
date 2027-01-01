@@ -27,7 +27,8 @@ every later call uploads X (+ lengths) only.
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from autograd.model_descriptor import NativeModelRequest
-from autograd.model import parse_model, model_half_params_build
+from autograd.model import model_half_params_build
+from autograd.model_description import parse_model
 from autograd.model_execution import model_float_words
 from sequence.perf3_seq_resident import (
     seq_resident_keeps, seq_resident_upload, seq_resident_lookup, seq_resident_adopt,

@@ -24,10 +24,11 @@ cross_entropy, TARGET_CODE_VALUES for bce_with_logits), the form the fit
 entry reads when the door's label sort is not involved. No `main()`.
 """
 from std.memory import bitcast
-from autograd.model import (
-    FIT_STATE_WORDS, FS_EPOCH, LOSS_MSE, LOSS_CROSS_ENTROPY, LOSS_BCE_WITH_LOGITS, LOSS_HUBER,
-    TARGET_DENSE, TARGET_CODES, TARGET_CODE_VALUES, OUT_RAW, OUT_SOFTMAX, OUT_PROBA2, OUT_ARGMAX,
-    OUT_THRESHOLD, model_predict, parse_model, ModelSpec,
+from autograd.fit_state_words import FIT_STATE_WORDS, FS_EPOCH
+from autograd.model import model_predict
+from autograd.model_description import (
+    LOSS_MSE, LOSS_CROSS_ENTROPY, LOSS_BCE_WITH_LOGITS, LOSS_HUBER, TARGET_DENSE, TARGET_CODES, TARGET_CODE_VALUES,
+    OUT_RAW, OUT_SOFTMAX, OUT_PROBA2, OUT_ARGMAX, OUT_THRESHOLD, parse_model, ModelSpec,
 )
 from autograd.model_execution import model_fit_native, model_float_words
 from autograd.model_checkpoint import model_save_checkpoint, model_load_checkpoint, model_checkpoint_info

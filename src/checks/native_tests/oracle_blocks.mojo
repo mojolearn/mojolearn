@@ -35,8 +35,9 @@ from transformer.transformer_host_binding_impl import _backward_run, _run_forwar
 from mamba.host.mamba_host_shell_impl import _mamba1_run, _mamba1_backward_run, _mamba2_run, _mamba2_backward_run
 from mamba.checks.mamba2_fixture import M2_CHUNK_SIZE, M2_D_CONV, M2_D_STATE, M2_HEADDIM
 from std.memory import bitcast
-from autograd.model import (
-    FIT_STATE_WORDS, FS_VALID, FS_BEST, FS_PW1, FS_PW2, FS_MU, FS_OPT, FS_NPARAMS, LOSS_MSE, TARGET_DENSE, OUT_RAW,
+from autograd.fit_state_words import FIT_STATE_WORDS, FS_BEST, FS_MU, FS_NPARAMS, FS_OPT, FS_PW1, FS_PW2, FS_VALID
+from autograd.model_description import (
+    LOSS_MSE, TARGET_DENSE, OUT_RAW,
 )
 from sequence.exec import HostExec
 from checks.native_tests.training_sequential_common import SeqModel, L_RELU, L_TANH, L_SIGMOID

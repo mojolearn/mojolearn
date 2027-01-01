@@ -20,7 +20,8 @@ from std.memory import bitcast
 from std.os import getenv, remove
 from std.testing import TestSuite
 from autograd.nn_attention import LAYER_NN_MHA
-from autograd.model import FIT_STATE_WORDS, LOSS_MSE
+from autograd.fit_state_words import FIT_STATE_WORDS
+from autograd.model_description import LOSS_MSE
 from autograd.model_checkpoint import model_checkpoint_info
 from training.checkpoint import (
     CKPT_REFUSE_VERSION, Checkpoint, checkpoint_file_bytes, checkpoint_layout_bytes, compare_checkpoint_files,

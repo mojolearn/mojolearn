@@ -16,7 +16,7 @@ THE BOOTSTRAP is one program: the replicates' sums, the indices, the jackknife, 
 CARE: everything here runs once per call; the quantiles of all variables are one run of the companion. The host reads no value of the
 function but to hand the arrays on. No state."""
 from core.d64_words import D64, D64_INF, D64_NEG_INF, disnan, dw
-from core.dist_law_entry import _law_at
+from core.dist_law_given import law_at
 from core.dist_law_run import GIVEN_LOWER, LawRun, Spread, law_quantile
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent
@@ -166,7 +166,7 @@ def _columns(mut points: List[Float64], n: Int, d: Int, compute: NativeDescripto
     for i in range(d):  # driver-loop: over the variables
         var dims = List[Int]()
         var given = _list_item(dists, i, FN_F64, dims)
-        var law = _law_at(String(_WHERE), given, dims^)
+        var law = law_at(String(_WHERE), given, dims)
         if len(law.shape) != 0:
             raise Error("ValueError: " + String(_WHERE) + ": each distribution in dists has numbers for its parameters, not arrays")
         var words = List[UInt64](capacity=law.words)

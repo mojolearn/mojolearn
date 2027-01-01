@@ -4,7 +4,11 @@
 core/law_ranges.mojo): the table mojolearn.special.tails.further.v1 (the cdf, sf, ppf, isf, pdf and their logarithms of
 core/contin_laws.mojo's 56 laws from alpha to wrapcauchy), and the compiled loops and kernels behind it, handed to the distsmore
 unit by address (core/seam_ids_tails.mojo). No member family. Exports `mjunit_tailsmore_v1` only."""
+from core.dist_method_loop import NoTeam
 from core.function_schema_rows_tailsmore import function_schema_rows_tailsmore
+from core.law_maps import MapsOf
+from core.law_maps_first import FirstMaps
+from core.law_maps_more import MoreMaps
 from core.law_ranges import LAW_RANGE_FURTHER
 from core.law_unit_entries import tails_entry_address
 from core.member_schema_seam import schema_rows_put
@@ -24,7 +28,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """An entry's address (once per entry per process) or a function's schema row (twice per function per process)."""
     var seam = split_int(pp, np, 0)
     if seam == SEAM_LAW_ENTRY:
-        split_put_result(result, tails_entry_address[LAW_RANGE_FURTHER]("tailsmore", split_int(pp, np, 1)))
+        split_put_result(result, tails_entry_address[LAW_RANGE_FURTHER, MapsOf[FirstMaps], MapsOf[MoreMaps], NoTeam](
+            "tailsmore", split_int(pp, np, 1)))
     elif seam == SEAM_FUNCTION_SCHEMA_ROWS:
         schema_rows_put(function_schema_rows_tailsmore(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
     else:

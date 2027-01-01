@@ -36,7 +36,8 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP
-from autograd.model import LOSS_MSE, OUT_RAW, TARGET_DENSE, model_init_params
+from autograd.model import model_init_params
+from autograd.model_description import LOSS_MSE, OUT_RAW, TARGET_DENSE
 from checks.native_tests.sequence_port_common import normal
 from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_TANH, L_FLATTEN, L_PERMUTE
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD

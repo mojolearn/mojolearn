@@ -565,7 +565,7 @@ Written by lane w788 (2026-12-23), NOT compiled or run: `qmc.Sobol` to 21,201 di
 `tools/ops/gen_sobol_table.py`), the default engine of `MultivariateNormalQMC` a Sobol at every dimension. Audited by lane
 w789 (2026-12-23), NOT compiled or run: past 37 dimensions a device request's table is expanded and scrambled on the device.
 Written by lane w803 (2026-12-23), NOT compiled or run: 56 further continuous laws (`core/contin_laws.mojo`,
-`core/contin_laws_moments.mojo`; every method, `fit`, `nnlf`, and by name in ks_1samp, kstest and cramervonmises), 11 further
+`core/law_moments_maps.mojo`; every method, `fit`, `nnlf`, and by name in ks_1samp, kstest and cramervonmises), 11 further
 discrete laws (`core/discrete_d64.mojo` rows 7 to 17), skewtest and kurtosistest.
 Written by lane w805 (2026-12-23), NOT compiled, generated or run: the distribution objects Normal, Uniform, Binomial, Logistic,
 Mixture, make_distribution, truncate, order_statistic, abs, exp, log, rv_histogram, rv_discrete(values=)
@@ -1962,7 +1962,7 @@ The cause, what was cut and what stays are in `tools/ops/untangle_demo.py` (WHAT
     tanh: CoxPHFitter with a penalizer at 8 and 512 covariates (host arithmetic of either library).
   - `MOJOLEARN_MCRISK_FAST_TAU_B_ONE_BODY` (arm: `src/mcrisk/copula.mojo`): the copulas' tau-b in SciPy's form:
     GaussianCopula.fit_corr_param at 4 and 256 margins.
-  - `MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA` (arm: `src/core/contin_laws_moments.mojo`): the Tukey lambda law's moments by the
+  - `MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA` (arm: `src/core/law_moments_maps.mojo`): the Tukey lambda law's moments by the
     shared log-beta: stats.tukeylambda.var over 2^10 to 2^20 shapes near -1/2.
   - (lanes w903 and w903a, the audit of these folds, add no row: every fold they found to cost something was repaired
     without one, `~/mojolearn-evidence/w903/costs.tsv` and `w903a/costs.tsv`.)

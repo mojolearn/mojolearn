@@ -159,6 +159,20 @@ def test_a_good_function(repo):
                                                   f["_request"]["floats"]) == (4, 3, 1)
 
 
+def test_an_operation_list_in_a_comment_is_read_as_the_list(repo):
+    # lane w1434: a list only this generator reads stands in a comment, which no library's key holds
+    entry = repo / "core" / "x_entry.mojo"
+    entry.write_text(ENTRY.replace("comptime XFAM_OPERATIONS", "# comptime XFAM_OPERATIONS"))
+    ok, found = checked(good())
+    assert ok and found == [], found
+    entry.write_text(entry.read_text().replace(";1 beta p", ""))
+    assert any("operation 1 is not listed by XFAM_OPERATIONS" in x for x in checked(good())[1])
+    # the laws' two lists stand so
+    for rel, prefix in (("core/special_tails_entry.mojo", "SPECIAL_TAILS"), ("core/stats_dist_entry.mojo", "STATS_DIST")):
+        text = (ROOT / "src" / rel).read_text()
+        assert text.count('\n# comptime %s_OPERATIONS = "0 ' % prefix) == 1, rel
+
+
 RULE_ZERO = [
     ("unknown function key", {"aliases": []}, "unknown key 'aliases'"),
     ("operation not listed", {"entry": {"table": "mojolearn.xfam.v1", "operation": 2,

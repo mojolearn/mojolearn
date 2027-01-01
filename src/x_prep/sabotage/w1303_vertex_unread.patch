@@ -1,7 +1,7 @@
-diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
---- a/x_prep/stats_fit_entry.mojo
-+++ b/x_prep/stats_fit_entry.mojo
-@@ -1367,7 +1367,7 @@
+diff --git a/x_prep/stats_fit_search.mojo b/x_prep/stats_fit_search.mojo
+--- a/x_prep/stats_fit_search.mojo
++++ b/x_prep/stats_fit_search.mojo
+@@ -50,7 +50,7 @@
              for j in range(len(free)):  # small-loop(the free parameters)
                  if free[j] == order[k]:
                      at = j

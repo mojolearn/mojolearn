@@ -79,7 +79,6 @@ ROUTE_RESOLVE = SRC / "core" / "member_route_resolve.mojo"
 ROUTE_RULE = SRC / "core" / "member_route_rule.mojo"
 DEVICE_ROUTE = SRC / "core" / "device_route.mojo"
 FAMILIES = SRC / "core" / "member_families.mojo"
-MEMBER_ABI = SRC / "core" / "member_abi.mojo"
 MEMBER_DTYPES = SRC / "core" / "member_dtypes.mojo"
 SCHEMA_TYPES = SRC / "core" / "member_schema_types.mojo"
 
@@ -1416,7 +1415,7 @@ def abi_numbers():
     """MEMBER_OP_* / MEMBER_BLOCK_* / the dtype words of core/member_abi.mojo, by their suffix."""
     # the dtype words live in their leaf core/member_dtypes.mojo (moved unchanged out of member_abi.mojo, 2026-12-14)
     # (lane w1185: and the interface's topic files, core/abi/, through the one reader of them all)
-    text = MEMBER_DTYPES.read_text() + "\n" + _ABI_FILES.abi_text(MEMBER_ABI.parents[1])
+    text = MEMBER_DTYPES.read_text() + "\n" + _ABI_FILES.abi_text(SRC)
     return {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_(\w+) = (\d+)", text, re.M)}
 
 

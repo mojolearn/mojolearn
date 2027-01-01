@@ -35,7 +35,8 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, OPT_SGD
 from sequence.recurrent import OptConfig, OptState
-from autograd.model import OUT_RAW, SCHED_EXPONENTIAL, epoch_lr
+from autograd.epoch_schedule import SCHED_EXPONENTIAL, epoch_lr
+from autograd.model_description import OUT_RAW
 from autograd.nn_optim import (
     NN_LAMB_BIAS_CORRECTION, NN_LAMB_CLIP, NN_LAMB_GRAD_AVERAGING, NN_OPT_ADAGRAD, NN_OPT_LAMB, NN_OPT_RMSPROP,
     NN_SCHED_ARGS, NN_SCHED_COSINE, NN_SCHED_LINEAR_WARMUP, NN_SCHED_MULTI_STEP, NN_SCHED_ONE_CYCLE,

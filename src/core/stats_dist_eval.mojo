@@ -51,6 +51,10 @@ SciPy's `badvalue`.
               cell (never 0 or 1), then the quantile loc + scale ppf(u): exact inversion, one draw a block
               (special_tails_eval `_uniform_midpoint`, `dist_method_element`)
 
+THE TABLES (lane w1434, 2027-01-01). Every step takes the law's own group: T, its reads (core/law_table.mojo), and M, its moments
+(core/law_moments.mojo). The range's unit names them (metricsfn/function_rows_stats_dist.mojo and its two siblings), so this
+file compiles no law, and an edit of a law rebuilds the one of the three units that holds its range.
+
 No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
 """
 from std.memory import bitcast
@@ -60,39 +64,26 @@ from core.d64_words import (
 )
 from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p
 from core.tails_d64 import _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
-from core.special_tails_eval import (
-    TailsP, _dist_ok, _dist_lower, _dist_upper, _std_cdf, _std_sf, _std_ppf, _std_isf, disc_row,
-    dist_discrete, dist_fourth, dist_loc, dist_third, is_further_law, law_row, plan_fourth, plan_list, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA,
-    ST_MORE, ST_DISC_LAST, ST_NCH_WALLENIUS, ST_POISSON_BINOM,
+from core.law_codes import (
+    LAW_GAUSSHYPER, ST_BETA, ST_CHI2, ST_DISC_LAST, ST_GAMMA, ST_LATER, ST_MORE, ST_NCH_WALLENIUS, ST_NORM, ST_POISSON_BINOM, ST_T,
 )
+from core.law_kinds import disc_row, dist_discrete, dist_fourth, dist_third, is_further_law, law_row
+from core.law_table import LawTable, dist_loc
+from core.special_tails_eval import plan_fourth, plan_list
+from core.stats_dist_words import (
+    DK_ENTROPY, DK_EXPECT, DK_EXPECT_LOG, DK_EXPECT_SQUARE, DK_KURT, DK_MEAN, DK_MOMENT, DK_QUANTILE, DK_RVS, DK_SKEW, DK_STD, DK_VAR,
+)
+from core.words_up import TailsP
 from core.tails_plan import _operand, put_word, TAILS_PLAN_WORDS, TP_FLAG
 from core.discrete_further_d64 import nch_ok, nch_stat, pbinom_stat  # lane w808
 from core.discrete_d64 import disc_ok, disc_mean, disc_var, disc_skew, disc_kurt  # lane w731
 from core.contin_d64 import CONT_CAUCHY, CONT_COUNT, CONT_TRIANG, CONT_VONMISES  # lane w745
 from core.contin_moments import d_entropy_g, CONT_MEAN, CONT_VAR, CONT_SKEW, CONT_KURT
-from core.contin_laws_moments import (  # lane w803: every further law's by its row number
-    P_LEAST, REST_APART, REST_ENDLESS, REST_LEAST, law_corner, law_end_diverges, law_entropy, law_has_corner, law_raw_moment, law_stat,
-    power_rest, quantile_place, rest_slope,
+from core.law_moments import (  # lane w803: every further law's by its row number, of the group the caller names
+    P_LEAST, REST_APART, REST_ENDLESS, REST_LEAST, LawMoments, law_end_diverges, law_has_corner, power_rest, quantile_place,
+    rest_slope,
 )
-from core.contin_laws_integral import QUANTILE_HIGH, QUANTILE_LOW, quantile_node
-from core.contin_laws import LAW_GAUSSHYPER  # lane w944: `_hyper_expect`
-
-#: the compute codes are DK_STRIDE d + k
-comptime DK_STRIDE = 16
-comptime DK_MEAN = 0
-comptime DK_VAR = 1
-comptime DK_STD = 2
-comptime DK_SKEW = 3
-comptime DK_KURT = 4
-comptime DK_MOMENT = 5
-comptime DK_ENTROPY = 6
-comptime DK_EXPECT = 7
-comptime DK_QUANTILE = 8
-comptime DK_RVS = 9
-#: expect of x^2 and of log x (DK_EXPECT is x's), in the order of the schema's words 'square' and 'log'
-comptime DK_EXPECT_SQUARE = 10
-comptime DK_EXPECT_LOG = 11
-comptime DK_COUNT = 12
+from core.quantile_nodes import QUANTILE_HIGH, QUANTILE_LOW, quantile_node
 
 #: this table's kernel families (the module note)
 comptime DF_SUMMARY = 0
@@ -300,12 +291,12 @@ def _std_entropy[DIST: Int](s1: D64, s2: D64) -> D64:
 # ================================================================ the partial expectation
 
 
-def _range_probability[DIST: Int](za: D64, zb: D64, s1: D64, s2: D64) -> D64:
+def _range_probability[T: LawTable, DIST: Int](za: D64, zb: D64, s1: D64, s2: D64) -> D64:
     """P(za < z <= zb), on the side of the distribution where the digits are (antisymmetric in its ends)."""
-    var lo = _std_cdf[DIST](za, s1, s2)
+    var lo = T.cdf[DIST](za, s1, s2, D64_ZERO, D64_ZERO)
     if dgt(lo, D64_HALF):
-        return dsub(_std_sf[DIST](za, s1, s2), _std_sf[DIST](zb, s1, s2))
-    return dsub(_std_cdf[DIST](zb, s1, s2), lo)
+        return dsub(T.sf[DIST](za, s1, s2, D64_ZERO, D64_ZERO), T.sf[DIST](zb, s1, s2, D64_ZERO, D64_ZERO))
+    return dsub(T.cdf[DIST](zb, s1, s2, D64_ZERO, D64_ZERO), lo)
 
 
 def _f_shifted_tail(z: D64, dfn: D64, dfd: D64, upper: Bool) -> D64:
@@ -378,7 +369,7 @@ def _t_partial(za: D64, zb: D64, df: D64) -> D64:
     return dmul(dmul(ddiv(c_df, over), dexp(dneg(dmul(c, la)))), rise)
 
 
-def _std_partial[DIST: Int](za: D64, zb: D64, s1: D64, s2: D64) -> D64:
+def _std_partial[T: LawTable, DIST: Int](za: D64, zb: D64, s1: D64, s2: D64) -> D64:
     """The integral of z f(z) over [za, zb] (the module note)."""
     comptime if DIST == ST_NORM:
         return dsub(_exp_word(d_norm_logpdf(za)), _exp_word(d_norm_logpdf(zb)))
@@ -387,11 +378,11 @@ def _std_partial[DIST: Int](za: D64, zb: D64, s1: D64, s2: D64) -> D64:
             return dsub(_exp_word(d_norm_logpdf(za)), _exp_word(d_norm_logpdf(zb)))
         return _t_partial(za, zb, s1)
     elif DIST == ST_CHI2:
-        return dmul(s1, _range_probability[DIST](za, zb, dadd(s1, D64_TWO), s2))
+        return dmul(s1, _range_probability[T, DIST](za, zb, dadd(s1, D64_TWO), s2))
     elif DIST == ST_GAMMA:
-        return dmul(s1, _range_probability[DIST](za, zb, dadd(s1, D64_ONE), s2))
+        return dmul(s1, _range_probability[T, DIST](za, zb, dadd(s1, D64_ONE), s2))
     elif DIST == ST_BETA:
-        return dmul(ddiv(s1, dadd(s1, s2)), _range_probability[DIST](za, zb, dadd(s1, D64_ONE), s2))
+        return dmul(ddiv(s1, dadd(s1, s2)), _range_probability[T, DIST](za, zb, dadd(s1, D64_ONE), s2))
     else:
         if deq(za, zb):
             return D64_ZERO
@@ -424,14 +415,14 @@ def _to_support[DIST: Int](z: D64) -> D64:
         return z
 
 
-def _expect[DIST: Int](lb: D64, ub: D64, s1: D64, s2: D64, loc: D64, scale: D64, conditional: Bool) -> D64:
+def _expect[T: LawTable, DIST: Int](lb: D64, ub: D64, s1: D64, s2: D64, loc: D64, scale: D64, conditional: Bool) -> D64:
     """scipy.stats.<DIST>.expect with the default function (x itself) over [lb, ub]."""
     if disnan(lb) or disnan(ub):
         return D64_NAN
     var za = _to_support[DIST](ddiv(dsub(lb, loc), scale))
     var zb = _to_support[DIST](ddiv(dsub(ub, loc), scale))
-    var p = _range_probability[DIST](za, zb, s1, s2)
-    var value = dadd(dmul(loc, p), dmul(scale, _std_partial[DIST](za, zb, s1, s2)))
+    var p = _range_probability[T, DIST](za, zb, s1, s2)
+    var value = dadd(dmul(loc, p), dmul(scale, _std_partial[T, DIST](za, zb, s1, s2)))
     return ddiv(value, p) if conditional else value
 
 
@@ -450,17 +441,18 @@ def _integrand[KIND: Int](x: D64) -> D64:
 
 
 @always_inline
-def _at_tail[DIST: Int, KIND: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64, s4: D64) -> D64:
+def _at_tail[T: LawTable, DIST: Int, KIND: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64,
+                                                            s4: D64) -> D64:
     """g(loc + scale z) at the z whose lower (or UPPER) tail is p."""
-    var z = _std_isf[DIST](p, s1, s2, s3, s4) if UPPER else _std_ppf[DIST](p, s1, s2, s3, s4)
+    var z = T.isf[DIST](p, s1, s2, s3, s4) if UPPER else T.ppf[DIST](p, s1, s2, s3, s4)
     return _integrand[KIND](dadd(loc, dmul(scale, z)))
 
 
-def _expect_piece[DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, s2: D64, s3: D64, loc: D64,
-                                                      scale: D64, s4: D64 = D64_ZERO) -> D64:
+def _expect_piece[T: LawTable, DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, s2: D64, s3: D64, loc: D64,
+                                                                   scale: D64, s4: D64 = D64_ZERO) -> D64:
     """The integral of g(loc + scale z(p)) dp over [p0, p1], 0 <= p0 <= p1 <= 1/2, z(p) the quantile whose lower (or UPPER)
     tail is p: the tanh-sinh rule p = p0 + (p1 - p0) s, s = 1 / (1 + e^(-pi sinh t)), at the 150 nodes t = j / 16, -97 <= j <=
-    52, over the sum of its weights (core/contin_laws_moments.mojo `quantile_node`: from -97, where s is 1e-293 and a tail's power
+    52, over the sum of its weights (core/quantile_nodes.mojo `quantile_node`: from -97, where s is 1e-293 and a tail's power
     is followed to the end of the float64 range, to 52, 2.6e-18 from the end where the integrand is smooth).
     THE BOUND. z(p) is analytic but at p = 0 and p = 1, so in t the integrand is analytic for |Im t| < 1.1 and the rule errs by
     e^(-2 pi 1.1 16) < 1e-47 of its size there; the nodes end at p = 1e-293 of the range, past which a tail z ~ p^(-1 / b)
@@ -478,7 +470,7 @@ def _expect_piece[DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, 
         while first < 0 and dlt(dmul(width, outer[0]), P_LEAST):  # small-loop(none for a range above 1e-7)
             first += 1
             outer = quantile_node(first)
-    var lead = _at_tail[DIST, KIND, UPPER](quantile_place(p0, width, outer[0]), s1, s2, s3, loc, scale, s4)
+    var lead = _at_tail[T, DIST, KIND, UPPER](quantile_place(p0, width, outer[0]), s1, s2, s3, loc, scale, s4)
     var mass = outer[1]
     var total = dmul(mass, lead)
     for j in range(first + 1, QUANTILE_HIGH + 1):  # small-loop(the rule's fixed nodes)
@@ -486,10 +478,10 @@ def _expect_piece[DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, 
         var p = quantile_place(p0, width, node[0])
         var weight = node[1]
         mass = dadd(mass, weight)
-        total = dadd(total, dmul(weight, _at_tail[DIST, KIND, UPPER](p, s1, s2, s3, loc, scale, s4)))
+        total = dadd(total, dmul(weight, _at_tail[T, DIST, KIND, UPPER](p, s1, s2, s3, loc, scale, s4)))
     if to_end and (first > -QUANTILE_LOW or dgt(dabs(dmul(outer[1], lead)), dmul(REST_LEAST, dabs(total)))):
         var inner = quantile_node(first + REST_APART)
-        var value = _at_tail[DIST, KIND, UPPER](quantile_place(p0, width, inner[0]), s1, s2, s3, loc, scale, s4)
+        var value = _at_tail[T, DIST, KIND, UPPER](quantile_place(p0, width, inner[0]), s1, s2, s3, loc, scale, s4)
         var at = dlog(outer[0])
         var slope = rest_slope(lead, value, dsub(dlog(inner[0]), at))
         if dlt(slope, REST_ENDLESS):
@@ -499,49 +491,50 @@ def _expect_piece[DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, 
 
 
 @always_inline
-def _expect_side[DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, s2: D64, s3: D64, loc: D64,
-                                                     scale: D64, s4: D64 = D64_ZERO) -> D64:
+def _expect_side[T: LawTable, M: LawMoments, DIST: Int, KIND: Int, UPPER: Bool](
+    p0: D64, p1: D64, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64, s4: D64 = D64_ZERO,
+) -> D64:
     """`_expect_piece`, cut where the quantile has a corner of its own: triang's mode, whose lower tail is c, and
-    `law_corner`'s."""
+    `LawMoments.corner`'s."""
     comptime if DIST >= ST_MORE and law_has_corner(law_row(DIST)):
         var at = p0
         var total = D64_ZERO
         for k in range(2):  # small-loop(the law's corners)
-            var corner = law_corner[law_row(DIST), UPPER](k, s1, s2)
+            var corner = M.corner[law_row(DIST), UPPER](k, s1, s2)
             if dlt(at, corner) and dlt(corner, p1):
-                total = dadd(total, _expect_piece[DIST, KIND, UPPER](at, corner, s1, s2, s3, loc, scale))
+                total = dadd(total, _expect_piece[T, DIST, KIND, UPPER](at, corner, s1, s2, s3, loc, scale))
                 at = corner
-        return dadd(total, _expect_piece[DIST, KIND, UPPER](at, p1, s1, s2, s3, loc, scale))
+        return dadd(total, _expect_piece[T, DIST, KIND, UPPER](at, p1, s1, s2, s3, loc, scale))
     comptime if DIST == ST_MORE + CONT_TRIANG:
         var corner = dsub(D64_ONE, s1) if UPPER else s1
         if dlt(p0, corner) and dlt(corner, p1):
-            return dadd(_expect_piece[DIST, KIND, UPPER](p0, corner, s1, s2, s3, loc, scale),
-                        _expect_piece[DIST, KIND, UPPER](corner, p1, s1, s2, s3, loc, scale))
-    return _expect_piece[DIST, KIND, UPPER](p0, p1, s1, s2, s3, loc, scale, s4)
+            return dadd(_expect_piece[T, DIST, KIND, UPPER](p0, corner, s1, s2, s3, loc, scale),
+                        _expect_piece[T, DIST, KIND, UPPER](corner, p1, s1, s2, s3, loc, scale))
+    return _expect_piece[T, DIST, KIND, UPPER](p0, p1, s1, s2, s3, loc, scale, s4)
 
 
 @always_inline
-def _moment_of[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64, s4: D64) -> D64:
+def _moment_of[M: LawMoments, DIST: Int](k: Int, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64, s4: D64) -> D64:
     """E (loc + scale z)^k, this table's `moment`."""
     comptime if DIST >= ST_MORE:
-        return law_raw_moment[law_row(DIST)](dfrom_int(k), s1, s2, s3, loc, scale, s4)
+        return M.raw[law_row(DIST)](dfrom_int(k), s1, s2, s3, loc, scale, s4)
     else:
         return _raw_moment[DIST](dfrom_int(k), s1, s2, loc, scale)
 
 
-def _hyper_share[DIST: Int](za: D64, zb: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+def _hyper_share[T: LawTable, DIST: Int](za: D64, zb: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
     """The probability of [za, zb], each end measured from its nearer tail."""
-    var low = _std_cdf[DIST](za, s1, s2, s3, s4)
+    var low = T.cdf[DIST](za, s1, s2, s3, s4)
     if not dlt(low, D64_HALF):
-        return dsub(_std_sf[DIST](za, s1, s2, s3, s4), _std_sf[DIST](zb, s1, s2, s3, s4))
-    var high = _std_sf[DIST](zb, s1, s2, s3, s4)
+        return dsub(T.sf[DIST](za, s1, s2, s3, s4), T.sf[DIST](zb, s1, s2, s3, s4))
+    var high = T.sf[DIST](zb, s1, s2, s3, s4)
     if not dlt(high, D64_HALF):
-        return dsub(_std_cdf[DIST](zb, s1, s2, s3, s4), low)
+        return dsub(T.cdf[DIST](zb, s1, s2, s3, s4), low)
     return dsub(D64_ONE, dadd(low, high))
 
 
-def _hyper_expect[DIST: Int, KIND: Int](za: D64, zb: D64, s1: D64, s2: D64, s3: D64, s4: D64, loc: D64, scale: D64,
-                                        mut mass: D64) -> D64:
+def _hyper_expect[T: LawTable, M: LawMoments, DIST: Int, KIND: Int](za: D64, zb: D64, s1: D64, s2: D64, s3: D64, s4: D64, loc: D64,
+                                                                    scale: D64, mut mass: D64) -> D64:
     """gausshyper's integral of loc + scale x (KIND DK_EXPECT), or of its square, over [za, zb], and the range's
     probability into `mass` (lane w944; it was the rule of `_expect_piece`, whose every node solves the law's quantile, an
     iteration over integrals).
@@ -552,21 +545,22 @@ def _hyper_expect[DIST: Int, KIND: Int](za: D64, zb: D64, s1: D64, s2: D64, s3: 
     roundings a term. Where loc is not below 0 no term has another sign, so the answer holds that; below 0 it holds it of
     the terms' size, as the rule at the quantiles did (its integrand rounds loc + scale x there). A range's probability is
     a difference of its ends' as before (`mass` of `_expect_by_quantile`)."""
-    mass = _hyper_share[DIST](za, zb, s1, s2, s3, s4)
-    var first = dmul(law_raw_moment[law_row(DIST)](D64_ONE, s1, s2, s3, D64_ZERO, D64_ONE, s4),
-                     _hyper_share[DIST](za, zb, dadd(s1, D64_ONE), s2, s3, s4))
+    mass = _hyper_share[T, DIST](za, zb, s1, s2, s3, s4)
+    var first = dmul(M.raw[law_row(DIST)](D64_ONE, s1, s2, s3, D64_ZERO, D64_ONE, s4),
+                     _hyper_share[T, DIST](za, zb, dadd(s1, D64_ONE), s2, s3, s4))
     comptime if KIND == DK_EXPECT:
         return dadd(dmul(loc, mass), dmul(scale, first))
     else:
         var two = dfrom_int(2)
-        var second = dmul(law_raw_moment[law_row(DIST)](two, s1, s2, s3, D64_ZERO, D64_ONE, s4),
-                          _hyper_share[DIST](za, zb, dadd(s1, two), s2, s3, s4))
+        var second = dmul(M.raw[law_row(DIST)](two, s1, s2, s3, D64_ZERO, D64_ONE, s4),
+                          _hyper_share[T, DIST](za, zb, dadd(s1, two), s2, s3, s4))
         var cross = dmul(dmul(two, dmul(loc, scale)), first)
         return dadd(dadd(dmul(dmul(loc, loc), mass), cross), dmul(dmul(scale, scale), second))
 
 
-def _expect_by_quantile[DIST: Int, KIND: Int](lb: D64, ub: D64, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64,
-                                              conditional: Bool, s4: D64 = D64_ZERO) -> D64:
+def _expect_by_quantile[T: LawTable, M: LawMoments, DIST: Int, KIND: Int](
+    lb: D64, ub: D64, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64, conditional: Bool, s4: D64 = D64_ZERO,
+) -> D64:
     """scipy.stats.<DIST>.expect of g (x, x^2 or log x) over [lb, ub]. Over the whole support the moment itself; else the
     integral of g(z(p)) over the probabilities, split at the median so each half is measured from its own tail. An end at
     infinity whose moment diverges makes it infinite. log x where x can be below 0 is NaN, as the logarithm is. vonmises is an
@@ -575,8 +569,8 @@ def _expect_by_quantile[DIST: Int, KIND: Int](lb: D64, ub: D64, s1: D64, s2: D64
     var zb = ddiv(dsub(ub, loc), scale)
     if disnan(za) or disnan(zb):
         return D64_NAN
-    var low = _dist_lower[DIST](s1, s2, s3)
-    var high = _dist_upper[DIST](s1, s2, s3)
+    var low = T.lower[DIST](s1, s2, s3)
+    var high = T.upper[DIST](s1, s2, s3)
     comptime if DIST == ST_MORE + CONT_VONMISES:
         low = dneg(_PI)
         high = _PI
@@ -591,12 +585,12 @@ def _expect_by_quantile[DIST: Int, KIND: Int](lb: D64, ub: D64, s1: D64, s2: D64
     var mass = D64_ONE
     comptime if KIND == DK_EXPECT_LOG:
         var zero = dneg(ddiv(loc, scale))
-        if dlt(za, zero) and dgt(_std_cdf[DIST](dmin(zero, zb), s1, s2, s3, s4), _std_cdf[DIST](za, s1, s2, s3, s4)):
+        if dlt(za, zero) and dgt(T.cdf[DIST](dmin(zero, zb), s1, s2, s3, s4), T.cdf[DIST](za, s1, s2, s3, s4)):
             return D64_NAN
     else:
         comptime K = 1 if KIND == DK_EXPECT else 2
         if deq(za, low) and deq(zb, high):
-            value = _moment_of[DIST](K, s1, s2, s3, loc, scale, s4)
+            value = _moment_of[M, DIST](K, s1, s2, s3, loc, scale, s4)
             comptime if KIND == DK_EXPECT_SQUARE and DIST == ST_MORE + CONT_CAUCHY:
                 value = D64_INF  # (its moments are NaN by name; the integral of a square diverges)
             return dneg(value) if turned and not conditional else value
@@ -604,31 +598,31 @@ def _expect_by_quantile[DIST: Int, KIND: Int](lb: D64, ub: D64, s1: D64, s2: D64
         var down = deq(za, D64_NEG_INF)
         comptime if DIST >= ST_MORE + CONT_COUNT:
             # (lane w803) the one end that is infinite here decides, whatever the other tail does
-            if up and law_end_diverges[law_row(DIST), True](K, s1, s2, s3):
+            if up and law_end_diverges[M, law_row(DIST), True](K, s1, s2, s3):
                 return D64_NEG_INF if turned and not conditional else D64_INF
-            if down and law_end_diverges[law_row(DIST), False](K, s1, s2, s3):
+            if down and law_end_diverges[M, law_row(DIST), False](K, s1, s2, s3):
                 return D64_NEG_INF if (KIND == DK_EXPECT) != (turned and not conditional) else D64_INF
         else:
             if up or down:
-                var whole = _moment_of[DIST](K, s1, s2, s3, D64_ZERO, D64_ONE, s4)
+                var whole = _moment_of[M, DIST](K, s1, s2, s3, D64_ZERO, D64_ONE, s4)
                 if disnan(whole) or deq(dabs(whole), D64_INF):
                     var end = D64_NEG_INF if down and KIND == DK_EXPECT else D64_INF
                     return dneg(end) if turned and not conditional else end
     comptime if is_further_law(DIST) and law_row(DIST) == LAW_GAUSSHYPER and KIND != DK_EXPECT_LOG:
-        value = _hyper_expect[DIST, KIND](za, zb, s1, s2, s3, s4, loc, scale, mass)
+        value = _hyper_expect[T, M, DIST, KIND](za, zb, s1, s2, s3, s4, loc, scale, mass)
         if conditional:
             return ddiv(value, mass)
         return dneg(value) if turned else value
-    var fa = _std_cdf[DIST](za, s1, s2, s3, s4)
-    var sb = _std_sf[DIST](zb, s1, s2, s3, s4)
+    var fa = T.cdf[DIST](za, s1, s2, s3, s4)
+    var sb = T.sf[DIST](zb, s1, s2, s3, s4)
     mass = D64_ZERO
     if dlt(fa, D64_HALF):
-        var top = dmin(D64_HALF, _std_cdf[DIST](zb, s1, s2, s3, s4))
-        value = _expect_side[DIST, KIND, False](fa, top, s1, s2, s3, loc, scale, s4)
+        var top = dmin(D64_HALF, T.cdf[DIST](zb, s1, s2, s3, s4))
+        value = _expect_side[T, M, DIST, KIND, False](fa, top, s1, s2, s3, loc, scale, s4)
         mass = dsub(top, fa)
     if dlt(sb, D64_HALF):
-        var top = dmin(D64_HALF, _std_sf[DIST](za, s1, s2, s3, s4))
-        value = dadd(value, _expect_side[DIST, KIND, True](sb, top, s1, s2, s3, loc, scale, s4))
+        var top = dmin(D64_HALF, T.sf[DIST](za, s1, s2, s3, s4))
+        value = dadd(value, _expect_side[T, M, DIST, KIND, True](sb, top, s1, s2, s3, loc, scale, s4))
         mass = dadd(mass, dsub(top, sb))
     if conditional:
         return ddiv(value, mass)
@@ -660,29 +654,29 @@ def _disc_summary[DIST: Int, KIND: Int](s1: D64, s2: D64, s3: D64, loc: D64) -> 
 
 
 @always_inline
-def _more_summary[DIST: Int, KIND: Int](plan: TailsP, i: Int, o0: TailsP, o6: TailsP, s1: D64, s2: D64, s3: D64,
-                                        s4: D64, loc_in: D64, scale: D64) -> D64:
-    """Compute kind KIND of a further continuous distribution (core/contin_laws_moments.mojo, core/contin_laws.mojo)."""
+def _more_summary[T: LawTable, M: LawMoments, DIST: Int, KIND: Int](plan: TailsP, i: Int, o0: TailsP, o6: TailsP, s1: D64, s2: D64,
+                                                                    s3: D64, s4: D64, loc_in: D64, scale: D64) -> D64:
+    """Compute kind KIND of a further continuous distribution (core/law_moments.mojo, core/law_table.mojo)."""
     comptime ROW = law_row(DIST)
-    if disnan(loc_in) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2, s3, s4):
+    if disnan(loc_in) or not dgt(scale, D64_ZERO) or not T.ok[DIST](s1, s2, s3, s4):
         return D64_NAN
     var loc = dist_loc[DIST](loc_in, scale, s1, s2, s3)
     comptime if KIND == DK_MEAN:
-        return dadd(loc, dmul(scale, law_stat[ROW, CONT_MEAN](s1, s2, s3, s4)))
+        return dadd(loc, dmul(scale, M.stat[ROW, CONT_MEAN](s1, s2, s3, s4)))
     elif KIND == DK_VAR:
-        return dmul(dmul(scale, scale), law_stat[ROW, CONT_VAR](s1, s2, s3, s4))
+        return dmul(dmul(scale, scale), M.stat[ROW, CONT_VAR](s1, s2, s3, s4))
     elif KIND == DK_STD:
-        return dmul(scale, dsqrt(law_stat[ROW, CONT_VAR](s1, s2, s3, s4)))
+        return dmul(scale, dsqrt(M.stat[ROW, CONT_VAR](s1, s2, s3, s4)))
     elif KIND == DK_SKEW:
-        return law_stat[ROW, CONT_SKEW](s1, s2, s3, s4)
+        return M.stat[ROW, CONT_SKEW](s1, s2, s3, s4)
     elif KIND == DK_KURT:
-        return law_stat[ROW, CONT_KURT](s1, s2, s3, s4)
+        return M.stat[ROW, CONT_KURT](s1, s2, s3, s4)
     elif KIND == DK_MOMENT:
-        return law_raw_moment[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale, s4)
+        return M.raw[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale, s4)
     elif KIND == DK_ENTROPY:
-        return dadd(law_entropy[ROW](s1, s2, s3, s4), dlog(scale))
+        return dadd(M.entropy[ROW](s1, s2, s3, s4), dlog(scale))
     else:
-        return _expect_by_quantile[DIST, KIND](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, s3, loc, scale,
+        return _expect_by_quantile[T, M, DIST, KIND](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, s3, loc, scale,
                                                plan[unsafe_offset=TP_FLAG] != 0, s4)
 
 
@@ -710,16 +704,17 @@ def _later_disc_summary[DIST: Int, KIND: Int](plan: TailsP, i: Int, s1: D64, s2:
 
 
 @always_inline
-def dist_element[DIST: Int, KIND: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
-                                       o5: TailsP, o6: TailsP, dst: TailsP):
-    """Element i of compute kind KIND of distribution DIST: read the operands, evaluate, write. Slot 5 is read for a third
-    shape (`dist_third`) and slot 6 by expect alone (compile-time choices)."""
+def dist_element[T: LawTable, M: LawMoments, DIST: Int, KIND: Int](
+    plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, o5: TailsP, o6: TailsP, dst: TailsP,
+):
+    """Element i of compute kind KIND of distribution DIST, a law of the tables T and M: read the operands, evaluate, write. Slot 5
+    is read for a third shape (`dist_third`) and slot 6 by expect alone (compile-time choices)."""
     var s1 = _operand(plan, 1, i, o1)
     var s2 = _operand(plan, 2, i, o2)
     var loc = _operand(plan, 3, i, o3)
     var scale = _operand(plan, 4, i, o4)
     var r = D64_NAN
-    comptime if DIST >= ST_DISC_LAST:
+    comptime if DIST >= ST_DISC_LAST and DIST < ST_LATER:
         r = _later_disc_summary[DIST, KIND](plan, i, s1, s2, scale, loc)  # slot 4: a third shape here too
     elif dist_discrete(DIST):
         r = _disc_summary[disc_row(DIST), KIND](s1, s2, scale, loc)  # slot 4: a third shape (hypergeom's N)
@@ -730,9 +725,9 @@ def dist_element[DIST: Int, KIND: Int](plan: TailsP, i: Int, o0: TailsP, o1: Tai
         var s4 = D64_ZERO
         comptime if dist_fourth(DIST):
             s4 = plan_fourth(plan, i)
-        r = _more_summary[DIST, KIND](plan, i, o0, o6, s1, s2, s3, s4, loc, scale)
+        r = _more_summary[T, M, DIST, KIND](plan, i, o0, o6, s1, s2, s3, s4, loc, scale)
     else:
-        if not disnan(loc) and dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2):
+        if not disnan(loc) and dgt(scale, D64_ZERO) and T.ok[DIST](s1, s2, D64_ZERO, D64_ZERO):
             comptime if KIND == DK_MEAN:
                 r = dadd(loc, dmul(scale, _std_moment_step[DIST](1, D64_ONE, D64_ZERO, s1, s2)))
             elif KIND == DK_VAR:
@@ -748,9 +743,9 @@ def dist_element[DIST: Int, KIND: Int](plan: TailsP, i: Int, o0: TailsP, o1: Tai
             elif KIND == DK_ENTROPY:
                 r = dadd(_std_entropy[DIST](s1, s2), dlog(scale))
             elif KIND == DK_EXPECT:
-                r = _expect[DIST](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, loc, scale,
+                r = _expect[T, DIST](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, loc, scale,
                                   plan[unsafe_offset=TP_FLAG] != 0)
             else:
-                r = _expect_by_quantile[DIST, KIND](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, D64_ZERO,
+                r = _expect_by_quantile[T, M, DIST, KIND](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, D64_ZERO,
                                                     loc, scale, plan[unsafe_offset=TP_FLAG] != 0)
     put_word(plan, i, r, dst)
