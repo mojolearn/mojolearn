@@ -1,0 +1,9 @@
+{"source": "lane w1353 (2026-12-31): what a refusal suggests: the value given, the accepted word nearest to it, and what is taken (core/error_identifiers.mojo `_say_alternatives`, core/near_word.mojo), read as error_identifiers_w1212.json reads the other fields. The words of other refusals, an argument the operation does not have and an operation to call instead are held by checks/native_tests/error_identity_check.mojo. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1353.error-nearest-word", "old_case": "catalog.search('ridge', device='gpuu')", "profile": "identity",
+   "note": "The refusal says \"device 'gpuu' is not one of 'gpu' and 'cpu'\". By hand: the quoted word before 'is not' is what was given; what stands behind 'is not one of' is taken; gpuu is one letter from gpu and two from cpu, and a third of its four letters is one: gpu is the nearest. Of the call's arguments the words hold device alone. Refused before any file is read. Fault arm w1353-nearest-dropped: no nearest word is said: WRONG. (What was given as a number is held by identity.w1212.invalid-argument, fault arm w1353-given-dropped.)",
+   "function": "catalog.search",
+   "verify": {"files": [{"name": "index.tsv", "tamper_at": -1, "text": "not read\n"}],
+              "values": [{"key": "query", "kind": "str", "text": "ridge"}, {"key": "device", "kind": "str", "text": "gpuu"}, {"key": "directory", "kind": "str", "text": "{verify_dir}"}]},
+   "expect_refusal": "@error: INVALID_ARGUMENT @operation: catalog.search @argument: device @supported: 'gpu' and 'cpu' @given: 'gpuu' @nearest: gpu"}
+ ]}

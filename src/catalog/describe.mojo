@@ -12,6 +12,7 @@ from std.os.path import exists
 from core.native_json_value import (
     JSON_ARRAY, JSON_STRING, JsonDoc, json_item, json_count, json_kind, json_member, json_parse, json_string, json_write,
 )
+from core.near_word import word_distance
 from core.numeric_profile_table import np_json_text
 from core.text_utf8 import text_of_file
 from catalog.kept import CatalogIndex
@@ -47,26 +48,6 @@ def catalog_json_text(doc: JsonDoc, node: Int) raises -> String:
 # ---- the operation
 
 
-def _distance(a: String, b: String) -> Int:
-    """The least number of letters put in, left out or changed that makes `a` into `b`, letter case apart. Refusals only."""
-    var low_a = a.lower()
-    var low_b = b.lower()
-    var x = low_a.as_bytes()
-    var y = low_b.as_bytes()
-    var row = List[Int](capacity=len(y) + 1)
-    for j in range(len(y) + 1):  # small-loop(one name's letters)
-        row.append(j)
-    for i in range(len(x)):  # small-loop(one name's letters)
-        var corner = row[0]
-        row[0] = i + 1
-        for j in range(len(y)):  # small-loop(one name's letters)
-            var above = row[j + 1]
-            var changed = corner + (0 if x[i] == y[j] else 1)
-            row[j + 1] = min(min(above, row[j]) + 1, changed)
-            corner = above
-    return row[len(y)]
-
-
 def _last_part(path: String) -> String:
     var dot = path.rfind(".")
     return String(path[byte=dot + 1:path.byte_length()])
@@ -83,7 +64,7 @@ def _nearest(index: TsvTable, path: String) -> String:
     var rows = List[Int]()
     var keys = List[Int]()
     for r in range(index.rows):  # small-loop(the operations, on a refusal)
-        var key = 2 * _distance(name, _last_part(index.cell(r, path_at))) + (0 if index.cell_is(r, domain_at, domain) else 1)
+        var key = 2 * word_distance(name, _last_part(index.cell(r, path_at))) + (0 if index.cell_is(r, domain_at, domain) else 1)
         var at = len(rows)
         while at > 0 and (keys[at - 1] > key or (keys[at - 1] == key and index.cell_before(r, rows[at - 1], path_at))):  # small-loop(five)
             at -= 1

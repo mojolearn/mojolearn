@@ -1,0 +1,8 @@
+diff --git a/core/error_identifiers.mojo b/core/error_identifiers.mojo
+--- a/core/error_identifiers.mojo
++++ b/core/error_identifiers.mojo
+@@ -484,3 +484,4 @@
+     var heads: List[String] = [" got ", " Got ", "(got "]
++    heads.clear()  # SABOTAGE w1353-given-dropped: what the caller gave is not read
+     var at = -1
+     for i in range(len(heads)):  # small-loop(three phrases)

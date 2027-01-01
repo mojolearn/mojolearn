@@ -258,7 +258,7 @@ class LibraryError(ImportError):
     def details(self):
         # (written out: raised while this module still loads, before `_DETAILS`)
         return {"error": self.code, "operation": None, "argument": None, "reason": str(self), "supported": None,
-                "see": None, "searched": os.environ.get("MOJOLEARN_LIB_DIR") or os.path.join(
+                "see": None, "given": None, "nearest": None, "instead": None, "searched": os.environ.get("MOJOLEARN_LIB_DIR") or os.path.join(
                     os.path.dirname(os.path.abspath(__file__)), "lib")}
 
 
@@ -848,7 +848,7 @@ class _Refusal:
 
 
 #: lane w1212: the fields of a refusal that say what it is (src/core/error_identifiers.mojo), in the order `details` has
-_DETAILS = ("error", "operation", "argument", "reason", "supported", "see")
+_DETAILS = ("error", "operation", "argument", "reason", "supported", "see", "given", "nearest", "instead")
 
 
 def _own_details(kinds, message):
@@ -905,7 +905,7 @@ def _exception(refusal):
     and its problems as `e.problems`. Lane adopt-py (core-forms B8): the parts are the core's
     (mojolearn_core_last_error_result); the field-line and class-word parse of the core's text is deleted. Lane w1212:
     `e.code` is the refusal's stable identifier ("INVALID_ARGUMENT", "NOT_FITTED", ...) and `e.details` the dict {error,
-    operation, argument, reason, supported, see}, None for what the refusal does not state."""
+    operation, argument, reason, supported, see, given, nearest, instead}, None for what the refusal does not state."""
     if type(refusal) is str:
         refusal = _python_words(refusal)
     word = refusal.kind
@@ -942,7 +942,7 @@ def core_text(e):
 
 
 def error_details(e):
-    """What an exception is, for a program: its `details` ({error, operation, argument, reason, supported, see}) when
+    """What an exception is, for a program: its `details` (the dict `_exception` states: `_DETAILS`) when
     Mojolearn's core refused the call, else the same dict with the identifier of its class and its words (the command
     line's `--json`)."""
     found = getattr(e, "details", None)
