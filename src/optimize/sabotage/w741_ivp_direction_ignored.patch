@@ -1,12 +1,12 @@
 diff --git a/optimize/stepper_field.mojo b/optimize/stepper_field.mojo
 --- a/optimize/stepper_field.mojo
 +++ b/optimize/stepper_field.mojo
-@@ -46,7 +46,7 @@
-     var up = before <= Float32(0) and after >= Float32(0)
-     var down = before >= Float32(0) and after <= Float32(0)
-     if sign > Float32(0):
+@@ -62,7 +62,7 @@
+     var up = ule(before, zero) and uge(after, zero)
+     var down = uge(before, zero) and ule(after, zero)
+     if ugt(sign, zero):
          return up
-     if sign < Float32(0):
+     if ult(sign, zero):
 -        return down
 +        return up or down  # SABOTAGE (w741-ivp-direction-ignored)
      return up or down

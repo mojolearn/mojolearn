@@ -59,6 +59,13 @@ trait OptScalarFn:
 
     def at(self, t: Float32) -> Float32: ...
 
+    @always_inline
+    def at_in[W: DType](self, t: Scalar[W]) -> Scalar[W]:
+        """`at` over the word W of its caller (optimize/root_body.mojo `root_brent`): of a float32 function, `at`. A function
+        of float64 writes its own (optimize/ivp_body.mojo `_EventFn`)."""
+        comptime assert W == DType.float32, "this function is float32's alone"
+        return rebind[Scalar[W]](self.at(rebind[Float32](t)))
+
 
 @always_inline
 def _between(w: Float32, p: Float32, q: Float32) -> Bool:
