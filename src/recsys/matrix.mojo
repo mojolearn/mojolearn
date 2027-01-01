@@ -232,7 +232,18 @@ struct Interactions(Movable):
         var idx = 0
         var val = 0
         var ascend = True
-        if (dtype & SPARSE_LAYOUT_BIT) != 0:
+        # (each list has its last size before its address is taken)
+        if (dtype & SPARSE_LAYOUT_BIT) == 0:
+            offsets = List[Int32](length=self.rows + 1, fill=Int32(0))
+            ptr = Int(offsets.unsafe_ptr())
+            self.entries = sparse_dense_row_counts(self.rows, self.cols, address, ptr)
+            columns = List[Int32](length=max(self.entries, 1), fill=Int32(0))
+            numbers = List[Float32](length=max(self.entries, 1), fill=Float32(0))
+            idx = Int(columns.unsafe_ptr())
+            val = Int(numbers.unsafe_ptr())
+            if self.entries > 0:
+                sparse_dense_fill(self.rows, self.cols, address, ptr, idx, val)
+        else:
             var d = sparse_desc_read(address, self.rows, self.cols, full)
             if d.layout == SPARSE_COO:
                 self.entries = coo_on_host(d, full, offsets, columns, numbers)
@@ -246,16 +257,6 @@ struct Interactions(Movable):
                 ptr = held.block[0]
                 idx = held.block[1]
                 val = held.block[2]
-        else:
-            offsets = List[Int32](length=self.rows + 1, fill=Int32(0))
-            ptr = Int(offsets.unsafe_ptr())
-            self.entries = sparse_dense_row_counts(self.rows, self.cols, address, ptr)
-            columns = List[Int32](length=max(self.entries, 1), fill=Int32(0))
-            numbers = List[Float32](length=max(self.entries, 1), fill=Float32(0))
-            idx = Int(columns.unsafe_ptr())
-            val = Int(numbers.unsafe_ptr())
-            if self.entries > 0:
-                sparse_dense_fill(self.rows, self.cols, address, ptr, idx, val)
         var made = self._head(head)
         made.resize(self._room(name, who), Int32(0))
         var values = List[Float32](length=max((2 if self.both else 1) * self.entries, 1), fill=Float32(0))

@@ -444,7 +444,7 @@
     },
     {
       "name": "predict_proba_many_vjp",
-      "doc": "The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.",
+      "doc": "The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. The model's settings are read on the host. Returns grad_X, of X's shape.",
       "signature": ["model", "X", "grad_y_proba", "*", "device"],
       "entry": {"operation": 8},
       "arrays": ["model", "X", {"like": "y", "name": "grad_y_proba", "doc": "The number's gradient in the probabilities, of their shape."}], "params": ["device"],
@@ -455,7 +455,7 @@
     },
     {
       "name": "predict_values_vjp",
-      "doc": "The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.",
+      "doc": "The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. The model's settings are read on the host. Returns grad_X, of X's shape.",
       "signature": ["model", "X", "grad_y_pred", "*", "device"],
       "entry": {"operation": 8}, "fixed": [{"int": 110, "value": 1}],
       "arrays": ["model", "X", {"like": "y", "name": "grad_y_pred", "doc": "The number's gradient in the answers, of their shape."}], "params": ["device"],
@@ -490,7 +490,7 @@
     },
     {
       "name": "test_then_learn_values_vjp",
-      "doc": "The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. Returns grad_X, grad_y and grad_w.",
+      "doc": "The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.",
       "signature": ["model", "X", "y", "grad_y_pred", "w", "*", "device"],
       "entry": {"operation": 12},
       "arrays": ["model", "X", "y", {"like": "y", "name": "grad_y_pred", "dtype_pack": {"int": 77}, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "The number's gradient in the answers, one a row."}, "w"], "params": ["device"],
@@ -601,7 +601,7 @@
     },
     {
       "name": "progressive_val_score",
-      "doc": "The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).",
+      "doc": "The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. The scores, one a batch, are read on the host. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).",
       "signature": ["estimator", "X", "y", "scoring", "*", "batch_size", "device"],
       "entry": {"table": "mojolearn.msel.cv.v1", "operation": 11, "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 28, "floats": 2},
       "takes_estimator": true,
@@ -632,87 +632,87 @@
   "objects": [
     {
       "name": "ADWIN", "fit": "adwin", "keeps": ["state", "drift_detected", "n_detections", "estimation", "width", "total", "variance", "changes"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes.",
+      "doc": "An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Its first record is made on the host; the record and the values then stay on the device. Example: d = ADWIN(); d.update(errors).sum() is the number of changes.",
       "methods": [{"name": "update", "function": "adwin_update", "signature": ["x"], "answers": "ADWIN", "in_place": true, "returns": "changes"}]
     },
     {
       "name": "DDM", "fit": "ddm", "keeps": ["state", "drift_detected", "warning_detected", "n_detections", "changes", "warnings"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.",
+      "doc": "The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.",
       "methods": [{"name": "update", "function": "ddm_update", "signature": ["x"], "answers": "DDM", "in_place": true, "returns": "changes"}]
     },
     {
       "name": "EDDM", "fit": "eddm", "keeps": ["state", "drift_detected", "warning_detected", "n_detections", "changes", "warnings"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.",
+      "doc": "The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.",
       "methods": [{"name": "update", "function": "eddm_update", "signature": ["x"], "answers": "EDDM", "in_place": true, "returns": "changes"}]
     },
     {
       "name": "PageHinkley", "fit": "page_hinkley", "keeps": ["state", "drift_detected", "n_detections", "changes"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.",
+      "doc": "The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.",
       "methods": [{"name": "update", "function": "page_hinkley_update", "signature": ["x"], "answers": "PageHinkley", "in_place": true, "returns": "changes"}]
     },
     {
       "name": "KSWIN", "fit": "kswin", "keeps": ["state", "drift_detected", "n_detections", "changes"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.",
+      "doc": "The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.",
       "methods": [{"name": "update", "function": "kswin_update", "signature": ["x"], "answers": "KSWIN", "in_place": true, "returns": "changes"}]
     },
     {
       "name": "Quantile", "fit": "quantile", "keeps": ["state", "value"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies).",
+      "doc": "A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Its first record is made on the host; the record and the values then stay on the device. Example: Quantile(0.9).update(latencies).",
       "methods": [{"name": "update", "function": "quantile_update", "signature": ["x"], "answers": "Quantile", "in_place": true, "returns": "value"}]
     },
     {
       "name": "HoeffdingTreeClassifier", "fit": "hoeffding_tree_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new).",
+      "doc": "A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new).",
       "methods": {"table": "of_a_classifier", "as": {"@own": "HoeffdingTreeClassifier"}}
     },
     {
       "name": "HoeffdingTreeRegressor", "fit": "hoeffding_tree_regressor", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree.",
+      "doc": "A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.",
       "methods": {"table": "of_a_regressor", "as": {"@own": "HoeffdingTreeRegressor"}}
     },
     {
       "name": "HoeffdingAdaptiveTreeRegressor", "fit": "hoeffding_adaptive_tree_regressor", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.",
+      "doc": "A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.",
       "methods": {"table": "of_a_regressor", "as": {"@own": "HoeffdingAdaptiveTreeRegressor"}}
     },
     {
       "name": "ARFRegressor", "fit": "arf_regressor", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).",
+      "doc": "An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).",
       "methods": {"table": "of_a_regressor", "as": {"@own": "ARFRegressor"}}
     },
     {
       "name": "CluStream", "fit": "clustream", "keeps": ["model", "labels"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).",
+      "doc": "The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).",
       "methods": {"table": "of_micro_clusters", "as": {"@own": "CluStream"}}
     },
     {
       "name": "DenStream", "fit": "denstream", "keeps": ["model", "labels"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).",
+      "doc": "The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).",
       "methods": {"table": "of_micro_clusters", "as": {"@own": "DenStream"}}
     },
     {
       "name": "HoeffdingAdaptiveTreeClassifier", "fit": "hoeffding_adaptive_tree_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.",
+      "doc": "A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.",
       "methods": {"table": "of_a_classifier", "as": {"@own": "HoeffdingAdaptiveTreeClassifier"}}
     },
     {
       "name": "ARFClassifier", "fit": "arf_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).",
+      "doc": "An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).",
       "methods": {"table": "of_a_classifier", "as": {"@own": "ARFClassifier"}}
     },
     {
       "name": "OzaBaggingClassifier", "fit": "oza_bagging_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there.",
+      "doc": "Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.",
       "methods": {"table": "of_a_classifier", "as": {"@own": "OzaBaggingClassifier"}}
     },
     {
       "name": "OzaBoostingClassifier", "fit": "oza_boosting_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there.",
+      "doc": "Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.",
       "methods": {"table": "of_a_classifier", "as": {"@own": "OzaBoostingClassifier"}}
     },
     {
       "name": "ALMAClassifier", "fit": "alma_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array.",
+      "doc": "A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. The settings, and whether a label is neither 0 nor 1, are read on the host; the weights and the rows stay on the device.",
       "methods": [
         {"name": "learn_many", "function": "learn_many", "signature": ["X", "y"], "answers": "ALMAClassifier", "in_place": true, "returns": "self"},
         {"name": "learn_one", "function": "learn_many", "signature": ["x", "y"], "names": {"x": "X"}, "answers": "ALMAClassifier", "in_place": true, "returns": "self"},
