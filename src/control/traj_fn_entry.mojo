@@ -311,7 +311,8 @@ def _told(states: List[Int32], where: String, strict: Bool) raises -> List[Strin
     for b in range(len(states)):  # PACK: the problems
         var state = Int(states[b])
         if state == CS_WILD:
-            raise Error("ValueError: " + where + ": the cost of the trajectory of u_init is not a finite number for problem " + String(b))
+            raise Error("ValueError: " + where + ": the cost of the trajectory of u_init (by 'multiple_shooting' that of a stage, or the state it leads to) is "
+                        + "not a finite number for problem " + String(b))
         if state == CS_CROSSED:
             raise Error("ValueError: " + where + ": a number of u_lower is above that of u_upper, or is not a number")
         limit += 1 if state == CS_LIMIT else 0

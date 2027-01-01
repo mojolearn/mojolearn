@@ -269,7 +269,8 @@ struct TrajectoryRun(Movable):
 
     def spread(mut self, address: Int, count: Int, there: Bool, to: Int, total: Int) raises:
         """`load` of `count` numbers that repeat over the `total` words from place `to` on. (They pass through the words of the trajectories
-        tried, which nothing holds before the first one.)"""
+        tried, their costs and the costates, which lie one behind the other and which nothing holds before the first one: room for a plan's
+        states as for its controls.)"""
         if count == total:
             self.load(address, count, there, to)
             return

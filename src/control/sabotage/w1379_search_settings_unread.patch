@@ -1,8 +1,7 @@
 diff --git a/control/traj_fn_entry.mojo b/control/traj_fn_entry.mojo
 --- a/control/traj_fn_entry.mojo
 +++ b/control/traj_fn_entry.mojo
-@@ -206,6 +206,6 @@
-         self.ask.second = q[unsafe_offset=_I_METHOD] != 0
+@@ -214,5 +214,5 @@
 -        self.ask.turns = q[unsafe_offset=_I_TURNS]
 -        self.ask.tries = q[unsafe_offset=_I_TRIES]
 -        self.ask.eps = f[unsafe_offset=0]
@@ -12,7 +11,7 @@ diff --git a/control/traj_fn_entry.mojo b/control/traj_fn_entry.mojo
 +        self.ask.eps = 1.0e-7
 +        self.ask.decay = 0.5
          if self.ask.turns < 1 or self.ask.turns > _MOST_TURNS:
-@@ -260,3 +260,3 @@
+@@ -275,3 +275,3 @@
          var stage = self.ask.horizon * self.ask.m
 -        if a[unsafe_offset=which] == 0:
 +        if a[unsafe_offset=which] >= 0:
