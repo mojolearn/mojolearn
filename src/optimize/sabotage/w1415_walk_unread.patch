@@ -3,7 +3,7 @@
 @@ -768,7 +768,7 @@
      a[HF_FTOL] = Float32(tol if tight else 2.220446049250313e-09)
 -    a[HF_T] = Float32(call.f[unsafe_offset=0])
-+    a[HF_T] = Float32(0)  # SABOTAGE w1415-optimize-walk-unread
++    a[HF_T] = Float32(1)  # SABOTAGE w1415-optimize-walk-unread
      a[HF_STEP] = Float32(call.f[unsafe_offset=1])
 -    a[HF_TARGET] = Float32(target)
 -    a[HF_FACTOR] = Float32(factor)

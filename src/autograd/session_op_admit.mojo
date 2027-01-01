@@ -49,6 +49,7 @@ from autograd.rankn_api import rn_dims  # lane w642 (N5): torch.take's result sh
 from autograd.ops_api import OpsSession
 from autograd.ops_api import OPS_RESHAPE_N, OPS_TAKE  # lane w642 (N5): Session.take's flat form
 from autograd.ops_api import OPS_EMBEDDING, OPS_MUL, OPS_NARROW  # Session.embedding_bag's
+from autograd.ops_api import OPS_DROPOUT, OPS_EXPAND, OPS_MATMUL  # Session.attention's with dropout_p
 from autograd.program import same_shape, shape_text
 from autograd.autograd_ops_frontend_run import (
     _append,
@@ -1102,6 +1103,54 @@ def session_embedding_bag[E: Exec & Movable & Deinitable](mut s: OpsSession[E], 
     var cut_hs: List[Int] = [reduced]
     var cut_words: List[Int] = [0, 0, 0, bags, 1]  # the first piece of a split of the rows into (bags, 1)
     return s.op(OPS_NARROW, cut_hs, cut_words, no_fs)
+
+
+def _attention_dropped[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], hs: List[Int], ints: List[Int], fs: List[Float32], p: Float32,
+) raises -> Int:
+    """Session.attention with dropout_p (lane w1415), torch's scaled_dot_product_attention: dropout(softmax(...)) @ value.
+    `hs`, `ints` and `fs` are the words of the attention operation (122). Existing operations, so that a recording
+    session, a program, its replays and their backward hold what they hold of those: the weights are the attention over
+    the identity matrix, then the dropout of the Session's next draw (`SessionArgs.draw_words`' unseeded form; the torch
+    function takes no seed), then the product with the value. Once per call, and only for a call that drops."""
+    var ks = s.shape_nd(hs[1])
+    var vs = s.shape_nd(hs[2])
+    var qs = s.shape_nd(hs[0])
+    var nd = ks.ndim
+    var fits = (nd == 3 or nd == 4) and vs.ndim == nd and qs.ndim == nd
+    if fits:
+        for u in range(nd - 1):  # small-loop(two or three axes): shape metadata
+            fits = fits and vs.d[u] == ks.d[u]
+    if not fits:
+        return s.op(122, hs, ints, fs)  # shapes that do not fit: the operation's own refusal
+    var no_fs = List[Float32]()
+    var length = ks.d[nd - 2]
+    var square = List[Int](capacity=nd)
+    for u in range(nd - 1):  # small-loop(two or three axes): shape metadata
+        square.append(ks.d[u])
+    square.append(length)
+    var one: List[Int] = [tns_eye(s, length, length)]
+    var weight_hs = hs.copy()
+    weight_hs[2] = s.op(OPS_EXPAND, one, square, no_fs)
+    var weights = s.op(122, weight_hs, ints, fs)
+    var drop_hs: List[Int] = [weights]
+    var drop_words: List[Int] = [s.draws & 0xffffffff, SESSION_DRAW_SEED_HIGH + (s.draws >> 32), 0]
+    s.draws += 1
+    var drop_fs: List[Float32] = [p]
+    var kept = s.op(OPS_DROPOUT, drop_hs, drop_words, drop_fs)
+    var grouped = nd == 4 and qs.d[1] != ks.d[1]
+    if grouped:
+        # each key/value head's query heads stand together (autograd/nn_qkv.mojo qkv_attention): one longer head
+        var kept_hs: List[Int] = [kept]
+        var longer: List[Int] = [0, ks.d[0], ks.d[1], qs.d[1] // ks.d[1] * qs.d[2], length]
+        kept = s.op(OPS_RESHAPE_N, kept_hs, longer, no_fs)
+    var product_hs: List[Int] = [kept, hs[2]]
+    var result = s.op(OPS_MATMUL, product_hs, List[Int](), no_fs)
+    if not grouped:
+        return result
+    var result_hs: List[Int] = [result]
+    var heads: List[Int] = [0, qs.d[0], qs.d[1], qs.d[2], vs.d[3]]
+    return s.op(OPS_RESHAPE_N, result_hs, heads, no_fs)
 
 
 # ---------------------------------------------------------------- the door's word helpers, moved
@@ -2926,15 +2975,16 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             var mask_handle = a.integer(3, "attn_mask", 1)
             hs.append(mask_handle)
             mask_kind = 1 if s.int_words[s._slot(mask_handle)] else 2
-        if not a.nil(4) and a.f32(4, "dropout_p") != Float32(0):
-            raise Error("ValueError: attention: dropout_p must be 0.0: dropout of the attention weights is not "
-                        + "supported here; Session.multihead_attention takes dropout_p with a seed")
+        var dropped = Float32(0) if a.nil(4) else _sor_dropout_p(a, 4, "attention")
         ints.append(Int(a.truthy(5)))
         ints.append(0 if a.nil(6) else 1)
         ints.append(mask_kind)
         # torch's enable_gqa=False (the default): query heads that differ from the key/value heads raise
         ints.append(Int(a.truthy(7)))
         fs.append(Float32(0) if a.nil(6) else a.f32(6, "scale"))
+        if dropped != Float32(0):  # (lane w1415; without it the one operation below, as before)
+            sink.put_int(0, "result", _attention_dropped(s, hs, ints, fs, dropped))
+            return True
     elif op == _SOP_SCATTER_ADD:
         code = OPS_SCATTER_ADD
         if not a.is_int(2):

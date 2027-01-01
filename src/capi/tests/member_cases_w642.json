@@ -2,7 +2,7 @@
  "source": "lane w642 (2026-12-21; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md Task N, steps N4-N6): the Session's torch signatures at the C interface, each answer worked by hand in PyTorch 2.14.1's conventions and each refusal in the core's own words (autograd/session_op_admit.mojo, autograd/ops_api.mojo, autograd/nn_qkv.mojo): the options torch has and this Session does not serve are refused by name, never accepted and ignored.",
  "cases": [
   {"name": "w642_session_torch_forms",
-   "fixture": "an inference Session with x = tensor([[1, 2], [3, 4]]): torch.equal(x, x) is 1.0 and against a (1, 2) tensor 0.0 (other shape); torch.take(x, [3, 0]) reads x flat: [4, 1]; argmax with dim and NumPy's axis both given is refused; layer_norm's normalized_shape of two axes, or not x's last axis length, is refused; pad's counts must be pairs; embedding's max_norm and sparse=True and attention's dropout_p and differing heads without enable_gqa are refused by name.",
+   "fixture": "an inference Session with x = tensor([[1, 2], [3, 4]]): torch.equal(x, x) is 1.0 and against a (1, 2) tensor 0.0 (other shape); torch.take(x, [3, 0]) reads x flat: [4, 1]; argmax with dim and NumPy's axis both given is refused; layer_norm's normalized_shape of two axes, or not x's last axis length, is refused; pad's counts must be pairs; embedding's max_norm and sparse=True and attention's dropout_p of 1 and differing heads without enable_gqa are refused by name.",
    "estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}],
    "calls": [
      {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]}]},
@@ -28,8 +28,8 @@
      {"method": "tensor", "as": "$kv", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1, 1, 2], "data": [1.0, 1.0]}]},
      {"method": "attention", "values": [{"key": "query", "from": "$q.result", "kind": "int"}, {"key": "key", "from": "$kv.result", "kind": "int"}, {"key": "value", "from": "$kv.result", "kind": "int"}],
       "refusal": {"contains": "give enable_gqa=True for grouped-query attention"}},
-     {"method": "attention", "values": [{"key": "query", "from": "$q.result", "kind": "int"}, {"key": "key", "from": "$kv.result", "kind": "int"}, {"key": "value", "from": "$kv.result", "kind": "int"}, {"key": "enable_gqa", "kind": "bool", "integer": 1}, {"key": "dropout_p", "kind": "float", "number": 0.25}],
-      "refusal": {"contains": "dropout_p must be 0.0"}},
+     {"method": "attention", "values": [{"key": "query", "from": "$q.result", "kind": "int"}, {"key": "key", "from": "$kv.result", "kind": "int"}, {"key": "value", "from": "$kv.result", "kind": "int"}, {"key": "enable_gqa", "kind": "bool", "integer": 1}, {"key": "dropout_p", "kind": "float", "number": 1.0}],
+      "refusal": {"contains": "dropout_p must be in [0, 1)"}},
      {"method": "close"}
    ]},
   {"name": "w642b_lstm_initial_state_gradient_served",
