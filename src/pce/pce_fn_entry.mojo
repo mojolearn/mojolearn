@@ -24,7 +24,8 @@ THE RESULT: a RESULT this entry mints.
 
 WHERE THINGS LIE. Coefficients, points, weights, solves and gradients are read where a session has them, and the answer of a call that
 was lent one stays there. An expansion, a joint law, a correlation matrix and percentages are the structure of a model or numbers of
-the call: host arrays. A sparse grid is a structure too (pce/quadrature.mojo).
+the call: host arrays, and so is a gradient in an expansion or a joint law (int 109; pce/structure_pulls.mojo), whose sums over the
+points are made where those lie. A sparse grid is a structure too (pce/quadrature.mojo).
 
 THE REGRESSION is the library's own: `linalg.lstsq` by its C function (core/verify_c.mojo, as a function form calls a class), on the
 polynomials at the points in float32, and once more on what is left in float64 words, which gives the coefficients digits that
@@ -57,18 +58,23 @@ from core.verify_c import (
     verify_c_state_class,
 )
 from pce.cells import (
-    PC_ADD, PC_CUBE, PC_FIT_BACK, PC_FOLD, PC_GAMMA, PC_GRID, PC_GRID_BACK, PC_KEYS, PC_LAID, PC_MERGE, PC_MOMENT, PC_NARROW, PC_NODE, PC_NUMBER,
-    PC_PICK, PC_PICK_BACK, PC_RESIDUAL, PC_RUN, PC_SLOPE, PC_SQUARE, PC_STAT, PC_STAT_BACK, PC_TABLE, PC_TRIPLE, PC_VALUE, PC_WEIGHED, PC_WIDE,
+    PC_ADD, PC_CHAIN, PC_CUBE, PC_FIT_BACK, PC_FOLD, PC_GAMMA, PC_GRID, PC_GRID_BACK, PC_KEYS, PC_LAID, PC_MERGE, PC_MOMENT, PC_NARROW, PC_NODE,
+    PC_NORM_PULL, PC_NUMBER, PC_PICK, PC_PICK_BACK, PC_PICK_SPREAD, PC_RESIDUAL, PC_RUN, PC_SLOPE, PC_SQUARE, PC_SQUARE_PULL, PC_STAT,
+    PC_STAT_BACK, PC_TRIPLE, PC_TRIPLE_BACK, PC_TRIPLE_PULL, PC_VALUE, PC_WEIGHED, PC_WIDE,
     ST_CORR, ST_COUNT, ST_COV, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
     PceCells,
 )
-from pce.laws import joint_draws, joint_forward, joint_inverse, joint_pull
+from pce.laws import Pulled, joint_draws, joint_forward, joint_inverse, joint_pull
 from pce.pulls import gauss_pull, pulls_laid, recurrence_pull, shifted_pull
 from pce.quadrature import (
     GRID_MOST, RULE_BY_LAW, RULE_CLENSHAW_CURTIS, RULE_LEJA, Grid, Rule, expansion_degrees, expansion_recurrence, gauss_numbers,
     product_degrees, rule_of, sparse_grid,
 )
 from pce.recurrence import law_recurrence
+from pce.structure_pulls import (
+    BasisPull, ValueSteps, chain_points, chain_sums, joint_law_pull, joint_served, rule_pull, value_home, value_steps,
+)
+from pce.table_steps import summed as _summed, tabled as _tabled
 from pce.words import EW_HEAD, JW_HEAD, Basis, Joint, joint_words, lower_of, pce_refused, words_at
 
 comptime PF_ABI = "mojolearn.pce.functions.v1"
@@ -238,27 +244,6 @@ def _write_words(mut fields: FnResult, which: Int, shape: List[Int], words: List
         to[k] = words[k]
 
 
-def _tabled[KIND: Int, DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], basis: Basis, p: Int, x: Int, n: Int) raises -> Int:
-    """The table of the variables' polynomials at the n points of array x."""
-    var wide = basis.most + 1
-    var stride = 2 * wide if KIND == 1 else (2 * basis.most + 1 if KIND == 2 else wide)
-    var table = call.room(basis.variables * n * stride)
-    call.run[PC_TABLE, KIND](basis.variables * n, 12 * stride, p, x, 0, 0, table, 0)
-    return table
-
-
-def _summed[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], first: Int, m: Int, many: Int, answer: Int) raises:
-    """The m sums of `many` numbers each, a row a sum in array `first`, into `answer`, by runs, in order; `many` 1: `first` is it."""
-    var sums = first
-    var runs = many
-    while runs > 1:  # driver-loop: over the levels of the sum
-        var fewer = (runs + PC_RUN - 1) // PC_RUN
-        var next = answer if fewer == 1 else call.room(m * fewer)
-        call.run[PC_FOLD](m * fewer, PC_RUN, call.says([UInt64(runs), UInt64(fewer)]), sums, 0, 0, next, 0)
-        sums = next
-        runs = fewer
-
-
 # ---------------------------------------------------------------- the joint law
 
 
@@ -319,6 +304,8 @@ def _map_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, forward: Bool) raises 
     var grad = _Given(a, q, _A_GRAD)
     if not same_ints(grad.x.dims, at.given.x.dims):
         raise pce_refused("the gradient has shape " + grad.shape() + " and the points " + at.given.shape())
+    if q[unsafe_offset=_I_WRT] != 0:
+        return _map_in_law[DEVICE](a, q, joint, at, grad, forward)
     var count = joint.variables() * at.n
     var fields = FnResult([String("gradient")], [FN_F64])
     var there = LentAnswers((at.given.there or grad.there) and count > 0)
@@ -329,9 +316,38 @@ def _map_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, forward: Bool) raises 
     var given = call.given(at.given.x.address, count, at.given.there)
     var pull = call.given(grad.x.address, count, grad.there)
     var answer = call.asked(made, count, there.there)
-    joint_pull[DEVICE](call, joint, given, pull, answer, at.n, forward, _laws(a))
+    _ = joint_pull[DEVICE](call, joint, given, pull, answer, at.n, forward, _laws(a))
     call.finish()
     there.give(fields)
+    return fields^
+
+
+def _map_in_law[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, joint: Joint, at: _Points, grad: _Given, forward: Bool) raises -> FnResult:
+    """The gradient of either map in the numbers of the joint law (wrt='joint'), of the shape of its array: a structure's, on the host
+    (pce/structure_pulls.mojo A LAW)."""
+    joint_served(joint)
+    var law = _Given(a, q, _A_JOINT)
+    var count = joint.variables() * at.n
+    var fields = FnResult([String("gradient")], [FN_F64])
+    if count == 0:
+        _write_words(fields, 0, law.x.dims, List[UInt64](length=law.count(), fill=D64_ZERO))
+        return fields^
+    var call = CellCall[PceCells, DEVICE]()
+    var given = call.given(at.given.x.address, count, at.given.there)
+    var pull = call.given(grad.x.address, count, grad.there)
+    var held = pull  # the gradient in the points at held probabilities
+    var way = Pulled(given, 0, 0)
+    if forward or joint.dependent():
+        var to = call.room(count)
+        way = joint_pull[DEVICE](call, joint, given, pull, to, at.n, forward, _laws(a))
+        if forward:
+            held = to
+    else:
+        way = Pulled(call.room(count), 0, 0)
+        joint_inverse[DEVICE](call, joint, given, way.x, at.n, _laws(a))
+    var found = joint_law_pull[DEVICE](call, joint, way.x, held, way.y_grad, way.z, at.n, forward, _laws(a))
+    call.finish()
+    _write_words(fields, 0, law.x.dims, found.laid(words_at(law.x), joint))
     return fields^
 
 
@@ -698,6 +714,12 @@ def _polynomial[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return fields^
 
 
+def _write_basis_pull(mut fields: FnResult, basis: Basis, pull: BasisPull) raises:
+    """The gradient in an expansion's array as the one answer."""
+    var words = pull.words(basis)
+    _write_words(fields, 0, [len(words)], words)
+
+
 # ---------------------------------------------------------------- values
 
 
@@ -773,7 +795,8 @@ def _value[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 def _value_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """polynomial_value_backward(grad_y, coef, expansion, x, wrt): in the points, or (wrt 1) in the coefficients."""
+    """polynomial_value_backward(grad_y, coef, expansion, x, wrt): in the points, or (wrt 1) in the coefficients, or (wrt 2) in the
+    expansion's array, a structure's, on the host (pce/structure_pulls.mojo)."""
     var basis = _basis_at(a, q, String("expansion"))
     var coef = _Coef(a, q, _A_COEF, basis, String("coef"))
     var at = _Points(a, q, basis.variables, String("x"))
@@ -782,6 +805,22 @@ def _value_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var shape = _joined(coef.lead(), at.tail)
     if not same_ints(grad.x.dims, shape):
         raise pce_refused("grad_y has shape " + grad.shape() + " and the values " + fn_shape_text(shape))
+    if q[unsafe_offset=_I_WRT] == 2:
+        var in_words = FnResult([String("gradient")], [FN_F64])
+        if coef.outputs * n == 0:
+            _write_basis_pull(in_words, basis, BasisPull(basis))
+            return in_words^
+        var call = CellCall[PceCells, DEVICE]()
+        var x = call.given(at.given.x.address, basis.variables * n, at.given.there)
+        var g = call.given(grad.x.address, coef.outputs * n, grad.there)
+        var c = 0 if coef.basis else call.given(coef.given.x.address, coef.given.count(), coef.given.there)
+        var p = call.says(basis.plan(n, coef.outputs, max((n + PC_RUN - 1) // PC_RUN, 1)))
+        var table = _tabled[0, DEVICE](call, basis, p, x, n)
+        var steps = value_steps[DEVICE](call, basis, p, table, c, g, x, n, coef.outputs)
+        var pull = value_home[DEVICE](call, basis, steps)
+        call.finish()
+        _write_basis_pull(in_words, basis, pull)
+        return in_words^
     var in_coef = q[unsafe_offset=_I_WRT] != 0
     if in_coef and coef.basis:
         raise pce_refused("the polynomials of an expansion have no coefficients: give coef for the gradient in it")
@@ -877,8 +916,40 @@ def _projected[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return fields^
 
 
+def _projected_in_basis[DEVICE: Bool](basis: Basis, at: _Points, weights: _Given, solves: _Solves, grad: _Given) raises -> BasisPull:
+    """fit_quadrature's gradient in the expansion from the one G in its coefficients: c_jk is the sum over the nodes of w y_k Psi_j over
+    s_j, so in Psi_j at a node it is the sum over k of G_jk w y_k, over s_j, and in h_j less the sum of G_jk c_jk over 2 h_j."""
+    var n = at.n
+    var outputs = solves.outputs
+    var count = basis.many * outputs
+    var runs = (n + PC_RUN - 1) // PC_RUN
+    var call = CellCall[PceCells, DEVICE]()
+    var x = call.given(at.given.x.address, basis.variables * n, at.given.there)
+    var w = call.given(weights.x.address, n, weights.there)
+    var y = call.given(solves.given.x.address, n * outputs, solves.given.there)
+    var g = call.given(grad.x.address, count, grad.there)
+    var p = call.says(basis.plan(n, outputs, runs))
+    var table = _tabled[0, DEVICE](call, basis, p, x, n)
+    var each = call.room(n * outputs)
+    call.run[PC_WEIGHED](n * outputs, 2, call.says([UInt64(outputs)]), y, w, 0, each, 0)
+    var chain = call.room(basis.variables * n * 2 * (basis.most + 1))
+    call.run[PC_CHAIN, 2](basis.variables * n, 4 * basis.many * (basis.variables + outputs), p, table, g, each, chain, x)
+    var steps = ValueSteps(chain, chain_sums[DEVICE](call, chain, basis.variables, n, basis.most + 1), 0)
+    if not basis.normed:
+        var first = call.room(count * runs)
+        call.run[PC_MOMENT, 1](count * runs, 4 * PC_RUN * (basis.variables + 2), p, table, w, y, first, 0)
+        var coef = first if runs == 1 else call.room(count)
+        _summed[DEVICE](call, first, count, runs, coef)
+        steps.norms = call.room(basis.many)
+        call.run[PC_NORM_PULL](basis.many, 2 * outputs, p, g, coef, 0, steps.norms, 0)
+    var pull = value_home[DEVICE](call, basis, steps, True)
+    call.finish()
+    return pull^
+
+
 def _projected_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """fit_quadrature_backward(grad_coef, orth, nodes, weights, solves, wrt): in the solves (0), the weights (1) or the nodes (2)."""
+    """fit_quadrature_backward(grad_coef, orth, nodes, weights, solves, wrt): in the solves (0), the weights (1), the nodes (2) or
+    the expansion's array (3), a structure's, on the host (pce/structure_pulls.mojo)."""
     var basis = _basis_at(a, q, String("orth"))
     var at = _Points(a, q, basis.variables, String("nodes"))
     var n = at.n
@@ -890,6 +961,10 @@ def _projected_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResu
         raise pce_refused("grad_coef has shape " + grad.shape() + " and the coefficients " + fn_shape_text(shape))
     var wrt = q[unsafe_offset=_I_WRT]
     var fields = FnResult([String("gradient")], [FN_F64])
+    if wrt == 3:
+        var pull = _projected_in_basis[DEVICE](basis, at, weights, solves, grad)
+        _write_basis_pull(fields, basis, pull)
+        return fields^
     var there = LentAnswers(at.given.there or weights.there or solves.given.there or grad.there)
     var dims = solves.given.x.dims.copy()
     if wrt == 1:
@@ -1083,17 +1158,26 @@ def _regressed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 struct _Squared(ImplicitlyCopyable, Movable):
     """The arrays of the square of a centred polynomial: the numbers of its steps, the coupling coefficients and q (pce/cells.mojo),
-    and how many polynomials the products have."""
+    and how many polynomials the products have; and the rule behind the coefficients: its nodes, its weights, the table there and
+    that table's plan."""
     var p: Int
     var t: Int
     var square: Int
     var many: Int
+    var nodes: Int
+    var weights: Int
+    var table: Int
+    var at_nodes: Int
 
-    def __init__(out self, p: Int, t: Int, square: Int, many: Int):
+    def __init__(out self, p: Int, t: Int, square: Int, many: Int, nodes: Int, weights: Int, table: Int, at_nodes: Int):
         self.p = p
         self.t = t
         self.square = square
         self.many = many
+        self.nodes = nodes
+        self.weights = weights
+        self.table = table
+        self.at_nodes = at_nodes
 
 
 def _squared[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], basis: Basis, outputs: Int, centred: Int) raises -> _Squared:
@@ -1121,7 +1205,44 @@ def _squared[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], basis: Basis, o
     var p = call.says(basis.plan_of(1, outputs, 0, products))
     var square = call.room(many * outputs)
     call.run[PC_SQUARE](many * outputs, 2 * basis.many * basis.many * basis.variables, p, centred, t, 0, square, 0)
-    return _Squared(p, t, square, many)
+    return _Squared(p, t, square, many, nodes, weights, table, at_nodes)
+
+
+struct _RuleSteps(ImplicitlyCopyable, Movable):
+    """The arrays of a standardized moment's gradient in the rule behind its coupling coefficients: the sums of the recurrence's
+    chains at the nodes, and the gradients in the nodes and in the weights. 0: none."""
+    var sums: Int
+    var in_nodes: Int
+    var in_weights: Int
+    var nodes: Int
+
+    def __init__(out self, sums: Int, in_nodes: Int, in_weights: Int, nodes: Int):
+        self.sums = sums
+        self.in_nodes = in_nodes
+        self.in_weights = in_weights
+        self.nodes = nodes
+
+
+def _rule_steps[KIND: Int, DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], basis: Basis, squared: _Squared, centred: Int, g: Int,
+                                         pair: Int, outputs: Int) raises -> _RuleSteps:
+    """From the gradient g of the skewness or the kurtosis (KIND), the coefficients held: into q, the means E psi_i psi_j psi_m, the
+    table at the rule's points and its weights."""
+    var points = 2 * basis.most + 1
+    var wide = basis.most + 1
+    var in_q = call.room(squared.many * outputs)
+    call.run[PC_SQUARE_PULL, KIND](squared.many * outputs, 6, squared.p, centred, squared.square, g, in_q, pair)
+    var couplings = basis.variables * wide * wide * points
+    var in_t = call.room(couplings)
+    call.run[PC_TRIPLE_PULL](couplings, basis.many * basis.many, squared.p, centred, squared.t, in_q, in_t, 0)
+    var numbers = call.says([UInt64(basis.variables), UInt64(basis.most)])
+    var in_table = call.room(basis.variables * points * points)
+    call.run[PC_TRIPLE_BACK](basis.variables * points * points, 6 * wide * points, numbers, squared.table, squared.weights, in_t, in_table, 0)
+    var in_weights = call.room(basis.variables * points)
+    call.run[PC_TRIPLE_BACK, 1](basis.variables * points, 4 * wide * wide * points, numbers, squared.table, 0, in_t, in_weights, 0)
+    var chain = call.room(basis.variables * points * 2 * points)
+    call.run[PC_CHAIN, 3](basis.variables * points, 10 * points, squared.at_nodes, squared.table, in_table, 0, chain, squared.nodes)
+    var sums = chain_sums[DEVICE](call, chain, basis.variables, points, points)
+    return _RuleSteps(sums, chain_points[DEVICE](call, chain, basis.variables, points, points), in_weights, squared.nodes)
 
 
 def _statistic_shape(which: Int, variables: Int, coef: _Coef) -> List[Int]:
@@ -1220,12 +1341,39 @@ def _statistic[DEVICE: Bool](which: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnR
     return fields^
 
 
+def _statistic_in_basis[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], basis: Basis, coef: _Coef, p: Int, in_coef: Int,
+                                      rule: _RuleSteps) raises -> BasisPull:
+    """A statistic's gradient in the expansion from the one in its coefficients, (P, K) (of the expansion's own polynomials the unit
+    matrix), and from its rule's; the call is ended."""
+    var pull = BasisPull(basis)
+    if not basis.normed:
+        var norms = call.room(basis.many)
+        if coef.basis:
+            call.run[PC_NORM_PULL, 1](basis.many, 4, p, in_coef, 0, 0, norms, 0)
+        else:
+            var c = call.given(coef.given.x.address, coef.given.count(), coef.given.there)
+            call.run[PC_NORM_PULL](basis.many, 2 * coef.outputs, p, in_coef, c, 0, norms, 0)
+        pull.take_norms(call.home(norms), False)
+    if rule.sums == 0:
+        call.finish()
+        return pull^
+    pull.take_chain(basis, call.home(rule.sums), 2 * basis.most + 1)
+    var nodes = call.home(rule.nodes)
+    var in_nodes = call.home(rule.in_nodes)
+    var in_weights = call.home(rule.in_weights)
+    call.finish()
+    rule_pull[DEVICE](basis, nodes, in_nodes, in_weights, pull)
+    return pull^
+
+
 def _statistic_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """statistic_backward(grad, coef, expansion, statistic): the gradient in the coefficients."""
+    """statistic_backward(grad, coef, expansion, statistic, wrt): the gradient in the coefficients, or (wrt 1) in the expansion's array, a
+    structure's, on the host (pce/structure_pulls.mojo), which takes the one in the coefficients on to the norms."""
     var which = q[unsafe_offset=_I_STATISTIC]
+    var in_words = q[unsafe_offset=_I_WRT] != 0
     var basis = _basis_at(a, q, String("expansion"))
     var coef = _Coef(a, q, _A_COEF, basis, String("coef"))
-    if coef.basis:
+    if coef.basis and not in_words:
         raise pce_refused("the polynomials of an expansion have no coefficients: give coef")
     var outputs = coef.outputs
     var grad = _Given(a, q, _A_GRAD)
@@ -1234,12 +1382,21 @@ def _statistic_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResu
         raise pce_refused("grad has shape " + grad.shape() + " and the statistic " + fn_shape_text(shape))
     var count = basis.many * outputs
     var fields = FnResult([String("gradient")], [FN_F64])
-    var there = LentAnswers(coef.given.there or grad.there)
-    var made = there.alloc(fields, 0, coef.given.x.dims)
+    var there = LentAnswers((coef.given.there or grad.there) and not in_words)
+    var made = 0
+    if not in_words:
+        made = there.alloc(fields, 0, coef.given.x.dims)
+    elif count == 0:
+        _write_basis_pull(fields, basis, BasisPull(basis))
+        return fields^
+    elif coef.basis and basis.many > GRID_MOST // basis.many:
+        raise pce_refused("the statistics of the " + String(basis.many) + " polynomials of an expansion as outputs of their own are not served: "
+                          + "give coef")
     var call = CellCall[PceCells, DEVICE]()
     var p = call.says(basis.plan(1, outputs, 0))
     var g = call.given(grad.x.address, _count_of(shape), grad.there)
-    var answer = call.asked(made, count, there.there)
+    var answer = call.room(count) if in_words else call.asked(made, count, there.there)
+    var rule = _RuleSteps(0, 0, 0, 0)
     var work = 8 * (outputs + basis.variables * basis.variables + basis.variables)
     var sweep = basis.many * (basis.variables + 4)
     if which == ST_SKEW or which == ST_KURT:
@@ -1249,12 +1406,16 @@ def _statistic_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResu
         if which == ST_SKEW:
             call.run[PC_STAT, ST_SKEW_PAIR](outputs, 4 * basis.many, squared.p, centred, squared.square, 0, pair, 0)
             call.run[PC_STAT_BACK, ST_SKEW](count, work, squared.p, centred, squared.square, g, answer, pair)
+            if in_words:
+                rule = _rule_steps[ST_SKEW, DEVICE](call, basis, squared, centred, g, pair, outputs)
         else:
             call.run[PC_STAT, ST_KURT_PAIR](outputs, 4 * squared.many, squared.p, centred, squared.square, 0, pair, 0)
             var cube = call.room(count)
             call.run[PC_CUBE](count, 2 * basis.many * squared.many * basis.variables, squared.p, centred, squared.t, squared.square,
                               cube, 0)
             call.run[PC_STAT_BACK, ST_KURT](count, work, squared.p, centred, cube, g, answer, pair)
+            if in_words:
+                rule = _rule_steps[ST_KURT, DEVICE](call, basis, squared, centred, g, pair, outputs)
     else:
         var gamma = _scaled[0, DEVICE](call, coef, basis, p)
         var first = 0
@@ -1276,6 +1437,9 @@ def _statistic_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResu
         comptime for KIND in range(ST_SKEW):
             if which == KIND:
                 call.run[PC_STAT_BACK, KIND](count, work, p, gamma, first, g, answer, second)
+    if in_words:
+        _write_basis_pull(fields, basis, _statistic_in_basis[DEVICE](call, basis, coef, p, answer, rule))
+        return fields^
     call.finish()
     there.give(fields)
     return fields^
@@ -1283,11 +1447,15 @@ def _statistic_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResu
 
 def _percentiles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, backward: Bool) raises -> FnResult:
     """Perc(coef, expansion, q, sample, seed), or its gradient in the coefficients: the samples, their values, each output's order by
-    merges of runs, and the two values a percentile stands between."""
+    merges of runs, and the two values a percentile stands between. Its gradient in the expansion (wrt 1) is that of those two values,
+    in the polynomials at the samples and, as the samples are points of the law, in the law."""
+    var in_words = backward and q[unsafe_offset=_I_WRT] != 0
     var basis = _basis_at(a, q, String("expansion"))
     _own_law(a, q, basis)
     var coef = _Coef(a, q, _A_COEF, basis, String("coef"))
-    if backward and coef.basis:
+    if in_words:
+        joint_served(basis.joint)
+    if backward and coef.basis and not in_words:
         raise pce_refused("the polynomials of an expansion have no coefficients: give coef")
     var percent = _Given(a, q, _A_Q)
     var n = q[unsafe_offset=_I_SAMPLE]
@@ -1317,24 +1485,29 @@ def _percentiles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, backward: Bool) raises 
     numbers.extend(share^)
     var count = basis.many * outputs if backward else asked * outputs
     var fields = FnResult([String("gradient") if backward else String("percentiles")], [FN_F64])
-    var there = LentAnswers((coef.given.there or (backward and grad.there)) and count > 0)
+    var there = LentAnswers((coef.given.there or (backward and grad.there)) and count > 0 and not in_words)
     var dims = shape.copy()
     if backward:
         dims = coef.given.x.dims.copy()
-    var made = there.alloc(fields, 0, dims)
+    var made = 0
+    if not in_words:
+        made = there.alloc(fields, 0, dims)
+    elif count == 0:
+        _write_basis_pull(fields, basis, BasisPull(basis))
     if count == 0:
         return fields^
     var call = CellCall[PceCells, DEVICE]()
     var x = call.room(basis.variables * n)
     joint_draws[DEVICE](call, basis.joint, x, n, _seed(q, String("mojolearn.pce.Perc")), _laws(a))
-    var plan = basis.plan(n, outputs, 0)
+    var plan = basis.plan(n, outputs, (n + PC_RUN - 1) // PC_RUN if in_words else 0)
     var p = call.says(plan.copy())
     var table = _tabled[0, DEVICE](call, basis, p, x, n)
     var values = call.room(outputs * n)
+    var c = 0
     if coef.basis:
         call.run[PC_VALUE, 1](outputs * n, 4 * basis.variables, p, table, 0, 0, values, 0)
     else:
-        var c = call.given(coef.given.x.address, coef.given.count(), coef.given.there)
+        c = call.given(coef.given.x.address, coef.given.count(), coef.given.there)
         call.run[PC_VALUE](outputs * n, 4 * basis.many * (basis.variables + 1), p, table, c, 0, values, 0)
     var keys = call.room(outputs * n)
     call.run[PC_KEYS](outputs * n, 2, 0, values, 0, 0, keys, 0)
@@ -1346,6 +1519,17 @@ def _percentiles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, backward: Bool) raises 
         call.run[PC_MERGE](outputs * n, 40, call.says([UInt64(n), UInt64(width)]), order, keys, 0, other, 0)
         swap(order, other)
         width *= 2
+    if in_words:
+        var g = call.given(grad.x.address, asked * outputs, grad.there)
+        var spread = call.room(outputs * n)
+        call.run[PC_PICK_SPREAD](outputs * n, 6 * asked, call.says(numbers^), order, 0, g, spread, 0)
+        var steps = value_steps[DEVICE](call, basis, p, table, c, spread, x, n, outputs)
+        var in_points = chain_points[DEVICE](call, steps.chain, basis.variables, n, basis.most + 1)
+        var pull = value_home[DEVICE](call, basis, steps)
+        pull.law = joint_law_pull[DEVICE](call, basis.joint, x, in_points, 0, 0, n, False, _laws(a)).words(basis.joint)
+        call.finish()
+        _write_basis_pull(fields, basis, pull)
+        return fields^
     var answer = call.asked(made, count, there.there)
     if backward:
         numbers.extend(plan^)

@@ -1443,6 +1443,16 @@ def object_file(o, name):
         "%s.%s" % (o["module"], o["name"])), "end"]) + "\n"
 
 
+def object_ask_file(ask):
+    """lane w1332 (plan.object_asks): one base class or class test of a module's objects, each a function of a value:
+    `mojolearn.sparse.isspmatrix(x)`, `mojolearn.sparse.spmatrix(x)` (an object is a struct that says which it is in `ml_kind`:
+    +internal/ml_object.m)."""
+    name = identifier(ask["name"], "function")
+    return "\n".join(["function tf = %s(x)" % name, "%%%s  %s." % (name.upper(), doc_line(plan.ask_doc(ask))), HEAD,
+                      "tf = isstruct(x) && isscalar(x) && isfield(x, 'ml_kind') && any(strcmp(x.ml_kind, %s));" % m_cellstr(
+                          ask["kinds"]), "end"]) + "\n"
+
+
 def object_data_file(rows):
     """+internal/ml_object_data.m: the row of each object (+internal/ml_object.m reads it)."""
     cells = m_cellstr
@@ -1649,6 +1659,9 @@ def identifiers(plans):
             continue  # (the function's own name, above)
         yield ("file:" + o["kind"]["methods"][0]["function"]["matlab_dir"], "function",
                "%s.%s" % (o["module"], o["name"]), name)
+    for ask in plan.object_asks(functions):  # lane w1332 (`object_ask_file`)
+        yield ("file:" + ask["function"]["matlab_dir"], "function", "%s.%s" % (ask["module"], ask["name"]),
+               identifier(ask["name"], "function"))
     if plans["verify"]:
         for name in ("verify", "verify_coverage"):
             yield (pkg, "function", "verify:" + name, name)
@@ -2088,6 +2101,11 @@ def render(manifest, conformance, function_conformance=None):
         if target in out:
             raise Refused("the object %s.%s meets the file %s" % (o["module"], o["name"], target))
         out[target] = object_file(o, name)
+    for ask in plan.object_asks(functions):  # (lane w1332)
+        target = ask["function"]["matlab_dir"] + "%s.m" % identifier(ask["name"], "function")
+        if target in out:
+            raise Refused("the class test %s.%s meets the file %s" % (ask["module"], ask["name"], target))
+        out[target] = object_ask_file(ask)
     if held:
         out[INTERNAL + "ml_object_data.m"] = object_data_file(held)
     # (Layer 2 / Layer 3: every function's spec in ONE data file, read by its function file once and by run_tests.m)

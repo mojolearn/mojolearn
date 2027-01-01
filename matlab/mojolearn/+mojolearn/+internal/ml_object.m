@@ -109,6 +109,7 @@ end
 function o = made(kind, held)
 data = mojolearn.internal.ml_object_data(kind);
 o = held;
+o.ml_kind = kind;  % (which object it is, for its base class and class tests: mojolearn.sparse.isspmatrix)
 if ~isempty(data.given)  % (the held array that is the object where a function takes one: Model.given_object)
     o.ml_given = held.(data.given);
 end

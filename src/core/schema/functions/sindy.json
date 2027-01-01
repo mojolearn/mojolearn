@@ -1,6 +1,6 @@
 {
   "module": "sindy",
-  "declares": {"repeatable": ["polynomial_library", "fourier_library", "identity_library", "concat_library", "tensored_library", "generalized_library", "pde_library", "finite_difference", "smoothed_finite_difference", "spectral_derivative", "sindy_derivative", "stlsq", "sr3", "ssr", "frols", "constrained_sr3", "library_transform", "library_transform_vjp", "library_feature_names", "differentiate", "sparse_regression", "sparse_regression_vjp", "fit_model", "fit_model_vjp", "predict_model", "predict_model_vjp", "score_model", "score_model_vjp", "simulate_model", "model_equations", "model_feature_names", "model_coefficients"]},
+  "declares": {"repeatable": ["polynomial_library", "fourier_library", "identity_library", "concat_library", "tensored_library", "generalized_library", "pde_library", "finite_difference", "smoothed_finite_difference", "spectral_derivative", "sindy_derivative", "stlsq", "sr3", "ssr", "frols", "miosr", "constrained_sr3", "library_transform", "library_transform_vjp", "library_feature_names", "differentiate", "sparse_regression", "sparse_regression_vjp", "fit_model", "fit_model_vjp", "predict_model", "predict_model_vjp", "score_model", "score_model_vjp", "simulate_model", "model_equations", "model_feature_names", "model_coefficients"]},
   "source": "lane w1292 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): the sparse identification of nonlinear dynamics with PySINDy's names (SINDy and its feature libraries, differentiation methods and optimizers). Searched before adding (src/core/schema, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): no thresholded least squares, no relaxed regression and no table of candidate functions; differentiate.derivative takes a function and not samples, signal.savgol_filter one window at a time in float32; linear_model's Lasso and OrthogonalMatchingPursuit are other regressions, offered to the same table by library_transform. Used and not written again: the evaluator of saved programs, the substitution's cells, the random streams, and, called by name, integrate.solve_ivp, signal.savgol_coeffs (the smoothing weights) and fftpack.diff (the periodic derivative).",
   "note": "sindy/admit.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on. A library, a differentiation method and an optimizer are one uint32 array each (sindy/words.mojo PK_*), which the objects hold and stand for. A model is its settings and its coefficients, an array: nothing is an object the core holds.",
   "shared": {
@@ -155,6 +155,26 @@
       "conformance": {"refusal": {"param": "derivative_order", "kind": "int", "value": 7, "text": "ValueError: mojolearn.sindy.PDELibrary: derivative_order must be from 0 to 6"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the grid and the functions it takes are made first."}
     },
     {
+      "name": "weak_pde_library",
+      "doc": "A PDELibrary in its weak form, what WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, ...) holds: the rows of a regression are K drawn boxes of space and time and not the samples, and every number there is the integral over the box of the feature times (1 - s^2)^p along each axis, s from -1 to 1 across the box. A derivative of the state alone is moved onto that polynomial by parts, and so is the target's derivative in time, so noise in the samples is averaged and never differenced; a function times a derivative is integrated with the derivative a difference on the grid. The integrals are exact for the samples' interpolant that is linear along each axis. The library holds the times, the last axis of its grid: a fit takes x alone, or the same t. library_transform and predict_model answer a row a box. One trajectory, no discrete-time model. Example: for x = 1, 2, 4 at the times 0, 1, 2 with K=1, H_xt=1 and p=1 the feature x is 1/4 + 5/3 + 1 = 35/12.",
+      "signature": ["function_library", "derivative_order", "spatiotemporal_grid", "include_bias", "include_interaction", "K", "H_xt", "p", "*", "random_state", "device"],
+      "entry": {"operation": 36},
+      "arrays": [
+        {"like": "feature_library", "name": "function_library", "doc": "The functions of the state itself, a library of this module. None: the derivatives alone."},
+        {"name": "spatiotemporal_grid", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 15}, "rank_pack": {"int": 151}, "extents_pack": {"int": 152}, "doc": "The times, (times,), or the coordinates of a mesh whose last axis is time, (n1, times, 2), (n1, n2, times, 3) or (n1, n2, n3, times, 4); rising along each axis."}],
+      "params": [
+        {"name": "derivative_order", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 202}, "kind_texts": ["", "TypeError: mojolearn.sindy.WeakPDELibrary: derivative_order must be an int, got float", "TypeError: mojolearn.sindy.WeakPDELibrary: derivative_order must be an int, got bool", "TypeError: mojolearn.sindy.WeakPDELibrary: derivative_order must be an int, got str", "TypeError: mojolearn.sindy.WeakPDELibrary: derivative_order must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The highest derivative in space, over all axes together, from 0 to 6."},
+        {"name": "include_bias", "type": "truthy", "default": false, "pack": {"int": 193}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the constant 1 is the first feature."},
+        {"name": "include_interaction", "type": "truthy", "default": true, "pack": {"int": 191}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the functions times the derivatives are features."},
+        {"name": "K", "type": "number", "integral_only": true, "default": 100, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy.WeakPDELibrary: K must be an int, got float", "TypeError: mojolearn.sindy.WeakPDELibrary: K must be an int, got bool", "TypeError: mojolearn.sindy.WeakPDELibrary: K must be an int, got str", "TypeError: mojolearn.sindy.WeakPDELibrary: K must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The boxes: the rows of the regression."},
+        {"name": "H_xt", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"235": 0}}, {"accept": "number", "words": {"235": 1, "240": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.sindy.WeakPDELibrary: H_xt must be a real number or None, got bool", "TypeError: mojolearn.sindy.WeakPDELibrary: H_xt must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "Half a box' length, the same along every axis and at most half of each; None is a twentieth of each axis. A box reaches out to the next places of the grid."},
+        {"name": "p", "type": "number", "integral_only": true, "default": 4, "pack": {"int": 203}, "kind_texts": ["", "TypeError: mojolearn.sindy.WeakPDELibrary: p must be an int, got float", "TypeError: mojolearn.sindy.WeakPDELibrary: p must be an int, got bool", "TypeError: mojolearn.sindy.WeakPDELibrary: p must be an int, got str", "TypeError: mojolearn.sindy.WeakPDELibrary: p must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The power of the test function, at least derivative_order."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 225}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.sindy.WeakPDELibrary: random_state must be None or a nonnegative int", "TypeError: mojolearn.sindy.WeakPDELibrary: random_state must be None or a nonnegative int", "TypeError: mojolearn.sindy.WeakPDELibrary: random_state must be None or a nonnegative int", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the boxes' centres; None is 0."},
+        "device"],
+      "outputs": {"like": "polynomial_library"},
+      "conformance": {"refusal": {"param": "derivative_order", "kind": "int", "value": 7, "text": "ValueError: mojolearn.sindy.WeakPDELibrary: derivative_order must be from 0 to 6"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1332.json, where the grid and the functions it takes are made first."}
+    },
+    {
       "name": "finite_difference",
       "doc": "A derivative by finite differences, what FiniteDifference(order, d, ...) holds: at every sample the derivative of the polynomial through the samples around it, at the ends of a trajectory through its first or last ones. The weights are those of the samples' own times, so uneven steps keep the order. Example: of order 2 with steps of 1 the derivative of (0, 1, 4) is (0, 2, 4), exact for a parabola.",
       "signature": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"],
@@ -183,17 +203,18 @@
     },
     {
       "name": "sindy_derivative",
-      "doc": "The first derivative by a method of its own kind, what SINDyDerivative(kind='spline', s=..., order=...) holds: of each curve and trajectory the spline interpolate.splrep makes with this s, and its slopes at the samples. A model fitted with it takes its features from the spline's values too. splrep chooses the knots on the host, one curve after another, and the times are read there. It has no gradient in the samples: a model that must be differentiated in them takes another method. Example: with s=0 the derivative of t^3 at t = 0, 1, 2, 3 is (0, 3, 12, 27).",
-      "signature": ["kind", "s", "order", "periodic", "axis", "*", "device"],
+      "doc": "The first derivative by a method of its own kind, what SINDyDerivative(kind, ...) holds. kind='trend_filtered' (order=0, alpha=...): of each curve y and trajectory the x with the least |x - y|^2 / 2 + alpha times the sum of the sizes of the differences of order + 1 of its slopes from sample to sample, so with order=0 the slope is constant but for a few jumps, with order=1 a line but for a few bends; then the central differences of x. It is solved to rounding by an interior point, refused where that does not come to rest, and carries gradients in the samples, the places of its jumps held. Example: with order=0 and alpha=0.1 the samples 0, 1, 0 at t = 0, 1, 2 become 0.1, 0.8, 0.1. kind='spline' (s=..., order=3): of each curve and trajectory the spline interpolate.splrep makes with this s, and its slopes at the samples. A model fitted with it takes its features from the spline's values too. splrep chooses the knots on the host, one curve after another, and the times are read there. It has no gradient in the samples: a model that must be differentiated in them takes another method. Example: with s=0 the derivative of t^3 at t = 0, 1, 2, 3 is (0, 3, 12, 27).",
+      "signature": ["kind", "s", "order", "periodic", "axis", "alpha", "*", "device"],
       "entry": {"operation": 34}, "arrays": [],
       "params": [
-        {"name": "kind", "type": "enum", "default": "spline", "pack": {"int": 214}, "spellings": {"spline": 0}, "enum_text": "NotImplementedError: mojolearn.sindy.SINDyDerivative: kind {repr} is not available: use 'spline'; FiniteDifference, SmoothedFiniteDifference (Savitzky and Golay's filter) and SpectralDerivative are the other methods", "kind_texts": ["TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got int", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got float", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got bool", "", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'spline', a smoothing spline."},
+        {"name": "kind", "type": "enum", "default": "spline", "pack": {"int": 214}, "spellings": {"spline": 0, "trend_filtered": 1}, "enum_text": "NotImplementedError: mojolearn.sindy.SINDyDerivative: kind {repr} is not available: use 'spline' or 'trend_filtered'; FiniteDifference, SmoothedFiniteDifference (Savitzky and Golay's filter) and SpectralDerivative are the other methods", "kind_texts": ["TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got int", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got float", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got bool", "", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'spline', a smoothing spline, or 'trend_filtered', a total variation penalty."},
         {"name": "s", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sindy.SINDyDerivative: s must be a real number, got bool", "TypeError: mojolearn.sindy.SINDyDerivative: s must be a real number, got str", "TypeError: mojolearn.sindy.SINDyDerivative: s must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The sum of squared residuals a curve's spline is allowed: 0 goes through the samples, more is smoother."},
-        {"name": "order", "type": "number", "integral_only": true, "default": 3, "pack": {"int": 203}, "kind_texts": ["", "TypeError: mojolearn.sindy: order must be an int, got float", "TypeError: mojolearn.sindy: order must be an int, got bool", "TypeError: mojolearn.sindy: order must be an int, got str", "TypeError: mojolearn.sindy: order must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree of the spline, from 1 to 5."},
+        {"name": "order", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"220": 0}}, {"accept": "int", "words": {"220": 1, "203": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sindy: order must be an int or None, got float", "TypeError: mojolearn.sindy: order must be an int or None, got bool", "TypeError: mojolearn.sindy: order must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The degree of the spline, from 1 to 5 (None: 3), or the degree of a trend filter's slopes between two of their jumps, from 0 to 3 (None: 0)."},
+        {"name": "alpha", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"235": 0}}, {"accept": "number", "words": {"235": 1, "241": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.sindy.SINDyDerivative: alpha must be a real number or None, got bool", "TypeError: mojolearn.sindy.SINDyDerivative: alpha must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "What a trend filter pays for a change of its slopes, above 0; that kind needs it, a spline takes none."},
         {"name": "periodic", "type": "truthy", "default": false, "pack": {"int": 208}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the spline is periodic, of the period from the first sample to the last, whose value is then the first one's."},
         "axis", "device"],
       "outputs": {"like": "finite_difference"},
-      "conformance": {"refusal": {"param": "kind", "kind": "str", "value": "kalman", "text": "NotImplementedError: mojolearn.sindy.SINDyDerivative: kind 'kalman' is not available: use 'spline'; FiniteDifference, SmoothedFiniteDifference (Savitzky and Golay's filter) and SpectralDerivative are the other methods"}}
+      "conformance": {"refusal": {"param": "kind", "kind": "str", "value": "kalman", "text": "NotImplementedError: mojolearn.sindy.SINDyDerivative: kind 'kalman' is not available: use 'spline' or 'trend_filtered'; FiniteDifference, SmoothedFiniteDifference (Savitzky and Golay's filter) and SpectralDerivative are the other methods"}}
     },
     {
       "name": "stlsq",
@@ -246,6 +267,22 @@
       "conformance": {"refusal": {"param": "max_iter", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.FROLS: max_iter must be positive"}}
     },
     {
+      "name": "miosr",
+      "doc": "The best subset of the features, what MIOSR(target_sparsity, group_sparsity, alpha, ...) holds: of all models with at most target_sparsity coefficients that are not 0, over all targets together, the one of the least |theta c - y|^2 + alpha |c|^2, found by a branch and bound that proves it. A search takes more steps the more features are nearly alike, up to twice as many for each further one: one that does not end in max_nodes steps is refused, never answered by the best so far. Example: for three features of which the third is nearly the sum of the first two, a target that is their sum is found as those two, where FROLS takes the third first.",
+      "signature": ["target_sparsity", "group_sparsity", "alpha", "normalize_columns", "*", "max_nodes", "device"],
+      "entry": {"operation": 35},
+      "arrays": [
+        {"name": "group_sparsity", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 14}, "rank_pack": {"int": 141}, "extents_pack": {"int": 142}, "doc": "(targets,): the most coefficients of each target that are not 0; None bounds their sum alone."}],
+      "params": [
+        {"name": "target_sparsity", "type": "union", "default": 5, "forms": [{"accept": "none", "words": {"220": 0}}, {"accept": "int", "words": {"220": 1, "221": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got float", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got bool", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most coefficients that are not 0, of all targets together; None: group_sparsity's alone."},
+        {"name": "alpha", "type": "number", "default": 0.01, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got bool", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got str", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The ridge penalty, which the answered coefficients keep."},
+        "normalize_columns",
+        {"name": "max_nodes", "type": "number", "integral_only": true, "default": 65536, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got float", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got bool", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got str", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most steps of one target's search, in the place of PySINDy's regression_timeout, which would make the answer depend on the machine."},
+        "device"],
+      "outputs": {"like": "stlsq"},
+      "conformance": {"refusal": {"param": "max_nodes", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.MIOSR: max_nodes must be positive"}}
+    },
+    {
       "name": "constrained_sr3",
       "doc": "SR3 with linear equalities among the coefficients, what ConstrainedSR3(constraint_lhs, constraint_rhs, ...) holds: C c = d for the coefficients of every target together. The equalities hold for c; the sparse w that is answered comes to them as the turns converge and where no constrained coefficient is cut. Example: the two coefficients of one target made equal by constraint_lhs=[[1, -1]], constraint_rhs=[0].",
       "signature": ["constraint_lhs", "constraint_rhs", "reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "*", "device"],
@@ -266,7 +303,7 @@
       "doc": "Many fits of one optimizer to drawn samples or to fewer features, what EnsembleOptimizer(opt, ...) holds: bagging draws n_subset samples for each of n_models models, library_ensemble leaves n_candidates_to_drop drawn features out of each, and every coefficient is the median of the models', or their mean. The draws are counted from random_state, so a call repeated answers the same on every device.",
       "signature": ["opt", "bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "*", "random_state", "device"],
       "entry": {"operation": 16},
-      "arrays": [{"name": "opt", "role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "dtype_text": "TypeError: mojolearn.sindy.EnsembleOptimizer: opt has dtype {dtype_name}; it is an optimizer of mojolearn.sindy (STLSQ(...)), or the uint32 array one holds", "doc": "The optimizer of each model: STLSQ, SR3, SSR or FROLS."}],
+      "arrays": [{"name": "opt", "role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "dtype_text": "TypeError: mojolearn.sindy.EnsembleOptimizer: opt has dtype {dtype_name}; it is an optimizer of mojolearn.sindy (STLSQ(...)), or the uint32 array one holds", "doc": "The optimizer of each model: STLSQ, SR3, SSR, FROLS or MIOSR."}],
       "params": [
         {"name": "bagging", "type": "truthy", "default": false, "pack": {"int": 217}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each model has drawn samples."},
         {"name": "library_ensemble", "type": "truthy", "default": false, "pack": {"int": 218}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each model lacks drawn features."},
@@ -315,11 +352,12 @@
     },
     {
       "name": "differentiate",
-      "doc": "The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. Example: with finite_difference() and t = 1 the derivative of [0, 1, 4] is [0, 2, 4].",
-      "signature": ["x", "differentiation_method", "t", "*", "lengths", "transpose", "device"],
+      "doc": "The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them (a trend filter's is so between two places of its jumps, and takes the samples themselves as samples). In a recorded session the derivative carries gradients in x. Example: with finite_difference() and t = 1 the derivative of [0, 1, 4] is [0, 2, 4].",
+      "signature": ["x", "differentiation_method", "t", "*", "lengths", "transpose", "samples", "device"],
       "entry": {"operation": 21},
       "arrays": [{"like": "x", "doc": "The samples, of any shape, following each other along the method's axis."}, {"like": "differentiation_method", "optional": false},
-        {"like": "t", "doc": "The samples' times along the axis, rising, or one number, the step between two of them; None is 1."}, "lengths"],
+        {"like": "t", "doc": "The samples' times along the axis, rising, or one number, the step between two of them; None is 1."}, "lengths",
+        {"name": "samples", "role": "data", "optional": true, "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "dtype_pack": {"int": 110}, "doc": "With transpose, of SINDyDerivative(kind='trend_filtered'): the samples its derivative was taken of, of x's shape."}],
       "params": [
         {"name": "transpose", "type": "truthy", "default": false, "pack": {"int": 230}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the transposed product is answered."},
         "device"],
@@ -491,7 +529,7 @@
     {
       "name": "FeatureLibrary", "signature": ["feature_library", "*", "device"],
       "stands_for": {"array": "feature_library", "all_languages": true},
-      "doc": "A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.",
+      "doc": "A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary, PDELibrary and WeakPDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.",
       "methods": [
         {"name": "transform", "function": "library_transform", "signature": ["x", "u"]},
         {"name": "get_feature_names", "function": "library_feature_names", "signature": ["n_features", "feature_names"]}]
@@ -529,10 +567,14 @@
       "doc": "Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t)."
     },
     {
+      "name": "WeakPDELibrary", "makes": "FeatureLibrary", "signature": ["function_library", "derivative_order", "spatiotemporal_grid", "include_bias", "include_interaction", "K", "H_xt", "p", "*", "random_state", "device"], "fit": "weak_pde_library", "keeps": ["feature_library"],
+      "doc": "A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field)."
+    },
+    {
       "name": "DifferentiationMethod", "signature": ["differentiation_method", "*", "device"],
       "stands_for": {"array": "differentiation_method", "all_languages": true},
       "doc": "A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x.",
-      "methods": [{"name": "__call__", "function": "differentiate", "signature": ["x", "t", "lengths", "transpose"]}]
+      "methods": [{"name": "__call__", "function": "differentiate", "signature": ["x", "t", "lengths", "transpose", "samples"]}]
     },
     {
       "name": "FiniteDifference", "makes": "DifferentiationMethod", "signature": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"], "fit": "finite_difference", "keeps": ["differentiation_method"],
@@ -547,13 +589,13 @@
       "doc": "The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1)."
     },
     {
-      "name": "SINDyDerivative", "makes": "DifferentiationMethod", "signature": ["kind", "s", "order", "periodic", "axis", "*", "device"], "fit": "sindy_derivative", "keeps": ["differentiation_method"],
-      "doc": "The slopes of a smoothing spline, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3)."
+      "name": "SINDyDerivative", "makes": "DifferentiationMethod", "signature": ["kind", "s", "order", "periodic", "axis", "alpha", "*", "device"], "fit": "sindy_derivative", "keeps": ["differentiation_method"],
+      "doc": "The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01)."
     },
     {
       "name": "SparseOptimizer", "signature": ["optimizer", "*", "device"],
       "stands_for": {"array": "optimizer", "all_languages": true},
-      "doc": "A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.",
+      "doc": "A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS, MIOSR and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.",
       "methods": [{"name": "fit", "function": "sparse_regression", "signature": ["theta", "y", "initial_guess"]}]
     },
     {
@@ -575,6 +617,10 @@
     {
       "name": "FROLS", "makes": "SparseOptimizer", "signature": ["normalize_columns", "copy_X", "kappa", "max_iter", "alpha", "ridge_kw", "verbose", "unbias", "*", "device"], "fit": "frols", "keeps": ["optimizer"],
       "doc": "Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10)."
+    },
+    {
+      "name": "MIOSR", "makes": "SparseOptimizer", "signature": ["target_sparsity", "group_sparsity", "alpha", "normalize_columns", "*", "max_nodes", "device"], "fit": "miosr", "keeps": ["optimizer"],
+      "doc": "The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01)."
     },
     {
       "name": "EnsembleOptimizer", "makes": "SparseOptimizer", "signature": ["opt", "bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "*", "random_state", "device"], "fit": "ensemble_optimizer", "keeps": ["optimizer"],

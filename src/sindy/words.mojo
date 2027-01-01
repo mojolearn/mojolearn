@@ -39,6 +39,95 @@ comptime SC_ADJOINT = 37      # one target's adjoint unknowns
 comptime SC_CONDITION = 38    # the condition number of the features
 comptime SC_PICK = 39         # one target's coefficients at the step of SSR that is best for all the targets of a model together
 comptime SC_CONSTRAINED_ADJOINT = 40  # every target's adjoint unknowns together, under the equalities
+comptime SC_MIOSR = 41        # a slice of one target's search for the best features of every count
+comptime SC_ALLOT = 42        # how many features each target of a model gets, and its coefficients
+#: the steps of the search a launch makes of each target
+comptime MIOSR_SLICE = 64
+#: what a target's search stands at, before the features' order (p integers) and which are in (p): 1 it goes on, 2 it is done; how deep,
+#: how many are in, the regressions made, the features it has
+comptime MS_STATE = 0
+comptime MS_DEPTH = 1
+comptime MS_KEPT = 2
+comptime MS_MADE = 3
+comptime MS_MANY = 4
+comptime MS_LEN = 5
+
+# ---- the launches of a trend filter (sindy/trend.mojo)
+comptime SC_TREND_FIRST = 64
+comptime SC_TREND_ROWS = 64          # a row of the differences
+comptime SC_TREND_ROW_PRODUCTS = 65  # it times the rows before
+comptime SC_TREND_OPEN = 66          # a curve begins
+comptime SC_TREND_SIDE = 67          # a run of a curve: the differences of the samples
+comptime SC_TREND_SIDE_JOIN = 68     # a curve's largest one, and its scale
+comptime SC_TREND_START = 69         # a row's first point
+comptime SC_TREND_GAP = 70           # a run's part of the gap
+comptime SC_TREND_GAP_JOIN = 71      # whether a curve goes on
+comptime SC_TREND_BLOCK = 72         # a block of a curve's system
+comptime SC_TREND_ODD = 73           # a block taken out
+comptime SC_TREND_EVEN = 74          # a block that stays
+comptime SC_TREND_BACK = 75          # a block taken out, solved
+comptime SC_TREND_STEP = 76          # a run's longest step
+comptime SC_TREND_STEP_JOIN = 77     # a curve's
+comptime SC_TREND_MOVE = 78          # a row moved
+comptime SC_TREND_END = 79           # a sample of the answer
+comptime SC_TREND_HELD = 80          # whether a row is held on the way back
+#: the head of a trend filter's words, integers but alpha: the samples, the rows of a block, the numbers behind a sample, the part's first curve,
+#: the blocks of a curve; then places: the times, the trajectories, the rows, their products, the curves' state, systems, numbers, whether each goes
+#: on, the runs' parts, the held rows, the source and the answer
+comptime TH_N = 0
+comptime TH_B = 1
+comptime TH_INNER = 2
+comptime TH_FIRST = 3
+comptime TH_BLOCKS = 4
+comptime TH_COORDS = 5
+comptime TH_SPANS = 6
+comptime TH_ROWS = 7
+comptime TH_GRAM = 8
+comptime TH_STATE = 9
+comptime TH_SYSTEM = 10
+comptime TH_LINE = 11
+comptime TH_OPEN = 12
+comptime TH_PARTS = 13
+comptime TH_HELD = 14
+comptime TH_SRC = 15
+comptime TH_DST = 16
+comptime TH_ALPHA = 17
+comptime TH_LEN = 18
+# ---- the launches of a weak form (sindy/weak.mojo), and the head of its words: the axes, the boxes, the orders, the places of all axes, where
+# the axes stand (count, first place, samples from one to the next), the places, half a box' lengths, the test function's polynomials and their
+# coefficients, the seed, the boxes' ranges and their weights
+comptime SC_WEAK_FIRST = 96
+comptime SC_WEAK_BOX = 96            # a box along an axis
+comptime SC_WEAK_GATHER = 97         # a number of a box
+comptime SC_WEAK_BACK = 98           # a number of a sample, from the boxes'
+comptime WH_AXES = 0
+comptime WH_ROWS = 1
+comptime WH_ORDERS = 2
+comptime WH_TOTAL = 3
+comptime WH_SIZES = 4
+comptime WH_COORDS = 5
+comptime WH_HALF = 6
+comptime WH_POLY = 7
+comptime WH_WIDE = 8
+comptime WH_SEED = 9
+comptime WH_RANGES = 10
+comptime WH_WEIGHTS = 11
+comptime WH_LEN = 12
+#: a row's state: the two slacks, the two multipliers, z
+comptime TR_D1 = 0
+comptime TR_D2 = 1
+comptime TR_M1 = 2
+comptime TR_M2 = 3
+comptime TR_Z = 4
+comptime TR_LEN = 5
+#: a curve's numbers: its largest difference, the gap it ends at, what its products aim at, its step, the share the next aim takes, its rows
+comptime TL_SIDE = 0
+comptime TL_TOL = 1
+comptime TL_AIM = 2
+comptime TL_STEP = 3
+comptime TL_NEXT = 4
+comptime TL_COUNT = 5
+comptime TL_LEN = 6
 
 #: a sum over the samples is at most this many runs, each ascending, met ascending; a run holds at least the second number:
 #: a rule of the count of samples alone, so the words are the same on every column
@@ -77,6 +166,7 @@ comptime LB_PROGRAM = 5     # include_bias, numbers it answers, ints, floats, pa
 comptime LB_CONCAT = 10     # the lists joined
 comptime LB_TENSOR = 11     # the lists multiplied
 comptime LB_PDE = 12        # derivative_order, include_bias, include_interaction, has functions, axes, then an axis: count, float64s
+comptime LB_WEAK = 13       # behind it: boxes, the test function's power, seed, times, axes in all, the times and half a box' lengths, float64s
 
 # ---- a feature is a product of factors; a factor is one of
 comptime FA_POWER = 0       # the input to a whole power, the factor's number
@@ -115,6 +205,7 @@ comptime DF_FINITE = 1      # order, d, axis (two words, signed), drop_endpoints
 comptime DF_SMOOTHED = 2    # the same, then window_length, polyorder
 comptime DF_SPECTRAL = 3    # d, axis (two words, signed)
 comptime DF_SPLINE = 4      # the spline's degree, axis (two words, signed), periodic, its smoothing (a float64, the low word first)
+comptime DF_TREND = 5       # the trend filter's order, axis (two words, signed), 0, its alpha (a float64, the low word first)
 
 # ---- an optimizer: OP_FIELDS numbers of two words each (float64, the low word first), counts too; then its constraints' numbers
 comptime OP_STLSQ = 1
@@ -122,10 +213,11 @@ comptime OP_SR3 = 2
 comptime OP_SSR = 3
 comptime OP_FROLS = 4
 comptime OP_CONSTRAINED = 5
+comptime OP_MIOSR = 6       # its constraints' numbers: group_sparsity, a row a target without a column
 comptime OF_FIRST = 0       # STLSQ's threshold, SR3's reg_weight_lam, SSR's and FROLS' kappa (below 0: none)
 comptime OF_SECOND = 1      # alpha, or SR3's relax_coeff_nu
-comptime OF_TOL = 2         # SR3's: of all targets together
-comptime OF_MAX_ITER = 3
+comptime OF_TOL = 2         # SR3's: of all targets together; MIOSR's max_nodes
+comptime OF_MAX_ITER = 3    # MIOSR's: the most coefficients of all targets together that are not 0
 comptime OF_NORMALIZE = 4
 comptime OF_UNBIAS = 5
 comptime OF_KIND = 6        # SR3's regularizer (RG_*), SSR's criteria (0 coefficient_value, 1 model_residual)

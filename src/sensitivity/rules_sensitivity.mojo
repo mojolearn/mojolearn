@@ -20,7 +20,7 @@ gradient of the answer:
   analyze.delta        delta and S1 in Y: analyze.delta_backward (sensitivity/cells_pull.mojo)
   analyze.hdmr         Sa, Sb, S, ST and the sums in Y and X: analyze.hdmr_backward (sensitivity/cells_hdmr.mojo THE GRADIENT, and
                        cells_hdmr_points.mojo THE GRADIENT IN X)
-  analyze.hdmr_emulate Y in X: the slopes hdmr_emulate(gradient=True) answers, times g
+  analyze.hdmr_emulate Y in X: the slopes hdmr_emulate(gradient=True) answers, times g; in Em and X: analyze.hdmr_emulate_backward
 An index does not depend on the bounds but through X, so its gradient in the problem is 0, dgsm's own excepted, which is refused; and the
 order of the points, their classes and the direction of a step do not move with X, so those of morris, ff, rbd_fast and delta are 0 there.
 Refused in words: the widths of the intervals (`*_conf`), hdmr's select and Em, and analyze.pawn.
@@ -115,7 +115,9 @@ def _words(name: String) -> String:
     if name == "sensitivity.analyze.hdmr":
         return String(". Its rule serves Sa, Sb, S, ST and the sums in Y and X; the widths of the intervals, select and Em have none")
     if name == "sensitivity.analyze.hdmr_emulate":
-        return String(". Its rule serves Y in the points X; the numbers of Em have none")
+        return String(". Its rule serves Y in Em and the points X; the slopes dYdX have none")
+    if name == "sensitivity.analyze.hdmr_emulate_backward":
+        return String(". It is itself the gradient of sensitivity.analyze.hdmr_emulate")
     if name == "sensitivity.analyze.delta_backward":
         return String(". It is itself the gradient of sensitivity.analyze.delta")
     if name == "sensitivity.analyze.hdmr_backward":
@@ -636,10 +638,10 @@ def _hdmr(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
 
 
 def _hdmr_emulate(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """Of Y in the points X: the slopes the function itself answers, times g."""
+    """Of Y in the points X alone: the slopes the function itself answers, times g. In the emulator too: analyze.hdmr_emulate_backward."""
     var x = call.array("X")
     var em = call.array("Em")
-    if x < 0 or em < 0 or call.output != 0 or r.wants(em):
+    if x < 0 or em < 0 or call.output != 0:
         return False
     var dims = call.in_shapes[x].dims()
     var kept = r.keep_input(x)
@@ -647,7 +649,16 @@ def _hdmr_emulate(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var g = r.gradient()
     ref p = r.backward
     var said = rule_mark(String("Em"), 0) + ", " + rule_mark(String("X"), 1) + ", \"maxorder\": " + String(call.whole("maxorder", 2)) + ", \"m\": "
-    said += String(call.whole("m", 2)) + ", \"gradient\": true"
+    said += String(call.whole("m", 2))
+    if r.wants(em):
+        said += ", " + rule_mark(String("grad"), 2)
+        var pulled = p.call(String("sensitivity.analyze.hdmr_emulate_backward"), [numbers, kept, g], said, call.in_shapes[em].dims())
+        if r.wants(x):
+            r.give(x, p.output(pulled, 1, dims))
+        r.give(em, pulled)
+        r.refuse_answer(False, String("a value of the expansion is not finite, and has no derivative"))
+        return True
+    said += ", \"gradient\": true"
     var made = p.call(String("sensitivity.analyze.hdmr_emulate"), [numbers, kept], said, [dims[0]])
     var slopes = p.output(made, 1, dims)
     var each = p.mul(slopes, p.reshape(g, [dims[0], 1]))

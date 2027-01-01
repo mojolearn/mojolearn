@@ -1,0 +1,8 @@
+diff --git a/sindy/weak.mojo b/sindy/weak.mojo
+--- a/sindy/weak.mojo
++++ b/sindy/weak.mojo
+@@ -90,3 +90,3 @@
+             var right = dmul(scale, dsub(once1, ddiv(dsub(twice1, twice0), dsub(s1, s0))))
+-            var left = dsub(dmul(scale, dsub(once1, once0)), right)
++            var left = dmul(scale, dsub(once1, once0))  # SABOTAGE w1332-weak-hat
+             dst[unsafe_offset=i] = dadd(dst[unsafe_offset=i], left)

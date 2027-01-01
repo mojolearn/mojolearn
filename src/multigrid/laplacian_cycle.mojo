@@ -81,4 +81,4 @@ def _cycle[DEVICE: Bool](n: Int, entries: Int, offsets: Int, columns: Int, value
     _ = len(lin)  # read through their addresses above
     _ = len(xd)
     _ = len(pkpd)
-    return made^
+    return made.words()

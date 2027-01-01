@@ -368,6 +368,7 @@ from core.resident_scope import resident_offer, resident_offer_scope, resident_w
 from core.member_abi import MEMBER_SCOPE_NONE  # doors-device-audit: the offer's "no scope" answer
 from core.member_host_surface import member_host_iforest_devices
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
+from core.member_families import MEMBER_FAMILY_COPULA  # lane w1332: `member_host_call_result`
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -4508,7 +4509,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                               or plan.family == MEMBER_FAMILY_CAUSAL or plan.family == MEMBER_FAMILY_SIGNAL
                               or plan.family == MEMBER_FAMILY_GEOSTAT
                               # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)
-                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS):
+                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS
+                              # (lane w1332: a copula's draws, `rvs`)
+                              or plan.family == MEMBER_FAMILY_COPULA):
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
             # slot the member left it in. A mark, not a dst: it names no words. Three compares for a RESULT method of a
             # caller that keeps answers there, one for any other

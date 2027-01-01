@@ -42,6 +42,7 @@
       "fisher": {"type": "truthy", "default": true, "pack": {"int": 111}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Less 3, so that a normal law has 0; False: the fourth standardized moment itself."},
       "sample": {"type": "number", "default": 10000, "pack": {"int": 113}, "kind_texts": ["", "TypeError: mojolearn.pce: sample must be a whole number, got float", "TypeError: mojolearn.pce: sample must be a whole number, got bool", "TypeError: mojolearn.pce: sample must be a whole number, got str", "TypeError: mojolearn.pce: sample must be a whole number, got NoneType"], "stage": "construct", "value": "int", "doc": "How many draws of the law the percentiles are of."},
       "seed": {"type": "number", "default": null, "none": 0, "none_flag_word": 107, "truncate": true, "pack": {"int": 106}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.pce: seed must be None or a whole number of 0 or more"}, "kind_texts": ["", "TypeError: mojolearn.pce: seed must be None or a whole number of 0 or more, got float", "TypeError: mojolearn.pce: seed must be None or a whole number of 0 or more, got bool", "TypeError: mojolearn.pce: seed must be None or a whole number of 0 or more, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the counter-based stream; None is a fixed seed, so a call always answers the same."},
+      "wrt": {"type": "enum", "default": "coef", "pack": {"int": 109}, "spellings": {"coef": 0, "expansion": 1}, "enum_text": "ValueError: mojolearn.pce: wrt must be 'coef' or 'expansion', got {repr}", "kind_texts": ["ValueError: mojolearn.pce: wrt must be 'coef' or 'expansion', got {repr}", "ValueError: mojolearn.pce: wrt must be 'coef' or 'expansion', got {repr}", "ValueError: mojolearn.pce: wrt must be 'coef' or 'expansion', got {repr}", "", "ValueError: mojolearn.pce: wrt must be 'coef' or 'expansion', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'coef' or 'expansion'."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     }
   },
@@ -59,14 +60,14 @@
     },
     {
       "name": "joint_inv",
-      "doc": "The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u. Example: of the uniform law on [-1, 1] joint_inv(joint, [0.25, 0.5]) is [-0.5, 0].",
+      "doc": "The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u and in joint, so that a model's mean over the points is differentiated in the distributions' parameters. Example: of the uniform law on [-1, 1] joint_inv(joint, [0.25, 0.5]) is [-0.5, 0].",
       "signature": ["joint", "u", "*", "device"], "entry": {"operation": 1},
       "arrays": ["joint", {"like": "points", "name": "u", "doc": "Numbers in [0, 1], (D, n): a row for each of the D variables. Of one variable also n numbers; of several also one point of D numbers."}], "params": ["device"],
       "outputs": [{"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The points, of u's shape."}]
     },
     {
       "name": "joint_fwd",
-      "doc": "The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over. Example: of the uniform law on [-1, 1] joint_fwd(joint, [-0.5, 0]) is [0.25, 0.5].",
+      "doc": "The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x and in joint. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over. Example: of the uniform law on [-1, 1] joint_fwd(joint, [-0.5, 0]) is [0.25, 0.5].",
       "signature": ["joint", "x", "*", "device"], "entry": {"operation": 2},
       "arrays": ["joint", {"like": "points", "name": "x"}], "params": ["device"],
       "outputs": [{"name": "u", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The uniform numbers, of x's shape."}]
@@ -82,17 +83,25 @@
     },
     {
       "name": "joint_inv_backward",
-      "doc": "The gradient of joint_inv in u from the gradient grad_x of its points: of independent variables grad_x over each distribution's density. Example: of the uniform law on [-1, 1], whose density is 1/2, joint_inv_backward([1, 10], joint, [0.25, 0.5]) is [2, 20].",
-      "signature": ["grad_x", "joint", "u", "*", "device"], "entry": {"operation": 4},
-      "arrays": [{"like": "grad", "name": "grad_x", "doc": "The gradient of the points, of their shape."}, "joint", {"like": "points", "name": "u", "doc": "The uniform numbers joint_inv was given."}], "params": ["device"],
-      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of u's shape."}]
+      "doc": "The gradient of joint_inv in u from the gradient grad_x of its points: of independent variables grad_x over each distribution's density. Example: of the uniform law on [-1, 1], whose density is 1/2, joint_inv_backward([1, 10], joint, [0.25, 0.5]) is [2, 20]. With wrt='joint' it is the gradient in the numbers of the array that joint holds, the uniform numbers held: each distribution's shift and scale, a mixture's weights, and the root of the correlation matrix; what makes a distribution (stats.Normal, stats.Mixture, ..) and joint have a gradient from them to their parameters. It is served of distributions with a shift and a scale alone (normal, uniform, exponential, ..) and of mixtures of those, and is answered on the host, where the array lies. Example: there, -1 + 2 u, it is 11 at the shift and 1/4 + 10/2 at the scale.",
+      "signature": ["grad_x", "joint", "u", "wrt", "*", "device"], "entry": {"operation": 4},
+      "arrays": [{"like": "grad", "name": "grad_x", "doc": "The gradient of the points, of their shape."}, "joint", {"like": "points", "name": "u", "doc": "The uniform numbers joint_inv was given."}],
+      "params": [
+        {"name": "wrt", "type": "enum", "default": "u", "pack": {"int": 109}, "spellings": {"u": 0, "joint": 1}, "enum_text": "ValueError: mojolearn.pce.joint_inv_backward: wrt must be 'u' or 'joint', got {repr}", "kind_texts": ["ValueError: mojolearn.pce.joint_inv_backward: wrt must be 'u' or 'joint', got {repr}", "ValueError: mojolearn.pce.joint_inv_backward: wrt must be 'u' or 'joint', got {repr}", "ValueError: mojolearn.pce.joint_inv_backward: wrt must be 'u' or 'joint', got {repr}", "", "ValueError: mojolearn.pce.joint_inv_backward: wrt must be 'u' or 'joint', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'u' or 'joint'."},
+        "device"],
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of the shape of what it is in."}],
+      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "x", "text": "ValueError: mojolearn.pce.joint_inv_backward: wrt must be 'u' or 'joint', got 'x'"}}
     },
     {
       "name": "joint_fwd_backward",
-      "doc": "The gradient of joint_fwd in x from the gradient grad_u of its uniform numbers: of independent variables grad_u times each distribution's density. Example: of the uniform law on [-1, 1] joint_fwd_backward([1, 10], joint, [-0.5, 0]) is [0.5, 5].",
-      "signature": ["grad_u", "joint", "x", "*", "device"], "entry": {"operation": 5},
-      "arrays": [{"like": "grad", "name": "grad_u", "doc": "The gradient of the uniform numbers, of their shape."}, "joint", {"like": "points", "name": "x"}], "params": ["device"],
-      "outputs": {"like": "joint_inv_backward"}
+      "doc": "The gradient of joint_fwd in x from the gradient grad_u of its uniform numbers: of independent variables grad_u times each distribution's density. Example: of the uniform law on [-1, 1] joint_fwd_backward([1, 10], joint, [-0.5, 0]) is [0.5, 5]. With wrt='joint' it is the gradient in the numbers of the array that joint holds, the points held, served and answered as joint_inv_backward's.",
+      "signature": ["grad_u", "joint", "x", "wrt", "*", "device"], "entry": {"operation": 5},
+      "arrays": [{"like": "grad", "name": "grad_u", "doc": "The gradient of the uniform numbers, of their shape."}, "joint", {"like": "points", "name": "x"}],
+      "params": [
+        {"name": "wrt", "type": "enum", "default": "x", "pack": {"int": 109}, "spellings": {"x": 0, "joint": 1}, "enum_text": "ValueError: mojolearn.pce.joint_fwd_backward: wrt must be 'x' or 'joint', got {repr}", "kind_texts": ["ValueError: mojolearn.pce.joint_fwd_backward: wrt must be 'x' or 'joint', got {repr}", "ValueError: mojolearn.pce.joint_fwd_backward: wrt must be 'x' or 'joint', got {repr}", "ValueError: mojolearn.pce.joint_fwd_backward: wrt must be 'x' or 'joint', got {repr}", "", "ValueError: mojolearn.pce.joint_fwd_backward: wrt must be 'x' or 'joint', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'x' or 'joint'."},
+        "device"],
+      "outputs": {"like": "joint_inv_backward"},
+      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "u", "text": "ValueError: mojolearn.pce.joint_fwd_backward: wrt must be 'x' or 'joint', got 'u'"}}
     },
     {
       "name": "generate_expansion",
@@ -145,50 +154,50 @@
     },
     {
       "name": "make_polynomial",
-      "doc": "The polynomial with given coefficients over an expansion, what Polynomial(coef, expansion) holds: the sum of coef[j] times the expansion's polynomial j. In a session coef has a gradient. Example: coef [2, 3, 0] over the expansion 1, x, x^2 - 1/3 is 2 + 3 x.",
+      "doc": "The polynomial with given coefficients over an expansion, what Polynomial(coef, expansion) holds: the sum of coef[j] times the expansion's polynomial j. In a session coef and expansion have gradients. Example: coef [2, 3, 0] over the expansion 1, x, x^2 - 1/3 is 2 + 3 x.",
       "signature": ["coef", "expansion", "*", "device"], "entry": {"operation": 8},
       "arrays": ["coef", "expansion"], "params": ["device"],
       "outputs": {"like": "generate_expansion"}
     },
     {
       "name": "polynomial_value",
-      "doc": "The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x and in coef, so that a fitted polynomial can stand for its model in an optimization. Example: coef [7/3, 3, 1] over 1, x, x^2 - 1/3 is 2 + 3 x + x^2: polynomial_value(coef, expansion, [-1, 0, 1]) is [0, 2, 6].",
+      "doc": "The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x, in coef and in expansion, so that a fitted polynomial can stand for its model in an optimization. Example: coef [7/3, 3, 1] over 1, x, x^2 - 1/3 is 2 + 3 x + x^2: polynomial_value(coef, expansion, [-1, 0, 1]) is [0, 2, 6].",
       "signature": ["coef", "expansion", "x", "*", "device"], "entry": {"operation": 9},
       "arrays": [{"like": "coef_or_none", "name": "coef"}, "expansion", {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "device_read": ["F32", "F64", "I32"], "doc": "The points: one array (D, n), a row for each of the D variables (of one variable also n numbers, of several also one point of D numbers), or a list of D arrays, one a variable, each n numbers or one."}], "params": ["device"],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values, the outputs first."}]
     },
     {
       "name": "polynomial_value_backward",
-      "doc": "The gradient of polynomial_value from the gradient grad_y of its values: with wrt='x' grad_y times the slopes at each point, with wrt='coef' for each coefficient the sum over the points of grad_y times its polynomial. Example: of 2 + 3 x + x^2 at [-1, 0, 1] with grad_y of ones it is [1, 3, 5] in x.",
+      "doc": "The gradient of polynomial_value from the gradient grad_y of its values: with wrt='x' grad_y times the slopes at each point, with wrt='coef' for each coefficient the sum over the points of grad_y times its polynomial. Example: of 2 + 3 x + x^2 at [-1, 0, 1] with grad_y of ones it is [1, 3, 5] in x. With wrt='expansion' it is the gradient in the numbers of the expansion's array, the coefficients of its recurrences and its norms, which generate_expansion_backward takes on to the distributions; it is summed over the points on the library's device and answered on the host, where the array lies.",
       "signature": ["grad_y", "coef", "expansion", "x", "wrt", "*", "device"], "entry": {"operation": 10},
       "arrays": [{"like": "grad", "name": "grad_y", "doc": "The gradient of the values, of their shape."}, {"like": "coef_or_none", "name": "coef"}, "expansion", {"like": "points", "name": "x"}],
       "params": [
-        {"name": "wrt", "type": "enum", "default": "x", "pack": {"int": 109}, "spellings": {"x": 0, "coef": 1}, "enum_text": "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x' or 'coef', got {repr}", "kind_texts": ["ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x' or 'coef', got {repr}", "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x' or 'coef', got {repr}", "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x' or 'coef', got {repr}", "", "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x' or 'coef', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'x' or 'coef'."},
+        {"name": "wrt", "type": "enum", "default": "x", "pack": {"int": 109}, "spellings": {"x": 0, "coef": 1, "expansion": 2}, "enum_text": "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x', 'coef' or 'expansion', got {repr}", "kind_texts": ["ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x', 'coef' or 'expansion', got {repr}", "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x', 'coef' or 'expansion', got {repr}", "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x', 'coef' or 'expansion', got {repr}", "", "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x', 'coef' or 'expansion', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'x', 'coef' or 'expansion'."},
         "device"],
-      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of x's shape or of coef's."}],
-      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "expansion", "text": "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x' or 'coef', got 'expansion'"}}
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of the shape of what it is in."}],
+      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "y", "text": "ValueError: mojolearn.pce.polynomial_value_backward: wrt must be 'x', 'coef' or 'expansion', got 'y'"}}
     },
     {
       "name": "fit_quadrature",
-      "doc": "A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights and nodes, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.",
+      "doc": "A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights, nodes and orth, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.",
       "signature": ["orth", "nodes", "weights", "solves", "*", "device"], "entry": {"operation": 11},
       "arrays": [{"like": "expansion", "name": "orth"}, {"like": "points", "name": "nodes", "doc": "The nodes, (D, n), as generate_quadrature answers them; of one variable also (n,)."}, "weights", "solves"], "params": ["device"],
       "outputs": {"like": "generate_expansion"}
     },
     {
       "name": "fit_quadrature_backward",
-      "doc": "The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights or in the nodes. Example: with the three Gauss nodes of the uniform law on [-1, 1] and grad_coef [0, 0, 1] it is [5/6, -5/3, 5/6] in the solves.",
+      "doc": "The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights, in the nodes, or (wrt='orth') in the numbers of the expansion's array, answered on the host, where the array lies. Example: with the three Gauss nodes of the uniform law on [-1, 1] and grad_coef [0, 0, 1] it is [5/6, -5/3, 5/6] in the solves.",
       "signature": ["grad_coef", "orth", "nodes", "weights", "solves", "wrt", "*", "device"], "entry": {"operation": 12},
       "arrays": [{"like": "grad", "name": "grad_coef", "doc": "The gradient of the coefficients, of their shape."}, {"like": "expansion", "name": "orth"}, {"like": "points", "name": "nodes", "doc": "The nodes fit_quadrature was given."}, "weights", "solves"],
       "params": [
-        {"name": "wrt", "type": "enum", "default": "solves", "pack": {"int": 109}, "spellings": {"solves": 0, "weights": 1, "nodes": 2}, "enum_text": "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights' or 'nodes', got {repr}", "kind_texts": ["ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights' or 'nodes', got {repr}", "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights' or 'nodes', got {repr}", "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights' or 'nodes', got {repr}", "", "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights' or 'nodes', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in."},
+        {"name": "wrt", "type": "enum", "default": "solves", "pack": {"int": 109}, "spellings": {"solves": 0, "weights": 1, "nodes": 2, "orth": 3}, "enum_text": "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights', 'nodes' or 'orth', got {repr}", "kind_texts": ["ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights', 'nodes' or 'orth', got {repr}", "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights', 'nodes' or 'orth', got {repr}", "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights', 'nodes' or 'orth', got {repr}", "", "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights', 'nodes' or 'orth', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in."},
         "device"],
       "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of the shape of what it is in."}],
-      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "orth", "text": "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights' or 'nodes', got 'orth'"}}
+      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "coef", "text": "ValueError: mojolearn.pce.fit_quadrature_backward: wrt must be 'solves', 'weights', 'nodes' or 'orth', got 'coef'"}}
     },
     {
       "name": "fit_regression",
-      "doc": "A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.",
+      "doc": "A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas and polynomials where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.",
       "signature": ["polynomials", "abscissas", "evals", "model", "retall", "*", "device"], "entry": {"operation": 13},
       "takes_estimator": true,
       "arrays": [{"like": "expansion", "name": "polynomials"}, {"like": "points", "name": "abscissas"}, {"like": "solves", "name": "evals", "doc": "The model's values at the abscissas, (n,), or (n, K) of K outputs."}],
@@ -201,7 +210,7 @@
     },
     {
       "name": "E",
-      "doc": "The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef. Example: coef [7/3, 3, 1] over 1, x, x^2 - 1/3 has the mean 7/3.",
+      "doc": "The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef; Var, Std, Skew, Kurt, Cov, Corr, the Sobol' indices and Perc have one in expansion too, which generate_expansion takes on to the distributions' parameters. Example: coef [7/3, 3, 1] over 1, x, x^2 - 1/3 has the mean 7/3.",
       "signature": ["expansion", "dist", "*", "coef", "device"], "entry": {"operation": 14}, "arrays": [{"like": "coef_beside", "name": "coef"}, "expansion", "dist"], "params": ["device"],
       "outputs": [{"name": "statistic", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The statistic: a number, or one an output."}]
     },
@@ -252,13 +261,13 @@
     },
     {
       "name": "statistic_backward",
-      "doc": "The gradient in coef of one of the statistics E, Var, Std, Cov, Corr, Sens_m, Sens_t, Sens_m2, Skew and Kurt, from the gradient grad of its answer. Example: of Var with grad 1 and coef [7/3, 3, 1] over the norms 1, 1/3, 4/45 it is [0, 2, 8/45].",
-      "signature": ["grad", "coef", "expansion", "statistic", "*", "device"], "entry": {"operation": 24},
-      "arrays": ["grad", "coef", "expansion"],
+      "doc": "The gradient in coef of one of the statistics E, Var, Std, Cov, Corr, Sens_m, Sens_t, Sens_m2, Skew and Kurt, from the gradient grad of its answer. Example: of Var with grad 1 and coef [7/3, 3, 1] over the norms 1, 1/3, 4/45 it is [0, 2, 8/45]. With wrt='expansion' it is the gradient in the numbers of the expansion's array: in its norms, 9 and 1 there, and of Skew and Kurt in the coefficients of its recurrences too; generate_expansion_backward takes it on to the distributions. It is answered on the host, where the array lies.",
+      "signature": ["grad", "coef", "expansion", "statistic", "wrt", "*", "device"], "entry": {"operation": 24},
+      "arrays": ["grad", {"like": "coef_or_none", "name": "coef"}, "expansion"],
       "params": [
         {"name": "statistic", "type": "enum", "default": "Var", "pack": {"int": 110}, "spellings": {"E": 0, "Var": 1, "Std": 2, "Cov": 3, "Corr": 4, "Sens_m": 5, "Sens_t": 6, "Sens_m2": 7, "Skew": 8, "Kurt": 9}, "enum_text": "ValueError: mojolearn.pce.statistic_backward: statistic {repr} is not one of 'E', 'Var', 'Std', 'Cov', 'Corr', 'Sens_m', 'Sens_t', 'Sens_m2', 'Skew' and 'Kurt'", "kind_texts": ["TypeError: mojolearn.pce.statistic_backward: statistic must be a str, got int", "TypeError: mojolearn.pce.statistic_backward: statistic must be a str, got float", "TypeError: mojolearn.pce.statistic_backward: statistic must be a str, got bool", "", "TypeError: mojolearn.pce.statistic_backward: statistic must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The statistic, by its function's name."},
-        "device"],
-      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of coef's shape."}],
+        "wrt", "device"],
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of the shape of what it is in."}],
       "conformance": {"refusal": {"param": "statistic", "kind": "str", "value": "Median", "text": "ValueError: mojolearn.pce.statistic_backward: statistic 'Median' is not one of 'E', 'Var', 'Std', 'Cov', 'Corr', 'Sens_m', 'Sens_t', 'Sens_m2', 'Skew' and 'Kurt'"}}
     },
     {
@@ -271,9 +280,9 @@
     },
     {
       "name": "Perc_backward",
-      "doc": "The gradient of Perc in coef from the gradient grad of its percentiles: each polynomial at the two sample points a percentile stands between, weighed as the percentile weighs their values. Example: of the one polynomial 1 it is grad itself.",
-      "signature": ["grad", "coef", "expansion", "q", "sample", "seed", "*", "device"], "entry": {"operation": 26},
-      "arrays": ["grad", "coef", "expansion", "q"], "params": ["sample", "seed", "device"],
+      "doc": "The gradient of Perc in coef from the gradient grad of its percentiles: each polynomial at the two sample points a percentile stands between, weighed as the percentile weighs their values. Example: of the one polynomial 1 it is grad itself. With wrt='expansion' it is the gradient in the numbers of the expansion's array, in which the polynomials move at the sample points and the points move with their distributions, one with a shift and a scale alone each (normal, uniform, exponential, ..) or a mixture of those; it is answered on the host, where the array lies.",
+      "signature": ["grad", "coef", "expansion", "q", "sample", "seed", "wrt", "*", "device"], "entry": {"operation": 26},
+      "arrays": ["grad", {"like": "coef_or_none", "name": "coef"}, "expansion", "q"], "params": ["sample", "seed", "wrt", "device"],
       "outputs": {"like": "statistic_backward"},
       "conformance": {"refusal": {"param": "sample", "kind": "str", "value": "many", "text": "TypeError: mojolearn.pce: sample must be a whole number, got str"}}
     }

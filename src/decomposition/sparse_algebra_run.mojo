@@ -124,6 +124,16 @@ struct SpMat[DEVICE: Bool](Movable):
         self.idx = StWords[DType.int32, Self.DEVICE](a.idx.held[0])
         self.val = StWords[DType.uint64, Self.DEVICE](a.val.held[0])
 
+    def __init__(out self, rows: Int, cols: Int, entries: Int, var ptr: StWords[DType.int32, Self.DEVICE],
+                 var idx: StWords[DType.int32, Self.DEVICE], var val: StWords[DType.uint64, Self.DEVICE]):
+        """Of its three arrays."""
+        self.rows = rows
+        self.cols = cols
+        self.entries = entries
+        self.ptr = ptr^
+        self.idx = idx^
+        self.val = val^
+
     def work(self) -> Int:
         """A row's entries, about."""
         return self.entries // max(self.rows, 1) + 1

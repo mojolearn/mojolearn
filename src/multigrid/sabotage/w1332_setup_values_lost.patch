@@ -1,0 +1,8 @@
+diff --git a/multigrid/setup.mojo b/multigrid/setup.mojo
+--- a/multigrid/setup.mojo
++++ b/multigrid/setup.mojo
+@@ -419,3 +419,3 @@
+     var one: List[Int] = [Int(a.on[0].unsafe_ptr()), Int(a.on[1].unsafe_ptr()), Int(a.on[2].unsafe_ptr()), a.entries()]
+-    var two: List[Int] = [Int(b.on[0].unsafe_ptr()), Int(b.on[1].unsafe_ptr()), Int(b.on[2].unsafe_ptr()), b.entries()]
++    var two: List[Int] = [Int(b.on[0].unsafe_ptr()), Int(b.on[1].unsafe_ptr()), Int(b.on[1].unsafe_ptr()), b.entries()]  # SABOTAGE w1332-setup-values-lost
+     var dtype = MEMBER_F32 | SPARSE_LAYOUT_BIT | DEVICE_ARRAY_BIT

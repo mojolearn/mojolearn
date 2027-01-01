@@ -1,0 +1,8 @@
+diff --git a/decomposition/sparse_solution.mojo b/decomposition/sparse_solution.mojo
+--- a/decomposition/sparse_solution.mojo
++++ b/decomposition/sparse_solution.mojo
+@@ -144,3 +144,3 @@
+             var columns = words.create_sub_buffer[DType.int32](at.t_idx, entries)
+-            var places = words.create_sub_buffer[DType.int32](at.place, entries)
++            var places = words.create_sub_buffer[DType.int32](at.line, entries)  # SABOTAGE w1332-solution-columns-held
+             ctx.enqueue_copy(dst_buf=idx.held[0], src_buf=columns)

@@ -124,6 +124,8 @@ from core.member_abi import MEMBER_OP_PREDICT  # lane w1132d: `_method`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_FORECAST_X
 from core.member_families import MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS  # lane w1179: `_method`
 from core.member_families import MEMBER_FAMILY_GEOSTAT, MEMBER_FAMILY_SIGNAL  # lane w1178: `_method`
+from core.member_families import MEMBER_FAMILY_COPULA, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_MIXTURE  # lane w1332: `_method`
+from core.member_abi import MEMBER_OP_TRANSFORM  # the same
 from core.member_families import MEMBER_FAMILY_NLME, MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
 from core.device_array_rule import member_array_lent_method  # lane w1143: `member_call`, `member_reads_device`
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
@@ -1579,7 +1581,9 @@ def _method(target: MemberTarget, keys: List[String], values: List[SchemaValue],
     var noticed = False
     # (lane w1132d) a prediction given no X, a forecaster's: nothing it is lent says that this session keeps its answer there,
     # so the call says it. The families whose predictions take none alone; two or three compares a call
-    var there = (held.answers_there and g.x == 0 and held.on_gpu and target.op == MEMBER_OP_PREDICT
+    var there = (held.answers_there and g.x == 0 and held.on_gpu and (
+                 # (lane w1332: a copula's rvs, a transform given no X)
+                 (target.op == MEMBER_OP_TRANSFORM and held.family == MEMBER_FAMILY_COPULA) or target.op == MEMBER_OP_PREDICT
                  # (lane w1142: ExponentialSmoothing's too; its family's other kinds have no bit for it and answer as before)
                  and (held.family == MEMBER_FAMILY_FORECAST or held.family == MEMBER_FAMILY_FORECAST_SEQ
                       # (lane w1179: LocalOutlierFactor's kneighbors() of the fitted rows)
@@ -1587,7 +1591,9 @@ def _method(target: MemberTarget, keys: List[String], values: List[SchemaValue],
                       # (lane w1178: a packet tree's levels and nodes, a kriging's estimates on a grid)
                       or held.family == MEMBER_FAMILY_SIGNAL or held.family == MEMBER_FAMILY_GEOSTAT
                       # (and kneighbors() and kneighbors_graph() of the k-NN estimators, queries both)
-                      or (held.family == MEMBER_FAMILY_NEIGHBORS and target.flags > 0)))
+                      or (held.family == MEMBER_FAMILY_NEIGHBORS and target.flags > 0)
+                      # (lane w1332: KernelDensity's and GaussianMixture's sample, queries)
+                      or ((held.family == MEMBER_FAMILY_DENSITY or held.family == MEMBER_FAMILY_MIXTURE) and target.flags > 0))))
     var flags = target.flags | _CALL_NOTICES | (_CALL_ANSWERS_THERE if there else 0)
     var handle = verify_c_call_noticed(held.family, held.state, target.op, g.x, g.rows, g.cols, g.x_dtype, g.y, g.y_rows,
                                        g.y_cols, g.y_dtype, g.w, g.w_len, g.w_dtype, keys, values, rest.keys, rest.datas,

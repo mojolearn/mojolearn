@@ -491,10 +491,12 @@ def mcrisk_copula_device(aa: Int, pp: Int) raises -> Int:
         return 1
     var d_prm = mc_up_f(ctx, Int(prm.unsafe_ptr()), len(prm))
     if task == COP_RVS:
-        var d_dst = ctx.enqueue_create_buffer[DType.float32](n * d)
+        var dst = mc_word(aa, 2)  # (below 0: a slot, as the densities' below)
+        var d_dst = fold_x_view(dst, n * d) if dst < 0 else ctx.enqueue_create_buffer[DType.float32](n * d)
         ctx.enqueue_function[mc_cop_rvs_kernel](Int32(family), Int32(d), d_prm.unsafe_ptr(), seed.lo, seed.hi,
                                                 d_dst.unsafe_ptr(), Int32(n), grid_dim=mc_grid(n), block_dim=MC_TPB)
-        ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 2)), src_buf=d_dst)
+        if dst > 0:
+            ctx.enqueue_copy(dst_ptr=mc_fptr(dst), src_buf=d_dst)
         ctx.synchronize()
         _ = d_dst^
     else:

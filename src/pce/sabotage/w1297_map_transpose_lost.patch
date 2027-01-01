@@ -1,12 +1,13 @@
 diff --git a/pce/laws.mojo b/pce/laws.mojo
 --- a/pce/laws.mojo
 +++ b/pce/laws.mojo
-@@ -161,8 +161,8 @@
+@@ -202,9 +202,9 @@
      if forward:
          call.run[PC_RATIO](count, 4, 0, grad, of_z, ones, held, 0)
 -        var turned = _through[PC_LOWER_SOLVE, 1, DEVICE](call, joint, held, n)
 +        var turned = _through[PC_LOWER_SOLVE, 0, DEVICE](call, joint, held, n)  # SABOTAGE w1297-map-transpose-lost
          call.run[PC_RATIO](count, 4, 0, turned, f, of_y, to, 0)
+         return Pulled(x, z, turned)
      else:
          call.run[PC_RATIO](count, 4, 0, grad, of_y, f, held, 0)
 -        var turned = _through[PC_LOWER, 1, DEVICE](call, joint, held, n)

@@ -13,7 +13,11 @@ from optimize.word_column import WordColumn
 from sindy.asked import periodic_slope, savgol_table, spline_slopes
 from sindy.library import SindyLibrary, SindyTable
 from sindy.regress import regress_slots, ssr_steps
+from sindy.trend import SindyTrend
+from sindy.weak import SindyWeak
 from sindy.words import (
+    DF_TREND,
+    MIOSR_SLICE, MS_LEN, OP_MIOSR, SC_ALLOT, SC_MIOSR,
     DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_LEN,
     RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND, RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_APPLY, SC_APPLY_BACK, SC_BAND,
     SC_CENTRE, SC_COLUMN, SC_CONDITION, SC_CONSTRAINED, SC_CONSTRAINED_ADJOINT, SC_COUNT, SC_DRAW, SC_FEATURES, SC_FEATURE_PULL, SC_FINITE,
@@ -49,8 +53,8 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
     var drop: Bool
     var periodic: Bool
     var window: Int
-    var degree: Int
-    var smoothing: Float64  # a spline's, whose degree is `order`
+    var degree: Int         # a smoothing window's; a trend filter's order
+    var smoothing: Float64  # a spline's, whose degree is `order`; a trend filter's alpha
 
     def __init__(out self, kind: Int, order: Int, d: Int, axis: Int):
         self.kind = kind
@@ -65,7 +69,7 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
 
     def smooths(self) -> Bool:
         """Whether the features are taken from other samples than the caller's."""
-        return self.kind == DF_SMOOTHED or self.kind == DF_SPLINE
+        return self.kind == DF_SMOOTHED or self.kind == DF_SPLINE or self.kind == DF_TREND
 
     def size(self) -> Int:
         """The samples around one that its difference takes."""
@@ -81,6 +85,8 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
             return 2
         if self.kind == DF_SPLINE:
             return self.order + 1
+        if self.kind == DF_TREND:
+            return self.degree + 3
         var some = self.size() if self.periodic else max(self.size(), self.boundary())
         return max(some, self.window) if self.kind == DF_SMOOTHED else some
 
@@ -128,7 +134,8 @@ struct SindyAlong(Movable):
     var method: SindyDerivative
     var band: SindyBand
     var smoother: SindyBand
-    var lines: Int      # of a derivative asked of another family: the field, and then the answers, an axis a row, where it is not one already
+    var trend: SindyTrend
+    var lines: Int     # of a derivative asked of another family: the field, and then the answers, an axis a row, where it is not one already
     var slopes: Int     # a spline's: its derivative, made with its values
     var period: Float64
     var count: Int
@@ -141,6 +148,7 @@ struct SindyAlong(Movable):
         self.period = 0.0
         self.band = SindyBand(coords, spans, 0, 0, n, inner, method.size(), method.boundary(), method.d, method.periodic, False)
         self.smoother = SindyBand(coords, spans, 0, 0, n, inner, method.window, 0, 0, False, True)
+        self.trend = SindyTrend(method.degree, method.smoothing, n, inner, count, coords, spans)
         if method.kind == DF_SPECTRAL:
             if inner > 1:
                 self.lines = places.part(2 * count)
@@ -156,6 +164,9 @@ struct SindyAlong(Movable):
             self.smoother.windows = places.part(n * WN_LEN)
             self.smoother.weights = places.part(n * self.smoother.width())
             self.smoother.boundary = places.part(method.window * method.window)
+        if method.kind == DF_TREND:
+            var first = places.at
+            _ = places.part(self.trend.words(first))
 
     def make[C: WordColumn](mut self, mut c: C, step: Float64) raises:
         """Its weights, or its period. `step`: the axis' equal steps where the call gave a number for them, else 0: read from the places."""
@@ -172,10 +183,18 @@ struct SindyAlong(Movable):
         if self.method.kind == DF_SMOOTHED:
             c.put(self.smoother.boundary, savgol_table(self.method.window, self.method.degree))
             self.smoother.make(c)
+        if self.method.kind == DF_TREND:
+            self.trend.make(c)
 
     def smooth[C: WordColumn](self, mut c: C, src: Int, dst: Int, back: Bool, starts: List[Int]) raises:
-        """The field at `src` smoothed, or (`back`) the transposed product, which a spline has not (sindy/sindy_entry.mojo `_linear`). `starts`:
-        where the trajectories begin, then the end."""
+        """The field at `src` smoothed, or (`back`) the transposed product, which a spline has not (sindy/sindy_entry.mojo `_linear`), and which a
+        trend filter has at the field it smoothed last on this column. `starts`: where the trajectories begin, then the end."""
+        if self.method.kind == DF_TREND:
+            if back:
+                self.trend.back(c, src, dst)
+            else:
+                self.trend.smooth(c, src, dst)
+            return
         if self.method.kind != DF_SPLINE:
             self.smoother.apply(c, src, dst, self.count, back)
             return
@@ -281,6 +300,13 @@ struct SindyRun(Movable):
     var y: Int
     var keep: Int
     var along: SindyAlong
+    # of a weak library (sindy/weak.mojo), whose rows are boxes: the boxes, and the samples' own features and targets, and the gradients in them
+    var rows: Int
+    var weak: SindyWeak
+    var theta_samples: Int
+    var y_samples: Int
+    var theta_samples_bar: Int
+    var y_samples_bar: Int
     # a PDELibrary's: a band for each axis and order it needs, each multi-index' own (`bands`: numbers among them), and two fields
     var orders: List[List[Int]]
     var grids: List[List[Float64]]
@@ -301,7 +327,9 @@ struct SindyRun(Movable):
         var d = data.states
         self.p = self.table.features
         self.wide = lib.inputs()
-        self.derived = targets and not data.discrete and data.slope_at == 0
+        var weak = len(lib.weak) > 0
+        self.rows = lib.weak[0].count if weak else n
+        self.derived = targets and not data.discrete and data.slope_at == 0 and not weak
         var smooths = self.derived and method.smooths()
         self.spans = places.part(len(data.starts) + 1)
         self.coords = places.part(data.times)
@@ -311,15 +339,29 @@ struct SindyRun(Movable):
         self.seen = places.part(n * d) if smooths else self.x
         self.u = places.part(n * data.controls) if data.controls > 0 else 0
         self.z = places.part(n * self.wide) if self.wide > d else self.seen
-        self.theta = places.part(n * self.p)
-        self.y = places.part(n * d) if targets else 0
+        self.theta = places.part(self.rows * self.p)
+        self.y = places.part(self.rows * d) if targets else 0
+        self.theta_samples = self.theta
+        self.y_samples = self.y
+        self.theta_samples_bar = 0
+        self.y_samples_bar = 0
+        if weak:
+            self.theta_samples = places.part(n * self.p)
+            self.y_samples = places.part(n * d) if targets and data.slope_at != 0 else self.x
+            self.weak = SindyWeak(lib.weak[0], lib.grids, lib.orders, lib.kinds, d, data.slope_at != 0, places.at)
+            _ = places.part(self.weak.words())
+            if pulls:
+                self.theta_samples_bar = places.part(n * self.p)
+                self.y_samples_bar = places.part(n * d) if targets and data.slope_at != 0 else 0
+        else:
+            self.weak = SindyWeak()
         self.keep = places.part(n) if targets and (data.discrete or (self.derived and method.drop)) else 0
         if self.derived:
             self.along = SindyAlong(method, data.times, d, n * d, self.coords, self.spans, places)
         else:
             var unused = SindyPlaces()
             self.along = SindyAlong(method, 1, 1, 1, 0, 0, unused)
-        self.orders = lib.orders.copy()
+        self.orders = lib.orders.copy() if lib.differences else List[List[Int]]()
         self.grids = lib.grids.copy()
         self.spatial = List[SindyBand]()
         self.bands = List[List[Int]]()
@@ -412,7 +454,10 @@ struct SindyRun(Movable):
                 self.spatial[self.bands[a][e]].apply(c, src, dst, n * d, False)
                 src = dst
             self._column(c, src, d, 0, self.z, self.wide, d + g.controls + a * d, d, False)
-        c.run[SC_FEATURES](n, self.table.outputs + self.table.slots, 0, 8 + 3 * self.table.work, QuadArgs(self.z, self.theta, self.table_at))
+        c.run[SC_FEATURES](n, self.table.outputs + self.table.slots, 0, 8 + 3 * self.table.work, QuadArgs(self.z, self.theta_samples, self.table_at))
+        if self.theta_samples != self.theta:
+            self.weak.make(c)
+            self.weak.gather(c, self.theta_samples, self.theta, False)
 
     def _column[C: WordColumn](self, mut c: C, src: Int, of: Int, first: Int, dst: Int, wide: Int, at: Int, many: Int, added: Bool) raises:
         """`many` columns from column `first` of the table at `src` (`of` columns) to column `at` of the one at `dst` (`wide`)."""
@@ -426,7 +471,11 @@ struct SindyRun(Movable):
             c.run[SC_NEXT](n, 0, 0, 4 * g.states + len(g.starts), QuadArgs(self.x, self.y, self.keep, g.states, self.spans))
             return
         if g.slope_at != 0:
-            c.load(self.y, g.slope_at, n * g.states, False, g.slope_there)
+            c.load(self.y_samples, g.slope_at, n * g.states, False, g.slope_there)
+        if self.theta_samples != self.theta:
+            self.weak.gather(c, self.y_samples, self.y, True)
+            return
+        if g.slope_at != 0:
             return
         self.along.slope(c, self.seen, self.y, False)
         if self.keep != 0:
@@ -438,8 +487,11 @@ struct SindyRun(Movable):
         ref g = self.data
         var n = g.samples
         var d = g.states
+        var weak = self.theta_samples != self.theta
+        if weak:
+            self.weak.spread(c, theta_bar, self.theta_samples_bar, False, False)
         c.run[SC_FEATURE_PULL](n, 2 * self.table.outputs + self.table.slots, 0, 8 + 12 * self.table.work,
-                               QuadArgs(self.z, theta_bar, self.table_at, self.z_bar))
+                               QuadArgs(self.z, self.theta_samples_bar if weak else theta_bar, self.table_at, self.z_bar))
         if self.seen_bar != self.z_bar:
             self._column(c, self.z_bar, self.wide, 0, self.seen_bar, d, 0, d, False)
         if self.u_bar != 0:
@@ -454,6 +506,11 @@ struct SindyRun(Movable):
             self._column(c, src, d, 0, self.seen_bar, d, 0, d, True)
         if y_bar != 0 and g.discrete:  # (a sample's target is the next one's state; of a trajectory's last one the gradient is 0)
             c.run[SC_COLUMN]((n - 1) * d, 0, 0, 4, QuadArgs(y_bar, self.seen_bar + d, d, d, 0, 0, d, 1))
+        elif y_bar != 0 and weak:
+            if self.y_samples_bar != 0:
+                self.weak.spread(c, y_bar, self.y_samples_bar, True, False)
+            else:
+                self.weak.spread(c, y_bar, self.seen_bar, True, True)
         elif y_bar != 0 and self.derived:
             self.along.slope(c, y_bar, self.field, True)
             self._column(c, self.field, d, 0, self.seen_bar, d, 0, d, True)
@@ -533,6 +590,8 @@ struct SindyRule(Movable):
             return SC_SSR
         if self.code == OP_FROLS:
             return SC_FROLS
+        if self.code == OP_MIOSR:
+            return SC_MIOSR
         return SC_CONSTRAINED if self.code == OP_CONSTRAINED else SC_STLSQ
 
 
@@ -559,9 +618,11 @@ struct SindyRegression(Movable):
     var coef: Int
     var turns: Int
     var found: Int
-    var steps: Int      # SSR's: the models it makes of each target, their costs, their coefficients
+    var steps: Int      # SSR's, or MIOSR's (a count of features each): the models it makes of each target, their costs, their coefficients
     var costs: Int
     var rows: Int
+    var state: Int      # MIOSR's: what each target's search stands at, and whether it goes on
+    var open: Int
     var bar: Int        # the way back: what reached the coefficients, l, u, the gradients in the features and in the targets
     var l: Int
     var u: Int
@@ -593,7 +654,9 @@ struct SindyRegression(Movable):
         self.each = places.part(self.models * p * q) if rule.models > 0 else self.coef
         self.turns = places.part(self.models * q)
         self.found = places.part(max(sindy_runs(n), sindy_runs(self.models * square)))
-        self.steps = ssr_steps(p, rule.max_iter) if rule.code == OP_SSR else 0
+        self.steps = ssr_steps(p, rule.max_iter) if rule.code == OP_SSR else (min(rule.max_iter, p) + 1 if rule.code == OP_MIOSR else 0)
+        self.state = places.part(self.models * q * (MS_LEN + 2 * p)) if rule.code == OP_MIOSR else 0
+        self.open = places.part(self.models * q) if rule.code == OP_MIOSR else 0
         self.costs = places.part(self.models * q * self.steps) if self.steps > 0 else 0
         self.rows = places.part(self.models * q * self.steps * p) if self.steps > 0 else 0
         self.bar = 0
@@ -653,8 +716,8 @@ struct SindyRegression(Movable):
         c.put(self.head, self._numbers())
         if self.rows_at != 0:
             var rows = List[UInt64](capacity=len(self.rule.constraint))
-            for k in range(len(self.rule.constraint)):  # admission: the constraints' numbers
-                rows.append(dw(self.rule.constraint[k]))
+            for k in range(len(self.rule.constraint)):  # admission: the constraints' numbers (MIOSR's are counts)
+                rows.append(UInt64(Int(self.rule.constraint[k])) if self.rule.code == OP_MIOSR else dw(self.rule.constraint[k]))
             c.put(self.rows_at, rows^)
         if self.allowed != 0:
             c.put(self.allowed, masks.copy())
@@ -702,6 +765,21 @@ struct SindyRegression(Movable):
             c.run[SC_PICK](units, slots, 0, self.steps * self.q + 2 * self.p + 2 * cube, QuadArgs(self.gram, self.head, self.each, self.costs, self.rows, self.steps))
         elif cell == SC_FROLS:
             c.run[SC_FROLS](units, slots, 0, 4 * cube, a)
+        elif cell == SC_MIOSR:
+            var made = 0
+            while True:  # driver-loop: over the slices of the targets' searches
+                c.run[SC_MIOSR](units, slots, 0, cube * MIOSR_SLICE, QuadArgs(self.gram, self.head, 1 if made == 0 else 0, self.turns, self.costs,
+                                                                          self.rows, self.steps, self.state, MIOSR_SLICE, self.open))
+                made += MIOSR_SLICE
+                if self._count(c, self.open, units, True) == 0:
+                    break
+                if Float64(made) >= self.rule.tol:
+                    raise Error("RuntimeError: " + where + ": MIOSR's search of " + String(self.p) + " features did not end in max_nodes="
+                                + String(Int(self.rule.tol)) + " steps, so the best it has found is not known to be the best: raise max_nodes, ask "
+                                + "for fewer coefficients, or offer fewer features")
+            c.run[SC_ALLOT](self.models, (2 * self.q + 1) * (min(self.rule.max_iter, self.p * self.q) + 1), 0,
+                            self.q * self.steps * (min(self.rule.max_iter, self.p * self.q) + 1),
+                            QuadArgs(0, self.head, self.each, self.costs, self.rows, self.steps, self.rows_at))
         else:
             c.run[SC_CONSTRAINED](1, slots, 0, cube + 4 * self.rule.max_iter * self.p * self.p * self.q, a)
         if self.each != self.coef:

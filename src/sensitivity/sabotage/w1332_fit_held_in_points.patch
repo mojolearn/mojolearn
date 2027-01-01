@@ -1,7 +1,7 @@
 diff --git a/sensitivity/cells_hdmr_points.mojo b/sensitivity/cells_hdmr_points.mojo
 --- a/sensitivity/cells_hdmr_points.mojo
 +++ b/sensitivity/cells_hdmr_points.mojo
-@@ -114,4 +114,4 @@
+@@ -115,4 +115,4 @@
              for r in range(m):  # the variable's own columns
                  var column = j * m + r
 -                var weight = dadd(dmul(d1[unsafe_offset=first_c + column], of_c), dmul(d1[unsafe_offset=first_w + column], of_w))

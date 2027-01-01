@@ -1,0 +1,8 @@
+diff --git a/sindy/regress.mojo b/sindy/regress.mojo
+--- a/sindy/regress.mojo
++++ b/sindy/regress.mojo
+@@ -435,3 +435,3 @@
+             least = dmin(least, costs[unsafe_offset=s])
+-        if not dlt(reach, least):  # the rest decided: out
++        if True:  # SABOTAGE w1332-first-path-alone: no choice behind the first is entered
+             for r in range(depth, many):

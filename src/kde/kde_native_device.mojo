@@ -120,4 +120,4 @@ struct KDEDeviceKernels(KDENativeKernels):
         if r.handle < 0:
             raise Error("KDE device provider: sample draws over a resident fit; none was prepared")
         kde_sample_resident(r.handle, r.weights, r.n, r.features, r.gaussian, Float32(r.bandwidth),
-            UInt32(r.seed_lo), UInt32(r.seed_hi), f32_ptr(r.dst))
+            UInt32(r.seed_lo), UInt32(r.seed_hi), r.dst)

@@ -36,7 +36,7 @@ METHODS (the door's tasks):
 the answer one element.
 
 SECOND BINARY: compiled into the C library only (it imports the library's column constant and names both column
-entries); its state store is a process slot by name, `MojolearnCopulaMemberStoreV3` (core/member_store.mojo): a second C library has its own
+entries); its state store is a process slot by name, `MojolearnCopulaMemberStoreV4` (core/member_store.mojo): a second C library has its own
 store (a handle of the other library is refused by the generation check). The mcrisk entries it calls keep no state
 but their device context slots (one per binding name, resolved by each library under its own name rule).
 
@@ -44,7 +44,8 @@ Cost (AGENTS.md "Care"): per call one store lookup under the store's lock, the p
 builds them), one output buffer for a RESULT method (the door allocates the returned Array once too) and one
 request; the kernels are the family's (every host core, or the device). Nothing per observation here.
 """
-from core.member_abi import MEMBER_GIL_FREE
+from std.memory import ArcPointer
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_HOME_HANDOFF
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
@@ -54,8 +55,9 @@ from core.member_abi import (
     MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
     MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_DST_PREDICT,
 )
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_device_io import MemberHanded, member_handoff_new, member_handoff_read, member_handoff_route, member_x_word
 from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -120,6 +122,9 @@ struct CopulaSlot(Copyable, Movable, Defaultable):
     var given: CopulaGiven
     var samples: List[Float32]
     var samples_rows: Int
+    #: the last rvs' points of a GPU library, in a slot in `samples`' place, freed with the last copy of this list, or when they
+    #: are brought home (`_export`)
+    var left: List[ArcPointer[MemberLeft]]
     var param: List[Float64]
     var param_rows: Int
     var param_cols: Int
@@ -130,6 +135,7 @@ struct CopulaSlot(Copyable, Movable, Defaultable):
         self.given = CopulaGiven()
         self.samples = List[Float32]()
         self.samples_rows = 0
+        self.left = List[ArcPointer[MemberLeft]]()
         self.param = List[Float64]()
         self.param_rows = 0
         self.param_cols = 0
@@ -138,8 +144,8 @@ struct CopulaSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as CopulaStore /
 # _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
 # freed after the unlock). V3: the store became MemberStoreTable[CopulaSlot] (generation / live moved from the slot to
-# the store's cell); name and version moved together.
-comptime _STORE = MemberStore[CopulaSlot, "MojolearnCopulaMemberStoreV3", 3, "COPULA", _CHUNK, _INDEX_SPAN]
+# the store's cell); name and version moved together. V4 (lane w1332): the slot holds draws left on the device (`left`).
+comptime _STORE = MemberStore[CopulaSlot, "MojolearnCopulaMemberStoreV4", 4, "COPULA", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CopulaSlot, MutUntrackedOrigin]
 
 
@@ -222,9 +228,17 @@ def _task(slot: _SlotPtr, call: _CallPtr, task: Int) raises:
     var out = mcrisk_copula_out(task, elliptical, n, d)
     var dst = 0
     if task == COP_RVS:
-        slot[].samples = List[Float32](length=n * d, fill=Float32(0))  # zeros, as the door's admitted_zeros
+        # (a GPU library draws into a slot: `_export` answers it to a caller that keeps answers there, and brings it home, the
+        # one download there always was, for any other)
+        var stays = n * d > 0 and member_handoff_route(call[].route)
+        slot[].left = List[ArcPointer[MemberLeft]]()
+        slot[].samples = List[Float32](length=0 if stays else n * d, fill=Float32(0))  # zeros, as the door's admitted_zeros
         slot[].samples_rows = n
-        dst = Int(slot[].samples.unsafe_ptr())
+        if stays:
+            slot[].left.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, d))))
+            dst = member_x_word(slot[].left[0][].slot.view())
+        else:
+            dst = Int(slot[].samples.unsafe_ptr())
     elif task == COP_FIT:
         slot[].param = List[Float64](length=out.rows * (out.cols if out.cols > 0 else 1), fill=0.0)
         dst = Int(slot[].param.unsafe_ptr())
@@ -292,7 +306,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         if block < 0 or block >= COPULA_BLOCK_COUNT:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a COPULA member has " + String(COPULA_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_FAMILY + block
-    if block == COPULA_BLOCK_SAMPLES:
+    if block == COPULA_BLOCK_SAMPLES and len(slot[].left) > 0 and call[].dst.home == MEMBER_HOME_HANDOFF:
+        call[].dst = slot[].left[0][].slot.view()
+    elif block == COPULA_BLOCK_SAMPLES:
+        if len(slot[].left) > 0:  # (brought home once, counted)
+            slot[].samples = List[Float32](length=slot[].samples_rows * slot[].d, fill=Float32(0))
+            member_handoff_read(slot[].left[0][].slot, Int(slot[].samples.unsafe_ptr()))
+            slot[].left = List[ArcPointer[MemberLeft]]()
         call[].dst = MemberMatrix(Int(slot[].samples.unsafe_ptr()), slot[].samples_rows, slot[].d, MEMBER_F32)
     elif block == COPULA_BLOCK_PARAM:
         call[].dst = MemberMatrix(Int(slot[].param.unsafe_ptr()), slot[].param_rows, slot[].param_cols, MEMBER_F64)
