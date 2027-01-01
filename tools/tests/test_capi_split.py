@@ -620,6 +620,23 @@ def test_an_added_law_moves_the_units_that_hold_the_later_laws_alone():
     assert got == {"tailslast", "distslast", "laws", "statfit", "stagetests", "stagelast", "launchlawslast", "launchcensoredlast"}
 
 
+def test_no_file_takes_a_name_of_the_models_leaves_through_the_model():
+    """Lane w1434 (2027-01-01): the model's description, schedules and state words stand in leaves of their own; a file that took one
+    through autograd/model.mojo, which imports them for itself, would compile the whole fit for a word."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    leaves = set()
+    for leaf in ("model_description", "epoch_schedule", "fit_state_words"):
+        leaves |= set(re.findall(r"^(?:def|struct|comptime) (\w+)", (src / "autograd" / (leaf + ".mojo")).read_text(), re.M))
+    assert {"parse_model", "epoch_lr", "FIT_STATE_WORDS"} <= leaves
+    through = []
+    for path in sorted(src.rglob("*.mojo")):
+        for block in re.findall(r"^\s*from autograd\.model import (\([^)]*\)|[^\n]*)", path.read_text(), re.M):
+            words = {w for line in block.splitlines() for w in re.findall(r"\w+", line.split("#")[0])}
+            through += ["%s: %s" % (path.relative_to(src).as_posix(), w) for w in sorted(words & leaves)]
+    assert not through, through
+
+
 def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():
     """Lane w962: the units' roots store, for each range of core/host_stage_ranges.mojo and core/device_launch_ranges.mojo, what
     the split forms ask them for: every unit the two forms name has a root that calls a `*_stages_put` / `*_launches_put` of a

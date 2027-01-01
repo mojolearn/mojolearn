@@ -31,8 +31,8 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from autograd.half_round import half_round_bits
 from core.cast_in import CastIn
-from autograd.model import OUT_RAW, OUT_AUTOCAST_F16, model_predict, parse_model
-from autograd.model import OUT_PROBA2, model_half_params_build  # lane fp16-infer-2
+from autograd.model import model_half_params_build, model_predict  # lane fp16-infer-2
+from autograd.model_description import OUT_RAW, OUT_AUTOCAST_F16, OUT_PROBA2, parse_model
 from autograd.model_ops import OP_AGM_ROUND_HALF
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec

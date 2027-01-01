@@ -55,7 +55,8 @@ from sequence.recurrent import Net, OptConfig, RnnOptions, TASK_MSE, TASK_CE
 from sequence.rnn_state_words import RNN_STATE_TAIL
 from sequence.rnn_fit import rnn_fit_stream  # lane untangle-nn: the fit loops moved unchanged
 from autograd.rules_recurrent import AutogradRnnStep
-from autograd.model import FIT_STATE_WORDS, FS_SOURCE, IP64, LAYER_FLATTEN, LOSS_MSE, TARGET_DENSE, parse_model
+from autograd.fit_state_words import FIT_STATE_WORDS, FS_SOURCE, IP64
+from autograd.model_description import LAYER_FLATTEN, LOSS_MSE, TARGET_DENSE, parse_model
 from autograd.model_blocks import LAYER_RECURRENT
 from autograd.model_execution import model_fit_source_native, model_float_words
 from autograd.batch_source import (
