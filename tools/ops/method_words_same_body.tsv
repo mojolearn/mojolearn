@@ -89,3 +89,5 @@ functions/sparse_arrays.json	to	int|int64	alias	NumPy's names of one dtype: 'int
 functions/constants.json	old_scale	*	alias	SciPy's convert_temperature takes a scale's name or its first letter, in capitals or not ('Celsius', 'celsius', 'C', 'c'): one scale a code
 functions/constants.json	new_scale	*	alias	SciPy's convert_temperature takes a scale's name or its first letter, in capitals or not ('Celsius', 'celsius', 'C', 'c'): one scale a code
 split.json	method	*	read-by-entry	BootstrapMethod stores its method as given, as SciPy's dataclass does, and the interval that takes it reads the word in any case ('percentile', 'basic', 'bca': three intervals, core/msel_split_words.mojo ST_BOOTSTRAP_*) and refuses any other in SciPy's words (model_selection/split_member.mojo split_bootstrap_of_handle)
+functions/causalx.json	weight_type	heteroskedastic|robust	alias	linearmodels' IVGMM: two names of the weighting whose moment covariance allows errors of any size a row
+functions/causalx.json	weight_type	homoskedastic|unadjusted	alias	linearmodels' IVGMM: two names of the weighting whose moment covariance takes errors of one size

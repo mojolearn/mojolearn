@@ -1,0 +1,7 @@
+--- a/tsml/request.mojo
++++ b/tsml/request.mojo
+@@ -312,3 +312,3 @@
+         return w
+-    w.band = q.whole(TP_BAND)
++    w.band = 0  # SABOTAGE w1412-band-word-unread: global_constraint is not read
+     var by_radius = q.whole(TP_RADIUS_GIVEN) != 0

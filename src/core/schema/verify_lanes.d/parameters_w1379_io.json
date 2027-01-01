@@ -16,7 +16,7 @@
    "expect_source": "What is written is read; the writers and the readers are held to bytes worked by hand by the tests of io_w1243.json and io_w1288.json. A row of one line has without its axis of length 1 the shape (2,). The file is of version 5, whose header says 1 and 0.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"function": "io.savemat", "tamper": true, "arrays": [{"key": "mdict.x", "dtype": "F64", "shape": [1, 2], "data": [1.5, 2.0]}], "as": "$mat"},
-             {"function": "io.loadmat", "digest": true, "expect": [{"name": "mdict.x", "values": [1.5, 2.0], "atol": 0, "shape": [2]}], "values": [{"key": "squeeze_me", "kind": "bool", "integer": 1}], "arrays": [{"key": "content", "ref": "$mat", "field": "content"}]},
+             {"function": "io.loadmat", "digest": true, "expect": [{"name": "mdict.x", "values": [1.5, 2.0], "atol": 0}, {"name": "mdict.x", "shape": [2]}], "values": [{"key": "squeeze_me", "kind": "bool", "integer": 1}], "arrays": [{"key": "content", "ref": "$mat", "field": "content"}]},
              {"function": "io.whosmat", "digest": true, "expect": [{"name": "variables.0.0", "text": "x"}, {"name": "variables.0.1", "values": [1, 2], "atol": 0}], "arrays": [{"key": "content", "ref": "$mat", "field": "content"}]},
              {"function": "io.matfile_version", "digest": true, "expect": [{"name": "major_version", "values": [1], "atol": 0}, {"name": "minor_version", "values": [0], "atol": 0}], "arrays": [{"key": "content", "ref": "$mat", "field": "content"}]},
              {"function": "io.varmats_from_mat", "digest": true, "expect": [{"name": "named_mats.0.0", "text": "x"}], "arrays": [{"key": "content", "ref": "$mat", "field": "content"}]},

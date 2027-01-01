@@ -35,8 +35,8 @@ bayesopt.bayes_opt	-	bounds	bounds,linear_constraints,nonlinear_constraints,no_g
 bayesopt.BayesOptimizer	-	bounds	bounds,linear_constraints,nonlinear_constraints,no_gradient,noisy,outside	outside,costly,noisy	-	as bayes_opt, and you make the evaluations: suggest a point, observe its value
 optimize.minimize_scalar	-	-	bounds,no_gradient	-	1	one variable: parabolas and golden sections
 optimize.elementwise.find_minimum	-	-	no_gradient	many_problems	1	one variable in each of many problems at once, each in a bracket of its own
-manifoldopt.trust_regions	-	manifold	manifold	manifold,many_problems	-	the exact second derivative along the manifold: a second-order end
-manifoldopt.conjugate_gradient	-	manifold	manifold	manifold,many_problems,many_variables	-	first derivatives alone, with less work an iteration
-manifoldopt.steepest_descent	-	manifold	manifold	many_problems	-	the plainest: steps along the gradient
-manifoldopt.particle_swarm	-	manifold	manifold,no_gradient,noisy	no_gradient,many_minima	-	a swarm of points on the manifold moved by their values alone
-manifoldopt.nelder_mead	-	manifold	manifold,no_gradient	no_gradient	46340	a simplex of points on the manifold, one more than its dimension, moved by their values alone
+manifoldopt.TrustRegions	-	manifold	manifold	manifold,many_problems	-	the exact second derivative along the manifold: a second-order end
+manifoldopt.ConjugateGradient	-	manifold	manifold	manifold,many_problems,many_variables	-	first derivatives alone, with less work an iteration
+manifoldopt.SteepestDescent	-	manifold	manifold	many_problems	-	the plainest: steps along the gradient
+manifoldopt.ParticleSwarm	-	manifold	manifold,no_gradient,noisy	no_gradient,many_minima	-	a swarm of points on the manifold moved by their values alone
+manifoldopt.NelderMead	-	manifold	manifold,no_gradient	no_gradient	46340	a simplex of points on the manifold, one more than its dimension, moved by their values alone
