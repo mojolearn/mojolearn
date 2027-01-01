@@ -53,11 +53,22 @@
 # repeats: a constant node's launches run in the fit's first step alone (they ran in every step), for ONE bit copy a
 # kept constant a FIT; the kept words lie in a buffer of the fit where they lay in a slot of every step's tape. It
 # cannot be stale (nothing survives the fit; the four writers a fit has are each excluded by `fold_nodes_of`, and
-# each has its check case and fault arm: src/checks/native_tests/autograd_constant_fold.mojo cases 0 to 4). A fit with
+# each has its check case and fault arm: src/checks/native_tests/autograd_constant_fold.mojo cases 0 to 4; a call's: case 5). A fit with
 # no constant never takes the folding replay: it pays one compare a step (`step_fold.kept > 0`) and the one walk
 # where its description is kept. (Lane w1233: the kept buffer is taken unfilled, so the fit pays the one copy and no
 # fill of zeros before it. The fold ACROSS CALLS of a default run is not built: THE FOLD ACROSS RUNS, above, says why;
 # this note pointed at a section "THE PARAMETER VERSIONS, below" that the file does not hold.)
+#
+# A CALL OF A LIBRARY FUNCTION (lane w1376, 2026-12-31). The fold read the session's own tensor operations and stopped
+# at a call (code 310), so a factorization, a window or a special function of weights the fit does not train ran at
+# every step. Such a call is a constant of the fit under the rule above, with two more things to prove, each stated
+# where it is decided (autograd/program_optimize.mojo `fold_nodes_stamped`, A CALL): that two equal calls answer equal
+# words (the function's row declares "repeatable": the stamp), and that the kept words are float words (a call's words
+# do not say what it answers; who reads its value does: `_calls_read_as_floats`). The replay is unchanged: a kept call
+# is a kept node like any other. THE DEFAULT: under the merge's word (autograd/program_calls.mojo GRAPH_FUNCTION_MERGE,
+# off until the run that checks the rows' declarations): the premise is the same, so no second switch is made. A build
+# without that word asks the front nothing and decides every node as before. The check: case 5 of
+# src/checks/native_tests/autograd_constant_fold.mojo, the decision by hand with the stamps given.
 #
 # This file holds DATA: which nodes are constant is autograd/program_optimize.mojo `fold_nodes` (declarations only); the
 # replay that reads this is autograd/program_runtime.mojo `_replay_values`.
