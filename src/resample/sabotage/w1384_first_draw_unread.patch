@@ -1,0 +1,8 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -867,3 +867,3 @@
+         raise Error("ValueError: mojolearn permutation_test: `n_resamples` must be a positive integer.")
+-    var first = q[unsafe_offset=_I_FIRST]
++    var first = 0  # SABOTAGE w1384-first-draw-unread
+     var each = 1  # the enumerated rearrangements that leave the first of more than two samples as it is
