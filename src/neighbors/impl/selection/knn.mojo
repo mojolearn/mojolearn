@@ -418,6 +418,7 @@ def class_probs(
         #   relies on this to check the wrapper's set against the implementation's.
         # ------------------------------------------------------------------
         if len(outs[i]) < cur_size:
+            ctx.synchronize()  # the launches queued so far read the caller's columns, which go with the raise
             raise Error(
                 "class_probs: output "
                 + String(i)

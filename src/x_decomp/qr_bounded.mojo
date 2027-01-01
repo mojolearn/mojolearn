@@ -74,7 +74,10 @@ def _qrb_pass(
                 grid_dim=((cols + QR_APPLY_WARPS - 1) // QR_APPLY_WARPS, ns, 1),
                 block_dim=(QR_APPLY_TPB, 1, 1),
             )
-        comptime if TARGET_HAS_APPLE_GPU:  # paces a Metal queue; the other queues need no pace and nothing is read
+        # paces a Metal queue (module note), Apple only. Elsewhere the pass queues 2 n launches with no buffer of their
+        # own (`tau`, one a pass, is named after the closing wait): fewer than the Jacobi of the same solve queues
+        # between two waits there (x_decomp/device.mojo `_svd_rounds`, IDN_XD_SWEEP)
+        comptime if TARGET_HAS_APPLE_GPU:
             if wait and (j + 1) % QRB_SPLIT_SYNC == 0:
                 ctx.synchronize()
     ctx.enqueue_function[qr_r_copy_kernel](
