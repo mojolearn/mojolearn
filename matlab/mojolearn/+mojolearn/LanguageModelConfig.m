@@ -1,5 +1,5 @@
 classdef LanguageModelConfig < mojolearn.Model
-%LANGUAGEMODELCONFIG  Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
+%LANGUAGEMODELCONFIG  Dimensions of the decoder language model: batch, sequence, layers, vocabulary. Numbers held on the host.
 %
 %   m = mojolearn.LanguageModelConfig(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

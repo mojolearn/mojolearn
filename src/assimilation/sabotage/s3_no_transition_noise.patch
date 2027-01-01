@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -613,3 +613,3 @@
+             self.table.run(c, self.t_zc)
+-            self.table.run(c, self.t_noise)
++            pass  # SABOTAGE (s3-no-transition-noise)
+         self.table.run(c, self.t_xm)

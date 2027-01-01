@@ -7,7 +7,7 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
-/-- The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch.
+/-- The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in float32); Sequential.configure trains with it once per epoch.
 
 Make it with `MultiStepLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `gamma`. -/
 mojolearn_model MultiStepLR
@@ -67,7 +67,7 @@ mojolearn_common MultiStepLR "MultiStepLR"
 
 end MultiStepLR
 
-/-- The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).
+/-- The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32.
 
 Make it with `CosineAnnealingLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `TMax`, `etaMin`. -/
 mojolearn_model CosineAnnealingLR
@@ -130,7 +130,7 @@ mojolearn_common CosineAnnealingLR "CosineAnnealingLR"
 
 end CosineAnnealingLR
 
-/-- Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).
+/-- Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in float32.
 
 Make it with `CosineAnnealingWarmRestarts.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `T0`, `TMult`, `etaMin`. -/
 mojolearn_model CosineAnnealingWarmRestarts
@@ -198,7 +198,7 @@ mojolearn_common CosineAnnealingWarmRestarts "CosineAnnealingWarmRestarts"
 
 end CosineAnnealingWarmRestarts
 
-/-- Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss.
+/-- Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host.
 
 Make it with `ReduceLROnPlateau.new`. Methods: `step`, `getLastLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `optimizer`, `mode`, `factor`, `patience`, `threshold`, `thresholdMode`, `cooldown`, `eps`. -/
 mojolearn_model ReduceLROnPlateau
@@ -279,7 +279,7 @@ mojolearn_common ReduceLROnPlateau "ReduceLROnPlateau"
 
 end ReduceLROnPlateau
 
-/-- Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32).
+/-- Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32.
 
 Make it with `LinearLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `startFactor`, `endFactor`, `totalIters`. -/
 mojolearn_model LinearLR
@@ -347,7 +347,7 @@ mojolearn_common LinearLR "LinearLR"
 
 end LinearLR
 
-/-- Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32).
+/-- Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32.
 
 Make it with `PolynomialLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `totalIters`, `power`. -/
 mojolearn_model PolynomialLR
@@ -410,7 +410,7 @@ mojolearn_common PolynomialLR "PolynomialLR"
 
 end PolynomialLR
 
-/-- Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
+/-- Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
 
 Make it with `CyclicLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `maxLr`, `mode`, `gamma`, `cycleMomentum`. -/
 mojolearn_model CyclicLR
@@ -497,7 +497,7 @@ mojolearn_common CyclicLR "CyclicLR"
 
 end CyclicLR
 
-/-- Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32).
+/-- Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32.
 
 Make it with `ConstantLR.new`. Methods: `step`, `getLastLr`, `getLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`, `factor`, `totalIters`. -/
 mojolearn_model ConstantLR
@@ -560,7 +560,7 @@ mojolearn_common ConstantLR "ConstantLR"
 
 end ConstantLR
 
-/-- Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone.
+/-- Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone. The rate is computed on the host.
 
 Make it with `SequentialLR.new`. Methods: `step`, `getLastLr`, `stateDict`, `loadStateDict`. Fitted attributes: `lastEpoch`, `baseLrs`, `optimizer`. -/
 mojolearn_model SequentialLR
@@ -613,7 +613,7 @@ mojolearn_common SequentialLR "SequentialLR"
 
 end SequentialLR
 
-/-- Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update.
+/-- Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update. The rate is computed on the host.
 
 Make it with `ChainedScheduler.new`. Methods: `step`, `getLastLr`, `stateDict`, `loadStateDict`. Fitted attributes: `optimizer`. -/
 mojolearn_model ChainedScheduler
@@ -1852,7 +1852,7 @@ mojolearn_model_file FeatureAgglomeration "FeatureAgglomeration"
 
 end FeatureAgglomeration
 
-/-- BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.
+/-- BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. The tree is built on the host, one copy of a tensor X a fit: each row enters the tree that the rows before it made.
 
 Make it with `Birch.new`. Methods: `fit`, `partialFit`, `fitPredict`, `fitTransform`, `predict`, `transform`, `getFeatureNamesOut`. Fitted attributes: `subclusterCenters_`, `subclusterLabels_`, `labels_`, `nFeaturesIn_`. -/
 mojolearn_model Birch
@@ -2494,7 +2494,7 @@ mojolearn_common PatchExtractor "PatchExtractor"
 
 end PatchExtractor
 
-/-- Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples.
+/-- Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there.
 
 Make it with `KNeighborsTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `kneighbors`, `kneighborsGraph`, `getFeatureNamesOut`. Fitted attributes: `nSamplesFit_`, `execution_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
 mojolearn_model KNeighborsTransformer
@@ -2584,7 +2584,7 @@ mojolearn_model_file KNeighborsTransformer "KNeighborsTransformer"
 
 end KNeighborsTransformer
 
-/-- Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph.
+/-- Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there.
 
 Make it with `RadiusNeighborsTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `radiusNeighbors`, `radiusNeighborsGraph`, `getFeatureNamesOut`. Fitted attributes: `nSamplesFit_`, `execution_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
 mojolearn_model RadiusNeighborsTransformer
@@ -2882,7 +2882,7 @@ mojolearn_model_file BernoulliRBM "BernoulliRBM"
 
 end BernoulliRBM
 
-/-- Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
+/-- Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
 
 Make it with `LatinHypercube.new`. Methods: `random`, `reset`, `fastForward`. Fitted attributes: `numGenerated`. -/
 mojolearn_model LatinHypercube

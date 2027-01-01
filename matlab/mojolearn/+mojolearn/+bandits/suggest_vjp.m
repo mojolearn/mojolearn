@@ -5,8 +5,10 @@ function varargout = suggest_vjp(varargin)
 %     state: an array (F64). The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 %     grad_propensities: an array (F32). The number's gradient in the propensities, (n,).
 %     advice: an array (F32), optional. For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
+%     along: an array (F32), optional. A direction in the argument along_of names, of its shape. With it the answer is the derivative of what is answered without it along this direction, which is how the gradients of this module are differentiated again. It is the difference of two float64 answers a small step to either side, right to float32's digits where the answer bends smoothly there. None: the answer itself.
 %     pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs (int, default 0).
 %     wrt: What the gradient is in: 'state', the record, or 'advice', of EXP4 (str, default "state").
+%     along_of: The argument that along is a direction in, by its name: one the call was given. Of a record the settings and the counts do not move. Not read without along (str, default "state").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: gradient
 %     gradient: The gradient.

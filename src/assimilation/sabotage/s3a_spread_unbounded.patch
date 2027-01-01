@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -48,3 +48,3 @@
+ #: trace, would be no smaller than a thousandth of that eigenvalue, and the iteration for the root starts from the wrong side of 0 soon after
+-comptime _MOST_SPREAD = 1.0e13
++comptime _MOST_SPREAD = 1.0e300  # SABOTAGE (s3a-spread-unbounded)
+ #: a root this far from the one asked for has not settled: the matrix is not positive definite, or nearly not

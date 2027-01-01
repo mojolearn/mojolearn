@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -782,3 +782,3 @@
+     if average > 0.0 and spread > 0.0:
+-        made = max(half / average, dsqrt64(half / spread))
++        made = min(half / average, dsqrt64(half / spread))  # SABOTAGE (s3-shorter-length)
+     return made if made < left else left

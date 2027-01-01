@@ -1,0 +1,8 @@
+diff --git a/assimilation/pull.mojo b/assimilation/pull.mojo
+--- a/assimilation/pull.mojo
++++ b/assimilation/pull.mojo
+@@ -369,3 +369,3 @@
+             if run.task.move.count > 0:
+-                run.table.run(c, self.t_args, to=run.args_at(t - 1) - run.args)
++                pass  # SABOTAGE (s3-pull-args-dropped)
+         self._covariances[C](c, run)

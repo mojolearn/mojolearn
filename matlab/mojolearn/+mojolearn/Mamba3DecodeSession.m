@@ -1,5 +1,5 @@
 classdef Mamba3DecodeSession < mojolearn.Model
-%MAMBA3DECODESESSION  Token-by-token decoding on one Mamba3Block and one Mamba3State.
+%MAMBA3DECODESESSION  Token-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 %
 %   m = mojolearn.Mamba3DecodeSession(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

@@ -2471,7 +2471,7 @@ mojolearn_common RepeatedStratifiedKFold "RepeatedStratifiedKFold"
 
 end RepeatedStratifiedKFold
 
-/-- Grid of parameter combinations, iterated as dicts.
+/-- Grid of parameter combinations, iterated as dicts on the host.
 
 Make it with `ParameterGrid.new`. Methods: `size`, `items`, `get`. -/
 mojolearn_model ParameterGrid
@@ -2516,7 +2516,7 @@ mojolearn_common ParameterGrid "ParameterGrid"
 
 end ParameterGrid
 
-/-- Random sample of parameter combinations, iterated as dicts.
+/-- Random sample of parameter combinations, iterated as dicts on the host.
 
 Make it with `ParameterSampler.new`. Methods: `size`, `items`. -/
 mojolearn_model ParameterSampler

@@ -1,5 +1,5 @@
 classdef HFConfig < mojolearn.Model
-%HFCONFIG  A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.
+%HFCONFIG  A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from. Its text is read on the host.
 %
 %   m = mojolearn.HFConfig(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

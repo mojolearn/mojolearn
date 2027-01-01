@@ -326,6 +326,11 @@ comptime SCHEMA_INPUT_Y_SERIES = 131072
 # lane w937a: no input bit of the schema's inputs: SchemaMethod.changes_state answered in mojolearn_estimator_method's
 # *inputs (capi MOJOLEARN_INPUT_CHANGES_STATE; tools/ops/gen_member_schema.py INPUT_BITS)
 comptime SCHEMA_INPUT_CHANGES_STATE = 262144
+# lane w1439: no input bit of the schema's inputs either: the method changes its estimator under one setting of it alone
+# (SchemaMethod.changes_when_param), answered in mojolearn_estimator_method's *inputs (capi
+# MOJOLEARN_INPUT_CHANGES_STATE_WHEN; tools/ops/gen_member_schema.py INPUT_BITS "changes_state_when"). Beside the bits it
+# is one of (this file holds every bit of that word; core/abi's topic files hold the members' flags, not these)
+comptime SCHEMA_INPUT_CHANGES_STATE_WHEN = 524288
 comptime SCHEMA_OUTPUT_SELF = 0           # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
@@ -1684,6 +1689,15 @@ struct SchemaMethod(Copyable, Movable):
     # stream's draws). A Session's node of it takes the state over and answers it (autograd/member_node.mojo). GEN:
     # tools/ops/gen_member_schema.py `method_changes_state` ("changes_state" of the method, or of its name in the file)
     var changes_state: Bool
+    # lane w1439 (lane w1438's "changes_state_when"): a call of this method changes its estimator UNDER ONE SETTING of the
+    # estimator alone (IterativeImputer.transform draws on under sample_posterior): `changes_when_param` the construction
+    # parameter ("" none: every method but such a one), `changes_when_not_in` the values of it that leave the estimator as
+    # it was, each as its text (false / true, null, a whole number, a text as it is). `changes_state` stays False for
+    # such a method. mojolearn_estimator_method answers MOJOLEARN_INPUT_CHANGES_STATE_WHEN for it and
+    # mojolearn_estimator_method_output (index -2) the two; a Session reads the state's own setting once, at the node's
+    # admission (autograd/member_node.mojo). GEN: the method's "changes_state_when" {"param", "not_in"}
+    var changes_when_param: String
+    var changes_when_not_in: List[String]
     # lane core-forms (B3; was Julia `_grid_candidate`, R / MATLAB / Lean the raw positions): a ParameterGrid /
     # ParameterSampler method whose RESULT answers each candidate as its VALUES (capi `_grid_candidate_values`), never
     # its positions: SCHEMA_GRID_CANDIDATES_ONE (__getitem__: one candidate's FIELDS), _LIST (__iter__: a LIST of
@@ -1822,6 +1836,8 @@ struct SchemaMethod(Copyable, Movable):
         self.result_object_attributes = List[String]()
         self.rows_independent = False
         self.changes_state = False
+        self.changes_when_param = String("")
+        self.changes_when_not_in = List[String]()
         self.grid_candidates = 0
         self.out_given_text = List[String]()
         self.pair_first = String("")

@@ -1,0 +1,7 @@
+diff --git a/optimize/rules_shooting.mojo b/optimize/rules_shooting.mojo
+--- a/optimize/rules_shooting.mojo
++++ b/optimize/rules_shooting.mojo
+@@ -259,2 +259,2 @@
+-        var of_sigma = p.scale(each, Float32(2))
++        var of_sigma = p.scale(each, Float32(1))  # SABOTAGE (s2-rule-error-once)
+         if call.in_shapes[s_at].ndim == 1:  # (one a component: its row's sum)

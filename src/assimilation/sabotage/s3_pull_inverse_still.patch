@@ -1,0 +1,8 @@
+diff --git a/assimilation/pull.mojo b/assimilation/pull.mojo
+--- a/assimilation/pull.mojo
++++ b/assimilation/pull.mojo
+@@ -201,3 +201,3 @@
+         else:
+-            self.t_g = run.table.sum([0, B, N, N, N, 1], bar_g, placed(run.w, each, N2, 1, 0, N), placed(self.c, each, N2, 0, 1, N), -1.0)
++            self.t_g = run.table.sum([0, B, N, N, N, 1], bar_g, placed(run.w, each, N2, 1, 0, N), placed(self.c, each, N2, 0, 1, N), 0.0)  # SABOTAGE (s3-pull-inverse-still)
+             self.t_g2 = run.table.mix([0, B, N, N], bar_g, placed(self.c, each, N2, N, 1), 1.0, none, 0.0, none, 0.0, True)

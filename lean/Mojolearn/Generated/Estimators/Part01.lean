@@ -183,7 +183,7 @@ mojolearn_common BatchFeed "BatchFeed"
 
 end BatchFeed
 
-/-- Own positive float32 learning rates indexed by absolute training step.
+/-- Own positive float32 learning rates indexed by absolute training step, held on the host.
 
 Make it with `LearningRateTable.new`. Methods: `call`. -/
 mojolearn_model LearningRateTable
@@ -211,7 +211,7 @@ mojolearn_common LearningRateTable "LearningRateTable"
 
 end LearningRateTable
 
-/-- Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.
+/-- Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device.
 
 Make it with `Coordinator.new`. Methods: `run`, `drainEvents`. Fitted attributes: `boundPort`. -/
 mojolearn_model Coordinator
@@ -264,7 +264,7 @@ mojolearn_common Coordinator "Coordinator"
 
 end Coordinator
 
-/-- One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
+/-- One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host.
 
 Make it with `Worker.new`. Methods: `run`, `drainEvents`. Fitted attributes: `name`, `shards`, `chained`, `retainGradients`, `_parameters`, `_m`, `_v`, `_flags`, `_lr`. -/
 mojolearn_model Worker

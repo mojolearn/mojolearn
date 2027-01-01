@@ -1,5 +1,5 @@
 classdef KNeighborsTransformer < mojolearn.Model
-%KNEIGHBORSTRANSFORMER  Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples.
+%KNEIGHBORSTRANSFORMER  Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there.
 %
 %   m = mojolearn.KNeighborsTransformer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

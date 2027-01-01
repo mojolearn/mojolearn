@@ -1,5 +1,5 @@
 classdef GraphIR < mojolearn.Model
-%GRAPHIR  The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
+%GRAPHIR  The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers, held on the host.
 %
 %   m = mojolearn.GraphIR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

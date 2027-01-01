@@ -1,5 +1,5 @@
 classdef MixedGLM < mojolearn.Model
-%MIXEDGLM  Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
+%MIXEDGLM  Generalized linear mixed model for binary and count data, fitted by the Laplace approximation. The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 %
 %   m = mojolearn.MixedGLM(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
