@@ -140,7 +140,7 @@ def _set(address: Int) raises:
         fits[].at += 1
         var ready = len(fits[].calls)
         try:
-            var made = _fit(fits[].estimators[i], fits[].x[i], fits[].y[i], fits[].weights[i], fits[].rows[i], fits[].cols[i],
+            var made = _fit[True](fits[].estimators[i], fits[].x[i], fits[].y[i], fits[].weights[i], fits[].rows[i], fits[].cols[i],
                             fits[].classes[i], address)
             fits[].fitted[i] = made
         except error:
@@ -152,8 +152,9 @@ def _set(address: Int) raises:
         nested_fit_set_run(address)
 
 
-def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int, fits: Int = 0) raises -> Int:
-    """`fits`: the set this fit is one of (`_set`); 0, a fit of its own."""
+def _fit[OF_SET: Bool = False](handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int,
+                               fits: Int = 0) raises -> Int:
+    """OF_SET: a fit that is one of the set at address `fits` (`_set`); else a fit of its own."""
     var clone = _clone(handle)
     try:
         var entry = member_state_find(clone)
@@ -177,7 +178,7 @@ def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int
             y_home = member_handoff_home(entry[].plan.route, targets)
             targets = MemberMatrix(member_words_view(y_home, n, 1).data, n, 1, targets.dtype)
         var given = member_word_view(weights, n, 1) if weights != 0 else MemberMatrix()
-        held_state_fit(entry, rows, targets, given, List[String](), List[SchemaValue](), fits)
+        held_state_fit[OF_SET](entry, rows, targets, given, List[String](), List[SchemaValue](), fits)
         _ = len(home)  # read through its view by the fit above
         _ = len(y_home)
     except error:
