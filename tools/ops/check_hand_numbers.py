@@ -112,7 +112,7 @@ TABLES: dict[str, dict] = {
     # MEMBER_OP_NAMES (64, get_feature_names_out) is a method op the CORE answers (core/member_names.mojo), never
     # sent to a member entry: it is not a code of the member table and must stay at or above its count ("above"),
     # so a member operation added later can never take its value (core/member_schema_types.mojo SCHEMA_OP_NAMES)
-    "MEMBER_OPERATION_COUNT": {"names": r"MEMBER_OP_(?!NAMES$)\w+", "files": ["core/member_abi.mojo", "core/abi/abi_core.mojo"],
+    "MEMBER_OPERATION_COUNT": {"names": r"MEMBER_OP_(?!NAMES$)\w+", "files": ["core/abi/abi_core.mojo"],
                                "above": r"MEMBER_OP_NAMES"},
     # the function generator's literal restatement of PF_OPERATIONS (portfolio/words.mojo): MIRRORS
     "PORTFOLIO_NATIVE_OPERATION_COUNT": {"skip": "mirror of PF_OPERATIONS (MIRRORS)"},

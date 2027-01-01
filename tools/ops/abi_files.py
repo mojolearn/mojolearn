@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE FILES OF THE MEMBER INTERFACE, for every tool that reads its numbers (lane w1185): core/member_abi.mojo and the topic
-files of core/abi/. A number is defined in exactly one of them, whether tools/ops/abi_split_apply.py has been run or not:
-before it a topic file only hands names on, after it core/member_abi.mojo does. One reader, so that no tool names one file and
-misses a bit that lives in another."""
+"""THE FILES OF THE MEMBER INTERFACE, for every tool that reads its numbers (lane w1185): the topic files of core/abi/. A
+number is defined in exactly one of them. One reader, so that no tool names one file and misses a bit that lives in another.
+(core/member_abi.mojo, which defined them all before tools/ops/abi_split_apply.py ran and only handed them on after, is gone
+since lane w1434, 2027-01-01; a tree that has it, as a tool's test makes one, is read with it.)"""
 from __future__ import annotations
 
 from pathlib import Path

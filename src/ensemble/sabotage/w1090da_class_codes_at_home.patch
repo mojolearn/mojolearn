@@ -3,7 +3,7 @@
 @@ -1975,10 +1975,15 @@
      call[].flags = call[].flags & ~MEMBER_X_UNTESTED  # tested here, once
      var saved = member_handoff_enter(call, estimator)
-+    from core.member_device_io import member_y_home  # SABOTAGE w1090da-class-codes-at-home: every classifier's codes come home inside the fit
++    from core.io.io_enter import member_y_home  # SABOTAGE w1090da-class-codes-at-home: every classifier's codes come home inside the fit
 +    var y_words = List[Float32]()
      try:
          if slot[].rte:
