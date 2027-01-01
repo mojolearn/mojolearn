@@ -21,7 +21,7 @@ from core.neural_context import process_ctx
 from core.session_queue import SPECIAL_TABLES_CTX_SLOT, on_session_queue
 from core.words_up import TailsP
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 comptime _TPB = 128
 #: the grid's block bound (the kernel strides over the rest)
@@ -54,8 +54,9 @@ struct CellWords[DEVICE: Bool](Movable):
     var own: List[UInt64]
     var held: List[DeviceBuffer[DType.uint64]]
 
-    def __init__(out self, address: Int, count: Int, there: Bool, answer: Bool) raises:
-        """`address` 0: words of the call's own, each written before it is read. `there`: the caller's lie on the device."""
+    def __init__(out self, ctxs: List[DeviceContext], address: Int, count: Int, there: Bool, answer: Bool) raises:
+        """`address` 0: words of the call's own, each written before it is read. `there`: the caller's lie on the device.
+        `ctxs`: the call's (`CellCall.ctxs`)."""
         self.count = max(count, 1)
         self.address = address
         self.answer = 0
@@ -65,11 +66,10 @@ struct CellWords[DEVICE: Bool](Movable):
         self.held = List[DeviceBuffer[DType.uint64]]()
         comptime if Self.DEVICE:
             comptime assert on_session_queue(SPECIAL_TABLES_CTX_SLOT), "a lent array is read on the session's queue"
-            var ctx = process_ctx[SPECIAL_TABLES_CTX_SLOT]()
             if answer or address == 0:
-                self.held.append(answer_words[DType.uint64](ctx, address, count, there and address != 0))
+                self.held.append(answer_words[DType.uint64](ctxs[0], address, count, there and address != 0))
             else:
-                self.held.append(lent_words[DType.uint64](ctx, address, count, there))
+                self.held.append(lent_words[DType.uint64](ctxs[0], address, count, there))
         else:
             if address == 0:
                 self.own = List[UInt64](unsafe_uninit_length=self.count)
@@ -89,20 +89,26 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
     var kept: List[CellWords[Self.DEVICE]]
     #: the numbers of the steps so far, borrowed by the uploads until the wait
     var numbers: List[List[UInt64]]
+    #: the device context, found once for the call (lane w1410: every step and every array read the context's named slot and
+    #: the thread's device plan again, in the loops over a polynomial's degrees and a table's columns); none on the host
+    var ctxs: List[DeviceContext]
 
     def __init__(out self) raises:
         self.kept = List[CellWords[Self.DEVICE]]()
         self.numbers = List[List[UInt64]]()
-        self.kept.append(CellWords[Self.DEVICE](0, 1, False, False))
+        self.ctxs = List[DeviceContext]()
+        comptime if Self.DEVICE:
+            self.ctxs.append(process_ctx[SPECIAL_TABLES_CTX_SLOT]())
+        self.kept.append(CellWords[Self.DEVICE](self.ctxs, 0, 1, False, False))
 
     def given(mut self, address: Int, count: Int, there: Bool) raises -> Int:
         """An array of the caller's, read."""
-        self.kept.append(CellWords[Self.DEVICE](address, count, there, False))
+        self.kept.append(CellWords[Self.DEVICE](self.ctxs, address, count, there, False))
         return len(self.kept) - 1
 
     def asked(mut self, address: Int, count: Int, there: Bool) raises -> Int:
         """An answer of the call, which `finish` hands over."""
-        self.kept.append(CellWords[Self.DEVICE](address, count, there, True))
+        self.kept.append(CellWords[Self.DEVICE](self.ctxs, address, count, there, True))
         return len(self.kept) - 1
 
     def room(mut self, count: Int) raises -> Int:
@@ -131,7 +137,7 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
         var d0p = self.kept[d0].at()
         var d1p = self.kept[d1].at()
         comptime if Self.DEVICE:
-            process_ctx[SPECIAL_TABLES_CTX_SLOT]().enqueue_function[k_cell_call[Self.B, CELL, KIND]](
+            self.ctxs[0].enqueue_function[k_cell_call[Self.B, CELL, KIND]](
                 pp, ap, bp, cp, d0p, d1p, Int64(units), grid_dim=max(1, min(_MAX_BLOCKS, (units + _TPB - 1) // _TPB)),
                 block_dim=_TPB,
             )
@@ -150,9 +156,8 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
         """The words of array k as numbers on the host; waits."""
         var found = List[Float64](length=self.kept[k].count, fill=0.0)
         comptime if Self.DEVICE:
-            var ctx = process_ctx[SPECIAL_TABLES_CTX_SLOT]()
-            ctx.enqueue_copy(dst_ptr=found.unsafe_ptr().unsafe_bitcast[UInt64](), src_buf=self.kept[k].held[0])
-            ctx.synchronize()
+            self.ctxs[0].enqueue_copy(dst_ptr=found.unsafe_ptr().unsafe_bitcast[UInt64](), src_buf=self.kept[k].held[0])
+            self.ctxs[0].synchronize()
         else:
             var words = self.kept[k].at().unsafe_bitcast[Float64]()
             for i in range(len(found)):  # small-loop(the roots of one polynomial, the nodes of one rule)
@@ -162,13 +167,13 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
     def wait(self) raises:
         """The steps so far ended, for a run on another queue that reads their words."""
         comptime if Self.DEVICE:
-            process_ctx[SPECIAL_TABLES_CTX_SLOT]().synchronize()
+            self.ctxs[0].synchronize()
 
     def drop(mut self, count: Int) raises:
         """The arrays made after the first `count` are let go, once every step that reads them has ended (one wait on a GPU): between the
         parts of a call that runs in parts."""
         comptime if Self.DEVICE:
-            process_ctx[SPECIAL_TABLES_CTX_SLOT]().synchronize()
+            self.ctxs[0].synchronize()
         while len(self.kept) > count:  # small-loop(the arrays of one part of a call)
             _ = self.kept.pop()
 
@@ -176,11 +181,10 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
         """The answers handed over and the call's work ended (one wait on a GPU, none on the host, where the answers were
         written in place); then the arrays and the numbers are let go."""
         comptime if Self.DEVICE:
-            var ctx = process_ctx[SPECIAL_TABLES_CTX_SLOT]()
             for k in range(len(self.kept)):  # driver-loop: over the call's answers
                 if self.kept[k].answer != 0:
-                    answer_land(ctx, self.kept[k].held[0], self.kept[k].address, self.kept[k].count, self.kept[k].answer == 2,
+                    answer_land(self.ctxs[0], self.kept[k].held[0], self.kept[k].address, self.kept[k].count, self.kept[k].answer == 2,
                                 MEMBER_F64)
-            ctx.synchronize()
+            self.ctxs[0].synchronize()
         self.kept.clear()
         self.numbers.clear()

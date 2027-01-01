@@ -173,7 +173,8 @@ struct FunctionPlans(Defaultable, Movable):
 #: reads and writes its own section only, so a CPU and a GPU library keep their own compiled-in entries.
 #: V3 (lane w1113, 2026-12-29): a plan's SchemaEstimator gained `schema_word`; name and version move together.
 #: V4 (lane w1382): a plan gained `entry_lock` (core/function_call.mojo THE TWO HOLDS).
-comptime _PLANS = SharedSlot[FunctionPlans, "MojolearnFunctionPlansV4", 4]
+#: V5 (lane w1410): a plan gained `door_seen` (`function_plan_door_seen`).
+comptime _PLANS = SharedSlot[FunctionPlans, "MojolearnFunctionPlansV5", 5]
 comptime FunctionPlanPtr = MutPointer[FunctionPlan, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 
@@ -258,6 +259,18 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
     finally:
         shared_slot_unlock(lock)
     return FunctionPlanPtr(unsafe_from_address=address)
+
+
+@always_inline
+def function_plan_door_seen(plan: FunctionPlanPtr) -> Bool:
+    """Whether a call of this function has already made sure of the host door's entry (`function_plan_door_set`): one
+    acquire load of the plan that the call holds, no named slot."""
+    return Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=plan[].door_seen)) != 0
+
+
+def function_plan_door_set(plan: FunctionPlanPtr):
+    """Said AFTER the entry is published (a second thread that reads it finds the entry). Once per function per process."""
+    Atomic.store[ordering=Ordering.RELEASE](MutPointer(to=plan[].door_seen), Int64(1))
 
 
 def function_run(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],

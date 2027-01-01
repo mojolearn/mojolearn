@@ -261,6 +261,7 @@ from core.meta_make_names import meta_columns_based  # lane w28-compose: a 1-bas
 from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run_planned, function_sizes,
+    FunctionPlanPtr, function_plan_door_seen, function_plan_door_set,  # lane w1410: `_function_call_decoded`
 )
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
@@ -11792,6 +11793,13 @@ def _function_call_body[KEPT: Bool](function: Int, n: Int, keys: Int, kinds: Int
         return _refused(text^)
 
 
+def _function_door_first(planned: FunctionPlanPtr):
+    """The first call of a function: the host door's entry published (a repeat is one lock and a scan of a few entries),
+    then the plan told. Once per function per process."""
+    host_door_publish()
+    function_plan_door_set(planned)
+
+
 @always_inline
 def _function_call_decoded(function: Int, mut named: _Named, kept: Bool, n: Int, n_arrays: Int, array_keys: Int,
                            arrays: Int, ranks: Int, shapes: Int, dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int,
@@ -11835,8 +11843,10 @@ def _function_call_decoded(function: Int, mut named: _Named, kept: Bool, n: Int,
             present = List[UInt8](length=max(visible, 1), fill=UInt8(1))
         # (2026-12-16: the base reaches the call too: an array the schema marks "positions", fit_ordered_rmse's
         # permutation, is taken from it once, core/function_call.mojo `_arrays_from_base`)
-        if not verify_c_published():
-            host_door_publish()  # a caller that made no handshake: a function may fit an estimator it makes itself
+        # (lane w1410: asked of the plan in hand, one load; it was the C entries' table, a named-slot fetch in every call
+        # of every function, a session's nodes among them)
+        if not function_plan_door_seen(planned):
+            _function_door_first(planned)  # a caller that made no handshake: a function may fit an estimator it makes itself
         handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,
                                       n_values, Int(present.unsafe_ptr()) if result != 0 else 0, base)
         if base != 0:

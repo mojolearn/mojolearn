@@ -572,16 +572,16 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          "            member_state_publish_loads()\n", 3),
         # (audit w1185aa) and where a caller that made no handshake may begin otherwise: a construction from raw words (no
         # publication followed it, so its fit, which worked before, was refused), and a function call by number (its rows
-        # may make and fit an estimator of their own). The function call asks the C entries' published word, one acquire
-        # load, and publishes only where they are not
+        # may make and fit an estimator of their own). The function call asks its plan, one acquire load, and publishes at
+        # the function's first call alone (lane w1410: it asked the C entries' table, a named-slot fetch a call)
         ("            _put(state, member_state_new(family, params, n_params, device))\n",
          "            host_door_publish()  # before the state: its record keeps the entry (a repeat is one lock and a short scan)\n"
          "            _put(state, member_state_new(family, params, n_params, device))\n"),
         # (lane w1371: the call is `function_run_planned` over the plan read once since lane w1351)
-        ("            handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,\n",
-         "            if not verify_c_published():\n"
-         "                host_door_publish()  # a caller that made no handshake: a function may fit an estimator it makes itself\n"
-         "            handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,\n"),
+        ("        handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,\n",
+         "        if not function_plan_door_seen(planned):\n"
+         "            _function_door_first(planned)  # a caller that made no handshake: a function may fit an estimator it makes itself\n"
+         "        handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,\n"),
         # (audit w1185a) the families' refusals as one constant (core/guards_gathered.mojo): every family's in the single
         # library, none in a split front, whose units assert their own, so a family's new refusal rebuilds no front
         ("".join("from core.experiment_guards_%s import %s_GUARDS_OK\n" % (f, f.upper()) for f in GUARDED),

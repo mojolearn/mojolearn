@@ -538,11 +538,14 @@ def test_the_entry_is_published_before_the_first_thing_a_caller_can_ask():
     problems = []
     lines = _edited(TOOL.CAPI, problems).split("\n")
     assert not problems, problems
-    for call, times in (("_put(state, member_state_new(", 1), ("member_state_publish_loads()", 3),
-                        ("handle = function_run_planned(", 1)):  # (lane w1351: the call over the plan read once)
+    for call, times, above in (("_put(state, member_state_new(", 1, "host_door_publish()"),
+                               ("member_state_publish_loads()", 3, "host_door_publish()"),
+                               # (lane w1351: the call over the plan read once; lane w1410: a function's first call)
+                               ("handle = function_run_planned(", 1, "_function_door_first(planned)"),
+                               ("function_plan_door_set(planned)", 1, "host_door_publish()")):
         at = [i for i, line in enumerate(lines) if line.strip().startswith(call)]
         assert len(at) == times, call
-        assert all(lines[i - 1].strip().startswith("host_door_publish()") for i in at), call
+        assert all(lines[i - 1].strip().startswith(above) for i in at), call
 
 
 @pytest.mark.parametrize("rel", sorted(set(TOOL.EDITS) | set(TOOL.READS)))

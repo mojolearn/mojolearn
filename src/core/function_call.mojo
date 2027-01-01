@@ -1075,6 +1075,9 @@ struct FunctionPlan(Movable):
     # The call and the sizing test this ONE Bool where they tested `route.served`: a served function without such an array
     # runs what it ran before; the rest (`_call_body_numbers`) is behind the branch it does not take
     var straight: Bool
+    # lane w1410: 1 once the C root has made sure that the host door's entry is published, at the function's first call
+    # (capi `_function_call_decoded`; core/function_route.mojo `function_plan_door_seen`); never cleared
+    var door_seen: Int64
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -1091,6 +1094,7 @@ struct FunctionPlan(Movable):
         self.dtype_follows = False
         self.late = 0
         self.straight = False
+        self.door_seen = 0
         self.per_key_prefix = String("")
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
