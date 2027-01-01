@@ -139,7 +139,7 @@
       "arrays": ["t", "c"],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, 3 (the third item of Python's tck)."},
-        {"name": "mest", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "FITPACK's estimate of the number of roots: the value does not change the result."},
+        {"name": "mest", "type": "ignored", "same_answer": true, "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "FITPACK's estimate of the number of roots: the value does not change the result."},
         "device"
       ],
       "outputs": [{"name": "roots", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The roots, ascending."}],

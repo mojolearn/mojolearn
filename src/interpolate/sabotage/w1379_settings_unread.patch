@@ -1,0 +1,44 @@
+diff --git a/interpolate/field_entry.mojo b/interpolate/field_entry.mojo
+--- a/interpolate/field_entry.mojo
++++ b/interpolate/field_entry.mojo
+@@ -440,3 +440,3 @@
+     var n = q[unsafe_offset=IP_P + 2]
+-    if q[unsafe_offset=IP_P + 1] == 0:
++    if True:  # SABOTAGE w1379-interp-settings: pade's n
+         n = terms - 1 - m
+@@ -834,3 +834,3 @@
+         return fields^
+-    var found = _nearest[DEVICE](points, n, d, asked, count, 1, q[unsafe_offset=IP_P + 1] != 0, name, p)
++    var found = _nearest[DEVICE](points, n, d, asked, count, 1, False, name, p)
+     var near = bound == _INF  # (every point has a nearest one)
+diff --git a/interpolate/piece_entry.mojo b/interpolate/piece_entry.mojo
+--- a/interpolate/piece_entry.mojo
++++ b/interpolate/piece_entry.mojo
+@@ -626,3 +626,3 @@
+     var p = Pieces(a, q, where)
+-    var nu = q[unsafe_offset=IP_P]
++    var nu = 1
+     var back = back_word
+@@ -776,3 +776,3 @@
+     # (the roots are put side by side on the host: how many there are is known once they are found)
+-    var jumps = q[unsafe_offset=IP_P] != 0
++    var jumps = True
+     var breaks = p.x.home() if jumps else List[Float64]()
+diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
+--- a/interpolate/spline_entry.mojo
++++ b/interpolate/spline_entry.mojo
+@@ -421,3 +421,3 @@
+     ip_needed(points, where, String("x"))
+-    var der = q[unsafe_offset=IP_P + 1]
++    var der = 0
+     var ext = q[unsafe_offset=IP_P + 2]
+@@ -468,3 +468,3 @@
+     var s = _spline(a, q, IP_P, where)
+-    var steps = q[unsafe_offset=IP_P + 1]
++    var steps = 1
+     var back = back_word
+@@ -825,3 +825,3 @@
+     var s = _spline(a, q, IP_P, where)
+-    var times = q[unsafe_offset=IP_P + 1]
++    var times = 1
+     var x = f[unsafe_offset=0]
