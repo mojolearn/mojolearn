@@ -527,7 +527,7 @@ FORMS_SHARED = ("src/capi/tests/stand_in/", "tools/ops/gen_stand_in.py", "tools/
                 "tools/ops/stand_in_build.sh", "src/capi/result_c.mojo", "src/capi/capi_abi.mojo",
                 "src/capi/capi_error.mojo", "src/core/result_store.mojo", "src/core/result_array.mojo",
                 "src/core/refusal_result.mojo", "src/core/refusal_fields.mojo", "src/core/last_error.mojo",
-                "src/core/error_identifiers.mojo", "src/capi/error_origin.mojo",
+                "src/core/error_identifiers.mojo", "src/core/near_word.mojo", "src/capi/error_origin.mojo",
                 "src/core/float_text.mojo", "src/core/member_dtypes.mojo", "src/core/member_convert.mojo",
                 "src/core/shared_slot.mojo", "src/core/member_schema_hash.mojo",
                 # (agent task w281: capi/result_c.mojo reads a field name through the core's one text rule)
