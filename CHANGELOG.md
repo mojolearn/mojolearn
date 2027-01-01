@@ -4,6 +4,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### State estimation with ensembles and with your own models
+
+- **`statespace.ensemble_kalman_filter`** and **`ensemble_kalman_smoother`**, with perturbed observations (`method='enkf'`) or the symmetric
+  transform (`'etkf'`), multiplicative inflation and a localization by `gaspari_cohn`; **`ensemble_kalman_inversion`**, which finds a model's
+  parameters without its derivative; and `EnsembleKalmanFilter`, which holds a model for both. The models are saved programs, evaluated at every
+  member in one launch. All carry gradients in a recording Session.
+- **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
+  saved programs, whose answers carry gradients in the observations too.
+
 ### Options of the new modules
 
 - **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.

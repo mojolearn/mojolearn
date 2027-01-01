@@ -20,6 +20,7 @@ causal.linear_dml_effect	params,X	causalx.rules_causalx:_effects	A statement: jo
 causal.linear_dml_effect_interval	params,cov,X	causalx.rules_causalx:_effects	A statement: as linear_dml_effect, with mul, sum and sqrt.
 pce.joint	dists,R	pce.rules_pce:_joint_stated	A statement: the laws' words joined, and a call of linalg.cholesky, which has a rule.
 pce.make_polynomial	coef,expansion	pce.rules_pce:_polynomial	Keeps nothing. Backward: the gradient itself.
+statespace.gaspari_cohn	distances	assimilation.rules_ensemble:_tapered	A statement: one elementwise expression, whose even powers are written in the distance itself.
 streaming.hoeffding_bound	n	streaming.rules_streaming:_pulled_bound	Keeps n and the answer. Backward: div, scale, mul.
 tensor.cp_to_tensor	weights,factors	tensordec.rules_tensordec:_rebuilt	A statement: mul, reshape, transpose, matmul, sum.
 tensor.fold	unfolded_tensor	tensordec.rules_tensordec:_products	A statement: reshape, permute.

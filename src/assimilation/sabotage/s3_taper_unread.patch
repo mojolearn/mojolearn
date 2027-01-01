@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -411,3 +411,3 @@
+     var v = gaspari_cohn_word(ddiv(w[unsafe_offset=a.i0 + u], w[unsafe_offset=a.i1]))
+-    w[unsafe_offset=a.i2 + u] = v
++    w[unsafe_offset=a.i2 + u] = D64_ONE  # SABOTAGE (s3-taper-unread)
+     w[unsafe_offset=a.i3 + u] = dsqrt(v)

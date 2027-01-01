@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -266,3 +266,3 @@
+         if disnan(w[unsafe_offset=a.i0 + b * a.i1 + k]):
+-            live = D64_ZERO
++            live = D64_ONE  # SABOTAGE (s3-missing-seen)
+             break

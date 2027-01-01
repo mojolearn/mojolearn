@@ -150,6 +150,44 @@ control.*	max_linesearch_iter	minimum	1	control/traj_fn_entry.mojo	: max_linesea
 control.*	max_linesearch_iter	maximum	64	control/traj_fn_entry.mojo	: max_linesearch_iter must be in [1, 64], got
 control.*	linesearch_decay	exclusive_minimum	0	control/traj_fn_entry.mojo	: linesearch_decay must be in (0, 1), got
 control.*	linesearch_decay	exclusive_maximum	1	control/traj_fn_entry.mojo	: linesearch_decay must be in (0, 1), got
+# ---- statespace, the ensemble Kalman methods: b filters, t steps, e members, n numbers of the state, m of an observation
+statespace.ensemble_kalman_inversion	y	shape	[m]	assimilation/ensemble_fn_entry.mojo	: y must hold the observations, (m,), got shape
+statespace.ensemble_kalman_inversion_vjp	y	shape	[m]	assimilation/ensemble_fn_entry.mojo	: y must hold the observations, (m,), got shape
+statespace.ensemble_kalman_inversion	initial_ensemble	shape	[e,n]	assimilation/ensemble_fn_entry.mojo	: initial_ensemble must hold a member a row, (members, n)
+statespace.ensemble_kalman_inversion_vjp	initial_ensemble	shape	[e,n]	assimilation/ensemble_fn_entry.mojo	: initial_ensemble must hold a member a row, (members, n)
+statespace.ensemble_kalman_inversion	args	shape	[k]	assimilation/ensemble_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.ensemble_kalman_inversion_vjp	args	shape	[k]	assimilation/ensemble_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.ensemble_kalman_inversion_vjp	grad_ensemble	shape	[e,n]	assimilation/ensemble_fn_entry.mojo	 has the shape of the ensembles answered,
+statespace.ensemble_kalman_filter_vjp	grad_ensembles	shape	[t,e,n] or [b,t,e,n]	assimilation/ensemble_fn_entry.mojo	 has the shape of the ensembles answered,
+statespace.ensemble_kalman_*	X	shape	[t] or [t,m] or [b,t,m]	assimilation/ensemble_fn_entry.mojo	: X must hold an observation a step, (n_timesteps, n_dim_obs), or (n_filters, n_timesteps, n_dim_obs),
+statespace.ensemble_kalman_*	initial_ensemble	shape	[e,n] or [b,e,n]	assimilation/ensemble_fn_entry.mojo	: initial_ensemble must hold a member a row, (members, n)
+statespace.ensemble_kalman_*	observation_covariance	shape	[m,m] or [m] or []	assimilation/ensemble_fn_entry.mojo	_covariance(a, q, AE_NOISE, String("observation_covariance"), self.task.m, String("an observation"), where)
+statespace.ensemble_kalman_*	transition_covariance	shape	[n,n] or [n] or []	assimilation/ensemble_fn_entry.mojo	_covariance(a, q, AE_PUSH, String("transition_covariance"), self.task.n, String("the state"), where)
+statespace.ensemble_kalman_*	args	shape	[k] or [steps,k]	assimilation/ensemble_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.ensemble_kalman_*	localization_distances	shape	[n,m]	assimilation/ensemble_fn_entry.mojo	: localization_distances must hold the distance from each number of the state to each observation, (
+statespace.ensemble_kalman_filter	->filtered_state_means	shape	[t,n] or [b,t,n]	assimilation/ensemble_fn_entry.mojo	answers.add(word + "means", call.means(), MEMBER_F64)
+statespace.ensemble_kalman_filter	->filtered_state_ensembles	shape	[t,e,n] or [b,t,e,n]	assimilation/ensemble_fn_entry.mojo	answers.add(word + "ensembles", call.ensembles(True), MEMBER_F64)
+statespace.ensemble_kalman_smoother	->smoothed_state_means	shape	[t,n] or [b,t,n]	assimilation/ensemble_fn_entry.mojo	answers.add(word + "means", call.means(), MEMBER_F64)
+statespace.ensemble_kalman_smoother	->smoothed_state_ensembles	shape	[t,e,n] or [b,t,e,n]	assimilation/ensemble_fn_entry.mojo	answers.add(word + "ensembles", call.ensembles(True), MEMBER_F64)
+statespace.ensemble_kalman_filter_vjp	->grad_X	shape_of	X	assimilation/ensemble_fn_entry.mojo	answers.add(seen, seen_shape, MEMBER_F64)
+statespace.ensemble_kalman_inversion_vjp	->grad_y	shape_of	y	assimilation/ensemble_fn_entry.mojo	answers.add(seen, seen_shape, MEMBER_F64)
+statespace.ensemble_kalman_*	->grad_initial_ensemble	shape_of	initial_ensemble	assimilation/ensemble_fn_entry.mojo	answers.add("grad_initial_ensemble", first_shape, MEMBER_F64)
+statespace.ensemble_kalman_*	->grad_observation_covariance	shape_of	observation_covariance	assimilation/ensemble_fn_entry.mojo	answers.add("grad_observation_covariance", r_shape, MEMBER_F64)
+statespace.ensemble_kalman_*	->grad_transition_covariance	shape_of	transition_covariance	assimilation/ensemble_fn_entry.mojo	answers.add("grad_transition_covariance", q_shape, MEMBER_F64)
+statespace.ensemble_kalman_*	->grad_args	shape_of	args	assimilation/ensemble_fn_entry.mojo	answers.add("grad_args", args_shape, MEMBER_F64)
+statespace.ensemble_kalman_inversion	->x	shape	[n]	assimilation/ensemble_fn_entry.mojo	answers.add("x", [call.task.n], MEMBER_F64)
+statespace.ensemble_kalman_inversion	->ensemble	shape	[e,n]	assimilation/ensemble_fn_entry.mojo	answers.add("ensemble", call.ensembles(False), MEMBER_F64)
+statespace.ensemble_kalman_inversion	->misfit	undecided	an entry an iteration, and one more where tol ends them: the data decide how many	assimilation/ensemble_fn_entry.mojo	f5_field(String("misfit"), MEMBER_F64, [len(made.misfits)], False)
+statespace.gaspari_cohn	distances	shape	[...]	assimilation/ensemble_fn_entry.mojo	_required(a, AE_SEEN, String("distances"), where)
+statespace.gaspari_cohn	->weights	shape_of	distances	assimilation/ensemble_fn_entry.mojo	answers.add("weights", shape, MEMBER_F64)
+statespace.gaspari_cohn	radius	exclusive_minimum	0	assimilation/ensemble_fn_entry.mojo	: radius must be a positive finite number, got
+statespace.ensemble_kalman_*	inflation	minimum	1	assimilation/ensemble_fn_entry.mojo	: inflation must be from 1 to 1000000, got
+statespace.ensemble_kalman_*	inflation	maximum	1000000	assimilation/ensemble_fn_entry.mojo	: inflation must be from 1 to 1000000, got
+statespace.ensemble_kalman_*	localization_radius	exclusive_minimum	0	assimilation/ensemble_fn_entry.mojo	: localization_radius must be a positive finite number, got
+statespace.ensemble_kalman_*	random_state	minimum	0	assimilation/ensemble_fn_entry.mojo	: random_state must not be negative, got
+statespace.ensemble_kalman_*	max_iter	maximum	16777216	assimilation/words.mojo	comptime ENSEMBLE_MOST_STEPS = 16777216
+statespace.ensemble_kalman_*	step_size	exclusive_minimum	0	assimilation/ensemble_fn_entry.mojo	: step_size must be a positive finite number or None, got
+statespace.ensemble_kalman_*	tol	minimum	0	assimilation/ensemble_fn_entry.mojo	: tol must be a number of at least 0, got
 # ---- sindy
 sindy.fit_model	x	shape	[...,s,d] or [s]	sindy/admit.mojo	x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape
 sindy.fit_model	x_dot	shape	[...,s,d] or [s]	sindy/admit.mojo	x_dot has the shape of x,
