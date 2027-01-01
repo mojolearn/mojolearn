@@ -447,7 +447,7 @@ def _rule_matrix[DIFF: Bool](plan: PF, count: Int, scr: PF, tan: PF, col: PF, n:
 # The instance where the objective or a constraint's program calls the library. Such a constraint stands as its row table
 # where its plan would (optimize/asked_rules.mojo) and its words (`es`, `iw`) are its rows' values. Its rows' coefficients are
 # differences of its values, or its gradient where it answers one value; its second derivatives are a kept matrix (LEARN),
-# for no replay gives them. The objective's Hessian is a difference of gradients (difference_body.mojo `asked_scheme`).
+# for no replay gives them. The objective's products are asked of the rounds (difference_body.mojo `asked_scheme`).
 # The whole scratch is saved at every iteration, with the numbers of the loop behind it (TN_*).
 
 comptime TN_LEN = 20

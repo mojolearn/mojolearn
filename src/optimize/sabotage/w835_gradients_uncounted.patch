@@ -1,14 +1,10 @@
 diff --git a/optimize/difference_body.mojo b/optimize/difference_body.mojo
 --- a/optimize/difference_body.mojo
 +++ b/optimize/difference_body.mojo
-@@ -82,8 +82,8 @@
- @always_inline
- def difference_gradients(scheme: Int) -> Int:
-     """The gradients one Hessian product of `scheme` evaluates in scipy, which counts them in njev."""
-     if scheme == DIFF_CENTRAL:
+@@ -92,4 +92,4 @@
+     an exact product; where its rounds fell back on differences the two gradients a product are not in this count.)"""
+-    if scheme == DIFF_CENTRAL:
 -        return 2
--    return 0 if scheme == DIFF_EXACT or scheme == DIFF_GIVEN else 1
++    if scheme != DIFF_EXACT:
 +        return 0  # SABOTAGE (w835-gradients-uncounted): a product's gradients are not counted
-+    return 0
-
-
+     return 0 if scheme == DIFF_EXACT or scheme == DIFF_GIVEN or scheme == DIFF_ASKED else 1

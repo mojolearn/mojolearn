@@ -91,11 +91,12 @@ def _saved_of_graph[E: Exec & Movable & Deinitable](
     elif origin >= 0 and origin < op.forward.n_in and origin < here.count:
         bound_to = s.tape._parents[here.start + origin]
     if bound_to < 0:
-        raise Error("ValueError: a second derivative through " + _node_function(s, node)
-                    + " is not served: its derivative rule reads a further output of the same call (saved tensor "
-                    + String(j) + "), which moves with the inputs and whose own derivative the rule does not state, so "
-                    + "the rule's derivative is not known. The first derivative and products J v are served; take the "
-                    + "second derivative by differences of the gradient (differentiate.jacobian of the gradient's "
+        var name = _node_function(s, node)
+        raise Error("ValueError: a second derivative through " + name
+                    + " is not served: its derivative rule reads a value beside the call's inputs and its answer (saved "
+                    + "tensor " + String(j) + ": another output, or what a fit holds), which moves with the inputs and whose "
+                    + "own derivative the rule does not state, so the rule's derivative is not known. The first derivative "
+                    + "and products J v are served; take the second derivative by differences of the gradient (differentiate.jacobian of the gradient's "
                     + "program)")
     var t = s.tape._handle(bound_to)
     if not s.tape.shape_of(t).same(rec.saved_shapes[j]):
@@ -103,7 +104,7 @@ def _saved_of_graph[E: Exec & Movable & Deinitable](
     return s._add(t, 0, False, 0)
 
 
-def _rule_recorded[E: Exec & Movable & Deinitable, BOUND: Bool = False](
+def _rule_recorded[E: Exec & Movable & Deinitable, BOUND: Bool](
     mut s: OpsSession[E], node: Int, ri: Int, upstream: Tensor, mut temps: List[Int], mut edges: List[Int],
     mut made: List[Tensor],
 ) raises:
@@ -120,24 +121,21 @@ def _rule_recorded[E: Exec & Movable & Deinitable, BOUND: Bool = False](
                     + "tensors; run its forward again")
     var rec = s.cbw.records[ri].copy()
     var op = s.cbw.ops[rec.op].copy()
-    if op.n_out != 1:
+    if op.n_out != 1 or rec.state_record >= 0:
+        # (the words on the way to the refusal alone; a node that is served pays the two compares it paid)
+        var what = String("a layer whose rule reads its state is not served")
+        if op.n_out != 1:
+            what = ("a custom operation of " + String(op.n_out) + " outputs is not served: its rule is run again for a "
+                    + "second derivative only where it answers one output")
+        var asked = String("ValueError: a product with the Jacobian of a program (J v) through ")
+        var instead = String("; ask the Jacobian by rows")
         comptime if BOUND:
-            raise Error("ValueError: a second derivative through a custom operation of " + String(op.n_out)
-                        + " outputs is not served: its rule is run again for a second derivative only where it "
-                        + "answers one output")
-        else:
-            raise Error("ValueError: a product with the Jacobian of a program (J v) through a custom operation of "
-                        + String(op.n_out) + " outputs is not served: its rule is run again for a second derivative only "
-                        + "where it answers one output; ask the Jacobian by rows")
-    if rec.state_record >= 0:
-        comptime if BOUND:
-            raise Error("ValueError: a second derivative through a layer whose rule reads its state is not served")
-        else:
-            raise Error("ValueError: a product with the Jacobian of a program (J v) through a layer whose rule reads its "
-                        + "state is not served; ask the Jacobian by rows")
+            asked = String("ValueError: a second derivative through ")
+            instead = String("")
+        raise Error(asked + what + instead)
     var values = List[Int](capacity=op.backward.n_in + op.backward.n_nodes())
     for j in range(len(rec.saved)):  # driver-loop: over the saved tensors (a leaf each, no data; BOUND: a handle each)
-        var h: Int
+        var h = 0
         comptime if BOUND:
             h = _saved_of_graph(s, node, op, rec, j)
         else:
@@ -173,7 +171,7 @@ def _rule_recorded[E: Exec & Movable & Deinitable, BOUND: Bool = False](
         made.append(s.tensor(h))
 
 
-def _pull_recorded[E: Exec & Movable & Deinitable, BOUND: Bool = False](
+def _pull_recorded[E: Exec & Movable & Deinitable, BOUND: Bool](
     mut s: OpsSession[E], output: Tensor, seed: Tensor, mut temps: List[Int],
 ) raises -> List[Int]:
     """The pull of `seed` (the output's shape) through the graph of `output`, RECORDED: by node of the graph as it stood

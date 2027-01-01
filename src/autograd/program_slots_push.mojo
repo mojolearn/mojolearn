@@ -55,6 +55,7 @@ from autograd.ops_api import OpsSession, ops_session
 from autograd.program import shape_text
 from autograd.program_control_grad import ControlVjpState, control_vjp_release, replay_handles
 from autograd.pull_recorded import _pull_recorded  # lane w1401: the recorded pull, moved to a leaf of its own
+from autograd.no_second import no_second_text, says_no_second
 from autograd.program_slots import (
     LentSlot, _slot_copy, _slot_publish, _slots_back, _slots_inputs, _slots_name, slots_lend,
 )
@@ -163,7 +164,7 @@ def program_slots_push[E: Exec & Movable & Deinitable, KIND: Int](
             var wbuf = s[].tape.reserve(s[].ex, m)
             _fill_slot(s[].ex, Int(wbuf), m, Float32(0))
             seed = s[].tape.variable_nd(s[].ex, wbuf, shape, True)
-            var grad_node = _pull_recorded(s[], answered, seed, st.temps)
+            var grad_node = _pull_recorded[E, False](s[], answered, seed, st.temps)
             var gs = List[Tensor]()
             var vs = List[Int]()
             var first = 0
@@ -231,6 +232,11 @@ def program_slots_push[E: Exec & Movable & Deinitable, KIND: Int](
         only.give_back(s[].tape)
         control_vjp_release(s[], st)
         _slots_back(s[].ex, named)
+        # (audit w1408: the refusal a caller may answer by the matrix's rows is named, no other error is:
+        # autograd/no_second.mojo)
+        var told = String(error)
+        if says_no_second(told):
+            raise Error(no_second_text(told))
         raise error
     only.give_back(s[].tape)
     control_vjp_release(s[], st)

@@ -3533,3 +3533,7 @@ checks/native_tests/usermodel_check.mojo	usermodel/sabotage/w1389_fold_not_put_b
 # the parameters differs between the run's one launch and a launch a tensor. GPU column, NVIDIA and AMD (the runs are not
 # compiled on Apple, where the test answers at once). Written by hand, not applied, not run.
 tests/native/optimizer_one_launch_check.mojo	sequence/sabotage/w1401_run_first_tensor_only.patch	# column: gpu
+# audit w1408 (2026-01-01): autograd/no_second.mojo names the refusals of a second derivative. The arm names every error as one,
+# so that a solver would answer a device out of memory by differences of gradients. second_refusal_check
+# test_any_other_error_is_not FAILS (WRONG). Written by hand, not applied, not run.
+tests/native/second_refusal_check.mojo	autograd/sabotage/w1408_any_error_named.patch

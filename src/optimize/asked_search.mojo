@@ -41,7 +41,7 @@ from usermodel.asked import (
 )
 from usermodel.asked import AT_ANSWERED, AT_SECOND  # lane w1401: `AskedSolve._no_second`
 from usermodel.asked_vector import ASK_SECOND
-from usermodel.replay import Lent, ProgramReplay
+from usermodel.replay import Lent, ProgramReplay, replay_no_second
 from usermodel.words import UH_WORDS
 
 #: the rows a tape begins with
@@ -56,9 +56,11 @@ struct AskedProgram(Movable):
     var answer: Int  # the answer words of a row of its tape
     var replay: List[ProgramReplay]  # one, from the solve's beginning
     var words: List[DeviceBuffer[DType.float32]]  # a GPU library's args
+    var given: List[ProgramReplay]  # minimize's hessp beside the objective (audit w1408): none, or its replay
 
     def __init__(out self):
         self.on = False
+        self.given = List[ProgramReplay]()
         self.stated = AskedObjective()
         self.answer = 1
         self.replay = List[ProgramReplay]()
@@ -67,6 +69,7 @@ struct AskedProgram(Movable):
     def __init__(out self, var stated: AskedObjective, n: Int, gradient: Bool):
         """The program `asked_objective_of` found, its args given (`begin`), n variables; `gradient`: its gradient is asked."""
         self.on = stated.on
+        self.given = List[ProgramReplay]()
         self.answer = max(stated.outputs, 1 + n) if gradient else stated.outputs
         self.stated = stated^
         self.replay = List[ProgramReplay]()
@@ -78,6 +81,10 @@ struct AskedProgram(Movable):
             return
         self.replay.append(ProgramReplay(self.stated.path, where))
         self.replay[0].variables_are(n)
+        if self.stated.product.byte_length() > 0:
+            # (its variables are x and then p, which stand behind one another in a row of the tape: `_answer_second`)
+            self.given.append(ProgramReplay(self.stated.product, where + ": hessp"))
+            self.given[0].variables_are(2 * n)
         comptime if DEVICE:
             # (as optimize/asked_run.mojo's: the host's args go up once, one that lies on the device is copied into its place)
             var places: List[Int] = [0, 0, 0, 0, 0, 0, 0]
@@ -93,9 +100,20 @@ struct AskedProgram(Movable):
             return Lent(Int(self.words[0].unsafe_ptr()), 0)
         return Lent(Int(self.stated.args.unsafe_ptr()), 0)
 
+    def crossed(self) -> Int:
+        """What the function nodes of its replays moved between the host and the device. Once a solve."""
+        var moved = 0
+        for k in range(len(self.replay)):  # small-loop(none or one)
+            moved += self.replay[k].crossed()
+        for k in range(len(self.given)):  # small-loop(none or one)
+            moved += self.given[k].crossed()
+        return moved
+
     def close(mut self):
         for k in range(len(self.replay)):  # small-loop(none or one)
             self.replay[k].close()
+        for k in range(len(self.given)):  # small-loop(none or one)
+            self.given[k].close()
 
 
 struct AskedSolve[DEVICE: Bool](Movable):
@@ -220,14 +238,7 @@ struct AskedSolve[DEVICE: Bool](Movable):
     def counted(self) raises:
         """What the programs' own function nodes moved at a replay, once a solve (optimize/asked_run.mojo THE COUNT)."""
         comptime if Self.DEVICE:
-            var moved = 0
-            if self.objective.on:
-                moved += self.objective.replay[0].crossed()
-            if self.eq.on:
-                moved += self.eq.replay[0].crossed()
-            if self.iq.on:
-                moved += self.iq.replay[0].crossed()
-            for _ in range(moved):  # small-loop(the transfers of one replay's function nodes)
+            for _ in range(self.objective.crossed() + self.eq.crossed() + self.iq.crossed()):  # small-loop(the transfers of one replay's function nodes)
                 lent_home_counted()
 
     def row_at(self, t: Int, row: Int) -> Int:
@@ -366,13 +377,23 @@ def _answer_second(mut program: AskedProgram, base: Int, at: Int, n: Int) raises
     """The row at word `at`, an ASK_SECOND, answered where it lies (lane w1401): its point and its direction are the
     row's own words, its answer's first n words take H v and the next one the program's value (usermodel/replay.mojo
     `second_slots`: one call of the library). False: the replay refused the second derivative, in words that name the
-    function; nothing of the row's answer is to be read (`AskedSolve._no_second`)."""
+    function; nothing of the row's answer is to be read (`AskedSolve._no_second`). THAT REFUSAL ALONE, which carries its own
+    word (usermodel/replay.mojo `replay_no_second`): every other error ends the solve as it is.
+    WITH THE CALLER'S hessp (audit w1408) the product is that program's answer at (x, p): the row's point and direction are
+    its variables where they lie, one behind the other. Its errors are its own: no fall back."""
     var args = program.args()
     var served = True
+    if len(program.given) > 0:  # (one length test a product)
+        var into = Lent(base, at + 1 + 2 * n)
+        program.given[0].evaluate_slots(Lent(base, at + 1), args, into, into, into, False)
+        _ = len(program.words)
+        return served
     try:
         program.replay[0].second_slots(Lent(base, at + 1), args, Lent(base, at + 1 + 3 * n), Lent(base, at + 1 + n),
                                        Lent(base, at + 1 + 2 * n), 0, 0, 1)
-    except:
+    except refused:
+        if not replay_no_second(String(refused)):
+            raise refused^
         served = False
     _ = len(program.words)
     return served

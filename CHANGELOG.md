@@ -11,7 +11,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   whose rule does not define a second derivative is refused by name.
 - **`optimize.minimize` takes the exact Hessian of an objective that calls the library.** `dogleg`, `trust-exact`, `trust-ncg`,
   `trust-krylov` and `trust-constr` with an exact `hess` ask each product of the Hessian once, where they took a difference of two
-  gradients; where a function of the objective has no second derivative the difference is taken, as before.
+  gradients; where a function of the objective has no second derivative the difference is taken, as before, and any other error is raised.
+  `hessp` is read beside such an objective too.
 - **`differentiate.check_gradient(mode='forward')`** forms the program's Jacobian by columns, one forward sweep a variable. For a
   program that calls the library the forward sweep differentiates each function's derivative rule a second time, so it checks that a
   rule can be differentiated again.

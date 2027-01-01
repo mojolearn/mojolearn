@@ -361,6 +361,7 @@ def asked_again(asked: AskedObjective) -> AskedObjective:
     twin.outputs = asked.outputs
     twin.args = asked.args.copy()
     twin.bound = asked.bound.copy()
+    twin.product = asked.product.copy()
     return twin^
 
 

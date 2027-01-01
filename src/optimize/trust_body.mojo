@@ -474,7 +474,7 @@ def _form_hessian(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32
 
 def _form_hessian_asked(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, unit: PF, H: PF,
                         g: PF, spare: PF):
-    """`_form_hessian` of an objective whose program calls the library: a row a difference of two gradients along a unit
+    """`_form_hessian` of an objective whose program calls the library: a row the product asked along a unit
     vector (difference_body.mojo `asked_scheme`), then (H + H') / 2, which a difference is not to the bit. It ends where a
     gradient is pending. spare: 2 n words."""
     for j in range(n):  # small-loop(over the variables)
@@ -527,7 +527,7 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
     for dogleg and trust-exact, which take HOW_EXACT alone, the Hessian there in H. HOW_DIFFERENCE: the products by the
     difference `scheme`, whose two spare vectors are the trial point's (xt, then gt: free until a step is tried). HOW_KEPT:
     by the matrix that the formula of the settings `qs` (words.mojo KF_*) keeps. ASKS (min_methods_body.mojo): the exact
-    Hessian is a difference of two gradients (difference_body.mojo `asked_scheme`), whose gradients njev counts; x, g and
+    Hessian's products are `asked_scheme`'s (difference_body.mojo); njev counts the gradients of the ones differenced; x, g and
     the Hessian held are saved at every iteration: a round asks one iteration's products and its trial point again."""
     comptime WHOLE = METHOD == MIN_DOGLEG or METHOD == MIN_TRUST_EXACT
     comptime assert not WHOLE or HOW == HOW_EXACT, "dogleg and trust-exact take the objective's own Hessian"

@@ -939,7 +939,10 @@ def _dev_ptrs(handles: List[Int], J: Int, sizes: List[Int], n: Int) raises -> Tu
 #: operation on the same words. `op_opt` is one thread an element and reads nothing but its own element of each pointer and
 #: the step's scalars, which are the step's, not a tensor's (`_opt_args`: advanced once a step); thread e of the run's
 #: launch therefore computes what thread e - (the run's words before its tensor) of that tensor's launch computed, and
-#: writes the same words. No order exists between elements to change. What it removes: launches (J - runs a step); what
+#: writes the same words. No order exists between elements to change. WHICH TENSORS ARE JOINED IS DECIDED BY THEIR ADDRESSES
+#: ALONE, each step, so it may be an allocator's accident and differ between two runs, two machines or two vendors: it decides
+#: how many launches a step makes and no word of its answer; that is also why Apple, which joins none, answers the same words.
+#: What it removes: launches (J - runs a step); what
 #: it adds: two compares of addresses a tensor a step, on the host. Tensors that lie apart keep a launch each, as before.
 #: NOT ON APPLE: a Metal launch reads through the buffer its pointer was made from, and two tensors that lie one behind
 #: another in the address space there may still be two buffers (sequence/seq_tensor.mojo: a buffer a handle); on CUDA and

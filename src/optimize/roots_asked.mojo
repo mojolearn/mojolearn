@@ -38,7 +38,7 @@ from usermodel.arith import word_int
 from usermodel.asked import ASK_VALUE, AT_HEAD, ask_row_at, ask_tape_begin, ask_tape_words
 from usermodel.asked_vector import ASK_JACOBIAN, ASK_PULL, ASK_PUSH
 from usermodel.jacobian import ProgramDerivatives, pull_window, replayed_plan
-from usermodel.replay import Lent
+from usermodel.replay import Lent, replay_no_second
 from usermodel.words import UH_WORDS
 
 
@@ -182,10 +182,13 @@ struct RootAsks(Movable):
             program.jacobian(point, into, Lent(base, at + 1 + 3 * n), n)
         elif kind == ASK_PUSH:
             # lane w1261: J v, v the row's direction words; the values go where nobody reads them. A refusal (a rule of the
-            # program that is first order alone) is marked, so that the entry solves again with the matrix
+            # program that is first order alone) is marked, so that the entry solves again with the matrix; any other error
+            # goes out as it is (audit w1408)
             try:
                 program.push(point, Lent(base, at + 1 + n), Lent(base, self.spare), into)
             except refused:
+                if not replay_no_second(String(refused)):
+                    raise refused^
                 raise Error(String(PRODUCT_REFUSED) + String(refused))
         else:
             raise Error("RuntimeError: " + where + ": start " + String(t) + " asked a kind of evaluation (" + String(kind)

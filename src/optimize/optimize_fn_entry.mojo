@@ -165,11 +165,11 @@ from optimize.rules_fn_run import (
 from optimize.value_objects import RulePrograms
 from optimize.words import MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
-from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of  # lane w1245
+from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of, asked_product_of  # lane w1245
 from optimize.asked_methods_run import AskedAnswers, KeptIterates, asked_simplex_solve  # lane w1264
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS, uh_in_size
-from optimize.difference_body import DIFF_GIVEN  # lane w1354: minimize's hessp
+from optimize.difference_body import DIFF_ASKED, DIFF_GIVEN  # lane w1354: minimize's hessp
 from optimize.given_product import plan_with_product
 from optimize.words import MIN_TRUST_KRYLOV, MIN_TRUST_NCG
 
@@ -2156,7 +2156,7 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     """What trust-constr takes beside minimize's linear rows (lane w813): constraints that are programs, the settings of a
     Hessian kept by BFGS or SR1 (scipy's HessianUpdateStrategy classes: their defaults and refusals), and the bounds of
     `block` (`_sqp_block`) that are held inside. `asked` (lane w1254): the objective where its program calls the library,
-    taken here: its Hessian is a difference of gradients; and a constraint's that does is a matrix kept by BFGS or SR1,
+    taken here: its Hessian's products are `asked_scheme`'s; and a constraint's that does is a matrix kept by BFGS or SR1,
     SciPy's own default of a NonlinearConstraint."""
     var rules = TrustRules()
     var programs = rule_programs(q[unsafe_offset=_I_EQ_PROGRAM], q[unsafe_offset=_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
@@ -2377,9 +2377,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         var args = _user_args(a, q, f, lent, bound)  # (lane w829)
         if products != 0:
             if asked.on:
-                raise Error("ValueError: " + where + ": the objective's program calls functions of the library, and its solve takes no "
-                            + "hessp: give hess='2-point' or '3-point', or none")
-            if bound.any():  # (both programs are bound on the host: args lent on the device come home, counted)
+                # audit w1408: replayed by the rounds as the objective is, in the place of its second derivative
+                asked.product = asked_product_of(products, n, len(args) + bound.room, where)
+            elif bound.any():  # (both programs are bound on the host: args lent on the device come home, counted)
                 args = _args_home(a, q, f, lent)
                 bound = LentParts()
         if asked.on:
@@ -2393,7 +2393,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
             bound.at[t] += len(plan) - len(args)  # a bound program's last words are its args (usermodel/lower.mojo)
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
         var product_words = 0
-        if products != 0:
+        if products != 0 and not asked.on:
             var product = _hessp_plan(products, args, n, where)
             product_words = um_plan_header(product, UH_SLOTS)
             plan = plan_with_product(plan, product)
@@ -2542,7 +2542,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block, asked)
             if products != 0:
-                rules.schemes[DF_HESS] = Float32(DIFF_GIVEN)
+                rules.schemes[DF_HESS] = Float32(DIFF_ASKED if rules.asked.on else DIFF_GIVEN)
             if rules.asked.on:
                 request.bound = LentParts()  # (the args are the replay's to read, not a plan's)
             swap(rules.held, held.rows)
@@ -2556,7 +2556,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                 sqp_block.extend(system^)
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
         if products != 0:
-            scheme = DIFF_GIVEN
+            scheme = DIFF_ASKED if asked.on else DIFF_GIVEN  # (asked: an ASK_SECOND, which the rounds answer by hessp's program)
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT
             sqp_block = _kept_settings(a, q, f, n, where)

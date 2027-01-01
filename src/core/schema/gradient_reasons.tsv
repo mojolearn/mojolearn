@@ -492,7 +492,8 @@ pce.joint_sample	draw	its points are draws; joint_inv of drawn uniforms has the 
 # ---- lane w1300: optimization over manifolds
 manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
-# ---- lane w1291: optimal transport
+# ---- lane w1291: optimal transport (ot.plan_vjp, by its name a gradient, has none of its own: so the two entropic Gromov-Wasserstein
+# functions, whose rule repeats it, are differentiated once and a second derivative of them is refused by name)
 ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit
 # ---- lane w1361: machine learning on time series (the distances, envelopes, means, scalings, kernels and profiles have rules)
 tsml.rocket_fit	draw	kernels drawn by a seed for the shape of the series

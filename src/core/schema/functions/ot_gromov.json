@@ -69,7 +69,7 @@
     },
     {
       "name": "entropic_gromov_wasserstein",
-      "doc": "The entropic Gromov-Wasserstein plan: the distortion of gromov_wasserstein with epsilon sum(T log T) added, by Sinkhorn solves of its gradient until the plan stands. Returns T, (m, n), float32; with log=True also gw_dist, its distortion, and niter. In a recording mojolearn.ops Session T carries gradients in C1, C2, p and q (solver='PGD'; of 'PPA' use entropic_gromov_wasserstein2). Example: between the one-place spaces [[0.]] and [[0.]] it is [[1.]].",
+      "doc": "The entropic Gromov-Wasserstein plan: the distortion of gromov_wasserstein with epsilon sum(T log T) added, by Sinkhorn solves of its gradient until the plan stands. Returns T, (m, n), float32; with log=True also gw_dist, its distortion, and niter. In a recording mojolearn.ops Session T carries gradients in C1, C2, p and q (solver='PGD'; of 'PPA' use entropic_gromov_wasserstein2): first derivatives, since the plan's own gradient, ot.plan_vjp, has none; for a second one take differences of the gradient. Example: between the one-place spaces [[0.]] and [[0.]] it is [[1.]].",
       "signature": ["C1", "C2", "p", "q", "loss_fun", "epsilon", "symmetric", "G0", "max_iter", "tol", "solver", "warmstart", "verbose", "log", "*", "device"],
       "entry": {"operation": 13},
       "params": ["loss_fun", "epsilon", "symmetric", {"like": "max_iter", "default": 1000}, "tol", "solver", "warmstart", "verbose", "log", "device"],
@@ -82,7 +82,7 @@
     },
     {
       "name": "entropic_gromov_wasserstein2",
-      "doc": "The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q.",
+      "doc": "The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q: first derivatives; for a second one take differences of the gradient.",
       "signature": ["C1", "C2", "p", "q", "loss_fun", "epsilon", "symmetric", "G0", "max_iter", "tol", "solver", "warmstart", "verbose", "log", "*", "device"],
       "entry": {"operation": 13},
       "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
