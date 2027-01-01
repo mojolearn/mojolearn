@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_gain.mojo b/sensitivity/cells_gain.mojo
+--- a/sensitivity/cells_gain.mojo
++++ b/sensitivity/cells_gain.mojo
+@@ -264,3 +264,3 @@
+     elif CELL == SC_EG_CENTRE:  # the slopes a less their sum b times the weight
+-        d0[unsafe_offset=i] = dsub(a[unsafe_offset=i], dmul(c[unsafe_offset=_n(p, GP_S) + i], b[unsafe_offset=0]))
++        d0[unsafe_offset=i] = a[unsafe_offset=i]  # SABOTAGE S4-weight-slopes-uncentred
+     else:

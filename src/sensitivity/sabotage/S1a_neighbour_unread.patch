@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -217,3 +217,3 @@
+             if g != middle:
+-                from_ = u - 1 if g > middle else u + 1
++                from_ = u  # SABOTAGE S1a-neighbour-unread
+         var beside = d0.unsafe_offset(from_ * pl_state(d) + own.x)

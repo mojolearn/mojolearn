@@ -198,12 +198,33 @@ def owlqn_objective[SP: Bool, //](
     """
     # lane/linear-apple: the l1 norm comes home with the loss (one
     # synchronize); the same kernel on the same `x`, after the same launches.
+    owlqn_queued(ctx, f, x, grad, l1_penalty, pg_limit, pseudo)
+    var tmp = f.objective_home(ctx, Int(pseudo.unsafe_ptr()), pg_limit)
+    return owlqn_value(f, tmp, l1_penalty)
+
+
+@always_inline
+def owlqn_queued[SP: Bool, //](
+    ctx: DeviceContext,
+    mut f: GLMWithData[SP],
+    mut x: DeviceBuffer[DType.float32],
+    mut grad: DeviceBuffer[DType.float32],
+    l1_penalty: Float32,
+    pg_limit: Int,
+    mut pseudo: DeviceBuffer[DType.float32],
+) raises:
+    """`owlqn_objective`'s launches, ENQUEUED (lane w1443: the fits of several
+    members enqueue one a member and wait once, qn_members.mojo)."""
     f.enqueue_objective(ctx, x, grad, pg_limit, False)
     update_pseudo(ctx, x, grad, l1_penalty, pg_limit, pseudo, f.dims.n_param)
     f.enqueue_grad_size(ctx, pseudo)
-    var tmp = f.objective_home(ctx, Int(pseudo.unsafe_ptr()), pg_limit)
-    var pen = f.last_pen
-    return ftz(tmp + ftz(l1_penalty * pen))
+
+
+@always_inline
+def owlqn_value[SP: Bool, //](f: GLMWithData[SP], tmp: Float32, l1_penalty: Float32) -> Float32:
+    """`owlqn_objective`'s host statement on the objective `tmp` and the l1
+    norm that came home with it."""
+    return ftz(tmp + ftz(l1_penalty * f.last_pen))
 
 
 def projected_step_kernel(

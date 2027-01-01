@@ -34,7 +34,7 @@
     },
     {
       "name": "diffusion_pseudotime",
-      "doc": "Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root, 1 at the farthest node. With n_branchings above 0 the nodes are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices). Nodes at equal distances are taken in the order of their index. The map's numbers are kept on the host, where the answers are given; the distances run on the library's device.",
+      "doc": "Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root, 1 at the farthest node. With n_branchings above 0 the nodes are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices). Nodes at equal distances are taken in the order of their index. The map's numbers are kept on the host, where the answers are given; the distances run on the library's device, to which a call copies the map once; with n_branchings above 0 the search reads a few numbers back a step.",
       "signature": ["diffmap", "root", "*", "n_dcs", "n_branchings", "min_group_size", "allow_kendall_tau_shift", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.manifold.functions.v1", "operation": 1, "host": "spectral/fn_entry.mojo manifold_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 1},

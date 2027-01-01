@@ -30,6 +30,9 @@ from cvxlayers.request import CvArray, CvRequest, G_COUNT
 from cvxlayers.system_cells import (
     CvProgram, SY_ADD, SY_BACK, SY_COLUMN, SY_COPY, SY_FORWARD, SY_PIVOTS, SY_TRAIL, sy_cell, sy_end, sy_first,
 )
+from cvxlayers.system_cells import (  # lane w1442: read by the arm alone
+    CV_BLOCK, CV_BLOCKED, SY_BACK_BLOCK, SY_BACK_REST, SY_BLOCK, SY_FORWARD_BLOCK, SY_FORWARD_REST, SY_PANEL, SY_REST, sy_block_cell,
+)
 from cvxlayers.words import CV_ADJOINT_REFINE, CV_REFINE, CvLayout, CvShape, FORM_MATRIX, PW_FORM, SC_NIT, SC_RUN, cv_shape, cv_spread
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.simplex_body import PI, PW, VF, VI, VW
@@ -106,7 +109,10 @@ def system_stage_kernel[S: Int](ws: PW, n: Int32, z: Int32, l: Int32, k: Int32, 
     if t >= Int(count):
         return
     var shape = CvShape(Int(n), Int(z), Int(l), Int(k), Int(m))
-    sy_cell[S](CvLayout(shape, adjoint != 0), ws, Int(arg), Int(first) + t)
+    comptime if S >= SY_BLOCK:
+        sy_block_cell[S](CvLayout(shape, adjoint != 0), ws, Int(arg), Int(first) + t)
+    else:
+        sy_cell[S](CvLayout(shape, adjoint != 0), ws, Int(arg), Int(first) + t)
 
 
 def simplex_kernel(src: PF, dst: PF, radius: UInt64, step: Int64, count: Int64, lines: Int64):
@@ -174,12 +180,28 @@ struct _Call(Movable):
 
     def factor(mut self, g: CvShape, adjoint: Bool, nr: Int) raises:
         """cvxlayers/system_cells.mojo `sy_factor`."""
+        comptime if CV_BLOCKED:
+            for j in range(0, nr, CV_BLOCK):  # driver-loop: over the blocks of the factor's columns
+                self.system[SY_BLOCK](g, adjoint, nr, j)
+                self.system[SY_PANEL](g, adjoint, nr, j)
+                self.system[SY_REST](g, adjoint, nr, j)
+            return
         for j in range(nr - 1):  # driver-loop: over the factor's columns
             self.system[SY_COLUMN](g, adjoint, nr, j)
             self.system[SY_TRAIL](g, adjoint, nr, j)
 
     def solve(mut self, g: CvShape, adjoint: Bool, nr: Int, which: Int) raises:
         """`sy_solve`."""
+        comptime if CV_BLOCKED:
+            for j in range(0, nr, CV_BLOCK):  # driver-loop: over the blocks of the factor's columns, forward
+                self.system[SY_FORWARD_BLOCK](g, adjoint, nr, which * nr + j)
+                self.system[SY_FORWARD_REST](g, adjoint, nr, which * nr + j)
+            self.system[SY_PIVOTS](g, adjoint, nr, which)
+            for back in range(0, nr, CV_BLOCK):  # driver-loop: over the blocks, the last first
+                var j = (nr - 1) // CV_BLOCK * CV_BLOCK - back
+                self.system[SY_BACK_BLOCK](g, adjoint, nr, which * nr + j)
+                self.system[SY_BACK_REST](g, adjoint, nr, which * nr + j)
+            return
         for j in range(nr - 1):  # driver-loop: over the factor's columns, forward
             self.system[SY_FORWARD](g, adjoint, nr, which * nr + j)
         self.system[SY_PIVOTS](g, adjoint, nr, which)

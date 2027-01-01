@@ -117,7 +117,7 @@ from spectral.spectral_native_api import SPECTRAL_KNN_REFUSED
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_RAW  # lane w709: `solver`, SPECTRAL_SOLVER_*
 from spectral.impl.sparse.op.coo_ops import coo_remove_diagonal
-from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep, transform_dpt
+from spectral.impl.preprocessing.detail.diffmap import DptThere, transform_diffmap_keep, transform_dpt
 from spectral.impl.preprocessing.detail.dpt_branch import transform_dpt_branches
 from spectral.diffmap_words import diffmap_eigenvalue
 from core.hostptr import f32_ptr, i32_ptr
@@ -632,34 +632,35 @@ def spectral_dpt_host(
     root: Int,
     mut pseudotime: List[Float32],
     mut scale: List[Float32],
+    branchings: Int = 0,
+    min_cells: Int = 0,
+    shift: Bool = False,
+    answer: Int = 0,
 ) raises -> Int:
-    """The diffusion pseudotime (lane sc-dpt-1, 2026-11-28; Scanpy `tl.dpt`, n_branchings 0) of a fitted
+    """The diffusion pseudotime (lane sc-dpt-1, 2026-11-28; Scanpy `tl.dpt`) of a fitted
     diffusion map to cell `root`: `eigenvalues` / `eigenvectors` the host addresses of the map's eigenvalues and
     its n_samples x stride eigenvectors, the first `n_dcs` components used
     (`spectral/impl/preprocessing/detail/diffmap.mojo` `transform_dpt` on this binding's context). `pseudotime`
     comes back with n_samples words and `scale` with one (the largest finite distance, -1 for none). Returns 1,
-    the output width. The shapes were checked by the caller (`spectral_dpt_check`)."""
+    the output width. The shapes were checked by the caller (`spectral_dpt_check`).
+
+    `branchings` above 0 (lane w1060; spectral/dpt_branch_words.mojo), where a cell has a finite distance: 3 x n_samples int32
+    words at the host address `answer` too, each cell's group, its place in the order by group and pseudotime, and that order's
+    cells. The map goes to the device once for both (lane w1442: it went again for the branchings, and the pseudotimes too)."""
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
     trace.header(
         "diffusion pseudotime: n_samples=" + String(n_samples) + " stride=" + String(stride)
         + " n_dcs=" + String(n_dcs) + " root=" + String(root)
     )
-    var m = transform_dpt(ctx, eigenvalues, eigenvectors, n_samples, stride, n_dcs, root, pseudotime, trace)
+    var there = DptThere(ctx, eigenvalues, eigenvectors, n_samples, stride, n_dcs)
+    var m = transform_dpt(ctx, there, n_samples, stride, n_dcs, root, pseudotime, trace)
     scale = List[Float32](length=1, fill=m)
+    if branchings > 0 and m >= Float32(0):
+        var words = transform_dpt_branches(ctx, eigenvalues, eigenvectors, there^, n_samples, stride, n_dcs, root, branchings,
+                                           min_cells, shift)
+        unsafe_memcpy(dest=i32_ptr(answer), src=words.unsafe_ptr(), count=len(words))
     return 1
-
-
-def spectral_dpt_branches_host(eigenvalues: Int, eigenvectors: Int, n_samples: Int, stride: Int, n_dcs: Int, root: Int,
-                               branchings: Int, min_cells: Int, shift: Bool, pseudotime: List[Float32],
-                               answer: Int) raises:
-    """The branchings of a map (lane w1060; Scanpy `tl.dpt`, n_branchings > 0: spectral/dpt_branch_words.mojo) whose
-    pseudotimes `spectral_dpt_host` answered: 3 x n_samples int32 words at the host address `answer`, each cell's
-    group, its place in the order by group and pseudotime, and that order's cells."""
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var words = transform_dpt_branches(ctx, eigenvalues, eigenvectors, n_samples, stride, n_dcs, root, branchings,
-                                       min_cells, shift, pseudotime)
-    unsafe_memcpy(dest=i32_ptr(answer), src=words.unsafe_ptr(), count=len(words))
 
 
 # ---- dense affinity routes (lane cpu2-l9-neighbors, 2026-10-04) ----------

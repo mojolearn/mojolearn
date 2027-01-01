@@ -1059,8 +1059,16 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     mut trace: IdentityTrace,
     waddr: Int,
     alphas: List[Float32],
+    members: Int = 1,
 ) raises -> Tuple[Int, Int32, Int32]:
-    """KRR_IDN_PTR_IN: `kernel_ridge_fit_host` with X and y read from the
+    """`members` (lane w1431; core/abi/abi_members.mojo): 1, a fit. More: the targets are `members` fits' targets
+    side by side (n_targets / members columns each, member after member), each column with its own penalty in
+    `alphas` (`_krr_solve_each`: K formed once, one factorization a different penalty, a right-hand side solved in
+    its own thread, so a member's words are the ones its lone fit has), and `dual_out` receives the duals MEMBER BY
+    MEMBER: member m's n_samples x (n_targets / members) words, row-major, at float 4 m n_samples n_targets / members
+    (one gather launch a column on the device, then the one download: no host word is moved twice). A lone fit: one
+    compare.
+    KRR_IDN_PTR_IN: `kernel_ridge_fit_host` with X and y read from the
     caller's addresses on the device and `dual_coef_` copied into
     `dual_out` (n_samples x n_targets). The same launches in the same order
     as the list route at its default scheduling; the
@@ -1093,7 +1101,17 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     # TOMBSTONE: _upload_checked on the fit X and y (synchronising first-non-finite scans, DEVIATION 1686 text) removed 2026-11-09 by lane a8a-device-x-fit-svm-gp-krr; recoverable at 0ce88411d3 (docs/TOMBSTONES.md).
     var qx = DeviceQueryX(ctx, xaddr, n_samples, n_features)
     var dy = ctx.enqueue_create_buffer[DType.float32](n_samples * n_targets)
-    fold_x_fill(ctx, dy, yaddr, n_samples * n_targets)  # (a KernelPCA's pre-image targets may lie in a hand-off slot)
+    # (lane w1431) the fits of several members: `yaddr` names ONE member's targets, which every member reads; they are
+    # laid side by side on the device, a gather launch a column (no host word is written for it)
+    if members < 1 or (members > 1 and (len(alphas) != n_targets or n_targets % members != 0)):
+        raise Error("kernel_ridge_fit: the fits of several members need one penalty a target and a whole count "
+                    + "of targets a member")
+    var dper = List[DeviceBuffer[DType.float32]]()  # (one member's targets; none, and no buffer, for a lone fit)
+    if members > 1:
+        dper.append(ctx.enqueue_create_buffer[DType.float32](n_samples * (n_targets // members)))
+        fold_x_fill(ctx, dper[0], yaddr, n_samples * (n_targets // members))
+    else:
+        fold_x_fill(ctx, dy, yaddr, n_samples * n_targets)  # (a KernelPCA's pre-image targets may lie in a hand-off slot)
     var precomputed = kp.kernel == KM_KERNEL_PRECOMPUTED
     if precomputed:
         if n_features != n_samples:
@@ -1119,11 +1137,8 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     var each = len(alphas) > 0
     if not each:
         _krr_validate_alpha(alpha)
-
-    if weighted:
-        _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
-    trace.record_device(ctx, "krr.input", qx.x, n_samples * n_features)
-
+    # (lane w1443: made before the first launch over `dper` and `dy`, so that a device without room for them refuses with
+    # nothing queued over buffers this frame releases; the same buffers)
     var dk = ctx.enqueue_create_buffer[DType.float32](n_samples * n_samples)
     var na = ctx.enqueue_create_buffer[DType.float32](n_samples)
     var nb = ctx.enqueue_create_buffer[DType.float32](n_samples)
@@ -1133,7 +1148,18 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     var cws = ctx.enqueue_create_buffer[DType.float32](
         kernel_ridge_workspace_floats(n_samples)
     )
+    if members > 1:
+        # (after the refusals above: nothing is queued over `dper` that a refusal would leave behind)
+        var per = n_targets // members
+        for m in range(members):  # driver-loop: over the members (their copies of the targets)
+            for c in range(per):  # driver-loop: over a member's targets (a gather launch each)
+                _krr_target(ctx, dy, dper[0], n_samples, n_targets, m * per + c, per, c)
+
+    if weighted:
+        _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
+    trace.record_device(ctx, "krr.input", qx.x, n_samples * n_features)
     ctx.synchronize()
+    _ = len(dper)  # (past the drain: the members' gather launches read it)
     # The setup drain above made X's status words valid: a flagged X is
     # refused by the door before any kernel launch reads it.
     var finite_word = qx.finite_word()
@@ -1182,7 +1208,13 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     # after the drain that the B arm's read-free factor needed on every fit)
     var info0 = 0
     if each:
-        _krr_solve_each(ctx, dk, dy, cws, n_samples, n_targets, alphas, trace)
+        try:
+            _krr_solve_each(ctx, dk, dy, cws, n_samples, n_targets, alphas, trace)
+        except error:
+            # (lane w1443) the copy of K refused for want of room: the kernel matrix's launches end before the buffers
+            # they read are released
+            ctx.synchronize()
+            raise error^
     else:
         info0 = kernel_ridge_solve(
             ctx, dk, dy, cws, n_samples, n_targets, alpha, trace,
@@ -1194,8 +1226,20 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
         _krr_least_squares(ctx, dk, dy, n_samples, n_targets, alpha, trace)
     if weighted:
         _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
-    _download_into(ctx, dy, dual_out, n_samples * n_targets)
-    ctx.synchronize()
+    if members > 1:
+        # (lane w1431) the duals member by member: each column to its member's block, on the device (the column
+        # gather `_krr_solve_each` uses, enqueued with no wait), then the one download
+        var per = n_targets // members
+        var dm = ctx.enqueue_create_buffer[DType.float32](n_samples * n_targets)
+        for m in range(members):  # driver-loop: over the members (their blocks of the download)
+            for c in range(per):  # driver-loop: over a member's targets (a gather launch each)
+                _krr_target(ctx, dm, dy, n_samples, per, m * n_samples * per + c, n_targets, m * per + c)
+        _download_into(ctx, dm, dual_out, n_samples * n_targets)
+        ctx.synchronize()
+        _ = dm^
+    else:
+        _download_into(ctx, dy, dual_out, n_samples * n_targets)
+        ctx.synchronize()
     _ = dsw^
     _ = qx^
     _ = dy^

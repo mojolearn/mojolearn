@@ -26,9 +26,20 @@ def average_runs(n: Int) -> Int:
 
 
 @always_inline
-def average_part[WEIGHTED: Bool](values: AverageD64P, weights: AverageF32P, n: Int, cols: Int, take: Int, outs: Int,
-                                 runs: Int, dst: AverageD64P, u: Int):
-    """Unit `u` = (block x outs + output) x runs + run: two words at dst[2 u], the run's weighted sum and its weight."""
+def average_number[V: DType](values: MutPointer[Scalar[V], MutAnyOrigin], at: Int) -> D64:
+    """Number `at` of an answer: a float64's word, or a float32 widened exactly."""
+    comptime if V == DType.float32:
+        return dfrom_f32(rebind[Float32](values.unsafe_load(at)))
+    else:
+        return rebind[UInt64](values.unsafe_load(at))
+
+
+@always_inline
+def average_part[WEIGHTED: Bool, V: DType = DType.uint64](
+        values: MutPointer[Scalar[V], MutAnyOrigin], weights: AverageF32P, n: Int, cols: Int, take: Int, outs: Int, runs: Int,
+        dst: AverageD64P, u: Int):
+    """Unit `u` = (block x outs + output) x runs + run: two words at dst[2 u], the run's weighted sum and its weight. V: the
+    answer's numbers, float64 words or float32."""
     var cell = u // runs
     var run = u - cell * runs
     var block = cell // outs
@@ -36,7 +47,7 @@ def average_part[WEIGHTED: Bool](values: AverageD64P, weights: AverageF32P, n: I
     var total = D64_ZERO
     var weight = D64_ZERO
     for r in range(run * AVERAGE_RUN, min((run + 1) * AVERAGE_RUN, n)):  # native data loop (one run's rows)
-        var v = values.unsafe_load((block * n + r) * cols + column)
+        var v = average_number[V](values, (block * n + r) * cols + column)
         comptime if WEIGHTED:
             var w = dfrom_f32(weights.unsafe_load(r))
             total = dadd(total, dmul(w, v))
@@ -81,9 +92,9 @@ def row_averages_host(values: Int, weights: Int, n: Int, cols: Int, take: Int, o
         var p = AverageD64P(unsafe_from_address=parts_at)
         for u in range(t * chunk, min((t + 1) * chunk, units)):  # native data loop (one task's runs)
             if weights != 0:
-                average_part[True](v, w, n, cols, take, outs, runs, p, u)
+                average_part[True, DType.uint64](v, w, n, cols, take, outs, runs, p, u)
             else:
-                average_part[False](v, w, n, cols, take, outs, runs, p, u)
+                average_part[False, DType.uint64](v, w, n, cols, take, outs, runs, p, u)
 
     host_parallelize(add, tasks)
 

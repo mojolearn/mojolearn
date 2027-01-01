@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -145,3 +145,3 @@
+     """The residuals' standard deviation: 1 where they are in units of it, else the one fitted to their sum of squares (module note)."""
+-    if _n(p, PW_KNOWN) != 0:
++    if _n(p, PW_KNOWN) >= 0:  # SABOTAGE S1a-deviation-unfitted
+         return D64_ONE

@@ -1,7 +1,7 @@
 diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
 --- a/glm/linear_member.mojo
 +++ b/glm/linear_member.mojo
-@@ -1162,7 +1162,7 @@
+@@ -1224,7 +1224,7 @@
          centers[i] = center
          var group = -1
          for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)

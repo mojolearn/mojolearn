@@ -1,7 +1,7 @@
 --- a/core/row_averages.mojo
 +++ b/core/row_averages.mojo
 @@ -39,8 +39,8 @@
-         var v = values.unsafe_load((block * n + r) * cols + column)
+         var v = average_number[V](values, (block * n + r) * cols + column)
          comptime if WEIGHTED:
              var w = dfrom_f32(weights.unsafe_load(r))
 -            total = dadd(total, dmul(w, v))

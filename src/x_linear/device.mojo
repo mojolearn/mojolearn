@@ -4380,17 +4380,7 @@ def _glm_grid_objective_enqueue(
     waits; on Apple the witness checks each try."""
     var tries = 0
     while True:
-        var nonce = wit.begin()
-        ctx.enqueue_function[glm_obj_map_kernel](x, y, Int32(n), Int32(d), Int32(fi), power, Int32(link), Int32(sw),
-                                                 theta, eta, lt, wit.p(), Int32(0), nonce,
-                                                 grid_dim=rows_grid, block_dim=XG_TPB)
-        var nb = fold_blocks(n)
-        ctx.enqueue_function[glm_obj_parts_kernel](lt, Int32(n), Int32(nb), fparts, wit.p(), Int32(rows_grid), nonce,
-                                                   grid_dim=_xg_blocks(nb), block_dim=XG_TPB)
-        ctx.enqueue_function[glm_obj_finish_kernel](fparts, Int32(nb), Int32(d), theta, alpha, sc, Int32(1),
-                                                    wit.p(), Int32(rows_grid + _xg_blocks(nb)), nonce,
-                                                    grid_dim=1, block_dim=1)
-        var count = rows_grid + _xg_blocks(nb) + 1
+        var count = glm_objective_queued(ctx, theta, x, y, eta, lt, fparts, sc, n, d, fi, power, link, sw, alpha, wit)
         if wit.ok(ctx, count, "GLM objective"):
             break
         tries += 1
@@ -4398,8 +4388,73 @@ def _glm_grid_objective_enqueue(
             wit.fail()
 
 
+# ---- ONE GUARDED UNIT OF THE NEWTON LOOP, ENQUEUED (lane w1431). Each of these four is the launches of one witnessed
+# unit of `_glm_fit_grid` with NO wait and no check: it takes the witness's next nonce and answers the unit's witness
+# words. The lone fit checks the unit at once (`Witness.ok`: a wait on Apple, nothing elsewhere); the fits of several
+# members (x_linear/glm_members.mojo) enqueue every live member's unit and check them behind one wait. The launches
+# were written in both files; they are these now, inlined, so a lone fit runs the statements it ran.
+@always_inline
+def glm_objective_queued(
+    mut ctx: DeviceContext, theta: FP, x: FP, y: FP, eta: FP, lt: FP, fparts: FP, sc: FP,
+    n: Int, d: Int, fi: Int, power: Float32, link: Int, sw: Int, alpha: Float32, mut wit: Witness,
+) raises -> Int:
+    """The objective at theta into sc[1] (the map on the grid, the parts, the finish); eta holds its linear predictor
+    afterwards."""
+    var rows_grid = _xg_blocks(n)
+    var nb = fold_blocks(n)
+    var nonce = wit.begin()
+    ctx.enqueue_function[glm_obj_map_kernel](x, y, Int32(n), Int32(d), Int32(fi), power, Int32(link), Int32(sw),
+                                             theta, eta, lt, wit.p(), Int32(0), nonce,
+                                             grid_dim=rows_grid, block_dim=XG_TPB)
+    ctx.enqueue_function[glm_obj_parts_kernel](lt, Int32(n), Int32(nb), fparts, wit.p(), Int32(rows_grid), nonce,
+                                               grid_dim=_xg_blocks(nb), block_dim=XG_TPB)
+    ctx.enqueue_function[glm_obj_finish_kernel](fparts, Int32(nb), Int32(d), theta, alpha, sc, Int32(1),
+                                                wit.p(), Int32(rows_grid + _xg_blocks(nb)), nonce,
+                                                grid_dim=1, block_dim=1)
+    return rows_grid + _xg_blocks(nb) + 1
+
+
+@always_inline
+def glm_deriv_queued(mut ctx: DeviceContext, y: FP, n: Int, power: Float32, link: Int, sw: Int, eta: FP, gr: FP, hr: FP,
+                     mut wit: Witness) raises -> Int:
+    """The rows' derivatives at the linear predictor `eta` into gr and hr."""
+    var rows_grid = _xg_blocks(n)
+    var nonce = wit.begin()
+    ctx.enqueue_function[glm_deriv_kernel](y, Int32(n), power, Int32(link), Int32(sw), eta, gr, hr, wit.p(), Int32(0),
+                                           nonce, grid_dim=rows_grid, block_dim=XG_TPB)
+    return rows_grid
+
+
+@always_inline
+def glm_cell_parts_queued(mut ctx: DeviceContext, x: FP, gr: FP, hr: FP, n: Int, d: Int, m: Int, nb: Int, b0: Int,
+                          bc: Int, parts: FP, mut wit: Witness) raises -> Int:
+    """The cells' parts of the row blocks b0 .. b0 + bc - 1 (all of them off Apple: `_glm_blocks_slice`)."""
+    var grid = _xg_blocks(glm_slot_bound(m) * bc)
+    var nonce = wit.begin()
+    ctx.enqueue_function[glm_cell_parts_kernel](x, gr, hr, Int32(n), Int32(d), Int32(m), Int32(nb), Int32(b0), Int32(bc),
+                                                parts, wit.p(), Int32(0), nonce, grid_dim=grid, block_dim=XG_TPB)
+    return grid
+
+
+@always_inline
+def glm_cell_combine_queued(mut ctx: DeviceContext, parts: FP, d: Int, m: Int, nb: Int, g: FP, h: FP,
+                            mut wit: Witness) raises -> Int:
+    """g and h rebuilt from the cells' parts."""
+    var grid = _xg_blocks(glm_slot_bound(m))
+    var nonce = wit.begin()
+    ctx.enqueue_function[glm_cell_combine_kernel](parts, Int32(d), Int32(m), Int32(nb), g, h, wit.p(), Int32(0), nonce,
+                                                  grid_dim=grid, block_dim=XG_TPB)
+    return grid
+
+
+@always_inline
+def glm_slot_bound(m: Int) -> Int:
+    """The bound of the cells' slots a Newton step's parts are sized and launched by."""
+    return m + m * (m + 1) // 2 + 4 * 64
+
+
 def _glm_grid_objective(
-    mut ctx: DeviceContext, theta: FP, x: FP, y: FP, eta: FP, lt: FP, tw: FP, fparts: FP, sc: FP,
+    mut ctx: DeviceContext, theta: FP, x: FP, y: FP, eta: FP, lt: FP, fparts: FP, sc: FP,
     sc_buf: DeviceBuffer[DType.float32], hsc: FP,
     n: Int, d: Int, fi: Int, power: Float32, link: Int, sw: Int, alpha: Float32, rows_grid: Int,
     mut wit: Witness, gr: FP, hr: FP,
@@ -4460,7 +4515,8 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
     var dyv = ctx.enqueue_create_buffer[DType.float32](m)
     var dslp = ctx.enqueue_create_buffer[DType.float32](glm_slope_blocks(m))
     var dgm = ctx.enqueue_create_buffer[DType.int32](1)
-    var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(n, 3, 0))
+    # (lane w1431: a team scratch `dtw` was made and zeroed here and handed to `_glm_grid_objective`, whose launches
+    # never read it; it is gone, with its fill)
     var dfparts = ctx.enqueue_create_buffer[DType.float32](max(2 * fold_blocks(n), 1))
     var hsc_l = List[Float32](length=8, fill=Float32(0))
     var hscp = FP(unsafe_from_address=Int(hsc_l.unsafe_ptr()))
@@ -4472,9 +4528,8 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     dsc.enqueue_fill(Float32(0))
     dh.enqueue_fill(Float32(0))
-    dtw.enqueue_fill(Float32(0))
     var rows_grid = _xg_blocks(n)
-    var slot_ub = m + m * (m + 1) // 2 + 4 * 64
+    var slot_ub = glm_slot_bound(m)
     var slot_grid = _xg_blocks(slot_ub)
     var nb = fold_blocks(n)
     var dparts = ctx.enqueue_create_buffer[DType.float32](max(slot_ub * nb, 1))
@@ -4528,16 +4583,16 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
 
     var iters = 0
     var converged = False
-    var f = _glm_grid_objective(ctx, FP(unsafe_from_address=Int(dres.unsafe_ptr())), FP(unsafe_from_address=Int(dx.unsafe_ptr())), FP(unsafe_from_address=Int(dy.unsafe_ptr())), FP(unsafe_from_address=Int(deta.unsafe_ptr())), FP(unsafe_from_address=Int(dlt.unsafe_ptr())), FP(unsafe_from_address=Int(dtw.unsafe_ptr())), FP(unsafe_from_address=Int(dfparts.unsafe_ptr())), FP(unsafe_from_address=Int(dsc.unsafe_ptr())), dsc, hscp, n, d, fi, power, link, sw, alpha, rows_grid, wit, FP(unsafe_from_address=Int(dgr.unsafe_ptr())), FP(unsafe_from_address=Int(dhr.unsafe_ptr())))
+    var f = _glm_grid_objective(ctx, FP(unsafe_from_address=Int(dres.unsafe_ptr())), FP(unsafe_from_address=Int(dx.unsafe_ptr())), FP(unsafe_from_address=Int(dy.unsafe_ptr())), FP(unsafe_from_address=Int(deta.unsafe_ptr())), FP(unsafe_from_address=Int(dlt.unsafe_ptr())), FP(unsafe_from_address=Int(dfparts.unsafe_ptr())), FP(unsafe_from_address=Int(dsc.unsafe_ptr())), dsc, hscp, n, d, fi, power, link, sw, alpha, rows_grid, wit, FP(unsafe_from_address=Int(dgr.unsafe_ptr())), FP(unsafe_from_address=Int(dhr.unsafe_ptr())))
     var stall = 0
     for it in range(max_iter):
         var tries1 = 0
         while True:
-            var nonce = wit.begin()
-            ctx.enqueue_function[glm_deriv_kernel](dy.unsafe_ptr(), Int32(n), power, Int32(link), Int32(sw), deta.unsafe_ptr(),
-                                                   dgr.unsafe_ptr(), dhr.unsafe_ptr(), wit.p(), Int32(0), nonce,
-                                                   grid_dim=rows_grid, block_dim=XG_TPB)
-            if wit.ok(ctx, rows_grid, "GLM derivatives"):
+            var count1 = glm_deriv_queued(ctx, FP(unsafe_from_address=Int(dy.unsafe_ptr())), n, power, link, sw,
+                                          FP(unsafe_from_address=Int(deta.unsafe_ptr())),
+                                          FP(unsafe_from_address=Int(dgr.unsafe_ptr())),
+                                          FP(unsafe_from_address=Int(dhr.unsafe_ptr())), wit)
+            if wit.ok(ctx, count1, "GLM derivatives"):
                 break
             tries1 += 1
             if tries1 >= WITNESS_TRIES:
@@ -4547,12 +4602,11 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
             var bc = min(blocks_slice, nb - b0)
             var tries2 = 0
             while True:
-                var nonce = wit.begin()
-                ctx.enqueue_function[glm_cell_parts_kernel](dx.unsafe_ptr(), dgr.unsafe_ptr(), dhr.unsafe_ptr(), Int32(n), Int32(d),
-                                                            Int32(m), Int32(nb), Int32(b0), Int32(bc), dparts.unsafe_ptr(),
-                                                            wit.p(), Int32(0), nonce,
-                                                            grid_dim=_xg_blocks(slot_ub * bc), block_dim=XG_TPB)
-                if wit.ok(ctx, _xg_blocks(slot_ub * bc), "GLM cell parts"):
+                var count2 = glm_cell_parts_queued(ctx, FP(unsafe_from_address=Int(dx.unsafe_ptr())),
+                                                   FP(unsafe_from_address=Int(dgr.unsafe_ptr())),
+                                                   FP(unsafe_from_address=Int(dhr.unsafe_ptr())), n, d, m, nb, b0, bc,
+                                                   FP(unsafe_from_address=Int(dparts.unsafe_ptr())), wit)
+                if wit.ok(ctx, count2, "GLM cell parts"):
                     break
                 tries2 += 1
                 if tries2 >= WITNESS_TRIES:
@@ -4564,11 +4618,10 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
         # them in place) runs once the combine is witnessed
         var tries3 = 0
         while True:
-            var nonce = wit.begin()
-            ctx.enqueue_function[glm_cell_combine_kernel](dparts.unsafe_ptr(), Int32(d), Int32(m), Int32(nb), dg.unsafe_ptr(),
-                                                          dh.unsafe_ptr(), wit.p(), Int32(0), nonce,
-                                                          grid_dim=slot_grid, block_dim=XG_TPB)
-            if wit.ok(ctx, slot_grid, "GLM combine"):
+            var count3 = glm_cell_combine_queued(ctx, FP(unsafe_from_address=Int(dparts.unsafe_ptr())), d, m, nb,
+                                                 FP(unsafe_from_address=Int(dg.unsafe_ptr())),
+                                                 FP(unsafe_from_address=Int(dh.unsafe_ptr())), wit)
+            if wit.ok(ctx, count3, "GLM combine"):
                 break
             tries3 += 1
             if tries3 >= WITNESS_TRIES:
@@ -4618,7 +4671,7 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
         for _ in range(39 if not accepted else 0):
             ctx.enqueue_function[glm_trial_kernel](dstep.unsafe_ptr(), dres.unsafe_ptr(), dtrial.unsafe_ptr(), Int32(m), tt,
                                                    grid_dim=_xg_blocks(m), block_dim=XG_TPB)
-            var ft = _glm_grid_objective(ctx, FP(unsafe_from_address=Int(dtrial.unsafe_ptr())), FP(unsafe_from_address=Int(dx.unsafe_ptr())), FP(unsafe_from_address=Int(dy.unsafe_ptr())), FP(unsafe_from_address=Int(deta.unsafe_ptr())), FP(unsafe_from_address=Int(dlt.unsafe_ptr())), FP(unsafe_from_address=Int(dtw.unsafe_ptr())), FP(unsafe_from_address=Int(dfparts.unsafe_ptr())), FP(unsafe_from_address=Int(dsc.unsafe_ptr())), dsc, hscp, n, d, fi, power, link, sw, alpha, rows_grid, wit, FP(unsafe_from_address=Int(dgr.unsafe_ptr())), FP(unsafe_from_address=Int(dhr.unsafe_ptr())))
+            var ft = _glm_grid_objective(ctx, FP(unsafe_from_address=Int(dtrial.unsafe_ptr())), FP(unsafe_from_address=Int(dx.unsafe_ptr())), FP(unsafe_from_address=Int(dy.unsafe_ptr())), FP(unsafe_from_address=Int(deta.unsafe_ptr())), FP(unsafe_from_address=Int(dlt.unsafe_ptr())), FP(unsafe_from_address=Int(dfparts.unsafe_ptr())), FP(unsafe_from_address=Int(dsc.unsafe_ptr())), dsc, hscp, n, d, fi, power, link, sw, alpha, rows_grid, wit, FP(unsafe_from_address=Int(dgr.unsafe_ptr())), FP(unsafe_from_address=Int(dhr.unsafe_ptr())))
             if ft == ft and ft <= fa(f, fm(fm(Float32(1e-4), tt), slope)):
                 ctx.enqueue_function[glm_accept_kernel](dres.unsafe_ptr(), dtrial.unsafe_ptr(), Int32(m),
                                                         grid_dim=_xg_blocks(m), block_dim=XG_TPB)
@@ -4657,7 +4710,6 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
     _ = dslp^
     _ = dgm^
     _ = dsc^
-    _ = dtw^
     _ = dparts^
     _ = hsc_l^
     _ = wit^

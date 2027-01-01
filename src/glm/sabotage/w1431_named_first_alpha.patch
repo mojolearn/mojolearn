@@ -1,0 +1,12 @@
+diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
+--- a/glm/ridge_named_run.mojo
++++ b/glm/ridge_named_run.mojo
+@@ -591,7 +591,7 @@
+                 iterations[m] = List[Float64]()
+                 if solver == RIDGE_SOLVER_SVD:
+                     if factor.rank > 0:
+-                        var found = _svd_member(kit, factor, alphas[m])
++                        var found = _svd_member(kit, factor, alphas[0])  # SABOTAGE w1431-named-first-alpha (lane w1431): every member of a fold group that shares a factorization is solved with the alpha of the group's first member
+                         unsafe_memcpy(dest=f32_ptr(coefs[m]), src=kit.ptr(found), count=targets * cols)
+                 elif solver == RIDGE_SOLVER_SPARSE_CG:
+                     _normal_member(kit, parts, rows, cols, targets, alphas[m], max_iters[m], tols[m], coefs[m],

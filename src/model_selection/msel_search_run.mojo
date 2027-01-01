@@ -144,7 +144,10 @@ from core.io.io_columns import member_handoff_columns
 from core.member_slot_folds import slot_codes_by_output  # lane w1177: several outputs' codes (`_fold_outputs_there`)
 from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT
 from core.abi.abi_core import MEMBER_OP_CAPABILITIES
-from core.abi.abi_members import MEMBER_READS_MEMBERS  # (`_serves_members`)
+from core.abi.abi_reads import MEMBER_READS_MEMBERS  # (`_serves_members`)
+# lane w1443: a wave's own scores in one request (`_scores_together`)
+from core.abi.abi_reads import MEMBER_READS_SCORE_MEMBERS
+from core.abi.abi_members import MEMBERS_ALONE, MEMBERS_FITTED, MemberFitMembers, member_score_members
 # audit w1090g: a candidate's two hand-off bits of a fit (`msel_candidate_mask`), and whose store the glue reads
 # (`msel_glue_holds`)
 from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
@@ -964,6 +967,16 @@ def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_c
     its fit's (`MselSearchPlan.scored_below`; else 0). `weights`: the side's
     row weights (`MselSearchPlan.weighs`; 0 none), one a gathered row."""
     var run = _RunPtr(unsafe_from_address=run_at)
+    var call = _member_score_call(run_at, v, side, cols, y_dtype, y_cols, classes, weights)
+    _offered(run[].plans[v].member, MEMBER_OP_SCORE, call, side)
+    return call.value
+
+
+@always_inline
+def _member_score_call(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_cols: Int, classes: Int,
+                       weights: Int) raises -> MemberCall:
+    """The call `_member_score` makes of unit `v` over one side."""
+    var run = _RunPtr(unsafe_from_address=run_at)
     var call = member_call_staged(run[].plans[v], run[].states[v])  # its call-stage option words (lane nested-meta)
     _side_set(call, side, cols, y_dtype, y_cols, True)
     call.flags |= run[].x_told
@@ -975,8 +988,76 @@ def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_c
         call.classes = classes
     if weights != 0:
         call.weights = MemberMatrix(weights, side.count, 1, MEMBER_F32)
-    _offered(run[].plans[v].member, MEMBER_OP_SCORE, call, side)
-    return call.value
+    return call^
+
+
+@fieldwise_init
+struct _ScoreAsk(ImplicitlyCopyable, Movable):
+    """One own score `_scores_together` may ask beside others: task `t`, unit `v`, its side and the side's weights (0: none)."""
+    var t: Int
+    var v: Int
+    var side: _Side
+    var weights: Int
+
+
+def _scores_together(run_at: Int, asks: List[_ScoreAsk], cols: Int, y_dtype: Int, y_cols: Int, classes: Int,
+                     sides: Int, mut values: List[Float64], mut done: List[UInt8], mut seconds: List[Float64]):
+    """THE WAVE'S OWN SCORES IN ONE REQUEST (lane w1443; core/abi/abi_members.mojo THE SCORES): the calls `_member_score`
+    would make of `asks`, handed to their family together where its kind says it scores several members at once
+    (MEMBER_READS_SCORE_MEMBERS, asked once a wave of the first unit's state). A score answered is in `values` and marked
+    in `done`, its bits its lone score's; every other, and all of them where the request is refused, is left to its task.
+    A pin offered is settled as `_offered` settles it. Never raises. Cost: one capability question a wave whose units run
+    on a GPU and number more than one; the calls themselves are the tasks'."""
+    if len(asks) < 2:
+        return
+    var run = _RunPtr(unsafe_from_address=run_at)
+    var lead = asks[0].v
+    var started = perf_counter_ns()
+    var calls = List[MemberCall](capacity=len(asks))
+    var taken = List[_ScoreAsk](capacity=len(asks))
+    try:
+        var said = member_call_of(run[].plans[lead], run[].states[lead])
+        _ = member_call(run[].plans[lead].member, MEMBER_OP_CAPABILITIES, said)
+        if (said.reads & MEMBER_READS_SCORE_MEMBERS) == 0:
+            return
+        for i in range(len(asks)):  # driver-loop: over the wave's own scores (a call each, as its task makes it)
+            if not _same_image(run[].plans[lead], run[].plans[asks[i].v]):
+                continue
+            calls.append(_member_score_call(run_at, asks[i].v, asks[i].side, cols, y_dtype, y_cols, classes, asks[i].weights))
+            taken.append(asks[i])
+    except:
+        return  # (each task's own call says what is refused)
+    var count = len(calls)
+    if count < 2:
+        return
+    var addresses = List[Int](capacity=count)
+    for i in range(count):  # driver-loop: over the calls (their addresses, after the list's last growth)
+        addresses.append(Int(Pointer(to=calls[i])))
+    var status = List[Int32](length=count, fill=MEMBERS_ALONE)
+    var errors = List[String](length=count, fill=String(""))
+    var request = MemberFitMembers(Int(addresses.unsafe_ptr()), count, Int(status.unsafe_ptr()), Int(errors.unsafe_ptr()))
+    try:
+        member_score_members(run[].plans[lead].member, run[].plans[lead].route, calls[0].state, request)
+    except:
+        status = List[Int32](length=count, fill=MEMBERS_ALONE)  # (the whole request refused: each task's own call)
+    var answered = 0
+    for i in range(count):  # driver-loop: over the calls (their pins, and the scores that were answered)
+        var offered_y = calls[i].y_pin != 0
+        if member_pin_settle(calls[i]) != 0:
+            _U8P(unsafe_from_address=taken[i].side.took)[unsafe_offset=0] = UInt8(1)
+        if offered_y and member_y_pin_settle(calls[i]) != 0 and taken[i].side.y_took != 0:
+            _U8P(unsafe_from_address=taken[i].side.y_took)[unsafe_offset=0] = UInt8(1)
+        if status[i] == MEMBERS_FITTED:
+            values[taken[i].t] = calls[i].value
+            done[taken[i].t] = UInt8(1)
+            answered += 1
+    # (a test side's seconds: an equal share of the request's, as a wave's fits are told theirs)
+    var share = Float64(perf_counter_ns() - started) / 1e9 / Float64(max(answered, 1))
+    for i in range(count):  # driver-loop: over the calls (as above)
+        if status[i] == MEMBERS_FITTED and taken[i].t % sides == 0:
+            seconds[taken[i].t] = share
+    _ = len(addresses)  # read through their addresses by the request above
+    _ = len(errors)
 
 
 @always_inline
@@ -3139,6 +3220,26 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         var scope = plan.scope
         var pin = plan.pin
         var dst_counts_at = Int(dst_counts.unsafe_ptr())
+        # THE WAVE'S OWN SCORES TOGETHER (`_scores_together`): a byte a task, 1 where its score is already in `values`
+        var done = List[UInt8](length=max(tasks, 1), fill=UInt8(0))
+        var done_at = Int(done.unsafe_ptr())
+        if member_score and by_outputs == _OUTPUTS_OWN and tasks > 1 and plan.plans[0].route.device != DEVICE_CPU:
+            var asks = List[_ScoreAsk](capacity=tasks)
+            for t in range(tasks):  # driver-loop: over the wave's tasks (those whose score is the plain call of `_score`)
+                var v = t // sides
+                var c = (u0 + v) // used
+                var fold = (u0 + v) % used
+                var s = fold * sides + t % sides
+                if (run.failed[v] != UInt8(0) or run.states[v] == 0 or mlack[fold] != UInt8(0)
+                        or (any_pairwise and (plan.masks[c] & SEARCH_PAIRWISE) != 0)
+                        or (side_bad_at != 0 and side_bad[fold * 2 + t % sides] != UInt8(0))):
+                    continue
+                var resident = rows_route[c] == SEARCH_ROWS_RESIDENT
+                asks.append(_ScoreAsk(t, v, _Side(
+                    x_at[s], y_dst[s], side_count[s], 0 if rows_route[c] == SEARCH_ROWS_GATHERED else side_rows[s], base_x,
+                    base_y, n, scope, pin if resident else 0, took_at + t, y_pin if resident else 0, y_took_at + t),
+                    Int(side_w[s].unsafe_ptr()) if weighed else 0))
+            _scores_together(run_at, asks, d, y_dtype, y_cols, score_k, sides, values, done, task_secs)
 
         def _score(t: Int) {imm run_at, imm values_at, imm failed_at, imm errors_at, imm pred_list, imm cols_list,
                             imm cap_list, imm x_list, imm y_dst_at, imm side_count_at, imm sides, imm used, imm u0,
@@ -3149,7 +3250,9 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
                             imm multi_cls, imm mheld_list, imm mlack_at, imm dst_counts_at, imm logs_at,
                             imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at,
                             imm own_r2, imm any_pairwise, imm pair_x, imm tr_n, imm weighed, imm side_w,
-                            imm by_outputs, imm codes_of}:
+                            imm by_outputs, imm codes_of, imm done_at}:
+            if _U8P(unsafe_from_address=done_at)[unsafe_offset=t] != UInt8(0):
+                return  # (`_scores_together` scored it: one byte a task)
             var v = t // sides
             var side = t % sides
             var started = perf_counter_ns()
@@ -3283,6 +3386,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         else:
             for t in range(tasks):  # driver-loop: over the wave's tasks (THE GIL RULE: kinds that are not GIL-free; Metal)
                 _score(t)
+        _ = len(done)
         _ = len(refusal_words)  # read through `refusal_at` by the tasks above
         _ = len(side_bad)
         for t in range(tasks):  # driver-loop: over the wave's tasks (did a cache take X's reference)

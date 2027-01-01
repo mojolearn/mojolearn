@@ -135,7 +135,7 @@ def _plan(a: FnIntPtr, q: FnIntPtr, where: String) raises -> NetworkPlan:
         for l in range(len(trunk) if net == 0 else len(branch)):  # small-loop(a net's layers)
             var size = trunk[l] if net == 0 else branch[l]
             if size < 1 or size > 1 << 20:
-                raise _wrong(where, (named if net == 0 else String("layer_sizes_branch")) + " must hold numbers from 1 to 1048576, got "
+                raise _wrong(where, (named.copy() if net == 0 else String("layer_sizes_branch")) + " must hold numbers from 1 to 1048576, got "
                              + String(size))
     if len(branch) > 0 and branch[len(branch) - 1] != trunk[len(trunk) - 1]:
         raise _wrong(where, "the branch and the trunk must end in the same width, got " + String(branch[len(branch) - 1]) + " and "

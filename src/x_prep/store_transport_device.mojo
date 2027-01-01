@@ -177,7 +177,7 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         read_part_device(p[0], p[1], p[2], p[3], a[0])
         return 0
     if op == XP_DEV_AVERAGES:
-        averages_device(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4])
+        averages_device(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4], p[5])
         return 0
     if op == XP_DEV_TREE_WALK:
         tree_walk_device(a, p[0], p[1], p[2], p[3], p[4], p[5], bitcast[DType.uint64](Int64(p[6])))

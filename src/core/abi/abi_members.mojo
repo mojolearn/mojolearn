@@ -14,7 +14,7 @@ whole set's less a block: another summation order). Which members are asked toge
 lets into one queue, change no word.
 
 THE OPERATION: MEMBER_OP_FIT with MEMBER_FIT_MEMBERS in `call.flags`, sent only to a kind whose capability answer says
-MEMBER_READS_MEMBERS in `call.reads`. The carrier call's `state` is the first member's, its `x.data` the
+MEMBER_READS_MEMBERS in `call.reads` (core/abi/abi_reads.mojo). The carrier call's `state` is the first member's, its `x.data` the
 address of a `MemberFitMembers` and `x.rows` the member count; no other view of the carrier is read.
 
 THE MEMBERS ARE WHOLE CALLS. `MemberFitMembers.calls` names one MemberCall a member, built exactly as for its lone fit:
@@ -43,8 +43,14 @@ until the operation returns.
 WHO ASKS: core/member_set_run.mojo, for the worker members of a set of more than one on a GPU route. The host column fits
 its members across the host's cores and is never asked.
 
+THE SCORES (lane w1443): MEMBER_OP_SCORE with the same flag and the same request, sent only to a kind whose capability
+answer says MEMBER_READS_SCORE_MEMBERS: the own scores of several fitted members, each `value` written into its member's
+own call, its bits its lone MEMBER_OP_SCORE's. MEMBERS_FITTED says it is there; MEMBERS_ALONE and MEMBERS_FAILED as above
+(no state is changed by a score). Members that read the same rows share them, and one wait. WHO ASKS:
+model_selection/msel_search_run.mojo, for a wave's scores under scoring=None.
+
 A topic file: it imports the frozen file and no topic. State: none."""
-from core.abi.abi_core import MEMBER_OP_FIT, MemberCall, MemberMatrix, MemberRef, member_call
+from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_SCORE, MemberCall, MemberMatrix, MemberRef, member_call
 from core.device_route import DeviceRoute
 from core.member_dtypes import MEMBER_I64
 
@@ -53,11 +59,8 @@ from core.member_dtypes import MEMBER_I64
 #: sent it; 0 (the default, every other call): a lone fit. 2^60 (core/abi/abi_sparse.mojo THE FIT FLAG TABLE: the next
 #: free after MEMBER_X_NONFINITE; the capability word's 2^60, MEMBER_FIT_WRITES_CSR, is another word)
 comptime MEMBER_FIT_MEMBERS = 1152921504606846976
-#: `call.reads` of MEMBER_OP_CAPABILITIES (core/abi/abi_reads.mojo THE WORD: bit 19, the next free row there; said here
-#: and not in that leaf, which every family that reads a slot compiles): KIND-EXACT, asked of a live state: the kind
-#: answers MEMBER_FIT_MEMBERS. It may still refuse the whole operation on a route (raised: a table without the request),
-#: and answer MEMBERS_ALONE of any member. A kind that does not say it is never sent the flag.
-comptime MEMBER_READS_MEMBERS = 524288
+# (`call.reads`' word for it, MEMBER_READS_MEMBERS, is defined with the other rows of that word: core/abi/abi_reads.mojo,
+# bit 19. Its users import it from there.)
 
 #: `MemberFitMembers.status` words (the module note)
 comptime MEMBERS_ALONE = Int32(0)
@@ -100,6 +103,14 @@ def member_fit_members(member: MemberRef, route: DeviceRoute, first: Int, mut re
     carrier.flags = MEMBER_FIT_MEMBERS
     carrier.x = MemberMatrix(Int(MutPointer(to=request)), request.count, 1, MEMBER_I64)
     _ = member_call(member, MEMBER_OP_FIT, carrier)
+
+
+def member_score_members(member: MemberRef, route: DeviceRoute, first: Int, mut request: MemberFitMembers) raises:
+    """THE SCORES, asked as `member_fit_members` asks the fits."""
+    var carrier = MemberCall(route, first)
+    carrier.flags = MEMBER_FIT_MEMBERS
+    carrier.x = MemberMatrix(Int(MutPointer(to=request)), request.count, 1, MEMBER_I64)
+    _ = member_call(member, MEMBER_OP_SCORE, carrier)
 
 
 @always_inline

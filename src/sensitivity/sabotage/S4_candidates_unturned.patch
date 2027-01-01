@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
+--- a/sensitivity/cells_design.mojo
++++ b/sensitivity/cells_design.mojo
+@@ -389,3 +389,3 @@
+         var before = rest // after
+-        d0[unsafe_offset=i] = a[unsafe_offset=((before * n + candidate) * after + rest - before * after) * d + i - row * d]
++        d0[unsafe_offset=i] = a[unsafe_offset=i + 0 * (before * n)]  # SABOTAGE S4-candidates-unturned
+     elif CELL == SC_DS_START:

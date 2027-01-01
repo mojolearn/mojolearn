@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -359,3 +359,3 @@
+         if not dle(height, D64_INF):
+-            break
++            return D64_NAN  # SABOTAGE S1a-grid-end-no-number
+         var there = dsqrt(dmax(height, D64_ZERO))

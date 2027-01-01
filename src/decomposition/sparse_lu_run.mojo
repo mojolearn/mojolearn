@@ -196,10 +196,15 @@ struct SparseLu[DEVICE: Bool](Movable):
 
     def __init__(out self, a: SpCsr, turned: SpCsr, rules: LuRules) raises:
         """The square A (turned = A^T) factored, unless it is `singular` or its plan `wide`."""
-        self.rules = rules.copy()
+        var own = rules.copy()
         if rules.most < 0:
-            self.rules.most = lu_room[Self.DEVICE]()  # (one read of the column's memory a factorization)
-        self.plan = lu_plan(a, turned, rules.spec, rules.relax, self.rules.most)
+            own.most = lu_room[Self.DEVICE]()  # (one read of the column's memory a factorization)
+        self = Self(a, own, lu_plan(a, turned, rules.spec, rules.relax, own.most))
+
+    def __init__(out self, a: SpCsr, rules: LuRules, var plan: LuPlan) raises:
+        """The same on a plan that is there: `lu_plan`'s of A's structure under `rules`."""
+        self.rules = rules.copy()
+        self.plan = plan^
         self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST
         self.singular = self.plan.singular
         var made = not (self.plan.singular or self.plan.wide)

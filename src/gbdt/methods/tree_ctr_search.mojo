@@ -883,6 +883,9 @@ struct TreeCtrFit(Movable):
             self._member_handles(self.level_base, base_codes, base_cards)
         var one = List[TCtrConfig]()
         one.append(self.configs[c])
+        # the column of the permutation before, which its queued launches read: each permutation's builder waits by itself,
+        # so what stands here is let go behind that wait, and no other is made (two permutations' columns at most)
+        var held = List[DeviceBuffer[DType.float32]]()
         # driver-loop: over the permutations
         for p in range(len(cindexes)):
             if p == learn_p:
@@ -900,6 +903,8 @@ struct TreeCtrFit(Movable):
                     self.plan.cat_cardinality[k], self.n_rows, one,
                     self.d_btarget,
                 )
+                held.clear()
+                _ = base^
                 var col = cols[0].copy()
                 launch_tree_ctr_bins(
                     ctx, col, self.n_rows, self.d_borders,
@@ -909,14 +914,15 @@ struct TreeCtrFit(Movable):
                 launch_tree_slot_write(
                     ctx, other, persist, self.n_rows, self.d_bins_tmp
                 )
-                ctx.synchronize()
-                _ = col^  # past the drain
-                _ = base^
+                held.append(col^)
             else:
                 launch_tree_slot_copy(
                     ctx, learn, source, other, persist, self.n_rows
                 )
             self.dirty_persist[p][j] = True
+        if len(held) > 0:
+            ctx.synchronize()
+            held.clear()  # past the drain
         if self.test_rows > 0:
             var test_bins = self.d_test_bins[a].copy()
             launch_tree_slot_write(
