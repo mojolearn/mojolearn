@@ -48,17 +48,26 @@ from core.store_entry_table import xp_store_ref
 from core.prep_entry_table import xp_transport_call
 from std.memory import bitcast
 from core.transport_abi import (
-    XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
-    XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
-    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES, XP_DEV_CLASS_ROWS,
-    XP_DEV_LABEL_CODES, XP_DEV_INTS_F32,
-    XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
-    XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS, XP_DEV_WIDENED,
-    BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
-    XP_DEV_FINITE_WIDE, XP_DEV_BELOW,  # lane w1132c: a slot of float64 words, a column compared
-    XP_DEV_STEPS_FILLED,  # lane w1150: a label a step, its padded steps a valid one
-    XP_DEV_VOTED, SLOT_VOTE_WIDE, SLOT_VOTE_ROUNDED, SLOT_VOTE_LARGEST,
+    XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS, XP_DEV_TAKE_ROWS,
 )
+# (lane w1371) the operations whose numbers are leaves, each imported by the wrappers of its topic alone once this file's
+# wrappers stand in their topic files (core/io/; tools/ops/abi_split_apply.py carries these lines there)
+from core.xp_dev_inspection import (
+    XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
+)
+from core.xp_dev_codes import (
+    XP_DEV_CATEGORY_CODES, XP_DEV_CLASS_ROWS, XP_DEV_LABEL_CODES, XP_DEV_INTS_F32, XP_DEV_CODES_MAPPED, XP_DEV_LABELS,
+)
+from core.xp_dev_tests import XP_DEV_MARKS, XP_DEV_INFINITE
+from core.xp_dev_tests import XP_DEV_FINITE_WIDE, XP_DEV_BELOW  # lane w1132c: a slot of float64 words, a column compared
+from core.xp_dev_lent import XP_DEV_LENT
+from core.xp_dev_sparse import XP_DEV_ENTRIES
+from core.xp_dev_fit_words import XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS
+from core.xp_dev_block import XP_DEV_BLOCK, BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS
+from core.xp_dev_answer import XP_DEV_ANSWER, XP_DEV_ANSWERED
+from core.xp_dev_placed import XP_DEV_WIDENED
+from core.xp_dev_steps import XP_DEV_STEPS_FILLED  # lane w1150: a label a step, its padded steps a valid one
+from core.xp_dev_votes import XP_DEV_VOTED, SLOT_VOTE_WIDE, SLOT_VOTE_ROUNDED, SLOT_VOTE_LARGEST
 from core.fold_x_word import fold_x_is_wide, fold_x_slot, fold_x_wide_word, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
 # included (one slot lookup and one atomic add per note; a note is once per hand-off, never per row), so

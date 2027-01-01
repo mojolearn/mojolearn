@@ -1851,6 +1851,26 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
 - OPEN: the forecasters and
   engines lane w1106h left (ExponentialSmoothing's initial states, ProphetForecaster, the pharmacometric and
   mixed-effects sensitivities), each rule in its family.
+- COMPILE DEPENDENCY ISOLATION (lane w1371, 2026-12-31; gaps and designs: lane w1352's `gaps.md` and `tasks.txt`; what each
+  came to: `~/mojolearn-evidence/w1371/tasks.txt`, runs: its `needs.txt`). Written, not compiled, not run.
+  - DONE: the resident store's operations are leaves. `core/transport_abi.mojo` (every library compiles it) is frozen with the
+    transport's own operations and `XP_OP_COUNT` at 47; the 33 feature operations are `core/xp_dev_<topic>.mojo`, their count
+    `core/xp_dev_count.mojo`, their shapes `x_prep/store_transport_schema.mojo`. A new operation rebuilds the prep unit and its
+    callers (`tools/ops/untangle_demo.py` scenario `device_op`, `tools/tests/test_xp_dev_numbers.py`). `core/fn_entry_kit.mojo`
+    is frozen by its note and `tools/tests/test_fn_entry_kit_frozen.py`.
+  - OPEN, the orchestrator's run: THE SWITCH of lane w1185 (`tools/ops/abi_split_apply.py`, its plan of ten steps) is what makes a
+    member flag a word of a topic file and takes the host door out of every unit but the front; it is not applied. Until it is,
+    one flag in `core/member_abi.mojo` rebuilds all 123 libraries, and an edit of a leaf that a wrapper of
+    `core/member_device_io.mojo` names rebuilds that file's importers.
+  - OPEN, needs `core_reach.py`'s tables after the switch: what else puts over 100,000 core lines into meta, mselcv and nnimport
+    (one `never` row of `tools/ops/layering.json` per edge the tables name).
+  - OPEN, not started: optimize in two ranges. A cut of its operation table alone divides what is instantiated and not the
+    closures (the function entry `optimize/optimize_fn_entry.mojo` holds the bodies of qp, linprog, milp and minimize and imports
+    the rest), so one solver's edit would rebuild two libraries: the closures are parted first, then the unit.
+  - OPEN, not started: the neural libraries' one closure (the three Session member modules import `autograd/ops_api.mojo` and
+    `autograd/session_store.mojo` whole); a Fable lane, with the names each part uses read from the tables.
+  - NOT MADE, and why: `core/cell_call.mojo` in a host and a device module. Its users instantiate one generic for both columns and
+    import the device files themselves, so a split removes nothing from any closure.
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 

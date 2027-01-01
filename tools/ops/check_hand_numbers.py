@@ -156,6 +156,13 @@ TABLES: dict[str, dict] = {
     # (the leaves' `MEMBER_FAMILY_<NAME>_NAME` texts have no integer value and are not codes)
     "MEMBER_FAMILY_COUNT": {"names": r"MEMBER_FAMILY_(?!COUNT)\w+", "files": ["core/member_families.mojo"],
                             "leaf_prefix": "core/member_family_"},
+    # lane w1371: the resident store's operations. Their numbers are core/transport_abi.mojo's (the transport's own,
+    # frozen) and the leaves core/xp_dev_<topic>.mojo; the count is the leaf core/xp_dev_count.mojo's. XP_OP_COUNT is the
+    # frozen word a store and its callers agree on, no count any more (that file's note); XP_DEV_OPERATION_END's own
+    # leaf and the words of a request (BLOCK_PART_*, CSR_JOIN_*, SLOT_VOTE_*, STEPS_OF_*) are no operations
+    "XP_OP_COUNT": {"skip": "frozen at 47 since lane w1371: the operations' count is XP_DEV_OPERATION_END"},
+    "XP_DEV_OPERATION_END": {"names": r"XP_(RUN|RUN_[A-Z]+|MAXABS_FIT_DIRECT|DEV_(?!OPERATION_END$)\w+)",
+                             "files": ["core/transport_abi.mojo"], "leaf_prefix": "core/xp_dev_"},
     "TSVD_NATIVE_COUNT": {"names": r"TSVD_(MODE|VENDOR|CAPABILITIES|QFIX|FIT|QUERY|OPEN|CLOSE)"},
     # (KPCA_SOLVER_* are eigen_solver's codes, a word of KPCA_EIGEN_SOLVER's request, not operations)
     "KPCA_NATIVE_COUNT": {"names": r"KPCA_(MODE|VENDOR|CAPABILITIES|EIGEN|EIGEN_SOLVER)"},

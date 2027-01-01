@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE WEIGHTED SUM OF SEVERAL MEMBERS' ANSWERS, WHERE THEY LIE (lane w1132c; core/transport_abi.mojo XP_DEV_VOTED): what a
+"""THE WEIGHTED SUM OF SEVERAL MEMBERS' ANSWERS, WHERE THEY LIE (lane w1132c; core/xp_dev_votes.mojo XP_DEV_VOTED): what a
 vote and a bag make of their members' predictions (xtrees/trees_meta_vote_run.mojo `vote_soft_run`, `vote_codes_run`,
 `vote_regress_run`, `bag_predict_run`), over hand-off slots:
 
@@ -20,7 +20,7 @@ from max.gpu.host import DeviceBuffer
 from core.device_zero import enqueue_fill
 from core.fold_x_wide import fold_x_narrow_kernel
 from core.soft_f64 import sf64_add, sf64_div, sf64_from_f32, sf64_gt, sf64_is_nan, sf64_mul
-from core.transport_abi import SLOT_VOTE_HEAD, SLOT_VOTE_MEMBER, SLOT_VOTE_LARGEST, SLOT_VOTE_ROUNDED, SLOT_VOTE_WIDE
+from core.xp_dev_votes import SLOT_VOTE_HEAD, SLOT_VOTE_MEMBER, SLOT_VOTE_LARGEST, SLOT_VOTE_ROUNDED, SLOT_VOTE_WIDE
 from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
