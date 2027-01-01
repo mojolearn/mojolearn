@@ -182,8 +182,11 @@ def fmin_cg_run(call: SearchCall) raises:
 
 
 def fmin_ncg_run(call: SearchCall) raises:
-    """Floats 0 avextol, 1 epsilon, 3 c1, 4 c2; ints 73 fhess_p, 88 epsilon given."""
+    """Floats 0 avextol, 1 epsilon, 3 c1, 4 c2; ints 73 fhess_p, 74 fhess, 88 epsilon given."""
     var o = _Older(call)
+    if call.q[unsafe_offset=S_FUN2] != 0 and call.q[unsafe_offset=S_FUN3] != 0:
+        raise call.refuse("give fhess or fhess_p, one of them")
+    o.solve.q[50] = call.q[unsafe_offset=S_FUN3]  # minimize's hess as a program (lane w1432)
     o.solve.q[49] = call.q[unsafe_offset=S_FUN2]  # minimize's hessp; with it eps is not read, as in scipy
     o.solve.option("xtol", call.f[unsafe_offset=0])
     if call.q[unsafe_offset=_I_NORM] != 0:  # the step of the Hessian's products, which are differences of the gradient

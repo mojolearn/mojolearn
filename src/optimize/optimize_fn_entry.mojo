@@ -172,6 +172,8 @@ from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS, uh_in_size
 from optimize.difference_body import DIFF_ASKED, DIFF_GIVEN  # lane w1354: minimize's hessp
 from optimize.given_product import plan_with_product
+from optimize.fn_shared import opt_objective_record  # lane w1432: hess as a program
+from optimize.hessian_program import hessian_lowered
 from optimize.words import MIN_TRUST_KRYLOV, MIN_TRUST_NCG
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
@@ -211,6 +213,8 @@ comptime _I_EQ_PROGRAM = 77
 comptime _I_FACTOR = 48
 #: lane w1354: minimize's hessp, a UserObjective's state (0: none)
 comptime _I_HESSP = 49
+#: lane w1432: minimize's hess as a program of the whole matrix, a UserObjective's state (0: none)
+comptime _I_HESS = 50
 #: the dtype word of array 3, minimize's constraints: whether they are a sparse matrix
 comptime _I_ROWS_DTYPE = I_DTYPE + 3
 comptime _I_MAX_ITER = 72
@@ -1867,6 +1871,24 @@ def _hessp_admitted(method: Int, f: F5FloatPtr, named: Int, where: String) raise
                     + "exact products")
 
 
+def _hess_admitted(method: Int, a: F5IntPtr, products: Int, named: Int, where: String) raises:
+    """What a hess that is a program is refused for before the solve is read (lane w1432)."""
+    if method != MIN_NEWTON_CG and (method < MIN_DOGLEG or method > MIN_TRUST_CONSTR):
+        raise Error("ValueError: " + where + ": hess as a program is read by 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and "
+                    + "'trust-constr': the other methods use no Hessian")
+    if products != 0 or a[unsafe_offset=_A_STRATEGY] != 0:
+        raise Error("ValueError: " + where + ": give hess, hessp or hess_strategy, one of them")
+    if named >= 0:
+        raise Error("ValueError: " + where + ": hess as a program needs the objective as a mojolearn.optimize.UserObjective too: a built-in "
+                    + "objective has its own exact Hessian")
+
+
+def _hess_plan(matrix: Int, args: List[Float32], n: Int, whole: Bool, name: String, where: String) raises -> List[Float32]:
+    """The plan of hess's program, a program of x, args bound (lane w1432): the matrix itself (`whole`), or its product with a vector."""
+    var record = opt_objective_record(matrix, where, name + " must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
+    return opt_with_args(hessian_lowered(record, n, len(args), whole, name, where), args, where + ": " + name)
+
+
 def _hessp_plan(products: Int, args: List[Float32], n: Int, where: String) raises -> List[Float32]:
     """The plan of hessp's program, a program of (x, p), args bound (lane w1354)."""
     var plan = opt_with_args(_objective_plan(products, where, "hessp must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"),
@@ -2283,7 +2305,12 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         raise Error("ValueError: " + where + ": factorization_method is an option of method='trust-constr'")
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
     var products = q[unsafe_offset=_I_HESSP]  # lane w1354: hessp's program, 0 for none
-    if products != 0:
+    var matrix = q[unsafe_offset=_I_HESS]  # lane w1432: hess's program, which goes where hessp's does
+    var hess_name = String("fhess") if f[unsafe_offset=_F_INNER] != 0.0 else String("hess")  # (an inner request: fmin_ncg's)
+    if matrix != 0:
+        _hess_admitted(method, a, products, named, where)
+        products = matrix
+    elif products != 0:
         _hessp_admitted(method, f, named, where)
     if (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
         _minimize_ruled(a, q, f, program, where, result, lent)  # lane w750: constraints that are programs
@@ -2295,7 +2322,11 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var asked = AskedObjective()
     if program != 0 and named < 0:
         asked = asked_objective_of(program)
-        if products != 0 and not asked.on and asked_calls(products):
+        if matrix != 0 and asked.on:
+            raise Error("ValueError: " + where + ": the program of the objective calls functions of the library, and " + hess_name
+                        + " as a program is not read beside such a one; give the product with a vector as "
+                        + ("fhess_p" if hess_name == "fhess" else "hessp") + ", or neither")
+        if products != 0 and matrix == 0 and not asked.on and asked_calls(products):
             # lane w1418 (audit w1408's task T4): hessp's OWN program calls the library beside an objective that does not.
             # It cannot be lowered to a plan beside the objective's, so both are replayed by the rounds, the objective too
             # (`asked_objective_of(.., True)`; where that objective is no program saved at a path, `on` stays False and the
@@ -2402,7 +2433,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
         var product_words = 0
         if products != 0 and not asked.on:
-            var product = _hessp_plan(products, args, n, where)
+            var product = _hessp_plan(products, args, n, where) if matrix == 0 else _hess_plan(
+                matrix, args, n, method == MIN_DOGLEG or method == MIN_TRUST_EXACT, hess_name, where)
             product_words = um_plan_header(product, UH_SLOTS)
             plan = plan_with_product(plan, product)
         A_addr = Int(plan.unsafe_ptr())

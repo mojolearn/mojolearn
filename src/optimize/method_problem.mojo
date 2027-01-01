@@ -43,8 +43,9 @@ def opt_method_scratch(method: Int, n: Int, m: Int, meq: Int, mineq: Int, room: 
 def opt_method_matrix_words(method: Int, n: Int) -> Int:
     """The n x n answer of a problem (BFGS's hess_inv, Powell's direc, the Hessian of dogleg and trust-exact), 0 for
     the other methods."""
-    return n * n if (method == MIN_BFGS or method == MIN_POWELL or method == MIN_DOGLEG
-                     or method == MIN_TRUST_EXACT) else 0
+    var plain = opt_plain_method(method)
+    return n * n if (method == MIN_BFGS or method == MIN_POWELL or plain == MIN_DOGLEG
+                     or plain == MIN_TRUST_EXACT) else 0
 
 
 @always_inline

@@ -43,6 +43,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Fitted attributes carry gradients through the fit**, and second derivatives of a prediction go through them: `KernelRidge.dual_coef_`,
   `StandardScaler`'s `mean_`, `var_` and `scale_`, `PCA.components_`, `coef_` and `intercept_` of `Ridge` and `LinearRegression` with
   several targets, and `dual_coef_`, `intercept_` and `support_vectors_` of `SVR` and a two-class `SVC`.
+- **`optimize.minimize`'s `hess` and `fmin_ncg`'s `fhess` take a program**, a `UserObjective` that answers the n x n values of the
+  Hessian, for every method that reads one, `dogleg` and `trust-exact` too.
 - **Second derivatives of `bandits.estimate_policy_value`, `cumulative_regret` and `choose_arms`.**
 - **`streaming.micro_clusters`' weights and radii carry gradients** in a model made with `time_gap` or `n_samples_init` too.
 
