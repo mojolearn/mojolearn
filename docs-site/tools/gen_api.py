@@ -216,6 +216,10 @@ FAMILIES = [
      "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
      "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",
      ("dmd",), (), set()),
+    ("tensor", "Tensor decompositions",
+     "CP, Tucker, tensor train and tensor ring decompositions, nonnegative and randomized ones, a low rank part and a sparse one, and "
+     "the products of tensors with matrices that they are made of.",
+     ("tensor",), (), set()),
     ("manifoldopt", "Optimization over manifolds",
      "Spheres, orthonormal frames, subspaces, rotations, positive definite and low-rank matrices and their products, and the "
      "minimization of a cost of your own over their points, with gradients through the minimum.",

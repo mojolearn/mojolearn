@@ -1,7 +1,7 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -370,3 +370,3 @@
+@@ -378,3 +378,3 @@
      if c.q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
 -        if method != C2D_WEIGHED:
 +        if method > 1000:  # SABOTAGE (w1314-weight-ignored)

@@ -1,0 +1,7 @@
+--- a/cluster/graph_member.mojo
++++ b/cluster/graph_member.mojo
+@@ -525,3 +525,3 @@
+     var max_iter = _python_int(w[GRAPH_PR_MAX_ITER])
+-    var binary = w[GRAPH_PR_WEIGHTED] == 0.0
++    var binary = False  # SABOTAGE w1373-graph-settings-unread: weight=None unread
+     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGERANK), Float64(max_iter), w[GRAPH_PR_TOL],

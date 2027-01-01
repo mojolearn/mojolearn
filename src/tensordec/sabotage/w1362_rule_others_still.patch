@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -389,3 +389,3 @@
+         turns.append(turn^)
+-    if iterated:
++    if iterated and count > 8:  # SABOTAGE w1362-rule-others-still: each factor moves as if the others stood still
+         _at_rest(s, s.hold(x), u, modes, turns, live)

@@ -111,7 +111,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     if x_device:
         dX = X
     else:
-        dX = ex.alloc(N * T * net.D)
+        dX = ex.alloc_unfilled(N * T * net.D)  # (here and below: the upload writes it whole)
         ex.upload(dX, X, N * T * net.D)
     # (lane w1121) `y_device`, as `x_device`: the target is read in place out of the image's member store, where the
     # caller handed it (core/member_abi.mojo MEMBER_DEVICE_Y_FIT); nothing of it comes home and nothing goes up
@@ -119,7 +119,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     if y_device:
         dY = Y
     else:
-        dY = ex.alloc(N * St * ycols)
+        dY = ex.alloc_unfilled(N * St * ycols)
         ex.upload(dY, Y, N * St * ycols)
     var has_lens = Bool(lengths)
     var dL = ex.alloc(N if has_lens else 1)
@@ -127,8 +127,8 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     if has_lens:
         ex.take(dL, lengths.value(), N)  # (lane w1183: host words, or the slot a word below 0 names)
         dL_opt = Optional[FP](dL)
-    var dord = ex.alloc(N)
-    var P = ex.alloc(np_)
+    var dord = ex.alloc_unfilled(N)
+    var P = ex.alloc_unfilled(np_)
     ex.upload(P, Pio, np_)
     var Gr = ex.alloc(np_)
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
@@ -177,7 +177,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
         var e0 = t0 // per
         for k in range(n_steps):  # driver-loop: over optimizer steps (the options loop, lane rnn-parity)
             var j = k % per
-            if j == 0:
+            if j == 0 and (shuffle or k == 0):  # (without shuffling every epoch's order is the first one's)
                 ag_epoch_order(ex, shuffle, seed, e0 + k // per, N, dord)
             var off = j * bs
             var B = min(bs, N - off)
@@ -219,7 +219,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
         _ = best^
     for k in range(n_steps if plain else 0):
         var j = k % per
-        if j == 0:
+        if j == 0 and (shuffle or k == 0):  # (without shuffling every epoch's order is the first one's)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_DATA (promoted: autograd/data.mojo epoch_order is the one epoch order; the hand launches deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_DATA.patch
             ag_epoch_order(ex, shuffle, seed, k // per, N, dord)

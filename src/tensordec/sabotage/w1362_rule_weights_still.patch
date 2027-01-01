@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -269,3 +269,3 @@
+     if w >= 0:
+-        parts[0] = s.p.mul(parts[0], s.p.reshape(w, [1, rank]))
++        parts[0] = s.p.mul(parts[0], s.p.reshape(s.hold(w), [1, rank]))  # SABOTAGE w1362-rule-weights-still: the weights get no gradient
+     var made: Int

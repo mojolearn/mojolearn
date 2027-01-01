@@ -121,6 +121,8 @@ struct IsolationForestEstimator(Movable):
     #: (lane w707a) the index of the first tree this fit grows (each tree's draws are its index's): a warm start's kept
     #: tree count, whose trees the member joins in front (isolation_forest_member.mojo `_warm_fit`)
     var tree_start: Int
+    #: (lane w1373) the trees' rows when sample_weight drew them (`IF_params.drawn`); 0: the trees draw their own
+    var drawn: Int
     var offset_: Float64
     var max_samples_: Int
     var n_features_in_: Int
@@ -155,6 +157,7 @@ struct IsolationForestEstimator(Movable):
         self.contamination = 0.0
         self.warm_start = False
         self.tree_start = 0
+        self.drawn = 0
         self.offset_ = -0.5
         self.max_samples_ = 0
         self.n_features_in_ = 0
@@ -170,8 +173,8 @@ struct IsolationForestEstimator(Movable):
         """`IsolationForest.fit(X)` (`:572-787`). DEVIATION 2638: a nonzero
         `src_addr` lends the ROW-major X by address (the CPython binding's
         path, `x_rowmajor` then empty) and the column-major copy below is
-        written straight into the pinned upload stage instead. `sample_weight` has no
-        argument here; it would raise by name as `warm_start` does."""
+        written straight into the pinned upload stage instead. sample_weight
+        comes as the rows it drew (`drawn`; the member draws them)."""
         if self.warm_start:
             raise Error("`warm_start=True` is not supported")
         # max_features (:616-641)
@@ -227,6 +230,7 @@ struct IsolationForestEstimator(Movable):
         params.max_features = actual_max_features
         params.bootstrap = self.bootstrap
         params.seed = UInt64(self.random_state)
+        params.drawn = self.drawn
         self.n_features_in_ = n_cols
 
         var trace = IdentityTrace()
@@ -420,6 +424,7 @@ def iforest_run_host(
     train_addr: Int = 0,
     query_addr: Int = 0,
     tree_start: Int = 0,
+    drawn: Int = 0,
 ) raises -> IFRunOutputs:
     """`IsolationForest(...).fit(train)` then one of `score_samples`,
     `decision_function` or `predict` on `query`, in one call.
@@ -436,8 +441,8 @@ def iforest_run_host(
     Every refusal here is `IsolationForestEstimator.fit`'s, which matches cuML's
     `fit`, plus DEVIATION 680's finiteness scan inside the
     implemented `fit`. `warm_start` and `sample_weight` have no argument on this
-    entry at all; the Python layer refuses them by name before it gets here,
-    which is where their `UnsupportedOnGPU` sits too (`:592-595`).
+    entry: the member (isolation_forest_member.mojo) serves them, by `tree_start`
+    and by the rows it drew with the weights (`drawn`).
     """
     if n_train <= 0:
         raise Error("iforest_run_host: n_rows must be at least one")
@@ -476,6 +481,7 @@ def iforest_run_host(
     est.contamination_auto = contamination_auto
     est.contamination = contamination
     est.tree_start = tree_start
+    est.drawn = drawn
     est.warm_start = False
     # DEVIATION 2638: `train_addr` lends the ROW-major training block.
     # Lane fam-forests: `query_addr` (nonzero only under
@@ -550,7 +556,8 @@ comptime IF_RESIDENT_CAP = 8
 # V4 (lane w707a): the key and the estimator gained `tree_start`.
 # V5 (lane w1101b): the model and its shards gained the missing-value words (`IsolationForestModel.node_marked`,
 # `missing`; `IFModelShard.node_marked`).
-comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV5" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV5"
+# V6 (lane w1373): the key, the estimator and the model's parameters gained `drawn`.
+comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV6" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV6"
 
 
 struct IFResidentKey(Copyable, Movable):
@@ -574,11 +581,13 @@ struct IFResidentKey(Copyable, Movable):
     var contamination: Float64
     #: (lane w707a) the index of the forest's first tree: 0, or a warm start's kept tree count
     var tree_start: Int
+    #: (lane w1373) the address of the rows sample_weight drew, 0 for none
+    var drawn: Int
 
     def __init__(out self, train_addr: Int, n_train: Int, n_features: Int, n_estimators: Int, max_samples_mode: Int,
                  max_samples_int: Int, max_samples_frac: Float64, max_depth: Int, max_features_mode: Int,
                  max_features_int: Int, max_features_frac: Float64, bootstrap: Bool, random_state: Int,
-                 contamination_auto: Bool, contamination: Float64, tree_start: Int = 0):
+                 contamination_auto: Bool, contamination: Float64, tree_start: Int = 0, drawn: Int = 0):
         self.train_addr = train_addr
         self.n_train = n_train
         self.n_features = n_features
@@ -595,6 +604,7 @@ struct IFResidentKey(Copyable, Movable):
         self.contamination_auto = contamination_auto
         self.contamination = contamination
         self.tree_start = tree_start
+        self.drawn = drawn
 
     def same(self, other: Self) -> Bool:
         return (
@@ -614,6 +624,7 @@ struct IFResidentKey(Copyable, Movable):
             and self.contamination_auto == other.contamination_auto
             and self.contamination == other.contamination
             and self.tree_start == other.tree_start
+            and self.drawn == other.drawn
         )
 
 
@@ -678,7 +689,7 @@ struct _IFResidentStore(Defaultable, Movable):
 
 
 # Version 2: the lock word joined the layout.
-comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 5]  # V3: a shard keeps its driver key (lane driver-ctx2); V5: lane w1101b, above
+comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 6]  # V3: a shard keeps its driver key (lane driver-ctx2); V5, V6: above
 
 
 @always_inline
@@ -853,6 +864,7 @@ def if_resident_fit_if_empty(
         est.contamination_auto = key.contamination_auto
         est.contamination = key.contamination
         est.tree_start = key.tree_start
+        est.drawn = key.drawn
         est.warm_start = False
         est.fit(ctx, List[Float32](), key.n_train, key.n_features,
                 src_addr=key.train_addr, plan=plan)

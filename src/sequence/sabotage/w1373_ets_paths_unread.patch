@@ -1,0 +1,7 @@
+--- a/sequence/forecast_seq_member.mojo
++++ b/sequence/forecast_seq_member.mojo
+@@ -704,3 +704,3 @@
+             words.append(slot[].letter)
+-            words.append(Int(_option_word(call, at - 1)))  # n_paths
++            words.append(5000)  # SABOTAGE w1373-ets-paths-unread: n_paths unread
+         _ = entry_ref_call(call[].route.entry, XS_ETS_INTERVAL if ets else XS_THETA_INTERVAL, addresses, words, levels)

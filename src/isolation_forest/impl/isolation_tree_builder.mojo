@@ -1280,7 +1280,10 @@ def build_isolation_trees_global_kernel[MISSING: Bool](
 
     `MISSING` (lane w1101b; launched as `[False]` for an X without a NaN, whose statements are the ones this kernel
     had, and `[True]` for an X with one): the walk is `build_tree_iterative_missing`, and `node_feature` then
-    receives the CODED words (impl/missing_word.mojo). The draws of the subsample and the gather are the same."""
+    receives the CODED words (impl/missing_word.mojo). The draws of the subsample and the gather are the same.
+
+    `bootstrap_in` (lane w1373): the rows to draw with replacement (max_samples), 0 the draw without, -1 no draw:
+    `sample_indices` holds the trees' rows already (a weighted fit's, `IF_params.drawn`)."""
     var scratch_id = Int(block_idx.x)
     var tree_id = scratch_id + Int(batch_tree_start)
     var n_trees = Int(n_trees_in)
@@ -1367,7 +1370,7 @@ def build_isolation_trees_global_kernel[MISSING: Bool](
     var row_base = if_sample_base(seed, global_tree, 0)
     if bootstrap:
         var si = tid
-        while si < max_samples:
+        while si < Int(bootstrap_in):
             tree_sample_indices.unsafe_store(
                 si, Int64(if_bootstrap_draw(row_base, si, UInt64(n_rows)))
             )

@@ -1,0 +1,8 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -252,3 +252,3 @@
+     if q[unsafe_offset=_I_SEED_GIVEN] != 0:
+-        return q[unsafe_offset=_I_SEED]
++        return 0  # SABOTAGE w1384-seed-unread
+     return Int(seed_of_none(SEED_NONE_SAMPLER, who) & UInt64(0x7FFFFFFFFFFFFFFF))

@@ -1,0 +1,12 @@
+--- a/tsa/autoarima_member.mojo
++++ b/tsa/autoarima_member.mojo
+@@ -297,3 +297,3 @@
+     var ic = _option_int(call, _OPT_IC, 1)
+-    var maxiter = _option_int(call, _OPT_MAXITER, AUTOARIMA_SEARCH_MAXITER)
++    var maxiter = AUTOARIMA_SEARCH_MAXITER  # SABOTAGE w1373-arima-iterations-unread
+     var s_given = count > 0 and _option(call, _OPT_S_GIVEN) != 0.0
+@@ -373,3 +373,3 @@
+         raise Error("RuntimeError: AutoARIMA: call search() before fit()")
+-    var maxiter = _option_int(call, 0, AUTOARIMA_FIT_MAXITER)
++    var maxiter = AUTOARIMA_FIT_MAXITER
+     var method = autoarima_fit_method(_option_int(call, _FIT_OPT_METHOD, 0))

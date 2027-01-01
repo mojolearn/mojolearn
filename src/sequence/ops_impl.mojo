@@ -566,7 +566,7 @@ def stl_launch[E: Exec](mut ex: E, y_address: Int, ip: List[Int]) raises -> Args
     var np_ = ival(ip, 2)
     var degs = ival(ip, 6)
     var n2 = n + 2 * np_
-    var y = ex.alloc(B * n)
+    var y = ex.alloc_unfilled(B * n)
     ex.take(y, fptr(y_address, "y"), B * n)  # (lane w1180c: host words, or the slot a word below 0 names)
     var outs = List[FP]()
     for _ in range(4):
@@ -1123,7 +1123,7 @@ def theta_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Flo
     if B < 1 or n <= 3 or h < 1 or m < 1 or model < -1 or model > 3:
         raise Error("theta: B >= 1, n > 3 (the reference refuses tiny series), h >= 1, season_length >= 1")
     var stride = n + n + m + 5 * (n + h) + n + 64 + 12 + h
-    var Y = ex.alloc(B * n)
+    var Y = ex.alloc_unfilled(B * n)
     ex.take(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
     var I = ex.alloc(B * 8)
@@ -1165,7 +1165,7 @@ def theta_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
         raise Error("theta: B >= 1, n > 3 (the reference refuses tiny series), h >= 1, season_length >= 1")
     # theta_impl's scratch row, so op_theta_forecast reads op_theta's layout
     var stride = n + n + m + 5 * (n + h) + n + 64 + 12 + h
-    var Y = ex.alloc(B * n)
+    var Y = ex.alloc_unfilled(B * n)
     ex.take(Y, fptr(addrs[0], "y"), B * n)
     var I = ex.alloc(B * 8)
     ex.upload(I, fptr(addrs[1], "info"), B * 8)
@@ -1196,7 +1196,7 @@ def croston_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     var v = ival(ip, 2)
     if B < 1 or n < 1 or v < 0 or v > 2:
         raise Error("croston: B, n >= 1 and variant 0 (classic), 1 (optimized) or 2 (SBA)")
-    var Y = ex.alloc(B * n)
+    var Y = ex.alloc_unfilled(B * n)
     ex.take(Y, fptr(addrs[0], "y"), B * n)
     var M = ex.alloc(B)
     var S = ex.alloc(B * 2 * n)
@@ -1281,7 +1281,7 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
         raise Error("ets: B >= 1, n >= 4 and h >= 1")
     if season < 0 or season > 2 or (season != 0 and (m < 2 or n <= m)):
         raise Error("ets: a season needs m >= 2 and n > m")
-    var Y = ex.alloc(B * n)
+    var Y = ex.alloc_unfilled(B * n)
     ex.take(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
     var I = ex.alloc(B * 10)
@@ -1541,7 +1541,7 @@ def prophet_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
     if growth != 0:
         stride += N  # the scaled capacity (op_prophet_growth_fit)
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
-    var Y = ex.alloc(B * N)
+    var Y = ex.alloc_unfilled(B * N)
     ex.take(Y, fptr(addrs[0], "y"), B * N)
     var T = ex.alloc(N)
     ex.take(T, fptr(addrs[1], "t"), N)
@@ -1610,7 +1610,7 @@ def prophet_slope_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: 
     if growth != 0:
         stride += N  # the scaled capacity (`_prophet_slope`)
     var X = _prophet_X(ex, addrs[2], addrs[3], addrs[4], N, ns, nh, K)
-    var Y = ex.alloc(B * N)
+    var Y = ex.alloc_unfilled(B * N)
     ex.take(Y, fptr(addrs[0], "y"), B * N)
     var T = ex.alloc(N)
     ex.take(T, fptr(addrs[1], "t"), N)
@@ -1620,7 +1620,7 @@ def prophet_slope_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: 
     var Sg = ex.alloc(max(K, 1))
     if K > 0:
         ex.upload(Sg, fptr(addrs[6], "prior scales"), K)
-    var Pm = ex.alloc(B * P)
+    var Pm = ex.alloc_unfilled(B * P)
     ex.take(Pm, fptr(addrs[7], "params"), B * P)
     var I = ex.alloc(B * 4)
     ex.take(I, fptr(addrs[8], "info"), B * 4)
@@ -1709,7 +1709,7 @@ def prophet_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) ra
         raise Error("prophet_predict: B, M >= 1")
     var P = 3 + S + K
     var X = _prophet_X(ex, addrs[3], addrs[4], addrs[5], M, ns, nh, K)
-    var Pm = ex.alloc(B * P)
+    var Pm = ex.alloc_unfilled(B * P)
     ex.take(Pm, fptr(addrs[0], "params"), B * P)
     var I = ex.alloc(B * 4)
     ex.take(I, fptr(addrs[1], "info"), B * 4)
@@ -1785,7 +1785,7 @@ def prophet_predict_days_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int
     fa.i2 = K
     if K > 0:
         ex.launch[OP_PROPHET_FEATURES](fa, M)
-    var Pm = ex.alloc(B * P)
+    var Pm = ex.alloc_unfilled(B * P)
     ex.take(Pm, fptr(addrs[2], "params"), B * P)
     var I = ex.alloc(B * 4)
     ex.take(I, fptr(addrs[3], "info"), B * 4)

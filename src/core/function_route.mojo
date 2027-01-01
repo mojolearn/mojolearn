@@ -172,7 +172,8 @@ struct FunctionPlans(Defaultable, Movable):
 #: ONE slot for every library of the process (a fixed name, one level: core/entry_table.mojo's form); each library
 #: reads and writes its own section only, so a CPU and a GPU library keep their own compiled-in entries.
 #: V3 (lane w1113, 2026-12-29): a plan's SchemaEstimator gained `schema_word`; name and version move together.
-comptime _PLANS = SharedSlot[FunctionPlans, "MojolearnFunctionPlansV3", 3]
+#: V4 (lane w1382): a plan gained `entry_lock` (core/function_call.mojo THE TWO HOLDS).
+comptime _PLANS = SharedSlot[FunctionPlans, "MojolearnFunctionPlansV4", 4]
 comptime FunctionPlanPtr = MutPointer[FunctionPlan, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 
@@ -276,7 +277,10 @@ def function_run_planned(plan: FunctionPlanPtr, keys: List[String], values: List
     moved): the C library's call reads the plan table once a call and passes what it found (lane w1351: it read the
     table, a named-slot fetch, again for each of the plan's words it needed, three to four times a call that asks a
     RESULT). The same body, the same lock."""
-    var hold = ProcessLockHold(plan[].process_lock)  # core/process_lock.mojo: one call of a function at a time
+    # core/process_lock.mojo: the whole call of a function that may be given a state or runs other public calls; 0, one
+    # compare, for every other function, whose ENTRY holds the lock (lane w1382: core/function_call.mojo
+    # `function_plan_make` THE TWO HOLDS, `_call_body_admitted`)
+    var hold = ProcessLockHold(plan[].process_lock)
     # (`base`: the caller's index base, "__index_base__" taken by capi: its row positions arrays taken to 0 once)
     var handle = function_call_body(plan[], keys, values, array_keys, arrays, dsts, values_out, n_values, present,
                                     base)

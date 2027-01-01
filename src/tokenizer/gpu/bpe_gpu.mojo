@@ -1404,9 +1404,10 @@ def _p64(buf: DeviceBuffer[DType.int64]) -> I64P:
     return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _scan(ctx: DeviceContext, cnt: I32P, pfx: I32P, st: I32P, count: Int) raises:
+def scan_queued(ctx: DeviceContext, cnt: I32P, pfx: I32P, st: I32P, count: Int) raises -> DeviceBuffer[DType.int32]:
     """pfx[0 .. count] = the exclusive prefix of cnt[0 .. count) and its total (integer adds:
-    the shared scan kernels of tokenizer/fast/bpe_device.mojo)."""
+    the shared scan kernels of tokenizer/fast/bpe_device.mojo). QUEUED: returns the per-block sums its launches read,
+    which the caller names again after its own next wait (Mojo frees a local at its last named use)."""
     var nblk = _blocks(count)
     var bsum = ctx.enqueue_create_buffer[DType.int32](nblk)
     ctx.enqueue_function[bpe_scan_block_kernel](cnt, pfx, _p32(bsum), Int64(count), grid_dim=nblk, block_dim=BPE_TPB)
@@ -1414,9 +1415,7 @@ def _scan(ctx: DeviceContext, cnt: I32P, pfx: I32P, st: I32P, count: Int) raises
         _p32(bsum), st, Int64(nblk), grid_dim=1, block_dim=BPE_RT,
     )
     ctx.enqueue_function[bpe_scan_add_kernel](pfx, _p32(bsum), st, Int64(count), grid_dim=_blocks(count + 1), block_dim=BPE_TPB)
-    # Named again after the last launch that reads it (Mojo frees a local at its last named use).
-    ctx.synchronize()
-    _ = bsum^
+    return bsum^
 
 
 def _read_state(ctx: DeviceContext, st: DeviceBuffer[DType.int32]) raises -> List[Int32]:
@@ -1453,8 +1452,9 @@ def split_words(ctx: DeviceContext, off: I64P, lens: I32P, m: Int, over: Int) ra
     var st = ctx.enqueue_create_buffer[DType.int32](S_LEN)
     st.enqueue_fill(Int32(0))
     ctx.enqueue_function[gpu_split_count_kernel](lens, Int64(m), Int64(over), _p32(cnt), grid_dim=_blocks(m), block_dim=BPE_TPB)
-    _scan(ctx, _p32(cnt), _p32(pfx), _p32(st), m)
+    var sums = scan_queued(ctx, _p32(cnt), _p32(pfx), _p32(st), m)
     var parts = WordParts(ctx, Int(_read_state(ctx, st)[S_TOTAL]))
+    _ = sums^
     if parts.n > 0:
         ctx.enqueue_function[gpu_split_list_kernel](
             _p32(pfx), off, lens, Int64(m), Int64(parts.n), _p32(parts.item), _p32(parts.at), _p32(parts.lens),
@@ -1485,12 +1485,13 @@ def _encode_long_words(
     var ws = ctx.enqueue_create_buffer[DType.int32](S_LEN)
     ws.enqueue_fill(Int32(0))
     ctx.enqueue_function[gpu_word_flag_kernel](tflag, Int64(0), Int64(n), _p32(all_on), grid_dim=nblk, block_dim=BPE_TPB)
-    _scan(ctx, _p32(all_on), _p32(all_pfx), _p32(ws), n)
+    var all_sums = scan_queued(ctx, _p32(all_on), _p32(all_pfx), _p32(ws), n)
     ctx.enqueue_function[gpu_cut_runpos_kernel](_p32(all_on), _p32(all_pfx), Int64(n), _p32(all_pos),
                                                 grid_dim=nblk, block_dim=BPE_TPB)
     ctx.enqueue_function[gpu_word_flag_kernel](tflag, Int64(T_LONG), Int64(n), _p32(on), grid_dim=nblk, block_dim=BPE_TPB)
-    _scan(ctx, _p32(on), _p32(pfx), _p32(ws), n)
+    var sums = scan_queued(ctx, _p32(on), _p32(pfx), _p32(ws), n)
     var words = Int(_read_state(ctx, ws)[S_TOTAL])
+    _ = all_sums^
     var woff = ctx.enqueue_create_buffer[DType.int64](max(words, 1))
     var wlen = ctx.enqueue_create_buffer[DType.int32](max(words, 1))
     ctx.enqueue_function[gpu_word_list_kernel](
@@ -1519,7 +1520,7 @@ def _encode_long_words(
         ctx.enqueue_function[gpu_word_keep_kernel](
             text, tflag, _p32(all_pfx), _p32(all_pos), byte_id, Int64(n), _p32(on), grid_dim=nblk, block_dim=BPE_TPB,
         )
-        _scan(ctx, _p32(on), _p32(pfx), _p32(ws), n)
+        sums = scan_queued(ctx, _p32(on), _p32(pfx), _p32(ws), n)
         ctx.enqueue_function[gpu_word_drop_kernel](
             text, _p32(on), _p32(pfx), _p32(all_pfx), _p32(all_pos), Int64(n), cbuf, grid_dim=nblk, block_dim=BPE_TPB,
         )
@@ -1527,7 +1528,8 @@ def _encode_long_words(
             _p64(woff), _p32(pfx), Int64(words), _p32(wlen), grid_dim=wblk, block_dim=BPE_TPB,
         )
         src = cbuf
-    var parts = split_words(ctx, _p64(woff), _p32(wlen), words, 0)
+    var parts = split_words(ctx, _p64(woff), _p32(wlen), words, 0)  # (it waits: the buffers below are read no more)
+    _ = sums^
     _ = all_on^
     _ = all_pfx^
     _ = all_pos^
@@ -1689,7 +1691,7 @@ def bpe_gpu_encode_device(
                 _p64(table.toff), _p64(table.toff), Int64(0), True, _p64(table.toff), text, 0, -1, _p32(bnd), _p32(outi),
                 _p32(cnt), st,
             )
-        _scan(ctx, _p32(cnt), _p32(pfx), st, n)
+        var sums = scan_queued(ctx, _p32(cnt), _p32(pfx), st, n)
         ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n), grid_dim=nblk,
                                               block_dim=BPE_TPB)
         ctx.enqueue_function[gpu_doc_counts_kernel](offs, _p32(pfx), counts, Int64(ndocs), grid_dim=_blocks(ndocs),
@@ -1697,6 +1699,7 @@ def bpe_gpu_encode_device(
         if again == 0:
             ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(met.unsafe_ptr())), src_buf=long)
         ctx.synchronize()
+        _ = sums^
     _ = len(met)
     _ = mflag^
     _ = ustart^
@@ -1770,7 +1773,7 @@ def bpe_gpu_decode_device(
         ids, Int64(nids), _p64(table.tlen), Int64(table.ntok), Int64(eot_id), Int64(table.elen), _p32(lens), st,
         grid_dim=nblk, block_dim=BPE_TPB,
     )
-    _scan(ctx, _p32(lens), _p32(pfx), st, nids)
+    var sums = scan_queued(ctx, _p32(lens), _p32(pfx), st, nids)
     for skip in range(0, max(table.longest, table.elen), DECODE_WALK):  # driver-loop: over the stretches of the longest token
         ctx.enqueue_function[gpu_decode_copy_kernel](
             ids, Int64(nids), _p8(table.arena), _p64(table.toff), _p64(table.tlen), Int64(table.ntok), Int64(eot_id),
@@ -1778,6 +1781,7 @@ def bpe_gpu_decode_device(
         )
     ctx.enqueue_function[gpu_seq_lens_kernel](soffs, _p32(pfx), seq_lens, Int64(nseq), grid_dim=_blocks(nseq), block_dim=BPE_TPB)
     ctx.synchronize()
+    _ = sums^
     _ = lens^
     _ = pfx^
 

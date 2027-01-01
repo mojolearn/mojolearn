@@ -1,0 +1,7 @@
+--- a/tensordec/cp.mojo
++++ b/tensordec/cp.mojo
+@@ -372,3 +372,3 @@
+                 for k in range(n):  # driver-loop: over the modes
+-                    if ask.fixed[k]:
++                    if ask.fixed[k] and step < 0:  # SABOTAGE w1362-fixed-mode-moves: fixed_modes is not read by the sweeps
+                         continue
