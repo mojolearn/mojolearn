@@ -9,6 +9,7 @@ The cases are independent, each in its own directory: pytest-xdist splits them (
 """
 import json
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -746,6 +747,19 @@ def test_the_beginning_of_a_report_and_the_backward_before_it():
     each = [{"name": "report", "column": column, "text": json.dumps([{"function": "signal.wave", "uploads": 0, "downloads": down}])}
             for column, down in (("cpu", 0), ("gpu", 2))]
     assert C.lane_transfers({"expect": each}) == [("signal.wave", 0, 2)]
+
+
+def test_the_copies_of_an_optional_argument_are_shown_and_decide_nothing():
+    setting = C.SETTING_TESTS + "signal.wave.bounds"
+    there, home = (0, 0, "identity.residency.signal.wave"), (0, 1, setting)
+
+    def transfers(*rows):
+        held = types.SimpleNamespace(moved={"signal.wave": list(rows)}, keys={there[2]: "k", setting: "s"}, passed={("cuda", there[2]): ("k", "c")})
+        return C.Source.transfers(held, ["signal.wave"], ["signal.wave"])
+    said = ["signal.wave: 0 to the device and 1 from it in one call given an argument that the host reads (counted by the verify test %s)" % setting]
+    # (the same row twice, as the test calls it twice, is said once)
+    assert transfers(there, home, home) == (True, said, ["cuda"]) and transfers(home) == (False, said, [])
+    assert transfers(there, (0, 1, "identity.other"))[0] is False
 
 
 def test_the_first_sentence():

@@ -139,7 +139,8 @@ comptime ROW_ENDS = 5
 comptime ROW_ITSELF = 6
 comptime ROW_COUNT = 7
 #: what is counted: of numbers, a NaN, one that is not finite, one outside [0, 1]; of rows, a NaN, both ends infinite, the first above
-#: the second, two ends that differ
+#: the second, two ends that differ; of numbers again, one below 0, one above 0, and the logarithm of a mass whose exponential is
+#: about to leave the float64 range (below -600)
 comptime BREAKS_NAN = 0
 comptime BREAKS_INFINITE = 1
 comptime BREAKS_OUTSIDE = 2
@@ -147,6 +148,10 @@ comptime BREAKS_ROW_NAN = 3
 comptime BREAKS_ROW_INFINITE = 4
 comptime BREAKS_ROW_TURNED = 5
 comptime BREAKS_ROW_CENSORED = 6
+comptime BREAKS_NEGATIVE = 7
+comptime BREAKS_POSITIVE = 8
+comptime BREAKS_FAR = 9
+comptime _FAR_MASS = UInt64(0xC082C00000000000)  # -600
 #: + a row of `corner_law`
 comptime DLC_CORNER = 130
 comptime CORNER_LAWS = 12
@@ -1255,9 +1260,15 @@ def _breaks(c: Int, a: LawArgs, w: TailsP):
     var found = 0
     for t in range(c * LAW_SUM_BLOCK, min((c + 1) * LAW_SUM_BLOCK, a.i1)):  # small-loop(one block's numbers)
         var broken: Bool
-        if a.i2 <= BREAKS_OUTSIDE:
+        if a.i2 <= BREAKS_OUTSIDE or a.i2 >= BREAKS_NEGATIVE:
             var v = w[unsafe_offset=a.i0 + t]
-            if a.i2 == BREAKS_OUTSIDE:
+            if a.i2 == BREAKS_NEGATIVE:
+                broken = dlt(v, D64_ZERO)
+            elif a.i2 == BREAKS_POSITIVE:
+                broken = dgt(v, D64_ZERO)
+            elif a.i2 == BREAKS_FAR:
+                broken = dlt(v, _FAR_MASS)
+            elif a.i2 == BREAKS_OUTSIDE:
                 broken = dlt(v, D64_ZERO) or dgt(v, D64_ONE)
             else:
                 broken = disnan(v) or (a.i2 == BREAKS_INFINITE and deq(dabs(v), D64_INF))

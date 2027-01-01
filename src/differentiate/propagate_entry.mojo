@@ -3,7 +3,8 @@
 """WHAT A CALL OF propagate ADMITS, in the request of differentiate/differentiate_entry.mojo (its operation 6):
 
   addresses  0 mean, 1 args, 2 cov (float64; a session's float32 tensor on the device)
-  ints       those arrays' ranks, extents and dtypes as there; 56 f's handle; 57 the method (propagate_body.mojo PM_*); 58 size; 59 seed; 60 order
+  ints       those arrays' ranks, extents and dtypes as there; 56 f's handle; 57 the method (propagate_body.mojo PM_*); 58 size; 59 seed; 60 order;
+             61 the grid of 'pce' (0 'tensor', 1 'smolyak')
   floats     0 alpha, 1 beta, 2 kappa
 
 One launch a stage (differentiate/propagate_run.mojo); no number of a lent array is read here. Python-free; no state; once per call."""
@@ -24,6 +25,8 @@ from differentiate.propagate_run import PgCall, pg_run_device, pg_run_host
 from optimize.points_asked_plan import points_is_asked, points_place, points_plan
 from optimize.program_work import program_work
 from pce.degrees import truncated_degrees
+from differentiate.propagate_grid import pg_sparse_grid
+from pce.smolyak import Grid
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
 
@@ -34,6 +37,9 @@ comptime _I_METHOD = 57
 comptime _I_SIZE = 58
 comptime _I_SEED = 59
 comptime _I_ORDER = 60
+#: the grid of 'pce': 0 'tensor', Gauss' rule an input, every node beside every other; 1 'smolyak', the sparse one (lane w1419)
+comptime _I_GRID = 61
+comptime _GRID_SMOLYAK = 1
 comptime _MOST = 2147483647
 #: the highest order of 'pce', and the most polynomials of its expansion
 comptime _MOST_ORDER = 100
@@ -112,6 +118,31 @@ def _expansion(n: Int, order: Int, points: Int, mut p: List[Int32], mut numbers:
             here = next
 
 
+def _sparse(n: Int, order: Int) raises -> Grid:
+    """The points of 'pce' with grid='smolyak' (lane w1419; differentiate/propagate_grid.mojo)."""
+    if order < 1 or order > _MOST_ORDER:
+        raise Error("ValueError: " + String(_WHERE) + ": order must be between 1 and " + String(_MOST_ORDER))
+    return pg_sparse_grid(n, order, String(_WHERE))
+
+
+def _expansion_listed(n: Int, order: Int, grid: Grid, mut p: List[Int32], mut numbers: List[UInt64]) raises:
+    """The words of 'pce' over listed points (propagate_body.mojo PG_NODES 0, PG_TERMS, PG_TABLE and the degrees): the terms `_expansion` takes, the
+    points' weights and their numbers, variable after variable."""
+    var points = len(grid.w)
+    var degrees = truncated_degrees(List[Int](length=n, fill=order), 1.0, List[Int](length=n, fill=order + 1), _MOST_TERMS)
+    var terms = len(degrees) // n
+    if terms == 0 or terms > _MOST // points:
+        raise Error("ValueError: " + String(_WHERE) + ": the expansion of " + String(n) + " uncertain inputs at order " + String(order)
+                    + " has too many terms: lower order")
+    p[PG_NODES] = Int32(0)
+    p[PG_TERMS] = Int32(terms)
+    p[PG_TABLE] = Int32(len(numbers))
+    for k in range(len(degrees)):  # small-loop(the structure of the expansion)
+        p.append(Int32(degrees[k]))
+    numbers.extend(grid.w.copy())
+    numbers.extend(grid.x.copy())
+
+
 def _answer(mut there: LentAnswers, mut fields: List[ResultArray], name: String, shape: List[Int]) raises -> Int:
     """One answer's float64 words: on the device where the call was lent an array, else a field of the RESULT."""
     if there.there:
@@ -153,7 +184,12 @@ def propagate_answer(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
         raise Error("ValueError: " + where + ": size must be at least 2 and seed 0 or more")
     var order = q[unsafe_offset=_I_ORDER]
     var points = 1 if linear else (2 * n + 1 if method == PM_UNSCENTED else size)
-    if method == PM_PCE:
+    var listed = method == PM_PCE and q[unsafe_offset=_I_GRID] == _GRID_SMOLYAK
+    var grid = Grid(List[UInt64](), List[UInt64]())
+    if listed:
+        grid = _sparse(n, order)
+        points = len(grid.w)
+    elif method == PM_PCE:
         points = _grid(n, order)
     if points > _MOST // max(n, m) or m > 46340 or n > 46340:
         raise Error("ValueError: " + where + ": the points or the covariance hold more than 2147483647 numbers")
@@ -165,7 +201,9 @@ def propagate_answer(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
     p[PG_P] = Int32(points)
     p[PG_SLOTS] = Int32(um_plan_header(plan, UH_SLOTS))
     var numbers = _weights(method, n, size, seed, f)
-    if method == PM_PCE:
+    if listed:
+        _expansion_listed(n, order, grid, p, numbers)
+    elif method == PM_PCE:
         _expansion(n, order, points, p, numbers)
     p[PG_PLAN] = Int32(len(numbers))
     var terms = Int(p[PG_TERMS])

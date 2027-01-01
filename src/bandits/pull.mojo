@@ -15,9 +15,9 @@ from bandits.decide import BdRounds, bd_chances_on, bd_shares_on
 from bandits.learn import bd_listed_on, bd_solved_on
 from bandits.pull_cells import bd_width_parts
 from bandits.words import (
-    BC_ADVISE, BC_ARM_BACK, BC_BENT, BC_COPY, BC_CROSS_BACK, BC_CURVE_BACK, BC_FOLD, BC_GAIN, BC_GRAM_BACK, BC_HALF, BC_INVERSE_BACK, BC_LEAN_BACK,
+    BC_ADVISE, BC_ARM_BACK, BC_BENT, BC_BETA_BACK, BC_COPY, BC_CROSS_BACK, BC_CURVE_BACK, BC_FOLD, BC_GAIN, BC_GRAM_BACK, BC_HALF, BC_INVERSE_BACK, BC_LEAN_BACK,
     BC_LOGIT, BC_LOGIT_BACK, BC_LOWER, BC_ODDS_BACK, BC_PROB_BACK, BC_PROB_PART, BC_RECORD_BACK, BC_REWARD_BACK, BC_RIGHT, BC_ROUND_BACK,
-    BC_SHARED_BACK, BC_SLOPES, BC_STATE_BACK, BC_TALLY, BC_TIMES, BC_TOLD_BACK, BC_UPPER, BC_USUAL, BC_WIDTH_BACK, BK_EPSILON, BK_EXP3, BK_EXP4,
+    BC_SHARED_BACK, BC_SLOPES, BC_STATE_BACK, BC_TALLY, BC_TIMES, BC_TOLD_BACK, BC_UPPER, BC_USUAL, BC_WIDTH_BACK, BK_BETA, BK_EPSILON, BK_EXP3, BK_EXP4,
     BK_GRADIENT, BK_KL, BK_LIN_TS, BK_LIN_UCB, BK_LOGIT_TS, BK_LOGIT_UCB, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BdPlaces, F_AH, F_ARM, F_COUNT,
     F_LEN, F_ORDER, F_PROP, F_REW, F_START, GF_GIVEN, GF_IMPLICIT, GF_SHARE, RB_IMPLICIT, RB_LINEAR, RB_LOGISTIC, RB_SHARE, RB_STEP, RB_SUMS, WRT_ADVICE,
     WRT_ARM_FEATURES, WRT_CONTEXTS, WRT_PROPENSITIES, WRT_REWARDS, WRT_STATE, bd_has_experts, bd_is_linear, bd_is_logistic, bd_is_weighed, bd_runs,
@@ -43,8 +43,8 @@ struct _Room(Movable):
 
 
 def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: WordGiven) raises:
-    """Of the gradients `bar` in the arms' numbers in n rounds (bd_scored_on) that in the record, to `to`. Not for EXP4, which has none, and not for a
-    Beta draw, which is made by acceptance and rejection."""
+    """Of the gradients `bar` in the arms' numbers in n rounds (bd_scored_on) that in the record, to `to`. Not for EXP4, which has none. A Beta draw's
+    is that of the attempt the stream accepted, which attempt it is being held (bandits/arm_cells.mojo `bd_beta_back`)."""
     ref head = rounds.head
     var p = head.places()
     var n = rounds.n
@@ -77,6 +77,9 @@ def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: 
             _record_back_on[C, 0](c, p, n, a, b)
         # (V0 and beta stand one behind the other)
         c.run[BC_FOLD](p.s * (p.s + 1), 0, 0, p.k, QuadArgs(answer + p.shared_inverse(), shared, p.k))
+    elif kind == BK_BETA:
+        # (lane w1419: a Beta draw's slope in the sum is its own in every round, so an arm goes through its rounds itself)
+        c.run[BC_BETA_BACK](p.k, 0, 0, 1200 * n, QuadArgs(g, answer, n))
     else:
         c.run[BC_PROB_PART](p.k * runs, 0, 0, n // runs, QuadArgs(g, runs, parts))
         c.run[BC_FOLD](p.k, 0, 0, runs, QuadArgs(folded, parts, runs))

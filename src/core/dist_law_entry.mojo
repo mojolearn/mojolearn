@@ -19,8 +19,9 @@ THE REQUEST (borrowed until return):
   ints (LAW_FN_INTS): 9 k and 9 k + 1 .. 9 k + 8 the rank and the extents of array k (0 .. 5), 54 the text's bytes or the size's
             length, 55 a choice (a moment's kind, kurtosis' convention, expect's function, a histogram's density), 56 the seed, 57
             1 when it is given, 58 expect's conditional, 1 when a histogram's density is given, or the word `method` of a
-            method that takes one (LW_*, 0: None), 59 + k the dtype word of array k where the schema packs it (the points, the
-            probabilities, loc and scale: read for core/device_write.mojo DEVICE_ARRAY_BIT alone, float64 as they all are)
+            method that takes one (LW_*, 0: None), 59 + k the dtype word of array k where the schema packs it (read for
+            core/device_write.mojo DEVICE_ARRAY_BIT alone, float64 as they all are), 65 whether a method's caller keeps its
+            answers on the device
   floats    0 a number (a moment's order, a power, a base)
 THE RESULT: a RESULT this entry mints: `law`, `result`, or the names of the answered arrays.
 
@@ -30,17 +31,19 @@ The logarithm of a probability that is negative (logcdf(x, y) with y < x, a nega
 
 Care: once per public call: the structure of the law, the shapes, one list of steps and one call of the companion (two for a
 sum over a discrete law's numbers, whose range is read first). No value of an array is read but the parameters a refusal
-names. No state, no global. WHAT LIES ON THE DEVICE (core/lent_operand.mojo): the points, the probabilities, expect's bounds, loc
-and scale of a method and the samples of censored data are read there (float32 ones widened there) and the answer is left there;
-what a refusal is told by is counted there (`_Call.watch`). A law is read on the host (its structure is its words), so the
-functions that answer one take their parameters there too."""
+names. No state, no global. WHAT LIES ON THE DEVICE (core/lent_operand.mojo): the law, the points, the probabilities, expect's
+bounds, loc and scale, the parameters a law is made of and the samples of censored data are read there (float32 ones widened
+there) and the answer, a law too, is left there; what a refusal is told by is counted there (`_Call.watch`). WHICH distribution a
+law is, its words at the first parameters, is read on the host: of a law on the device those words come home once a call, by one
+more run (`_Call._head_home`, counted), whatever the number of its parameters. The tables (Mixture, rv_histogram,
+rv_discrete(values=)) are made on the host, which checks their numbers."""
 from core.contin_d64 import CONT_LOGISTIC, CONT_UNIFORM, CONT_VONMISES
 from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dlog, dv, dw
 from core.dist_law_cells import (
     DLC_ATOM, DLC_BETWEEN, DLC_EXP, DLC_FORTH, DLC_HIST_BUILD, DLC_HIST_EXPECT, DLC_INSIDE, DLC_LOG, DLC_LOG_BETWEEN,
     DLC_LOG_PAIR, DLC_NO_MASS, DLC_PAIR, DLC_PLUS, DLC_POINTS_EXPECT, DLC_POINTS_PLACE, DLC_POINTS_SUM, DLC_POWERS, DLC_ROOT,
-    DLC_SIGNED, DLC_STANDARD, DLC_ROW, BREAKS_INFINITE, BREAKS_NAN, BREAKS_OUTSIDE, BREAKS_ROW_CENSORED, BREAKS_ROW_INFINITE,
-    BREAKS_ROW_NAN, BREAKS_ROW_TURNED, ROW_ABOVE, ROW_BELOW, ROW_COUNT, ROW_ENDS, ROW_FLAG_ABOVE, ROW_FLAG_BELOW, ROW_ITSELF,
+    DLC_SIGNED, DLC_STANDARD, DLC_ROW, DLC_CHOOSE, DLC_WORDS, BREAKS_FAR, BREAKS_INFINITE, BREAKS_NAN, BREAKS_NEGATIVE,
+    BREAKS_OUTSIDE, BREAKS_POSITIVE, BREAKS_ROW_CENSORED, BREAKS_ROW_INFINITE, BREAKS_ROW_NAN, BREAKS_ROW_TURNED, ROW_ABOVE, ROW_BELOW, ROW_COUNT, ROW_ENDS, ROW_FLAG_ABOVE, ROW_FLAG_BELOW, ROW_ITSELF,
     ROW_KNOWN,
 )
 from core.dist_law_make import base_law, law_words_of, mapped, ordered, scaled_law, shifted, truncated
@@ -50,14 +53,14 @@ from core.dist_law_run import (
     GIVEN_LOG_LOWER, GIVEN_LOG_UPPER, GIVEN_LOWER, GIVEN_UPPER,
 )
 from core.dist_law_words import (
-    Law, law_parse, CW_WEIGHT, DL_ABS_MAX, DL_HEAD, DL_HIST, DL_MAGIC, DL_POINTS, DL_TABLE_MAX, DLO_ABS, DLO_EXP,
+    Law, law_parse, CW_FIXED, CW_WEIGHT, DL_ABS_MAX, DL_HEAD, DL_HIST, DL_MAGIC, DL_POINTS, DL_TABLE_MAX, DLO_ABS, DLO_EXP,
     DLO_LOG, DLO_POWER, DLO_RECIP, DLO_TRUNC_FAR, DLR_HOME,
 )
 from core.censored_rows import check_flagged, check_rows, one_dimension, rows_censored, rows_put, _shape_text
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FnResult, fn_lent, fn_numbers, fn_text, FN_F64, FN_I64
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape
-from core.device_lent import LentAnswers
+from core.device_lent import LentAnswers, lent_home_counted
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
@@ -72,7 +75,7 @@ from core.tails_plan import TAILS_RANK_MAX
 
 comptime LAW_FN_ABI = "mojolearn.stats.objects.v1"
 comptime LAW_FN_ADDRESSES = 8
-comptime LAW_FN_INTS = 65
+comptime LAW_FN_INTS = 66
 comptime LAW_FN_FLOATS = 1
 
 comptime LO_PDF = 0
@@ -151,9 +154,8 @@ comptime _Q_CONDITIONAL = 58
 comptime _Q_METHOD = 58
 #: (lane w889) the dtype words of the arrays 0 .. 5
 comptime _Q_DTYPE = 59
-#: the same word of a method, whose law is the host's: 1, the caller keeps answers on the device, though it lent no array there
-#: (the schema's "device_answers")
-comptime _Q_KEEPS = 59
+#: 1: a method's caller keeps answers on the device, though it lent no array there (the schema's "device_answers")
+comptime _Q_KEEPS = 65
 
 #: The words of `method` (core/schema/functions/stats_objects.json packs them; those no body here runs are refused there). Each
 #: names the way its quantity is computed, as scipy/stats/_distribution_infrastructure.py names its own; None (0) is this
@@ -191,15 +193,10 @@ comptime _ORDER_MAX = 10000
 #: the most whole numbers a sum over a discrete law takes a parameter, and in all
 comptime _WINDOW_MAX = 1 << 22
 comptime _WINDOW_ALL = 1 << 26
-#: the logarithm of a mass whose exponential is about to leave the float64 range
-comptime _FAR_MASS = Float64(-600.0)
 comptime _CONTINUOUS_ONLY = "NotImplementedError: Transformations are currently only supported for continuous RVs."
 #: the words of one item of a lent list of arrays (core/function_call.mojo): its address, its element count, its dtype and the
 #: address of its rank and extents
 comptime _LIST_WORDS = 4
-
-#: words a request lends (core/fn_entry_kit.mojo `fn_lent`)
-comptime _Words = Span[UInt64, MutUntrackedOrigin]
 
 
 def _public_name(op: Int) -> String:
@@ -217,22 +214,25 @@ def _shape_of(q: F5IntPtr, k: Int) raises -> List[Int]:
     return f5_rank_shape(q, 9 * k, 9 * k + 1)
 
 
-def _law_at(where: String, address: Int, var shape: List[Int]) raises -> Law:
-    """The structure of the law at `address`, an array of `shape`."""
+def _law_batch(where: String, address: Int, shape: List[Int]) raises -> List[Int]:
+    """The shape of the parameters of the law at `address`, an array of `shape`."""
     if address == 0 or len(shape) == 0 or f5_count(shape) == 0:
         raise Error("ValueError: " + where + ": the array is no distribution of mojolearn.stats")
-    var words = shape[0]
     var batch = List[Int]()
     for d in range(1, len(shape)):  # small-loop(the parameters' axes)
         batch.append(shape[d])
     if len(batch) > _RANK_MAX:
         raise Error("ValueError: " + where + ": the parameters of a distribution have at most " + String(_RANK_MAX) + " axes")
-    var count = f5_count(batch)
+    return batch^
+
+
+def _first_words(address: Int, words: Int, count: Int) -> List[UInt64]:
+    """A law's words at the first of its `count` parameters, which say its structure, from host memory."""
     var values = fn_lent[DType.uint64](address, words * count)
     var first = List[UInt64](capacity=words)
     for word in range(words):  # small-loop(the law's words)
         first.append(values[word * count])
-    return law_parse(where, first, batch^, count)
+    return first^
 
 
 def _joined(where: String, var shapes: List[List[Int]]) raises -> List[Int]:
@@ -269,8 +269,14 @@ struct _Call(Movable):
     var found: List[Float64]
     #: the place of those counts, WATCHES of them
     var founds: Int
+    #: the law's words at the first of its parameters, once `lent` has read them: its structure, and a mixture's weights
+    var head: List[UInt64]
+    #: of a law on the device that is divided into a number: how many of its supports begin below 0, and how many end above it
+    var sides: List[Float64]
 
     def __init__(out self, op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDescriptorCall):
+        self.head = List[UInt64]()
+        self.sides = List[Float64]()
         self.made_dtypes = List[Int]()
         self.watched = List[String]()
         self.found = List[Float64]()
@@ -321,10 +327,50 @@ struct _Call(Movable):
         self.run.breaks(place, count, rule, self.run.constant(D64_ZERO, 1), self.founds + len(self.watched))
         self.watched.append(text^)
 
+    def _head_home(mut self, words: Int, count: Int) raises -> List[UInt64]:
+        """`_first_words` of a law on the device: a run of its own gathers them there, and they come home with its one wait, as
+        float64 words whatever width the law has there. A call that divides by the law is told by the same run on which side of
+        0 its supports lie (`sides`: the two ends are the words behind a component's fixed ones, whatever the law)."""
+        var r = LawRun()
+        var law = r.array(self.a[unsafe_offset=0], words * count, self.q[unsafe_offset=_Q_DTYPE])
+        var numbers = List[UInt64](capacity=words)
+        for word in range(words):  # small-loop(the law's words)
+            numbers.append(dw(Float64(word)))
+        var which = r.put(numbers)
+        var one = List[Int]()
+        var first = r.hold(words)
+        r.cell(DLC_WORDS, words, r.plan(Spread(1, one.copy()), one), which, which, law, count, 1, first)
+        var home = List[UInt64](length=words, fill=D64_ZERO)
+        r.answer_into(first, home)
+        var sides = List[Float64](length=2, fill=0.0)
+        var corner = DL_HEAD + CW_FIXED
+        if self.op == LO_DIVIDE_INTO and words > corner + 1:
+            var found = r.hold(2)
+            var zero = r.constant(D64_ZERO, 1)
+            r.breaks(law + corner * count, count, BREAKS_NEGATIVE, zero, found)
+            r.breaks(law + (corner + 1) * count, count, BREAKS_POSITIVE, zero, found + 1)
+            r.answer_into(found, sides)
+        r.run(self.compute)
+        lent_home_counted()
+        _ = len(home)  # (written by the run through their addresses: named again past it)
+        _ = len(sides)
+        self.sides = sides^
+        return home^
+
     def lent(mut self) raises -> Law:
-        """The call's law with its words in the room, under the call's own loc and scale where they are given."""
-        var law = _law_at(self.where, self.a[unsafe_offset=0], _shape_of(self.q, 0))
-        law.place = self.run.array(self.a[unsafe_offset=0], law.words * law.count)
+        """The call's law with its words in the room, under the call's own loc and scale where they are given. Its structure is
+        read once a call, however often this is asked."""
+        var given = _shape_of(self.q, 0)
+        var batch = _law_batch(self.where, self.a[unsafe_offset=0], given)
+        var held = f5_count(batch)
+        if len(self.head) == 0:
+            if self.there(0):
+                var home = self._head_home(given[0], held)
+                self.head = home^
+            else:
+                self.head = _first_words(self.a[unsafe_offset=0], given[0], held)
+        var law = law_parse(self.where, self.head, batch^, held)
+        law.place = self.run.array(self.a[unsafe_offset=0], law.words * law.count, self.q[unsafe_offset=_Q_DTYPE])
         if not self.given(_A_LOC) and not self.given(_A_SCALE):
             return law^
         var shapes: List[List[Int]] = [law.shape.copy()]
@@ -368,12 +414,11 @@ struct _Call(Movable):
             self.fields.fields.append(answer^)
         return self.fields.mint()
 
-    def out_law(mut self, law: Law) raises -> Int:
-        """The law as the answer, its words first: the address of its words once the call is finished."""
+    def out_law(mut self, law: Law) raises:
+        """The law as the answer, its words first."""
         var shape: List[Int] = [law.words]
         shape.extend(law.shape.copy())
         self.out(String("law"), shape, law.place)
-        return self.run.answers[0]
 
 
 # ================================================================ the word `method`
@@ -517,6 +562,7 @@ def _window(mut c: _Call, law_shape: List[Int], count: Int, centre_order: Int, c
     var low = List[Float64](length=count, fill=0.0)
     var high = List[Float64](length=count, fill=0.0)
     var ask = _Call(c.op, c.a, c.q, c.number, c.compute)
+    ask.head = c.head.copy()  # (the structure is known: a law on the device gives it once a call)
     var asked = ask.lent()
     var small = ask.run.constant(dw(Float64(8.673617379884035e-19)), count)  # 2^-60
     var large = ask.run.constant(dw(Float64(0.9999999999999999)), count)  # 1 - 2^-53
@@ -816,9 +862,8 @@ def _draws(mut c: _Call) raises -> Int:
     var cumulative: List[UInt64] = [D64_ZERO]
     var total = 0.0
     if len(law.parts) > 1:
-        var words = fn_lent[DType.uint64](c.a[unsafe_offset=0], law.words * law.count)
         for k in range(len(law.parts)):  # small-loop(the components)
-            total += dv(words[law.parts[k].at + CW_WEIGHT])
+            total += dv(c.head[law.parts[k].at + CW_WEIGHT])
             cumulative.append(dw(total) if k < len(law.parts) - 1 else dw(2.0))
     var x = law_draws(c.run, law, Spread(1, shape.copy()), seed, cumulative)
     c.out(String("result"), shape, x)
@@ -913,7 +958,7 @@ def _constructor(mut c: _Call) raises -> Int:
             var shift = c.input(_A_LOC, wide) if c.given(_A_LOC) else c.run.constant(D64_ZERO, n)
             var scale = c.input(_A_SCALE, wide) if c.given(_A_SCALE) else c.run.constant(D64_ONE, n)
             law = scaled_law(c.run, law, wide, shift, scale)
-    _ = c.out_law(law)
+    c.out_law(law)
     return c.finish()
 
 
@@ -944,7 +989,10 @@ def _mixture(mut c: _Call) raises -> Int:
         var shape = List[Int]()
         for d in range(rank):  # small-loop(the array's axes)
             shape.append(Int(axes[1 + d]))
-        var law = _law_at(c.where, at, shape^)
+        var batch = _law_batch(c.where, at, shape)
+        var count = f5_count(batch)
+        var first = _first_words(at, shape[0], count)
+        var law = law_parse(c.where, first, batch^, count)
         if len(law.parts) != 1 or law.discrete():
             raise Error("ValueError: Each element of `components` must be an instance of `ContinuousDistribution`.")
         if len(law.shape) != 0:
@@ -1216,17 +1264,26 @@ def _ends_of(c: _Call, law: Law, k: Int) -> List[Float64]:
 
 def _side(c: _Call, law: Law) raises -> Float64:
     """1 where the support is not negative, -1 where it is not positive; refused where it is neither."""
-    var low = _ends_of(c, law, 0)
-    var high = _ends_of(c, law, 1)
     var above = True
     var below = True
-    for b in range(law.count):  # small-loop(the law's parameters)
-        above = above and not (low[b] < 0.0)
-        below = below and not (high[b] > 0.0)
+    if c.there(0):  # (counted on the device, by the run that read its structure)
+        above = c.sides[0] == 0.0
+        below = c.sides[1] == 0.0
+    else:
+        var low = _ends_of(c, law, 0)
+        var high = _ends_of(c, law, 1)
+        for b in range(law.count):  # small-loop(the law's parameters)
+            above = above and not (low[b] < 0.0)
+            below = below and not (high[b] > 0.0)
     if not above and not below:
         raise Error("NotImplementedError: Division by a random variable is only implemented when the support is either "
                     + "non-negative or non-positive.")
     return 1.0 if above else -1.0
+
+
+def _log_text() -> String:
+    """log's refusal, raised or waited for."""
+    return "NotImplementedError: The logarithm of a random variable is only implemented when the support is non-negative."
 
 
 def _transformed(mut c: _Call) raises -> Int:
@@ -1257,11 +1314,8 @@ def _transformed(mut c: _Call) raises -> Int:
         var lb = c.input(_A_FIRST, to) if c.given(_A_FIRST) else c.run.constant(D64_NEG_INF, count)
         var ub = c.input(_A_FIRST + 1, to) if c.given(_A_FIRST + 1) else c.run.constant(D64_INF, count)
         made = truncated(c.run, law, to, lb, ub)
-        var words = fn_lent[DType.uint64](c.out_law(made), made.words * made.count)
-        var handle = c.finish()
-        _mark_far(words, made)
-        return handle
-    if c.op == LO_ORDER:
+        _mark_far(c, made)
+    elif c.op == LO_ORDER:
         var rank = c.input(_A_FIRST, to)
         var size = c.input(_A_FIRST + 1, to)
         made = ordered(c.run, law, to, rank, size)
@@ -1270,11 +1324,13 @@ def _transformed(mut c: _Call) raises -> Int:
     elif c.op == LO_EXP:
         made = mapped(c.run, law, DLO_EXP, 0.0)
     elif c.op == LO_LOG:
-        var low = _ends_of(c, law, 0)
-        for b in range(law.count):  # small-loop(the law's parameters)
-            if low[b] < 0.0:
-                raise Error("NotImplementedError: The logarithm of a random variable is only implemented when the support is "
-                            + "non-negative.")
+        if c.there(0):
+            c.watch(law.row(law.parts[0].corner_word()), law.count, BREAKS_NEGATIVE, _log_text())
+        else:
+            var low = _ends_of(c, law, 0)
+            for b in range(law.count):  # small-loop(the law's parameters)
+                if low[b] < 0.0:
+                    raise Error(_log_text())
         made = mapped(c.run, law, DLO_LOG, 0.0)
     elif c.op == LO_POWER:
         if power % 2 == 0:
@@ -1302,7 +1358,7 @@ def _transformed(mut c: _Call) raises -> Int:
         made = shifted(c.run, turned_law, to, zero, scale, False)
     else:
         made = _moved(c, law, to, count)
-    _ = c.out_law(made)
+    c.out_law(made)
     return c.finish()
 
 
@@ -1330,15 +1386,17 @@ def _moved(mut c: _Call, law: Law, to: List[Int], count: Int) raises -> Law:
     return shifted(c.run, law, to, loc, scale, False)
 
 
-def _mark_far(words: _Words, law: Law):
-    """A truncation whose mass is about to leave the float64 range is one of logarithms, for the whole law."""
-    var last = law.parts[0].op_word(len(law.parts[0].ops) - 1)
-    var far = False
-    for b in range(law.count):  # small-loop(the law's parameters)
-        far = far or dv(words[(last + 7) * law.count + b]) < _FAR_MASS
-    if far:
-        for b in range(law.count):  # small-loop(the law's parameters)
-            words[last * law.count + b] = dw(Float64(DLO_TRUNC_FAR))
+def _mark_far(mut c: _Call, law: Law):
+    """A truncation whose mass is about to leave the float64 range is one of logarithms, for the whole law: its masses are counted
+    and its code is written by the run that makes them, wherever the law then lies (no value comes to the host for it)."""
+    var row = law.row(law.parts[0].op_word(len(law.parts[0].ops) - 1))
+    var zero = c.run.constant(D64_ZERO, 1)
+    var found = c.run.hold(1)
+    c.run.breaks(row + 7 * law.count, law.count, BREAKS_FAR, zero, found)
+    # (the other code where 1/2 lies from 0 up to their number: where there is one)
+    var half = c.run.constant(D64_HALF, law.count)
+    var code = c.run.constant(dw(Float64(DLO_TRUNC_FAR)), law.count)
+    c.run.cell(DLC_CHOOSE, law.count, half, code, 0, row, zero, found, 0)
 
 
 def _run(op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDescriptorCall) raises -> Int:

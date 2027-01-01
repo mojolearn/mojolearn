@@ -338,9 +338,6 @@ def _scores_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if q[unsafe_offset=I_WRT] == 2:
         if bd_has_experts(kind):
             raise Error("ValueError: " + where + ": EXP4 judges experts and not arms, and has no scores")
-        if kind == BK_BETA:
-            raise Error("NotImplementedError: " + where + ": BernoulliTS' scores are Beta draws made by acceptance and rejection, which step as the sums "
-                        + "of the rewards move and have no slope between")
         var given = _shaped(a, q, "grad_scores", [n, p.k], where)
         var made = WordAnswers(bd_any_there(a, q))
         bd_scored_state_bar_on[C](rounds, given, made.add("gradient", _one(p.total())))

@@ -49,7 +49,7 @@
     },
     {
       "name": "entropy",
-      "doc": "Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).",
+      "doc": "Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials, n, is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).",
       "signature": ["n", "p", "*", "device"],
       "entry": {"operation": 28}, "arrays": ["n", "p"], "host_read": ["n"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy, a number for each distribution."}]

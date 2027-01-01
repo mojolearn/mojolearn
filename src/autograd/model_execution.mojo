@@ -719,12 +719,3 @@ def _resident_admit(spec: ModelSpec, count: Int, half: Bool, block_half: Bool) r
     if count != spec.n_params:
         raise Error("model_predict: the resident weight block does not hold this model's parameters")
 
-
-def model_class_count(k: Int, outputs: Int, target: Int) raises -> Int:
-    if k == -2:
-        raise Error("mojolearn: y contains a NaN label; NaN is not a class")
-    if target == 1 and k != outputs:
-        raise Error("the labels have " + String(k) + " classes but the model has " + String(outputs) + " outputs")
-    if target == 2 and (k != 2 or outputs != 1):
-        raise Error("bce_with_logits needs two classes and a model with one output")
-    return k

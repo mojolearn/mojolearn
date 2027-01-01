@@ -1,0 +1,7 @@
+--- a/streaming/rules_streaming.mojo
++++ b/streaming/rules_streaming.mojo
+@@ -87,3 +87,3 @@
+     s.refuse(flat, String("a micro-cluster whose rows lie at one point has the radius 0, which has no slope"))
+-    var radius = s.p.sqrt(s.p.div(spread, n))
++    var radius = s.p.div(spread, n)  # SABOTAGE w1419-rule-micro-radius-no-root: the rule states the mean squared distance, not its root
+     return s.p.reshape(s.p.mul(radius, stands), [q])

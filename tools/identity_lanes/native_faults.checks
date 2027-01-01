@@ -2593,7 +2593,7 @@ checks/native_tests/device_out_check.mojo	core/sabotage/w703d_param_nan_word.pat
 # fifth place and dilation from the seventh (the order before PyTorch's, every column); the dilation lanes WRONG (False
 # read as the dilation is refused, the old bias place's 2 read as a bias)
 # its row is in coverage_sabotage.tsv:core/sabotage/w640_conv_old_order.patch	# column: cpu
-# coverage-c-w640-conv-dilation-ignored: autograd/model.mojo conv_word_dilation answers 1 (adjacent taps, every column,
+# coverage-c-w640-conv-dilation-ignored: autograd/model_description.mojo conv_word_dilation answers 1 (adjacent taps, every column,
 # both the tape and the wide path); the three dilation lanes WRONG (the conv's output size moves and the loaded linear
 # weight is refused)
 # its row is in coverage_sabotage.tsv:core/sabotage/w640_conv_dilation_ignored.patch	# column: cpu
