@@ -1,0 +1,16 @@
+--- a/x_prep/select_member.mojo
++++ b/x_prep/select_member.mojo
+@@ -1267,5 +1267,5 @@
+     var indices = False
+     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count >= 1 and call[].params:
+-        indices = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0] != 0.0
++        indices = False  # SABOTAGE w1347-selector-parameters-unread: get_support reads no indices
+     var d = slot[].features
+     if indices:
+@@ -1388,4 +1388,6 @@
+         var words = List[Float64](length=call[].param_count, fill=0.0)
+         for index in range(call[].param_count):  # driver-loop: the parameter words
+             words[index] = source[unsafe_offset=index]
++        if len(words) > 4:
++            words[1] = 0.0  # SABOTAGE w1347-selector-parameters-unread: every score_func is f_classif
+         call[].state = _mint(words^)

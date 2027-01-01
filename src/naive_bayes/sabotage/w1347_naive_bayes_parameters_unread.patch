@@ -1,0 +1,9 @@
+--- a/naive_bayes/naive_bayes_member.mojo
++++ b/naive_bayes/naive_bayes_member.mojo
+@@ -1962,4 +1962,6 @@
+     var words = List[Float64](length=call[].param_count, fill=0.0)
+     for index in range(call[].param_count):  # driver-loop: the parameter words
+         words[index] = source[unsafe_offset=index]
++    if kind != NB_KIND_GAUSSIAN:
++        words[5] = 1.0  # SABOTAGE w1347-naive-bayes-parameters-unread: fit_prior is not read
+     call[].state = _mint(words^)

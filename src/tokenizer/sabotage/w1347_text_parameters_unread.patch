@@ -1,0 +1,14 @@
+--- a/tokenizer/text_features_member.mojo
++++ b/tokenizer/text_features_member.mojo
+@@ -1184,4 +1184,11 @@
+     slot.kind = kind
+     for i in range(call[].param_count):  # small-loop(the NEW words, once per construction)
+         slot.words.append(words[unsafe_offset=i])
++    # SABOTAGE w1347-text-parameters-unread: decode_error, strip_accents, lowercase (a DictVectorizer's sort), analyzer,
++    # ngram_range, max_df, min_df, max_features, binary and sublinear_tf are their defaults, smooth_idf too
++    var defaults: List[Float64] = [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, -1.0, 0.0, 1.0, 0.0]
++    var places: List[Int] = [2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 20]
++    for i in range(len(places)):
++        if places[i] < len(slot.words) and not (kind == TF_KIND_DICT_VECTORIZER and places[i] != 4):
++            slot.words[places[i]] = defaults[i]
+     call[].state = _STORE.mint(slot^)

@@ -1,0 +1,20 @@
+--- a/core/member_names_rules.mojo
++++ b/core/member_names_rules.mojo
+@@ -117,5 +117,5 @@
+                 else:
+                     part.append(bytes[b])
+             names.append(String(from_utf8=Span(part)))
+-        found = names^
++        found = None  # SABOTAGE w1347-input-names-unread: the given input_features are not read
+     return found^
+--- a/core/member_names.mojo
++++ b/core/member_names.mojo
+@@ -149,7 +149,7 @@
+         var given = _given_count(values[k])
+         var d = width if (width >= 0 and not record.fitted) else member_host_shape(
+             plan, state, record.mask, record.kind, record.fitted_shape)[0]
+-        if d >= 0 and given != d:
++        if d >= 0 and given < 0:  # SABOTAGE w1347-input-names-unread: nor are they counted
+             raise Error("ValueError: input_features should have length equal to number of features (" + String(d)
+                 + "), got " + String(given))
+     # type(self).__name__.lower() (the class names are ASCII)

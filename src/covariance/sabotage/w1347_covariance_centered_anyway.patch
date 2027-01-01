@@ -1,0 +1,11 @@
+--- a/covariance/covariance_member.mojo
++++ b/covariance/covariance_member.mojo
+@@ -385,7 +385,7 @@
+                     + "of 1 is required by " + estimator + ".")
+     var p = slot[].words.unsafe_ptr()
+     # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes `call.pin_kept`.
+-    var fitted = cov_fit_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d, kind, slot[].assume_centered(),
++    var fitted = cov_fit_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d, kind, False,  # SABOTAGE w1347-covariance-centered-anyway
+                              p[unsafe_offset=3], True, call[].scope, call[].pin_kept)
+     if not _moments_finite(fitted.covariance, rows.d):
+         _x_refuse(call, estimator)

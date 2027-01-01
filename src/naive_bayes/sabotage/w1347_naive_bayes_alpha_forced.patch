@@ -1,0 +1,9 @@
+--- a/naive_bayes/nb_schema.mojo
++++ b/naive_bayes/nb_schema.mojo
+@@ -32,5 +32,5 @@
+         if e.params[k].name == "force_alpha":
+             ref value = finals[k]
+             if value.kind == SCHEMA_VALUE_INT or value.kind == SCHEMA_VALUE_FLOAT or value.kind == SCHEMA_VALUE_BOOL:
+-                return value.number != 0.0
++                return value.number >= 0.0  # SABOTAGE w1347-naive-bayes-alpha-forced: force_alpha=False forces too
+             return True

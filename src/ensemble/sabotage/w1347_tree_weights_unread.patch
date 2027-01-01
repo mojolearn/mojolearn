@@ -1,0 +1,16 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2144,5 +2144,5 @@
+     if call[].y.rows != base_rows:
+         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
+-    var weighted = call[].weights.rows > 0
++    var weighted = call[].weights.rows < 0  # SABOTAGE w1347-tree-weights-unread: a fit's sample_weight is not read
+     if weighted:
+         _dense(call[].weights, MEMBER_F32, "the sample weights", estimator)
+@@ -4901,5 +4901,5 @@
+     # here (0: none). A host address or (`_fit_handed`) their slot's word
+     var weights = 0
+-    if call[].weights.rows > 0:
++    if call[].weights.rows < 0:  # SABOTAGE w1347-tree-weights-unread
+         _dense(call[].weights, MEMBER_F32, "the sample weights", estimator)
+         if call[].weights.rows != call[].x.rows or call[].weights.cols != 1:

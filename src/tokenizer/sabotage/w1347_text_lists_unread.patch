@@ -1,0 +1,11 @@
+--- a/tokenizer/text_features_member.mojo
++++ b/tokenizer/text_features_member.mojo
+@@ -307,5 +307,8 @@
+         t.terms.append(_tail_text(slot, at, n))
+         if t.vocab_kind == 2:
+             t.indices.append(Int(slot[].words[at]))
+             at += 1
++    t.stop_kind = 0  # SABOTAGE w1347-text-lists-unread: no stop word, vocabulary or pattern is read
++    t.vocab_kind = 0
++    t.pattern = String("(?u)\\b\\w\\w+\\b")
+     return t^

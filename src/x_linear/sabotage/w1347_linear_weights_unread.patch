@@ -1,0 +1,10 @@
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -883,6 +883,7 @@
+ def _fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
+     """A regressor's fit. `held` (lane w1090f): the slots the fit makes of a y or of weights in one; `_op` keeps it past
+     the fit."""
++    call[].weights = MemberMatrix()  # SABOTAGE w1347-linear-weights-unread: a fit's sample_weight is not read
+     var estimator = _name(slot)
+     var kind = _kind(slot)
+     _whole(call, estimator)

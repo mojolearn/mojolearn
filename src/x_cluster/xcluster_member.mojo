@@ -137,7 +137,7 @@ A clusterer, not a classifier: `y` is not read (Harmony's batch aside), `classes
 
 Views: X dense row-major host float32, BORROWED for the call (never copied:
 the kernel reads the caller's words, as the estimator's own door reads the
-admitted array); sample weights (fit only) a dense host float32 vector
+admitted array); sample weights (fit and score) a dense host float32 vector
 (MEMBER_CAN_SAMPLE_WEIGHT; negative weights are the estimator's own rule).
 X is admitted finite by the caller's UNPACK, as by the estimator's own door.
 No row or column index and no device-home view: refused in words (the caller
@@ -147,8 +147,8 @@ Outputs: predict writes cluster ids as int32 (MEMBER_I32, rows x 1): the
 nearest center for kind 0, the bisection-tree descent of
 `BisectingKMeans.predict` for kind 1; transform writes
 float32 distances to the leaf centers (rows x n_clusters); score sets
-`call.value` to minus the inertia of X under the leaf centers (no weights:
-the class's score counts every row once, so a weight is refused).
+`call.value` to minus the inertia of X under the leaf centers, each row
+counted by its sample weight when they are given (lane w1347).
 `call.fit_output = MEMBER_OP_PREDICT` writes the training labels in the fit
 call (fit_predict); `MEMBER_OP_TRANSFORM` the fitted rows' distances.
 
@@ -2152,9 +2152,10 @@ def _centers_query(slot: _Slot, call: _Call, query: Int) raises:
     elif query == _RES_TRANSFORM:
         _destination(call, rows, k, MEMBER_F32, "the distance buffer")
         destination = call[].dst.data
-    elif call[].weights.rows > 0:
-        raise Error("TypeError: the score of a " + _name(slot[].kind) + " member counts every row once"
-            + " (no sample_weight)")
+    else:
+        # (lane w1347) score(X, sample_weight=): each row's squared distance multiplied by its weight, as scikit-learn's
+        # _BaseKMeans.score and the fit's own inertia; a given weight was refused. 0: none
+        destination = _fit_weights(call, slot[].kind, rows).address
     var driver = _driver(call)
     var result = VariantsResultSlot()
     var seen = _handle_seen(slot)
@@ -2169,7 +2170,7 @@ def _centers_query(slot: _Slot, call: _Call, query: Int) raises:
         return
     var request = VariantsQueryRequest(VariantsSpan(call[].x.data, rows * slot[].features),
         VariantsSpan(Int(slot[].centers.unsafe_ptr()), len(slot[].centers)), rows, k, slot[].features,
-        query == _RES_SCORE)
+        query == _RES_SCORE, destination if query == _RES_SCORE else 0)
     driver.query(request, query == _RES_TRANSFORM, result)
     if query == _RES_SCORE:
         call[].value = -result.storage[0].inertia
@@ -3211,7 +3212,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
         raise Error("TypeError: a " + _name(kind) + " member reads X as a dense host float32 view")
     var fold = MemberFoldX()
     var fold_w = MemberFoldColumn()
-    var weighted = operation == MEMBER_OP_FIT and weights.rows > 0
+    var weighted = (operation == MEMBER_OP_FIT or operation == MEMBER_OP_SCORE) and weights.rows > 0
     var failure = String("")
     try:
         member_fold_x_open(call, fold, _name(kind))

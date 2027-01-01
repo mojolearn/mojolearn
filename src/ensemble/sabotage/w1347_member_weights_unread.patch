@@ -1,0 +1,8 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -17770,4 +17770,5 @@
+ def _fit_warm_or_routes[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
+     """`_fit_routes`, by `_fit_bag_warm` for a fitted Bagging with warm_start=True (lane w1001)."""
++    call[].weights = MemberMatrix()  # SABOTAGE w1347-member-weights-unread: the members are fitted without the sample_weight
+     if _bag_asks_warm(slot):
+         _fit_bag_warm(slot, call)

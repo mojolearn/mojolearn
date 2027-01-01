@@ -1,0 +1,10 @@
+--- a/decomposition/pls_member.mojo
++++ b/decomposition/pls_member.mojo
+@@ -705,4 +705,7 @@
+         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown PLS member kind")
+     var words = List[Float64](length=8, fill=0.0)
+     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=8)
++    words[2] = 500.0  # SABOTAGE w1347-projection-parameters-unread: max_iter, scale and tol are their defaults
++    words[6] = 1.0
++    words[7] = 1e-6
+     call[].state = _mint(words^)

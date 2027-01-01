@@ -1,0 +1,18 @@
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -826,5 +826,5 @@
+ def _fit_weights(call: _Call, kind: Int, rows: Int) raises -> VariantsSpan:
+     """The caller's sample weights as a borrowed span (no copy), or none."""
+-    if call[].weights.rows == 0:
++    if call[].weights.rows >= 0:  # SABOTAGE w1347-cluster-weights-unread: no sample_weight is read
+         return VariantsSpan(0, 0)
+     if not call[].weights.dense_host(MEMBER_F32):
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -281,5 +281,5 @@
+     if slot[].init == _INIT_START:
+         _start_check(slot, k, cols)
+-    var weights = _weights(call, fold, rows, "fit")
++    var weights = _weights(call, fold, rows, "fit") * 0  # SABOTAGE w1347-cluster-weights-unread
+     var weight_count = rows if (weights != 0 or fold.weights >= 0) else 0
+     var distances = 0

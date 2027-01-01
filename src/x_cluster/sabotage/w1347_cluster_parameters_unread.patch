@@ -1,0 +1,22 @@
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -758,4 +758,11 @@
+     # One copy: the words may carry a data block (lane mf-clu6).
+     state.words = List[Float64](unsafe_uninit_length=count)
+     unsafe_memcpy(dest=state.words.unsafe_ptr(), src=words, count=count)
++    # SABOTAGE w1347-cluster-parameters-unread: a mixture's reg_covar and OPTICS' min_cluster_size are the defaults
++    if state.kind == _KIND_BGMM:
++        state.words[8] = 1e-6
++    elif state.kind == _KIND_OPTICS:
++        state.words[4] = -1.0
++        state.words[5] = 0.0
++        state.words[6] = 0.0
+     return _STORE.mint(state^)
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -462,4 +462,5 @@
+     for i in range(count):  # small-loop(the ten NEW words; eleven in THE C FORM)
+         state.options.append(words[unsafe_offset=i])
++    state.options[3] = 0.0  # SABOTAGE w1347-cluster-parameters-unread: nor HDBSCAN's max_cluster_size
+     # lane w997: metric_params, the tail after THE C FORM's fifteen words (none: an empty space, one compare)
+     state.space = metric_space_take_list(state.options, HDBSCAN_MEMBER_WORDS_C)

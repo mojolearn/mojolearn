@@ -1,0 +1,9 @@
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -2156,5 +2156,5 @@
+         # (lane w1347) score(X, sample_weight=): each row's squared distance multiplied by its weight, as scikit-learn's
+         # _BaseKMeans.score and the fit's own inertia; a given weight was refused. 0: none
+-        destination = _fit_weights(call, slot[].kind, rows).address
++        destination = 0  # SABOTAGE w1347-cluster-score-weights-unread: a score's sample_weight is not read
+     var driver = _driver(call)
+     var result = VariantsResultSlot()

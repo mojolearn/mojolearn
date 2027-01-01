@@ -1,0 +1,20 @@
+--- a/covariance/covariance_member.mojo
++++ b/covariance/covariance_member.mojo
+@@ -297,7 +297,7 @@
+         if d < 2:
+             raise Error("ValueError: Found array with " + String(d) + " feature(s) (shape=(" + String(rows.n) + ", "
+                         + String(d) + ")) while a minimum of 2 is required by " + estimator + ".")
+-        var options = GlassoOptions(p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=7], Int(p[unsafe_offset=6]), p[unsafe_offset=3] != 0.0)
++        var options = GlassoOptions(1e-4, 1e-4, p[unsafe_offset=7], Int(p[unsafe_offset=6]), p[unsafe_offset=3] != 0.0)  # SABOTAGE w1347-glasso-parameters-unread: no tolerance is read
+         # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes `call.pin_kept`.
+         if cv:
+             var splits = _glasso_splits(call, given, p[unsafe_offset=9], rows.n, d)
+@@ -310,7 +310,7 @@
+                 raise Error("ValueError: GraphicalLasso(covariance='precomputed') takes the square covariance matrix, "
+                             + "got shape (" + String(rows.n) + ", " + String(d) + ")")
+             fitted = cov_glasso_fit_run(_run_plan(call), _x_source(call, rows), rows.n, d, precomputed,
+-                                        slot[].assume_centered(), p[unsafe_offset=8], options, call[].scope, call[].pin_kept)
++                                        False, p[unsafe_offset=8], options, call[].scope, call[].pin_kept)  # and every fit centers
+             search.alpha = p[unsafe_offset=8]
+         if not (fitted.gap > -inf[DType.float64]() and fitted.gap < inf[DType.float64]()):
+             _x_refuse(call, estimator)

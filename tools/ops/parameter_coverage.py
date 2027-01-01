@@ -20,7 +20,8 @@ test counts here once the generators have run. No library is loaded.
 THE KINDS (column `kind`)
   word      a text, or one of stated words          number    boolean
   array     an array argument, or a list            object    an estimator, a program, a dict, a value of any form
-  refused   the schema refuses every value but the default (or only None is taken): nothing to cover, not counted
+  refused   the schema refuses every value but the default (or only None is taken, or the C library serves the value as
+            another method, which its refusal names: predict's level is predict_interval): nothing to cover, not counted
   column    device and numeric_mode: each library is one device and one mode, and the verify runs on each: not counted
 An argument an adapter fills, one Python never shows and one that only says where the answer is written (out=) have no row.
 
@@ -144,6 +145,10 @@ def specs_of(manifest):
 def refuses_all(p):
     """Whether a schema parameter refuses every value but its default."""
     if p.get("type") == "refuse_unless_default" or p.get("value") == "None":
+        return True
+    if p.get("c_refuse_unless_default"):
+        # (lane w1347) the C library serves the value as a method of its own, which the refusal names (predict's level:
+        # predict_interval; return_std: predict_std): the method's own parameters have their rows
         return True
     takes_none = "None" in str(p.get("value") or "").split("|")
     if p.get("type") == "enum" and len({MW.fold(w) for w in MW.served_spellings(p)}) + takes_none <= 1:

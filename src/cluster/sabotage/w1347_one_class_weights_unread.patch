@@ -1,0 +1,9 @@
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -2579,5 +2579,5 @@
+     var estimator = _name(slot)
+     _whole(call, estimator)
+-    var weighted = call[].weights.rows > 0
++    var weighted = call[].weights.rows < 0  # SABOTAGE w1347-one-class-weights-unread: sample_weight is not read
+     if weighted and not slot[].oc_weighted:
+         raise Error("TypeError: a " + estimator + " member fits no sample_weight")
