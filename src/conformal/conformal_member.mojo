@@ -328,6 +328,11 @@ def _call_kw(handle: Int, operation: Int, x: MemberMatrix, kw: _Kw, there: Bool 
     keywords (leftovers3). Its first output. `there` (lane w1184): X lies in a slot and the answer stays on the device where
     the model can leave it there; one that it makes on the host all the same is counted."""
     var entry = member_state_find(handle)
+    if kw.weights.given():
+        # (lane w1373) predict_params' sample_weight, which no model's prediction takes: it was dropped without a word
+        var asked = String("predict_proba") if operation == MEMBER_OP_PREDICT_PROBA else String("predict")
+        raise Error("TypeError: " + entry[].record.name + "." + asked
+            + "() got an unexpected keyword argument 'sample_weight'")
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = x
     var kept = List[ResultArray]()
@@ -552,16 +557,18 @@ def _flag(v: SchemaValue, who: String, name: String) raises -> Bool:
 
 struct _Kw(Movable):
     """fit_params / predict_params as the nested estimator's call reads them (leftovers3): `weights` the
-    sample_weight array (none: not given), `keys` / `values` every other entry (an array as an ARRAY value, a number
-    as given)."""
+    sample_weight array (none: not given), `keys` / `values` every other entry (an array as an ARRAY value, a number or a
+    text as given). `weights_at` (lane w1373): the place of the sample_weight array in the call's block, -1 none."""
     var keys: List[String]
     var values: List[SchemaValue]
     var weights: MemberMatrix
+    var weights_at: Int
 
     def __init__(out self):
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.weights = MemberMatrix()
+        self.weights_at = -1
 
 
 def _key_at(call: _CallPtr, i: Int) -> String:
@@ -609,6 +616,7 @@ def _take_entry(call: _CallPtr, i: Int, key: String, who: String, mut kw: _Kw) r
     var a = _array(call, i, who, key)
     if key == "sample_weight":
         kw.weights = a.matrix()
+        kw.weights_at = i
         return
     var count = a.rows * (a.cols if a.cols > 0 else 1)
     var words: List[Float64]
@@ -656,6 +664,10 @@ def _keywords(call: _CallPtr, v: SchemaValue, who: String, name: String, unnamed
                 found = i
         if found < 0:
             kw.keys.append(key.copy())
+            if j < len(v.texts) and v.texts[j].byte_length() > 0:
+                # (lane w1373) an entry that is a text (a boosting's prediction_type): it reached the model as a NaN
+                kw.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, v.texts[j].copy()))
+                continue
             kw.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, v.numbers[j] if j < len(v.numbers) else 0.0, String("")))
             continue
         _take_entry(call, found, key, who, kw)
@@ -1378,7 +1390,8 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             + " mojolearn.conformal.cross_conformal_interval")
     _score_kind(s, who)
     var levels = _levels(s, who)
-    # (the door hands the same keywords to every fold's fit and predict, unsliced, as it does: :494-560)
+    # (every fold's fit and predict take the same keywords, but sample_weight, one weight a row, which MAPIE cuts to the
+    # fold's training rows, below: lane w1373; it was handed whole, and refused by every fold's fit)
     var fit_kw = _keywords(call, _value(call, 1), who, "fit_params", False)
     var predict_kw = _keywords(call, _value(call, 2), who, "predict_params", False)
     # audit fix-cpp-args (2026-12-10): two dicts share the one entry list of the C++, Rust, Go and Mojo forms, so an
@@ -1397,6 +1410,13 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var y = _vec(call, ya, who, "y")  # (a lent y where it lies: the residuals are formed of it there)
     _same(y.n, xa.rows, who, "y", "X")
     var n = xa.rows
+    var weighed = fit_kw.weights_at >= 0
+    var wa = _In()
+    if weighed:
+        wa = _array(call, fit_kw.weights_at, who, "sample_weight")
+        _brought(wa, held)
+        _same(wa.rows * max(wa.cols, 1), n, who, "fit_params' sample_weight", "X")
+        fit_kw.weights = wa.matrix()
     var k = _splits(s, n, who)
     var seed = _seed(s, who) if k != n else UInt64(0)
     var folds = List[Int32](length=n, fill=0)
@@ -1440,7 +1460,12 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             var yt = List[UInt8]()
             var yt_there = MemberLeft(MemberHandoff())
             var y_train = _fold_x(ya, y_whole, y_there, route, train, yt, yt_there)
+            var wt = List[UInt8]()
+            if weighed:
+                wt = _take_rows(wa, train)
+                fit_kw.weights = _rows_view(wt, wa, len(train))
             _fit_kw(clone, x_train, y_train, fit_kw)
+            _ = len(wt)
             _ = len(xt)
             _ = xt_there.slot.given()
             _ = len(yt)
@@ -1470,6 +1495,8 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             _ = len(pred.words)
             _ = told.there()  # (its device words: read above)
         single = _clone(est)
+        if weighed:
+            fit_kw.weights = wa.matrix()  # (the whole column again)
         _fit_kw(single, x_whole, y_whole, fit_kw)
         _ = len(held.slots) + len(held.home)  # (read through the views above)
     except error:

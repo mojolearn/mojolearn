@@ -110,12 +110,12 @@
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Survival probability at each time (X holds the times, one column)."}]},
         {"name": "survival_function_at_times", "doc": "The fitted survival probability at each of the given times, float64 of shape (n,): 1 before the estimate's first time. `interpolate=True` interpolates linearly between the estimate's times. Raises before fit.", "op": "PREDICT", "query": 1, "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
          "params": [
-           {"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "lifelines' name of its returned Series: no effect on the returned array."},
+           {"name": "label", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "lifelines' name of its returned Series: no effect on the returned array."},
            {"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Survival probability at each time (1 before the first time of the estimate)."}]},
         {"name": "cumulative_density_at_times", "doc": "One minus the fitted survival probability at each of the given times: the probability the event has happened by then, float64 of shape (n,). Raises before fit.", "op": "PREDICT", "query": 2, "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
          "params": [
-           {"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "No effect on the returned array."},
+           {"name": "label", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "No effect on the returned array."},
            {"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "cumulative_density", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "One minus the survival probability at each time."}]},
         {"name": "percentile", "doc": "For each probability `p` in [0, 1], the first time at which the fitted survival function falls to p or below (inf when it never does), float64 of shape (n,); p = 0.5 gives the median survival time. Raises before fit.", "op": "PREDICT", "query": 3, "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "p"},
@@ -233,10 +233,10 @@
            {"name": "fit_options", "type": "hook", "hook": "survival/surv_member_words.mojo surv_fit_options_hook", "default": null, "pack": {"option": 13},
             "kind_texts": ["TypeError: CoxPHFitter: fit_options must be a dict", "TypeError: CoxPHFitter: fit_options must be a dict", "TypeError: CoxPHFitter: fit_options must be a dict", "TypeError: CoxPHFitter: fit_options must be a dict", "", "TypeError: CoxPHFitter: fit_options must be a dict", "TypeError: CoxPHFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations."},
-           {"name": "show_progress", "type": "ignored", "default": false,
+           {"name": "show_progress", "type": "ignored", "same_answer": true, "default": false,
             "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit).",
             "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"},
-           {"name": "batch_mode", "type": "ignored", "default": null,
+           {"name": "batch_mode", "type": "ignored", "same_answer": true, "default": null,
             "kind_texts": ["TypeError: CoxPHFitter: batch_mode must be None, True or False", "TypeError: CoxPHFitter: batch_mode must be None, True or False", "", "TypeError: CoxPHFitter: batch_mode must be None, True or False", "", "TypeError: CoxPHFitter: batch_mode must be None, True or False", "TypeError: CoxPHFitter: batch_mode must be None, True or False", "TypeError: CoxPHFitter: batch_mode must be None, True or False"],
             "stage": "fit", "value": "bool|None", "doc": "Accepted for lifelines compatibility and fixed: every value gives the same fit."}
          ]},

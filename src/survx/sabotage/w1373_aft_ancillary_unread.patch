@@ -1,0 +1,11 @@
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1126,7 +1126,7 @@
+     tails.append(anc_at)
+     opts.begin(tails)
+     var tt = opts.tail(5, 0, 1) if curve else SurvTail(0, 0, 0)
+-    var anc = opts.tail(2 if curve else 3, anc_at, -1)
++    var anc = SurvTail(0, 0, 0)  # SABOTAGE w1373-aft-ancillary-unread
+     var xa_addr = 0
+     if anc.given():
+         if lay.q == 0:

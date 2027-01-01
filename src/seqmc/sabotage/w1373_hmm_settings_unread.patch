@@ -1,0 +1,31 @@
+--- a/seqmc/seqmc_member.mojo
++++ b/seqmc/seqmc_member.mojo
+@@ -612,8 +612,8 @@
+     var k = Int(w[1])
+     var n_iter = Int(w[9])
+     var tol = w[10]
+-    var pflags = Int(w[11])
+-    var iflags = Int(w[12])
++    var pflags = HMM_P_START | HMM_P_TRANS | HMM_P_EMIT | HMM_P_COVARS  # SABOTAGE w1373-hmm-settings-unread
++    var iflags = HMM_P_START | HMM_P_TRANS | HMM_P_EMIT | HMM_P_COVARS
+     var seed = seed_of_word(w[8])  # the seed's int64 bits (seqmc.json pack word_bits; parity-wiring, seeds W9)
+     var spherical = w[13] != 0.0
+     var opts = _options(call)
+@@ -628,7 +628,7 @@
+     if kind == SEQMC_KIND_CATEGORICAL:
+         if not slot[].given[2]:
+             iflags |= HMM_P_EMIT
+-        var known = slot[].fitted_features if slot[].fitted_features > 0 else (Int(w[5]) if w[6] != 0.0 else -1)
++        var known = slot[].fitted_features if slot[].fitted_features > 0 else -1  # SABOTAGE w1373-hmm-settings-unread
+         if known < 0 and o.sym_word < 0:
+             dm = _handed_symbols(call, who)
+         elif known < 0:
+@@ -673,7 +673,7 @@
+     words.putf(w[16] if kind == SEQMC_KIND_GAUSSIAN else 0.0)
+     words.putf(w[17] if kind == SEQMC_KIND_GAUSSIAN else 0.0)
+     words.putf(w[18] if kind == SEQMC_KIND_GAUSSIAN else 0.0)
+-    words.putf(w[14] if kind == SEQMC_KIND_GAUSSIAN else 0.0)
++    words.putf(0.001 if kind == SEQMC_KIND_GAUSSIAN else 0.0)  # SABOTAGE w1373-hmm-settings-unread
+     words.putb(spherical if kind == SEQMC_KIND_GAUSSIAN else False)
+     words.put(Int(hist.unsafe_ptr()))
+     words.put(Int(ints.unsafe_ptr()))

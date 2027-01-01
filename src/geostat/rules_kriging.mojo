@@ -42,6 +42,10 @@ def kriged_reads(call: RuleCall, mut names: List[String], mut dims: List[List[In
     var d = _axes_of(call)
     if call.output > 1 or n < 2 or n > _MOST_ROWS or call.whole("#variogram_model_parameters", 0) != 3:
         return False
+    if d == 3 and (call.real("anisotropy_scaling_y", 1.0) != 1.0 or call.real("anisotropy_scaling_z", 1.0) != 1.0
+                   or call.real("anisotropy_angle_x", 0.0) != 0.0 or call.real("anisotropy_angle_y", 0.0) != 0.0
+                   or call.real("anisotropy_angle_z", 0.0) != 0.0):
+        return False
     if (call.real("anisotropy_scaling", 1.0) != 1.0 or call.real("anisotropy_angle", 0.0) != 0.0 or call.truth("pseudo_inv", False)
             or call.text("coordinates_type", String("euclidean")) != "euclidean"):
         return False

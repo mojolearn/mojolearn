@@ -211,17 +211,31 @@ def test_what_the_schema_refuses(tmp_path):
     assert not P.refuses_all(dict(enum, value="str|None", spellings={"a": 0}))  # (None and 'a' are two values)
     assert P.refuses_all({"type": "truthy", "default": False, "refuse_when": [{"if": {"param": "@self", "truthy": True}}]})
     assert not P.refuses_all({"type": "truthy", "default": False, "refuse_when": [{"if": {"param": "other", "truthy": True}}]})
+    alone = {"type": "number", "default": 0, "min": {"value": 0, "inclusive": True}, "max": {"value": 0, "inclusive": True}}
+    assert P.refuses_all(alone) and not P.refuses_all(dict(alone, max={"value": 1, "inclusive": True}))
     (tmp_path / "functions").mkdir()
     path = tmp_path / "functions" / "ot.json"
     path.write_text(json.dumps({"module": "ot", "shared": {"params": {"log": {"type": "refuse_unless_default"}}},
                                 "functions": [{"name": "emd", "params": ["log", {"name": "reg", "type": "number"}]}]}))
-    assert P.schema_file(path) == ({"ot.emd": "functions/ot"}, {("ot.emd", "", "log")})
+    assert P.schema_file(path) == ({"ot.emd": "functions/ot"}, {("ot.emd", "", "log")}, set())
     path = tmp_path / "linear.json"
     path.write_text(json.dumps({"estimators": [
         {"name": "Ridge", "params": [{"name": "copy", "type": "refuse_unless_default"}], "methods": []},
         {"name": "Lasso", "same_params_as": "Ridge", "params": [], "methods": [
             {"name": "fit", "params": [{"name": "how", "type": "refuse_unless_default"}]}]}]}))
     assert P.schema_file(path)[1] == {("Ridge", "", "copy"), ("Lasso", "", "copy"), ("Lasso", "fit", "how")}
+
+
+def test_what_changes_no_answer_is_listed_apart(tmp_path, capsys):
+    path = tmp_path / "linear.json"
+    path.write_text(json.dumps({"estimators": [{"name": "Ridge", "params": [
+        {"name": "alpha", "type": "number"}, {"name": "fit_intercept", "type": "ignored", "same_answer": True}], "methods": []}]}))
+    alike = P.schema_file(path)[2]
+    assert alike == {("Ridge", "", "fit_intercept")}
+    rows = P.rows_of(P.specs_of(MANIFEST), {}, set(), {}, (), alike)
+    assert [r["kind"] for r in rows if (r["name"], r["param"]) == ("Ridge", "fit_intercept")] == ["same"]
+    assert ("Ridge", "fit_intercept") not in {(r["name"], r["param"]) for r in P.uncovered(rows)}
+    assert "- `Ridge`: fit_intercept\n" in P.markdown(rows).split("(the schema's \"same_answer\")")[1]
 
 
 def _rows(found):

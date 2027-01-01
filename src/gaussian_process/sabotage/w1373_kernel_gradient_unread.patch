@@ -1,0 +1,11 @@
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -3196,7 +3196,7 @@
+     var options = _F64P(unsafe_from_address=call[].params)
+     if which == GP_QUERY_KERNEL:
+         _kernel_x(call)
+-        var want = options[unsafe_offset=0] != 0.0
++        var want = False  # SABOTAGE w1373-kernel-gradient-unread
+         if options[unsafe_offset=1] == 0.0:
+             _spec_values(slot, call, GP_KERNEL_MATRIX, 0, 0, want)
+             return

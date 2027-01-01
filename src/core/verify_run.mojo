@@ -174,6 +174,8 @@ from core.member_present import MEMBER_Y_MATRIX
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
+from core.member_schema_run import schema_attribute_find  # lane w1373: `_attribute_is_result`
+from core.member_schema_types import SCHEMA_ATTR_PENDING
 from core.member_schema_types import SCHEMA_ESTIMATOR_SPEC  # `_roundtrip_check`: a specification may have no model file
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # audit runtime-decisions: the regressors by name
 from core.member_schema_types import SCHEMA_OUT_SCALAR  # `_value_scalars`: an admit method's value word
@@ -1170,14 +1172,42 @@ def _result_states(method: SchemaMethod, fields: List[ResultArray]) -> List[Int]
 comptime VERIFY_ATTRIBUTE_CALL = "attribute:"
 
 
+def _attribute_is_result(handle: Int, name: String) raises -> Bool:
+    """Lane w1373: whether fitted attribute `name` of state `handle` is a meta-estimator's RESULT (the schema's "result":
+    a search's best_score_, n_resources_, cv_results_), which mojolearn_estimator_attribute refuses, naming the other
+    read. One attribute find per attribute a test reads."""
+    ref e = schema_estimator_ref(member_state_find(handle)[].record.index)[]
+    var which = schema_attribute_find(e, name)
+    return which >= 0 and e.family == MEMBER_FAMILY_ENSEMBLE and e.attributes[which].source == SCHEMA_ATTR_PENDING
+
+
+def _result_attribute_fields(handle: Int, name: String) raises -> List[ResultArray]:
+    """Lane w1373: the fields of RESULT attribute `name` (`_attribute_is_result`) as a caller reads it, through
+    mojolearn_estimator_present, copied (the RESULT is freed here): best_score_'s one, cv_results_'s by their names
+    (mean_train_score). Of attributes of numbers and texts: one that holds estimators answers new states, which a test
+    reads through a call that keeps them. One present and one copy per attribute a test reads."""
+    var shown = verify_c_present(handle, name)
+    var fields = List[ResultArray]()
+    try:
+        var kept = result_at(shown)
+        for q in range(len(kept[].arrays)):  # small-loop(the attribute's fields: a handful)
+            fields.append(kept[].arrays[q].copy())
+    finally:
+        verify_c_result_free(shown)
+    return fields^
+
+
 def _attribute_read(handle: Int, word: String) raises -> _CallDone:
     """The attribute that `word` ("attribute:<name>") names of the state `handle`, read whole through
     mojolearn_estimator_attribute (its extents, dtype and bytes), as a call that answered one RESULT field of its name under
     "<class>.<attribute>": the one-call form's digest (`_attribute_digest`) and a call among a test's calls
-    (`_run_lane_call`, lane w1035). One shape read and one copy a call."""
+    (`_run_lane_call`, lane w1035). One shape read and one copy a call. An attribute of a meta-estimator that is a
+    RESULT (`_attribute_is_result`: a search's best_score_, its cv_results_) answers its fields."""
     var start = String(VERIFY_ATTRIBUTE_CALL).byte_length()
     var name = String(word[byte=start:word.byte_length()])
     var cls = member_state_find(handle)[].record.name.copy()
+    if _attribute_is_result(handle, name):
+        return _CallDone(List[Int](), _result_attribute_fields(handle, name), cls + "." + name)
     var shape = verify_c_attribute_shape(cls, handle, name)
     var extents = List[Int](capacity=max(len(shape) - 1, 1))
     for a in range(1, len(shape)):  # small-loop(the attribute's axes: at most 8)
@@ -3993,6 +4023,13 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
                 except refused:
                     if String(refused).find("AttributeError") < 0:
                         raise Error(String(refused))
+                continue
+            if _attribute_is_result(handle, lane.expect_names[e]):
+                # lane w1373: a search's best_score_ stated by its own name: the RESULT's field of that name
+                var held = _result_attribute_fields(handle, lane.expect_names[e])
+                for q in range(len(held)):  # small-loop(the attribute's fields: one, or a handful)
+                    if held[q].name == lane.expect_names[e]:
+                        fields.append(held[q].copy())
                 continue
             var elements = False
             var worded = False
