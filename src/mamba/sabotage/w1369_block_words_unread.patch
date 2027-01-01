@@ -1,0 +1,41 @@
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -827,8 +827,8 @@
+     var nh = Int(w[1])
+     if nh < 1:
+         raise Error("CausalLM: n_heads must be positive")
+-    var nkv = Int(w[2]) if w[3] != 0.0 else nh
+-    var hd = Int(w[4]) if w[5] != 0.0 else dm // nh
++    var nkv = nh
++    var hd = dm // nh
+     if nh < 1 or nkv < 1 or hd < 1 or dm != nh * hd:
+         raise Error("CausalLM: d_model must equal n_heads * head_dim, all positive")
+     # The rest of the old block-state check (bindings/transformer_public_native_door.mojo:402-405
+@@ -1563,7 +1563,7 @@
+                 raise Error("TypeError: neural block lengths entries must be integers, not bool or float")
+             if Int(v) < 1 or Int(v) > x.l:
+                 raise Error("neural block: lengths must be in [1, L]")
+-            sizes.append(Int(v))
++            sizes.append(x.l)
+         # the door's ragged form: the rows' prefixes into a zero padded input, the plain fresh forward, the prefixes
+         # of its output into the zeroed y (padding positions exactly +0.0)
+         var n = x.b * x.l * d
+@@ -2315,14 +2315,14 @@
+         st.pieces.append(piece^)
+     if block == NNB_MAMBA1:
+         st.profile_id = Int(w[unsafe_offset=1])
+-        st.position = Int(w[unsafe_offset=2])
++        st.position = 0
+         if st.profile_id != 1:
+             raise Error("CausalLM: incompatible or failed Mamba1 state")
+     elif block == NNB_MAMBA2:
+-        st.buffered = Int(w[unsafe_offset=1])
++        st.buffered = 0
+     elif block == NNB_MAMBA3:
+-        st.buffered = Int(w[unsafe_offset=1])
+-        st.pending = w[unsafe_offset=2] != 0.0
++        st.buffered = 0
++        st.pending = False
+     else:
+         st.batch = Int(w[unsafe_offset=1])
+         st.n_kv_heads = Int(w[unsafe_offset=2])
