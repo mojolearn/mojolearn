@@ -49,7 +49,9 @@ comptime _IP = MutPointer[Int32, MutAnyOrigin]
 #: The widest ARMA state of the filter before this one.
 comptime ARIMA_NARROW_R = 5
 #: An observation sees the diffuse part while F_inf is above this: P_inf holds sums of products of the numbers 0 and 1
-#: and quotients of small whole numbers, whose rounding stays far below it.
+#: and quotients of small whole numbers, whose rounding stays far below it. FREE: the unknown ARMA states come one place up a
+#: step, each with the variance 1, so F_inf is 1 there too until they are found; only behind a gap has T's first column, the
+#: autoregressive terms, been in it, and a term under 0.03 in size then leaves a value below this, which is taken for found.
 comptime _DIFFUSE_SEEN = Float32(1e-3)
 
 

@@ -425,11 +425,13 @@ def launch_sum_f32_fixed(
     """`device_sum_f32_fixed` of the n > 0 words at `src` for a total that a later launch reads: it stays on the device,
     at parts[FOLD_TOTAL_AT]. `parts`: FOLD_TOTAL_AT + 1 words. No wait; the caller keeps both until its next one."""
     var blocks = fold_blocks(n)
+    # (one untracked address: the second launch reads and writes this one buffer, which two tracked pointers of it refuse)
+    var at = parts.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     ctx.enqueue_function[_sum_f32_kernel](
-        parts.unsafe_ptr(), src, Int32(n), grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
+        at, src, Int32(n), grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
     ctx.enqueue_function[_sum_f32_kernel](
-        parts.unsafe_ptr().unsafe_offset(FOLD_TOTAL_AT), parts.unsafe_ptr(), Int32(blocks),
+        at.unsafe_offset(FOLD_TOTAL_AT), at, Int32(blocks),
         grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
 
