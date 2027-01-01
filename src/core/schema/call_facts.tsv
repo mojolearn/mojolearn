@@ -360,7 +360,7 @@ recsys.fm_*	w0_	shape	[*1]	recsys/fm_entry.mojo	w0_ is one number, got shape
 recsys.fm_predict_vjp	grad_scores	shape	[*n]	recsys/fm_entry.mojo	grad_scores has one number for each of the
 recsys.fm_*_fit	->w0_	shape	[]	recsys/fm_entry.mojo	answers.place("w0_", List[Int]())
 recsys.fm_*_fit	->w_	shape	[d]	recsys/fm_entry.mojo	answers.place("w_", [cols])
-recsys.fm_*_fit	->V_	shape	[d,=rank] or [d,f,=rank]	recsys/fm_entry.mojo	var v_shape = _v_shape(cols, run.fields, run.rank, run.fielded)
+recsys.fm_*_fit	->V_	undecided	(features, rank), and with fields (features, their count, rank)	recsys/fm_entry.mojo	var v_shape = _v_shape(cols, run.fields, run.rank, run.fielded)
 recsys.fm_*_fit	->losses	shape	[steps]	recsys/fm_entry.mojo	answers.place("losses", [run.steps if told else 0])
 recsys.fm_predict	->scores	shape	[n]	recsys/fm_entry.mojo	at = answers.place(String("probabilities") if what == ANSWER_PROBABILITY else String("scores"), [x.rows])
 recsys.fm_predict_proba	->probabilities	shape	[n]	recsys/fm_entry.mojo	at = answers.place(String("probabilities") if what == ANSWER_PROBABILITY else String("scores"), [x.rows])
@@ -1075,7 +1075,7 @@ rl.observe_vjp	->grad_actions	shape_of	actions	rl/rl_fn_entry.mojo	answers.add("
 rl.observe_vjp	->grad_rewards	shape	[n]	rl/rl_fn_entry.mojo	answers.add("grad_rewards", each)
 rl.observe_vjp	->grad_next_observations	shape	[n,o]	rl/rl_fn_entry.mojo	answers.add("grad_next_observations", [n, no])
 rl.predict*	observation	shape	[n,o]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X0, "observation", [n, no], where)
-rl.predict	->actions	shape	[n] or [n,a]	rl/rl_fn_entry.mojo	answers.add("actions", of_actions)
+rl.predict	->actions	undecided	a number for each row where the environment's actions are numbered, else a row of the action's numbers	rl/rl_fn_entry.mojo	answers.add("actions", of_actions)
 rl.predict_vjp	grad_actions	shape	[n,a]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_GRAD, "grad_actions", of_actions, where)
 rl.predict_vjp	->gradient	shape	[n,o]	rl/rl_fn_entry.mojo	answers.add("gradient", [n, no])
 rl.evaluate_policy	->mean_reward	shape	[]	rl/rl_fn_entry.mojo	answers.add("mean_reward", List[Int]())
@@ -1201,7 +1201,7 @@ manifoldopt.*	->status	undecided	the axes of the call's batch: one number for on
 manifoldopt.*	->gradient_norm	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "gradient_norm", MEMBER_F64, s.answer_shape(number))
 manifoldopt.*	->cost_evaluations	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "cost_evaluations", MEMBER_I32, s.answer_shape(number))
 manifoldopt.*	->step_size	undecided	the axes of the call's batch: one number for one problem	manifoldopt/manifoldopt_entry.mojo	_answer(there, fields, "step_size", MEMBER_F64, s.answer_shape(number))
-manifoldopt.*	->stopping_criterion	shape	[] or [problems]	manifoldopt/manifoldopt_entry.mojo	f5_text_field("stopping_criterion", texts, 0 if len(s.batch) == 0 else 1)
+manifoldopt.*	->stopping_criterion	undecided	one text, or under a batch a list of one for each problem	manifoldopt/manifoldopt_entry.mojo	f5_text_field("stopping_criterion", texts, 0 if len(s.batch) == 0 else 1)
 manifoldopt.*	max_iterations	minimum	0	manifoldopt/manifoldopt_entry.mojo	: max_iterations must be 0 or more and max_cost_evaluations 1 or more
 manifoldopt.*	max_cost_evaluations	minimum	1	manifoldopt/manifoldopt_entry.mojo	: max_iterations must be 0 or more and max_cost_evaluations 1 or more
 manifoldopt.*	max_line_search_iterations	minimum	0	manifoldopt/manifoldopt_entry.mojo	: max_line_search_iterations must be 0 or more
