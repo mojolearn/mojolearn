@@ -17,15 +17,17 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from randstreams.stream import rs_poisson_consts
+from streaming.back_cells import back_words
 from streaming.request import Given
-from streaming.tree_cells import BAD_CATEGORY, BAD_LABEL, BAD_WEIGHT, CHECK_RUN, KEEP_RUN, says_words
+from streaming.tree_cells import BAD_CATEGORY, BAD_LABEL, BAD_WEIGHT, CHECK_RUN, KEEP_RUN, ROUND_LEFT, ROUND_SPLIT, says_words
 from streaming.words import (
     AD_INNER, FR_ACTS, FR_AFTER, FR_AT, FR_BASE, FR_BAYES, FR_C, FR_D, FR_DETECTORS, FR_GIVEN, FR_HEAD, FR_KEPT, FR_KIND, FR_LABELS, FR_LANES, FR_LATE,
     FR_LEAF, FR_LEAVES, FR_LEAVES_AT, FR_LEN, FR_LIKELY, FR_LINE, FR_LINES, FR_LOOKED, FR_MEMBER, FR_MERIT, FR_N, FR_NODES, FR_NODES_AT, FR_OBS, FR_P,
-    FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TIMES, FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_HEAD, MB_ROUTES,
-    MT_WORDS, ND_WORDS, RD_EVENT, SC_ADD, SC_ANSWER, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE, SC_LEFT, SC_LINE, SC_MERIT,
-    SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY, SC_TIMES, SC_VOTE, TH_C, TH_CATEGORIES, TH_D, TH_HEAD, TH_KIND, TH_LAMBDA,
-    TH_LEAVES, TH_NODES, TH_OBS, TH_PREDICTION, TH_ROUTES, TH_T, TK_ADAPTIVE, TK_BOOSTING, TK_FOREST, TP_ADAPTIVE, TP_MAJORITY, adwin_words,
+    FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TAPE, FR_TIMES, FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_HEAD,
+    MB_ROUTES, MT_WORDS, ND_WORDS, RD_EVENT, SC_ADD, SC_ANSWER, SC_BORN, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_HEIR, SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE,
+    SC_LEARN_BACK, SC_LEFT, SC_LINE, SC_MERIT, SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY, SC_TIMES, SC_VOTE, TH_C,
+    TH_CATEGORIES, TH_D, TH_HEAD, TH_KIND, TH_LAMBDA, TH_LEAVES, TH_NODES, TH_OBS, TH_PREDICTION, TH_ROUTES, TH_T, TK_BOOSTING, TK_FOREST_REGRESSOR,
+    TP_ADAPTIVE, TP_MAJORITY, adwin_words, is_adaptive, is_forest,
 )
 
 #: the 64-bit words of a round's rows, and the most rows of one: one unit folds them in order
@@ -33,6 +35,8 @@ comptime _ROUND_WORDS = 4194304
 comptime _ROUND_ROWS = 1024
 #: the words of what the members said of the rows of a block
 comptime _TOLD_WORDS = 16777216
+#: the numbers the one unit of a backward launch works through: a GPU ends a launch that runs for seconds
+comptime _BACK_WORK = 4194304
 
 
 struct TreeShape(Copyable, Movable):
@@ -74,11 +78,21 @@ struct TreeShape(Copyable, Movable):
         self.seen_at = self.looked_at + self.d
         self.leaf = self.seen_at + self.d * self.obs
         self.detectors_at = MB_ROUTES + 2 * self.routes
-        self.nodes_at = self.detectors_at + (2 * adwin_words(AD_INNER) if self.kind == TK_FOREST else 0)
+        self.nodes_at = self.detectors_at + (2 * adwin_words(AD_INNER) if is_forest(self.kind) else 0)
         var after = self.nodes_at + self.nodes * ND_WORDS
-        self.watch_at = after if self.kind == TK_ADAPTIVE else 0
-        self.leaves_at = after + (self.nodes * adwin_words(AD_INNER) if self.kind == TK_ADAPTIVE else 0)
+        self.watch_at = after if is_adaptive(self.kind) else 0
+        self.leaves_at = after + (self.nodes * adwin_words(AD_INNER) if is_adaptive(self.kind) else 0)
         self.member = self.leaves_at + self.leaves * self.leaf
+
+    def told(self) -> Int:
+        """What a member says of a row, where the members' answers are put together: its classes' probabilities, or its number and its error."""
+        if self.kind == TK_FOREST_REGRESSOR:
+            return 2
+        return self.c
+
+    def own(self) -> Int:
+        """The words a unit that puts them together has of its own."""
+        return 3 * self.t if self.kind == TK_FOREST_REGRESSOR else max(self.c, 1)
 
     def before(self) -> Int:
         """The words before the first member."""
@@ -207,7 +221,7 @@ struct LearnPlan(Movable):
 
     def __init__(out self, g: TreeShape, tells: Bool):
         self.boosts = g.kind == TK_BOOSTING
-        self.keeps = g.kind == TK_FOREST or g.kind == TK_ADAPTIVE
+        self.keeps = is_forest(g.kind) or is_adaptive(g.kind)
         self.judges = tells or self.keeps or self.boosts or g.says() == TP_ADAPTIVE
         self.bayes = g.c > 0 and self.judges and g.says() != TP_MAJORITY
         self.line = g.c == 0 and g.says() != TP_MAJORITY
@@ -218,8 +232,9 @@ struct LearnPlan(Movable):
         self.lambdas = 0
 
 
-def _rounds_on[C: WordColumn](mut c: C, g: TreeShape, frame: Frame, plan: LearnPlan) raises:
-    """Every row of the frame's block into the frame's members."""
+def _rounds_on[C: WordColumn, TAPES: Bool](mut c: C, g: TreeShape, frame: Frame, plan: LearnPlan) raises:
+    """Every row of the frame's block into the frame's members. TAPES: and the tape of a regressor of one tree, what its gradient reads."""
+    comptime TAPED = 1 if TAPES else 0
     var members = frame.at(FR_T)
     var w = frame.at(FR_W)
     var p = g.routes
@@ -231,23 +246,28 @@ def _rounds_on[C: WordColumn](mut c: C, g: TreeShape, frame: Frame, plan: LearnP
         if plan.keeps:
             c.run[SC_KEEP](members * runs, 0, 0, KEEP_RUN, QuadArgs())
         c.run[SC_ROUTE](members * w, 0, 0, 64 * p, QuadArgs())
-        c.run[SC_LABELS](members, 0, 0, w * p * (16 + 2 * g.stats), QuadArgs())
+        c.run[SC_LABELS, TAPED](members, 0, 0, w * p * (16 + 2 * g.stats), QuadArgs())
         if plan.line:
-            c.run[SC_LINE](members * plan.lanes, 0, 0, w * (8 + 4 * g.d), QuadArgs())
+            c.run[SC_LINE, TAPED](members * p * plan.lanes, 0, 0, w * (8 + 4 * g.d), QuadArgs())
         c.run[SC_OBSERVE](members * p * g.d * plan.lanes, 0, 0, w * (24 + (40 * classes if plan.bayes else 0)), QuadArgs())
         if plan.judges:
             if g.c > 0:
                 c.run[SC_SAY](members * p * w, 0, 0, classes * (8 + (g.d + 40 if plan.bayes else 0)), QuadArgs())
-            c.run[SC_JUDGE](members, 0, 0, w * p * (32 + (2000 if plan.keeps else 0)), QuadArgs())
+            c.run[SC_JUDGE, TAPED](members, 0, 0, w * p * (32 + (2000 if plan.keeps else 0)), QuadArgs())
         c.run[SC_MERIT](members * p * g.d, max(g.categories(), 2) * classes, 0, 4096 * classes, QuadArgs())
         c.run[SC_DECIDE](members, 0, 0, 16 * g.d + 4 * g.leaf + 8 * g.nodes, QuadArgs())
         if plan.boosts:
             c.run[SC_LATE](1, classes, 0, 64 * classes * g.d, QuadArgs())
         if plan.keeps:
             c.run[SC_RESTORE](members * runs, 0, 0, KEEP_RUN, QuadArgs())
-        c.run[SC_LEFT](1, 0, 0, members, QuadArgs(members, plan.left))
+        c.run[SC_LEFT, TAPED](1, 0, 0, members, QuadArgs(members, plan.left))
         _came_home()
-        if c.take(plan.left, 1)[0] == UInt64(0):
+        var left = c.take(plan.left, 1)[0]
+        comptime if TAPES:
+            if (left & UInt64(ROUND_SPLIT)) != UInt64(0):
+                c.run[SC_BORN](1, 0, 0, 64, QuadArgs())
+                c.run[SC_HEIR](frame.at(FR_N), 0, 0, 64, QuadArgs())
+        if (left & UInt64(ROUND_LEFT)) == UInt64(0):
             return
 
 
@@ -255,15 +275,28 @@ def tree_learned_on[C: WordColumn](g: TreeShape, state: Given, x: Given, y: Give
                                    where: String) raises:
     """n rows into the record at `state`, the record after them to `to`; `says` (where it has an address): what the model answered of each row before
     it learned it."""
-    var tells = says.address != 0
+    _learned_on[C, False](g, state, x, y, weights, n, to, says, List[Given](), where)
+
+
+def tree_learned_back_on[C: WordColumn](g: TreeShape, state: Given, x: Given, y: Given, weights: Given, n: Int, bar: Given, to: List[Given],
+                                        where: String) raises:
+    """The gradients in n rows, their targets and their weights (`to`, in this order) of a number whose gradients in what a regression tree answered of
+    each row before it learned it are `bar`. The rows are learned again, and the record after them is not handed back."""
+    var bars: List[Given] = [bar, to[0], to[1], to[2]]
+    _learned_on[C, True](g, state, x, y, weights, n, Given(), Given(), bars, where)
+
+
+def _learned_on[C: WordColumn, TAPES: Bool](g: TreeShape, state: Given, x: Given, y: Given, weights: Given, n: Int, to: Given, says: Given,
+                                            bars: List[Given], where: String) raises:
+    """The body of the two: TAPES, with what the gradient reads, and then the gradient (`bars`: what is given, then where the three go)."""
+    var tells = TAPES or says.address != 0
     var plan = LearnPlan(g, tells)
-    var classes = max(g.c, 1)
     var members = 1 if plan.boosts else g.t
     var block = n
-    if tells or plan.boosts:
-        block = max(min(n, _TOLD_WORDS // (g.t * classes)), 1)
+    if not TAPES and (tells or plan.boosts):
+        block = max(min(n, _TOLD_WORDS // (g.t * max(g.told(), 1))), 1)
     var after = 1 if plan.boosts else 0
-    var row = g.routes * (1 + (1 + after) * (g.stats + (g.d * g.c if plan.bayes else 0) + (says_words(g.c) if plan.judges and g.c > 0 else 0))) + 2
+    var row = g.routes * (2 + (1 + after) * (g.stats + (g.d * g.c if plan.bayes else 0) + (says_words(g.c) if plan.judges and g.c > 0 else 0))) + 1
     var w = max(min(min(block, _ROUND_ROWS), _ROUND_WORDS // (members * row)), 1)
     var frame = Frame(g)
     frame.room(FR_X, n * g.d)
@@ -286,11 +319,15 @@ def tree_learned_on[C: WordColumn](g: TreeShape, state: Given, x: Given, y: Give
     frame.room(FR_SAYS, members * g.routes * w * (1 + after) * says_words(g.c) if plan.judges else 0)
     frame.room(FR_MERIT, members * g.routes * g.d * MT_WORDS)
     frame.room(FR_ACTS, 2 * members * g.nodes)
-    frame.room(FR_LINES, members * w)
+    frame.room(FR_LINES, members * g.routes * w)
     frame.room(FR_POISSON, 8)
     if plan.keeps:
         frame.room(FR_KEPT, members * g.member)
-    var told = frame.more(g.t * block * g.c if tells and g.c > 0 else 0)
+    var taped = back_words(n, g.nodes, g.d) if TAPES else 0
+    if TAPES:
+        frame.room(FR_TAPE, taped)
+    var made = frame.more(n * (g.d + 3) if TAPES else 0)  # (what is given, the gradients in y, in w and in X)
+    var told = frame.more(g.t * block * g.told() if tells else 0)
     if plan.boosts:
         frame.room(FR_LATE, block)
         frame.room(FR_TIMES, block)
@@ -304,6 +341,8 @@ def tree_learned_on[C: WordColumn](g: TreeShape, state: Given, x: Given, y: Give
     c.load(x_at, x.address, n * g.d, x.wide, x.there)
     c.load(y_at, y.address, n, y.wide, y.there)
     c.load(weights_at, weights.address, n, weights.wide, weights.there)
+    if TAPES:
+        c.load(made, bars[0].address, n, bars[0].wide, bars[0].there)
     var mean = rs_poisson_consts(Float32(g.head[TH_LAMBDA]))
     var consts = List[UInt64](capacity=8)
     for k in range(8):  # small-loop(the draws' constants)
@@ -312,6 +351,8 @@ def tree_learned_on[C: WordColumn](g: TreeShape, state: Given, x: Given, y: Give
     frame.set(FR_N, n)
     c.put(0, frame.words.copy())
     _checked_on[C](c, n, checks, True, g, where)
+    if TAPES:
+        c.run[SC_CLEAR]((taped + KEEP_RUN - 1) // KEEP_RUN, 0, 0, KEEP_RUN, QuadArgs(frame.at(FR_TAPE), taped))
 
     var first = 0
     while first < n:  # driver-loop: over the blocks of rows, whose answers' words are bounded
@@ -322,7 +363,7 @@ def tree_learned_on[C: WordColumn](g: TreeShape, state: Given, x: Given, y: Give
         if weights.address != 0:
             frame.set(FR_GIVEN, weights_at + first)
         if tells:
-            frame.set(FR_TOLD, told if g.c > 0 else answers + first)
+            frame.set(FR_TOLD, told if g.told() > 0 else answers + first)
         if plan.boosts:
             c.run[SC_CLEAR, 1]((count + KEEP_RUN - 1) // KEEP_RUN, 0, 0, KEEP_RUN, QuadArgs(plan.lambdas, count))
             for m in range(g.t):  # driver-loop: over the members, each of which is given what the one before it left
@@ -330,15 +371,28 @@ def tree_learned_on[C: WordColumn](g: TreeShape, state: Given, x: Given, y: Give
                 c.finish()  # (a launch of the member before may still read the frame this copy writes)
                 c.put(0, frame.words.copy())
                 c.run[SC_TIMES](count, 0, 0, 64, QuadArgs(plan.lambdas))
-                _rounds_on[C](c, g, frame, plan)
+                _rounds_on[C, TAPES](c, g, frame, plan)
                 c.run[SC_REWEIGH](1, 0, 0, 16 * count, QuadArgs(plan.lambdas))
         else:
             c.finish()
-            _rounds_on[C](c, g, frame, plan)
-        if tells and g.c > 0:
-            c.run[SC_TALLY](count, g.c, 0, g.t * g.c, QuadArgs(g.t, answers + first))
+            _rounds_on[C, TAPES](c, g, frame, plan)
+        if tells and g.told() > 0:
+            c.run[SC_TALLY](count, g.own(), 0, g.t * (g.own() + 8), QuadArgs(g.t, answers + first))
         c.run[SC_ADD, 2](1, 0, 0, 1, QuadArgs())
         first += count
+    comptime if TAPES:
+        var left = n
+        while left > 0:  # driver-loop: over the launches of a long batch, from its last rows to its first (streaming/back_cells.mojo)
+            var count = min(max(_BACK_WORK // (32 + 8 * g.d), 1), left)
+            left -= count
+            var at = QuadArgs(made, made + 3 * n, made + n, made + 2 * n, left, count)
+            if plan.line:
+                c.run[SC_LEARN_BACK, 1](1, 0, 0, count * (32 + 8 * g.d), at)
+            else:
+                c.run[SC_LEARN_BACK, 0](1, 0, 0, count * 32, at)
+        c.give(made + 3 * n, n * g.d, bars[1].address, bars[1].wide, bars[1].there)
+        c.give(made + n, n, bars[2].address, bars[2].wide, bars[2].there)
+        c.give(made + 2 * n, n, bars[3].address, bars[3].wide, bars[3].there)
     c.give(frame.at(FR_STATE), g.words(), to.address, to.wide, to.there)
     c.give(answers, n, says.address, says.wide, says.there)
     c.finish()
@@ -364,7 +418,7 @@ def tree_answered_on[C: WordColumn](g: TreeShape, state: Given, x: Given, n: Int
     if g.categories() > 0:
         _checked_on[C](c, n, checks, False, g, where)
     c.run[SC_VOTE](g.t, 0, 0, 64, QuadArgs(votes))
-    c.run[SC_ANSWER](n, classes, 0, g.t * (64 + 40 * classes * g.d), QuadArgs(votes, to, told))
+    c.run[SC_ANSWER](n, g.own(), 0, g.t * (64 + 40 * classes * g.d + g.own()), QuadArgs(votes, to, told))
     c.give(told, n, labels.address, labels.wide, labels.there)
     c.give(to, n * classes, shares.address, shares.wide, shares.there)
     c.finish()
@@ -388,7 +442,7 @@ def tree_pulled_on[C: WordColumn](g: TreeShape, state: Given, x: Given, n: Int, 
     if g.categories() > 0:
         _checked_on[C](c, n, checks, False, g, where)
     c.run[SC_VOTE](g.t, 0, 0, 64, QuadArgs(votes))
-    c.run[SC_PULL](n, classes, 0, g.t * (64 + 48 * classes * g.d), QuadArgs(votes, bars, made))
+    c.run[SC_PULL](n, g.own(), 0, g.t * (64 + 48 * classes * g.d + g.own()), QuadArgs(votes, bars, made))
     c.give(made, n * g.d, to.address, to.wide, to.there)
     c.finish()
 

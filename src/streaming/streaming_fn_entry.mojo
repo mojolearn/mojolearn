@@ -10,6 +10,9 @@
   7 bound           Hoeffding's bound
   8 answer_vjp      the gradient of 5 in the rows     9 adwin_update_vjp   that of a window's mean, total and variance in its values
  10 make_alma       an ALMA that has learned nothing: 4, 5 and 8 take its record too
+ 11 quantile_update_vjp   the gradient of a running quantile in its values     12 learn_vjp   that of what 4 answered of a regressor's rows
+ 13 make_micro      a CluStream or a DenStream without a micro-cluster (I_KIND); 5 answers the nearest one of each row
+ 14 cluster         a batch into it     15 micro_clusters   what it holds
 
 THE REQUEST: streaming/request.mojo names every word. The work is float64 on every column. A record is a float64 array that the caller holds, so the
 library keeps nothing of a stream between two calls. Of a call that was lent an array on the device every answer stays there; what comes home is a
@@ -26,23 +29,30 @@ from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from streaming.alma import alma_answered_on, alma_learned_on, alma_made_on, alma_pulled_on
 from streaming.cells import StreamDevice, StreamHost
-from streaming.drift import DetectorAnswers, DetectorAsked, detector_fed_on, detector_made_on, detector_words, ks_critical, window_pulled_on
-from streaming.learn import TreeShape, tree_answered_on, tree_learned_on, tree_made_on, tree_pulled_on, tree_told_on
+from streaming.drift import (
+    DetectorAnswers, DetectorAsked, detector_fed_on, detector_made_on, detector_words, ks_critical, quantile_pulled_on, window_pulled_on,
+)
+from streaming.learn import TreeShape, tree_answered_on, tree_learned_back_on, tree_learned_on, tree_made_on, tree_pulled_on, tree_told_on
+from streaming.micro import micro_answered_on, micro_learned_on, micro_made_on, micro_told_on
+from streaming.micro_cells import (
+    MICRO_MAGIC, MK_CLUSTREAM, MS_D, MS_EPSILON, MS_FACTOR, MS_FADE, MS_KIND, MS_LEAST, MS_PERIOD, MS_Q, MS_SPEED, MS_WINDOW, micro_words,
+)
 from streaming.request import (
-    A_GRAD, A_GRAD_TOTAL, A_GRAD_VARIANCE, A_N, A_NOMINAL, A_STATE, A_W, A_X, A_Y, F_ALPHA, F_BRANCH, F_DECAY, F_DELTA, F_DRIFT, F_LAMBDA, F_RADIUS, F_RATE, F_SECOND, F_SHARE, F_SIZE, F_SWITCH,
-    F_TAU, F_WARN, Given, I_ALTERNATES, I_BINARY, I_BUCKETS, I_CATEGORIES, I_CLASSES, I_CLOCK, I_CRITERION, I_DEPTH, I_FEATURES, I_GRACE, I_KIND, I_LEAST,
-    I_LEAST_SPLIT, I_LEAVES, I_MODE, I_MODELS, I_NB_LEAST, I_NOMINAL, I_POOR, I_PREDICTION, I_PREPRUNE, I_SAMPLING, I_SEED, I_SPLITS, I_STAT, I_STREAMS,
-    I_SUBSET, I_SUBSET_WAY, I_TELLS, I_UNWEIGHTED, I_VALUES, I_WINDOW, Rows, ST_ADDRESSES, ST_FLOATS, ST_INTS, StreamAnswers, st_beside, st_between, st_count, st_finite,
-    st_given, st_numbers, st_required, st_rows, st_seed, st_shape,
+    A_ANSWERS, A_GRAD, A_GRAD_TOTAL, A_GRAD_VARIANCE, A_N, A_NOMINAL, A_STATE, A_W, A_X, A_Y, F_ALPHA, F_BRANCH, F_DECAY, F_DELTA, F_DRIFT, F_LAMBDA,
+    F_RADIUS, F_RATE, F_SECOND, F_SHARE, F_SIZE, F_SWITCH, F_TAU, F_WARN, Given, I_ALTERNATES, I_BINARY, I_BUCKETS, I_CATEGORIES, I_CLASSES, I_CLOCK,
+    I_CRITERION, I_DEPTH, I_FEATURES, I_GRACE, I_KIND, I_LEAST, I_LEAST_SPLIT, I_LEAVES, I_MEDIAN, I_MODE, I_MODELS, I_NB_LEAST, I_NOMINAL, I_POOR,
+    I_PREDICTION, I_PREPRUNE, I_SAMPLING, I_SEED, I_SPEED, I_SPLITS, I_STAT, I_STREAMS, I_SUBSET, I_SUBSET_WAY, I_TELLS, I_UNWEIGHTED, I_VALUES, I_WINDOW,
+    Rows, ST_ADDRESSES, ST_FLOATS, ST_INTS, StreamAnswers, st_beside, st_between, st_count, st_finite, st_given, st_numbers, st_required, st_rows,
+    st_seed, st_shape,
 )
 from streaming.words import (
-    ALMA_MAGIC, AL_B, AL_D, AL_HEAD, AL_SLACK, AL_STEP, AL_TURN, AD_BUCKETS, AD_CLOCK, AD_DELTA, AD_GRACE, AD_INNER, AD_LEAST, AD_LEVELS, AD_MOST, DD_DRIFT_AT, DD_WARM, DD_WARN_AT, DK_ADWIN, DK_DDM, DK_EDDM,
-    DK_KSWIN, DK_PAGE_HINKLEY, DK_QUANTILE, DT_KIND, ED_ALPHA, ED_BETA, ED_WARM, KW_ALPHA, KW_CRITICAL, KW_RING, KW_SEED_HIGH, KW_SEED_LOW, KW_STAT,
-    KW_WINDOW, LF_HEAD, ND_WORDS, PH_ALPHA, PH_DELTA, PH_LEAST, PH_MODE, PH_THRESHOLD, QO_SLOTS, QO_WORDS, SC_BOUND, TH_BINARY, TH_BRANCH, TH_C,
-    TH_CATEGORIES, TH_CRITERION, TH_D, TH_DECAY, TH_DELTA, TH_DEPTH, TH_DRIFT_DELTA, TH_GRACE, TH_HEAD, TH_KIND, TH_LAMBDA, TH_LEAST_SPLIT, TH_LEAVES,
-    TH_MAGIC, TH_NB_LEAST, TH_NODES, TH_OBS, TH_POOR, TH_PREDICTION, TH_PREPRUNE, TH_RADIUS, TH_RATE, TH_ROUTES, TH_SEED_HIGH, TH_SEED_LOW, TH_SHARE,
-    TH_SPLITS, TH_SUBSET, TH_SWITCH, TH_T, TH_TAU, TH_WARN_DELTA, TH_WEIGHTED, TH_WINDOW, TK_ADAPTIVE, TK_BAGGING, TK_BOOSTING, TK_FOREST, TK_REGRESSOR,
-    TK_TREE, TREE_MAGIC, adwin_words,
+    ALMA_MAGIC, AL_B, AL_D, AL_HEAD, AL_SLACK, AL_STEP, AL_TURN, AD_BUCKETS, AD_CLOCK, AD_DELTA, AD_GRACE, AD_INNER, AD_LEAST, AD_LEVELS, AD_MOST,
+    DD_DRIFT_AT, DD_WARM, DD_WARN_AT, DK_ADWIN, DK_DDM, DK_EDDM, DK_KSWIN, DK_PAGE_HINKLEY, DK_QUANTILE, DT_KIND, ED_ALPHA, ED_BETA, ED_WARM, KW_ALPHA,
+    KW_CRITICAL, KW_RING, KW_SEED_HIGH, KW_SEED_LOW, KW_STAT, KW_WINDOW, LF_HEAD, ND_WORDS, PH_ALPHA, PH_DELTA, PH_LEAST, PH_MODE, PH_THRESHOLD, QO_SLOTS,
+    QO_WORDS, QT_LEN, SC_BOUND, TH_BINARY, TH_BRANCH, TH_C, TH_CATEGORIES, TH_CRITERION, TH_D, TH_DECAY, TH_DELTA, TH_DEPTH, TH_DRIFT_DELTA, TH_GRACE,
+    TH_HEAD, TH_KIND, TH_LAMBDA, TH_LEAST_SPLIT, TH_LEAVES, TH_MAGIC, TH_MEDIAN, TH_NB_LEAST, TH_NODES, TH_OBS, TH_POOR, TH_PREDICTION, TH_PREPRUNE,
+    TH_RADIUS, TH_RATE, TH_ROUTES, TH_SEED_HIGH, TH_SEED_LOW, TH_SHARE, TH_SPLITS, TH_SUBSET, TH_SWITCH, TH_T, TH_TAU, TH_WARN_DELTA, TH_WEIGHTED,
+    TH_WINDOW, TK_BAGGING, TK_BOOSTING, TK_REGRESSOR, TK_TREE, TREE_MAGIC, adwin_words, is_adaptive, is_forest, is_regressor,
 )
 
 comptime ST_FN_ABI = "mojolearn.streaming.functions.v1"
@@ -56,8 +66,13 @@ comptime ST_FN_BOUND = 7
 comptime ST_FN_ANSWER_VJP = 8
 comptime ST_FN_WINDOW_VJP = 9
 comptime ST_FN_MAKE_ALMA = 10
-comptime ST_FN_OPERATION_COUNT = 11  # one past the highest code
-comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -"
+comptime ST_FN_QUANTILE_VJP = 11
+comptime ST_FN_LEARN_VJP = 12
+comptime ST_FN_MAKE_MICRO = 13
+comptime ST_FN_CLUSTER = 14
+comptime ST_FN_MICRO = 15
+comptime ST_FN_OPERATION_COUNT = 16  # one past the highest code
+comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -;11 quantile_update_vjp -;12 learn_vjp -;13 make_micro -;14 cluster_many -;15 micro_clusters -"
 
 comptime _where_root = "mojolearn.streaming."
 comptime _MOST_DEPTH = 1000000000
@@ -109,7 +124,8 @@ def _make_detector[C: WordColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raise
         asked.numbers[KW_ALPHA] = alpha
         asked.numbers[KW_WINDOW] = Float64(window)
         asked.numbers[KW_STAT] = Float64(stat)
-        asked.numbers[KW_SEED_LOW] = Float64(seed)
+        asked.numbers[KW_SEED_LOW] = Float64(seed & 65535)
+        asked.numbers[KW_SEED_HIGH] = Float64(seed >> 16)
         asked.numbers[KW_CRITICAL] = Float64(ks_critical(stat, alpha))
     else:
         asked.set_quantile(st_between(f, F_ALPHA, "q", 0.0, 1.0, False, where))
@@ -189,7 +205,7 @@ def _feed_detector[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 def _model_name(kind: Int) -> String:
     var names: List[String] = ["", "HoeffdingTreeClassifier", "HoeffdingTreeRegressor", "HoeffdingAdaptiveTreeClassifier", "ARFClassifier",
-                               "OzaBaggingClassifier", "OzaBoostingClassifier"]
+                               "OzaBaggingClassifier", "OzaBoostingClassifier", "HoeffdingAdaptiveTreeRegressor", "ARFRegressor"]
     return names[kind].copy()
 
 
@@ -211,8 +227,8 @@ def _make_model[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
     var kind = q[unsafe_offset=I_KIND]
     var where = String(_where_root) + _model_name(kind)
     var d = st_count(q, I_FEATURES, "n_features", 1, where)
-    var c = 0 if kind == TK_REGRESSOR else st_count(q, I_CLASSES, "n_classes", 2, where)
-    var t = st_count(q, I_MODELS, "n_models", 1, where, 65536) if kind == TK_FOREST or kind == TK_BAGGING or kind == TK_BOOSTING else 1
+    var c = 0 if is_regressor(kind) else st_count(q, I_CLASSES, "n_classes", 2, where)
+    var t = st_count(q, I_MODELS, "n_models", 1, where, 65536) if is_forest(kind) or kind == TK_BAGGING or kind == TK_BOOSTING else 1
     # the features that hold categories
     var nominal = List[Int](length=d, fill=0)
     var count = q[unsafe_offset=I_NOMINAL] if a[unsafe_offset=A_NOMINAL] != 0 else 0
@@ -240,9 +256,9 @@ def _make_model[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
         obs = max(obs, categories * (c if c > 0 else 3))
     head[TH_OBS] = Float64(obs)
     var routes = 1
-    if kind == TK_FOREST:
+    if is_forest(kind):
         routes = 2
-    elif kind == TK_ADAPTIVE:
+    elif is_adaptive(kind):
         routes = 1 + st_count(q, I_ALTERNATES, "max_alternates", 1, where, 64)
     head[TH_ROUTES] = Float64(routes)
     # as many leaves as max_leaves and max_size leave room for
@@ -250,11 +266,11 @@ def _make_model[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
     var size = f[unsafe_offset=F_SIZE]
     if not (size > 0.0) or size - size != 0.0:
         raise Error("ValueError: " + where + ": max_size must be a positive number of MiB, got " + String(size))
-    var each = LF_HEAD + (c if c > 0 else 4 + d) + d + d * obs + 2 * ND_WORDS + (2 * adwin_words(AD_INNER) if kind == TK_ADAPTIVE else 0)
+    var each = LF_HEAD + (c if c > 0 else 4 + d) + d + d * obs + 2 * ND_WORDS + (2 * adwin_words(AD_INNER) if is_adaptive(kind) else 0)
     var room = size * _MIB / (8.0 * Float64(t) * Float64(each))
     if Float64(leaves) > room:
         leaves = Int(room)
-    var least = 3 if kind != TK_FOREST and kind != TK_ADAPTIVE else 4
+    var least = 4 if is_forest(kind) or is_adaptive(kind) else 3
     if leaves < least:
         raise Error("ValueError: " + where + ": max_leaves and max_size leave room for " + String(leaves) + " leaves a tree; a split needs "
                     + String(least) + ": raise them (a leaf here takes " + String(8 * each) + " bytes)")
@@ -281,16 +297,19 @@ def _make_model[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
         head[TH_RATE] = st_between(f, F_RATE, "leaf_learning_rate", 0.0, 1.0e300, False, where)
     if kind != TK_TREE and kind != TK_REGRESSOR:
         var seed = st_seed(q, where)
-        head[TH_SEED_LOW] = Float64(seed)
-    if kind == TK_FOREST:
+        head[TH_SEED_LOW] = Float64(seed & 65535)  # (streaming/words.mojo `seed_of`)
+        head[TH_SEED_HIGH] = Float64(seed >> 16)
+    if is_forest(kind):
         head[TH_LAMBDA] = st_between(f, F_LAMBDA, "lambda_value", 0.0, 16777216.0, True, where)
         head[TH_SUBSET] = Float64(_subset_of(q[unsafe_offset=I_SUBSET_WAY], q[unsafe_offset=I_SUBSET], d, where))
         head[TH_WEIGHTED] = 0.0 if q[unsafe_offset=I_UNWEIGHTED] != 0 else 1.0
         head[TH_WARN_DELTA] = st_between(f, F_WARN, "warning_delta", 0.0, 1.0, False, where)
         head[TH_DRIFT_DELTA] = st_between(f, F_DRIFT, "drift_delta", 0.0, 1.0, False, where)
+        if c == 0:
+            head[TH_MEDIAN] = Float64(q[unsafe_offset=I_MEDIAN])
     elif kind == TK_BAGGING:
         head[TH_LAMBDA] = 1.0
-    elif kind == TK_ADAPTIVE:
+    elif is_adaptive(kind):
         head[TH_LAMBDA] = 1.0 if q[unsafe_offset=I_SAMPLING] != 0 else 0.0
         head[TH_WINDOW] = Float64(st_count(q, I_WINDOW, "drift_window_threshold", 1, where))
         head[TH_SWITCH] = st_between(f, F_SWITCH, "switch_significance", 0.0, 1.0, True, where)
@@ -318,6 +337,98 @@ def _make_alma[C: WordColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var to = answers.add("model", List[Int](length=1, fill=AL_HEAD + d), MEMBER_F64)
     _ = answers.add("y_pred", List[Int](length=1, fill=0), MEMBER_I64)  # (no row was seen)
     alma_made_on[C](head, d, to)
+    answers.mint(result)
+
+
+def _make_micro[C: WordColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    var kind = q[unsafe_offset=I_KIND]
+    var where = String(_where_root) + ("CluStream" if kind == MK_CLUSTREAM else "DenStream")
+    var d = st_count(q, I_FEATURES, "n_features", 1, where)
+    var most = st_count(q, I_LEAVES, "max_micro_clusters", 2, where, 65536)
+    var head = List[Float64](length=TH_HEAD, fill=0.0)
+    head[TH_MAGIC] = Float64(MICRO_MAGIC)
+    head[MS_KIND] = Float64(kind)
+    head[MS_D] = Float64(d)
+    head[MS_Q] = Float64(most)
+    if kind == MK_CLUSTREAM:
+        head[MS_FACTOR] = st_between(f, F_DELTA, "micro_cluster_r_factor", 0.0, 1.0e150, True, where)
+        head[MS_WINDOW] = Float64(st_count(q, I_WINDOW, "time_window", 1, where))
+    else:
+        var fade = st_between(f, F_LAMBDA, "decaying_factor", 0.0, 1024.0, True, where)
+        var beta = st_between(f, F_SECOND, "beta", 0.0, 1.0, False, where)
+        var least = beta * st_between(f, F_ALPHA, "mu", 0.0, 1.0e300, True, where)
+        if not (least > 1.0):
+            raise Error("ValueError: " + where + ": beta times mu must be above 1, the weight of one row, got " + String(least))
+        head[MS_FADE] = fade * 0.6931471805599453
+        head[MS_LEAST] = least
+        head[MS_EPSILON] = st_between(f, F_RADIUS, "epsilon", 0.0, 1.0e150, True, where)
+        head[MS_SPEED] = Float64(st_count(q, I_SPEED, "stream_speed", 1, where))
+        # T: the time in which the weight beta mu fades to beta mu - 1, a whole number of units
+        var period = identical_log64(least / (least - 1.0)) / head[MS_FADE]
+        if not (period < 1.0e9):
+            raise Error("ValueError: " + where + ": decaying_factor, beta and mu would let a micro-cluster stand for " + String(period) + " units of time")
+        var whole_period = Int(period)
+        head[MS_PERIOD] = Float64(whole_period if Float64(whole_period) >= period else whole_period + 1)
+    if d > 2147483647 // most or micro_words(d, most) > 2147483647:
+        raise Error("ValueError: " + where + ": the model would hold more than 2147483647 numbers; lower max_micro_clusters")
+    var answers = StreamAnswers(False)
+    var to = answers.add("model", List[Int](length=1, fill=micro_words(d, most)), MEMBER_F64)
+    _ = answers.add("labels", List[Int](length=1, fill=0), MEMBER_I64)  # (no row was seen)
+    micro_made_on[C](head, d, most, to)
+    answers.mint(result)
+
+
+struct MicroShape(Movable):
+    """The sizes of a record of micro-clusters; `most` is 0 where the record is another model's."""
+
+    var d: Int
+    var most: Int
+
+    def __init__(out self, head: List[Float64], q: F5IntPtr, where: String) raises:
+        self.d = 0
+        self.most = 0
+        if head[TH_MAGIC] != Float64(MICRO_MAGIC):
+            return
+        var fine = head[MS_D] >= 1.0 and head[MS_D] <= 2147483647.0 and head[MS_Q] >= 2.0 and head[MS_Q] <= 65536.0
+        if not fine or micro_words(Int(head[MS_D]), Int(head[MS_Q])) != f5_count(st_shape(q, A_STATE)):
+            raise Error(_refused_model(where))
+        self.d = Int(head[MS_D])
+        self.most = Int(head[MS_Q])
+
+
+def _micro_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> MicroShape:
+    """The record of a CluStream or a DenStream, and no other."""
+    var shape = MicroShape(_head_of(a, q, where), q, where)
+    if shape.most == 0:
+        raise Error("TypeError: " + where + ": model must be a CluStream or a DenStream of mojolearn.streaming, or the float64 array one holds")
+    return shape^
+
+
+def _cluster[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    var where = String(_where_root) + "cluster_many"
+    var shape = _micro_of(a, q, where)
+    var rows = st_rows(a, q, shape.d, where)
+    var state = st_given(a, q, A_STATE)
+    var x = st_given(a, q, A_X)
+    var answers = StreamAnswers(state.there or x.there)
+    var to = answers.add("model", List[Int](length=1, fill=micro_words(shape.d, shape.most)), MEMBER_F64)
+    var labels = answers.add("labels", rows.lead(), MEMBER_I64)
+    micro_learned_on[C](shape.d, shape.most, state, x, rows.n, to, labels)
+    answers.mint(result)
+
+
+def _micro_clusters[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    var where = String(_where_root) + "micro_clusters"
+    var shape = _micro_of(a, q, where)
+    var state = st_given(a, q, A_STATE)
+    var answers = StreamAnswers(state.there)
+    var places = List[Int](length=1, fill=shape.most)
+    var to = List[Given]()
+    to.append(answers.add("centers", [shape.most, shape.d], MEMBER_F32))
+    to.append(answers.add("weights", places, MEMBER_F32))
+    to.append(answers.add("radii", places, MEMBER_F32))
+    to.append(answers.add("kinds", places, MEMBER_I64))
+    micro_told_on[C](shape.d, shape.most, state, to)
     answers.mint(result)
 
 
@@ -359,9 +470,13 @@ def _shape_of(head: List[Float64], q: F5IntPtr, where: String) raises -> TreeSha
     return shape^
 
 
+def _refused_classifier(where: String) -> String:
+    return String("TypeError: ") + where + ": model must be a regressor; a classifier's answers are predict_many's"
+
+
 def _kind_matches(g: TreeShape, values: Bool, where: String) raises:
     if values and g.c > 0:
-        raise Error("TypeError: " + where + ": model must be a HoeffdingTreeRegressor; a classifier's answers are predict_many's")
+        raise Error(_refused_classifier(where))
     if not values and g.c == 0:
         raise Error("TypeError: " + where + ": model must be a classifier; a regressor's answers are predict_values'")
 
@@ -392,7 +507,7 @@ def _learn[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var d = _alma_features(head, q, where)
     if d > 0:
         if values:
-            raise Error("TypeError: " + where + ": model must be a HoeffdingTreeRegressor; a classifier's answers are predict_many's")
+            raise Error(_refused_classifier(where))
         _alma_learn[C](a, q, d, tells, where, result)
         return
     var g = _shape_of(head, q, where)
@@ -430,6 +545,17 @@ def _alma_answer[C: WordColumn](a: F5IntPtr, q: F5IntPtr, d: Int, shares: Bool, 
     answers.mint(result)
 
 
+def _micro_answer[C: WordColumn](a: F5IntPtr, q: F5IntPtr, shape: MicroShape, where: String, result: Int) raises:
+    """`_answer` of a record of micro-clusters: the nearest one of each row."""
+    var rows = st_rows(a, q, shape.d, where)
+    var state = st_given(a, q, A_STATE)
+    var x = st_given(a, q, A_X)
+    var answers = StreamAnswers(state.there or x.there)
+    var to = answers.add("y_pred", rows.lead(), MEMBER_I64)
+    micro_answered_on[C](shape.d, shape.most, state, x, rows.n, to)
+    answers.mint(result)
+
+
 def _answer[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var shares = q[unsafe_offset=I_TELLS] != 0
     var values = q[unsafe_offset=I_VALUES] != 0
@@ -440,7 +566,13 @@ def _answer[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         _alma_answer[C](a, q, d, shares, where, result)
         return
     if d > 0:
-        raise Error("TypeError: " + where + ": model must be a HoeffdingTreeRegressor; a classifier's answers are predict_many's")
+        raise Error(_refused_classifier(where))
+    var micro = MicroShape(head, q, where)
+    if micro.most > 0:
+        if shares or values:
+            raise Error("TypeError: " + where + ": a CluStream's and a DenStream's answers are predict_many's: the nearest micro-cluster of each row")
+        _micro_answer[C](a, q, micro, where, result)
+        return
     var g = _shape_of(head, q, where)
     _kind_matches(g, values, where)
     var rows = st_rows(a, q, g.d, where)
@@ -468,7 +600,7 @@ def _answer_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var head = _head_of(a, q, where)
     var is_alma = _alma_features(head, q, where) > 0
     if is_alma and values:
-        raise Error("TypeError: " + where + ": model must be a HoeffdingTreeRegressor; a classifier's answers are predict_many's")
+        raise Error(_refused_classifier(where))
     if not is_alma:
         _kind_matches(_shape_of(head, q, where), values, where)
     var d = Int(head[TH_D])  # (of either record)
@@ -525,6 +657,64 @@ def _window_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var answers = StreamAnswers(there)
     var to = answers.add("grad_x", shape, MEMBER_F32)
     window_pulled_on[C](state, streams, held[1], x, f5_count(shape) // streams, bars, to)
+    answers.mint(result)
+
+
+def _quantile_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """The gradient in the values a running quantile is given, of the estimate after them."""
+    var where = String(_where_root) + "quantile_update_vjp"
+    st_required(a, A_STATE, "state", where)
+    st_required(a, A_X, "x", where)
+    st_required(a, A_GRAD, "grad_value", where)
+    var held = st_shape(q, A_STATE)
+    var state = st_given(a, q, A_STATE)
+    var fine = len(held) == 2 and held[0] >= 1 and held[1] == QT_LEN
+    if fine and not state.there:
+        fine = st_numbers(state, 1)[DT_KIND] == Float64(DK_QUANTILE)
+    if not fine:
+        raise Error("TypeError: " + where + ": state must be the record quantile_update was given, got shape " + f5_shape_text(held))
+    var streams = held[0]
+    var shape = st_shape(q, A_X)
+    var alone = len(shape) < 2
+    if len(shape) > 2 or (alone and streams != 1) or (not alone and shape[1] != streams) or f5_count(shape) < 1:
+        raise Error("ValueError: " + where + ": x must be what quantile_update was given, got shape " + f5_shape_text(shape))
+    if f5_count(st_shape(q, A_GRAD)) != streams:
+        raise Error("ValueError: " + where + ": grad_value must hold one number a stream, " + String(streams) + ", got shape "
+                    + f5_shape_text(st_shape(q, A_GRAD)))
+    var x = st_given(a, q, A_X)
+    st_finite(x, f5_count(shape), "x", where)
+    var bar = st_given(a, q, A_GRAD)
+    var answers = StreamAnswers(state.there or x.there or bar.there)
+    var to = answers.add("grad_x", shape, MEMBER_F32)
+    quantile_pulled_on[C](state, streams, x, f5_count(shape) // streams, bar, to)
+    answers.mint(result)
+
+
+def _learn_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """The gradients in the rows, the targets and the weights of what a regression tree answered of each row before it learned it."""
+    var where = String(_where_root) + "test_then_learn_values_vjp"
+    var head = _head_of(a, q, where)
+    if _alma_features(head, q, where) > 0:
+        raise Error(_refused_classifier(where))
+    var g = _shape_of(head, q, where)
+    _kind_matches(g, True, where)
+    if g.kind != TK_REGRESSOR:
+        raise Error("NotImplementedError: " + where + ": model must be a HoeffdingTreeRegressor: " + _model_name(g.kind)
+                    + " draws rows and replaces trees, and has no backward pass through what it learned; predict_values has one in X")
+    var rows = st_rows(a, q, g.d, where)
+    st_required(a, A_Y, "y", where)
+    var y = st_beside(a, q, A_Y, "y", rows, where)
+    var weights = st_beside(a, q, A_W, "w", rows, where) if a[unsafe_offset=A_W] != 0 else Given()
+    st_required(a, A_ANSWERS, "grad_y_pred", where)
+    var bar = st_beside(a, q, A_ANSWERS, "grad_y_pred", rows, where)
+    var state = st_given(a, q, A_STATE)
+    var x = st_given(a, q, A_X)
+    var answers = StreamAnswers(state.there or x.there or y.there or weights.there or bar.there)
+    var to = List[Given]()
+    to.append(answers.add("grad_X", st_shape(q, A_X), MEMBER_F32))
+    to.append(answers.add("grad_y", st_shape(q, A_Y), MEMBER_F32))
+    to.append(answers.add("grad_w", rows.lead(), MEMBER_F32))
+    tree_learned_back_on[C](g, state, x, y, weights, rows.n, bar, to, where)
     answers.mint(result)
 
 
@@ -593,6 +783,16 @@ def _run[C: WordColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         _window_vjp[C](a, q, result)
     elif operation == ST_FN_MAKE_ALMA:
         _make_alma[C](q, f, result)
+    elif operation == ST_FN_QUANTILE_VJP:
+        _quantile_vjp[C](a, q, result)
+    elif operation == ST_FN_LEARN_VJP:
+        _learn_vjp[C](a, q, result)
+    elif operation == ST_FN_MAKE_MICRO:
+        _make_micro[C](q, f, result)
+    elif operation == ST_FN_CLUSTER:
+        _cluster[C](a, q, result)
+    elif operation == ST_FN_MICRO:
+        _micro_clusters[C](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn streaming entry: unknown operation " + String(operation))
 

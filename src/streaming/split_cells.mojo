@@ -274,6 +274,41 @@ def _seen_of(o: WordP, categories: Int, c: Int) -> D64:
 
 
 @always_inline
+def _slots_behind(slots: WordP, count: Int, key: D64) -> Int:
+    """How many of the slots, which stand in the order of their keys, have one of at most `key`."""
+    var k = count
+    while k > 0 and dgt(slots[unsafe_offset=(k - 1) * QO_WORDS], key):  # the slots above it
+        k -= 1
+    return k
+
+
+@always_inline
+def _slot_taking(slots: WordP, count: Int, key: D64, behind: Int) -> Int:
+    """The slot that takes a value of `key` where no new one is made: its own, or the nearest, the lower of two as near."""
+    if behind == 0:
+        return 0
+    if behind == count or deq(slots[unsafe_offset=(behind - 1) * QO_WORDS], key):
+        return behind - 1
+    var above = dsub(slots[unsafe_offset=behind * QO_WORDS], key)
+    return behind - 1 if dle(dsub(key, slots[unsafe_offset=(behind - 1) * QO_WORDS]), above) else behind
+
+
+@always_inline
+def number_side(o: WordP, form: Int, value: D64, radius: D64, x: D64) -> Int:
+    """Which child's statistics a row that the observer folded, of value x, began with, where its leaf was split by (form, value): `number_first`'s
+    rule, a slot whole. (A slot's rows go by its mean, so one of them may go another way than it would have as a new row.)"""
+    if form == NF_EACH:
+        return dto_int(x)
+    if form == NF_IS:
+        return 0 if deq(x, value) else 1
+    var slots = o.unsafe_offset(1)
+    var count = whole(o, 0)
+    var key = dfloor(ddiv(x, radius))
+    var k = _slot_taking(slots, count, key, _slots_behind(slots, count, key))
+    return 1 if dgt(slots[unsafe_offset=k * QO_WORDS + 2], value) else 0
+
+
+@always_inline
 def number_fold(o: WordP, categories: Int, radius: D64, x: D64, y: D64, weight: D64):
     """`weight` rows with the value x and the target y."""
     if categories > 0:
@@ -283,24 +318,16 @@ def number_fold(o: WordP, categories: Int, radius: D64, x: D64, y: D64, weight: 
     var slots = o.unsafe_offset(1)
     var count = whole(o, 0)
     var key = dfloor(ddiv(x, radius))
-    var k = count
-    while k > 0 and dgt(slots[unsafe_offset=(k - 1) * QO_WORDS], key):  # the slots above it
-        k -= 1
-    if k > 0 and deq(slots[unsafe_offset=(k - 1) * QO_WORDS], key):
-        k -= 1
-    elif count < QO_SLOTS:
+    var k = _slots_behind(slots, count, key)
+    if count < QO_SLOTS and not (k > 0 and deq(slots[unsafe_offset=(k - 1) * QO_WORDS], key)):
         for e in range(count * QO_WORDS - 1, k * QO_WORDS - 1, -1):  # one place further
             slots[unsafe_offset=e + QO_WORDS] = slots[unsafe_offset=e]
         for e in range(QO_WORDS):  # a new slot
             slots[unsafe_offset=k * QO_WORDS + e] = D64_ZERO
         slots[unsafe_offset=k * QO_WORDS] = key
         put_whole(o, 0, count + 1)
-    elif k == count:
-        k -= 1
-    elif k > 0:
-        var above = dsub(slots[unsafe_offset=k * QO_WORDS], key)
-        if dle(dsub(key, slots[unsafe_offset=(k - 1) * QO_WORDS]), above):
-            k -= 1
+    else:
+        k = _slot_taking(slots, count, key, k)
     var slot = slots.unsafe_offset(k * QO_WORDS)
     var n = dadd(slot[unsafe_offset=1], weight)
     slot[unsafe_offset=2] = dadd(slot[unsafe_offset=2], ddiv(dmul(weight, dsub(x, slot[unsafe_offset=2])), n))

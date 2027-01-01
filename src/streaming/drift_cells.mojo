@@ -11,7 +11,9 @@ values of one stream are folded in their order by one unit. The streams are inde
                     sqrt(2 m v ln(2 ln(W) / delta)) + 2/3 m ln(2 ln(W) / delta),   m = 1 / (n0 - least + 1) + 1 / (n1 - least + 1),
                 v the window's variance, W its width, n0 and n1 the parts' sizes. What is left of the window is kept.
   DDM           J. Gama, P. Medas, G. Castillo and P. Rodrigues, Learning with Drift Detection, SBIA 2004: p + s against the least p + s.
-  EDDM          M. Baena-Garcia et al., Early Drift Detection Method, 2006: the mean and the deviation of the distance between two errors.
+  EDDM          M. Baena-Garcia et al., Early Drift Detection Method, 2006: the mean and the deviation of the distance between two errors. The
+                paper decides once 30 ERRORS have come, which estimate the law of the distances: warm_start counts errors, and the largest
+                value is looked for among those estimates, from the warm_start-th error on.
   Page-Hinkley  E. S. Page, Continuous Inspection Schemes, 1954, with a fading factor.
   KSWIN         C. Raab, M. Heusinger and F.-M. Schleif, Reactive Soft Prototype Computing for Concept Drift Streams, 2020: the newest values of the
                 window against as many drawn from the older ones, by the distance of Kolmogorov and Smirnov.
@@ -28,8 +30,9 @@ from streaming.words import (
     AD_BUCKETS, AD_CLOCK, AD_COUNTS, AD_DELTA, AD_GRACE, AD_LEAST, AD_LEVELS, AD_MOST, AD_TICK, AD_TOTAL, AD_USED, AD_VARIANCE, AD_WIDTH, DD_DRIFT_AT, DD_N,
     DD_P, DD_P_LEAST, DD_SUM_LEAST, DD_S_LEAST, DD_WARM, DD_WARN_AT, DK_ADWIN, DK_DDM, DK_EDDM, DK_KSWIN, DK_PAGE_HINKLEY, DK_QUANTILE, DT_DRIFT,
     DT_FOUND, DT_WARN, ED_ALPHA, ED_BETA, ED_ERRORS, ED_LARGEST, ED_LAST, ED_MEAN, ED_N, ED_SQUARES, ED_WARM, KW_CRITICAL, KW_DISTANCE, KW_FILL, KW_FIRST,
-    KW_RING, KW_ROWS, KW_SEED_HIGH, KW_SEED_LOW, KW_STAT, KW_WINDOW, PH_ALPHA, PH_DELTA, PH_DOWN, PH_DOWN_MOST, PH_LEAST, PH_MEAN, PH_MODE, PH_N,
-    PH_THRESHOLD, PH_UP, PH_UP_LEAST, QT_HEIGHT, QT_N, QT_PLACE, QT_Q, QT_WANTED, adwin_words, put_place, put_whole, whole,
+    KW_RING, KW_ROWS, KW_ROWS_HIGH, KW_SEED_HIGH, KW_SEED_LOW, KW_STAT, KW_WINDOW, PH_ALPHA, PH_DELTA, PH_DOWN, PH_DOWN_MOST, PH_LEAST, PH_MEAN, PH_MODE,
+    PH_N, PH_THRESHOLD, PH_UP, PH_UP_LEAST, QT_HEIGHT, QT_LEN, QT_N, QT_PLACE, QT_Q, QT_WANTED, adwin_words, put_place, put_rows_behind, put_whole,
+    rows_behind, seed_of, whole,
 )
 
 comptime _THREE = UInt64(0x4008000000000000)
@@ -294,8 +297,8 @@ def kswin_fold(r: WordP, x: D64, stream: Int, own: WordP):
     var ring = r.unsafe_offset(KW_RING)
     var first = whole(r, KW_FIRST)
     var fill = whole(r, KW_FILL)
-    var rows = whole(r, KW_ROWS)
-    put_whole(r, KW_ROWS, rows + 1)
+    var rows = rows_behind(r, KW_ROWS, KW_ROWS_HIGH)
+    put_rows_behind(r, KW_ROWS, KW_ROWS_HIGH, rows + 1)
     r[unsafe_offset=DT_DRIFT] = D64_ZERO
     if fill == window:
         first = (first + 1) % window
@@ -305,8 +308,7 @@ def kswin_fold(r: WordP, x: D64, stream: Int, own: WordP):
     if fill == window:
         var older = window - stat
         var half = rs_permutation_half(UInt64(older))
-        var draws = rs_stream(UInt64(whole(r, KW_SEED_LOW)) | (UInt64(whole(r, KW_SEED_HIGH)) << 32),
-                              (UInt64(stream) << 32) | (UInt64(rows) & 0xFFFFFFFF))
+        var draws = rs_stream(seed_of(r, KW_SEED_LOW, KW_SEED_HIGH), (UInt64(stream) << 32) | (UInt64(rows) & 0xFFFFFFFF))
         for j in range(stat):  # the two samples
             var at = Int(rs_permutation_walk(draws, UInt64(older), half, UInt64(j)))
             own[unsafe_offset=j] = ring[unsafe_offset=(first + at) % window]
@@ -334,10 +336,106 @@ def kswin_fold(r: WordP, x: D64, stream: Int, own: WordP):
 
 
 @always_inline
-def quantile_fold(r: WordP, x: D64):
-    """One number: the five markers' heights, places and wanted places."""
+def _marker_turned(h: WordP, at: WordP, wanted: WordP, k: Int) -> SIMD[DType.uint64, 4]:
+    """Where marker k of the three in the middle goes: its height, which way its place moves (1, -1, or 0: it stays), and how the height moves with
+    the heights above and below it, u and v: by u of the one above, -v of the one below and 1 - u + v of its own (what a fold does not read)."""
+    var e = dsub(wanted[unsafe_offset=k], at[unsafe_offset=k])
+    var above = dsub(at[unsafe_offset=k + 1], at[unsafe_offset=k])
+    var below = dsub(at[unsafe_offset=k], at[unsafe_offset=k - 1])
+    var goes_up = dge(e, D64_ONE) and dgt(above, D64_ONE)
+    var goes_down = dle(e, dsub(D64_ZERO, D64_ONE)) and dgt(below, D64_ONE)
+    if not goes_up and not goes_down:
+        return SIMD[DType.uint64, 4](h[unsafe_offset=k], D64_ZERO, D64_ZERO, D64_ZERO)
+    var d = D64_ONE if goes_up else dsub(D64_ZERO, D64_ONE)
+    var rise = ddiv(dsub(h[unsafe_offset=k + 1], h[unsafe_offset=k]), above)
+    var fall = ddiv(dsub(h[unsafe_offset=k], h[unsafe_offset=k - 1]), below)
+    var share = ddiv(d, dadd(above, below))
+    var moved = dadd(h[unsafe_offset=k], dmul(share, dadd(dmul(dadd(below, d), rise), dmul(dsub(above, d), fall))))
+    if dlt(h[unsafe_offset=k - 1], moved) and dlt(moved, h[unsafe_offset=k + 1]):
+        return SIMD[DType.uint64, 4](moved, d, ddiv(dmul(share, dadd(below, d)), above), ddiv(dmul(share, dsub(above, d)), below))
+    if goes_up:  # the line
+        return SIMD[DType.uint64, 4](dadd(h[unsafe_offset=k], rise), d, ddiv(D64_ONE, above), D64_ZERO)
+    return SIMD[DType.uint64, 4](dsub(h[unsafe_offset=k], fall), d, D64_ZERO, dsub(D64_ZERO, ddiv(D64_ONE, below)))
+
+
+@always_inline
+def _marker_cell(h: WordP, x: D64) -> Int:
+    """Between which two markers x falls, the outer ones taken as far as they must go: 0 to 3."""
+    if dlt(x, h[unsafe_offset=0]):
+        return 0
+    var cell = 0
+    while cell < 3 and dge(x, h[unsafe_offset=cell + 1]):  # four cells
+        cell += 1
+    return cell
+
+
+@always_inline
+def quantile_pulled(r: WordP, x: D64, bar: WordP) -> D64:
+    """The fold of x into the record r, backwards: r is the record BEFORE it, which is used up; `bar`, the gradients of a number in the five heights after
+    it, becomes that in the five before it, and the gradient in x is answered. Which cell x fell into and which way each marker went are decisions,
+    held: a height that x replaced has the gradient 0, one that moved hands its own on by the slopes of its parabola or its line."""
     var h = r.unsafe_offset(QT_HEIGHT)
     var n = whole(r, QT_N)
+    if n < 5:
+        var k = n
+        while k > 0 and dgt(h[unsafe_offset=k - 1], x):  # where the fold puts it
+            k -= 1
+        var given = bar[unsafe_offset=k]
+        for j in range(k, n):  # the heights it pushed one place up
+            bar[unsafe_offset=j] = bar[unsafe_offset=j + 1]
+        bar[unsafe_offset=n] = D64_ZERO
+        return given
+    var outer = -1
+    if dlt(x, h[unsafe_offset=0]):
+        outer = 0
+    elif dge(x, h[unsafe_offset=4]):
+        outer = 4
+    var slopes = quantile_fold(r, x)
+    for back in range(3):  # the three in the middle, the last one first
+        var k = 3 - back
+        var u = slopes[2 * (k - 1)]
+        var v = slopes[2 * (k - 1) + 1]
+        var given = bar[unsafe_offset=k]
+        bar[unsafe_offset=k + 1] = dadd(bar[unsafe_offset=k + 1], dmul(u, given))
+        bar[unsafe_offset=k - 1] = dsub(bar[unsafe_offset=k - 1], dmul(v, given))
+        bar[unsafe_offset=k] = dmul(dadd(dsub(D64_ONE, u), v), given)
+    if outer < 0:
+        return D64_ZERO
+    var given = bar[unsafe_offset=outer]
+    bar[unsafe_offset=outer] = D64_ZERO
+    return given
+
+
+@always_inline
+def quantile_bar(r: WordP, g: D64, bar: WordP):
+    """The gradients in the five heights of a number whose gradient in the estimate of r is g."""
+    for k in range(5):  # the markers
+        bar[unsafe_offset=k] = D64_ZERO
+    if whole(r, QT_N) > 0:
+        bar[unsafe_offset=_estimate_at(r)] = g
+
+
+@always_inline
+def quantile_back(s: Int, r: WordP, x: WordP, kept: WordP, bar: WordP, to: WordP, first: Int, count: Int, streams: Int, way: Int):
+    """SC_QUANTILE_BACK. Stream s's values first .. first + count. `way` 0: in their order, the record as it stands before each of them kept (a QT_LEN
+    words a value and stream at `kept`), then folded. 1: from the last to the first, each one's gradient to `to`. The state is the record alone."""
+    for i in range(first, first + count):  # the stream's values: serial by nature (module note)
+        var j = i if way == 0 else 2 * first + count - 1 - i
+        var own = kept.unsafe_offset((j * streams + s) * QT_LEN)
+        if way == 0:
+            for k in range(QT_LEN):  # the record
+                own[unsafe_offset=k] = r[unsafe_offset=k]
+            _ = quantile_fold(r, x[unsafe_offset=j * streams + s])
+        else:
+            to[unsafe_offset=j * streams + s] = quantile_pulled(own, x[unsafe_offset=j * streams + s], bar.unsafe_offset(5 * s))
+
+
+@always_inline
+def quantile_fold(r: WordP, x: D64) -> SIMD[DType.uint64, 8]:
+    """One number: the five markers' heights, places and wanted places. Answers u and v of each of the three in the middle (`_marker_turned`)."""
+    var h = r.unsafe_offset(QT_HEIGHT)
+    var n = whole(r, QT_N)
+    var slopes = SIMD[DType.uint64, 8](D64_ZERO)
     put_whole(r, QT_N, n + 1)
     if n < 5:
         var k = n
@@ -345,18 +443,14 @@ def quantile_fold(r: WordP, x: D64):
             h[unsafe_offset=k] = h[unsafe_offset=k - 1]
             k -= 1
         h[unsafe_offset=k] = x
-        return
+        return slopes
     var at = r.unsafe_offset(QT_PLACE)
     var wanted = r.unsafe_offset(QT_WANTED)
-    var cell = 0
+    var cell = _marker_cell(h, x)
     if dlt(x, h[unsafe_offset=0]):
         h[unsafe_offset=0] = x
     elif dge(x, h[unsafe_offset=4]):
         h[unsafe_offset=4] = x
-        cell = 3
-    else:
-        while cell < 3 and dge(x, h[unsafe_offset=cell + 1]):  # four cells
-            cell += 1
     var q = r[unsafe_offset=QT_Q]
     for k in range(5):  # the markers
         if k > cell:
@@ -372,33 +466,30 @@ def quantile_fold(r: WordP, x: D64):
             step = D64_ONE
         wanted[unsafe_offset=k] = dadd(wanted[unsafe_offset=k], step)
     for k in range(1, 4):  # the three in the middle
-        var e = dsub(wanted[unsafe_offset=k], at[unsafe_offset=k])
-        var above = dsub(at[unsafe_offset=k + 1], at[unsafe_offset=k])
-        var below = dsub(at[unsafe_offset=k], at[unsafe_offset=k - 1])
-        var goes_up = dge(e, D64_ONE) and dgt(above, D64_ONE)
-        var goes_down = dle(e, dsub(D64_ZERO, D64_ONE)) and dgt(below, D64_ONE)
-        if not goes_up and not goes_down:
-            continue
-        var d = D64_ONE if goes_up else dsub(D64_ZERO, D64_ONE)
-        var rise = ddiv(dsub(h[unsafe_offset=k + 1], h[unsafe_offset=k]), above)
-        var fall = ddiv(dsub(h[unsafe_offset=k], h[unsafe_offset=k - 1]), below)
-        var moved = dadd(h[unsafe_offset=k], dmul(ddiv(d, dadd(above, below)), dadd(dmul(dadd(below, d), rise), dmul(dsub(above, d), fall))))
-        if not (dlt(h[unsafe_offset=k - 1], moved) and dlt(moved, h[unsafe_offset=k + 1])):
-            moved = dadd(h[unsafe_offset=k], rise) if goes_up else dsub(h[unsafe_offset=k], fall)  # the line
-        h[unsafe_offset=k] = moved
-        at[unsafe_offset=k] = dadd(at[unsafe_offset=k], d)
+        var turned = _marker_turned(h, at, wanted, k)
+        h[unsafe_offset=k] = turned[0]
+        at[unsafe_offset=k] = dadd(at[unsafe_offset=k], turned[1])
+        slopes[2 * (k - 1)] = turned[2]
+        slopes[2 * (k - 1) + 1] = turned[3]
+    return slopes
+
+
+@always_inline
+def _estimate_at(r: WordP) -> Int:
+    """Which of the five heights is the estimate: the middle one; of fewer than six numbers the one at place floor(q n)."""
+    var n = whole(r, QT_N)
+    var k = 2
+    if n <= 5:
+        k = min(dto_int(dmul(r[unsafe_offset=QT_Q], dfrom_int(n))), n - 1)
+    return k
 
 
 @always_inline
 def quantile_value(r: WordP) -> D64:
-    """The estimate: the middle marker; of fewer than six numbers one of them, the one at place floor(q n); 0 of none."""
-    var n = whole(r, QT_N)
-    if n == 0:
+    """The estimate; 0 of no number."""
+    if whole(r, QT_N) == 0:
         return D64_ZERO
-    var k = 2
-    if n <= 5:
-        k = min(dto_int(dmul(r[unsafe_offset=QT_Q], dfrom_int(n))), n - 1)
-    return r[unsafe_offset=QT_HEIGHT + k]
+    return r[unsafe_offset=QT_HEIGHT + _estimate_at(r)]
 
 
 # ---------------------------------------------------------------- one stream of a launch
@@ -420,7 +511,7 @@ def detect_rows[KIND: Int](s: Int, r: WordP, x: WordP, flags: WordP, warnings: W
         elif KIND == DK_KSWIN:
             kswin_fold(r, value, s, own)
         elif KIND == DK_QUANTILE:
-            quantile_fold(r, value)
+            _ = quantile_fold(r, value)
         var drift = whole(r, DT_DRIFT)
         if drift != 0:
             put_whole(r, DT_FOUND, whole(r, DT_FOUND) + 1)

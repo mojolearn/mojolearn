@@ -4,7 +4,8 @@
 
 A RECORD is one float64 array, whole numbers included (each below 2^53), so it is saved, copied and lent like any other array and a NaN rule over
 it changes nothing. In a column it is the same words (optimize/word_column.mojo). A word that stands outside a record (the frame, the scratch) is a
-plain integer where a line says so.
+plain integer where a line says so. A SESSION'S TENSOR HOLDS A RECORD IN FLOAT32, exact to 2^24: so what a draw is found by is kept in parts that
+float32 holds, a seed in two of 16 bits (`seed_of`), the rows behind a record in one of 24 bits and the rest (`rows_behind`).
 
 A DETECTOR'S RECORD (streaming/drift_cells.mojo) is a row a stream: DT_HEAD words, then its own.
 
@@ -88,13 +89,14 @@ comptime PH_LEN = 15
 comptime KW_ALPHA = 4
 comptime KW_WINDOW = 5
 comptime KW_STAT = 6
-comptime KW_SEED_LOW = 7
+comptime KW_SEED_LOW = 7   # `seed_of`
 comptime KW_SEED_HIGH = 8
-comptime KW_ROWS = 9       # the values ever seen: the place of a draw
+comptime KW_ROWS = 9       # the values ever seen, the place of a draw: `rows_behind`, with KW_ROWS_HIGH
 comptime KW_FILL = 10
 comptime KW_FIRST = 11     # the place of the oldest value in the ring
 comptime KW_CRITICAL = 12  # the least distance, in steps of 1 / stat_size, that is a change
 comptime KW_DISTANCE = 13  # the last distance, in those steps
+comptime KW_ROWS_HIGH = 14
 comptime KW_RING = 16
 
 # ---- the P-square quantile
@@ -136,11 +138,11 @@ comptime TH_SPLITS = 16
 comptime TH_SHARE = 17
 comptime TH_BRANCH = 18
 comptime TH_BINARY = 19
-comptime TH_SEED_LOW = 20
+comptime TH_SEED_LOW = 20  # `seed_of`
 comptime TH_SEED_HIGH = 21
 comptime TH_LAMBDA = 22    # 0: a row counts as often as it was given
 comptime TH_SUBSET = 23    # the features a leaf looks at; 0: every one
-comptime TH_ROWS = 24      # the rows ever learned: the place of a draw
+comptime TH_ROWS = 24      # the rows ever learned, the place of a draw: `rows_behind`, with TH_ROWS_HIGH
 comptime TH_WARN_DELTA = 25
 comptime TH_DRIFT_DELTA = 26
 comptime TH_SWITCH = 27
@@ -153,6 +155,8 @@ comptime TH_PREPRUNE = 33
 comptime TH_POOR = 34
 comptime TH_RATE = 35
 comptime TH_CATEGORIES = 36  # the most categories of a feature; 0: every one is a number
+comptime TH_MEDIAN = 37    # a forest's numbers: 1 their median, 0 their mean
+comptime TH_ROWS_HIGH = 38
 comptime TH_HEAD = 40     # then a word a feature: 0 a number, else the count of its categories
 
 comptime TK_TREE = 1
@@ -161,6 +165,25 @@ comptime TK_ADAPTIVE = 3
 comptime TK_FOREST = 4
 comptime TK_BAGGING = 5
 comptime TK_BOOSTING = 6
+comptime TK_ADAPTIVE_REGRESSOR = 7
+comptime TK_FOREST_REGRESSOR = 8
+
+
+@always_inline
+def is_adaptive(kind: Int) -> Bool:
+    """A tree whose every node has a detector."""
+    return kind == TK_ADAPTIVE or kind == TK_ADAPTIVE_REGRESSOR
+
+
+@always_inline
+def is_forest(kind: Int) -> Bool:
+    """Trees with two detectors each."""
+    return kind == TK_FOREST or kind == TK_FOREST_REGRESSOR
+
+
+@always_inline
+def is_regressor(kind: Int) -> Bool:
+    return kind == TK_REGRESSOR or kind == TK_ADAPTIVE_REGRESSOR or kind == TK_FOREST_REGRESSOR
 
 comptime TC_INFO_GAIN = 0
 comptime TC_GINI = 1
@@ -189,6 +212,7 @@ comptime MB_RIGHT = 1      # a forest's: the rows it answered right, of MB_SEEN;
 comptime MB_SEEN = 2       # boosting's: the weight of the rows answered wrong
 comptime MB_WARNINGS = 3
 comptime MB_DRIFTS = 4
+comptime MB_SQUARES = 5    # a regressor's whose error is watched: the sum of the squares of it, over MB_SEEN rows
 comptime MB_ROUTES = 8     # two a route: the node it hangs beside, its root (-1: none)
 
 # ---- a node
@@ -266,7 +290,8 @@ comptime FR_TIMES = 38     # boosting: how often a row is learned, 0 for none
 comptime FR_BAYES = 39     # 1: the leaves' naive Bayes is asked
 comptime FR_LANES = 40
 comptime FR_POISSON = 41   # the eight words of a draw's mean
-comptime FR_LINES = 42     # a regressor's: the line's answer at a row
+comptime FR_LINES = 42     # a regressor's: the line's answer at a row, member and route
+comptime FR_TAPE = 43      # what the gradient of a regressor's answers reads (streaming/back_cells.mojo), 0 for none
 comptime FR_LEN = 44
 
 # ---- a member's round: plain integers, then a route's event
@@ -322,6 +347,13 @@ comptime SC_ALMA_MARGIN = 26
 comptime SC_ALMA_FOLD = 27
 comptime SC_ALMA_ANSWER = 28
 comptime SC_ALMA_PULL = 29
+comptime SC_BORN = 30
+comptime SC_HEIR = 31
+comptime SC_LEARN_BACK = 32
+comptime SC_QUANTILE_BACK = 33
+comptime SC_MICRO_LEARN = 34
+comptime SC_MICRO_NEAREST = 35
+comptime SC_MICRO_TELL = 36
 
 
 # ---------------------------------------------------------------- whole numbers of a record
@@ -335,6 +367,27 @@ def whole(w: WordP, at: Int) -> Int:
 @always_inline
 def put_whole(w: WordP, at: Int, value: Int):
     w[unsafe_offset=at] = dfrom_int(value)
+
+
+@always_inline
+def seed_of(w: WordP, low: Int, high: Int) -> UInt64:
+    """The seed of 32 bits whose halves stand at `low` and `high`."""
+    return UInt64(whole(w, low)) | (UInt64(whole(w, high)) << 16)
+
+
+comptime ROWS_PART = 16777216  # 2^24
+
+
+@always_inline
+def rows_behind(w: WordP, low: Int, high: Int) -> Int:
+    """The rows a record has seen, in two parts of which float32 holds each."""
+    return whole(w, low) + ROWS_PART * whole(w, high)
+
+
+@always_inline
+def put_rows_behind(w: WordP, low: Int, high: Int, rows: Int):
+    put_whole(w, high, rows // ROWS_PART)
+    put_whole(w, low, rows % ROWS_PART)
 
 
 @always_inline

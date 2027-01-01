@@ -10,7 +10,8 @@ from optimize.word_column import WordColumn
 from streaming.request import Given, StreamAnswers
 from streaming.words import (
     AD_USED, DD_LEN, DD_P_LEAST, DD_SUM_LEAST, DD_S_LEAST, DK_ADWIN, DK_DDM, DK_EDDM, DK_KSWIN, DK_PAGE_HINKLEY, DK_QUANTILE, DT_KIND, ED_LEN, KW_RING,
-    PH_DOWN_MOST, PH_LEN, PH_UP_LEAST, QT_LEN, QT_PLACE, QT_Q, QT_WANTED, SC_DETECT, SC_TELL, SC_WINDOW_PULL, adwin_words,
+    PH_DOWN_MOST, PH_LEN, PH_UP_LEAST, QT_LEN, QT_PLACE, QT_Q, QT_WANTED, SC_DETECT, SC_QUANTILE_BACK, SC_TELL, SC_WINDOW_PULL,
+    adwin_words,
 )
 
 #: the numbers a launch's longest unit works through: a GPU ends a launch that runs for seconds
@@ -157,6 +158,33 @@ def window_pulled_on[C: WordColumn](state: Given, streams: Int, words: Int, x: G
         else:
             c.load(bars_at + k * streams, bars[k].address, streams, bars[k].wide, bars[k].there)
     c.run[SC_WINDOW_PULL](n * streams, 0, 0, 16, QuadArgs(0, words, x_at, streams, n, bars_at, made))
+    c.give(made, n * streams, to.address, to.wide, to.there)
+    c.finish()
+
+
+def quantile_pulled_on[C: WordColumn](state: Given, streams: Int, x: Given, n: Int, bar: Given, to: Given) raises:
+    """The gradient in n rows of `streams` values, of a number whose gradients in the estimates after them are `bar`; `state` the records BEFORE the
+    rows. The values are folded as detector_fed_on folds them, each record kept as it stood, and then gone through backwards."""
+    var x_at = streams * QT_LEN
+    var kept = x_at + n * streams
+    var bars = kept + n * streams * QT_LEN
+    var given = bars + 5 * streams
+    var made = given + streams
+    var c = C(made + n * streams, 1)
+    c.load(0, state.address, streams * QT_LEN, state.wide, state.there)
+    c.load(x_at, x.address, n * streams, x.wide, x.there)
+    c.load(given, bar.address, streams, bar.wide, bar.there)
+    var span = _LAUNCH_WORK // 128
+    var first = 0
+    while first < n:  # driver-loop: over the launches of a long batch, as in detector_fed_on
+        var count = min(span, n - first)
+        c.run[SC_QUANTILE_BACK, 0](streams, 0, 0, 96 * count, QuadArgs(0, x_at, kept, bars, made, first, count, streams))
+        first += count
+    c.run[SC_QUANTILE_BACK, 2](streams, 0, 0, 16, QuadArgs(0, x_at, kept, bars, given))
+    while first > 0:  # driver-loop: over the same launches from the last to the first
+        var count = min(span, first)
+        first -= count
+        c.run[SC_QUANTILE_BACK, 1](streams, 0, 0, 128 * count, QuadArgs(0, x_at, kept, bars, made, first, count, streams))
     c.give(made, n * streams, to.address, to.wide, to.there)
     c.finish()
 

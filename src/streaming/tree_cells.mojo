@@ -20,8 +20,8 @@ statistics; the member is put back as it stood and the round ends at that row (`
 THE NUMBERING of the nodes and leaves is by the order of the splits, the lowest free places first, so a record does not depend on the batches
 either. No allocation, no state outside the record."""
 from core.d64_words import (
-    D64, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmin, dmul, dsqrt, dsub, dto_f32,
-    dto_int,
+    D64, D64_HALF, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmin, dmul, dsqrt,
+    dsub, dto_f32, dto_int,
 )
 from optimize.word_column import WordP
 from randstreams.stream import (
@@ -36,13 +36,13 @@ from streaming.words import (
     AC_DRIFT, AC_PRUNE, AC_START, AC_SWITCH, AC_WARN, AD_INNER, AD_WIDTH, FR_ACTS, FR_AFTER, FR_AT, FR_BASE, FR_BAYES, FR_C, FR_D, FR_DETECTORS,
     FR_GIVEN, FR_HEAD, FR_KEPT, FR_KIND, FR_LABELS, FR_LANES, FR_LATE, FR_LEAF, FR_LEAVES, FR_LEAVES_AT, FR_LIKELY, FR_LINE, FR_LINES, FR_LOOKED,
     FR_MEMBER, FR_MERIT, FR_N, FR_NODES, FR_NODES_AT, FR_OBS, FR_P, FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TIMES,
-    FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_FIRST, LF_HEAD, LF_SECOND, LF_TRIED, LF_USED, LF_WEIGHT, MB_DRIFTS, MB_MADE, MB_RIGHT, MB_ROUTES,
-    MB_SEEN, MB_WARNINGS, MT_FORM, MT_MERIT, MT_VALUE, MT_WORDS, ND_ALTERNATE, ND_COUNT, ND_DEPTH, ND_FEATURE, ND_FIRST, ND_FORM, ND_LEAF, ND_PARENT,
-    ND_ROUTE, ND_STATUS, ND_VALUE, ND_WORDS, NF_AT_MOST, NF_EACH, NF_IS, NS_BRANCH, NS_FREE, NS_LEAF, RD_ACTS, RD_AGAIN, RD_CURSOR, RD_CUT, RD_EVENT,
-    RD_LIMIT, TH_BINARY, TH_BRANCH, TH_CRITERION, TH_DECAY, TH_DELTA, TH_DEPTH, TH_DRIFT_DELTA, TH_GRACE, TH_HEAD, TH_LAMBDA, TH_LEAST_SPLIT,
-    TH_NB_LEAST, TH_POOR, TH_PREDICTION, TH_PREPRUNE, TH_RADIUS, TH_RATE, TH_ROWS, TH_SEED_HIGH, TH_SEED_LOW, TH_SHARE, TH_SPLITS, TH_SUBSET,
-    TH_SWITCH, TH_TAU, TH_WARN_DELTA, TH_WEIGHTED, TH_WINDOW, TK_ADAPTIVE, TK_BOOSTING, TK_FOREST, TP_ADAPTIVE, TP_BAYES, adwin_words, place, put_place,
-    put_whole, whole,
+    FR_TAPE, FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_FIRST, LF_HEAD, LF_SECOND, LF_TRIED, LF_USED, LF_WEIGHT, MB_DRIFTS, MB_MADE, MB_RIGHT,
+    MB_ROUTES, MB_SEEN, MB_SQUARES, MB_WARNINGS, MT_FORM, MT_MERIT, MT_VALUE, MT_WORDS, ND_ALTERNATE, ND_COUNT, ND_DEPTH, ND_FEATURE, ND_FIRST, ND_FORM,
+    ND_LEAF, ND_PARENT, ND_ROUTE, ND_STATUS, ND_VALUE, ND_WORDS, NF_AT_MOST, NF_EACH, NF_IS, NS_BRANCH, NS_FREE, NS_LEAF, RD_ACTS, RD_AGAIN, RD_CURSOR,
+    RD_CUT, RD_EVENT, RD_LIMIT, TH_BINARY, TH_BRANCH, TH_CRITERION, TH_DECAY, TH_DELTA, TH_DEPTH, TH_DRIFT_DELTA, TH_GRACE, TH_HEAD, TH_LAMBDA,
+    TH_LEAST_SPLIT, TH_MEDIAN, TH_NB_LEAST, TH_POOR, TH_PREDICTION, TH_PREPRUNE, TH_RADIUS, TH_RATE, TH_ROWS, TH_ROWS_HIGH, TH_SEED_HIGH, TH_SEED_LOW,
+    TH_SHARE, TH_SPLITS, TH_SUBSET, TH_SWITCH, TH_TAU, TH_WARN_DELTA, TH_WEIGHTED, TH_WINDOW, TK_ADAPTIVE, TK_BOOSTING, TK_FOREST, TK_FOREST_REGRESSOR,
+    TP_ADAPTIVE, TP_BAYES, adwin_words, is_adaptive, is_forest, place, put_place, put_rows_behind, put_whole, rows_behind, seed_of, whole,
 )
 
 #: the detectors inside a tree: River's ADWIN with its defaults but for delta
@@ -52,6 +52,15 @@ comptime WATCH_GRACE = 10
 comptime WATCH_DELTA = UInt64(0x3F60624DD2F1A9FC)  # 0.002
 comptime _TINY = UInt64(0x3C9CD2B297D889BC)         # 1e-16
 comptime _MOST_MEAN = UInt64(0x4170000000000000)    # 2^24, the largest mean of a Poisson draw (randstreams/stream.mojo)
+comptime _THREE = UInt64(0x4008000000000000)
+# ---- the tape of a row (FR_TAPE; read by streaming/back_cells.mojo), then the line its leaf had
+comptime TP_NODE = 0       # 1 + its leaf's node
+comptime TP_BY_LINE = 1    # 1: it was answered by the line
+comptime TP_COUNT = 2      # the weight its leaf had taken before it
+comptime TP_MEAN = 3       # the mean that stood there, its parent's where the leaf had taken none
+comptime TP_HEIR = 4       # 1 + the child of that node whose statistics began with this row, 0 for none
+comptime TP_SPLIT = 5      # 1 + the node that was split behind this row, 0 for none
+comptime TP_HEAD = 6
 
 
 struct Grove(ImplicitlyCopyable, Movable):
@@ -212,7 +221,7 @@ def routed(u: Int, w: WordP):
     if place(w, FR_TIMES) != 0:
         weight = w[unsafe_offset=place(w, FR_TIMES) + row]
     elif dgt(_head(w, g, TH_LAMBDA), D64_ZERO):
-        weight = dmul(weight, dfrom_int(_drawn(w, g, g.base + m, _head_whole(w, g, TH_ROWS) + row)))
+        weight = dmul(weight, dfrom_int(_drawn(w, g, g.base + m, _rows_learned(w, g) + row)))
     w[unsafe_offset=place(w, FR_WEIGHT) + m * g.w + j] = weight
     var x = w.unsafe_offset(place(w, FR_X) + row * g.d)
     put_place(w, place(w, FR_ROUTED) + g.row_at(m, 0, j), 1 + descend(w, g, g.base + m, 0, x))
@@ -224,7 +233,13 @@ def routed(u: Int, w: WordP):
 
 @always_inline
 def _seed(w: WordP, g: Grove) -> UInt64:
-    return UInt64(_head_whole(w, g, TH_SEED_LOW)) | (UInt64(_head_whole(w, g, TH_SEED_HIGH)) << 32)
+    return seed_of(w, g.state + TH_SEED_LOW, g.state + TH_SEED_HIGH)
+
+
+@always_inline
+def _rows_learned(w: WordP, g: Grove) -> Int:
+    """The rows behind the record: the place of the next draw."""
+    return rows_behind(w, g.state + TH_ROWS, g.state + TH_ROWS_HIGH)
 
 
 @always_inline
@@ -270,9 +285,16 @@ def _has_room(w: WordP, g: Grove, m: Int) -> Bool:
 
 
 @always_inline
-def labels_taken(m: Int, w: WordP):
+def tape_at(w: WordP, row: Int) -> Int:
+    """The tape of row `row`."""
+    return place(w, FR_TAPE) + row * (TP_HEAD + place(w, FR_D) + 1)
+
+
+@always_inline
+def labels_taken[TAPES: Bool](m: Int, w: WordP):
     """SC_LABELS. The labels of the round of member m, row after row: into the leaves' statistics, each leaf's own written out as they stood before
-    the row (and after it, where that is asked). The round ends at the first row after which a leaf seeks a split."""
+    the row (and after it, where that is asked). The round ends at the first row after which a leaf seeks a split. TAPES: with the row's tape, of a
+    regressor of one tree."""
     var g = Grove(w)
     var at = g.round_of(m)
     var member = g.base + m
@@ -300,6 +322,13 @@ def labels_taken(m: Int, w: WordP):
             var told = place(w, FR_LABELS) + g.row_at(m, p, j) * (1 + after) * g.stats
             for e in range(g.stats):  # the statistics
                 w[unsafe_offset=told + e] = w[unsafe_offset=stats + e]
+            comptime if TAPES:
+                var tape = tape_at(w, place(w, at + RD_CURSOR) + j)
+                put_place(w, tape + TP_NODE, 1 + node)
+                w[unsafe_offset=tape + TP_COUNT] = w[unsafe_offset=leaf + LF_WEIGHT]
+                w[unsafe_offset=tape + TP_MEAN] = w[unsafe_offset=stats + 1]
+                put_place(w, tape + TP_HEIR, 0)
+                put_place(w, tape + TP_SPLIT, 0)
             if dgt(weight, D64_ZERO):
                 if not dgt(w[unsafe_offset=leaf + LF_WEIGHT], D64_ZERO):
                     for e in range(g.stats):  # (what the leaf answered by until it had a row of its own: its parent's)
@@ -374,23 +403,32 @@ def features_seen(u: Int, w: WordP):
 
 
 @always_inline
-def line_fitted(u: Int, w: WordP):
-    """SC_LINE. A regressor's: of the round of member u // lanes the line of each leaf of one lane: its answer at each row, then a step of the
-    gradient of the squared error by that row."""
+def line_fitted[TAPES: Bool](u: Int, w: WordP):
+    """SC_LINE. A regressor's: of the round of a member, down one route, the line of each leaf of one lane: its answer at each row, then a step of
+    the gradient of the squared error by that row. TAPES: with the line each row found."""
     var g = Grove(w)
     var lanes = place(w, FR_LANES)
-    var m = u // lanes
+    var q = u // lanes
+    var lane = u - q * lanes
+    var m = q // g.routes
+    var p = q - m * g.routes
     var at = g.round_of(m)
     var rate = _head(w, g, TH_RATE)
     for j in range(place(w, at + RD_CUT)):  # the rows, in order: each step starts from the one before
-        var l = whole(w, g.node_at(g.base + m, place(w, place(w, FR_ROUTED) + g.row_at(m, 0, j)) - 1) + ND_LEAF)
-        if l % lanes != u - m * lanes:
+        var node = place(w, place(w, FR_ROUTED) + g.row_at(m, p, j)) - 1
+        if node < 0:
+            continue
+        var l = whole(w, g.node_at(g.base + m, node) + ND_LEAF)
+        if l % lanes != lane:
             continue
         var line = w.unsafe_offset(g.leaf_at(g.base + m, l) + g.line_at)
         var row = place(w, at + RD_CURSOR) + j
         var x = w.unsafe_offset(place(w, FR_X) + row * g.d)
         var says = _line_says(line, x, g.d)
-        w[unsafe_offset=place(w, FR_LINES) + m * g.w + j] = says
+        w[unsafe_offset=place(w, FR_LINES) + g.row_at(m, p, j)] = says
+        comptime if TAPES:
+            for k in range(g.d + 1):  # the line's numbers
+                w[unsafe_offset=tape_at(w, row) + TP_HEAD + k] = line[unsafe_offset=k]
         var weight = w[unsafe_offset=place(w, FR_WEIGHT) + m * g.w + j]
         if not dgt(weight, D64_ZERO):
             continue
@@ -573,7 +611,76 @@ def _watched(w: WordP, g: Grove, m: Int, at: Int, node: Int, wrong: D64):
 
 
 @always_inline
-def judged(m: Int, w: WordP):
+def _forest_watched(w: WordP, g: Grove, m: Int, at: Int, wrong: D64):
+    """A forest's member: the error of a row into its warning's detector, then into its drift's (one of delta 0 is not asked)."""
+    var own = g.member_at(g.base + m) + g.detectors_at
+    for which in range(2):  # the warning's detector, then the drift's
+        var delta = TH_WARN_DELTA if which == 0 else TH_DRIFT_DELTA
+        if dgt(_head(w, g, delta), D64_ZERO):
+            if adwin_fold(w.unsafe_offset(own + which * adwin_words(AD_INNER)), wrong):
+                _act(w, g, m, at, 0, AC_WARN if which == 0 else AC_DRIFT)
+
+
+@always_inline
+def _mean_square(w: WordP, own: Int) -> D64:
+    """Of the errors of the member whose head stands at `own`; 0 of none."""
+    var seen = w[unsafe_offset=own + MB_SEEN]
+    return ddiv(w[unsafe_offset=own + MB_SQUARES], seen) if dgt(seen, D64_ZERO) else D64_ZERO
+
+
+@always_inline
+def _numbers_judged[TAPES: Bool](w: WordP, g: Grove, m: Int, at: Int, j: Int):
+    """`judged` of row j of a regressor's round. WHAT ITS DETECTORS READ is the size of the error beside what the member's errors have been, a number
+    from 0 to 1 as their bound asks: |y - answer| / (3 r), 1 where it is more, r the root of the mean square of the member's own errors with this one
+    (0 where r is 0). One r for every node and every tree beside the member's, so that two trees' windows can be compared."""
+    var member = g.base + m
+    var row = place(w, at + RD_CURSOR) + j
+    var weight = w[unsafe_offset=place(w, FR_WEIGHT) + m * g.w + j]
+    var y = w[unsafe_offset=place(w, FR_Y) + row]
+    var way = _head_whole(w, g, TH_PREDICTION)
+    var told = place(w, FR_TOLD)
+    var own = g.member_at(member)
+    for p in range(g.routes):  # the routes
+        var node = place(w, place(w, FR_ROUTED) + g.row_at(m, p, j)) - 1
+        if node < 0:
+            continue
+        var leaf = g.leaf_at(member, whole(w, g.node_at(member, node) + ND_LEAF))
+        var mean = w[unsafe_offset=place(w, FR_LABELS) + g.row_at(m, p, j) * 3 + 1]
+        var line = w[unsafe_offset=place(w, FR_LINES) + g.row_at(m, p, j)]
+        var first = w[unsafe_offset=leaf + LF_FIRST]
+        var second = w[unsafe_offset=leaf + LF_SECOND]
+        var by_line = way == TP_BAYES or (way == TP_ADAPTIVE and not dlt(first, second))
+        var answer = line if by_line else mean
+        comptime if TAPES:
+            put_place(w, tape_at(w, row) + TP_BY_LINE, 1 if by_line else 0)
+        if p == 0 and told != 0:
+            if g.kind == TK_FOREST_REGRESSOR:
+                w[unsafe_offset=told + 2 * (member * place(w, FR_N) + row)] = answer
+                w[unsafe_offset=told + 2 * (member * place(w, FR_N) + row) + 1] = _mean_square(w, own)
+            else:
+                w[unsafe_offset=told + row] = answer
+        if g.watch_at != 0 or g.kind == TK_FOREST_REGRESSOR:
+            var off = dsub(y, answer)
+            if p == 0:
+                w[unsafe_offset=own + MB_SEEN] = dadd(w[unsafe_offset=own + MB_SEEN], D64_ONE)
+                w[unsafe_offset=own + MB_SQUARES] = dadd(w[unsafe_offset=own + MB_SQUARES], dmul(off, off))
+            if dgt(weight, D64_ZERO):
+                var scale = dmul(_THREE, dsqrt(_mean_square(w, own)))
+                var size = dmin(ddiv(dabs(off), scale), D64_ONE) if dgt(scale, D64_ZERO) else D64_ZERO
+                if g.watch_at != 0:
+                    _watched(w, g, m, at, node, size)
+                elif p == 0:
+                    _forest_watched(w, g, m, at, size)
+        if way == TP_ADAPTIVE and dgt(weight, D64_ZERO):
+            var fade = _head(w, g, TH_DECAY)
+            var off = dsub(y, mean)
+            var off_line = dsub(y, line)
+            w[unsafe_offset=leaf + LF_FIRST] = dadd(dmul(fade, first), dmul(off, off))
+            w[unsafe_offset=leaf + LF_SECOND] = dadd(dmul(fade, second), dmul(off_line, off_line))
+
+
+@always_inline
+def judged[TAPES: Bool](m: Int, w: WordP):
     """SC_JUDGE. The round of member m, row after row: which of its two ways each leaf answers by, whether that is right, and the detectors that
     read it. SERIAL: each row's answer depends on how the leaf did at the rows before it. A change found before the round's last row ends the round
     there: it is done again."""
@@ -588,25 +695,12 @@ def judged(m: Int, w: WordP):
     for j in range(cut):  # the rows, in order
         var row = place(w, at + RD_CURSOR) + j
         var weight = w[unsafe_offset=place(w, FR_WEIGHT) + m * g.w + j]
-        var y = w[unsafe_offset=place(w, FR_Y) + row]
+        var label = 0
         if g.c == 0:
-            var leaf = g.leaf_at(member, whole(w, g.node_at(member, place(w, place(w, FR_ROUTED) + g.row_at(m, 0, j)) - 1) + ND_LEAF))
-            var mean = w[unsafe_offset=place(w, FR_LABELS) + g.row_at(m, 0, j) * 3 + 1]
-            var line = w[unsafe_offset=place(w, FR_LINES) + m * g.w + j]
-            var first = w[unsafe_offset=leaf + LF_FIRST]
-            var second = w[unsafe_offset=leaf + LF_SECOND]
-            if told != 0:
-                var by_line = _head_whole(w, g, TH_PREDICTION) == TP_BAYES or (adaptive and not dlt(first, second))
-                w[unsafe_offset=told + row] = line if by_line else mean
-            if adaptive and dgt(weight, D64_ZERO):
-                var fade = _head(w, g, TH_DECAY)
-                var off = dsub(y, mean)
-                var off_line = dsub(y, line)
-                w[unsafe_offset=leaf + LF_FIRST] = dadd(dmul(fade, first), dmul(off, off))
-                w[unsafe_offset=leaf + LF_SECOND] = dadd(dmul(fade, second), dmul(off_line, off_line))
-            continue
-        var label = 1 + dto_int(y)
-        for p in range(g.routes):  # the routes
+            _numbers_judged[TAPES](w, g, m, at, j)
+        else:
+            label = 1 + dto_int(w[unsafe_offset=place(w, FR_Y) + row])
+        for p in range(g.routes if g.c > 0 else 0):  # a classifier's routes
             var node = place(w, place(w, FR_ROUTED) + g.row_at(m, p, j)) - 1
             if node < 0:
                 continue
@@ -633,11 +727,7 @@ def judged(m: Int, w: WordP):
                 if g.kind == TK_ADAPTIVE:
                     _watched(w, g, m, at, node, wrong)
                 if g.kind == TK_FOREST and p == 0:
-                    for which in range(2):  # the warning's detector, then the drift's
-                        var delta = TH_WARN_DELTA if which == 0 else TH_DRIFT_DELTA
-                        if dgt(_head(w, g, delta), D64_ZERO):
-                            if adwin_fold(w.unsafe_offset(g.member_at(member) + g.detectors_at + which * adwin_words(AD_INNER)), wrong):
-                                _act(w, g, m, at, 0, AC_WARN if which == 0 else AC_DRIFT)
+                    _forest_watched(w, g, m, at, wrong)
             if after != 0 and p == 0:
                 var next = says + says_words(g.c)
                 var late = place(w, next + 1) if place(w, FR_BAYES) != 0 and place(w, next + 1) != 0 and _by_bayes(w, g, leaf) else place(w, next)
@@ -983,6 +1073,7 @@ def _forest_act(w: WordP, g: Grove, member: Int, what: Int):
     forest_detector(w, g, member, 1)
     w[unsafe_offset=own + MB_RIGHT] = D64_ZERO
     w[unsafe_offset=own + MB_SEEN] = D64_ZERO
+    w[unsafe_offset=own + MB_SQUARES] = D64_ZERO
     put_whole(w, own + MB_DRIFTS, whole(w, own + MB_DRIFTS) + 1)
 
 
@@ -1001,11 +1092,11 @@ def decided(m: Int, w: WordP):
             _split(w, g, m, p, node)
     var acts = place(w, at + RD_ACTS)
     for k in range(acts):  # the changes
-        var which = k if g.kind == TK_FOREST else acts - 1 - k
+        var which = k if is_forest(g.kind) else acts - 1 - k
         var act = place(w, FR_ACTS) + 2 * (m * g.nodes + which)
         var node = place(w, act)
         var what = place(w, act + 1)
-        if g.kind == TK_FOREST:
+        if is_forest(g.kind):
             _forest_act(w, g, member, what)
             continue
         var node_at = g.node_at(member, node)
@@ -1045,14 +1136,31 @@ def kept(u: Int, back: Bool, w: WordP):
             w[unsafe_offset=aside + k] = w[unsafe_offset=own + k]
 
 
+comptime ROUND_LEFT = 1
+comptime ROUND_SPLIT = 2
+
+
 @always_inline
-def rows_left(members: Int, to: Int, w: WordP):
-    """SC_LEFT. Whether a member has rows left: 1 or 0, a plain integer."""
+def was_split(w: WordP, g: Grove) -> Int:
+    """The node of a tree alone that the round just decided has split, -1 for none."""
+    var node = place(w, g.round_of(0) + RD_EVENT) - 1
+    if node >= 0 and whole(w, g.node_at(0, node) + ND_STATUS) == NS_BRANCH:
+        return node
+    return -1
+
+
+@always_inline
+def rows_left[TAPES: Bool](members: Int, to: Int, w: WordP):
+    """SC_LEFT. What the driver decides by, a plain integer: ROUND_LEFT where a member has rows left, and (TAPES) ROUND_SPLIT where the round split a
+    node."""
     var g = Grove(w)
     var left = 0
     for m in range(members):  # the members
         if place(w, g.round_of(m) + RD_CURSOR) < place(w, FR_N):
-            left = 1
+            left = ROUND_LEFT
+    comptime if TAPES:
+        if was_split(w, g) >= 0:
+            left += ROUND_SPLIT
     put_place(w, to, left)
 
 
@@ -1065,7 +1173,7 @@ def times_drawn(row: Int, lambdas: Int, w: WordP):
     mean, times the weight it was given."""
     var g = Grove(w)
     var mean = dto_f32(w[unsafe_offset=lambdas + row])
-    var count = rs_poisson_at(rs_stream(_seed(w, g), UInt64(g.base) << 32), UInt64(_head_whole(w, g, TH_ROWS) + row), mean, rs_poisson_consts(mean))
+    var count = rs_poisson_at(rs_stream(_seed(w, g), UInt64(g.base) << 32), UInt64(_rows_learned(w, g) + row), mean, rs_poisson_consts(mean))
     var weight = dfrom_int(Int(count))
     if place(w, FR_GIVEN) != 0:
         weight = dmul(weight, w[unsafe_offset=place(w, FR_GIVEN) + row])
@@ -1078,8 +1186,9 @@ def reweighed(lambdas: Int, w: WordP):
     weight of its right answers so far; higher where it answers it wrong. SERIAL: each row reads the sums the ones before it left."""
     var g = Grove(w)
     var own = g.member_at(g.base)
+    var behind = _rows_learned(w, g)
     for row in range(place(w, FR_N)):  # the rows, in order
-        var seen = dfrom_int(_head_whole(w, g, TH_ROWS) + row + 1)
+        var seen = dfrom_int(behind + row + 1)
         var mean = w[unsafe_offset=lambdas + row]
         var right = place(w, place(w, FR_LATE) + row) == 1 + dto_int(w[unsafe_offset=place(w, FR_Y) + row])
         var field = own + (MB_RIGHT if right else MB_SEEN)
@@ -1129,11 +1238,60 @@ def _told_class(sums: WordP, classes: Int) -> Int:
 
 
 @always_inline
+def _numbers_shared(w: WordP, g: Grove, members: Int, own: WordP):
+    """What the answer of each of a forest's regressors counts, to the third run of `members` words of `own`, whose first holds the answers and whose
+    second the means of their squared errors so far. Their shares sum to 1. The median: 1 for the answer in the middle, a half each for the two there
+    are of an even number (of equal answers the lower member is the lower one). The mean: alike, or, weighted, (S - s) / ((members - 1) S), s the
+    member's squared error and S the sum of them all: the larger its error, the less it counts."""
+    var total = D64_ZERO
+    for m in range(members):  # the members
+        total = dadd(total, own[unsafe_offset=members + m])
+    var median = _head_whole(w, g, TH_MEDIAN) != 0
+    var weighted = _head_whole(w, g, TH_WEIGHTED) != 0 and members > 1 and dgt(total, D64_ZERO)
+    var alike = ddiv(D64_ONE, dfrom_int(members))
+    for m in range(members):  # the members
+        var share = alike
+        if median:
+            var rank = 0
+            for k in range(members):  # how many answers are below it
+                if dlt(own[unsafe_offset=k], own[unsafe_offset=m]) or (k < m and deq(own[unsafe_offset=k], own[unsafe_offset=m])):
+                    rank += 1
+            share = D64_ONE if rank == members // 2 else D64_ZERO
+            if members % 2 == 0:
+                share = D64_HALF if rank == members // 2 or rank == members // 2 - 1 else D64_ZERO
+        elif weighted:
+            share = ddiv(dsub(total, own[unsafe_offset=members + m]), dmul(dfrom_int(members - 1), total))
+        own[unsafe_offset=2 * members + m] = share
+
+
+@always_inline
+def _number_joined(w: WordP, g: Grove, members: Int, own: WordP) -> D64:
+    """The forest's number, of its members' (`_numbers_shared`)."""
+    _numbers_shared(w, g, members, own)
+    var sum = D64_ZERO
+    for m in range(members):  # the members
+        sum = dadd(sum, dmul(own[unsafe_offset=2 * members + m], own[unsafe_offset=m]))
+    return sum
+
+
+@always_inline
+def _numbers_found(w: WordP, g: Grove, x: WordP, members: Int, own: WordP):
+    """The answers of a forest's regressors to the row x, and the means of their squared errors so far."""
+    for m in range(members):  # the members
+        own[unsafe_offset=m] = leaf_number(w, g, m, descend(w, g, m, 0, x), x)
+        own[unsafe_offset=members + m] = _mean_square(w, g.member_at(m))
+
+
+@always_inline
 def answered(row: Int, votes: Int, to: Int, labels: Int, w: WordP, own: WordP):
     """SC_ANSWER. Row `row` of X by every member: the classes' probabilities at `to` and the class, a plain integer, at `labels`; or a regressor's
-    number at `to`. `own`: a word a class."""
+    number at `to`. `own`: a word a class; of a forest of regressors three a member."""
     var g = Grove(w)
     var x = w.unsafe_offset(place(w, FR_X) + row * g.d)
+    if g.kind == TK_FOREST_REGRESSOR:
+        _numbers_found(w, g, x, place(w, FR_T), own)
+        w[unsafe_offset=to + row] = _number_joined(w, g, place(w, FR_T), own)
+        return
     if g.c == 0:
         w[unsafe_offset=to + row] = leaf_number(w, g, 0, descend(w, g, 0, 0, x), x)
         return
@@ -1165,21 +1323,29 @@ def pulled(row: Int, votes: Int, bars: Int, to: Int, w: WordP, own: WordP):
     """SC_PULL. The gradient in row `row` of X of a number whose gradient in the row's answers stands at `bars`, a word a class (or the one of a
     regressor), to `to`. The leaf a row reaches is constant between the thresholds, and so are a majority's shares and a mean. A naive Bayes has
     p_c = e^(l_c) / sum_k e^(l_k), so with s_c = d l_c / d x_f = -(x_f - mean_c) / variance_c the gradient is sum_c p_c s_c (g_c - sum_k p_k g_k);
-    a line's is its slope. The members' parts are weighted by their votes over the votes' sum. `own`: a word a class."""
+    a line's is its slope. The members' parts are weighted by their votes over the votes' sum, a forest of regressors' by their shares: which answer
+    is the median is a decision, held. `own`: as `answered`'s."""
     var g = Grove(w)
     var x = w.unsafe_offset(place(w, FR_X) + row * g.d)
     var sums = w.unsafe_offset(to + row * g.d)
     for f in range(g.d):  # the features
         sums[unsafe_offset=f] = D64_ZERO
     var total = D64_ZERO
-    for m in range(place(w, FR_T)):  # the members
+    var members = place(w, FR_T)
+    if g.kind == TK_FOREST_REGRESSOR:
+        _numbers_found(w, g, x, members, own)
+        _numbers_shared(w, g, members, own)
+    for m in range(members):  # the members
         var leaf = g.leaf_at(m, whole(w, g.node_at(m, descend(w, g, m, 0, x)) + ND_LEAF))
         if g.c == 0:
             var way = _head_whole(w, g, TH_PREDICTION)
             if way == TP_BAYES or (way == TP_ADAPTIVE and not dlt(w[unsafe_offset=leaf + LF_FIRST], w[unsafe_offset=leaf + LF_SECOND])):
+                var bar = w[unsafe_offset=bars + row]
+                if g.kind == TK_FOREST_REGRESSOR:
+                    bar = dmul(bar, own[unsafe_offset=2 * members + m])
                 for f in range(g.d):  # the features
-                    sums[unsafe_offset=f] = dmul(w[unsafe_offset=bars + row], w[unsafe_offset=leaf + g.line_at + 1 + f])
-            return
+                    sums[unsafe_offset=f] = dadd(sums[unsafe_offset=f], dmul(bar, w[unsafe_offset=leaf + g.line_at + 1 + f]))
+            continue
         var vote = w[unsafe_offset=votes + m]
         if leaf_answer(w, g, m, descend(w, g, m, 0, x), x, own) < 0:
             continue  # (a member that has learned nothing adds nothing)
@@ -1208,8 +1374,16 @@ def pulled(row: Int, votes: Int, bars: Int, to: Int, w: WordP, own: WordP):
 
 @always_inline
 def tallied(row: Int, members: Int, labels: Int, w: WordP, own: WordP):
-    """SC_TALLY. The same of a row that is learned, from what each member said of it before it learned it (FR_TOLD): the class alone."""
+    """SC_TALLY. The same of a row that is learned, from what each member said of it before it learned it (FR_TOLD): the class alone, or a forest of
+    regressors' number."""
     var g = Grove(w)
+    if g.c == 0:
+        for m in range(members):  # the members
+            var said_at = place(w, FR_TOLD) + 2 * (m * place(w, FR_N) + row)
+            own[unsafe_offset=m] = w[unsafe_offset=said_at]
+            own[unsafe_offset=members + m] = w[unsafe_offset=said_at + 1]
+        w[unsafe_offset=labels + row] = _number_joined(w, g, members, own)
+        return
     for c in range(g.c):  # the classes
         var sum = D64_ZERO
         for m in range(members):  # the members
@@ -1272,7 +1446,7 @@ def member_begun(m: Int, w: WordP):
         put_whole(w, g.route_at(m, p) + 1, 0 if p == 0 else -1)
     _node_made(w, g, m, 0, -1, 0, 0)
     _ = _leaf_made(w, g, m, 0, -1)
-    if g.kind == TK_FOREST:
+    if is_forest(g.kind):
         forest_detector(w, g, m, 0)
         forest_detector(w, g, m, 1)
 
@@ -1287,8 +1461,8 @@ def cleared(u: Int, at: Int, count: Int, value: D64, w: WordP):
 @always_inline
 def rows_counted(w: WordP):
     """SC_ADD with KIND 2. The rows of this run are behind the record: the places of the next draws."""
-    var at = place(w, FR_STATE) + TH_ROWS
-    put_whole(w, at, whole(w, at) + place(w, FR_N))
+    var g = Grove(w)
+    put_rows_behind(w, g.state + TH_ROWS, g.state + TH_ROWS_HIGH, _rows_learned(w, g) + place(w, FR_N))
 
 
 comptime CHECK_RUN = 1024
