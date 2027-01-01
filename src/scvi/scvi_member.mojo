@@ -122,6 +122,7 @@ from scvi.scvi_schema import (
     scvi_value_int, scvi_value_opt_int,
     scvi_value_float, scvi_value_truthy, scvi_model_path,
 )
+from scvi.scvi_cells import ScviCells
 from scvi.scvi_archive import ScviSaved, scvi_file_bytes, scvi_file_read, scvi_settings_named
 
 comptime SCVI_KIND = 0
@@ -451,12 +452,27 @@ def _refuse_given(call: _CallP, names: List[String], ats: List[Int], method: Str
             continue
         if value.kind == SCHEMA_VALUE_NONE:
             continue
-        if name == "indices":
-            raise Error("ValueError: SCVI." + method + ": indices is not offered: pass the cells' rows, X[indices] "
-                        + "(and their batch and label codes)")
         if name == "dataloader":
             raise Error("ValueError: SCVI." + method + ": dataloader is not offered: pass X (dense or CSR)")
         raise Error("ValueError: SCVI." + method + ": " + name + " is not offered")
+
+
+def _cell_positions(v: SchemaValue, cells: Int) raises -> List[Int]:
+    """`indices` of a query (lane w1415): the positions of the cells it reads, each in [0, n_cells), one or more."""
+    if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
+        raise Error("TypeError: SCVI: indices must be a sequence of cell positions")
+    var count = lent_len(v)
+    if count < 1:
+        raise Error("ValueError: SCVI: indices must name at least one cell")
+    var exact = len(v.exact) == count
+    var source = lent_f64_ptr(v)
+    var out = List[Int](capacity=count)
+    for k in range(count):  # admission: the positions, each read and tested once
+        var x = Float64(v.exact[k]) if exact else source[unsafe_offset=k]
+        if not (x >= 0.0) or not (x < Float64(cells)) or x != Float64(Int(x)):
+            raise Error("ValueError: SCVI: indices must hold cell positions from 0 to " + String(cells - 1))
+        out.append(Int(x))
+    return out^
 
 
 def _transform_batches(v: SchemaValue) raises -> List[Int]:
@@ -599,24 +615,24 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
     var has_labels = code != SCVI_Q_LATENT
     # the values' places (core/schema/nn_scvi.json, the Python signature's order less the arrays)
     if code == SCVI_Q_LATENT:
-        refused = ["indices", "dataloader"]
-        refused_at = [0, 5]
+        refused = ["dataloader"]
+        refused_at = [5]
     elif code == SCVI_Q_NORMALIZED:
         method = "get_normalized_expression"
-        refused = ["indices", "n_samples_overall", "weights", "return_numpy", "dataloader"]
-        refused_at = [0, 4, 5, 8, 10]
+        refused = ["n_samples_overall", "weights", "return_numpy", "dataloader"]
+        refused_at = [4, 5, 8, 10]
     elif code == SCVI_Q_PREDICTIVE:
         method = "posterior_predictive_sample"
-        refused = ["indices", "dataloader"]
-        refused_at = [0, 3]
+        refused = ["dataloader"]
+        refused_at = [3]
     elif code == SCVI_Q_ELBO or code == SCVI_Q_RECONSTRUCTION:
         method = "get_elbo" if code == SCVI_Q_ELBO else "get_reconstruction_error"
-        refused = ["indices", "dataloader"]
-        refused_at = [0, 3]
+        refused = ["dataloader"]
+        refused_at = [3]
     else:
         method = "get_marginal_ll"
-        refused = ["indices", "dataloader"]
-        refused_at = [0, 5]
+        refused = ["dataloader"]
+        refused_at = [5]
     # the door's order: X, batch, labels (:557-560), the refused keywords (:632), fitted (:633), the settings
     var held = MemberCsr()
     var x = _counts_array(_array(call, 0), held)
@@ -627,6 +643,13 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
         raise Error(_NOT_FITTED)
     var cfg = _config(slot)
     ref w = slot[].words
+    var kept = ScviCells()
+    var cells = _value(call, 0)  # indices: the first value of all six queries
+    if cells.kind != SCHEMA_VALUE_NONE:
+        var at = _cell_positions(cells, x.rows)
+        batch = kept.codes(batch, x.rows, at, False)
+        labels = kept.codes(labels, x.rows, at, True)
+        x = kept.counts(x, at)
     var n = x.rows
     # the method's words (the door's :641-667)
     var give_mean = True
@@ -690,6 +713,7 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
     var out = List[UInt8](unsafe_uninit_length=count * 4)
     _infer_run(cfg, io, x, batch, labels, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr()))
     _ = held.words[0]  # the admitted CSR stays alive through the run
+    _ = len(kept.x) + len(kept.batch) + len(kept.labels)  # and so do the cells `indices` kept
     # PACK (the door's :687-696)
     if code == SCVI_Q_LATENT:
         if return_dist:

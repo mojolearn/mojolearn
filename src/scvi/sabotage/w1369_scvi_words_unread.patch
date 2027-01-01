@@ -1,15 +1,15 @@
 --- a/scvi/scvi_member.mojo
 +++ b/scvi/scvi_member.mojo
-@@ -447,7 +447,7 @@
+@@ -450,7 +450,7 @@
                  raise Error("ValueError: SCVI." + method + ": return_numpy=False is not offered: the result is a "
                              + "NumPy array (pandas is not a dependency)")
              continue
 -        if value.kind == SCHEMA_VALUE_NONE:
 +        if value.kind == SCHEMA_VALUE_NONE or name == "dataloader":
              continue
-         if name == "indices":
-             raise Error("ValueError: SCVI." + method + ": indices is not offered: pass the cells' rows, X[indices] "
-@@ -505,7 +505,7 @@
+         if name == "dataloader":
+             raise Error("ValueError: SCVI." + method + ": dataloader is not offered: pass X (dense or CSR)")
+@@ -523,7 +523,7 @@
      var held = MemberCsr()
      var x = _counts_view(call[].x, held)
      var batch = _codes(_array(call, 0), "batch")
@@ -18,7 +18,7 @@
      ref w = slot[].words
      var warm = w[SCVI_W_WARM] != 0.0 and slot[].fitted
      var genes = x.cols
-@@ -619,7 +619,7 @@
+@@ -637,7 +637,7 @@
      var held = MemberCsr()
      var x = _counts_array(_array(call, 0), held)
      var batch = _codes(_array(call, 1), "batch")
@@ -27,7 +27,7 @@
      _refuse_given(call, refused, refused_at, method)
      if not slot[].fitted:
          raise Error(_NOT_FITTED)
-@@ -638,9 +638,9 @@
+@@ -663,9 +663,9 @@
      var return_dist = False
      var per_pass = 1
      if code == SCVI_Q_LATENT:
@@ -39,7 +39,7 @@
          chunk = scvi_value_opt_int(_value(call, 3), "batch_size", 1, SCVI_CHUNK_DEFAULT)
          return_dist = scvi_value_truthy(_value(call, 4))
      elif code == SCVI_Q_NORMALIZED:
-@@ -648,7 +648,7 @@
+@@ -673,7 +673,7 @@
          var lib = _library(_value(call, 2))
          latent_library = lib[0]
          library_size = lib[1]
@@ -48,7 +48,7 @@
          return_mean = scvi_value_truthy(_value(call, 7))
          chunk = scvi_value_opt_int(_value(call, 6), "batch_size", 1, SCVI_CHUNK_DEFAULT)
          genes = _gene_positions(_array(call, 3), cfg.genes)
-@@ -828,7 +828,7 @@
+@@ -854,7 +854,7 @@
      var prefix_v = _value(call, 1)
      var prefix = String("")
      if prefix_v.kind == SCHEMA_VALUE_TEXT:
