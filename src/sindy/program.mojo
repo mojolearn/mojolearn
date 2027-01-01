@@ -16,7 +16,6 @@ from autograd.program_literals import ProgramLiterals
 from core.native_json_value import json_float_text
 from sindy.library import SindyFeature, SindyLibrary, SindyProgram
 from sindy.words import FA_POWER, FA_PROGRAM, FA_UNARY
-from training.checkpoint import CKPT_SECTION_PROGRAM, Checkpoint, save_checkpoint
 from usermodel.lower import UmRecord
 from usermodel.words import (
     UO_ABS, UO_COS, UO_ERF, UO_EXP, UO_LOG, UO_RECIP, UO_RELU, UO_SIGMOID, UO_SIN, UO_SOFTPLUS, UO_SQRT, UO_TANH,
@@ -365,31 +364,6 @@ def without_zeros(mut lib: SindyLibrary, coefficients: List[Float32], targets: I
             values.append(coefficients[j * p + kept[e]])
     lib.features = features^
     return values^
-
-
-def save_record(path: String, record: UmRecord) raises:
-    """The program as the file Program.save writes and Session.load_program reads (autograd/model_checkpoint.mojo): its constants the
-    tensors p0, p1, .."""
-    var ck = Checkpoint()
-    ck.section_kind = CKPT_SECTION_PROGRAM
-    ck.offsets.append(0)
-    var r = _Reader()
-    _ = r.take(record.ints)
-    for _ in range(r.take(record.ints)):  # small-loop(the inputs)
-        _ = r.shape(record.ints)
-    var constants = r.take(record.ints)
-    var total = 0
-    for k in range(constants):  # small-loop(the constants)
-        total += _product_of(r.shape(record.ints))
-        ck.offsets.append(total)
-        ck.names.append(String("p") + String(k))
-        ck.buf_initialized.append(False)
-    ck.param = record.params.copy()
-    ck.m_state = List[Float32](length=total, fill=Float32(0))
-    ck.v_state = List[Float32](length=total, fill=Float32(0))
-    ck.ext_ints = record.ints.copy()
-    ck.ext_floats = record.floats.copy()
-    _ = save_checkpoint(path, ck)
 
 
 def record_text(record: UmRecord) -> String:

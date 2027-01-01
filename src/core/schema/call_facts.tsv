@@ -4664,9 +4664,9 @@ sindy.simulate_model	u	shape	[controls] or [times,controls]	sindy/sindy_entry.mo
 sindy.simulate_model	->x	shape	[steps,d]	sindy/sindy_entry.mojo	answers.add("x", [steps, d])
 sindy.model_equations	precision	minimum	0	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
 sindy.model_equations	precision	maximum	15	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
-sindy.model_program	->int_words	shape	[words]	sindy/sindy_entry.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-sindy.model_program	->float_words	shape	[floats]	sindy/sindy_entry.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-sindy.model_program	->parameters	shape	[parameters]	sindy/sindy_entry.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+sindy.model_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+sindy.model_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+sindy.model_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 sindy.model_coefficients	->coefficients	shape_of	coef	sindy/sindy_entry.mojo	answers.add("coefficients", shape)
 sindy.*_vjp	->grad_x	shape_of	x	sindy/sindy_entry.mojo	answers.add("grad_x", shape_of(q, A_X))
 sindy.*_vjp	->grad_x_dot	shape_of	x_dot	sindy/sindy_entry.mojo	answers.add("grad_x_dot", shape_of(q, A_SLOPE))

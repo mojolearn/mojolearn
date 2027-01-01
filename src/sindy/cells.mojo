@@ -18,6 +18,7 @@ from core.d64_words import (
 )
 from optimize.quad_words import QuadArgs
 from randstreams.stream import rs_integer_at, rs_permutation_at, rs_stream
+from sindy.fornberg import fornberg_weights
 from sindy.words import (
     FA_POWER, FA_PROGRAM, FA_UNARY, FT_FACTOR, FT_FACTOR_AT, FT_FEATURES, FT_INPUTS, FT_LEN, FT_OUTPUTS, FT_PROGRAMS, FT_PROGRAM_AT,
     PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SC_APPLY, SC_APPLY_BACK, SC_BAND, SC_CENTRE, SC_COLUMN, SC_COUNT, SC_DRAW,
@@ -287,31 +288,7 @@ def _band(u: Int, a: QuadArgs, w: PW, scr: PW):
             at -= count
             turn = around
         scr[unsafe_offset=k] = dadd(dsub(places[unsafe_offset=low + at], here), turn)
-    for k in range(size * (m + 1)):  # the recurrence's table, a row a place
-        c[unsafe_offset=k] = D64_ZERO
-    c[unsafe_offset=0] = D64_ONE
-    var c1 = D64_ONE
-    var c4 = scr[unsafe_offset=0]
-    for i in range(1, size):  # one more place
-        var most = min(i, m)
-        var c2 = D64_ONE
-        var c5 = c4
-        c4 = scr[unsafe_offset=i]
-        for j in range(i):  # the places before
-            var c3 = dsub(scr[unsafe_offset=i], scr[unsafe_offset=j])
-            c2 = dmul(c2, c3)
-            if j == i - 1:
-                for back in range(most):  # the orders, the highest first
-                    var k = most - back
-                    var part = dsub(dmul(dfrom_int(k), c[unsafe_offset=(i - 1) * (m + 1) + k - 1]), dmul(c5, c[unsafe_offset=(i - 1) * (m + 1) + k]))
-                    c[unsafe_offset=i * (m + 1) + k] = ddiv(dmul(c1, part), c2)
-                c[unsafe_offset=i * (m + 1)] = dneg(ddiv(dmul(c1, dmul(c5, c[unsafe_offset=(i - 1) * (m + 1)])), c2))
-            for back in range(most):  # the orders, the highest first
-                var k = most - back
-                var at = j * (m + 1) + k
-                c[unsafe_offset=at] = ddiv(dsub(dmul(c4, c[unsafe_offset=at]), dmul(dfrom_int(k), c[unsafe_offset=at - 1])), c3)
-            c[unsafe_offset=j * (m + 1)] = ddiv(dmul(c4, c[unsafe_offset=j * (m + 1)]), c3)
-        c1 = c2
+    fornberg_weights(scr, c, size, m)
     for k in range(size):  # the weights
         dst[unsafe_offset=k] = c[unsafe_offset=k * (m + 1) + m]
 
