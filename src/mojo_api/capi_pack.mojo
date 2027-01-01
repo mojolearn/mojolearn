@@ -144,7 +144,7 @@ def error_details() raises -> Dict[String, String]:
 
 
 def notice_details(text: String, operation: String = "") raises -> Dict[String, String]:
-    """What a warning is, for a program: the same six fields for a warning's words, `error` "NOT_CONVERGED" for a fit that
+    """What a warning is, for a program: the same fields for a warning's words, `error` "NOT_CONVERGED" for a fit that
     stopped before it converged, "" for a warning about none of the identifiers' conditions (mojolearn_notice_details).
     `operation` is what was called ("Lasso"), "" to read it from the words."""
     var words = c_text(text)
@@ -160,11 +160,12 @@ def notice_details(text: String, operation: String = "") raises -> Dict[String, 
 
 
 def _details_of(result: Int) raises -> Dict[String, String]:
-    """The six fields of what a refusal or a warning is, from its RESULT, which is freed."""
+    """The fields of what a refusal or a warning is, from its RESULT, which is freed. (The last three,
+    a refusal's alternatives, are "" of a warning.)"""
     var found = Dict[String, String]()
-    var names: List[String] = ["error", "operation", "argument", "reason", "supported", "see"]
+    var names: List[String] = ["error", "operation", "argument", "reason", "supported", "see", "given", "nearest", "instead"]
     try:
-        for i in range(len(names)):  # small-loop(six fields)
+        for i in range(len(names)):  # small-loop(nine fields)
             var bytes = result_text_bytes(result, names[i])
             var n = len(bytes) - 1 if len(bytes) > 0 else 0  # (less its NUL)
             found[names[i].copy()] = String(StringSlice(unsafe_from_utf8=Span(bytes)[:n]))

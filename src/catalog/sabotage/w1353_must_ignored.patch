@@ -1,0 +1,8 @@
+diff --git a/catalog/solvers.mojo b/catalog/solvers.mojo
+--- a/catalog/solvers.mojo
++++ b/catalog/solvers.mojo
+@@ -78,3 +78,3 @@
+     for k in range(len(asked)):  # small-loop(the properties stated)
+-        if properties.cell_is(asked[k], kind_at, "must") and not _holds(takes, properties.cell(asked[k], name_at)):
++        if properties.cell_is(asked[k], kind_at, "never") and not _holds(takes, properties.cell(asked[k], name_at)):  # SABOTAGE (w1353-must-ignored)
+             said.append("it does not take " + _called(properties, asked[k]))

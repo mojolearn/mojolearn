@@ -2625,6 +2625,7 @@ Rules of the design (each lane's brief carries them):
 | D | `Program.validate(device=, mode=, training=)`: valid or not, gradients asked that have no rule, operations that cross to the host, eligible fusions, guarantees, unverified parts; peak memory when the step record lands | w1213 | WRITTEN, audited and joined (w1222); not compiled, not run |
 | - | Python type stubs (`.pyi`, `py.typed`) from the adapter generator | w1214 | WRITTEN, audited and joined (w1222); not compiled, not run |
 | E, F | Executable recipes (50 to 100, each small, run by the CPU round, found by `mojolearn example`); the agent skill (`skills/mojolearn/SKILL.md` + references); `llms.txt`; agent documentation in Markdown | w1215 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| - | The reviewer's eight capabilities, where one was missing: ranges, ranks, agreeing axes and derivatives by argument in `describe`; facets of what an operation takes and answers; `catalog.validate` (a composition described as JSON); `catalog.solvers` (an optimizer by the problem's properties, from `src/core/schema/solver_methods.tsv`); `Program.inspect(explain=True)`; `given`, `nearest`, `instead` of an error; four recipes that join families | w1353 | WRITTEN; not compiled, not run; its audit-and-fix lane owed |
 
 Each lane is followed by its audit-and-fix lane. Recipes are written by lanes and RUN by the orchestrator on the
 CPU box; a recipe that has not run is not shipped.

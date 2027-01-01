@@ -1,0 +1,8 @@
+diff --git a/catalog/solvers.mojo b/catalog/solvers.mojo
+--- a/catalog/solvers.mojo
++++ b/catalog/solvers.mojo
+@@ -93,3 +93,3 @@
+         var most = methods.number(r, most_at, _METHODS)
+-        if dimension > most:
++        if most < 0:  # SABOTAGE (w1353-dimension-ignored)
+             said.append("it is meant for at most " + String(most) + (" variable" if most == 1 else " variables"))

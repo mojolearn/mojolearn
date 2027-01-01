@@ -1026,7 +1026,7 @@ OLD_CLI_WORDS = ("env", "check-fixture", "install-reference", "identity", "verif
                  "verify-causal-lm", "verify-graph", "verify-distributed-program", "verify-partitioned-program",
                  "conformance export", "conformance validate", "conformance diff")
 #: lane w1211: the commands of the catalog, after them, each the function catalog.<command>
-CATALOG_CLI_WORDS = ("search", "describe", "example", "installed", "portability")
+CATALOG_CLI_WORDS = ("search", "describe", "example", "installed", "portability", "solvers")
 OLD_CLI_FLAGS = (("--tamper-test", 0), ("--cross-check", 1), ("--compare", 2), ("--commitment", 1),
                  ("--challenge", 1), ("--report", 0), ("--recipe", 1), ("--show-paths", 0), ("--check", 1))
 #: the 20 verify functions, each `verification.<name>` (was the top-level `verify_<name>`)

@@ -69,6 +69,28 @@ The library does not call back into your language. Where a reference library tak
 
 Its derivatives are exact and need nothing from you.
 
+### Which optimizer
+
+State what is true of the problem, and `catalog.solvers` answers the optimizers that fit it, the best first, and why each other one
+does not:
+
+```sh
+mojolearn solvers "bounds,least_squares" --dimension 12
+mojolearn solvers "costly,noisy,bounds" --dimension 3 --json
+```
+
+| Property | True when |
+|---|---|
+| `bounds`, `linear_constraints`, `nonlinear_constraints` | the variables are limited so |
+| `integer`, `manifold` | some variables are whole numbers; they are a point of a sphere, a rotation, a subspace |
+| `least_squares`, `linear_residuals`, `curve`, `errors_in_x` | the objective is a sum of squares; of residuals linear in the variables; a curve is fitted to points; whose places have errors too |
+| `linear`, `quadratic`, `convex` | the objective has this form |
+| `no_gradient`, `noisy` | `Program.validate(wrt=["input0"])` finds no gradient; the values are rough |
+| `costly`, `many_minima`, `many_problems`, `robust` | few evaluations can be made; the lowest of several minima is wanted; many problems are solved together; some residuals are outliers |
+| `outside` | the value comes from an experiment or another program |
+
+Leave out what does not hold. An empty text is a smooth function without limits.
+
 A solver runs such a program itself, for many points at once. It has one output, tensors of one or two dimensions, and these
 operations: `add`, `sub`, `mul`, `div`, `pow`, `minimum`, `maximum`, `scale`, `exp`, `log`, `sqrt`, `sigmoid`, `tanh`,
 `softplus`, `abs`, `sin`, `cos`, `reciprocal`, `relu`, `erf`, `sum`, `mean`, `matmul`, `transpose`, `reshape`, `full` and
