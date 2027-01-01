@@ -314,7 +314,8 @@ struct _Pair(Movable):
         self.w.z0_bar = col.rent(batch * 2 * n)
         self.w.args_bar = col.rent(batch * 2 * field)
         if with_x:
-            self.w.x_bar = col.rent(batch * bench.path.words)
+            var x_bar = col.rent(batch * bench.path.words)
+            swap(self.w.x_bar, x_bar)  # (a nested field is replaced by a swap, never by an assignment)
         self.weights = Words()
         self.moments = Words()
         self.in_paths = Words()

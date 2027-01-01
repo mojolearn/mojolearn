@@ -1,0 +1,11 @@
+--- a/x_cluster/cluster_fn.mojo
++++ b/x_cluster/cluster_fn.mojo
+@@ -50,7 +50,7 @@
+     if samples == 0 or samples >= n:  # every row: their order changes no distance
+         var xs = ops.lend(address, n * d, there)
+         return Float64(estimate_bandwidth_ops(ops, unread, n, d, quantile, xs))
+-    var rng = SplitMix64(UInt64(seed))
++    var rng = SplitMix64(UInt64(0))
+     var rows = List[Int32](capacity=n)
+     for i in range(n):  # small-loop(the row numbers the draw swaps)
+         rows.append(Int32(i))

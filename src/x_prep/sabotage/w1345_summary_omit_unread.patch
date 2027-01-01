@@ -5,5 +5,5 @@ diff --git a/x_prep/stats_summary_entry.mojo b/x_prep/stats_summary_entry.mojo
          self.par = 0
 -        self.flags = SU_OMIT if policy == _NP_OMIT else 0
 +        self.flags = 0  # SABOTAGE w1345-summary-omit-unread
-
+ 
      def lines(mut self, count: Int, dims: List[Int], pl: _Plan):

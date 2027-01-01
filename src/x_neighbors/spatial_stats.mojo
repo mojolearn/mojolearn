@@ -20,7 +20,7 @@ from x_neighbors.spatial_ripley import RP_BASE, RP_END, rp_item
 from x_neighbors.spatial_nhood import NH_BASE, NH_END, nh_item
 from x_neighbors.spatial_par import SG_BASE, SG_END
 from x_neighbors.spatial_ripley import RG_BASE, RG_END
-from x_neighbors.spatial_nhood import CG_BASE, CG_END, CW_BASE, CW_END
+from x_neighbors.spatial_nhood import CG_BASE, CG_END, CW_BASE, CW_END, NC_BASE, NC_END
 from x_neighbors.spatial_par import SD_BASE, SD_END
 from x_neighbors.spatial_ripley import RF_BASE, RF_END
 from x_neighbors.spatial_psort import PS_BASE, PS_END, ps_item
@@ -39,6 +39,9 @@ comptime SS_LATE_END = RF_END
 # below spatial-4's SD_BASE), the executors' last chain (merge-wave-11: tested after spatial-4's chains)
 comptime SS_PSORT_FIRST = PS_BASE
 comptime SS_PSORT_END = CW_END  # (and after them the co-occurrence stages CW_BASE .. CW_END - 1)
+# lane w1379: nhood_enrichment's normalization='conditional' (NC_BASE = RF_END .. NC_END - 1), the executors' last chain
+comptime SS_COND_FIRST = NC_BASE
+comptime SS_COND_END = NC_END
 
 
 @always_inline
@@ -65,4 +68,7 @@ def ss_item[S: Int](t: Int, g: GA):
         ps_item[S](t, g)
     elif S >= CW_BASE and S < CW_END:
         comptime assert CW_BASE == PS_END and CW_END <= SD_BASE, "the co-occurrence stages' range overlaps another"
+        nh_item[S](t, g)
+    elif S >= NC_BASE and S < NC_END:
+        comptime assert NC_BASE == RF_END, "the conditional enrichment's range starts after every other"
         nh_item[S](t, g)

@@ -396,6 +396,8 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
     #: a reduced format's fit is float32 words and float32 launches beside the layer products (trait MLPStep)
     comptime WIDE: Bool = False
     comptime WORDS: Int = 1
+    #: the packs read a batch's rows as words, a subnormal as it is (trait MLPStep)
+    comptime RAW_ROWS: Bool = True
     #: whether a tensor has a scale for every 32 elements of a row, and so is packed in the orientation each product reads
     #: (module note, ONE SCALE A BLOCK)
     comptime BLOCKS: Bool = operand_format_blocks(Self.FORMAT)

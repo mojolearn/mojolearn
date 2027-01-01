@@ -8,6 +8,7 @@ from sequence.ops import FP
 from autograd.partition_plan import PartitionPlan, GraphBytes
 from autograd.partition_runtime import PartitionedProgram
 from autograd.program import program_words, program_from_words
+from autograd.program_output_copy import program_outputs_copy
 from autograd.optim import optimizer_slots
 from training.checkpoint import Checkpoint, save_checkpoint, CKPT_SECTION_PARTITIONED_PROGRAM
 
@@ -58,19 +59,26 @@ def partition_checkpoint[E: Exec & Movable & Deinitable](mut d: PartitionedProgr
     ck.m_state = List[Float32](length=total, fill=Float32(0))
     ck.v_state = List[Float32](length=total, fill=Float32(0))
     var slots = optimizer_slots(d.cfg)
+    # Each owner's reads gathered, then every owner's queued behind one wait.
+    var dsts = List[List[FP]](length=len(d.workers), fill=List[FP]())
+    var srcs = List[List[FP]](length=len(d.workers), fill=List[FP]())
+    var counts = List[List[Int]](length=len(d.workers), fill=List[Int]())
     for j in range(len(p.params)):  # driver-loop: each authoritative owner once
         var owner = d.plan.owners[j] % len(d.workers)
         var n = p.param_shapes[j].count()
         var off = ck.offsets[j]
-        d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(off),
-                                             d.workers[owner].params[j], n)
+        dsts[owner].append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(off))
+        srcs[owner].append(d.workers[owner].params[j])
+        counts[owner].append(n)
         if d.plan.trainable[j]:
             if slots[0]:
-                d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off),
-                                                     d.workers[owner].states[j].s1, n)
+                dsts[owner].append(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off))
+                srcs[owner].append(d.workers[owner].states[j].s1)
+                counts[owner].append(n)
             if slots[1]:
-                d.workers[owner].executor.session.ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off),
-                                                     d.workers[owner].states[j].s2, n)
+                dsts[owner].append(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off))
+                srcs[owner].append(d.workers[owner].states[j].s2)
+                counts[owner].append(n)
             ck.ext_floats.append(d.workers[owner].states[j].pw1)
             ck.ext_floats.append(d.workers[owner].states[j].pw2)
             ck.ext_floats.append(d.workers[owner].states[j].mu_prod)
@@ -78,6 +86,8 @@ def partition_checkpoint[E: Exec & Movable & Deinitable](mut d: PartitionedProgr
             ck.ext_floats.append(Float32(1))
             ck.ext_floats.append(Float32(1))
             ck.ext_floats.append(Float32(1))
+    for rank in range(len(d.workers)):  # driver-loop: the owners (one wait each)
+        program_outputs_copy[E, E.IS_DEVICE](d.workers[rank].executor.session.ex, dsts[rank], srcs[rank], counts[rank])
     return ck^
 
 

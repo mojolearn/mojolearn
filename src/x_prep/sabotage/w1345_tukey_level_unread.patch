@@ -7,6 +7,6 @@ diff --git a/x_prep/stats_multiple_entry.mojo b/x_prep/stats_multiple_entry.mojo
          raise Error("ValueError: Confidence level must be between 0 and 1.")
 -    return f[unsafe_offset=0]
 +    return 0.95  # SABOTAGE w1345-tukey-level-unread
-
-
+ 
+ 
  def _apart(lent: StatsLent, word: Int, count: Int) raises -> Bool:

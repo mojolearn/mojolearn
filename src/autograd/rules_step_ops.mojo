@@ -186,7 +186,8 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
                     lm_head_ignore_factor_host(up, saved.p3, upstream, saved.i0)
             comptime if E.IS_DEVICE:
                 lm_head_v2_backward_device(rebind[DeviceExec](ex), gradients[0], gradients[1], inputs[0], inputs[1],
-                                           saved.p0, saved.p1, saved.p2, up, saved.i0, saved.i1, saved.i2)
+                                           saved.p0, saved.p1, saved.p2, up, saved.i0, saved.i1, saved.i2,
+                                           saved.p4, saved.p5, saved.p6)  # (its scratch: lm_head_v2_scratch_floats)
             else:
                 # the host arm (autograd/lm_head_v2_host.mojo) through the executor
                 var hb: List[FP] = [gradients[0], gradients[1], inputs[0], inputs[1], saved.p0, saved.p1, saved.p2,
