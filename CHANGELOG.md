@@ -38,6 +38,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`causal`**'s `IV2SLS`, `IVLIML`, `IVGMM` and `PanelOLS` take linearmodels' arguments and `LinearDML`, `SparseLinearDML` and `CausalForestDML` econml's:
   `max_features` by its words, a count or a share, `alpha='auto'` with `n_alphas`, `n_alphas_cov` (10), `max_iter` and `tol`; what a fit does
   not serve is refused by name. `att_gt` reads covariates at the earlier of a cell's two times, as `did` does.
+- **`tsml`**: the soft-DTW functions, `softdtw_barycenter` and the estimators with `metric='softdtw'` take the Sakoe-Chiba and Itakura bands, with
+  gradients; the scalings take `per_feature`, `time_series_resampler` the longest series' length by default, and `motifs` `atol`.
 - **`standard_bins`** takes `(pos, dim, latlon, mesh_type, bin_no, max_dist, geo_scale)` in GSTools' order, and **`geo_scale`** there and in
   `vario_estimate` gives a `latlon` variogram's bins in kilometres or degrees.
 

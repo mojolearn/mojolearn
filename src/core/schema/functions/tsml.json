@@ -35,6 +35,8 @@
       "radius": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 123}, "kind_texts": ["", "TypeError: mojolearn.tsml: radius must be an int, got float", "TypeError: mojolearn.tsml: radius must be an int, got bool", "TypeError: mojolearn.tsml: radius must be an int, got str", "TypeError: mojolearn.tsml: radius must be an int, got NoneType"], "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.tsml: radius must be at least 0"}, "stage": "construct", "value": "int", "doc": "How many times to each side the envelope looks."},
       "be": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.tsml: be must be None: every computation is this library's own, and its gradients are a recording mojolearn.ops Session's", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's."},
       "n_jobs": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says."},
+      "per_timeseries": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.tsml: per_timeseries must be True: each series is scaled by its own numbers; to scale by all of them give their times as rows to StandardScaler or MinMaxScaler", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: each series is scaled by its own numbers. To scale by the numbers of all series give their times as rows to StandardScaler or MinMaxScaler."},
+      "per_feature": {"type": "truthy", "default": true, "pack": {"int": 132}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each coordinate is scaled by its own numbers. False: a series' coordinates together, by one pair."},
       "verbose": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn.tsml: verbose must be 0: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|bool", "doc": "Must be 0: nothing is printed."},
       "metric_params": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.tsml: metric_params must be None: give gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope by their own names", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope."},
       "metric": {"type": "enum", "default": "euclidean", "pack": {"int": 121}, "spellings": {"dtw": 0, "softdtw": 1, "euclidean": 3}, "enum_text": "ValueError: mojolearn.tsml: metric must be 'euclidean', 'dtw' or 'softdtw', got {repr}", "kind_texts": ["TypeError: mojolearn.tsml: metric must be a str, got int", "TypeError: mojolearn.tsml: metric must be a str, got float", "TypeError: mojolearn.tsml: metric must be a str, got bool", "", "TypeError: mojolearn.tsml: metric must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW."},
@@ -130,20 +132,20 @@
     },
     {
       "name": "soft_dtw",
-      "doc": "Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.",
-      "signature": ["ts1", "ts2", "gamma", "be", "*", "device"],
+      "doc": "Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. A band leaves the sum the alignments within it; where it leaves none the distance is infinite. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.",
+      "signature": ["s1", "s2", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "be", "*", "device"],
       "entry": {"operation": 0}, "fixed": [{"int": 120, "value": 0}, {"int": 121, "value": 1}],
-      "arrays": [{"like": "first", "name": "ts1"}, {"like": "second", "name": "ts2"}],
-      "params": ["gamma", "be", "device"],
+      "arrays": [{"like": "first", "name": "s1"}, {"like": "second", "name": "s2"}],
+      "params": ["gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "be", "device"],
       "outputs": [{"name": "distance", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distance."}]
     },
     {
       "name": "soft_dtw_alignment",
       "doc": "Soft-DTW with its expected alignment, tslearn.metrics.soft_dtw_alignment: for every pair of times the share of the alignments, each weighted by exp(-cost / gamma), that go through it, which is the gradient of soft_dtw in the costs. Returns alignment, (times1, times2), and similarity, soft_dtw's number, float32. In a recording mojolearn.ops Session similarity carries gradients. Example: soft_dtw_alignment([0.], [3.]) is ([[1]], 9).",
-      "signature": ["ts1", "ts2", "gamma", "be", "*", "device"],
+      "signature": ["s1", "s2", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "be", "*", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 121, "value": 1}],
-      "arrays": [{"like": "first", "name": "ts1"}, {"like": "second", "name": "ts2"}],
-      "params": ["gamma", "be", "device"],
+      "arrays": [{"like": "first", "name": "s1"}, {"like": "second", "name": "s2"}],
+      "params": ["gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "be", "device"],
       "outputs": [
         {"name": "alignment", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The expected alignment, 0 at padding."},
         {"name": "similarity", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distance, soft_dtw's."}]
@@ -151,20 +153,20 @@
     {
       "name": "cdist_soft_dtw",
       "doc": "Soft-DTW between every series of one set and every one of another, tslearn.metrics.cdist_soft_dtw, all pairs together. Returns (n1, n2), float32; dataset2=None compares dataset1 with itself. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw([[0.]], [[3.], [1.]]) is [[9, 1]].",
-      "signature": ["dataset1", "dataset2", "gamma", "be", "*", "device"],
+      "signature": ["dataset1", "dataset2", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "n_jobs", "verbose", "be", "*", "device"],
       "entry": {"operation": 0}, "fixed": [{"int": 120, "value": 1}, {"int": 121, "value": 1}],
       "arrays": [{"like": "set", "name": "dataset1"}, {"like": "second", "name": "dataset2", "optional": true, "doc": "The other set, (n2, times, d) or (n2, times). None: dataset1."}],
-      "params": ["gamma", "be", "device"],
+      "params": ["gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "n_jobs", "verbose", "be", "device"],
       "outputs": {"like": "cdist_dtw"}
     },
     {
       "name": "cdist_soft_dtw_normalized",
       "doc": "The soft-DTW divergence between every series of one set and every one of another (Blondel, Mensch and Vert 2021), tslearn.metrics.cdist_soft_dtw_normalized: soft_dtw(x, y) less the mean of soft_dtw(x, x) and soft_dtw(y, y). It is not below 0, and 0 for a series and itself: a loss to fit a series by. Returns (n1, n2), float32. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw_normalized([[0.]], [[3.]]) is [[9]].",
       "note": "NECESSARY BESIDE cdist_soft_dtw: tslearn has both names; one body.",
-      "signature": ["dataset1", "dataset2", "gamma", "be", "*", "device"],
+      "signature": ["dataset1", "dataset2", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "n_jobs", "verbose", "be", "*", "device"],
       "entry": {"operation": 0}, "fixed": [{"int": 120, "value": 1}, {"int": 121, "value": 1}, {"int": 126, "value": 1}],
       "arrays": [{"like": "set", "name": "dataset1"}, {"like": "second", "name": "dataset2", "optional": true, "doc": "The other set, (n2, times, d) or (n2, times). None: dataset1."}],
-      "params": ["gamma", "be", "device"],
+      "params": ["gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "n_jobs", "verbose", "be", "device"],
       "outputs": {"like": "cdist_dtw"}
     },
     {
@@ -209,19 +211,19 @@
     {
       "name": "dtw_barycenter_averaging",
       "doc": "The barycenter of series under dynamic time warping by DTW barycenter averaging (Petitjean et al. 2011), tslearn.barycenters.dtw_barycenter_averaging: each time of the barycenter becomes the mean of the numbers aligned with it, until the weighted sum of squared distances falls by less than tol. It begins at init_barycenter, or at the mean of the series resampled to barycenter_size. Returns (barycenter_size, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights; in the weights it is refused where a series has two best alignments with the barycenter, between which the barycenter jumps. Example: of [[1., 2., 3.], [1., 2., 2., 3.]], the first padded with NaN, and barycenter_size=3 it is [[1], [2], [3]].",
-      "signature": ["X", "barycenter_size", "init_barycenter", "max_iter", "tol", "weights", "metric_params", "verbose", "*", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
+      "signature": ["X", "barycenter_size", "init_barycenter", "max_iter", "tol", "weights", "metric_params", "verbose", "n_init", "n_jobs", "*", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 121, "value": 0}],
       "arrays": [{"like": "set", "name": "X"}, {"like": "fourth", "name": "init_barycenter", "optional": true, "doc": "The barycenter to begin from, (times,) or (times, d)."}, {"like": "third", "name": "weights", "optional": true, "doc": "The series' weights, (n,), not negative. None: equal ones."}],
-      "params": ["barycenter_size", "max_iter", "tol", "metric_params", "verbose", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
+      "params": ["barycenter_size", "max_iter", "tol", "metric_params", "verbose", {"name": "n_init", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 1, "refuse_text": "NotImplementedError: mojolearn.tsml.dtw_barycenter_averaging: n_init must be 1: the barycenter begins at one fixed series; give others as init_barycenter and keep the best", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "1 only: the barycenter begins at one fixed series, the mean or init_barycenter."}, "n_jobs", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "outputs": {"like": "euclidean_barycenter"}
     },
     {
       "name": "softdtw_barycenter",
-      "doc": "The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].",
-      "signature": ["X", "gamma", "weights", "method", "tol", "max_iter", "init", "*", "device"],
+      "doc": "The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: the iteration is this one and not a quasi-Newton method; the band's numbers are arguments of their own. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].",
+      "signature": ["X", "gamma", "weights", "tol", "max_iter", "init", "n_jobs", "*", "method", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 121, "value": 1}],
       "arrays": [{"like": "set", "name": "X"}, {"like": "third", "name": "weights", "optional": true, "doc": "The series' weights, (n,), not negative. None: equal ones."}, {"like": "fourth", "name": "init", "optional": true, "doc": "The barycenter to begin from, (times,) or (times, d); its length is the answer's."}],
-      "params": ["gamma", {"name": "method", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "mm", "refuse_text": "NotImplementedError: mojolearn.tsml.softdtw_barycenter: method must be 'mm', the majorize-minimize iteration; for another method minimize the sum of cdist_soft_dtw with optimize.minimize", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize."}, {"like": "tol", "default": 0.001}, {"like": "max_iter", "default": 50}, "device"],
+      "params": ["gamma", {"name": "method", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "mm", "refuse_text": "NotImplementedError: mojolearn.tsml.softdtw_barycenter: method must be 'mm', the majorize-minimize iteration; for another method minimize the sum of cdist_soft_dtw with optimize.minimize", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize."}, {"like": "tol", "default": 0.001}, {"like": "max_iter", "default": 50}, "n_jobs", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "outputs": {"like": "euclidean_barycenter"}
     },
     {
@@ -238,10 +240,10 @@
     {
       "name": "softdtw_barycenter_vjp",
       "doc": "The gradient of softdtw_barycenter carried back: what X and the weights get where the barycenter gets grad. At the barycenter the gradient of the weighted sum of distances is 0, so by the implicit function theorem one linear system in the sum's second derivative gives both; it is solved by conjugate gradients over products with that derivative. A barycenter that one more iteration still moves by a thousandth of its greatest number is refused: make it with a smaller tol and a larger max_iter. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].",
-      "signature": ["X", "barycenter", "grad", "weights", "*", "gamma", "device"],
+      "signature": ["X", "barycenter", "grad", "weights", "*", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "entry": {"operation": 6}, "fixed": [{"int": 121, "value": 1}],
       "arrays": [{"like": "set", "name": "X"}, {"like": "fourth", "name": "barycenter", "doc": "The barycenter, softdtw_barycenter's answer, (times, d)."}, {"like": "second", "name": "grad", "doc": "The gradient in it, of its shape."}, {"like": "third", "name": "weights", "optional": true, "doc": "The series' weights, (n,). None: equal ones."}],
-      "params": ["gamma", "device"],
+      "params": ["gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "outputs": {"like": "dtw_barycenter_vjp"}
     },
     {
@@ -320,21 +322,21 @@
     {
       "name": "time_series_scaler_mean_variance",
       "doc": "Each coordinate of each series brought to the mean mu and the deviation std, what tslearn's TimeSeriesScalerMeanVariance(mu, std).fit_transform(X) computes. Padding stays NaN and is not counted; a constant series becomes mu. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 3.]] becomes [[-1, 1]].",
-      "signature": ["X", "mu", "std", "*", "device"],
+      "signature": ["X", "mu", "std", "per_timeseries", "per_feature", "*", "device"],
       "entry": {"operation": 11}, "fixed": [{"int": 120, "value": 0}],
       "arrays": [{"like": "set", "name": "X"}],
       "params": [
         {"name": "mu", "type": "number", "default": 0.0, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.tsml: mu must be a real number, got bool", "TypeError: mojolearn.tsml: mu must be a real number, got str", "TypeError: mojolearn.tsml: mu must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The mean of a scaled series."},
-        {"name": "std", "type": "number", "default": 1.0, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.tsml: std must be a real number, got bool", "TypeError: mojolearn.tsml: std must be a real number, got str", "TypeError: mojolearn.tsml: std must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its standard deviation."}, "device"],
+        {"name": "std", "type": "number", "default": 1.0, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.tsml: std must be a real number, got bool", "TypeError: mojolearn.tsml: std must be a real number, got str", "TypeError: mojolearn.tsml: std must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its standard deviation."}, "per_timeseries", "per_feature", "device"],
       "outputs": [{"name": "X_scaled", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The scaled series."}]
     },
     {
       "name": "time_series_scaler_min_max",
       "doc": "Each coordinate of each series brought to the range value_range, what tslearn's TimeSeriesScalerMinMax(value_range).fit_transform(X) computes. Padding stays NaN; a constant series becomes the range's least. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 2., 5.]] becomes [[0, 0.25, 1]].",
-      "signature": ["X", "value_range", "*", "device"],
+      "signature": ["X", "value_range", "per_timeseries", "per_feature", "*", "device"],
       "entry": {"operation": 11}, "fixed": [{"int": 120, "value": 1}],
       "arrays": [{"like": "set", "name": "X"}],
-      "params": [{"name": "value_range", "type": "numbers", "length": 2, "length_text": "ValueError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair (least, greatest)", "default": [0.0, 1.0], "default_python": "(0, 1)", "pack": {"address": 2}, "kind_texts": ["TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got int", "TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got float", "TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got bool", "TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got str", "TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got NoneType", "", ""], "stage": "construct", "value": "tuple|list|array", "doc": "(least, greatest) of a scaled series."}, "device"],
+      "params": [{"name": "value_range", "type": "numbers", "length": 2, "length_text": "ValueError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair (least, greatest)", "default": [0.0, 1.0], "default_python": "(0, 1)", "pack": {"address": 2}, "kind_texts": ["TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got int", "TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got float", "TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got bool", "TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got str", "TypeError: mojolearn.tsml.time_series_scaler_min_max: value_range must be a pair, got NoneType", "", ""], "stage": "construct", "value": "tuple|list|array", "doc": "(least, greatest) of a scaled series."}, "per_timeseries", "per_feature", "device"],
       "outputs": {"like": "time_series_scaler_mean_variance"}
     },
     {
@@ -343,7 +345,7 @@
       "signature": ["X", "sz", "*", "device"],
       "entry": {"operation": 12},
       "arrays": [{"like": "set", "name": "X"}],
-      "params": [{"name": "sz", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 133}, "kind_texts": ["", "TypeError: mojolearn.tsml: sz must be an int, got float", "TypeError: mojolearn.tsml: sz must be an int, got bool", "TypeError: mojolearn.tsml: sz must be an int, got str", "TypeError: mojolearn.tsml: sz must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.tsml: sz must be at least 1"}, "stage": "construct", "value": "int", "doc": "The times of a resampled series."}, "device"],
+      "params": [{"name": "sz", "type": "number", "integral_only": true, "default": -1, "pack": {"int": 133}, "kind_texts": ["", "TypeError: mojolearn.tsml: sz must be an int, got float", "TypeError: mojolearn.tsml: sz must be an int, got bool", "TypeError: mojolearn.tsml: sz must be an int, got str", "TypeError: mojolearn.tsml: sz must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The times of a resampled series; below 1: as many as the longest series has."}, "device"],
       "outputs": [{"name": "X_resampled", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The resampled series, (n, sz, d)."}]
     },
     {
@@ -465,7 +467,7 @@
       "doc": "Shapelets learned with a classifier on their distances (Grabocka et al. 2014), what LearningShapelets(...).fit(X, y) finds: shapelets that begin as windows drawn from the series, and the weights of a softmax over shapelet_transform's distances, moved together down the gradient of the mean cross-entropy. Returns shapelets_ (k, length, d), shorter ones padded with NaN, coef_ (k, classes), intercept_ (classes,), classes_ and loss_, the mean cross-entropy over the last pass. In a recording mojolearn.ops Session shapelets_, coef_, intercept_ and loss_ carry gradients in X, of a fit that has settled at a least point of the loss and learnt at most 64 numbers. Differences from tslearn: the shapelets begin at windows, not at their cluster centers, and the weights at 0; two classes have a column each. Example: learning_shapelets_fit(X, y, [[3, 2]], max_iter=100) learns two shapelets of 3 times.",
       "signature": ["X", "y", "n_shapelets_per_size", "init_shapelets", "*", "max_iter", "batch_size", "verbose", "optimizer", "weight_regularizer", "shapelet_length", "total_lengths", "max_size", "scale", "random_state", "learning_rate", "device"],
       "entry": {"operation": 18},
-      "arrays": [{"like": "set", "name": "X"}, {"like": "labels", "name": "y"}, {"role": "data", "name": "n_shapelets_per_size", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "doc": "Rows (length, number of shapelets of it). It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least."}, {"like": "fourth", "name": "init_shapelets", "optional": true, "doc": "Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is not given then."}],
+      "arrays": [{"like": "set", "name": "X"}, {"like": "labels", "name": "y"}, {"role": "data", "name": "n_shapelets_per_size", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "doc": "Rows (length, number of shapelets of it), where tslearn takes a dict {length: number}. It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least."}, {"like": "fourth", "name": "init_shapelets", "optional": true, "doc": "Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is not given then."}],
       "params": [{"like": "max_iter", "default": 10000, "doc": "The passes over the series."}, "batch_size", "verbose", "optimizer", "weight_regularizer", "shapelet_length", "total_lengths", "max_size", "scale", "random_state", "learning_rate", "device"],
       "outputs": [
         {"name": "shapelets_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The shapelets, (k, length, d)."},
@@ -495,13 +497,13 @@
     {
       "name": "stump",
       "doc": "The matrix profile of a series (Yeh et al. 2016), stumpy.stump: for every window of m times the distance to the nearest other window, each window taken less its mean and over its deviation (normalize=False: as it is), and where it is. A window within m / 4 times of another (rounded up) is not compared with it. With T_B the windows of T_A are compared with those of T_B, all of them. Returns P, float32, and I, left_I and right_I, the places of the nearest window, of the nearest before it and after it, int32, -1 where there is none; stumpy answers the four as one array. Of equal distances the first place is taken. In a recording mojolearn.ops Session P carries gradients in the series. Example: for T_A = [0., 1., 3., 9., 0., 1., 3.] and m = 3, P[0] is 0 and I[0] is 4.",
-      "signature": ["T_A", "m", "T_B", "ignore_trivial", "normalize", "p", "*", "device"],
+      "signature": ["T_A", "m", "T_B", "ignore_trivial", "normalize", "p", "k", "*", "device"],
       "entry": {"operation": 20},
       "arrays": [{"like": "first", "name": "T_A", "doc": "The series, (times,)."}, {"like": "second", "name": "T_B", "optional": true, "doc": "Another series, (times,). None: T_A is compared with itself."}],
       "params": [
         {"name": "m", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 133}, "kind_texts": ["", "TypeError: mojolearn.tsml: m must be an int, got float", "TypeError: mojolearn.tsml: m must be an int, got bool", "TypeError: mojolearn.tsml: m must be an int, got str", "TypeError: mojolearn.tsml: m must be an int, got NoneType"], "min": {"value": 3, "inclusive": true, "text": "ValueError: mojolearn.tsml: m must be at least 3"}, "stage": "construct", "value": "int", "doc": "The times of a window, 3 or more."},
         {"name": "ignore_trivial", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"137": 0}}, {"accept": "bool", "words": {"126": "value", "137": 1}}], "kind_texts": ["TypeError: mojolearn.tsml.stump: ignore_trivial must be a bool or None, got int", "TypeError: mojolearn.tsml.stump: ignore_trivial must be a bool or None, got float", "", "TypeError: mojolearn.tsml.stump: ignore_trivial must be a bool or None, got str", ""], "stage": "construct", "value": "bool|None", "doc": "Whether windows near each other are left out: True goes with one series, False with T_B, and None is what goes. The other way round is refused."},
-        "normalize", "p", "device"],
+        "normalize", "p", {"name": "k", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 1, "refuse_text": "NotImplementedError: mojolearn.tsml.stump: k must be 1: the nearest window of each is found; mass answers a window's distances to all", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "1 only: the nearest window of each is found. mass answers a window's distances to all of them."}, "device"],
       "outputs": [
         {"name": "P", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distances, (windows,); infinity where there is no other window."},
         {"name": "I", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The nearest windows."},
@@ -511,7 +513,7 @@
     {
       "name": "mass",
       "doc": "The distance profile of a query, stumpy.mass: its distance to every window of T as long as it, each less its mean and over its deviation (normalize=False: as they are). Every window's product with the query is summed directly, which one rounding order on every device needs, and not by a Fourier transform. Returns (windows,), float32. In a recording mojolearn.ops Session it carries gradients in Q and T. Example: mass([0., 1., 3.], [0., 2., 6., 0.])[0] is 0: the first window is twice the query.",
-      "signature": ["Q", "T", "normalize", "p", "*", "device"],
+      "signature": ["Q", "T", "*", "normalize", "p", "device"],
       "entry": {"operation": 21},
       "arrays": [{"like": "first", "name": "Q", "doc": "The query, (m,), of at least 3 times."}, {"like": "second", "name": "T", "doc": "The series, (times,)."}],
       "params": ["normalize", "p", "device"],
@@ -520,7 +522,7 @@
     {
       "name": "motifs",
       "doc": "The patterns a series repeats, stumpy.motifs: the window of the least matrix profile value and every window near it, then the same among what is left. A window matches within max_distance, at most max_matches of them are answered, the window itself first, and two matches are at least m / 4 times apart. Returns motif_distances and motif_indices, (motifs, matches), float32 and int32, the nearest first; a motif of fewer matches ends in NaN and -1. In a recording mojolearn.ops Session motif_distances carries gradients in T where every motif has as many matches. Example: motifs(T, stump(T, m)[0]) answers the two places of a pattern that T holds twice.",
-      "signature": ["T", "P", "min_neighbors", "max_distance", "cutoff", "max_matches", "max_motifs", "*", "normalize", "p", "device"],
+      "signature": ["T", "P", "min_neighbors", "max_distance", "cutoff", "max_matches", "max_motifs", "atol", "normalize", "p", "*", "device"],
       "entry": {"operation": 22},
       "arrays": [{"like": "first", "name": "T", "doc": "The series, (times,)."}, {"like": "second", "name": "P", "doc": "Its matrix profile, stump(T, m)'s P: its length says what m is."}],
       "params": [
@@ -528,7 +530,8 @@
         {"name": "max_distance", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"137": 0}}, {"accept": "number", "words": {"137": 1, "156": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.tsml.motifs: max_distance must be a real number or None, got bool", "TypeError: mojolearn.tsml.motifs: max_distance must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "How far a match may be. None: of the pattern's distances to all windows, the mean less two deviations, or the least where that is greater."},
         {"name": "cutoff", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"138": 0}}, {"accept": "number", "words": {"138": 1, "157": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.tsml.motifs: cutoff must be a real number or None, got bool", "TypeError: mojolearn.tsml.motifs: cutoff must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The greatest matrix profile value a pattern may have. None: the mean of P less two deviations, or its least where that is greater."},
         {"name": "max_matches", "type": "number", "integral_only": true, "default": 10, "pack": {"int": 134}, "kind_texts": ["", "TypeError: mojolearn.tsml: max_matches must be an int, got float", "TypeError: mojolearn.tsml: max_matches must be an int, got bool", "TypeError: mojolearn.tsml: max_matches must be an int, got str", "TypeError: mojolearn.tsml: max_matches must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.tsml: max_matches must be at least 1"}, "stage": "construct", "value": "int", "doc": "The most matches of a pattern that are answered, itself among them."},
-        {"name": "max_motifs", "type": "number", "integral_only": true, "default": 1, "pack": {"int": 127}, "kind_texts": ["", "TypeError: mojolearn.tsml: max_motifs must be an int, got float", "TypeError: mojolearn.tsml: max_motifs must be an int, got bool", "TypeError: mojolearn.tsml: max_motifs must be an int, got str", "TypeError: mojolearn.tsml: max_motifs must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.tsml: max_motifs must be at least 1"}, "stage": "construct", "value": "int", "doc": "The most patterns."}, {"like": "normalize", "doc": "Whether the windows are compared less their means and over their deviations, as P's were."}, "p", "device"],
+        {"name": "max_motifs", "type": "number", "integral_only": true, "default": 1, "pack": {"int": 127}, "kind_texts": ["", "TypeError: mojolearn.tsml: max_motifs must be an int, got float", "TypeError: mojolearn.tsml: max_motifs must be an int, got bool", "TypeError: mojolearn.tsml: max_motifs must be an int, got str", "TypeError: mojolearn.tsml: max_motifs must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.tsml: max_motifs must be at least 1"}, "stage": "construct", "value": "int", "doc": "The most patterns."},
+        {"name": "atol", "type": "number", "default": 1e-08, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.tsml: atol must be a real number, got bool", "TypeError: mojolearn.tsml: atol must be a real number, got str", "TypeError: mojolearn.tsml: atol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far past max_distance a match may still be, at least 0."}, {"like": "normalize", "doc": "Whether the windows are compared less their means and over their deviations, as P's were."}, "p", "device"],
       "outputs": [
         {"name": "motif_distances", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matches' distances, a row a pattern."},
         {"name": "motif_indices", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Where they begin."}]

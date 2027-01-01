@@ -10,8 +10,8 @@ time with no wait between them; the host reads their places once a batch, to kno
 CARE: once per call; three launches a pick. No state."""
 from formats.list_words import OK_FILL_INTS, OK_WITH, OW_ONE, OW_SUB
 from tsml.request import (
-    Answers, Request, TA_X, TA_Y, TF_FIRST, TF_POWER, TF_SECOND, TP_COUNT, TP_GIVEN, TP_GIVEN2, TP_LEAST, TP_LESS_MEANS, TP_LIMIT,
-    TP_NORMALIZED, TP_SIZE,
+    Answers, Request, TA_X, TA_Y, TF_FIRST, TF_POWER, TF_RATE, TF_SECOND, TP_COUNT, TP_GIVEN, TP_GIVEN2, TP_LEAST, TP_LESS_MEANS,
+    TP_LIMIT, TP_NORMALIZED, TP_SIZE,
 )
 from std.math import isinf
 from tsml.run import TsRun
@@ -213,8 +213,8 @@ def _picked[MOST: Bool](mut r: TsRun, numbers: Int, count: Int, limit: Int, zone
     r.back(held)
 
 
-def _limit(mut r: TsRun, numbers: Int, count: Int) raises -> Int:
-    """A word with max(mean - 2 deviations, least) of the finite numbers."""
+def _limit(mut r: TsRun, numbers: Int, count: Int, more: Int) raises -> Int:
+    """A word with max(mean - 2 deviations, least) of the finite numbers, plus the word `more`."""
     var made = r.m.take_words(3)
     var held = r.mark()
     var runs = (count + SH_RUN - 1) // SH_RUN
@@ -222,7 +222,7 @@ def _limit(mut r: TsRun, numbers: Int, count: Int) raises -> Int:
     r.step[TK_MP_LIMIT](runs, 3 * count, numbers, count, parts, made)
     r.step[TK_MP_LIMIT, 1](1, 3 * runs, numbers, count, parts, made)
     r.step[TK_MP_LIMIT, 2](runs, 3 * count, numbers, count, parts, made)
-    r.step[TK_MP_LIMIT, 3](1, runs, numbers, count, parts, made)
+    r.step[TK_MP_LIMIT, 3](1, runs, numbers, count, parts, made, more)
     r.back(held)
     return made
 
@@ -241,8 +241,13 @@ def motifs(q: Request) raises -> Int:
     var wide = q.at_least(TP_LIMIT, String("max_matches"), 1)
     var least = q.at_least(TP_LEAST, String("min_neighbors"), 1)
     var t = _windowed(r, q, series, m, _middle(r, series), String("T"))
-    var cutoff = r.number(q.real(TF_SECOND)) if q.whole(TP_GIVEN2) != 0 else _limit(r, profile, windows)
-    var fixed = r.number(q.real(TF_FIRST)) if q.whole(TP_GIVEN) != 0 else -1
+    var atol = q.real(TF_RATE)  # (float 4 is atol here: what a match may be past max_distance)
+    if not (atol >= 0.0):
+        raise q.refused("atol is at least 0, got " + String(atol))
+    var more = r.number(atol)
+    var nothing = r.number(0.0)
+    var cutoff = r.number(q.real(TF_SECOND)) if q.whole(TP_GIVEN2) != 0 else _limit(r, profile, windows, nothing)
+    var fixed = r.number(q.real(TF_FIRST) + atol) if q.whole(TP_GIVEN) != 0 else -1
     var zone = _zone(m)
     var values = r.filled(most * wide, 0.0)
     var places = r.filled_ints(most * wide, -1)
@@ -264,7 +269,7 @@ def motifs(q: Request) raises -> Int:
             r.copied(t.means + candidate, own, 1)
             r.copied(t.overs + candidate, own + 1, 1)
         formed[TK_MP_DISTANCE](r, form, windows, 2 * windows * m, t.at + candidate, m, t.at, t.means, t.overs, own, apart)
-        var limit = fixed if fixed >= 0 else _limit(r, apart, windows)
+        var limit = fixed if fixed >= 0 else _limit(r, apart, windows, more)
         var matches = 0
         while True:  # driver-loop: over the batches of picks
             for j in range(_PICKS):  # driver-loop: over the picks of a batch

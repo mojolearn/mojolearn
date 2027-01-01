@@ -88,10 +88,9 @@ def own_value(call: RuleCall, key: String, mut keys: List[String], mut values: L
 
 
 def metric_values(call: RuleCall, metric: String, mut keys: List[String], mut values: List[SchemaValue]):
-    """The node's own settings of a distance: gamma of 'softdtw', the band of 'dtw'."""
+    """The node's own settings of a distance: the band, and gamma of 'softdtw'."""
     if metric == "softdtw":
         own_value(call, String("gamma"), keys, values)
-        return
     own_value(call, String("global_constraint"), keys, values)
     own_value(call, String("sakoe_chiba_radius"), keys, values)
     own_value(call, String("itakura_max_slope"), keys, values)

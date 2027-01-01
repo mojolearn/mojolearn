@@ -1,0 +1,7 @@
+--- a/tsml/request.mojo
++++ b/tsml/request.mojo
+@@ -302,3 +302,4 @@
+         w.soft = True
+         w.gamma = q.above_zero(TF_GAMMA, String("gamma"))
++        return w  # SABOTAGE w1409-soft-band-unread: the band of a soft distance is not read
+     if kind == KIND_GAK:

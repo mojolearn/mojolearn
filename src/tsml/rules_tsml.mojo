@@ -111,16 +111,14 @@ def _pairs(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if call.output != (1 if call.name == "tsml.dtw_path" or call.name == "tsml.soft_dtw_alignment" else 0):
         return False
     var own: List[String] = [String("dataset1"), String("dataset2")]
-    if call.name.startswith("tsml.soft_dtw"):
-        own = [String("ts1"), String("ts2")]
-    elif single:
+    if single:
         own = [String("s1"), String("s2")]
     var theirs: List[String] = [String("dataset1"), String("dataset2")]
     var settings: String
     if "gak" in call.name:
         settings = String(", \"metric\": \"gak\"") + _real_member(call, String("sigma"))
     elif "soft_dtw" in call.name:
-        settings = String(", \"metric\": \"softdtw\"") + _real_member(call, String("gamma"))
+        settings = String(", \"metric\": \"softdtw\"") + _real_member(call, String("gamma")) + _band_members(call)
         if call.name == "tsml.cdist_soft_dtw_normalized":
             settings += ", \"normalized\": true"
     else:
@@ -169,6 +167,9 @@ def _mean(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 def _scaled(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var x = _as_sets(s, s.arg(String("X")))
+    var whole = s.p.dims(x)
+    if not call.truth("per_feature", True):  # (a series' coordinates as one list of numbers)
+        x = s.p.reshape(x, [whole[0], whole[1] * whole[2], 1])
     var from_: Int
     var spread: Int
     var by: Float64
@@ -195,7 +196,7 @@ def _scaled(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var flat = s.p.compare(RULE_EQ, spread, s.p.number(spread, Float32(0)))
     spread = s.p.pick(flat, s.p.number(spread, Float32(1)), spread)
     var z = s.p.div(s.p.sub(x, from_), spread)
-    var made = s.p.add(s.p.scale(z, Float32(by)), s.p.number(z, Float32(plus)))
+    var made = s.p.reshape(s.p.add(s.p.scale(z, Float32(by)), s.p.number(z, Float32(plus))), whole)
     var answer = s.answer
     stated_checked_by_size(s, made, answer)
     return made
@@ -575,8 +576,8 @@ struct TsmlRules(RuleFamily):
             if call.output != 0:
                 return False
             if call.name == "tsml.softdtw_barycenter":
-                return _by_call(call, r, String("tsml.softdtw_barycenter_vjp"), names, names, 2, _real_member(call, String("gamma")),
-                                call.out_shape.dims(), False, String("barycenter"))
+                return _by_call(call, r, String("tsml.softdtw_barycenter_vjp"), names, names, 2, _real_member(call, String("gamma"))
+                                + _band_members(call), call.out_shape.dims(), False, String("barycenter"))
             # (a weight moves the barycenter off a tie of two alignments to one side or the other: refused there)
             var settings = _band_members(call)
             if r.wants(call.array("weights")):

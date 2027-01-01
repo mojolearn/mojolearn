@@ -301,7 +301,6 @@ def warp_of(q: Request, kind: Int) raises -> Warp:
     if kind == KIND_SOFT:
         w.soft = True
         w.gamma = q.above_zero(TF_GAMMA, String("gamma"))
-        return w
     if kind == KIND_GAK:
         w.soft = True
         w.gak = True
