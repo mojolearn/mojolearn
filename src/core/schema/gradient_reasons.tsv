@@ -507,3 +507,5 @@ neuralops.network_init	draw	weights drawn by a seed for the layers' sizes; the c
 neuralops.network_fit	owed	the last weights move with the first ones, with x, y and sample_weight, through every step of Adam: the transpose of the steps, as cde.neural_cde_fit_vjp takes it, each step asking the loss's second derivatives along a direction
 neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the coefficients are handed back
 neuralops.pino_fit	owed	as network_fit: the last weights move with the first ones, with x, y and sample_weight, through every step of Adam
+# ---- lane S20: reduced models (the other functions of dmd_reduced.json have rules: dmd/rules_reduced.mojo)
+dmd.reduced_program	text	it answers a program, which an integrator runs: with operators_as_args a solution's gradients in the operators are the integrator's

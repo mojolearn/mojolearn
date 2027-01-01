@@ -186,23 +186,21 @@ def _reconstruct(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.p.reshape(made, call.out_shape.dims())
 
 
-struct _Places(Movable):
-    """The pairs i >= j of r numbers in their order, as values no gradient passes, and 1 where i is not j, (pairs, 1)."""
-    var first: Int
-    var second: Int
-    var apart: Int
-    var count: Int
+def _first_of_pairs(mut s: RuleStatement, r: Int) raises -> Int:
+    """i of the pairs i >= j of r numbers in their order, as values no gradient passes: of pair k = i (i + 1) / 2 + j the whole part of
+    (sqrt(8 k + 1) - 1) / 2, a root that float32 takes exactly where it is whole."""
+    var count = r * (r + 1) // 2
+    var ones = s.p.full([count], Float32(1))
+    var root = s.p.sqrt(s.p.add(s.p.scale(_counting(s.p, count), Float32(8)), ones))
+    return s.p._unary(_FLOOR, s.p.scale(s.p.sub(root, ones), Float32(0.5)))
 
-    def __init__(out self, mut s: RuleStatement, r: Int) raises:
-        # (pair k = i (i + 1) / 2 + j: i the whole part of (sqrt(8 k + 1) - 1) / 2, a root that float32 takes exactly where it is whole)
-        self.count = r * (r + 1) // 2
-        var k = _counting(s.p, self.count)
-        var ones = s.p.full([self.count], Float32(1))
-        var root = s.p.sqrt(s.p.add(s.p.scale(k, Float32(8)), ones))
-        self.first = s.p._unary(_FLOOR, s.p.scale(s.p.sub(root, ones), Float32(0.5)))
-        var before = s.p.scale(s.p.mul(self.first, s.p.add(self.first, ones)), Float32(0.5))
-        self.second = s.p.sub(k, before)
-        self.apart = s.p.reshape(s.p.compare(RULE_NE, self.first, self.second), [self.count, 1])
+
+def _second_of_pairs(mut s: RuleStatement, first: Int) raises -> Int:
+    """Their j, k - i (i + 1) / 2."""
+    var count = s.p.dim(first, 0)
+    var ones = s.p.full([count], Float32(1))
+    var before = s.p.scale(s.p.mul(first, s.p.add(first, ones)), Float32(0.5))
+    return s.p.sub(_counting(s.p, count), before)
 
 
 def _rows(mut s: RuleStatement, x: Int, places: Int) raises -> Int:
@@ -240,12 +238,15 @@ def _galerkin(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var tests = s.p.transpose(s.p.mul(_rows(s, l, at[0]), s.p.reshape(values, [count, 1])))
         var part: Int
         if call.output == 2:
-            var places = _Places(s, r)
+            var i = _first_of_pairs(s, r)
+            var j = _second_of_pairs(s, i)
             var one = s.p.transpose(_rows(s, v, at[1]))  # (a row a mode)
             var two = s.p.transpose(_rows(s, v, at[2]))
-            var straight = s.p.mul(_rows(s, one, places.first), _rows(s, two, places.second))
-            var other = s.p.mul(_rows(s, one, places.second), _rows(s, two, places.first))
-            var products = s.p.add(straight, s.p.mul(other, places.apart))
+            var straight = s.p.mul(_rows(s, one, i), _rows(s, two, j))
+            var other = s.p.mul(_rows(s, one, j), _rows(s, two, i))
+            # (the entry of the other order, where the two are not one)
+            var apart = s.p.reshape(s.p.compare(RULE_NE, i, j), [s.p.dim(i, 0), 1])
+            var products = s.p.add(straight, s.p.mul(other, apart))
             part = s.p.matmul(tests, s.p.transpose(products))
         elif call.output == 1:
             var one = s.p.mul(_rows(s, mean, at[1]), _rows(s, v, at[2]))
@@ -285,8 +286,9 @@ def _inference(call: RuleCall, mut s: RuleStatement) raises -> Int:
         elif k == 1:
             block = z
         elif k == 2:
-            var places = _Places(s, r)
-            block = s.p.transpose(s.p.mul(_rows(s, states, places.first), _rows(s, states, places.second)))
+            var i = _first_of_pairs(s, r)
+            var j = _second_of_pairs(s, i)
+            block = s.p.transpose(s.p.mul(_rows(s, states, i), _rows(s, states, j)))
         else:
             if not _at(s, String("inputs")):
                 return -1

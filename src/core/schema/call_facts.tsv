@@ -4737,9 +4737,9 @@ sindy.simulate_model	u	shape	[controls] or [times,controls]	sindy/sindy_entry.mo
 sindy.simulate_model	->x	shape	[steps,d]	sindy/sindy_entry.mojo	answers.add("x", [steps, d])
 sindy.model_equations	precision	minimum	0	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
 sindy.model_equations	precision	maximum	15	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
-sindy.model_program	->int_words	shape	[words]	sindy/sindy_entry.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-sindy.model_program	->float_words	shape	[floats]	sindy/sindy_entry.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-sindy.model_program	->parameters	shape	[parameters]	sindy/sindy_entry.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+sindy.model_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+sindy.model_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+sindy.model_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 sindy.model_coefficients	->coefficients	shape_of	coef	sindy/sindy_entry.mojo	answers.add("coefficients", shape)
 sindy.*_vjp	->grad_x	shape_of	x	sindy/sindy_entry.mojo	answers.add("grad_x", shape_of(q, A_X))
 sindy.*_vjp	->grad_x_dot	shape_of	x_dot	sindy/sindy_entry.mojo	answers.add("grad_x_dot", shape_of(q, A_SLOPE))
@@ -6519,6 +6519,54 @@ dmd.dmd_new	->start	shape	[0]	dmd/dmd_fn_entry.mojo	_none(a, String("start"), [0
 dmd.dmd_new	->t	shape	[0]	dmd/dmd_fn_entry.mojo	linalg_fn_field(a, String("t"), FN_F32, [0],
 dmd.dmd_new	->levels	shape	[0]	dmd/dmd_fn_entry.mojo	_whole(a, String("levels"), [0],
 dmd.dmd_new	->windows	shape	[0,2]	dmd/dmd_fn_entry.mojo	_whole(a, String("windows"), [0, 2],
+dmd.pod	weight	shape	[m] or [m,m]	dmd/dmd_fn_entry.mojo	 rows of a state, or their symmetric matrix
+dmd.pod	->basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("basis"), [m, r], made.basis)
+dmd.pod	->s	shape	[r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("s"), [r], made.s)
+dmd.pod	->mean	shape	[m]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("mean"), [m], made.mean)
+dmd.pod	svd_rank	minimum	-1	dmd/steps.mojo	svd_rank is 0 (the optimal threshold), a part of the energy between 0 and 1, a whole number of modes, or
+dmd.pod_project	X	shape	[m,n] or [m]	dmd/dmd_fn_entry.mojo	a matrix of `rows` rows (-1: any), or one column of them, (rows,)
+dmd.pod_project	basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	_matrix(a, q, kit, 1, String("basis"), who)
+dmd.pod_project	mean	shape	[m]	dmd/dmd_fn_entry.mojo	: it is one state, (
+dmd.pod_project	weight	shape	[m] or [m,m]	dmd/dmd_fn_entry.mojo	 rows of a state, or their symmetric matrix
+dmd.pod_project	->Z	shape	[r,n] or [r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("Z"), shape, made)
+dmd.pod_reconstruct	Z	shape	[r,n] or [r]	dmd/dmd_fn_entry.mojo	a matrix of `rows` rows (-1: any), or one column of them, (rows,)
+dmd.pod_reconstruct	basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	_matrix(a, q, kit, 1, String("basis"), who)
+dmd.pod_reconstruct	mean	shape	[m]	dmd/dmd_fn_entry.mojo	: it is one state, (
+dmd.pod_reconstruct	->X	shape	[m,n] or [m]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("X"), shape, made)
+dmd.galerkin_operators	basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	_matrix(a, q, kit, 0, String("basis"), who)
+dmd.galerkin_operators	A	shape	[m,m] or [words]	dmd/dmd_fn_entry.mojo	: it maps a state of
+dmd.galerkin_operators	H	shape	[e]	dmd/dmd_fn_entry.mojo	: (entries,), one or more, and (3, entries)
+dmd.galerkin_operators	H_index	shape	[3,e]	dmd/dmd_fn_entry.mojo	: (entries,), one or more, and (3, entries)
+dmd.galerkin_operators	mean	shape	[m]	dmd/dmd_fn_entry.mojo	: it is one state, (
+dmd.galerkin_operators	test_basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	: they have one shape
+dmd.galerkin_operators	->c	shape	[r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("c"), [r], made.c)
+dmd.galerkin_operators	->A	shape	[r,r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("A"), [r, r], made.a)
+dmd.galerkin_operators	->H	shape	[r,pairs]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("H"), [r, kit.c(made.h)], made.h)
+dmd.operator_inference	states	shape	[r,n]	dmd/dmd_fn_entry.mojo	: a column of ddts is the derivative of the same column of states
+dmd.operator_inference	ddts	shape	[r,n]	dmd/dmd_fn_entry.mojo	: a column of ddts is the derivative of the same column of states
+dmd.operator_inference	inputs	shape	[p,n]	dmd/dmd_fn_entry.mojo	: it has a column for each of the
+dmd.operator_inference	regularizer_c	minimum	0	dmd/dmd_fn_entry.mojo	 must be a number of at least 0, got
+dmd.operator_inference	regularizer_A	minimum	0	dmd/dmd_fn_entry.mojo	 must be a number of at least 0, got
+dmd.operator_inference	regularizer_H	minimum	0	dmd/dmd_fn_entry.mojo	 must be a number of at least 0, got
+dmd.operator_inference	regularizer_B	minimum	0	dmd/dmd_fn_entry.mojo	 must be a number of at least 0, got
+dmd.operator_inference	->c	shape	[r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+dmd.operator_inference	->A	shape	[r,r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+dmd.operator_inference	->H	shape	[r,pairs]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+dmd.operator_inference	->B	shape	[r,p]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+dmd.deim	U	shape	[m,k]	dmd/dmd_fn_entry.mojo	: it has a row or more for each column, and fewer than 16777216
+dmd.deim	->indices	shape	[k]	dmd/dmd_fn_entry.mojo	_whole(a, String("indices"), [k], words)
+dmd.deim	->interpolator	shape	[m,k]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("interpolator"), [m, k], made)
+dmd.reduced_program	c	shape	[r]	sindy/reduced.mojo	it is a number a mode, (r,)
+dmd.reduced_program	A	shape	[r,r]	sindy/reduced.mojo	A is a square matrix, got
+dmd.reduced_program	H	shape	[r,pairs]	sindy/reduced.mojo	H has a column for each product z_i z_j with i >= j,
+dmd.reduced_program	B	shape	[r,p]	sindy/reduced.mojo	, which is not of a model of
+dmd.reduced_program	basis	shape	[m,r]	sindy/reduced.mojo	, which is not of a model of
+dmd.reduced_program	mean	shape	[m]	sindy/reduced.mojo	: it is one state, (
+dmd.reduced_program	indices	shape	[k]	sindy/reduced.mojo	indices is (points,), as deim answers them, got shape
+dmd.reduced_program	projector	shape	[r,samples]	sindy/reduced.mojo	projector has shape
+dmd.reduced_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+dmd.reduced_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+dmd.reduced_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 dmd.compute_tlsq	Y	shape	[k,n]	dmd/dmd_fn_entry.mojo	 columns and Y
 dmd.*	X	shape	[m,n]	dmd/dmd_fn_entry.mojo	 must be a 2-D array with a row and a column or more, got shape
 dmd.*_fit	Y	shape	[m,n]	dmd/dmd_fn_entry.mojo	: a column of Y is the snapshot after the same column of X

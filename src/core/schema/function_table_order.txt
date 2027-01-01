@@ -35,3 +35,10 @@ neuralops.pino_init
 neuralops.pino_fit
 neuralops.pino_evaluate
 neuralops.pino_evaluate_backward
+dmd.pod
+dmd.pod_project
+dmd.pod_reconstruct
+dmd.galerkin_operators
+dmd.operator_inference
+dmd.deim
+dmd.reduced_program
