@@ -4969,8 +4969,11 @@ def main():
         return 1
     # lane w939: a test the product would refuse, or whose stated number nobody derived, stops here and not on a rented
     # machine (every test file on its own core; tools/ops/check_verify_test_words.py THE CHECKS)
+    leads = []
     refused = TW.tree_problems(dict(manifest, estimators=list(manifest.get("estimators") or [])
-                                    + list(internal.get("estimators") or ())), schema_functions())
+                                    + list(internal.get("estimators") or ())), schema_functions(), leads)
+    for line in TW.lead_lines(leads):  # (for a human reading; stops nothing)
+        print(line)
     if refused:
         for name, check, why in refused:
             print("gen_verify_table: verify test %s: [%s] %s" % (name, check, why))

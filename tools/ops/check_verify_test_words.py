@@ -37,6 +37,14 @@ THE CHECKS (the word each refusal is listed under):
   precondition  the references' own refusals that literal values decide: a spline's degree below its points, a derivative's
                 order below the degree, folds that no class can fill
 
+A REPORT, NOT A CHECK (lane w1349): a line "LEADJUDGED <test>: ..", which refuses nothing, changes no return code and has no
+list of accepted names. A test's own "expect" judges its FIRST digested call that makes no state (core/verify_run.mojo
+`_calls_digest`, `lead_judged`), and authors have meant the last. Where the names differ, `output` refuses the test; where a
+later digested call answers the same names and states nothing, this tool CANNOT KNOW which call was meant, so it says so for a
+human to read: the expect is right where it is, or it moves onto the later call ("expect" in that call, each output by name).
+A line is not a finding. The tests whose first digested call has an expect of its own as well come first: there the test's
+own was most often of a later call. Where the data decides an output's name, only a declared name counts as the same.
+
 A test that expects a refusal (its "expect_refusal", or a call's "refusal") is left alone but for `derivation`: a wrong form
 may be what it tests. A form this reading does not know (a class the call decides, a value given as a tree) is never
 refused.
@@ -561,6 +569,40 @@ class Test:
             if not answers_state(row):
                 return call
         return None
+
+    def answers(self, call, x):
+        """Whether `call` is known to answer what `x`, an entry of a test's own list, states. An entry without a name is of
+        any call that answers numbers. A call whose outputs' names its data decides is known by its declared ones alone."""
+        row = self.row(call)[1]
+        if row is None or answers_state(row):
+            return False
+        declared = {o["name"] for o in _dicts(row.get("outputs")) if o.get("name") and o.get("kind") not in ("self", "none")}
+        name = x.get("name")
+        if not name:
+            forms = answer_forms(row)
+            return row.get("op") != "FIT" and not (declared and all(forms.get(n) == "text" for n in declared))
+        if not declared:
+            return name in (row.get("name"), "value")  # (the one answer of a method that names none)
+        names = self.outputs(call)
+        return name.split(".")[0] in declared if names is None else CC._has_output(names, name)
+
+    def lead(self, calls):
+        """The line of a test for a human reading (the docstring's LEADJUDGED), or None. Read after the walk."""
+        judged = self.judged(calls)
+        stated = [x for x in _entries(self.x.get("expect")) if not x.get("absent") and "sha256_of_file" not in x
+                  and not str(x.get("name", "")).startswith("{verify_dir}/")]
+        if judged is None or not stated:
+            return None
+        at = next(k for k, c in enumerate(calls) if c is judged)
+        later = next((k for k in range(at + 1, len(calls)) if calls[k].get("digest") and not calls[k].get("expect")
+                      and all(self.answers(calls[k], x) for x in stated)), None)
+        if later is None:
+            return None
+
+        def said(k):
+            return "call %d (%s)" % (k, calls[k].get("function") or calls[k].get("method"))
+        return "its expect judges %s%s; %s answers the same names and states nothing" % (
+            said(at), ", which has an expect of its own too" if judged.get("expect") else "", said(later))
 
     # -- the checks
 
@@ -1118,12 +1160,18 @@ def test_problems(test, reader):
     return Test(test, reader).read()
 
 
-def file_problems(tests, reader):
-    """([(test, check, why)], [the tests that state a number and not where it comes from]) of one file's tests."""
+def file_problems(tests, reader, leads=None):
+    """([(test, check, why)], [the tests that state a number and not where it comes from]) of one file's tests. `leads`: a
+    list that takes (test, what) of each test for a human reading (LEADJUDGED)."""
     out, underived = [], []
     for test in _dicts(tests):
         name = test.get("lane", "?")
-        out += [(name, check, why) for check, why in test_problems(test, reader)]
+        read = Test(test, reader)
+        out += [(name, check, why) for check, why in read.read()]
+        if leads is not None and "function" not in test and not test.get("expect_refusal"):
+            what = read.lead(_dicts(test.get("calls")))
+            if what is not None:
+                leads.append((name, what))
         for one in [test] + _dicts(test.get("digests")):
             if states_numbers(one) and not derived(one):
                 underived.append(one.get("lane", "?"))
@@ -1139,7 +1187,8 @@ def _start(t):
 
 
 def _file(path):
-    return file_problems(json.loads(Path(path).read_text(encoding="utf-8")).get("lanes"), _READER)
+    leads = []
+    return (*file_problems(json.loads(Path(path).read_text(encoding="utf-8")).get("lanes"), _READER, leads), leads)
 
 
 def read_allow(path=ALLOW):
@@ -1175,21 +1224,29 @@ def test_files():
     return ([one] if one.exists() else []) + sorted((SCHEMA / "verify_lanes.d").glob("*.json"))
 
 
-def tree_read(manifest, schema_functions, files=None):
-    """(the problems of every test file, the tests whose numbers state no derivation), in the files' order."""
+def tree_read(manifest, schema_functions, files=None, leads=None):
+    """(the problems of every test file, the tests whose numbers state no derivation), in the files' order. `leads`: a list
+    that takes the tests for a human reading (`file_problems`)."""
     files = [str(p) for p in (test_files() if files is None else files)]
     workers = max(1, min(len(files), cores()))
     problems, underived = [], []
     with ProcessPoolExecutor(max_workers=workers, initializer=_start, initargs=(tables(manifest, schema_functions),)) as pool:
-        for found, missing in pool.map(_file, files, chunksize=max(1, len(files) // (4 * workers))):
+        for found, missing, read in pool.map(_file, files, chunksize=max(1, len(files) // (4 * workers))):
             problems += found
             underived += missing
+            if leads is not None:
+                leads += read
     return problems, underived
 
 
-def tree_problems(manifest, schema_functions):
-    """[(test, check, why)] of the whole tree: what stops the generation."""
-    problems, underived = tree_read(manifest, schema_functions)
+def lead_lines(leads):
+    """The report of the tests for a human reading, a line each, those whose judged call has an expect of its own first."""
+    return ["LEADJUDGED %s: %s" % lead for lead in sorted(leads, key=lambda lead: "of its own too" not in lead[1])]
+
+
+def tree_problems(manifest, schema_functions, leads=None):
+    """[(test, check, why)] of the whole tree: what stops the generation. `leads`: as `tree_read`'s, which stop nothing."""
+    problems, underived = tree_read(manifest, schema_functions, leads=leads)
     allowed, wrong = read_allow()
     return problems + [("-", "derivation", w) for w in wrong] + derivation_problems(underived, allowed)
 
@@ -1214,7 +1271,10 @@ def main():
         ALLOW.write_text("\n".join(head + ["count %d" % len(kept)] + kept) + "\n", encoding="utf-8")
         print("check_verify_test_words: %d names left in %s" % (len(kept), ALLOW.name))
         return 0
-    problems = tree_problems(manifest, _schema_functions())
+    leads = []
+    problems = tree_problems(manifest, _schema_functions(), leads)
+    for line in lead_lines(leads):
+        print(line)
     if args.list:
         Path(args.list).write_text("".join("%s\t%s\t%s\n" % p for p in problems), encoding="utf-8")
     else:
