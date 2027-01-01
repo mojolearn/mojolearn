@@ -11,7 +11,7 @@ A GPU column's names are compiled only in a GPU build (`comptime if not MEMBER_R
 every rows file this module never imports the resolver. Once per state, at its construction."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_KMEANS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_route_rows import kmeans_route_row, member_route_row_device

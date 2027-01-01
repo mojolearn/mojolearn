@@ -7,10 +7,11 @@ from std.memory import ArcPointer, unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MemberMatrix
-from core.member_device_io import (
-    member_handoff_columns, member_handoff_home, member_handoff_new, member_handoff_read, member_handoff_write_list,
-    member_identity_columns, member_word_view, member_x_word,
+from core.abi.abi_core import MemberMatrix
+from core.io.io_columns import member_handoff_columns, member_identity_columns
+from core.io.io_core import (
+    member_handoff_home, member_handoff_new, member_handoff_read, member_handoff_write_list, member_word_view,
+    member_x_word,
 )
 from core.member_predict_dst import MemberLeft
 

@@ -7,8 +7,8 @@ member (sequence/forecast_seq_member.mojo), ARIMA's (tsa/forecast_member.mojo) a
 from std.memory import ArcPointer
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot
-from core.member_abi import MemberMatrix, MEMBER_HOME_HANDOFF
-from core.member_device_io import member_handoff_new, member_handoff_read, member_x_word
+from core.abi.abi_core import MemberMatrix, MEMBER_HOME_HANDOFF
+from core.io.io_core import member_handoff_new, member_handoff_read, member_x_word
 from core.member_predict_dst import MemberLeft
 from core.normal_dist_helpers_run import normal_inv_cdf64
 

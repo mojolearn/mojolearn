@@ -5,7 +5,7 @@
 (core/hotpath_impl.mojo HP_*). The one body of the `_hp` copies that conformal/conformal_member.mojo and
 xtrees/explain_member.mojo carried byte-identical until lane dedup-core (2026-12-10). A compare chain, once
 per view per call (never per row)."""
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, HP_U8, HP_I8, HP_U32
 
 

@@ -5,14 +5,15 @@ late-bound slot (its module note says why). A clone is a meta-estimator's (ensem
 this file's store until its holder closes it; its fits and predictions are the calls ensemble/meta_ttr_run.mojo makes of
 TransformedTargetRegressor's regressor. The device's lock is held by the holder's call and nests
 (core/device_work_lock.mojo)."""
-from core.member_abi import (
-    MemberMatrix, member_call, member_call_of, member_call_staged, member_fit_own, member_free, member_new,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
+from core.abi.abi_core import (
+    MemberMatrix, member_call, member_call_of, member_free, member_new, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
 )
-from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT
+from core.abi.abi_nested import member_call_staged, member_fit_own
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT
 from core.device_route import DEVICE_CPU, DeviceRoute
 from core.member_chain import member_step_dtype, member_step_into, member_step_width
-from core.member_device_io import member_device_dst, member_device_x, member_handoff_route, member_word_view
+from core.io.io_core import member_device_dst, member_device_x, member_handoff_route, member_word_view
 from core.nested_answer import nested_answer_into
 from core.member_param_aliases import schema_param_of
 from core.member_schema import _truthy

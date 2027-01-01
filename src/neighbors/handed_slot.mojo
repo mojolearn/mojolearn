@@ -24,7 +24,7 @@ query call; nothing per row. Unsafe operations: the one address `handed_words` g
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.fold_x_word import fold_x_slot
-from core.member_device_io import (
+from core.io.io_core import (
     MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_read, member_x_word,
 )
 from core.member_predict_dst import member_handoff_zeros

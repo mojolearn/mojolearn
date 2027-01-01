@@ -244,8 +244,8 @@ from core.resident_upload_count import handoff_host_blocks_at  # audit w1302: th
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN  # lanes w1143, w1184: `_member_reads`
 from core.member_families import MEMBER_FAMILY_FFT  # lane w1178: `_member_reads_x`
-from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
-from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
+from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
+from core.abi.abi_core import MEMBER_OP_SCORE  # lane w1143: the same two
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative

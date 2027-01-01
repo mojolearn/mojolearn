@@ -17,7 +17,8 @@ Cost: no fit; a few codes.
 from std.math import nan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_F32
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_F32
 from x_prep.prep_member import _label_c_inverse_codes, _label_c_bad_codes_text
 
 

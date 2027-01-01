@@ -16,7 +16,7 @@ from core.native_archive_reader import (
 )
 from core.native_archive_writer import native_archive_kernel_members, archive_add_named, archive_f64_words
 from core.native_archive_write import NativeArchiveMember
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS
 from core.archive_member_common import (

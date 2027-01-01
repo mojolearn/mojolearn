@@ -84,6 +84,7 @@ acquire load per operand. SERIAL BY NATURE: the store's
 bookkeeping and the per-block driver loops; the numerical work is the
 image's own kernels.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_INVERSE, MEMBER_READS_PAIR
 from std.memory import unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from x_decomp.decomp_kit_run import DKit
@@ -93,25 +94,25 @@ from x_decomp.pls_run import (
     PlsFit, PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run, pls_svd_fit_run,
 )
 from core.device_route import DeviceRoute
-from core.member_abi import (
-    MEMBER_GIL_FREE,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM,
+from core.abi.abi_core import (
+    MEMBER_GIL_FREE, MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_COEF, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE, MEMBER_X_UNTESTED, MEMBER_PAIRED,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE, MEMBER_X_UNTESTED,
     member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1090d
-from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_calls import MEMBER_PAIRED
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1090d
+from core.abi.abi_residency import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_admit_words import member_value_error_finite
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
-from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_handoff_write_view, member_word_view
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_finite, member_handoff_route, member_handoff_write_view, member_word_view
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, SEQ_ROUTE_STORE
 from core.member_notices import member_notice_add, MEMBER_NOTICE_PLS_RESIDUAL, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
@@ -726,6 +727,7 @@ def _rows_bits(call: _CallP) -> Int:
 def _pls_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_INVERSE | MEMBER_READS_PAIR
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device,
         # 2026-12-09; was MEMBER_GIL_DOOR, fx-gil round 4): the RUN functions
         # (`pls_fit_run`, `pls_project`, `pls_rebuild`, `pls_predict_run`) are

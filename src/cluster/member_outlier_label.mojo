@@ -20,7 +20,7 @@ classes (metadata); nothing for any other state.
 from std.memory import bitcast
 from core.dummy_constant_text import dummy_constant_text  # a leaf
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.member_schema_state import MemberSchemaRecord
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_schema_types import (

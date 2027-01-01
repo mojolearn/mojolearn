@@ -61,19 +61,21 @@ the door's held import does). Nothing per row beyond the door's gathers.
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberRef, member_call,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberRef, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY,
 )
+from core.abi.abi_series import MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 # lane w1180b: a predict left in a hand-off slot (`_predict_there`)
-from core.member_device_io import (
-    MemberBlockParts, member_handoff_block, member_handoff_columns, member_handoff_new, member_handoff_rows,
-    member_identity_columns, member_word_view,
-    # lane w1180c: a search's and a fit's series in one (`SeriesRows`)
-    MemberHandoff, member_handoff_adopt, member_handoff_finite, member_handoff_home, member_x_word,
+# lane w1180c: a search's and a fit's series in one (`SeriesRows`)
+from core.io.io_block import MemberBlockParts, member_handoff_block
+from core.io.io_columns import member_handoff_columns, member_handoff_rows, member_identity_columns
+from core.io.io_core import (
+    member_handoff_new, member_word_view, MemberHandoff, member_handoff_finite, member_handoff_home, member_x_word,
 )
+from core.io.io_fit_output import member_handoff_adopt
 from core.member_predict_dst import MemberLeft
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_parallel import host_parallelize

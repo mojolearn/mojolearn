@@ -78,15 +78,16 @@ device-work lock (its route's work word is 0): a run waits on the network for it
 from std.memory import unsafe_memcpy
 from std.math import isfinite
 from std.atomic import Atomic, Ordering
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
-    MEMBER_VALUES_GIVEN, member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
-    MEMBER_NEW_LOADED,
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_PREDICT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
+    member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32
+from core.abi.abi_calls import MEMBER_VALUES_GIVEN
+from core.abi.abi_archive import MEMBER_NEW_LOADED
 # lane w776: a feed, a coordinator's events and a worker handed whole to a save and taken back from it
 from core.member_walk import walk_row_f64, walk_row_i32, walk_take_f64, walk_take_i32, walk_take_i64
 from core.saved_parts import (

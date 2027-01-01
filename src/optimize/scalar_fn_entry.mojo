@@ -22,7 +22,7 @@ Python-free, no state; one copy of each program's plan per call, the scratch all
 from checks.numerics import _nd_inf
 from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_abi import MEMBER_F32, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.fn_shared import (

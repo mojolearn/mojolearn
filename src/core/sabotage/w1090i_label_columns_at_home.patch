@@ -1,10 +1,11 @@
-diff --git a/core/member_y_columns.mojo b/core/member_y_columns.mojo
---- a/core/member_y_columns.mojo
-+++ b/core/member_y_columns.mojo
-@@ -42,4 +42,6 @@
-     the forests, the extra-trees and the single trees (ensemble/forest_member_run.mojo `_fit_handed`), and
-     DummyClassifier. A few compares, once a fit."""
-+    if family >= 0:  # SABOTAGE w1090i-label-columns-at-home (lane w1090i): several label columns are coded on the host
-+        return False
-     return (family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE
-             or family == MEMBER_FAMILY_DUMMY)
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -1837,7 +1837,7 @@
+                                 (record.reads & MEMBER_READS_Y_SPLIT) != 0
+                                 or meta_search_renews(plan) or meta_more_renews(plan)
+                                 or meta_y_there(plan),
+-                                (record.reads & MEMBER_READS_LABEL_COLUMNS) != 0 or multi_partial,
++                                False or multi_partial,  # SABOTAGE w1090i-label-columns-at-home (lane w1090i): several label columns are coded on the host
+                                 marks or step_codes):
+         y_home = member_handoff_home(plan.route, call.y)
+         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,

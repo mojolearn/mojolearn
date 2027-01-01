@@ -23,7 +23,7 @@ WHAT A CALL PAYS. The Explain route is asked of this unit once per construction,
 the glue's address is asked once per process and section (as the META rows asked it of the trees unit) and every call
 of the glue is the indirect call through the EntryRef it was."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import MEMBER_FAMILY_EXPLAIN, member_family_name
 from core.member_late_entry import member_late_publish
 from core.split_unit import (

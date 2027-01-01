@@ -40,7 +40,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
 from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_STAGE_CONSTRUCT, SCHEMA_ESTIMATOR_SPEC
 from core.member_schema import schema_find
-from core.member_host_door import member_host_named_refusal
+from core.member_host_make import member_host_named_refusal
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_TEXT
 

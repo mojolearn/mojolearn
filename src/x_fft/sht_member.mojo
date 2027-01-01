@@ -51,16 +51,18 @@ Cost (AGENTS.md "Care"): the table is made once per state (Python: once per obje
 one entry call, as the door; the table's upload is the lease's (once per state on a GPU column). Nothing per element
 on the host. Serial by nature: the words.
 """
+from core.abi.abi_reads import MEMBER_READS_UNFITTED
 from std.memory import bitcast
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_HOME_DEVICE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_IGNORES_Y, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
-    MEMBER_C64, MEMBER_C128, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_HOME_HANDOFF,
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_DEVICE, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_IGNORES_Y,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS,
+    member_call_from_spans, member_unsupported, MEMBER_HOME_HANDOFF,
 )
-from core.member_device_io import member_handoff_route, member_x_word
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_C64, MEMBER_C128
+from core.abi.abi_residency import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.io.io_core import member_handoff_route, member_x_word
 from core.member_convert import member_convert
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -401,6 +403,7 @@ def _export(slot: _Slot, call: _Call) raises:
 def _sht_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_UNFITTED
         # the plan is made at NEW: a state transforms from its construction (no fit)
         # (its fields are read in a hand-off slot, real or complex, and its answer left in one:
         # x_fft/device/fft_device.mojo `sht_run_device`)

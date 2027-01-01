@@ -62,7 +62,7 @@ A GPU column's names are compiled only in a GPU build (`comptime if not MEMBER_R
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import (
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD, MEMBER_FAMILY_LINEAR_SVM,
     member_family_name,

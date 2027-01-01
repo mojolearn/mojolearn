@@ -25,9 +25,9 @@ Serial by nature: three tiny calls.
 from std.memory import Pointer
 from std.testing import TestSuite, assert_true, assert_equal
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_abi import (
-    MemberCall, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_VALUES_GIVEN, MEMBER_F32,
-)
+from core.abi.abi_core import MemberCall, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY
+from core.abi.abi_calls import MEMBER_VALUES_GIVEN
+from core.member_dtypes import MEMBER_F32
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT
 from training.optim_member import _optim_member, Q_BIND, Q_STEP, OPTIM_SGD, OPTIM_LION
 from training.optim_member import _groups_disjoint  # lane w667: torch's refusal of a parameter in two groups

@@ -29,7 +29,7 @@ from ensemble.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_RFE_REGRESSOR,
     META_BLOCK_FORWARD,
 )
-from core.member_abi import MemberPlan, MEMBER_BLOCK_FEATURE_IMPORTANCES
+from core.abi.abi_core import MemberPlan, MEMBER_BLOCK_FEATURE_IMPORTANCES
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_LOGISTIC
 from x_prep.prep_classify_prog_run import ClsRunPlan
 from x_prep.prep_select_run import rfe_rows_gather

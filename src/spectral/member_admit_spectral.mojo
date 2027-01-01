@@ -3,7 +3,7 @@
 """THE SPECTRAL UNIT'S HOST ADMISSION (split unchanged out of cluster/member_admit_cluster.mojo by lane w1083,
 2026-12-28: core/member_admit_linear.mojo's note): a precomputed affinity is a square matrix. Family code (the spectral
 unit's). Once per public call."""
-from core.member_abi import MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
 from core.member_families import MEMBER_FAMILY_SPECTRAL
 from spectral.spectral_admit import spectral_check_matrix_square
 from core.seam_admit_answers import seam_admit_settings_with

@@ -30,11 +30,12 @@ Cost: four BayesianGaussianMixture fits of 32 x 3 (max_iter 50), five draws of 4
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_I32, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
 )
+from core.member_dtypes import MEMBER_I32, MEMBER_F32, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_MIXTURE
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_NONE
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT

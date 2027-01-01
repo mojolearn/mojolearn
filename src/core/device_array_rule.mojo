@@ -92,8 +92,9 @@ def member_keyword_dtypes(key: String) -> Int:
 
 def member_fit_labels_there(family: Int, dtype: Int) -> Bool:
     """Whether the FIT of a kind of `family` that writes a fit_predict's int32 labels in a slot (MEMBER_DEVICE_DST_CODES) is one
-    a caller may hand such a slot: THE LIST, asked by a session's fit_predict (capi/mojolearn_core_capi.mojo
-    `_fit_answer_there`) and by a Pipeline that ends in such a kind (ensemble/ensemble_member.mojo `_pipe_slot_bits`). `dtype`:
+    a caller may hand such a slot: THE LIST, asked by a Pipeline that ends in such a kind (ensemble/ensemble_member.mojo
+    `_pipe_slot_bits`); a session's fit_predict reads the kind's own words, MEMBER_READS_FIT_LABELS and
+    MEMBER_READS_FIT_MARKS (core/abi/abi_reads.mojo; tools/tests/test_abi_split_apply.py holds both equal). `dtype`:
     the public labels'; int64 ones are an outlier detector's -1 and 1, which its fit leaves as int32. A few compares."""
     if dtype == MEMBER_I64:
         return family == MEMBER_FAMILY_XNEIGHBORS  # (LocalOutlierFactor, OneClassSVM)

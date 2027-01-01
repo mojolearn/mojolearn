@@ -40,7 +40,7 @@ kept between calls (the C state lives for the call only).
 from core.device_array_rule import device_lend_record, device_lend_word
 from core.device_lent import lent_home
 from core.device_write import on_device
-from core.member_abi import MemberMatrix, MEMBER_OP_FIT
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT
 from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue

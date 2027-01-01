@@ -91,12 +91,12 @@ from ensemble.ensemble_member import (
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_words, SCORER_GROUP_WORDS  # lane seams
 from core.arena_prog_run import MetricRoute
 from core.entry_table import entry_ref_unresolved
-from core.member_abi import MEMBER_OP_SCORE
+from core.abi.abi_core import MEMBER_OP_SCORE
 from model_selection.msel_search_run import MselSearchPlan, msel_candidate_mask, msel_pairwise_mask, msel_search_run
 from core.entry_table import entry_ref_gil_free
 from ensemble.forest_calls import xf_caps
 from ensemble.forest_fit_request import XF_CAP_SESSION
-from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_OP_NEW
+from core.abi.abi_core import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_OP_NEW
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST
 from checks.native_tests.bm_rest_boost_fits import glue_host_entry, rf_host_entry
 from checks.native_tests.mf_ada_fits import (
@@ -107,12 +107,13 @@ from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, predict, 
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_OP_DECISION, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_GIL_FREE, MEMBER_CAN_PREDICT_PROBA, MEMBER_BORROWS_FIT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_OP_DECISION, MEMBER_GIL_FREE, MEMBER_CAN_PREDICT_PROBA,
+    MEMBER_BORROWS_FIT,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_set_run import MemberSetRun, member_set_fit, member_set_run_release, MEMBER_SET_WORKER
 from glm.host.logistic_native_host import qn_host_native_v1

@@ -28,7 +28,7 @@ from std.testing import TestSuite
 from std.math import isnan
 from checks.native_tests.testsuite_cases import require
 from core.arrow_table_plan import table_numeric_array, TableArray, ARROW_TABLE_COLUMN_ARROW, table_label_word
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL
 from core.admission_array import ADMIT_ACCEPT_CORE_REALS, ADMIT_ACCEPT_FLOATS
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]

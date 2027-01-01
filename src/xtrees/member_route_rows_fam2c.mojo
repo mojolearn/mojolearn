@@ -72,7 +72,7 @@ C library re-plans (capi `_plan`), never per row. Serial by nature.
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_DART,
     MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILIES_LIMIT,

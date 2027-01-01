@@ -82,17 +82,17 @@ the handle lookup); one state is used by one thread at a time (the C library's T
 here: the store's bookkeeping; the requests split their work across the host cores or the device as they do for the
 door.
 """
+from core.abi.abi_reads import MEMBER_READS_RESULT_THERE
 from std.math import nan
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FIT_OPTIONS, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_HOST, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS,
+    MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -101,16 +101,20 @@ from core.entry_table import entry_ref_call
 from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane LENT: a lent model array
-from core.member_abi import (
+from core.abi.abi_residency import (
     MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_FIT,
-    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT, MEMBER_I32,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT,
 )
-from core.member_device_io import (
-    HANDED_NEGATIVE, HANDED_NONFINITE, HANDED_W_NEGATIVE, MemberHanded, MemberHandoff, member_handoff_columns,
-    member_handoff_copy, member_handoff_finite, member_handoff_home, member_handoff_input, member_handoff_marks,
-    member_handoff_new, member_handoff_route, member_handoff_rows, member_handoff_weight_marks, member_identity_columns, member_slot_of,
-    member_word_view, member_x_word,
+from core.member_dtypes import MEMBER_I32
+from core.io.io_tests import HANDED_NEGATIVE, HANDED_NONFINITE, member_handoff_marks
+from core.io.io_words import HANDED_W_NEGATIVE, member_handoff_weight_marks
+from core.io.io_enter import MemberHanded
+from core.io.io_core import (
+    MemberHandoff, member_handoff_finite, member_handoff_home, member_handoff_input, member_handoff_new,
+    member_handoff_route, member_slot_of, member_word_view, member_x_word,
 )
+from core.io.io_columns import member_handoff_columns, member_handoff_rows, member_identity_columns
+from core.io.io_block import member_handoff_copy
 from core.member_handed_dst import MemberHandedDst
 from core.member_kept import MemberKept, member_kept, member_kept_address, member_kept_part, member_kept_shown, member_kept_word
 from core.member_predict_dst import MemberLeft, member_handoff_floats, member_left_keep
@@ -1770,6 +1774,7 @@ def _capabilities(call: _Call) raises -> Int:
 def _geostat_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_RESULT_THERE
         return _capabilities(call)
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:

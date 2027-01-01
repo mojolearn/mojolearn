@@ -153,6 +153,7 @@ weight, the argmax of the votes and the accuracy count split rows over the
 host workers. Serial by nature: the
 store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_LABEL_COLUMNS
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
 from core.rf_notices import RF_NOTICE_OOB_PARTIAL
 from core.member_plan_cw import MEMBER_TREE_MONOTONIC_WORD  # lane w652: monotonic_cst's fit option word
@@ -169,7 +170,7 @@ from ensemble.forest_fit_request import forest_set_trees  # lane w665: a warm fi
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: n_estimators unchanged
 from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: 'balanced' under warm
 from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: criterion='friedman_mse'
-from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # audit w1048a: `_score` reads call.weights
+from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE  # audit w1048a: `_score` reads call.weights
 from core.member_refusals import member_score_weights  # the weights' address, checked once a score
 from core.member_labels import member_labels_subset_misses  # a multi-output score's row words
 from core.seam_metrics import seam_score_accuracy_weighted  # the library's one weighted accuracy body
@@ -179,33 +180,35 @@ from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
 from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
-from core.member_abi import MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w830: `_query_handoff`)
-from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT  # its dst (lane w1027: `_predict_handed`)
-from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1196: `_codes_handed`
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w830: `_query_handoff`)
+from core.abi.abi_residency import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT  # its dst (lane w1027: `_predict_handed`)
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES  # lane w1196: `_codes_handed`
 from core.member_codes_there import member_votes_codes
-from core.member_device_io import (
+from core.io.io_core import (
     member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word,
 )
-from core.member_device_io import member_handoff_write_view  # lane w1027: `_predict_handed`'s fallback
+from core.io.io_core import member_handoff_write_view  # lane w1027: `_predict_handed`'s fallback
 # audit w1027a: a multi-output vote's columns gathered into the caller's slot on the device (`_predict_handed`)
-from core.member_device_io import member_handoff_new, member_handoff_free, member_handoff_columns
+from core.io.io_core import member_handoff_new, member_handoff_free
+from core.io.io_columns import member_handoff_columns
 # lane w1090d: a fit whose X and y are in slots (`_fit_handed`)
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
-from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1107: and its sample weights
-from core.member_abi import MEMBER_WRITES_CSR  # lane w1131: a chain's word (RandomTreesEmbedding, `_rte_transform`)
-from core.member_device_io import member_handoff_infinite  # audit w1107a: a NaN in X's slot is a missing value
-from core.member_device_io import member_w_home
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT  # lane w1107: and its sample weights
+from core.abi.abi_chain import MEMBER_WRITES_CSR  # lane w1131: a chain's word (RandomTreesEmbedding, `_rte_transform`)
+from core.io.io_tests import member_handoff_infinite  # audit w1107a: a NaN in X's slot is a missing value
+from core.io.io_enter import member_w_home
 from core.fold_x_word import fold_x_slot
 from core.member_admit_words import member_value_error_finite
-from core.member_device_io import (
-    member_handoff_adopt, member_handoff_enter, member_handoff_finite, member_handoff_part, member_handoff_sorted,
-    member_word_view,
-)
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_enter import member_handoff_enter
+from core.io.io_core import member_handoff_finite, member_word_view
+from core.io.io_inspection import member_handoff_part, member_handoff_sorted
 from core.member_predict_dst import MemberLeft
 # audit w1090da: a class weight's row weights made where the class codes lie (`_class_rows_there`)
 from core.member_class_weight import member_cw_ratios
 from core.member_class_weight_there import member_class_counts_there
-from core.member_device_io import member_handoff_class_weight_rows, member_handoff_input
+from core.io.io_words import member_handoff_class_weight_rows
+from core.io.io_core import member_handoff_input
 from ensemble.forest_config_run import forest_target_check, forest_target_need, FOREST_TARGET_ANY
 from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
@@ -222,18 +225,20 @@ from ensemble.forest_predict_run import (
 from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import (
-    MEMBER_GIL_FREE,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_HOME_HOST,
-    MEMBER_X_F_ORDER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
-    MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal, MEMBER_PROBA_F32_EXACT,
+from core.abi.abi_core import (
+    MEMBER_GIL_FREE, MemberCall, MemberMatrix, MEMBER_HOME_HOST, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
+    MEMBER_SCOPE_NONE, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_OP_SCORE_SAMPLES,
+    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_NONE
+from core.abi.abi_layouts import MEMBER_X_F_ORDER
+from core.abi.abi_refusals import member_score_lengths_refusal
+from core.abi.abi_residency import MEMBER_PROBA_F32_EXACT
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import (
     xt_forest_auxiliary, xt_forest_decision_path, xt_forest_log_proba, xt_forest_et_oob,
@@ -294,8 +299,9 @@ from ensemble.forest_missing import (
     missing_x_state, missing_x_state_rows, missing_mark_columns,
 )
 from ensemble.missing_side import FOREST_MISSING_ET, FOREST_MISSING_RF, FOREST_MISSING_TAKEN, MISSING_ALL_LEFT
-from core.member_abi import MEMBER_X_FINITE, MEMBER_X_NONFINITE, MEMBER_X_UNTESTED
-from core.member_device_io import member_handoff_home
+from core.abi.abi_finite import MEMBER_X_FINITE, MEMBER_X_NONFINITE
+from core.abi.abi_core import MEMBER_X_UNTESTED
+from core.io.io_core import member_handoff_home
 from ensemble.forest_member_flags import FM_RF_SLOT_WARM
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
 from std.math import inf
@@ -5595,6 +5601,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
     not advertise MEMBER_CAN_NOTICES and its callers skip the notice read."""
     var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_LABEL_COLUMNS
         # THE FOLD ROWS (lane vdf-scope-trees): MEMBER_CAN_ROW_INDEX and
         # MEMBER_CAN_SCOPE on a route whose image keeps a device store
         # (XF_CAP_DEV_ROWS: the RandomForest and ExtraTrees GPU images; one

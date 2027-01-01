@@ -33,12 +33,12 @@ left to the member's own refusal (`dense_host` is False: no scan).
 """
 from core.admitted_refusals import admitted_finite_wording
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
+from core.abi.abi_core import (
+    MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
 )
-from core.member_abi import (
-    MemberPlan, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64,
-)
+from core.member_dtypes import MEMBER_F32
+from core.abi.abi_core import MemberPlan, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_F64
 from core.ignored_y_admit import ignored_y_check  # lane w6-core: the ignored y's one body
 from core.member_families import (
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD,

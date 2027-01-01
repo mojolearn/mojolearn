@@ -65,14 +65,14 @@ from checks.native_tests.parity_b_common import (
     Kw, pb_new, pb_new0, pb_free, pb_grid, pb_fit, pb_fit_labels, pb_call, f64s, pb_fit_refusal, pb_score,
 )
 from core.host_parallel import host_parallelize
-from core.member_host_door import member_host_nested
+from core.member_host_make import member_host_nested
 from core.member_state_table import member_state_find
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_PASSTHROUGH,
 )
 from core.device_route import DEVICE_CPU
 from core.member_notice_text import member_notices_render_named
-from core.member_abi import MEMBER_CAN_NOTICES
+from core.abi.abi_core import MEMBER_CAN_NOTICES
 from core.resident_upload_count import handoff_crossings, handoff_slots
 
 comptime _ROWS = 12

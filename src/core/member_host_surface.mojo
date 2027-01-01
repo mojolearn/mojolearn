@@ -39,13 +39,12 @@ from core.admitted_ids import admitted_codes_in_range
 from core.host_finite_scan import host_all_finite_f32
 from core.host_finite_scan import host_any_inf_f32  # lane w1101: a tree family's X with a NaN and no infinity
 from core.family_cast_impl import family_min_f32
-from core.member_abi import (
-    MemberPlan, MemberMatrix, member_block_view,
-    MEMBER_OP_FIT, MEMBER_F32, MEMBER_I32,
-    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_NOTICES, MEMBER_CAN_SAMPLE_WEIGHT,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_X_UNTESTED, MEMBER_OP_TRANSFORM,
+from core.abi.abi_core import (
+    MemberPlan, MemberMatrix, member_block_view, MEMBER_OP_FIT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_NOTICES,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_X_UNTESTED, MEMBER_OP_TRANSFORM,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, member_family_name,
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD, MEMBER_FAMILY_LINEAR_SVM,
@@ -79,7 +78,7 @@ from core.member_admit_words import (
 )
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from core.admitted_refusals import admitted_entry_nonfinite, admitted_finite_wording
-from core.member_device_io import member_handoff_finite  # lane w1132: `member_host_handed_refuse`
+from core.io.io_core import member_handoff_finite  # lane w1132: `member_host_handed_refuse`
 from core.prep_kinds import PREP_KIND_KBINS, PREP_KIND_NORMALIZER
 from core.device_plan import device_plan_current, device_plan_size
 

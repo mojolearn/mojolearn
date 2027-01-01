@@ -47,23 +47,25 @@ from glm.logistic_native_api import QnFitRequest, QnQueryRequest
 from glm.qn_door_run import (
     QnDoorFitRequest, QnDoorPredictRequest, qn_check_features, qn_check_lengths, qn_door_fit_run, qn_door_predict_run,
 )
-from core.member_abi import (
-    MEMBER_GIL_FREE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY, member_unsupported,
+from core.abi.abi_core import (
+    MEMBER_GIL_FREE, MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_CAN_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
+    member_unsupported,
 )
+from core.abi.abi_residency import (
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT,
+)
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole
 from core.member_refusals import member_score_weights, member_weight_rows  # score(sample_weight=), lane w1047
 from glm.linear_refusals import linear_index_bounds, linear_rows_bound
-from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
+from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
 from core.member_store import MemberStore

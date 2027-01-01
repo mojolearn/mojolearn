@@ -25,7 +25,7 @@ Program methods. No state: the store is autograd/session_store.mojo's named slot
 from std.memory.alloc import unsafe_alloc
 from core.batch_source_spec import BatchSourceSpec
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MemberCall, member_call_from_spans, MEMBER_OP_PREDICT
+from core.abi.abi_core import MemberCall, member_call_from_spans, MEMBER_OP_PREDICT
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_entry import member_state_find
 from core.native_json_value import (

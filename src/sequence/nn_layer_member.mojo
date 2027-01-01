@@ -41,13 +41,14 @@ THE STORE: `MojolearnNnLayerMemberStoreV3` (fixed chunks; the lock covers mint, 
 compiled into the C library only. SERIAL BY NATURE: the store's bookkeeping; the normalization is the entry's kernel.
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_NONE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and back
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_NONE
+from core.abi.abi_core import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and back
 from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,
@@ -62,7 +63,7 @@ from autograd.sequential_admit import SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D, SEQ_SPEC
 from autograd.sequential_loss_spec import SEQ_LOSS_WORDS, seq_is_loss_kind
 # lane parity-nn2: LayerNorm's device tensors, the one mechanism of lane nn-graph2 (a device tensor through C is a
 # tensor id of an ops.Session: autograd/session_tensor_io.mojo; the call readers of the NN_LAYER family's graph member)
-from core.member_abi import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
+from core.abi.abi_core import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec

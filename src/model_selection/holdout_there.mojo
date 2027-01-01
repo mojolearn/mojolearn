@@ -5,11 +5,12 @@ sgd_member.mojo; lane w1108 moved it here unchanged for the MLPs, training/mlp_m
 split, which reads the codes of the first rows of the drawn order on the host, and no other word of y (of a few dozen rows
 that may be every code). As the row numbers it read before, they are not counted as an array brought home. No state."""
 from core.device_route import DeviceRoute
-from core.member_abi import MEMBER_I32
-from core.member_device_io import (
-    member_handoff_adopt, member_handoff_class_counts, member_handoff_free, member_handoff_part, member_handoff_rows,
-    member_word_view,
-)
+from core.member_dtypes import MEMBER_I32
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_words import member_handoff_class_counts
+from core.io.io_core import member_handoff_free, member_word_view
+from core.io.io_inspection import member_handoff_part
+from core.io.io_columns import member_handoff_rows
 from model_selection.holdout_split import holdout_codes_words, holdout_draw, holdout_quota, holdout_sizes_check
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]

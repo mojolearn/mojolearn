@@ -59,7 +59,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.column_forward import column_call7
 from core.device_route import DEVICE_CPU, device_code, device_refusal
 from core.fn_entry_kit import fn_field_dims
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, member_route_device_refusal
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.native_json_value import (

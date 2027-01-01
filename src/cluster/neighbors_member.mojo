@@ -105,49 +105,49 @@ method's keywords), and nothing else. THE SHARED INDEX (`_resident_handle`):
 one resident device index per state, minted once, read by predict and by
 `kneighbors` alike.
 """
+from core.abi.abi_reads import MEMBER_READS_RESULT_THERE
 from std.memory import ArcPointer, unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_same
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_IGNORES_Y
-from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane w743: the neighbour transformers
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_IGNORES_Y
+from core.abi.abi_core import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane w743: the neighbour transformers
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from neighbors.neighbors_entry_table import nb_index_prepare_call, nb_index_release_call
 # Lane vdf-scope-cluster2a (2026-11-24): THE FOLD INDEX and THE FOLD QUERIES.
 from neighbors.neighbors_entry_table import nb_index_prepare_fold_call, nb_fold_ready_call, NbFold
 from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
-from core.member_abi import (
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_DEVICE_X_PREDICT,
-    MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT,
-)
-from core.member_abi import MEMBER_DEVICE_X_QUERY
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE
+from core.member_dtypes import MEMBER_I64
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_X_QUERY
 from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_placed
-from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_finite, member_handoff_free, member_handoff_new, member_handoff_route,
+from core.io.io_enter import MemberHanded
+from core.io.io_core import (
+    MemberHandoff, member_handoff_finite, member_handoff_free, member_handoff_new, member_handoff_route,
     member_word_view, member_x_word,
 )
 # lane w1090: a fit given its rows in a slot (THE FIT ON THE DEVICE)
 from core.fold_x_word import fold_x_word
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
-from core.member_device_io import (
-    HANDED_NEGATIVE, member_handoff_columns, member_handoff_home, member_handoff_marks, member_handoff_read_view,
-    member_identity_columns, member_words_view, member_handoff_adopt, member_handoff_part, member_handoff_read,
-)
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.io.io_tests import HANDED_NEGATIVE, member_handoff_marks
+from core.io.io_columns import member_handoff_columns, member_identity_columns
+from core.io.io_core import member_handoff_home, member_handoff_read_view, member_words_view, member_handoff_read
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_inspection import member_handoff_part
 from core.store_entry_table import xp_store_ref
-from core.member_abi import MEMBER_HOME_HANDOFF
-from core.member_abi import MEMBER_NONE  # audit adapter-split-key: a one-output fit's n_classes_per_output_
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.member_dtypes import MEMBER_NONE  # audit adapter-split-key: a one-output fit's n_classes_per_output_
 from core.host_parallel import host_widen_index_i64
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from cluster.kmeans_fold_transport import kmeans_fold_store_ref
@@ -158,7 +158,8 @@ from core.member_store import MemberStore
 from core.device_work_lock import DeviceWorkHold, device_work_at
 # RadiusNeighborsRegressor's predict notice (lane AUDIT-P3-M-NBR; MEMBER_NOTICE_RADIUS_NAN is the SHARED NEED of
 # ~/mojolearn-evidence/briefs-20261206/audit-p3-m-nbr-RESULT.md, added to core/member_notices.mojo by the wiring).
-from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_F64
+from core.abi.abi_core import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES
+from core.member_dtypes import MEMBER_F64
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_RADIUS_NAN
 from core.member_notices import MEMBER_NOTICE_RADIUS_OUTLIER, member_notice_add  # lane doors-meta D4
 from std.atomic import Atomic, Ordering
@@ -166,8 +167,8 @@ from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_classify_run, knn_regress_run,
     knn_check_metric_input, knn_check_width, knn_refuse_metric_status, KNN_DIST_COSINE, KNN_DIST_JS,
 )
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_HOME_HOST, MEMBER_FIT_OPTIONS
-from core.member_abi import MEMBER_CW_GIVEN  # an outlier_label inside another estimator (`_radius_tables`)
+from core.abi.abi_core import MEMBER_X_UNTESTED, MEMBER_HOME_HOST, MEMBER_FIT_OPTIONS
+from core.abi.abi_core import MEMBER_CW_GIVEN  # an outlier_label inside another estimator (`_radius_tables`)
 from core.member_family_dummy import DUMMY_CONSTANT_WEIGHT
 from core.step_words import StepWords
 from core.admitted_refusals import admitted_finite_refuse
@@ -177,7 +178,7 @@ from cluster.knn_graph_there import KnnGraphKept, KnnGraphThere, knn_graph_kept 
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
 from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, FpRows, fp_knn_metric_word, fp_knn_fitted_run
 # the family queries: kneighbors and the radius passes
-from core.member_abi import MEMBER_FAMILY_QUERY
+from core.abi.abi_core import MEMBER_FAMILY_QUERY
 from neighbors.neighbors_knn_run import knn_search_run, knn_rbc_search_run
 # THE MEMBER FORM's queries (lane M-NBR, pass 3): the ball cover's metric codes and the query checks of the
 # public kneighbors / radius_neighbors (moved typed Mojo, core/parallel_neighbor_worker_run.mojo).
@@ -225,12 +226,13 @@ from cluster.ann_member_form import (
     ann_member_set_candidates, ANN_BLOCK_CANDIDATES,  # audit w540-p4a: n_candidates_ of a search over devices
     ANN_BLOCK_RESIDENT,  # lane w1139: the index where it lies, for its parts
 )
-from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
+from core.abi.abi_core import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 # parity-main G05: an ANN search's filter (`_ann_search_flags`), one byte per indexed row as the door took it
-from core.member_abi import MEMBER_U8
+from core.member_dtypes import MEMBER_U8
 # lane doors-data D5: the fingerprint word dtypes the member form reads, and the capability that has the C entry take
 # them by pointer (core/member_abi.mojo MEMBER_X_FP_WORDS)
-from core.member_abi import MEMBER_I8, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS
+from core.member_dtypes import MEMBER_I8, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U32, MEMBER_U64
+from core.abi.abi_given import MEMBER_X_FP_WORDS
 from core.member_convert import member_convert
 from cluster.neighbors_ann_query_run import ann_mask_refusal
 # lane w709: metric_params, the rows of a state in its metric's space (`_space_fit`, `_space_rows`)
@@ -4237,6 +4239,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     comptime _POINTS = (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT | MEMBER_GIL_FREE
         | MEMBER_IGNORES_Y)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_RESULT_THERE
         # ROW_INDEX | SCOPE (lane vdf-scope-cluster2a): the k-NN kinds take a
         # host row index (a fold) on both columns; on the device column a
         # pinned X in a resident scope stays resident and the index and the

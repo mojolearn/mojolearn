@@ -41,7 +41,7 @@ from core.fn_f5_shared import (
 )
 from core.lent_operand import LENT_RECAST, words_up
 from core.member_dtypes import MEMBER_F32
-from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import MEMBER_C128, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_INTEGRATION, MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_entry import member_state_find

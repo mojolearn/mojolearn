@@ -66,11 +66,12 @@ from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
 from glm.linear_svm_member import linear_svm_member_v2
 from glm.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberPlan, MemberRef, member_call, member_call_of, member_outputs_of, member_kind_capabilities,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA, MEMBER_I32, MEMBER_CAN_TEST_ROWS,
-    MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA, MEMBER_CAN_TEST_ROWS, MEMBER_BORROWS_FIT,
+    MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
 )
+from core.member_dtypes import MEMBER_I32
 from core.member_set_run import (
     MemberSetRun, member_set_run_release, member_set_first_failure, member_set_fit, MEMBER_SET_WORKER,
     MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD,

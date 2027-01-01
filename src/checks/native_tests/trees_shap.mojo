@@ -64,11 +64,12 @@ from core.device_route import DEVICE_CPU
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_F64, MEMBER_F32, MEMBER_I32, MEMBER_GIL_FREE, MEMBER_OP_PREDICT, MEMBER_I64,
+    MEMBER_GIL_FREE, MEMBER_OP_PREDICT,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_F32, MEMBER_I32, MEMBER_I64
 from glm.host.logistic_native_host import qn_host_native_v1
 
 comptime SK_DIR = "src/checks/native_tests/fixtures/trees_sk/"

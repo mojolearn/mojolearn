@@ -16,7 +16,7 @@ test_digest_array_leaf fails) and core/sabotage/misc_b2_recipe_indent.patch (two
 fails).
 """
 from std.testing import TestSuite
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.runtime_fn_entry import runtime_digest_array, runtime_set_numeric_mode
 from core.runtime_digest_value import runtime_digest_value
 from recipe.recipe_entry import recipe_json_write

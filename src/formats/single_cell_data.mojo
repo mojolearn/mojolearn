@@ -127,11 +127,12 @@ container holds host buffers; the operations that read it place them on their de
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from std.collections import Dict
-from core.member_abi import (
-    MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
-    MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported, MEMBER_OP_EXPORT,
+from core.abi.abi_core import (
+    MemberCall, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_OP_EXPORT,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK  # lane w776: a container's save, refused in words
 from core.member_dtypes import (
     MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_DTYPE_MASK, MEMBER_ESTIMATOR, MEMBER_NONE, member_dtype_bytes,

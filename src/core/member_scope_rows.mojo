@@ -18,9 +18,8 @@ numbers (core/msel_search_run.mojo, THE RESIDENT ROUTE), and the scope and X's p
 Both hold the same rows in the same order (a byte copy either way), so the family's entries compute the same
 bits from either. `member_scope_rows_done` frees a taken slot (call it in a `finally`).
 """
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_SCOPE_NONE,
-)
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_HOME_DEVICE, MEMBER_SCOPE_NONE
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.host_parallel import host_widen_index_i64
 from core.entry_table import EntryRef

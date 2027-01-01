@@ -25,7 +25,7 @@ transforms, in `fixtures/prep_members/` (tools/py2mojo_native_fixtures_b1.py).
 The NaN refusal of handle_missing='error' and order='F' memory layout stay in the Python file. Every unit is
 independent and the case table runs across host cores.
 """
-from core.member_abi import MEMBER_OP_TRANSFORM
+from core.abi.abi_core import MEMBER_OP_TRANSFORM
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.py2mojo_host_members import (
     HostMember, MEMBER_PREP, PREP_MEMBERS_DIR, host_idn_fam, rows_close,

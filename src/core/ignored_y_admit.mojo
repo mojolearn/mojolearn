@@ -15,7 +15,8 @@ state).
 
 Once per fit given y: one parallel finite scan of its words (core/host_finite_scan.mojo); nothing for a fit without y."""
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_C64, MEMBER_C128
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_C64, MEMBER_C128
 
 
 def ignored_y_check(rows: Int, y: MemberMatrix, est: String) raises:

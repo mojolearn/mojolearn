@@ -158,10 +158,11 @@ from core.verify_ask import VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_A
 # mojolearn_estimator_method answers), the state table's record of a handle (its family and class: what the
 # construction answered; its capability mask), a RESULT's own record (the store the C readers read) and a function's
 # plan (its outputs: what mojolearn_function_output answers).
-from core.member_abi import (
-    MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
-    MEMBER_OP_FIT, MEMBER_CAN_CLASSIFIER, member_call, MEMBER_OP_CAPABILITIES,
+from core.abi.abi_core import (
+    MemberCall, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT, MEMBER_CAN_CLASSIFIER, member_call,
+    MEMBER_OP_CAPABILITIES,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_dtypes import MEMBER_BOOL, MEMBER_F16, MEMBER_U32  # `_leading_check` reads float16, boolean and uint32 answers
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
@@ -212,7 +213,7 @@ from core.result_store import ResultArray, result_at, RESULT_DTYPE_TEXT
 # TEXT and SEQUENCE fixtures, state outputs
 from core.verify_types import VerifyCall, VERIFY_FILL_RAMP, VERIFY_FILL_NN3_RAMP, VERIFY_ON_LANE
 from core.member_schema_types import SchemaArray
-from core.member_abi import MEMBER_U8
+from core.member_dtypes import MEMBER_U8
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.member_schema_types import SCHEMA_VALUE_ARRAY  # audit verify-parts (W1): `_fit_keyword_value`
 from core.member_schema_types import SCHEMA_VALUE_DICT  # WIRING fix-neural W1: `_dict_refs`
@@ -302,7 +303,7 @@ from core.verify_c import (
     verify_c_present,  # lane w695b: a container attribute's items (`_attributes_judge`)
     VERIFY_C_DEVICE_CPU, VERIFY_C_DEVICE_DEFAULT,
 )
-from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
+from core.abi.abi_core import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
 # THE ANSWER (2026-12-14): a lane's outputs judged against its stated expectations in the same fit (`_answer_check`)
 from std.math import isinf, isnan
 from core.verify_types import (
@@ -317,7 +318,7 @@ from core.verify_types import VERIFY_EXPECT_TEXT_IN  # lane w863: a text of a cl
 from core.verify_types import VERIFY_EXPECT_RELATION  # lane w1035: a relation of a drawn answer (`_relation_check`)
 from core.verify_types import VERIFY_EXPECT_FILE, VERIFY_EXPECT_FILE_SHA256  # lane w1035: a file the test wrote
 # lane w863: what a test that sets the process's own settings puts back (`_settings_put_back`)
-from core.member_abi import MEMBER_SCOPE_NONE
+from core.abi.abi_core import MEMBER_SCOPE_NONE
 from core.resident_scope import resident_active
 from core.numeric_profile_table import np_default, np_set_default, NP_USE_INFERENCE
 # lane w863: a scratch file's bytes as a value ("{verify_bytes}/<file>": `_scratch_values`)

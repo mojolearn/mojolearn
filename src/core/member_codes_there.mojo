@@ -4,14 +4,17 @@
 of an AdaBoost asked it beside the ensembles' predictions): one body for every composition that reads a member's predicted
 classes in a slot. No state."""
 from core.device_route import DeviceRoute
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, member_call_of, member_outputs_of, MEMBER_CODES_OF_DECISION,
-    MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_I32, MEMBER_OP_DECISION,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, member_call_of, member_outputs_of, MEMBER_OP_DECISION,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
 )
-from core.member_device_io import (
-    MemberHandoff, member_handoff_columns, member_handoff_largest, member_handoff_new, member_x_word,
+from core.abi.abi_residency import (
+    MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
 )
+from core.member_dtypes import MEMBER_I32
+from core.io.io_core import MemberHandoff, member_handoff_new, member_x_word
+from core.io.io_columns import member_handoff_columns
+from core.io.io_answer import member_handoff_largest
 from core.member_predict_dst import MemberLeft, member_handoff_zeros
 
 

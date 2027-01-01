@@ -114,16 +114,17 @@ slot never moves once minted, so an operation runs on its slot without the
 store's lock (the lock covers mint, free and the handle lookup). Serial by
 nature here: the store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_FIT_LABELS
 from std.memory import bitcast, unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT,
-    MEMBER_CAN_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_DEVICE, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE_SAMPLES,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_OP_SCORE, MEMBER_CAN_SCORE  # lane mf-rows8c: GaussianMixture.score
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MEMBER_OP_SCORE, MEMBER_CAN_SCORE  # lane mf-rows8c: GaussianMixture.score
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from mixture.mixture_native_api import (
     GmmDriver, GmmFitRequest, GmmScoreRequest, MIXTURE_NATIVE_PREDICT, MIXTURE_NATIVE_PREDICT_PROBA,
@@ -133,9 +134,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.mixture_precisions import mixture_precisions  # w520-s2: precisions_
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
-from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's components in one
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's components in one
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot
 from core.prep_entry_table import xp_transport_call
@@ -143,14 +145,14 @@ from core.transport_abi import XP_DEV_ADOPT
 from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X, VARIANTS_CAP_RESIDENT  # (`_ext_route`)
 from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
 from core.member_predict_dst import MemberLeft, member_call_at
-from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_input, member_handoff_route, member_word_view, member_x_word,
-)
-from core.member_abi import MEMBER_GIL_FREE
+from core.io.io_enter import MemberHanded
+from core.io.io_core import MemberHandoff, member_handoff_input, member_handoff_route, member_word_view, member_x_word
+from core.abi.abi_core import MEMBER_GIL_FREE
 from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
 # lane P3-M-MIX: the schema form (bic / aic queries, sample's option word, the option route on the x_cluster member)
-from core.member_abi import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_FAMILY_QUERY
+from core.abi.abi_core import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
 from core.cluster_member_words import member_words_f32_slots
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from mixture.mixture_door_run import (
@@ -1160,6 +1162,7 @@ def _import(slot: _Slot, call: _Call) raises:
 def _mixture_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_FIT_LABELS
         # No MEMBER_CAN_TEST_ROWS: X is admitted finite by the caller (the
         # GMM entry does not test it).
         # MEMBER_CAN_SCORE (lane mf-rows8c): `_score_mean`, the class's own score.

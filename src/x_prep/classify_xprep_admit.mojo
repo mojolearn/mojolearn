@@ -35,7 +35,8 @@ Cost (AGENTS.md "Care"): each scan is one pass split over the host's cores (core
 core/admitted_ids.mojo, core/admitted_input.mojo), once per public call, where the Python door makes the same
 pass; nothing runs inside a member's loop and nothing runs on the Python path (the door does not call this file).
 """
-from core.member_abi import MemberMatrix, MEMBER_OP_FIT, MEMBER_F32, MEMBER_I32
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT
 from core.host_finite_scan import host_all_finite_f32
 from core.admitted_ids import admitted_codes_in_range

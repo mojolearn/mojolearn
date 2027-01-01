@@ -5,7 +5,7 @@ tools/ops/capi_split.py): the same names, each through the entry of the unit tha
 SPLIT_OP_SEAM; ids and layouts core/seam_ids_front.mojo; the units answer with the direct call:
 conformal/front_seam_answer.mojo, transformer/front_seam_answer.mojo). Once per read of the attribute. Imports no
 family module."""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_state_entry import MemberStatePtr
 from core.result_store import ResultArray
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_LM_CAUSAL

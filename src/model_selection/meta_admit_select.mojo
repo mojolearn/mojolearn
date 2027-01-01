@@ -53,7 +53,7 @@ from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.float_text import decimal_float64
 from core.py_str_repr import py_str_repr
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberRef, member_kind_capabilities, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_IMPORTANCES, MEMBER_CAN_SAMPLE_WEIGHT,
 )

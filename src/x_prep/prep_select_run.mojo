@@ -57,23 +57,23 @@ from x_prep.prep_classify_prog_run import (
 # the program run, direct (lane untangle2-map: the run moved to x_prep/prep_classify_run.mojo; this module is the prep
 # stack's own and runs one program per RFE elimination round, so it takes no seam: no call added to that loop)
 from x_prep.prep_classify_run import cls_borrowed_run_body as cls_borrowed_run
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_own,
-    MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_CLASSIFIER, MEMBER_BLOCK_COEF,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_own, MEMBER_OP_FIT,
+    MEMBER_OP_EXPORT, MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_CLASSIFIER, MEMBER_BLOCK_COEF,
     MEMBER_BLOCK_FEATURE_IMPORTANCES,
 )
-from core.member_abi import MEMBER_FIT_OPTIONS  # audit doors-meta G: a nested estimator's own fit option words
-from core.member_abi import member_fit_lent  # lane nested-meta: a nested estimator's lent words at its fit
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MEMBER_FIT_OPTIONS  # audit doors-meta G: a nested estimator's own fit option words
+from core.abi.abi_nested import member_fit_lent  # lane nested-meta: a nested estimator's lent words at its fit
 from core.member_families import (
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE,
     MEMBER_FAMILY_KERNEL_APPROX, MEMBER_FAMILY_GP, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_MIXTURE,
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT,
     MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_PLS, MEMBER_FAMILY_XNEIGHBORS,
 )
-from core.member_device_io import (  # audit w1042a: X in a hand-off slot (`_rfe_fit_body`)
-    member_handoff_columns, member_identity_columns, member_word_view,
-)
+# audit w1042a: X in a hand-off slot (`_rfe_fit_body`)
+from core.io.io_columns import member_handoff_columns, member_identity_columns
+from core.io.io_core import member_word_view
 from core.member_notices import member_notices_take
 from neighbors.handed_slot import HandedSlot
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear

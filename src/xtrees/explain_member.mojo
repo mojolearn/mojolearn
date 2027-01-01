@@ -47,15 +47,19 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, member_call, member_call_from_spans, member_unsupported,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT,
-    MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
-    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_ROWS_TOGETHER, MEMBER_X_NONFINITE,
-    member_call_options,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT,
+    MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE,
+    MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_OP_IMPORT,
+    MEMBER_CAN_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
 )
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
+)
+from core.abi.abi_given import MEMBER_ROWS_TOGETHER
+from core.abi.abi_finite import MEMBER_X_NONFINITE
+from core.abi.abi_nested import member_call_options
 from core.gbdt_names import gbdt_loss_base, gbdt_raw_call_words
 from core.nested_start import nested_start_of  # lane w1072
 from core.member_families import (
@@ -65,10 +69,12 @@ from core.member_families import (
 )
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_word
-from core.member_device_io import (
-    MemberHandoff, member_device_x, member_device_dst, member_handoff_codes, member_handoff_free, member_handoff_input,
-    member_handoff_route, member_handoff_routes_match, member_word_view, member_y_floats,
+from core.io.io_core import (
+    MemberHandoff, member_device_x, member_device_dst, member_handoff_free, member_handoff_input, member_handoff_route,
+    member_handoff_routes_match, member_word_view,
 )
+from core.io.io_columns import member_handoff_codes
+from core.io.io_words import member_y_floats
 # lane w1184: the arrays a session lends the explaining methods, and the answers it keeps there
 from core.device_array_rule import DEVICE_ARRAY_OWN, DEVICE_LEND_KEEPS
 from core.device_lent import (
@@ -76,7 +82,7 @@ from core.device_lent import (
     words_home,
 )
 from core.device_write import on_device
-from core.member_abi import MEMBER_DEVICE_X_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT
 from core.member_predict_dst import MemberLeft
 from core.session_context import sequence_ctx
 from core.member_schema_types import (

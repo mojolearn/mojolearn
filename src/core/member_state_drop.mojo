@@ -19,7 +19,7 @@ BODY each:
 CARE: once per state made and once per state freed; a state that owns nothing pays the calls its copies made, one library
 compare and one length test. State: none."""
 from core.column_forward import column_forward_free, column_forward_owned
-from core.member_abi import MemberCall, MemberPlan, member_call, MEMBER_OP_FREE
+from core.abi.abi_core import MemberCall, MemberPlan, member_call, MEMBER_OP_FREE
 from core.member_schema_state import MemberSchemaRecord
 from core.member_state_entry import MemberStatePtr
 from core.member_state_table import (

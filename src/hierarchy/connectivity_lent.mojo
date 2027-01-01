@@ -9,7 +9,7 @@ them in its words. Once a fit given one. No state."""
 from core.device_route import DeviceRoute
 from core.device_write import on_device
 from core.fn_entry_kit import fn_lent
-from core.member_device_io import MemberHandoff
+from core.io.io_core import MemberHandoff
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.prep_entry_table import xp_transport_call
 from core.resident_upload_count import handoff_slot_note

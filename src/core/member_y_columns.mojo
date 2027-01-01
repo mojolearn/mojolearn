@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHICH FAMILIES' FITS READ SEVERAL COLUMNS OF y IN A HAND-OFF SLOT (lanes w1090c, w1090i; a leaf of its own since lane
-w1177, when a search asked it of its candidates as the host door asks it of a fit): the capability bit MEMBER_DEVICE_Y_FIT
+w1177): a search asks it of its candidates, which have no record; a fit's own y goes by the words its family says,
+MEMBER_READS_Y_COLUMNS and MEMBER_READS_LABEL_COLUMNS (core/abi/abi_reads.mojo), and
+tools/tests/test_abi_split_apply.py holds these lists and those words equal. The capability bit MEMBER_DEVICE_Y_FIT
 says only that a fit reads one column there. No import but the families' numbers; no state."""
 from core.member_families import (
     MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_FORECAST_X, MEMBER_FAMILY_FOREST,

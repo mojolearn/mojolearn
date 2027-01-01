@@ -25,15 +25,19 @@ per set_params, per grid entry or per restore, as before, and none is on a fit's
 copy or branch is added: a caller reaches the same function by another import line. No state: two libraries that
 compile this module each hold its code and nothing else.
 """
+from core.host_door_ref import host_door_ref
 from std.memory import ArcPointer, bitcast
 from core.admitted_input import admitted_f64_overflow_refuse
 from core.device_route import DEVICE_INSTALL
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call,
-    MEMBER_BLOCK_FAMILY, MEMBER_CAN_CLASSIFIER, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_LABEL_TRANSFORMER,
-    MEMBER_NEW_LOADED, MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_OP_FIT, MEMBER_OP_FREE, MEMBER_OP_NEW,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_OP_SCORE, MEMBER_SEEDS_LENT, MEMBER_U8,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_BLOCK_FAMILY, MEMBER_CAN_CLASSIFIER,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_OP_FIT, MEMBER_OP_FREE, MEMBER_OP_NEW, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_OP_SCORE,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
+from core.abi.abi_given import MEMBER_LABEL_TRANSFORMER
+from core.abi.abi_archive import MEMBER_NEW_LOADED
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
 from core.member_families import (
     MEMBER_FAMILY_COVARIANCE, MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_EXPLAIN,
     MEMBER_FAMILY_GP, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_LAYER,
@@ -88,6 +92,15 @@ def member_host_mask(plan: MemberPlan, state: Int) raises -> Int:
     """The capability mask of `state`'s kind (one metadata call)."""
     var probe = MemberCall(plan.route, state)
     return member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
+
+
+def member_host_said(plan: MemberPlan, state: Int, mut reads: Int) raises -> Int:
+    """`member_host_mask`, and into `reads` what the kind says beside it of what it reads from slots
+    (core/abi/abi_reads.mojo): the same one call."""
+    var probe = MemberCall(plan.route, state)
+    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
+    reads = probe.reads
+    return mask
 
 
 def _fit_takes_labels(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
@@ -895,10 +908,13 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     # owner to keep beside the plan (lane CAPI-STATE: was put into a process-wide locked store)
     var call = MemberCall(plan.route, state)
     var record = MemberSchemaRecord()
+    var reads = 0
     try:
         # the kind-exact capability mask, read once here (every later call read it again before); a refusal frees
         # the NEW state and raises the member's words
-        record.mask = member_host_mask(plan, call.state)
+        record.mask = member_host_said(plan, call.state, reads)
+        record.reads = reads
+        record.door = host_door_ref()  # (core/host_door_words.mojo RESOLVED ONCE; nothing in the single library)
     except error:
         var free = MemberCall(plan.route, call.state)
         try:

@@ -51,13 +51,16 @@ from core.device_route import DeviceRoute, DEVICE_GPU
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA
-from core.member_device_io import (
-    MemberHandoff, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_read,
-    member_handoff_route, member_handoffs_free, member_x_word,
-    member_handoff_adopt, member_word_view,  # lane w1090f: a true side and weights lent in slots
-    member_handoff_labelled,  # lane w1177: `score_numbers` of a true side in a slot
+from core.abi.abi_core import MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA
+# lane w1090f: a true side and weights lent in slots
+# lane w1177: `score_numbers` of a true side in a slot
+from core.io.io_core import (
+    MemberHandoff, member_handoff_input, member_handoff_new, member_handoff_read, member_handoff_route,
+    member_handoffs_free, member_x_word, member_word_view,
 )
+from core.io.io_columns import member_handoff_columns
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_answer import member_handoff_labelled
 from core.member_predict_dst import MemberLeft
 from core.msel_scorer_words import MselScorer, msel_scorer_ap, msel_scorer_positive_kind, msel_scorer_row, msel_scorer_weighted
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED
@@ -71,7 +74,7 @@ from core.msel_scorer_words import (  # the labels as numbers (lane w999)
     msel_scorer_numeric_only, msel_scorer_one_column_proba,
 )
 from core.member_convert import member_convert
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from std.memory import bitcast
 from metrics.mcls_common_run import BRIER_MARK_ONE, BRIER_MARK_ZERO
 from core.nan_canon import nan_f64

@@ -29,19 +29,19 @@ from core.device_room import session_room
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
-from core.member_abi import (
-    MemberRef, MemberPlan, MemberCall, MemberMatrix, member_call, member_call_staged, MEMBER_F64, MEMBER_I32,
-    MEMBER_I64,
-)
+from core.abi.abi_core import MemberRef, MemberPlan, MemberCall, MemberMatrix, member_call
+from core.abi.abi_nested import member_call_staged
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.hotpath_impl import cast_elements, HP_F32, HP_F64, HP_I32, HP_I64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.admitted_cast_elements import admitted_cast_elements
 from core.fold_x_word import fold_x_word
-from core.member_device_io import (
-    MemberHandoff, member_handoff_free, member_handoff_labelled, member_handoff_new, member_handoff_rows, member_word_view,
-    member_y_floats,
-)
-from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_F32
+from core.io.io_core import MemberHandoff, member_handoff_free, member_handoff_new, member_word_view
+from core.io.io_answer import member_handoff_labelled
+from core.io.io_columns import member_handoff_rows
+from core.io.io_words import member_y_floats
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES
+from core.member_dtypes import MEMBER_F32
 from core.member_codes_there import member_codes_leave, member_codes_there
 from core.member_predict_dst import MemberLeft
 from core.device_lent import LentSlots, lent_address  # lane w1184: `_Places`

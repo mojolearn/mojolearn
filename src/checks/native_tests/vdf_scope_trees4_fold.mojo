@@ -35,7 +35,8 @@ one end outside the fold (host 1); in `_fold_keys` read `index[r] + 1` (host 0).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_I64, MEMBER_F32
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_I64, MEMBER_F32
 from core.member_fold_x import MemberFoldX
 from core.device_route import DeviceRoute
 from gbdt.gbdt_member import _fold_keys, _fold_pairs

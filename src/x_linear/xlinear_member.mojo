@@ -176,6 +176,7 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_Y_SPLIT
 from core.log_words import log_words32  # the log of a probability block (lane w904)
 from std.memory import bitcast, unsafe_memcpy
 # lane w550-a3: LarsCV / LassoLarsCV / LassoLarsIC / RidgeClassifierCV (the merged grid's sort, the finite rows, the
@@ -196,7 +197,7 @@ from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 3
 from x_linear.cd import ECV_IP_GRAM  # lane w742: LassoCV / ElasticNetCV given a Gram matrix (`_cv_given_gram`)
 from solver.impl.cd_gram_rule import cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import MEMBER_SEEDS_LENT
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED
 from x_decomp.ops import FP, IP
 from x_linear.door_run import xl_class_prep_run, xl_row_weights_check
@@ -216,23 +217,22 @@ from core.entry_table import entry_ref_unresolved, EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
-from core.member_abi import (
-    MEMBER_GIL_FREE, MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_DTYPE_UNSAID,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_DECISION,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_TRANSFORM, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_TRANSFORM,
-    MEMBER_OP_PREDICT_STD, MEMBER_CAN_PREDICT_STD, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MEMBER_GIL_FREE, MEMBER_HOME_HOST, MemberCall, MemberMatrix, MEMBER_DTYPE_UNSAID, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_TRANSFORM,
+    MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_CAN_PREDICT_STD, MEMBER_CAN_NOTICES,
+    MEMBER_BLOCK_NOTICES, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX,
+    MEMBER_CAN_SCOPE, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
+from core.abi.abi_given import MEMBER_READS_Y_GIVEN
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
-from core.member_abi import MEMBER_FIT_OPTIONS  # lane w706: LogisticRegressionCV's refit, on without option words
-from core.member_abi import MEMBER_CAN_MULTI_OUTPUT  # lane w708: RidgeCV's y of several targets
-from core.member_abi import MEMBER_NONE  # lane w708: LogisticRegressionCV's legacy l1_ratio_
+from core.abi.abi_core import MEMBER_FIT_OPTIONS  # lane w706: LogisticRegressionCV's refit, on without option words
+from core.abi.abi_core import MEMBER_CAN_MULTI_OUTPUT  # lane w708: RidgeCV's y of several targets
+from core.member_dtypes import MEMBER_NONE  # lane w708: LogisticRegressionCV's legacy l1_ratio_
 from core.member_history import fit_option  # lane w708: RidgeClassifier's max_iter and tol words
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from core.member_notice_code_sag_max_iter import MEMBER_NOTICE_SAG_MAX_ITER  # lane w1336: a leaf
@@ -240,16 +240,17 @@ from core.member_notice_code_spearman_zero import MEMBER_NOTICE_SPEARMAN_SPANS_Z
 from x_linear.ridge_words import ridge_positive_cap  # RidgeClassifier's positive=True (lane w708)
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.reg_check_weights import reg_check_weights
-from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
+from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE
 from x_linear.door_run import xl_deviance_run
 from x_linear.door_run import xl_ridge_target_columns
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 # lane w1090f: a fit's y and sample weights in device slots (x_linear/fit_words.mojo)
-from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
-from core.member_device_io import MemberBlockParts, member_handoff_home, member_handoff_new, member_word_view
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
+from core.io.io_block import MemberBlockParts
+from core.io.io_core import member_handoff_home, member_handoff_new, member_word_view
 from core.member_predict_dst import MemberLeft, member_left_keep
 from x_linear.door_run import xl_logcv_prep_run
 from x_linear.fit_words import (
@@ -257,13 +258,15 @@ from x_linear.fit_words import (
 )
 from x_linear.lars import lars_given_flags
 from x_linear.isotonic_words import ISO_OOB_REFUSAL
-from core.member_device_io import member_is_handoff, member_handoff_enter
+from core.io.io_core import member_is_handoff
+from core.io.io_enter import member_handoff_enter
 # lane w1090h: RidgeClassifier's named solvers on X, codes and weights in slots, and the notice of the one that takes them
 # home
 from core.device_route import DeviceRoute
-from core.member_device_io import (
-    member_handoff_class_weight_rows, member_handoff_columns, member_handoff_finite, member_w_home, member_y_home,
-)
+from core.io.io_words import member_handoff_class_weight_rows
+from core.io.io_columns import member_handoff_columns
+from core.io.io_core import member_handoff_finite
+from core.io.io_enter import member_w_home, member_y_home
 from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME
 from core.ridge_home_words import RIDGE_HOME_CLASSIFIER
 from x_linear.route_slot import xl_route_slot_x as _route_slot_x
@@ -305,9 +308,12 @@ from x_linear.bayes_sigma_run import xl_bayes_sigma_run
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708b
 from x_linear.door_run import xl_residue_run, xl_hits_run, xl_hits_weighted_run, xl_coded_xty_run
 from core.transport_abi import XP_DEV_PUT
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
-from core.member_abi import MEMBER_FAMILY_QUERY
-from core.member_abi import MEMBER_CW_GIVEN
+from core.abi.abi_core import MEMBER_X_UNTESTED
+from core.abi.abi_layouts import MEMBER_EXPORT_BYTES
+from core.member_dtypes import MEMBER_U8, MEMBER_I64
+from core.abi.abi_calls import MEMBER_SPLITS_GIVEN
+from core.abi.abi_core import MEMBER_FAMILY_QUERY
+from core.abi.abi_core import MEMBER_CW_GIVEN
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
     XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_run, xl_ridge_cv_splits_run,
@@ -5292,6 +5298,7 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
 def _xlinear_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_Y_SPLIT
         # A live state answers for its kind and settings; without one the
         # NEW words do when given (kind-exact, item 17), else the union.
         if call[].state == 0:

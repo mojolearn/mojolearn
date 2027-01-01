@@ -36,10 +36,11 @@ pass `True` for pick_rows in `_sv_fit` (or skip the given copy) -> test_svgp_giv
 from std.testing import TestSuite
 from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberRef, MEMBER_F64, MEMBER_I32, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
-    MEMBER_OP_DECISION, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_TRANSFORM, MEMBER_IMPORT_DONE, member_call,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberRef, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_DECISION,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_TRANSFORM, MEMBER_IMPORT_DONE, member_call,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I32
 from cluster.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_IMPUTER,
     XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_SVGP, OC_BLOCK_VECTORS, OC_BLOCK_DUAL, OC_BLOCK_SUPPORT,

@@ -31,8 +31,10 @@ SECOND BINARY: compiled into the C library only. The drivers' registries (`Mojol
 layout); a C state's id is used only through this family's slots, so no binary closes another's program.
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MEMBER_F32, MEMBER_I64
-from core.member_abi import MEMBER_F64, MEMBER_BLOCK_SCALARS, MemberMatrix  # rt4r2-rest
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
+# rt4r2-rest
+from core.member_dtypes import MEMBER_F64
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS, MemberMatrix
 from core.result_store import ResultArray
 from core.cast_in import CastIn
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

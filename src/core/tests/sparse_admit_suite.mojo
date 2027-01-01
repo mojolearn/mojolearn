@@ -11,7 +11,7 @@ from core.sparse_admit import (
     SparseDesc, SparseCsr32, sparse_desc_read, sparse_admit_csr32, sparse_densify, sparse_rows_canonical,
     sparse_coo_triples, SPARSE_CSR, SPARSE_CSC, SPARSE_COO, SPARSE_ONE_BASED, SPARSE_CANONICAL,
 )
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_dtypes import MEMBER_I8, MEMBER_U16, MEMBER_F16  # lane w675a: widths_case
 from core.result_store import ResultArray
 from core.sparse_result import sparse_csr_result  # lane sparse2

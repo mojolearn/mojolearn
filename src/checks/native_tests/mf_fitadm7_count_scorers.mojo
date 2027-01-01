@@ -35,7 +35,7 @@ from core.msel_scorer_words import (  # lane seams: the table moved to core, the
 )
 from metrics.msel_scorer_run import msel_scorer_value, msel_scorer_caller
 from core.entry_table import entry_ref_unresolved
-from core.member_abi import MEMBER_OP_DECISION
+from core.abi.abi_core import MEMBER_OP_DECISION
 from x_metrics.descriptor_host import metrics_program_host_v1
 
 comptime CASES = 3

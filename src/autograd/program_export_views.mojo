@@ -5,7 +5,8 @@ autograd/owned_program_member.mojo, which imports them back): the kind and metho
 PartitionedProgram, and the by-name export blocks' numbers, tests and views that a Program's state answers too. So the
 session member (autograd/session_member.mojo) names them without reading the distributed and partitioned drivers. A
 LEAF of words and views: no driver, no executor, no state."""
-from core.member_abi import MEMBER_F32, MEMBER_I64, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MemberMatrix
 from autograd.program import OpsProgram  # rt4r2-rest: the graph words a program's exports view in place
 from autograd.program_export_words import ProgramExport
 from autograd.rankn import ShapeN

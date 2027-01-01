@@ -15,7 +15,8 @@ small parses."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
 from checks.native_tests.damaged_bytes import damaged_cases
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.category_map import category_block_columns, CategoryKeyPtr, CATEGORY_MAP_VERSION
 from core.scvi_types import ScviConfig, ScviLayout
 from scvi.scvi_schema import scvi_member_config, scvi_default_words
