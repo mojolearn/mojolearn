@@ -251,7 +251,7 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     var program = _program_of(doc, root, "fun")
     var events_program = _program_of(doc, root, "events")
     var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval"), String("terminal"),
-                                 String("direction")]
+                                 String("direction"), String("jac_sparsity")]
     if program.byte_length() == 0 or events_program.byte_length() == 0 or not _named_only(call, allowed):
         return False
     var method = String("")
@@ -400,7 +400,7 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
         return False
     var program = _program_of(doc, root, "fun")
     var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval"), String("terminal"),
-                                 String("direction")]
+                                 String("direction"), String("jac_sparsity")]
     if program.byte_length() == 0 or not _named_only(call, allowed):
         return False
     if not _absent(doc, root, "events") and call.array("t_eval") < 0:

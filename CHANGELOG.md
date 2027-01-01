@@ -20,6 +20,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
 - **`LinearOperator.jacobian(f, x)`** (`sparse.linalg.operator_jacobian`): the Jacobian of a program at a point as a linear operator, with both of its
   products and no matrix formed, for every solver of `sparse.linalg`: a Newton step is `gmres(J, -f)`.
+- **`jac_sparsity`** of `optimize.least_squares` and of `integrate.solve_ivp`'s 'Radau' and 'BDF': the exact Jacobian in one sweep a group of columns that
+  share no row of the structure, with the numbers of the dense one.
 - **`optimize.minimize(hessp=)`** takes a program of the Hessian's product with a vector for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr';
   without one they use the exact product of the objective's own program, as before.
 - **`differentiate.precision_plan(values, slopes, shapes, budget)` and `hold_formats`**: which number format, from FP32 to INT4, can hold each tensor of a

@@ -81,6 +81,8 @@ from optimize.lsq_model import LsqModel, LsqWords, model_column_scale
 from optimize.lsq_region import region_full_rank as _full_rank, region_norm as _norm
 from optimize.lsq_small import small_fits, small_open_at
 from optimize.lsq_point import lsq_host_open, lsq_host_sum, lsq_host_levels, lsq_host_rows, lsq_host_factor
+from optimize.lsq_device import lsq_device_structure  # lane w1354
+from optimize.lsq_grouped import grouped_host_rows
 from optimize.lsq_whole import whole_host_open, whole_host_terms, whole_host_rows  # lane w842
 from optimize.passive_qr import (
     PQ_TURN, pq_at, pq_grow, pq_leave, pq_less, pq_load, pq_scale, pq_solve, pq_sound, pq_told, pq_turn,
@@ -150,6 +152,7 @@ struct LsqProblem(Movable):
     var loss: Int
     var f_scale: Float32
     var dev: LsqDevice     # the solve's device words (empty in a CPU library)
+    var structure: List[Float32]  # lane w1354: jac_sparsity's words (empty: none)
     var terms: List[Float32]    # in a CPU library: `lsq_host_open`'s or `whole_host_open`'s words (empty otherwise)
     var scratch: List[Float32]
     var rows: List[Float32]
@@ -190,15 +193,16 @@ struct LsqProblem(Movable):
             self.dev.asked[k][].program.count_crossed()
 
     def __init__(out self, var plan: List[Float32], var y: List[Float32], var w: List[Float32], weight: Int,
-                 products: Bool = False, replayed: Bool = False):
-        """`replayed`: `plan` is the header of a program that calls the library (usermodel/jacobian.mojo `replayed_plan`),
+                 products: Bool, replayed: Bool, var structure: List[Float32]):
+        """`structure` (lane w1354): the words of jac_sparsity (optimize/grouped_jacobian.mojo `structure_words`; empty: none was given), which make
+        it a whole problem, its Jacobian a sweep a group of columns. `replayed`: `plan` is the header of a program that calls the library (usermodel/jacobian.mojo `replayed_plan`),
         which `replays` gives: a whole problem."""
         var n = um_plan_header(plan, UH_D)
         var points = um_plan_header(plan, UH_OUTN)
         # the form: the point form wherever the plan has one and the weights do not couple the points
         var whole = True
         var pp = List[Float32]()
-        if weight != WEIGHT_LOWER and not replayed:
+        if weight != WEIGHT_LOWER and not replayed and len(structure) == 0:
             var point = um_point_plan(plan)
             if point.ok:
                 whole = False
@@ -223,6 +227,8 @@ struct LsqProblem(Movable):
         self.loss = LOSS_LINEAR
         self.f_scale = Float32(1)
         self.dev = LsqDevice()
+        self.dev.groups = Int(structure[0]) if len(structure) > 0 else 0
+        self.structure = structure^
         self.terms = List[Float32]()
         self.scratch = List[Float32]()
         self.rows = List[Float32]()
@@ -271,6 +277,8 @@ struct LsqProblem(Movable):
                             self.w_lent if self.w_lent != 0 else Int(self.w.unsafe_ptr()),
                             w_count, self.points, self.n,
                             tall, self.whole, self.x_lent, self.x_words, self.y_lent != 0, self.w_lent != 0)
+            if len(self.structure) > 0:
+                lsq_device_structure(self.dev, self.structure)
             # (a replay waits, so a step's trial is not queued behind the step: lane w1255)
             self.model.open_device(self.n, self.m, self.reduced, not self.products,
                                    not self.products and small_fits(2 * self.n, self.n + 1) and len(self.dev.asked) == 0,
@@ -381,6 +389,9 @@ struct LsqProblem(Movable):
         if self.whole and len(self.dev.asked) > 0:  # lane w1255, as in `evaluate`
             asked_host_rows(self.dev.asked[0][], at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale,
                             self.rows, self.scratch)
+        elif self.whole and self.dev.groups > 0:  # lane w1354: jac_sparsity
+            grouped_host_rows(self.pp, self.structure, at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale, self.rows,
+                              self.scratch)
         elif self.whole:
             whole_host_rows(self.pp, at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale, self.rows,
                             self.scratch)

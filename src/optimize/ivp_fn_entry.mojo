@@ -32,6 +32,7 @@ from optimize.asked_programs import GivenProgram  # lane w1253: programs that ca
 from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, step_scratch_words
 from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx, _up, _up_i32
+from optimize.grouped_jacobian import structure_words
 from optimize.ivp_body import ivp_saved_words
 from optimize.ivp_lent import IvpHeld, ivp_gather_launch
 from optimize.lent_parts import I_DTYPE
@@ -55,7 +56,7 @@ from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions, lsoda_w
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_METHOD, IV_PB, IV_FUN, IV_EVENTS, IV_ARGS, IV_TIMES,
     IV_SIGNS, IV_LIMITS, IV_NARGS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_LEN,
-    IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES,
+    IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IVJ_GROUPS, IV_NOTES,
     IVP_METHOD_LSODA, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_POINT, IV_ASK_ROOM,
 )
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
@@ -97,6 +98,8 @@ comptime _I_BDF_ORDER = 79
 comptime _A_RTOL = 8
 comptime _A_ATOL = 9
 comptime _A_JAC = 10
+comptime _A_SPARSITY = 6  # solve_ivp's jac_sparsity (float32, on the host) and its two extents
+comptime _I_SPARSITY_ROWS = 67
 comptime _F_FIRST = 0
 comptime _F_MAX = 1
 comptime _F_RTOL = 2
@@ -119,6 +122,13 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
         raise Error("ValueError: " + String(_WHERE) + ": min_step must be a number of at least 0, or None")
     if q[unsafe_offset=_I_DENSE] != 0 and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) != 1:
         raise Error("ValueError: " + String(_WHERE) + ": dense_output takes one initial state, y0 of shape (n,)")
+    if a[unsafe_offset=_A_SPARSITY] != 0:
+        var states = opt_shape(q, 0)
+        var order = states[len(states) - 1] if a[unsafe_offset=0] != 0 and len(states) > 0 else 0
+        if q[unsafe_offset=_I_SPARSITY_ROWS] != order or q[unsafe_offset=_I_SPARSITY_ROWS + 1] != order:
+            raise Error("ValueError: `jac_sparsity` is expected to have shape (" + String(order) + ", " + String(order) + "), but actually has ("
+                        + String(q[unsafe_offset=_I_SPARSITY_ROWS]) + ", " + String(q[unsafe_offset=_I_SPARSITY_ROWS + 1]) + ").")
+        own.structure = a[unsafe_offset=_A_SPARSITY]
     var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
     # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").
     # A Session's recording node whose input requires a gradient writes 1 into this int; the derivative of a 'Radau' step
@@ -229,6 +239,11 @@ def ivp_plan_of(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name
     if jac_form != IVJ_EXACT and not ivs_implicit(method):
         jac_form = IVJ_EXACT
         idle = "`jac`"
+    # lane w1354: jac_sparsity, of solve_ivp's 'Radau' and 'BDF' where the Jacobian is f's own (`own.structure`: its (n, n) numbers)
+    if own.structure != 0 and (jac_form != IVJ_EXACT or not ode_implicit(method)):
+        idle += ("" if idle.byte_length() == 0 else ", ") + "`jac_sparsity`"
+    elif own.structure != 0:
+        jac_form = IVJ_GROUPS
     if own_given.byte_length() > 0 and not multistep:
         idle += ("" if idle.byte_length() == 0 else ", ") + own_given
     if idle.byte_length() > 0:
@@ -298,6 +313,11 @@ def ivp_plan_of(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name
     elif jac_form == IVJ_CONSTANT:
         for k in range(n * n):  # admission: the matrix
             jac.append(Float32(f5_floats(a[unsafe_offset=_A_JAC])[unsafe_offset=k]))
+    elif jac_form == IVJ_GROUPS:
+        if asked.on:
+            raise Error("ValueError: " + where + ": a program of this call calls functions of the library, whose derivative is a pull a row: it "
+                        + "takes no jac_sparsity")
+        jac = structure_words(own.structure, n, n)
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:

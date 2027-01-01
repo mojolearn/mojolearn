@@ -1311,6 +1311,7 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
         else:
             allowed.append(String("bounds_lower"))
             allowed.append(String("bounds_upper"))
+            allowed.append(String("jac_sparsity"))  # (a structure: no number of it is in the answer)
             if not (_absent(doc, root, "loss") or _text_is(doc, root, "loss", "linear")):
                 return False
         if not _named_only(call, allowed):
@@ -1922,7 +1923,7 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     if call.out_shape.ndim != 2 or times_at < 0 or _output_named(solver, String("y")) != call.output:
         return False
     var program = _program_of(doc, root, "fun")
-    var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval")]
+    var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval"), String("jac_sparsity")]
     if program.byte_length() == 0 or not _named_only(call, allowed) or not _absent(doc, root, "events"):
         return False
     var method = String("RK45")
