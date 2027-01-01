@@ -1,6 +1,6 @@
 --- a/optimize/robust_program.mojo
 +++ b/optimize/robust_program.mojo
-@@ -176,4 +176,4 @@
+@@ -185,4 +185,4 @@
              linear[at.centre * rows + row + s] = Float32(1)
              linear[(at.over + s) * rows + row + s] = Float32(1)
 -            linear[(at.over + s) * rows + rows - 1] = Float32(-1.0 / (chance * Float64(at.scenarios)))
