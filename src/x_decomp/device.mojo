@@ -1220,7 +1220,7 @@ def als_cg_kernel(
 ):
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u < Int(n):
-        var none = I32Ptr(unsafe_from_address=Int(0))  # (a dense row reads no list)
+        var none = c.unsafe_bitcast[Int32]()  # (a dense row reads no list; a pointer made from a number reads zeros on Apple)
         steps.unsafe_store(
             u, als_cg_row[ALS_STORED](c, y, yty, x, s, none, none, u, u, Int(m), Int(f), reg, Float32(0), Int(cg))
         )
@@ -1401,7 +1401,7 @@ def als_block_kernel[SH: Bool](
     var sh = stack_allocation[ALS_SH_CELLS if SH else 1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var bad = stack_allocation[1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     var u = Int(block_idx.x)
-    var none = I32Ptr(unsafe_from_address=Int(0))  # (a dense row reads no list)
+    var none = c.unsafe_bitcast[Int32]()  # (a dense row reads no list: as in `als_cg_kernel`)
     als_block_body[SH, ALS_STORED](c, none, none, y, yty, x, s, flags, sh, bad, u, u, m, f, su, si, reg, Float32(0))
 
 
