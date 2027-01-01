@@ -47,6 +47,10 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var n = call.in_shapes[start_at].count()
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
     var wrt = call.text("wrt", "")
+    if wrt == "t0":
+        # (lane w1419) the derivative in t0 starts at -f(t0, y0, args), which moves with y0 and args: that part of the adjoint is not written, and
+        # half a gradient is none
+        return False
     var of_y0 = wrt != "args"
     var of_numbers = wrt != "y0" and k > 0
     var devices = 0
@@ -227,4 +231,4 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
 def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' four fields, with rtol, atol and max_step given as "
-                  + "numbers")
+                  + "numbers; not with wrt='t0', whose derivative starts at -f(t0, y0)")

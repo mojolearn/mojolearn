@@ -33,6 +33,11 @@ A TEST states what the session counts (Session.function_report: uploads and down
   identity.residency.counted.<path>    of a function that has no test of zero copies, where its docs state what the host does (residency_calls.py
                                        `counted_call`): the call twice, and the copies it makes, which are not none: a download for each
                                        tensor that the host reads, an upload of an answer that lies in host memory
+  identity.residency.setting.<path>.<argument>
+                                       of a function and an argument that its docs say is read on the host (bounds, a structure, a start) and
+                                       that no test above gives it as a tensor: the shortest hand-written verify test that gives it one, with
+                                       every such argument a tensor: a download for each, and every other array read where it lies. The catalog
+                                       shows the count; it does not decide the operation's class, since a call without the argument makes none
   of an estimator: the class made at the case's construction, its fit, and its transform (else its predict) twice, as above
   of stats: the functions of one law, at most GROUP_MOST of them, are one test (a law's functions share an entry; 2,500 operations are laws')
 THE NUMBERS an operation answers are judged by its own tests, never here: these state the copies alone. RESIDENCY IS MEANINGFUL ON A GPU
@@ -56,10 +61,14 @@ WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it:
   value     nothing is lent: the operation takes numbers alone, or whole numbers that size its answer, and no doc states where that is made
   form      the case has an argument that a tensor or a number is not (a text, a table, a callable), and no recipe has another
   cpu       the operation is not served on a GPU
+  outside   it reads or writes a file or the process's own state (the schema's "process_state"): no Session calls it, so no row counts it
   no case   the case file has none that is plain (it expects a refusal, or makes an object first), and no verify test is a recipe
-  by hand   a hand-written verify test counts its copies already, and none is generated
-  listed    tools/ops/residency_tests_listed.tsv: path, form (`all`, `backward`, `step`, `library`, `counted`), why. A row whose operation
-            has no such test fails this tool
+  by hand   a hand-written verify test counts its copies already, none or some, and none is generated
+  listed    tools/ops/residency_tests_listed.tsv: path, form (`all`, `backward`, `step`, `library`, `counted`, `setting`), why. A row whose
+            operation has no such test fails this tool
+  chained   it is lent nothing, and a test of a function that reads its answer calls it first: its copies stand in that test's report
+  setting   an ARGUMENT, not an operation (its path, a dot, its name): the docs say that the host reads it, and no verify test gives it in a
+            form that a tensor can stand for
 
 DETERMINISTIC: the order is the paths' byte order; no date, commit or measured number is written, and what this reads of the verify tests (which
 arguments' gradients are read, which copies are counted, the recipes) leaves its own files out. PARALLEL: the cases' lines, the verify tests'
@@ -71,6 +80,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -84,8 +94,8 @@ import residency_recipes as recipes  # noqa: E402
 import rule_readers  # noqa: E402
 from adapter_templates import plan, python_template as PT, views  # noqa: E402
 from residency_calls import (  # noqa: E402
-    NODE, Call, Tensor, Untested, construct_json, counted_call, function_answer, lend_arrays, lend_defaults, lend_values, method_answer, places,
-    tensor_of, value_json)
+    NODE, Call, Tensor, Untested, construct_json, counted_call, function_answer, host_settings, lend_arrays, lend_defaults, lend_values,
+    method_answer, places, tensor_of, value_json)
 
 LANES = "src/core/schema/verify_lanes.d"
 PREFIX = "residency_gen_"
@@ -101,8 +111,9 @@ PATCH = "autograd/sabotage/residency_first_array_home.patch"
 RULE_ARM = ("residency-rule-calls", "autograd/sabotage/residency_rule_array_home.patch", "stats.norm.cdf")
 #: the most functions of one law in a test: a refusal hides those after it, and a test a function would be 2,500 more
 GROUP_MOST = 6
-FORMS = ("all", "backward", "step", "library", "counted")
-BACKWARD, STEP, LIBRARY, COUNTED = ("identity.residency.%s." % form for form in FORMS[1:])
+FORMS = ("all", "backward", "step", "library", "counted", "setting")
+BACKWARD, STEP, LIBRARY, COUNTED = ("identity.residency.%s." % form for form in FORMS[1:5])
+SETTING = gen_catalog.SETTING_TESTS
 #: the arm of the counted tests: its name and its patch, which leaves both counts out
 COUNT_ARM = ("residency-counted", "autograd/sabotage/residency_copies_unsaid.patch")
 #: the arm of the tests whose function is given numbers alone: its answer is made in host memory
@@ -180,6 +191,15 @@ class Library:
                 found.setdefault(name, []).append((size, lane, x))
         self.recipes = {name: [x for _, _, x in sorted(held, key=lambda f: f[:2])[:recipes.TRIED]] for name, held in found.items()}
 
+    def read_settings(self, wanted):
+        """{(a function, an array of `wanted[function]`): the shortest verify tests that give it, TRIED at most}."""
+        found = {}
+        for part in fork_map.fork_map(lambda path: recipes.settings_read(path, wanted), self.hand):
+            for name, keys, size, lane, x in part:
+                for key in keys:
+                    found.setdefault((name, key), []).append((size, lane, x))
+        return {at: [x for _, _, x in sorted(held, key=lambda f: f[:2])[:recipes.TRIED]] for at, held in found.items()}
+
     def callable(self, f, product=False):
         """Refuses a function (its plan) that no GPU serves or no Session calls (`product`: one that answers an object to a later call)."""
         if "gpu" not in f["devices"]:
@@ -188,7 +208,9 @@ class Library:
         # (an array that it writes where that lies, torch.nn.init's tensor: a node is given the tensor, which plan.py `in_session` does not
         # offer under a name of its own)
         written = any(a.get("inplace") and a.get("device_write") and not a.get("optional") for a in row.get("arrays") or [] if isinstance(a, dict))
-        if f["c_pending"] or not (product or written or plan.in_session(f)) or row.get("process_state"):
+        if row.get("process_state"):
+            raise Untested("outside", "it reads or writes a file or the process (its schema's process_state), so no Session calls it")
+        if f["c_pending"] or not (product or written or plan.in_session(f)):
             raise Untested("form", "no Session calls it")
 
     def served(self, path, names):
@@ -320,6 +342,30 @@ def chained(lib, name, said):
     raise said
 
 
+def setting_chains(lib, path, given, held):
+    """([(an array of function `path` that its docs give to the host, the Chain of a call that is lent it)], [(an array, why it has none)]);
+    `given`: what Library.read_settings found; `held`: the arrays whose copies another test counts. An array that the chain of one before it
+    is lent too has none of its own."""
+    f, out, left, held = lib.functions[path], [], [], set(held)
+    for key in host_settings(f, lib.schema.get(path) or {}):
+        if key in held:
+            continue
+        said = Untested("form", "no verify test gives it")
+        for x in given.get((path, key), ()):
+            try:
+                chain = recipes.setting_chain(lib, recipes.of_lane(x), path, key)
+            except (Untested, KeyError, TypeError, ValueError) as lost:  # (as `chained`)
+                said = lost if isinstance(lost, Untested) else Untested("form", "a recipe in a form not read here (%s: %s)" % (
+                    type(lost).__name__, lost))
+                continue
+            out.append((key, chain))
+            held.update(chain.nodes[-1].home)
+            break
+        else:
+            left.append((key, said.why))
+    return out, left
+
+
 def counted_by_hand(lib, name):
     """Whether a hand-written verify test counts the copies of a function, or of a method of a class."""
     return any(path == name or path.startswith(name + ".") for path in lib.counted)
@@ -409,11 +455,12 @@ class Text:
         self.rows.append({"function": path, "uploads": up, "downloads": down})
         return name
 
-    def link(self, call, tensors, answers, answered=False, up=0):
+    def link(self, call, tensors, answers, answered=False, up=0, more=0):
         """A node of a chain on the tensors `tensors`; `answers`: what the chain's nodes answered so far, first answers alone (the others:
-        `picked`)."""
+        `picked`); `more`: copies beside those the Call states."""
         arguments, nodes = call.numbered()
-        return self.node(call.path, arguments, tensors + [self.picked[j] if isinstance(j, tuple) else answers[j] for j in nodes], answered, up=up)
+        return self.node(call.path, arguments, tensors + [self.picked[j] if isinstance(j, tuple) else answers[j] for j in nodes], answered, up=up,
+                         down=(call.down or 0) + call.heads + more)
 
     def pick(self, which, asked):
         """Names for the answers of the chain's node `which`, the last call, that later nodes ask for beside its first (`asked`)."""
@@ -479,6 +526,16 @@ COUNTED_NOTE = ("%s at its default-settings case, called twice, and what crosses
 COUNTED_SOURCE = ("By definition: a tensor that a function reads on the host comes home once a call (src/autograd/ops_api.mojo `_function_lend`), and "
                   "an answer in host memory goes up once, when an operation reads it (`function_records`). Fault arm residency-counted on a GPU "
                   "library: neither is counted, 0 for what is stated: WRONG.")
+SETTING_NOTE = ("%s as in %s, called twice, with %s as tensors of the session, and what crosses between host and device on a GPU library. %s No "
+                "other array crosses. The report is in no digest, since a CPU library copies nothing. A tensor of the test is read back, which "
+                "the tamper moves.")
+#: of the calls that are given a record (an agent, a policy, a model), by whose settings the host lays the launches out
+HEADS_SAID = "%s reads the settings of what it is given there on the host, as its doc says, %d download(s) a call"
+HOSTED_SAID = ("the record that %s makes of numbers is in host memory, where the first call reads it; the second is given it as a tensor, so it goes up "
+               "once and its settings come home, %d download(s)")
+HEADS_SOURCE = ("By definition: what a function reads of a lent array on the host is counted (src/core/device_lent.mojo `lent_home`; how often: the "
+                "schema's head_home), and an answer in host memory goes up once, when an operation reads it (src/autograd/ops_api.mojo "
+                "`function_records`). Fault arm residency-counted on a GPU library: neither is counted, 0 for what is stated: WRONG.")
 BACK_NOTE = ("The backward through %s at its default-settings case: the sum of the answer with respect to %s. No array crosses, in the call (the first "
              "report) or in any function that the session ran up to the end of the backward, those its rule calls included (the second, "
              "the session's whole count). The gradient is read back after them.")
@@ -561,6 +618,21 @@ def counted_lane(name, call):
     return by_column(lane(COUNTED + name, COUNTED_NOTE % (call.path, moved_said(call)), t, False, COUNTED_SOURCE, False), t.rows)
 
 
+def setting_lane(name, key, chain):
+    """The test of a function given `key`, an array its docs give to the host, twice: that array's copies (and those of the other such arrays
+    of the call), and none of the arrays it reads where they lie."""
+    last = chain.nodes[-1]
+    t = Text(chain, slug_of("setting-%s-%s" % (name, key)))
+    given = [[t.tensor(x) for x in call.tensors] for call in chain.nodes]
+    answers = linked(t, chain, given)
+    again = [t.again(n) if x.dtype == "F32" else n for x, n in zip(last.tensors, given[-1])]
+    t.read(last.reader, t.link(last, again, answers, last.reader is not None, int(last.up)))
+    t.calls.append(FIELDS)
+    t.tampered([])
+    return by_column(lane("%s%s.%s" % (SETTING, name, key), SETTING_NOTE % (name, chain.source, " and ".join(last.home), moved_said(last)), t, False,
+                          COUNTED_SOURCE, False), t.rows)
+
+
 def backward_of(t, answers):
     """The backward of the sum of every answer, and the two reports after it."""
     total = None
@@ -623,6 +695,11 @@ def linked(t, chain, given, reader=None):
     return answers
 
 
+def moves(chain):
+    """Whether a call of `chain` makes copies that are stated of it: its test is one of stated copies, and it has none of a backward."""
+    return any(call.moves() for call in chain.nodes)
+
+
 def chain_lane(name, chain, arm, back=False, library=False):
     """The test of a call that needs something made first, twice; with `back`, once and the backward; with `library`, twice on programs that
     call a function of the library."""
@@ -641,7 +718,13 @@ def chain_lane(name, chain, arm, back=False, library=False):
     def again(k):
         return [t.again(n) if x.dtype == "F32" else n for x, n in zip(chain.nodes[k].tensors, given[k])]
     if same:
-        answer = t.link(last, again(-1), answers, last.reader is not None, int(last.up))
+        # (a record made in host memory is given the second time as a tensor: it goes up once, when that operation reads it)
+        lent = list(answers)
+        for node in last.hosted:
+            lent[node] = t.again(answers[node])
+            t.rows[node]["uploads"] += 1
+        up = last.up and (last.formed or not last.hosted)  # (given the tensor, a function whose answer is not made on the host leaves it there)
+        answer = t.link(last, again(-1), lent, last.reader is not None, int(up), sum(last.hosted.values()))
     else:
         answer = linked(t, chain, [again(k) for k in range(len(chain.nodes))], last.reader)[-1]
     t.read(last.reader, answer)
@@ -650,6 +733,14 @@ def chain_lane(name, chain, arm, back=False, library=False):
     note = CHAIN_NOTE % (said, chain.source, "" if same else "on a new object and ") + stated_note(chain.nodes)
     if library:
         note += LIBRARY_NOTE % recipes.THROUGH[0]
+    if moves(chain):
+        said = "; ".join(filter(None, [HEADS_SAID % (n.path, n.heads) if n.heads else "" for n in chain.nodes] + [
+            HOSTED_SAID % (chain.nodes[node].path, copies) for node, copies in last.hosted.items()]))
+        if last.up and (last.formed or not last.hosted):
+            said += "; the answer of %s, which is in host memory, goes up once, when an operation reads the second one" % last.path
+        note = note.replace("No array crosses.", "What crosses between host and device on a GPU library: %s. The report is in no digest, since a CPU "
+                            "library copies nothing." % said)
+        return by_column(lane(COUNTED + name, note, t, False, HEADS_SOURCE, False), t.rows)
     return host_answers(lane((LIBRARY if library else "identity.residency.") + name, note, t, False, SOURCE % arm, False), [last], t.rows)
 
 
@@ -711,6 +802,8 @@ def groups(calls):
 
 #: why an operation that a person's test counts has none of these
 HAND = "a hand-written verify test counts its copies"
+#: of one that makes some in every call that is counted: a policy's record, whose settings the host lays the launches out by
+HAND_MOVED = "a hand-written verify test counts the copies that it makes"
 
 
 def found(lib, operations, listed):
@@ -724,6 +817,7 @@ def found(lib, operations, listed):
             return make(lib, given)
         except Untested as why:
             return why
+    moved = frozenset(lib.brings)
     lib.brings |= {path for path, form in listed if form == "all"}
     out = fork_map.fork_map(first, operations)
 
@@ -742,7 +836,7 @@ def found(lib, operations, listed):
             chain = chained(lib, name(operation), why)
         except Untested as said:
             return said
-        chain.counted = counted_by_hand(lib, name(operation))
+        chain.counted = counted_by_hand(lib, name(operation)) or (moves(chain) and counted_by_hand(SimpleNamespace(counted=moved), name(operation)))
         return chain
     for k, x in zip(left, fork_map.fork_map(second, left)):
         out[k] = x
@@ -753,6 +847,8 @@ def found(lib, operations, listed):
         operation, why = operations[k], out[k]
         if counted_by_hand(lib, name(operation)):
             return Untested("by hand", HAND)
+        if counted_by_hand(SimpleNamespace(counted=moved), name(operation)):
+            return Untested("by hand", HAND_MOVED)
         if (operation[0], "counted") in listed:
             return Untested("listed", listed[operation[0], "counted"])
         try:
@@ -777,8 +873,13 @@ def made(lib, listed):
     for (path, _, given), x in zip(operations, found(lib, operations, listed)):
         if isinstance(x, Untested):
             left.append((path, x.what, x.why))
+        elif isinstance(x, Call) and x.heads:  # (a plain case that gives a record as numbers: its settings come home, as in a chain)
+            chain = recipes.Chain([x], [], "its default-settings case")
+            others.setdefault(views.domain(path), []).append((path, given, chain))
         else:
             (functions if isinstance(x, Call) else others).setdefault(views.domain(path), []).append((path, given, x))
+    counted_there = {path: {k for k, v in x.arguments.items() if places(v)} for held in functions.values() for path, _, x in held
+                     if x.down is not None}
     public_paths = {o[0] for o in operations}
     out, used = {}, {key for key in listed if key[1] in ("all", "counted") and key[0] in public_paths}
 
@@ -787,7 +888,20 @@ def made(lib, listed):
         if (path, form) in listed:
             used.add((path, form))
         return (path, form) not in listed
-    for domain in sorted(set(functions) | set(others)):
+    # the arguments that the host reads: of every function that a GPU serves, but one whose call alone brings numbers home (a hand-written test
+    # counts them, or a row of LISTED says so: the copies of the argument could not be told from those)
+    wanted = {}
+    for path, make, _ in operations:
+        if make is function_call and path not in lib.brings and "gpu" in lib.functions[path]["devices"]:
+            settings = host_settings(lib.functions[path], lib.schema.get(path) or {})
+            if settings and asked(path, "setting"):
+                wanted[path] = settings
+    settings, paths = {}, sorted(wanted, key=str.encode)
+    told = lib.read_settings(wanted)
+    for path, (chains, lost) in zip(paths, fork_map.fork_map(lambda p: setting_chains(lib, p, told, counted_there.get(p, ())), paths)):
+        settings.setdefault(views.domain(path), []).extend((path, key, chain) for key, chain in chains)
+        left += [("%s.%s" % (path, key), "setting", why) for key, why in lost]
+    for domain in sorted(set(functions) | set(others) | {d for d, held in settings.items() if held}):
         arm, calls, through = arm_of(domain), [x for _, _, x in functions.get(domain, []) if x.down is None], False
         lanes = [forward_lane(name, held, arm) for name, held in groups(calls)]
         lanes += [backward_lane(name, held, arm) for name, held in groups([c for c in calls if c.leaves and asked(c.path, "backward")])]
@@ -799,25 +913,44 @@ def made(lib, listed):
                 continue
             if x.counted:  # (its own call; a step of training is another test)
                 left.append((path, "by hand", HAND))
+            elif (moves(x) or not x.nodes[-1].lies()) and (path, "counted") in listed:
+                left.append((path, "listed", listed[path, "counted"]))
             else:
                 lanes.append(chain_lane(path, x, arm))
-                if x.nodes[-1].leaves and asked(path, "backward"):
+                if x.nodes[-1].leaves and not moves(x) and asked(path, "backward"):
                     lanes.append(chain_lane(path, x, arm, back=True))
             step = None if isinstance(given, str) else trained(given, x)
             if step and asked(path, "step"):
                 lanes.append(training_lane(path, *step, arm))
-            if x.setup and not through and asked(path, "library"):
+            if x.setup and not through and not moves(x) and x.nodes[-1].tensors and asked(path, "library"):
                 through = True
                 lanes.append(chain_lane(path, x, arm, library=True))
         lanes += [counted_lane(path, x) for path, _, x in functions.get(domain, []) if x.down is not None]
+        lanes += [setting_lane(*x) for x in settings.get(domain, [])]
         if lanes:
             out[domain] = lanes
+    # (a function that is lent nothing and makes what the next one reads, a policy, a library: its row stands in that one's report)
+    beside = chained_in(x for domain in sorted(out) for x in out[domain])
+    left = [(path, "chained", "its copies are stated in the test %s" % beside[path]) if what in ("value", "no case", "form") and path in beside
+            else (path, what, why) for path, what, why in left]
     left.sort(key=lambda row: row[0].encode())
     idle = sorted(set(listed) - used)
     if idle:
         raise SystemExit("gen_residency_tests: %s: no operation has a test that these rows leave out: %s" % (
             LISTED, ", ".join("%s (%s)" % key for key in idle)))
     return out, left
+
+
+def chained_in(lanes):
+    """{a function that the tests `lanes` call before the one they are of: the first of those tests}. The rows of a test's report are its
+    session's function calls, in order, whole."""
+    out = {}
+    for x in lanes:
+        called = [v["text"] for c in x["calls"] if c["method"] == "function" and "on" not in c for v in c["values"] if v["key"] == "function"]
+        for path in called[:-1]:
+            if path != called[-1]:
+                out.setdefault(path, x["lane"])
+    return out
 
 
 def file_text(domain, lanes):
@@ -840,7 +973,7 @@ def file_text(domain, lanes):
 
 def form_of(name):
     """The form of a test by its name (no module of the library has a form's word for its name)."""
-    return next((form for form, head in zip(FORMS[1:], (BACKWARD, STEP, LIBRARY, COUNTED)) if name.startswith(head)), "all")
+    return next((form for form, head in zip(FORMS[1:], (BACKWARD, STEP, LIBRARY, COUNTED, SETTING)) if name.startswith(head)), "all")
 
 
 def lent(x):
@@ -853,12 +986,14 @@ def arm_rows(tests):
     give it none, whose answers stay; that of the counted tests; and the row of the rules' calls."""
     rows, rule, path, answers, counted = [], *RULE_ARM[1:], [], []
     for domain, lanes in sorted(tests.items()):
-        first, alone = {}, [x["lane"] for x in lanes if not lent(x) and form_of(x["lane"]) != "counted"]
+        # (`formed`: given numbers and programs alone, and its answer made in host memory: the one copy it states is the answer's)
+        first, without = {}, [x for x in lanes if not lent(x) and form_of(x["lane"]) != "counted"]
+        alone = [x["lane"] for x in without if "skip_fields" not in x]
+        formed = [x["lane"] for x in without if "skip_fields" in x]
         for x in lanes:
-            if x["lane"] not in alone:
+            if x["lane"] not in alone and x["lane"] not in formed:
                 first.setdefault(form_of(x["lane"]), x["lane"])
-        if "counted" in first:
-            counted.append("core:" + first.pop("counted"))
+        counted += ["core:" + first.pop(form) for form in ("counted", "setting") if form in first] + ["core:" + name for name in formed[:1]]
         answers += ["core:" + name for name in alone[:1]]
         if not first:
             continue
@@ -871,8 +1006,8 @@ def arm_rows(tests):
             "of numbers alone is answered in host memory and goes up: uploads 1 where the tests, the first of each domain, state 0: WRONG."))))
     if counted:
         rows.append("\t".join((COUNT_ARM[0], COUNT_ARM[1], "capi", "gpu", ",".join(counted), (
-            "What a function brings home and what goes up of its answer are not counted (src/autograd/ops_api.mojo `_function_lend`, "
-            "`function_records`): 0 where the tests, the first of each domain, state a copy: WRONG."))))
+            "What a function brings home, by its lending or itself, and what goes up of its answer are not counted (src/autograd/ops_api.mojo "
+            "`_function_run`, `_function_lend`, `function_records`): 0 where the tests, the first of each domain, state a copy: WRONG."))))
     held = [x["lane"] for lanes in tests.values() for x in lanes if form_of(x["lane"]) == "backward" and any(
         v.get("text") == path for c in x["calls"] for v in c.get("values") or [])]
     if held:
@@ -910,9 +1045,9 @@ def main(argv=None, repo=REPO):
     why = {}
     for _, word, _ in left:
         why[word] = why.get(word, 0) + 1
-    print("gen_residency_tests: %d tests (%d of a backward, %d of steps of training, %d through the library, %d of stated copies) in %d domains; "
-          "without a test: %s" % (
-              len(lanes), kinds["backward"], kinds["step"], kinds["library"], kinds["counted"], len(tests),
+    print("gen_residency_tests: %d tests (%d of a backward, %d of steps of training, %d through the library, %d of stated copies, %d of an argument "
+          "that the host reads) in %d domains; without a test: %s" % (
+              len(lanes), kinds["backward"], kinds["step"], kinds["library"], kinds["counted"], kinds["setting"], len(tests),
               ", ".join("%d %s" % (n, w) for w, n in sorted(why.items())) or "none"))
     if args.why:
         args.why.write_text("".join("\t".join(row) + "\n" for row in [("path", "what", "why")] + left))

@@ -219,9 +219,10 @@ def passed_on(passed, keys, tests):
     return [v for v in VENDORS if tests and all(passed.get((v, t), ("",))[0] == keys[t] for t in tests)]
 
 
-def function_residency(f, answers, stays, process_state=False, on=()):
+def function_residency(f, answers, stays, process_state=False, on=(), array_host=""):
     """(the class of RESIDENCY of the function plan `f`, why). `stays`: a verify test states no copy of it; `on`: the vendors on which those
-    tests passed; `process_state`: the word of its schema row; `answers`: its visible outputs."""
+    tests passed; `process_state`: the word of its schema row; `answers`: its visible outputs; `array_host`: what the schema row of a required
+    array of it states of the host (`stated_host`)."""
     if stays:
         return RESIDENT if on else WRITTEN, ""
     if not f["arrays"] and not any(not no_axis(o) and is_array(o) for o in answers):
@@ -234,7 +235,7 @@ def function_residency(f, answers, stays, process_state=False, on=()):
         return HOST_STATED, "it reads a text, which the host holds (its schema's dtypes)"
     if answers and all(map(is_text, answers)):
         return HOST_STATED, "it answers a text, which the host holds (its schema's dtypes)"
-    said = stated_host(f["doc"])
+    said = stated_host(f["doc"]) or array_host
     return (HOST_STATED, said) if said else (MISSING, "")
 
 

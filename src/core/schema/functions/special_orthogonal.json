@@ -119,7 +119,7 @@
     },
     {
       "name": "roots_jacobi",
-      "doc": "The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.",
+      "doc": "The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n, alpha and beta are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.",
       "signature": ["n", "alpha", "beta", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 93}, "arrays": ["n", "alpha", "beta"], "host_read": ["n", "alpha", "beta"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
@@ -130,7 +130,7 @@
     },
     {
       "name": "roots_gegenbauer",
-      "doc": "The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.",
+      "doc": "The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.",
       "signature": ["n", "alpha", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 94}, "arrays": ["n", "alpha"], "host_read": ["n", "alpha"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
@@ -141,7 +141,7 @@
     },
     {
       "name": "roots_genlaguerre",
-      "doc": "The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).",
+      "doc": "The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).",
       "signature": ["n", "alpha", "mu", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 95}, "arrays": ["n", "alpha"], "host_read": ["n", "alpha"], "params": ["mu", "device"],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},

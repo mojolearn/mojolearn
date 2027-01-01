@@ -160,6 +160,24 @@ def lu_launch[CELL: Int, DEVICE: Bool](units: Int, work: Int, a: LuArgs, t: StIn
         return LU_RAN_HOST
 
 
+def _clear[DEVICE: Bool](mut words: StWords[DType.uint64, DEVICE]) raises:
+    """Zeros, where the words are: one fill of the buffer, or one split of the host's list."""
+    comptime if DEVICE:
+        words.held[0].enqueue_fill(UInt64(0))
+    else:
+        var count = words.count
+        var tasks = sp_tasks(count, count)
+        var chunk = host_predict_chunk(count, tasks)
+        var at = words.at()
+
+        def part(t: Int) {imm at, imm count, imm chunk}:
+            for k in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's words
+                at[unsafe_offset=k] = UInt64(0)
+
+        host_parallelize(part, tasks)
+        _ = len(words.host)  # written through its address above
+
+
 struct SparseLu[DEVICE: Bool](Movable):
     var plan: LuPlan
     var rules: LuRules
@@ -198,6 +216,19 @@ struct SparseLu[DEVICE: Bool](Movable):
             st_wait[Self.DEVICE]()  # (the uploads above read the plan)
             return
         sp_send(self.w, self.head, W_VALUES)
+        self._numbers(a)
+
+    def remake(mut self, a: SpCsr) raises:
+        """The factorization again, of a matrix of the same structure, entry for entry, with other values: the plan, its tables, the
+        fronts' room and the right sides stay. Waits."""
+        if self.plan.singular or self.plan.wide:
+            return
+        sp_send(self.z, self.plan.z, len(self.plan.z))  # (the state a factorization starts from)
+        _clear(self.v)
+        self._numbers(a)
+
+    def _numbers(mut self, a: SpCsr) raises:
+        """The values of A to the run, and their factorization from the plan's first state. Waits."""
         if len(a.there) > 0:  # (values on the device: one copy there)
             self.w.load_from(Int(a.there[0].unsafe_ptr()), a.nnz(), W_VALUES, True)
         else:

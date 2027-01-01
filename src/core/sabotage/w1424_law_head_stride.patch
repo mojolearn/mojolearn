@@ -1,0 +1,8 @@
+diff --git a/core/dist_law_entry.mojo b/core/dist_law_entry.mojo
+--- a/core/dist_law_entry.mojo
++++ b/core/dist_law_entry.mojo
+@@ -341,3 +341,3 @@
+         var first = r.hold(words)
+-        r.cell(DLC_WORDS, words, r.plan(Spread(1, one.copy()), one), which, which, law, count, 1, first)
++        r.cell(DLC_WORDS, words, r.plan(Spread(1, one.copy()), one), which, which, law, 1, 1, first)  # SABOTAGE w1424-law-head-stride: the words of a law on the device are read one after another, not a parameter's apart
+         var home = List[UInt64](length=words, fill=D64_ZERO)

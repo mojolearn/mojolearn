@@ -392,6 +392,11 @@ def lane_transfers(lane):
     return out
 
 
+#: the generated verify tests (tools/ops/gen_residency_tests.py) of a function given an argument that its docs say is read on the host: each
+#: states that argument's copies, one a tensor
+SETTING_TESTS = "identity.residency.setting."
+
+
 #: the row of a report that is the session's whole count (Session.function_report, its field "total"): every function it ran, those that a
 #: derivative rule's programs call included
 WHOLE = "*"
@@ -642,6 +647,11 @@ class Source:
                 if isinstance(entry, dict):
                     name = (module + "." if module else "") + str(entry.get("name"))
                     said = {k: v for k, v in entry.items() if k in ("keywords", "since", "process_state")}
+                    # (lane w1424: what a required array's own row says is read on the host; an optional one that no call need give says nothing of it)
+                    told = next(filter(None, (capability_facts.stated_host(a.get("doc")) for a in entry.get("arrays") or []
+                                              if isinstance(a, dict) and not a.get("optional"))), "")
+                    if told:
+                        said["array_host"] = told
                     if said:
                         self.words[name] = said
                     for owner, holder in [(name, entry)] + [("%s.%s" % (name, m.get("name")), m) for m in entry.get("methods") or []
@@ -760,8 +770,12 @@ class Source:
 
     def transfers(self, paths, fits):
         """(whether a test states no copy, the copies counted, the vendors on which every test that decides passed) of an operation's paths;
-        `fits`: those whose count decides."""
-        rows = [(path, *row) for path in paths for row in self.moved.get(path, [])]
+        `fits`: those whose count decides. A copy of an optional argument that the docs give to the host (SETTING_TESTS) is counted and shown,
+        and decides nothing: a call that leaves the argument out makes none."""
+        every = [(path, *row) for path in paths for row in self.moved.get(path, [])]
+        rows = [row for row in every if not row[3].startswith(SETTING_TESTS)]
+        optional = ["%s: %d to the device and %d from it in one call given an argument that the host reads (counted by the verify test %s)" % row
+                    for row in dict.fromkeys(every) if row[3].startswith(SETTING_TESTS) and row[2] and not row[1]]
         crossed = {}
         for path, up, down, test in rows:
             if up or down:
@@ -769,7 +783,7 @@ class Source:
                     path, up, down, test))
         deciding = {test for path, _, _, test in rows if path in fits}
         stays = not crossed and bool(deciding)
-        return stays, list(crossed.values()), capability_facts.passed_on(self.passed, self.keys, deciding) if stays else []
+        return stays, list(crossed.values()) + optional, capability_facts.passed_on(self.passed, self.keys, deciding) if stays else []
 
     def backward(self, tests):
         """Whether a test states no copy in an operation's backward (`tests`: those that do), and whether a GPU passed them all."""
@@ -852,7 +866,8 @@ class Source:
                       gradient_reason=self.gradient_reason(bool(within) or self.has_rule(path, words),
                                                            capability_facts.reason_of_function(answers(f), f["arrays"], f["params"]),
                                                            path),
-                      residency=capability_facts.function_residency(f, answers(f), stays, process_state, on),
+                      residency=capability_facts.function_residency(f, answers(f), stays, process_state, on,
+                                                                    self.words.get(path, {}).get("array_host", "")),
                       **self.backward(self.backs.get(path, ())), twice=bool(within) and self.rules.twice_differentiable(path),
                       takes=takes_words(f["arrays"], f["params"]), gives=answers_words(answers(f)),
                       restrictions=gradient + (["Not offered in Python: %s" % unwritten] if unwritten else []))

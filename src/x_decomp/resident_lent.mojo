@@ -40,6 +40,7 @@ from x_decomp.descriptor_schema import (
 )
 from x_decomp.householder_qr import qr_factor, qr_slice_count
 from x_decomp.linalg_public_device import device_svdvals_into
+from x_decomp.part_cell import part_source
 from x_decomp.resident import dev_gemm_run, pool_buffer
 
 comptime _I32_MAX = 2147483647
@@ -80,22 +81,8 @@ def part_kernel[part: Int](src: F32Ptr, dst: F32Ptr, n: Int32):
     if t >= nn * nn:
         return
     var i = t // nn
-    var j = t - i * nn
-    var at = t
-    var kept = True
-    comptime if part == XD_PART_SYM_LOWER:
-        at = max(i, j) * nn + min(i, j)
-    elif part == XD_PART_SYM_UPPER:
-        at = min(i, j) * nn + max(i, j)
-    elif part == XD_PART_LOWER:
-        kept = j <= i
-    elif part == XD_PART_UPPER:
-        kept = j >= i
-    elif part == XD_PART_DIAGONAL:
-        kept = i == j
-    else:
-        kept = j - i <= 1 and i - j <= 1
-    dst.unsafe_store(t, src.unsafe_load(at) if kept else Float32(0))
+    var at = part_source(part, nn, i, t - i * nn)
+    dst.unsafe_store(t, src.unsafe_load(at) if at >= 0 else Float32(0))
 
 
 def dev_part_run(src: Int, dst: Int, n: Int, part: Int) raises -> Int:

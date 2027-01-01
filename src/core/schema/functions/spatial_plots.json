@@ -9,7 +9,7 @@
       "entry_result": true
     },
     "arrays": {
-      "points": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Points cannot contain NaN", "doc": "The points of the diagram, (npoints, 2)."},
+      "points": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Points cannot contain NaN", "doc": "The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there."},
       "simplices": {"role": "indices", "positions": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[m,k]", "pack": {"address": 1}, "doc": "The diagram's simplices."}
     },
     "params": {

@@ -13,6 +13,7 @@
  11 quantile_update_vjp   the gradient of a running quantile in its values     12 learn_vjp   that of what 4 answered of a regressor's rows
  13 make_micro      a CluStream or a DenStream without a micro-cluster (I_KIND); 5 answers the nearest one of each row
  14 cluster         a batch into it     15 micro_clusters   what it holds
+ 16 cluster_many_vjp   the gradient of what 14 leaves in the rows and in the record before them
 
 THE REQUEST: streaming/request.mojo names every word. The work is float64 on every column. A record is a float64 array that the caller holds, so the
 library keeps nothing of a stream between two calls. Of a call that was lent an array on the device every answer stays there; what comes home is a
@@ -33,7 +34,7 @@ from streaming.drift import (
     DetectorAnswers, DetectorAsked, detector_fed_on, detector_made_on, detector_words, ks_critical, quantile_pulled_on, window_pulled_on,
 )
 from streaming.learn import TreeShape, tree_answered_on, tree_learned_back_on, tree_learned_on, tree_made_on, tree_pulled_on, tree_told_on
-from streaming.micro import micro_answered_on, micro_learned_on, micro_made_on, micro_told_on
+from streaming.micro import micro_answered_on, micro_learned_on, micro_made_on, micro_pulled_on, micro_told_on
 from streaming.micro_cells import (
     MICRO_MAGIC, MK_CLUSTREAM, MS_D, MS_EPSILON, MS_FACTOR, MS_FADE, MS_KIND, MS_LEAST, MS_PERIOD, MS_Q, MS_SPEED, MS_WINDOW, micro_words,
 )
@@ -71,8 +72,9 @@ comptime ST_FN_LEARN_VJP = 12
 comptime ST_FN_MAKE_MICRO = 13
 comptime ST_FN_CLUSTER = 14
 comptime ST_FN_MICRO = 15
-comptime ST_FN_OPERATION_COUNT = 16  # one past the highest code
-comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -;11 quantile_update_vjp -;12 learn_vjp -;13 make_micro -;14 cluster_many -;15 micro_clusters -"
+comptime ST_FN_CLUSTER_VJP = 16
+comptime ST_FN_OPERATION_COUNT = 17  # one past the highest code
+comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -;11 quantile_update_vjp -;12 learn_vjp -;13 make_micro -;14 cluster_many -;15 micro_clusters -;16 cluster_many_vjp -"
 
 comptime _where_root = "mojolearn.streaming."
 comptime _MOST_DEPTH = 1000000000
@@ -414,6 +416,27 @@ def _cluster[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var to = answers.add("model", List[Int](length=1, fill=micro_words(shape.d, shape.most)), MEMBER_F64)
     var labels = answers.add("labels", rows.lead(), MEMBER_I64)
     micro_learned_on[C](shape.d, shape.most, state, x, rows.n, to, labels)
+    answers.mint(result)
+
+
+def _cluster_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """The gradients in the rows and in the record before them, of a number whose gradient in the record after them is given."""
+    var where = String(_where_root) + "cluster_many_vjp"
+    var shape = _micro_of(a, q, where)
+    var rows = st_rows(a, q, shape.d, where)
+    st_required(a, A_GRAD, "grad_model", where)
+    var all = micro_words(shape.d, shape.most)
+    var given = st_shape(q, A_GRAD)
+    if len(given) != 1 or given[0] != all:
+        raise Error("ValueError: " + where + ": grad_model must have the model's shape, (" + String(all) + ",), got shape " + f5_shape_text(given))
+    var state = st_given(a, q, A_STATE)
+    var x = st_given(a, q, A_X)
+    var bar = st_given(a, q, A_GRAD)
+    st_finite(bar, all, "grad_model", where)
+    var answers = StreamAnswers(state.there or x.there or bar.there)
+    var to_x = answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
+    var to_state = answers.add("grad_model", List[Int](length=1, fill=all), MEMBER_F32)
+    micro_pulled_on[C](shape.d, shape.most, state, x, rows.n, bar, to_x, to_state)
     answers.mint(result)
 
 
@@ -793,6 +816,8 @@ def _run[C: WordColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         _cluster[C](a, q, result)
     elif operation == ST_FN_MICRO:
         _micro_clusters[C](a, q, result)
+    elif operation == ST_FN_CLUSTER_VJP:
+        _cluster_vjp[C](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn streaming entry: unknown operation " + String(operation))
 

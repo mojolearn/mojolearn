@@ -45,9 +45,9 @@ from autograd.cast_ops import upload_cast
 from autograd.model_blocks import block_param_sizes, block_tensor_dims, block_tensor_transposed, is_block
 # nn-attention begin
 from autograd.nn_attention import nn_attention_torch_blocks, nn_attention_is
-from autograd.model import SPEC2_VERSION
+from autograd.model_description import SPEC2_VERSION
 # nn-attention end
-from autograd.model import LAYER_CONV1D, LAYER_CONV2D, LAYER_LAYER_NORM, LAYER_LINEAR, SPEC2_ARGS, ModelSpec, conv_in_per_group, ln_bare
+from autograd.model_description import LAYER_CONV1D, LAYER_CONV2D, LAYER_LAYER_NORM, LAYER_LINEAR, SPEC2_ARGS, ModelSpec, conv_in_per_group, ln_bare
 
 #: the dtype code of a bfloat16 source (NumPy has no number for it)
 comptime WI_DTYPE_BF16 = 4096

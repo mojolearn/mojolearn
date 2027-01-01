@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -900,3 +900,3 @@
+     var skew = s.p.sub(seen, s.p.transpose(seen))
+-    var inside = s.p.matmul(s.p.transpose(v), s.p.matmul(skew, v))
++    var inside = s.p.matmul(s.p.transpose(v), s.p.matmul(seen, v))  # SABOTAGE w1419-rule-turn-not-skew: the turn of a projection's columns is made of p' dz and not of what is skew in it
+     var spun = s.p.matmul(v, s.p.matmul(s.p.div(inside, sums), s.p.transpose(v)))

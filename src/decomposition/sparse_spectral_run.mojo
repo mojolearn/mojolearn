@@ -373,20 +373,22 @@ def singular_value[DEVICE: Bool](var a: SpCsr, largest: Bool, mut ran: Int) rais
         return dsqrt64(_top[DEVICE](m, n)) / scale
     var alpha = 1.0
     var sigma = 0.0
-    var rules = LuRules(PERMC_AUTO)
     var whole = _augmented(a, turned, scale, alpha)
     for shift in range(6):  # driver-loop: over the shifts
         if shift > 0 and len(a.there) == 0:
             _shifted(whole, a, alpha)
         if len(a.there) > 0:
             _augmented_there[DEVICE](whole, m.a, m.back, a.rows, n, scale, alpha)
-        var solver = SquareSolver[DEVICE](whole, whole, rules)
-        if solver.singular:
-            return 0.0
-        rules.spec = solver.fronts.plan.order  # (every shift has the first one's structure: the order is chosen once)
-        solver.open_sides(1)
-        m.solver.clear()
-        m.solver.append(solver^)
+        if shift == 0:
+            var solver = SquareSolver[DEVICE](whole, whole, LuRules(PERMC_AUTO))
+            if solver.singular:
+                return 0.0
+            solver.open_sides(1)
+            m.solver.append(solver^)
+        else:  # (every shift has the first one's structure: its plan is made once)
+            m.solver[0].remake(whole, whole)
+            if m.solver[0].singular:
+                return 0.0
         sigma = dsqrt64(alpha / _top[DEVICE](m, n))
         # (below 2^-50 the entries' own rounding decides the value, whatever the shift)
         if (alpha <= 4.0 * sigma and sigma <= 4.0 * alpha) or sigma < 8.881784197001252e-16:

@@ -118,6 +118,8 @@ from x_decomp.matrix_norm_run import (
 )
 from x_decomp.chol_told import chol_told_solve
 from x_decomp.lu_told import lu_told_solve
+from x_decomp.lu_stack import lus_solve, lus_takes
+from x_decomp.part_cell import PART_WHOLE, part_source
 from x_decomp.norm_cell import NORM_MAXABS
 # lane w729: linalg.lu of a rectangular matrix, on this library's column
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -818,7 +820,7 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     of a then b, atleast_2d(a) / atleast_1d(b), a square, b's rows, the broadcast of the two stacks, an empty answer,
     a 1 x 1 a dividing b, then one solve per matrix; every singular matrix raises LinAlgError naming its slice (SciPy's
     words). Each matrix: `_solve_item` (linalg.solve's sequence of one matrix, or the Cholesky factor and solve for
-    'pos'). With check_finite=False an infinity or NaN in a or b gives NaN everywhere (inv's rule: no factor runs).
+    'pos'); a stack of many: the same words from one run over all of them (x_decomp/lu_stack.mojo). With check_finite=False an infinity or NaN in a or b gives NaN everywhere (inv's rule: no factor runs).
     Field x: the broadcast stack's extents, then b's core shape."""
     var lower = q[unsafe_offset=_I_P0] != 0
     var check = q[unsafe_offset=_I_P1] != 0
@@ -890,27 +892,30 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
         return result_mint(-1, fields^)
     var cells = n * n
     var per = n * nrhs
-    var structured = assume != _ASSUME_NONE and assume != _ASSUME_GENERAL
-    var scratch = List[Float32](length=cells if structured or assume == _ASSUME_POS else 1, fill=Float32(0))
-    var scratch_at = Int(scratch.unsafe_ptr())
+    var part = _part_of(assume, lower)
+    var infos = List[Int](length=items, fill=0)
+    var rconds = List[Float64](length=items, fill=1.0)
+    if assume != _ASSUME_POS and lus_takes(items, n):
+        lus_solve(a[unsafe_offset=_A_IN0], False, a[unsafe_offset=_A_IN1], False, Int(x_at), False, _item_indices(out_batch, a_batch),
+                  _item_indices(out_batch, b_batch), n, nrhs, part, transposed, False, infos, rconds)
+    else:
+        var scratch = List[Float32](length=cells if part != PART_WHOLE else 1, fill=Float32(0))
+        var scratch_at = Int(scratch.unsafe_ptr())
+        for m in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
+            var src = a[unsafe_offset=_A_IN0] + _item_index(m, out_batch, a_batch) * cells * 4
+            var rhs = a[unsafe_offset=_A_IN1] + _item_index(m, out_batch, b_batch) * per * 4
+            if part != PART_WHOLE:
+                _part_words(src, _F32P(unsafe_from_address=scratch_at), n, part)
+                src = scratch_at
+            infos[m] = _solve_item(a, q, src, n, rhs, nrhs, assume, transposed, x_at.unsafe_offset(m * per), True, rconds[m])
+        _ = len(scratch)  # read through its address above
     var singular_slices = String("")
     var told = List[String]()  # (the ill-conditioned matrices: `ill_conditioned_told`)
-    var rcond = 1.0
-    for m in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
-        var src = a[unsafe_offset=_A_IN0] + _item_index(m, out_batch, a_batch) * cells * 4
-        var rhs = a[unsafe_offset=_A_IN1] + _item_index(m, out_batch, b_batch) * per * 4
-        if assume == _ASSUME_TRIDIAGONAL:
-            _tridiagonal(src, _F32P(unsafe_from_address=scratch_at), n)
-            src = scratch_at
-        elif structured:
-            _structured(src, _F32P(unsafe_from_address=scratch_at), n, assume, lower)
-            src = scratch_at
-        if _solve_item(a, q, src, n, rhs, nrhs, assume, transposed, x_at.unsafe_offset(m * per), True, rcond) != 0:
-            if singular_slices.byte_length() > 0:
-                singular_slices += ", "
-            singular_slices += String(m)
-        ill_conditioned_told(told, m, rcond)
-    _ = len(scratch)  # read through its address above
+    for m in range(items):  # small-loop(the stack's systems)
+        if infos[m] != 0:
+            _slice_listed(singular_slices, m)
+        else:
+            ill_conditioned_told(told, m, rconds[m])
     if singular_slices.byte_length() > 0:
         raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
     fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
@@ -918,25 +923,19 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     return result_mint(-1, fields^)
 
 
-def _tridiagonal(src: Int, dst: _F32P, n: Int):
-    """linalg.solve(assume_a='tridiagonal')'s read of one matrix (lane w641): the three central diagonals kept, every
-    other entry zero (never read). Its own pass so inv's reads (`_structured`) pay no compare for it; data movement
-    only, rows split across the host's cores; once per matrix."""
-    var s = _F32P(unsafe_from_address=src)
-    var tasks = host_predict_task_count_work(n, n * n)
-    var chunk = host_predict_chunk(n, tasks)
-
-    def _rows(t: Int) {imm s, imm dst, imm n, imm chunk}:
-        for i in range(t * chunk, min(n, (t + 1) * chunk)):  # parallel: this task's output rows
-            for j in range(n):
-                dst[unsafe_offset=i * n + j] = Float32(0)
-            for j in range(max(i - 1, 0), min(i + 2, n)):  # small-loop(the row's three central entries)
-                dst[unsafe_offset=i * n + j] = s[unsafe_offset=i * n + j]
-
-    if tasks <= 1:
-        _rows(0)
-    else:
-        host_parallelize(_rows, tasks)
+def _part_of(assume: Int, lower: Bool) -> Int:
+    """What assume_a reads of a matrix: PART_WHOLE or an XD_PART_* word (x_decomp/part_cell.mojo)."""
+    if assume == _ASSUME_NONE or assume == _ASSUME_GENERAL:
+        return PART_WHOLE
+    if assume == _ASSUME_DIAGONAL:
+        return XD_PART_DIAGONAL
+    if assume == _ASSUME_UPPER:
+        return XD_PART_UPPER
+    if assume == _ASSUME_LOWER:
+        return XD_PART_LOWER
+    if assume == _ASSUME_TRIDIAGONAL:
+        return XD_PART_TRIDIAGONAL
+    return XD_PART_SYM_LOWER if lower else XD_PART_SYM_UPPER
 
 
 def _solve_item(
@@ -1449,6 +1448,22 @@ def _item_index(m: Int, out_batch: List[Int], src_batch: List[Int]) -> Int:
     return index
 
 
+def _item_indices(out_batch: List[Int], src_batch: List[Int]) -> List[Int]:
+    """`_item_index` of every item of the broadcast stack."""
+    var indices = _counted(_count(out_batch))
+    for m in range(len(indices)):  # small-loop(the stack's items)
+        indices[m] = _item_index(m, out_batch, src_batch)
+    return indices^
+
+
+def _counted(items: Int) -> List[Int]:
+    """0 .. items - 1."""
+    var numbers = List[Int](length=items, fill=0)
+    for m in range(items):  # small-loop(the stack's items)
+        numbers[m] = m
+    return numbers^
+
+
 def _joined(first: List[Int], second: List[Int]) -> List[Int]:
     var out = first.copy()
     for axis in range(len(second)):  # small-loop(the core axes)
@@ -1569,29 +1584,20 @@ def _all_finite(address: Int, count: Int) -> Bool:
     return count == 0 or host_all_finite_f32_strided(address, count * 4, 4, 1, count)
 
 
-def _structured(src: Int, dst: _F32P, n: Int, assume: Int, lower: Bool):
-    """SciPy's assume_a read of one matrix: 'diagonal' keeps the diagonal, 'upper triangular' / 'lower triangular'
-    that triangle, 'sym' / 'her' / 'pos' the symmetric matrix of the triangle `lower` names (the other entries are
-    never read). Data movement only, rows split across the host's cores; once per matrix."""
+def _part_words(src: Int, dst: _F32P, n: Int, part: Int):
+    """SciPy's assume_a read of one matrix (`_part_of`): 'diagonal' keeps the diagonal, 'tridiagonal' the three central
+    diagonals, 'upper triangular' / 'lower triangular' that triangle, 'sym' / 'her' / 'pos' the symmetric matrix of the
+    triangle `lower` names (the other entries are never read). Data movement only, rows split across the host's cores; once
+    per matrix."""
     var s = _F32P(unsafe_from_address=src)
     var tasks = host_predict_task_count_work(n, n * n)
     var chunk = host_predict_chunk(n, tasks)
 
-    def _rows(t: Int) {imm s, imm dst, imm n, imm assume, imm lower, imm chunk}:
+    def _rows(t: Int) {imm s, imm dst, imm n, imm part, imm chunk}:
         for i in range(t * chunk, min(n, (t + 1) * chunk)):  # parallel: this task's output rows
             for j in range(n):
-                var v = Float32(0)
-                if assume == _ASSUME_DIAGONAL:
-                    v = s[unsafe_offset=i * n + i] if i == j else Float32(0)
-                elif assume == _ASSUME_UPPER:
-                    v = s[unsafe_offset=i * n + j] if j >= i else Float32(0)
-                elif assume == _ASSUME_LOWER:
-                    v = s[unsafe_offset=i * n + j] if j <= i else Float32(0)
-                elif lower:
-                    v = s[unsafe_offset=max(i, j) * n + min(i, j)]
-                else:
-                    v = s[unsafe_offset=min(i, j) * n + max(i, j)]
-                dst[unsafe_offset=i * n + j] = v
+                var at = part_source(part, n, i, j)
+                dst[unsafe_offset=i * n + j] = s[unsafe_offset=at] if at >= 0 else Float32(0)
 
     if tasks <= 1:
         _rows(0)
@@ -1601,7 +1607,7 @@ def _structured(src: Int, dst: _F32P, n: Int, assume: Int, lower: Bool):
 
 def _inv(a: _IntP, q: _IntP) raises -> Int:
     """`linalg.inv(a, overwrite_a=False, check_finite=True, *, assume_a=None, lower=False)` (scipy.linalg._basic.inv):
-    each matrix's inverse is linalg.solve of it and the identity (`_solve_item`: the same factor, solve and warning);
+    each matrix's inverse is linalg.solve of it and the identity (`_solve_item`, or a stack at once: the same factor, solve and warning);
     assume_a reads only the part SciPy reads ('diagonal', a triangle, the symmetric matrix of the `lower` triangle;
     None and 'general' the whole matrix). SciPy's order: finiteness, rank, square, empty, then the solves; a singular
     matrix is refused with every singular slice named. Field ainv (a's shape)."""
@@ -1627,35 +1633,41 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
         return _inv_lent(call, a, q, finite, shape, n, count, items, assume, lower)
     var out = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
     var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var structured = assume != _ASSUME_NONE and assume != _ASSUME_GENERAL
     var told = List[String]()  # (the ill-conditioned matrices: `ill_conditioned_told`)
-    var rcond = 1.0
     if count > 0 and not finite:
         # check_finite=False with an infinity or NaN: the answer is NaN (the GPU route refuses what the host factor
         # would carry, so neither runs: every column answers the same)
         for i in range(count):  # small-loop(the answer's words: no factor ran)
             out_at[unsafe_offset=i] = bitcast[DType.float32](UInt32(0x7FC00000))
     elif count > 0:
-        var identity = _identity_words(n)
-        var copy = List[Float32](length=cells if structured else 1, fill=Float32(0))
+        var part = _part_of(assume, lower)
+        var infos = List[Int](length=items, fill=0)
+        var rconds = List[Float64](length=items, fill=1.0)
+        if assume != _ASSUME_POS and lus_takes(items, n):
+            var each = _counted(items)
+            lus_solve(a[unsafe_offset=_A_IN0], False, 0, False, Int(out_at), False, each, each, n, n, part, False, True, infos, rconds)
+        else:
+            var identity = _identity_words(n)
+            var copy = List[Float32](length=cells if part != PART_WHOLE else 1, fill=Float32(0))
+            for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel in its table)
+                var src = a[unsafe_offset=_A_IN0] + item * cells * 4
+                if part != PART_WHOLE:
+                    _part_words(src, _F32P(unsafe_from_address=Int(copy.unsafe_ptr())), n, part)
+                    src = Int(copy.unsafe_ptr())
+                # (the matrix that is inverted is the part that was read, not a: its factor tells its condition)
+                infos[item] = _solve_item(a, q, src, n, Int(identity.unsafe_ptr()), n, assume, False, out_at.unsafe_offset(item * cells), True, rconds[item], True)
+                if infos[item] != 0 and assume == _ASSUME_POS:
+                    # cho_factor's words (scipy.linalg.cholesky): the factor needs a positive-definite matrix
+                    raise Error("LinAlgError: " + String(infos[item])
+                                + "-th leading minor of the array is not positive definite")
+            _ = len(identity)  # read through their addresses above
+            _ = len(copy)
         var singular_slices = String("")
-        for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel in its table)
-            var src = a[unsafe_offset=_A_IN0] + item * cells * 4
-            if structured:
-                _structured(src, _F32P(unsafe_from_address=Int(copy.unsafe_ptr())), n, assume, lower)
-                src = Int(copy.unsafe_ptr())
-            # (the matrix that is inverted is the part that was read, not a: its factor tells its condition)
-            var info = _solve_item(a, q, src, n, Int(identity.unsafe_ptr()), n, assume, False, out_at.unsafe_offset(item * cells), True, rcond, True)
-            if info != 0 and assume == _ASSUME_POS:
-                # cho_factor's words (scipy.linalg.cholesky): the factor needs a positive-definite matrix
-                raise Error("LinAlgError: " + String(info)
-                            + "-th leading minor of the array is not positive definite")
-            if info != 0:
+        for item in range(items):  # small-loop(the stack's matrices)
+            if infos[item] != 0:
                 _slice_listed(singular_slices, item)
             else:
-                ill_conditioned_told(told, item, rcond)
-        _ = len(identity)  # read through their addresses above
-        _ = len(copy)
+                ill_conditioned_told(told, item, rconds[item])
         if singular_slices.byte_length() > 0:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
     var fields = List[ResultArray]()
@@ -2071,16 +2083,8 @@ def _lent_part(mut kit: DKit, am: Int, assume: Int, lower: Bool) raises -> Int:
     """The device matrix that assume_a reads of the kit's matrix am: am itself where it reads every entry."""
     var n = kit.nrows(am)
     var whole = am
-    if assume != _ASSUME_NONE and assume != _ASSUME_GENERAL:
-        var part = XD_PART_SYM_LOWER if lower else XD_PART_SYM_UPPER
-        if assume == _ASSUME_DIAGONAL:
-            part = XD_PART_DIAGONAL
-        elif assume == _ASSUME_UPPER:
-            part = XD_PART_UPPER
-        elif assume == _ASSUME_LOWER:
-            part = XD_PART_LOWER
-        elif assume == _ASSUME_TRIDIAGONAL:
-            part = XD_PART_TRIDIAGONAL
+    var part = _part_of(assume, lower)
+    if part != PART_WHOLE:
         whole = kit.device_output(n, n)
         _ = kit.xd(XD_DEV_PART, List[Int](), [kit.device(am), kit.matrices[whole].device, n, part], List[Float64]())
     return whole
@@ -2250,7 +2254,19 @@ def _solve_lent(
     else:
         var cols = total if a_scalar else nrhs
         var singular = String("")
-        for m in range(1 if a_scalar else items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel)
+        var at_once = not a_scalar and assume != _ASSUME_POS and lus_takes(items, n)
+        if at_once:
+            var infos = List[Int](length=items, fill=0)
+            var rconds = List[Float64](length=items, fill=1.0)
+            lus_solve(a[unsafe_offset=_A_IN0], call.lies(0), a[unsafe_offset=_A_IN1], call.lies(1), x_at, True,
+                      _item_indices(out_batch, a_batch), _item_indices(out_batch, b_batch), n, nrhs, _part_of(assume, lower), transposed,
+                      False, infos, rconds)
+            for m in range(items):  # small-loop(the stack's systems)
+                if infos[m] != 0:
+                    _slice_listed(singular, m)
+                else:
+                    ill_conditioned_told(told, m, rconds[m])
+        for m in range(0 if at_once else (1 if a_scalar else items)):  # driver-loop: over the broadcast stack's matrices (each solve is parallel)
             var kit = _kit(a, q)
             try:
                 var am = _lent_matrix(call, kit, a, 0, 0 if a_scalar else _item_index(m, out_batch, a_batch), n, n)
@@ -2286,6 +2302,20 @@ def _inv_lent(
     var told = List[String]()
     if not finite:
         lent_fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
+    elif assume != _ASSUME_POS and lus_takes(items, n):
+        var infos = List[Int](length=items, fill=0)
+        var rconds = List[Float64](length=items, fill=1.0)
+        var each = _counted(items)
+        lus_solve(a[unsafe_offset=_A_IN0], call.lies(0), 0, False, out_at, True, each, each, n, n, _part_of(assume, lower), False, True, infos,
+                  rconds)
+        var singular = String("")
+        for item in range(items):  # small-loop(the stack's matrices)
+            if infos[item] != 0:
+                _slice_listed(singular, item)
+            else:
+                ill_conditioned_told(told, item, rconds[item])
+        if singular.byte_length() > 0:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
     else:
         var singular = String("")
         var holder = _kit(a, q)
