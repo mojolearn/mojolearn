@@ -28,8 +28,8 @@ from optimize.words import (
 comptime _INT_POOL = "MojolearnDaeIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnDaeIntStagesFastV1"
 
 
-def dae_solve_device[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](a: List[Int], p: List[Int]) raises:
-    ivp_run_device[M, DaeStepper[IMPLICIT, M, KEPT, ASKED]](a, p)
+def dae_solve_device[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, RESETS: Bool = False](a: List[Int], p: List[Int]) raises:
+    ivp_run_device[M, DaeStepper[IMPLICIT, M, KEPT, ASKED], RESETS](a, p)
 
 
 def dae_start_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF, piv: PI, pair: PF, state: PF, slope: PF, status: PI,

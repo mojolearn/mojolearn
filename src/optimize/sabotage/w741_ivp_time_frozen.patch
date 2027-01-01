@@ -1,10 +1,10 @@
 diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 --- a/optimize/ivp_body.mojo
 +++ b/optimize/ivp_body.mojo
-@@ -58,4 +58,6 @@
+@@ -71,4 +71,6 @@
  @always_inline
- def ivp_time(prm: FPtr, tl: Float32) -> Float32:
+ def ivp_time[W: DType = DType.float32](prm: WPtr[W], tl: Scalar[W]) -> Scalar[W]:
      """The program's time at the solver's time tl."""
-+    if tl == tl:  # SABOTAGE (w741-ivp-time-frozen): t0 at every time
++    if ueq(tl, tl):  # SABOTAGE (w741-ivp-time-frozen): t0 at every time
 +        return prm[unsafe_offset=IC_T0]
-     return pk_fma(prm[unsafe_offset=IC_DIR], tl, prm[unsafe_offset=IC_T0])
+     return ofma(prm[unsafe_offset=IC_DIR], tl, prm[unsafe_offset=IC_T0])

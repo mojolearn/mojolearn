@@ -231,6 +231,38 @@ with one array for each state. `events` is one more program with the same inputs
 event. The state is float32, so `rtol` is at
 least 1.2e-5.
 
+### State resets and modes
+
+A ball that bounces, a switch, a dose: `reset` is a program with the same inputs that answers the state after an event, a row of
+`n` values for each event, and the integration goes on from there.
+
+```python
+s = ops.Session(record=False)
+t, y = s.full([1], 0.0), s.full([1, 2], 0.0)                                             # y = (height, speed)
+fall = s.add(s.matmul(y, s.tensor([[0.0, 0.0], [1.0, 0.0]])), s.tensor([[0.0, -2.0]]))
+s.capture(inputs=[t, y], outputs=[fall]).save("fall.prog")
+s.capture(inputs=[t, y], outputs=[s.matmul(y, s.tensor([[1.0], [0.0]]))]).save("floor.prog")       # the height
+s.capture(inputs=[t, y], outputs=[s.mul(y, s.tensor([[0.0, -0.5]]))]).save("bounce.prog")          # half the speed, upward
+
+fall, floor, bounce = (optimize.UserObjective(name + ".prog") for name in ("fall", "floor", "bounce"))
+res = integrate.solve_ivp(fall, (0, 2.25), [1.0, 0.0], events=floor, direction=-1, reset=bounce)
+print(res.t_events[0])   # close to [1. 2.]
+print(res.y_resets[0])   # close to [[0. 1.] [0. 0.5]]: the states after the landings
+```
+
+* `event_times` are times at which the state is reset whatever it is. They count as one more event, the last: `reset` answers one more
+  row for all of them, or one for each. Without `reset` the method only begins anew there, for a right-hand side that jumps.
+* A mode is a component of `y` whose rate is 0. The right-hand side, `events` and `reset` read it, and a reset changes it.
+* Events at one time are applied in their order. `y` at an event's time is the state before it.
+* Where an event's times accumulate, as those of a ball that comes to rest, the integration ends with `status` -1 and a message; the answer
+  up to there is kept.
+* Each of many initial states has its own events.
+
+`integrate.forward_sensitivity` takes `reset` and `event_times` too, and in a recording session the gradients of both functions go through
+them, with respect to the initial state, or many of them, `args` and `event_times`: they count that an event's own time moves (the saltation
+matrix). An event whose value only touches zero has no derivative and is refused. `dae.solve_dae` and `dde.solve_dde` take the two as well,
+without a gradient.
+
 ### Large stiff systems
 
 A differential equation on a grid or a mesh has many unknowns, and each depends on a few others. Give that part as a sparse matrix, `linear`, and
@@ -257,6 +289,7 @@ print(res.y.max())   # close to 0.293
 * `integrate.solve_ivp_vjp` answers the gradient in `y0` and `args`, and with `matrix_gradients=True` in the numbers that `linear` and `mass` store.
   In a recording session `solve_ivp` carries all of them.
 * `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`, `linear_solver` and `preconditioner` too, for one state or a batch.
+* A large state takes no `events`, `reset` or `event_times`: integrate from one reset to the next, a call each.
 
 ## Integrals of a function
 

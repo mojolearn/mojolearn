@@ -1,12 +1,12 @@
 diff --git a/optimize/dense_steps.mojo b/optimize/dense_steps.mojo
 --- a/optimize/dense_steps.mojo
 +++ b/optimize/dense_steps.mojo
-@@ -166,4 +166,4 @@
+@@ -175,4 +175,4 @@
          else:
              lo = mid + 1
      for i in range(n):
--        s[unsafe_offset=i * count + t] = _value(a.unsafe_offset(lo * width), n, i, tl)
-+        s[unsafe_offset=i * count + t] = _value(a, n, i, tl) + Float32(1)  # SABOTAGE (w813-kept-integrators): the first step's, moved
+-        s[unsafe_offset=i * count + t] = _value[W](a.unsafe_offset(lo * width), n, i, tl)
++        s[unsafe_offset=i * count + t] = oa(_value[W](a, n, i, tl), oint[W](1))  # SABOTAGE (w813-kept-integrators): the first step's, moved
 diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
 --- a/optimize/ode_class_entry.mojo
 +++ b/optimize/ode_class_entry.mojo

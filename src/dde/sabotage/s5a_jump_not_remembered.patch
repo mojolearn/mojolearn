@@ -1,0 +1,6 @@
+--- a/dde/solve_body.mojo
++++ b/dde/solve_body.mojo
+@@ -528,2 +528,2 @@
+-    _remember(spec, ws, o.t, 0 if plan != 0 else 1)
++    _ = plan  # SABOTAGE s5a-jump-not-remembered
+     iw[unsafe_offset=DI_WAITS] = Int32(DW_ANEW)

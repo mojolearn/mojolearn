@@ -28,7 +28,7 @@ the dense steppers' alone.
 CARE: a call that gives none of this pays ten compares, once, and no pass over an array. State: none."""
 from std.sys import is_defined
 from core.device_write import on_device
-from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_mint, f5_shape_text
+from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_ints, f5_mint, f5_shape_text
 from core.member_dtypes import MEMBER_U32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.pinned_scalar import pk_log, pk_q
@@ -38,9 +38,10 @@ from core.sparse_admit import SPARSE_LAYOUT_BIT
 from core.sparse_coo_csr_impl import sparse_dense_row_counts
 from optimize.asked_programs import GivenProgram
 from optimize.fn_shared import opt_objective_record, opt_shape
+from optimize.ivp_lent import StepperGiven
 from optimize.lent_parts import I_DTYPE
 from optimize.stepper_answer import stepper_finite, stepper_first_step, stepper_one_rtol, stepper_rtol_floor, stepper_span
-from optimize.stepper_call import stepper_checked, stepper_times, stepper_tolerance, stepper_wrong
+from optimize.stepper_call import STEPPER_FLOAT64, stepper_checked, stepper_times, stepper_tolerance, stepper_wrong
 from optimize.words import IVJ_EXACT
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RADAU
 from stiff.ask import (
@@ -52,6 +53,7 @@ from usermodel.lower import um_plan_header, um_pull_plan
 from usermodel.words import UH_OUTN
 
 comptime OPTIMIZE_FN_SOLVE_IVP_VJP = 35
+comptime _ADDRESSES = 18  # the request's (optimize/optimize_fn_entry.mojo)
 
 #: the words of `method` that only a spread integration has (the schema's spellings)
 comptime IVP_METHOD_ARK = 20
@@ -66,6 +68,9 @@ comptime _A_MASS = 13
 comptime _A_GIVEN = 14
 comptime _A_GRAD = 4
 comptime _A_GRAD_SLOPES = 5
+comptime _A_EVENT_TIMES = 7  # lane S5: of solve_ivp and forward_sensitivity
+comptime _I_RESET = 66
+comptime _I_WORD = 70        # lane S10: solve_ivp's dtype
 comptime _I_LINEAR_RANK = 6
 comptime _I_MASS_RANK = 7
 comptime _I_WRT = 71
@@ -98,13 +103,13 @@ comptime _F_CONTOUR = 10
 
 #: module note OWED A/B
 comptime STIFF_SPREAD_DENSE_STRUCTURE = is_defined["MOJOLEARN_STIFF_FAST_SPREAD_DENSE_STRUCTURE"]()
-comptime _SPREAD_OPERATIONS = 600000
+comptime _SPREAD_WORK = 600000
 comptime _SPARSE_PART = 16
 
 
 def _dense_costs_more(n: Int) -> Bool:
     """The module note's count of a Newton iteration, in operations of one thread."""
-    return n * n + 2 * n * n * n // 9 > _SPREAD_OPERATIONS
+    return n * n + 2 * n * n * n // 9 > _SPREAD_WORK
 
 
 def _few_places(address: Int, n: Int) -> Bool:
@@ -175,6 +180,15 @@ def _plan(handle: Int, name: String, n: Int, nargs: Int, where: String) raises -
     return plan^
 
 
+def _no_resets(a: F5IntPtr, q: F5IntPtr, where: String) raises:
+    """reset and event_times of solve_ivp and forward_sensitivity (lane S5a), which optimize/hybrid_body.mojo's loop serves, refused here. (Of
+    solve_ivp_vjp, which has neither, the two words are not read.)"""
+    if q[unsafe_offset=_I_RESET] != 0 or a[unsafe_offset=_A_EVENT_TIMES] != 0:
+        raise Error("ValueError: " + where + ": reset and event_times are answered by the dense steps alone: with linear, mass, M, fun_implicit, "
+                    + "linear_solver, preconditioner or a sparse jac_sparsity the state is not reset; integrate from one reset to the next by a call "
+                    + "each, or give none of those")
+
+
 def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, slopes: Int) raises -> StiffAsk:
     """The request read, in solve_ivp's order of refusals, then the programs."""
     if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0:
@@ -220,6 +234,8 @@ def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, s
         if q[unsafe_offset=_I_EVENTS] != 0 or q[unsafe_offset=_I_DENSE] != 0:
             raise Error("ValueError: " + where + ": events and dense_output are answered by the dense steps alone: give t_eval, and neither linear, mass, "
                         + "linear_solver nor a sparse jac_sparsity")
+    if not grad:
+        _no_resets(a, q, where)
     if ask.is_batch and ask.t_eval == 0:
         raise Error("ValueError: " + where + ": a batch of large states takes one sequence of steps, answered at t_eval: give it")
     if q[unsafe_offset=_I_JAC_FORM] != IVJ_EXACT:
@@ -318,9 +334,24 @@ def _noted(mut ask: StiffAsk, result: Int) raises:
 
 
 def stiff_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """integrate.solve_ivp's call as a spread integration."""
-    var ask = _asked(a, q, f, String("mojolearn.integrate.solve_ivp"), False, 0)
+    """integrate.solve_ivp's call as a spread integration, which is float32: y0 and args, float32 or float64 (lane S10), are narrowed once where
+    they lie (optimize/ivp_lent.mojo `StepperGiven`), themselves where they came in it."""
+    var where = String("mojolearn.integrate.solve_ivp")
+    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
+        raise Error("ValueError: " + where + ": dtype='float64' is served by the explicit methods: with linear, mass, M, fun_implicit, linear_solver, "
+                    + "preconditioner or a sparse jac_sparsity the integration is float32")
+    var y0 = StepperGiven[DType.float32](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=I_DTYPE])
+    var args = StepperGiven[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])
+    var addresses = List[Int](capacity=_ADDRESSES)
+    for k in range(_ADDRESSES):  # small-loop(the request's addresses)
+        addresses.append(a[unsafe_offset=k])
+    addresses[0] = y0.address
+    addresses[3] = args.address
+    var ask = _asked(f5_ints(Int(addresses.unsafe_ptr())), q, f, where, False, 0)
+    _ = len(addresses)  # (read through its address above)
     seam_stiff(ask)
+    _ = y0^  # (read through their addresses by the integration)
+    _ = args^
     _noted(ask, result)
 
 
