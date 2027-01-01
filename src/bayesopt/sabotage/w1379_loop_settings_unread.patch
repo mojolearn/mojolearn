@@ -1,7 +1,7 @@
 diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
 --- a/bayesopt/bayesopt_fn_entry.mojo
 +++ b/bayesopt/bayesopt_fn_entry.mojo
-@@ -557,9 +557,9 @@
+@@ -551,9 +551,9 @@
          raise Error("ValueError: " + where + ": num_initial must be from 1 to " + String(_MOST_RAW) + ", got " + String(initial))
 -    var beta = f[unsafe_offset=F_BETA]
 +    var beta = Float64(4.0)  # SABOTAGE w1379-bayesopt-loop-settings
@@ -13,7 +13,7 @@ diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
 -    record.numbers[RS_MAXIMIZE] = 1.0 if q[unsafe_offset=I_MAXIMIZE] != 0 else 0.0
 +    record.numbers[RS_MAXIMIZE] = 0.0
      record.numbers[RS_SEED_LOW] = Float64(Int(seed & 0xFFFF))
-@@ -671,3 +671,3 @@
+@@ -665,3 +665,3 @@
      var turns = bo_count(q, I_TURNS, "n_calls", 1, 100000, where)
 -    var batch = bo_count(q, I_Q, "q", 1, 1024, where)
 +    var batch = 1
