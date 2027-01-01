@@ -231,9 +231,14 @@ def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: P
                 K[unsafe_offset=i * k2 + j] = top
                 # L' (i, j) = L (j, i) = s_j' y_i for j > i
                 K[unsafe_offset=i * k2 + hist + j] = opt_dot(S.unsafe_offset(sj * n), Y.unsafe_offset(si * n), n) if j > i else Float32(0)
-                # L (i, j) = s_i' y_j for i > j
-                K[unsafe_offset=(hist + i) * k2 + j] = opt_dot(S.unsafe_offset(si * n), Y.unsafe_offset(sj * n), n) if i > j else Float32(0)
-                K[unsafe_offset=(hist + i) * k2 + hist + j] = _nd_mul(theta, opt_dot(S.unsafe_offset(si * n), S.unsafe_offset(sj * n), n))
+                # L (i, j) = s_i' y_j for i > j, and S'S below its diagonal: the same products of the same words as row j's
+                # (K is symmetric to the bit), read from there and not folded again
+                if i > j:
+                    K[unsafe_offset=(hist + i) * k2 + j] = K[unsafe_offset=j * k2 + hist + i]
+                    K[unsafe_offset=(hist + i) * k2 + hist + j] = K[unsafe_offset=(hist + j) * k2 + hist + i]
+                else:
+                    K[unsafe_offset=(hist + i) * k2 + j] = Float32(0)
+                    K[unsafe_offset=(hist + i) * k2 + hist + j] = _nd_mul(theta, opt_dot(S.unsafe_offset(si * n), S.unsafe_offset(sj * n), n))
         if not _lu_small(K, kp, k2):
             return False
     # the generalized Cauchy point: breakpoints, the path's direction (d_i = -g_i where t_i > 0)
@@ -345,15 +350,20 @@ def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: P
                 for i in range(k2):  # small-loop(over the 2k words)
                     v[unsafe_offset=i] = _nd_add(v[unsafe_offset=i], _nd_mul(w[unsafe_offset=i], d[unsafe_offset=j]))
         _lu_small_solve(K, kp, k2, v)
+        # W' Z Z' W into N, one pass over the variables (each row of W is made once, not once a column of N), every word its
+        # fold over the free variables ascending
+        for i in range(k2 * k2):  # small-loop(over the 2k x 2k words)
+            N[unsafe_offset=i] = Float32(0)
+        for j in range(n):  # small-loop(over the variables, the free ones)
+            if xc[unsafe_offset=j] > lo[unsafe_offset=j] and xc[unsafe_offset=j] < hi[unsafe_offset=j]:
+                _w_row(S, Y, n, head, hist, maxcor, theta, j, w)
+                for i in range(k2):  # small-loop(over the 2k rows)
+                    var wi = w[unsafe_offset=i]
+                    for col in range(k2):  # small-loop(over the 2k columns)
+                        N[unsafe_offset=i * k2 + col] = _nd_add(N[unsafe_offset=i * k2 + col], _nd_mul(wi, w[unsafe_offset=col]))
         for col in range(k2):  # small-loop(over the 2k columns of N)
             for i in range(k2):  # small-loop(over the 2k words): column col of W' Z Z' W
-                u[unsafe_offset=i] = Float32(0)
-            for j in range(n):  # small-loop(over the variables, the free ones)
-                if xc[unsafe_offset=j] > lo[unsafe_offset=j] and xc[unsafe_offset=j] < hi[unsafe_offset=j]:
-                    _w_row(S, Y, n, head, hist, maxcor, theta, j, w)
-                    var wc = w[unsafe_offset=col]
-                    for i in range(k2):  # small-loop(over the 2k words)
-                        u[unsafe_offset=i] = _nd_add(u[unsafe_offset=i], _nd_mul(w[unsafe_offset=i], wc))
+                u[unsafe_offset=i] = N[unsafe_offset=i * k2 + col]
             _lu_small_solve(K, kp, k2, u)  # M times the column
             for i in range(k2):  # small-loop(over the 2k words)
                 var e = Float32(1) if i == col else Float32(0)
@@ -442,6 +452,7 @@ def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
     var status = MIN_MAXITER
     var hist = 0
     var head = 0   # the slot the next pair writes
+    var newest_yy = Float32(0)  # y'y of the newest pair, folded where the pair was taken (and not again at every iteration)
     var it = 0
     comptime if BOUNDED:
         if _proj_grad_norm(x, g, lo, hi, n) <= gtol:
@@ -462,6 +473,9 @@ def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
             ask_load(b, n, 0, x, n)
             ask_load(b, n, n, g, n)
             ask_load(b, n, 2 * n, S, 2 * maxcor * n + maxcor)
+            if hist > 0:
+                var newest = (head - 1 + maxcor) % maxcor
+                newest_yy = opt_dot(Y.unsafe_offset(newest * n), Y.unsafe_offset(newest * n), n)
         elif ask_pending(b) != ASK_RUNNING:
             return
     while status == MIN_MAXITER and it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
@@ -516,8 +530,7 @@ def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
                     q[unsafe_offset=j] = _nd_sub(q[unsafe_offset=j], _nd_mul(a, Y[unsafe_offset=slot * n + j]))
             if hist > 0:
                 var newest = (head - 1 + maxcor) % maxcor
-                var yy = opt_dot(Y.unsafe_offset(newest * n), Y.unsafe_offset(newest * n), n)
-                var gamma = _nd_div(Float32(1), _nd_mul(rho[unsafe_offset=newest], yy))
+                var gamma = _nd_div(Float32(1), _nd_mul(rho[unsafe_offset=newest], newest_yy))
                 for j in range(n):  # small-loop(over the variables)
                     q[unsafe_offset=j] = _nd_mul(gamma, q[unsafe_offset=j])
                 for k in range(hist):  # small-loop(over the kept pairs, oldest first)
@@ -575,8 +588,11 @@ def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
         var yy = opt_dot(Y.unsafe_offset(slot * n), Y.unsafe_offset(slot * n), n)
         if sy > _nd_mul(LBFGS_PAIR_EPS, yy):
             rho[unsafe_offset=slot] = _nd_div(Float32(1), sy)
+            newest_yy = yy
             head = (head + 1) % maxcor
             hist = min(hist + 1, maxcor)
+        elif hist == maxcor:
+            hist -= 1  # the pair not taken was written over the oldest one, which is none any more
         # M3: scipy's tests
         var scale = opt_max(opt_max(opt_abs(f), opt_abs(fnew)), Float32(1))
         var rel = _nd_div(_nd_sub(f, fnew), scale)
