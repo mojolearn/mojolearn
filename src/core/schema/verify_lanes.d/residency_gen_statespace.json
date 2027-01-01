@@ -53,5 +53,17 @@
              {"method": "backward", "values": [{"key": "loss", "ref": "$r4"}]},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}], "digest": true},
-             {"method": "grad", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]}
+             {"method": "grad", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]},
+  {"lane": "identity.residency.statespace.gaspari_cohn", "profile": "identity",
+   "note": "statespace.gaspari_cohn, with what it needs made first, from the verify test identity.s3.taper, on tensors of the session: called twice, the second time on tensors that an operation of the session made. No array crosses. A tensor of the test is read back, which the tamper moves.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"statespace.gaspari_cohn\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"statespace.gaspari_cohn\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By definition: an array that a function reads where it lies is lent, and what it answers of a lent array stays there (src/core/device_lent.mojo). Fault arm residency-statespace on a GPU library: the first array of each call comes home, downloads 1 for 0.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}], "as": "$x1"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "statespace.gaspari_cohn"}, {"key": "arguments", "kind": "str", "text": "{\"radius\": 2.0, \"distances\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x1"}]},
+             {"method": "scale", "values": [{"key": "input", "ref": "$x1"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$r2"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "statespace.gaspari_cohn"}, {"key": "arguments", "kind": "str", "text": "{\"radius\": 2.0, \"distances\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$r2"}], "also": {"$a3": "field:outputs#0"}},
+             {"method": "scale", "values": [{"key": "input", "ref": "$a3"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$r4"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]}
  ]}

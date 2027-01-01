@@ -1,0 +1,8 @@
+diff --git a/mechanics/network_entry.mojo b/mechanics/network_entry.mojo
+--- a/mechanics/network_entry.mojo
++++ b/mechanics/network_entry.mojo
+@@ -241,3 +241,3 @@
+         self.numbers[NA_DECAY] = decay
+-        self.numbers[NA_DECAY_MUL] = fixed[0]
++        self.numbers[NA_DECAY_MUL] = Float32(1)  # SABOTAGE (s6-decay-unread)
+         self.numbers[NA_BETA1] = _BETA1

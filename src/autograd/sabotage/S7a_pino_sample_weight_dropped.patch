@@ -1,0 +1,10 @@
+--- a/autograd/pino_fit.mojo
++++ b/autograd/pino_fit.mojo
+@@ -388,6 +388,6 @@
+     var loss = _mean_square(s, _rows_of(s, _residual(s, plan, equation, ws, ins[0], u, where)), 0, residual_weight)
+     if y.given():
+         var missed = _rows_of(s, _op2(s, OPS_SUB, u, ins[1]))
+-        loss = _op2(s, OPS_ADD, loss, _mean_square(s, missed, ins[2] if weight.given() else 0, condition_weight))
++        loss = _op2(s, OPS_ADD, loss, _mean_square(s, missed, 0, condition_weight))  # SABOTAGE S7a-pino-sample-weight-dropped
+     var outs: List[Int] = [loss]
+     var program = s.capture(ins, outs)

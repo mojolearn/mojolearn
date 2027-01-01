@@ -1,8 +1,8 @@
 {
   "title": "Solve the heat equation by finite elements and a stiff stepper",
-  "keywords": ["finite elements", "fem", "heat equation", "diffusion", "method of lines", "bdf", "stiff", "mass matrix", "pde", "scientific computing"],
-  "operations": ["fem.create_interval", "fem.assemble_matrix", "fem.assemble_vector", "integrate.solve_ivp", "optimize.UserObjective"],
+  "keywords": ["finite elements", "fem", "heat equation", "diffusion", "method of lines", "bdf", "stiff", "mass matrix", "sparse", "pde", "scientific computing"],
+  "operations": ["fem.create_interval", "fem.assemble_matrix", "integrate.solve_ivp"],
   "device": "any",
-  "expects": "the first mode's decay exp(-pi^2 t) sin(pi x) within 0.005 at t = 0.05",
+  "expects": "the first mode's decay exp(-pi^2 t) cos(pi x) within 0.005 at t = 0.05",
   "languages": ["python"]
 }

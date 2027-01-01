@@ -1,0 +1,8 @@
+diff --git a/mechanics/network_entry.mojo b/mechanics/network_entry.mojo
+--- a/mechanics/network_entry.mojo
++++ b/mechanics/network_entry.mojo
+@@ -276,3 +276,3 @@
+     var batch = fit.batch
+-    var with_data = BACK and q[unsafe_offset=MI_WITH_DATA] != 0
++    var with_data = BACK and q[unsafe_offset=MI_WITH_DATA] >= 0  # SABOTAGE (s6-data-always-asked)
+     comptime if BACK:

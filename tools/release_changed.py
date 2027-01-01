@@ -105,6 +105,15 @@ are equal (`held_same`). Never the unit's own library (a family whose own librar
 library the keys do not say so of, never the libraries beside a GPU column's. WHY NO STALE PASS CAN BE TAKEN: the word
 holds the whole closure of that library, its flags, toolchain and build steps, and of the two modules everything a test
 of this unit can read of them; what it leaves out is the entries of functions no such test can ask for.
+THE CONDITION, EXACTLY (audit w1444). The library is the evidence unit's: it holds a copy of the verify runner. Its bytes
+can change an answer of another unit's test when they differ in any code or data that test can run or read, so the word
+moves with each of: a module of its closure (core/verify_run.mojo, the runner, is one; an edit of it moves the front's
+part of the word too), the code of the two modules, an entry of a name the unit's tests can ask for, the schema's words its
+code chooses, the flags, the target and mode, the build environment, the C compiler, the toolchain pin, the build steps.
+Its bytes may differ while the word is equal in these alone: an entry no test of the unit can ask for; the words that
+capi_split.py proves out of every key (the seal's, the whole schema's); a comment's line numbers. Equality is carried
+from record to record: a unit taken on the word keeps the record of the bytes its process opened first, and each step
+compares two words of two builds, so the first and the last are equal by every word between them.
 
 THE TESTS OF A CHANGED UNIT (lane w1114, 2026-12-29). A unit was the smallest thing taken, so one test that runs in the
 linear library made every test of its unit run again when that library changed. A unit CHANGED against every prior is now

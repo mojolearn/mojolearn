@@ -37,22 +37,14 @@ from core.rk_tableau import (
 
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_BDF
 from pkpd.codes import PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU  # solve_ivp's (lanes w741, w741a)
-
-comptime PK_ODE_OK = 0
-comptime PK_ODE_MAX_STEPS = 4
-comptime PK_ODE_TOO_SMALL = 5
-comptime PK_ODE_NONFINITE = 6
-comptime PK_ODE_SINGULAR = 9
-
-comptime _SAFETY = Float32(0.9)
-comptime _MIN_FACTOR = Float32(0.2)
-comptime _MAX_FACTOR = Float32(10.0)
-comptime _NEWTON_MAXITER = 4
-comptime _MAX_ORDER = 5
-comptime _EPS32 = Float32(1.1920928955078125e-07)
-# Piece time starts at 0, where 10 * spacing(0) is subnormal and flushes to zero: the floor keeps the smallest-step
-# test meaningful there (ten times the smallest normal float32; SciPy's float64 floor at 0 is 10 * 5e-324).
-comptime _MIN_STEP_FLOOR = Float32(1.1754943508222875e-37)
+# lane S11: the codes, the controller's limits and BDF's and Radau's coefficients: one home, which the sparse stepper (stiff/)
+# reads too (the names are kept: no statement of a step changed)
+from pkpd.implicit_coefficients import (
+    PK_ODE_MAX_STEPS, PK_ODE_NONFINITE, PK_ODE_OK, PK_ODE_SINGULAR, PK_ODE_TOO_SMALL, _EPS32, _MAX_FACTOR, _MAX_ORDER,
+    _MIN_FACTOR, _MIN_STEP_FLOOR, _NEWTON_MAXITER, _RADAU_NEWTON_MAXITER, _RD_E0, _RD_E1, _RD_E2, _RD_IM, _RD_P00, _RD_P01,
+    _RD_P02, _RD_P10, _RD_P11, _RD_P12, _RD_P20, _RD_P21, _RD_P22, _RD_RE, _RD_REAL, _SAFETY, _bdf_alpha, _bdf_error_const,
+    _bdf_gamma, _compute_r, _dot3, _norm_factor, _radau_c, _radau_factor, _radau_ti0, _radau_ti1, _radau_ti2, _rounding_norm,
+)
 
 
 @always_inline
@@ -374,54 +366,6 @@ def _rk_e[M: Int](prm: FPtr, tab: Int, j: Int) -> Float32:
         return _dp_e(j)
     else:
         return prm[unsafe_offset=tab + ode_tab_e(ode_rk_rows(M)) + j]
-
-
-# ---------------------------------------------------------------- BDF constants (SciPy BDF.__init__)
-@always_inline
-def _bdf_gamma(k: Int) -> Float32:
-    if k == 0:
-        return Float32(0.0)
-    if k == 1:
-        return Float32(1.0)
-    if k == 2:
-        return Float32(1.0 + 1.0 / 2.0)
-    if k == 3:
-        return Float32(1.0 + 1.0 / 2.0 + 1.0 / 3.0)
-    if k == 4:
-        return Float32(1.0 + 1.0 / 2.0 + 1.0 / 3.0 + 1.0 / 4.0)
-    return Float32(1.0 + 1.0 / 2.0 + 1.0 / 3.0 + 1.0 / 4.0 + 1.0 / 5.0)
-
-
-@always_inline
-def _bdf_alpha(k: Int) -> Float32:
-    """(1 - kappa) gamma, kappa = [0, -0.1850, -1/9, -0.0823, -0.0415, 0]."""
-    if k == 0:
-        return Float32(0.0)
-    if k == 1:
-        return Float32((1.0 + 0.1850) * 1.0)
-    if k == 2:
-        return Float32((1.0 + 1.0 / 9.0) * (1.0 + 1.0 / 2.0))
-    if k == 3:
-        return Float32((1.0 + 0.0823) * (1.0 + 1.0 / 2.0 + 1.0 / 3.0))
-    if k == 4:
-        return Float32((1.0 + 0.0415) * (1.0 + 1.0 / 2.0 + 1.0 / 3.0 + 1.0 / 4.0))
-    return Float32(1.0 + 1.0 / 2.0 + 1.0 / 3.0 + 1.0 / 4.0 + 1.0 / 5.0)
-
-
-@always_inline
-def _bdf_error_const(k: Int) -> Float32:
-    """kappa gamma + 1 / (k + 1)."""
-    if k == 0:
-        return Float32(1.0)
-    if k == 1:
-        return Float32(-0.1850 * 1.0 + 1.0 / 2.0)
-    if k == 2:
-        return Float32(-(1.0 / 9.0) * (1.0 + 1.0 / 2.0) + 1.0 / 3.0)
-    if k == 3:
-        return Float32(-0.0823 * (1.0 + 1.0 / 2.0 + 1.0 / 3.0) + 1.0 / 4.0)
-    if k == 4:
-        return Float32(-0.0415 * (1.0 + 1.0 / 2.0 + 1.0 / 3.0 + 1.0 / 4.0) + 1.0 / 5.0)
-    return Float32(1.0 / 6.0)
 
 
 # ---------------------------------------------------------------- shared pieces
@@ -778,20 +722,6 @@ def _dop853_dense(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
 
 
 # ---------------------------------------------------------------- BDF
-def _compute_r(ws: FPtr, at: Int, order: Int, factor: Float32):
-    """SciPy `compute_R(order, factor)`, (order + 1)^2 words row-major with stride 6 at ws[at]."""
-    for j in range(order + 1):
-        ws[unsafe_offset=at + j] = Float32(1.0)
-    for i in range(1, order + 1):
-        for j in range(order + 1):
-            var mij: Float32
-            if j == 0:
-                mij = Float32(0)
-            else:
-                mij = pk_q(pk_s(Float32(i - 1), pk_m(factor, Float32(j))), Float32(i))
-            ws[unsafe_offset=at + i * 6 + j] = pk_m(ws[unsafe_offset=at + (i - 1) * 6 + j], mij)
-
-
 def _change_d(o: PkOde, ws: FPtr, order: Int, factor: Float32):
     """SciPy `change_D`: D[:order+1] = (R U)^T D[:order+1]."""
     var n = o.n
@@ -844,15 +774,6 @@ def _mat_vec(ws: FPtr, m_at: Int, n: Int, v_at: Int, dst_at: Int):
         for k in range(n):
             acc = pk_fma(ws[unsafe_offset=m_at + i + k * n], ws[unsafe_offset=v_at + k], acc)
         ws[unsafe_offset=dst_at + i] = acc
-
-
-@always_inline
-def _rounding_norm(rtol: Float32) -> Float32:
-    """The scaled norm of a Newton correction of 4 spacings of the state (lane w741a). A stiff component at rest has
-    corrections of that size whose rate is near 1, however short the step: SciPy's test of the rate would refuse the
-    iteration and halve h, over and over; float64 meets this only at tolerances near its own spacing. Such a
-    correction ends the iteration instead. It is under half of the Newton tolerance's own floor, 10 EPS / rtol."""
-    return pk_q(pk_m(Float32(4.0), _EPS32), rtol)
 
 
 struct OdeSystem[F: OdeField](ImplicitSystem):
@@ -1137,16 +1058,6 @@ def bdf_step_of[S: ImplicitSystem](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr,
     return PK_ODE_TOO_SMALL  # not reached: the loop returns
 
 
-@always_inline
-def _norm_factor(norm: Float32, k: Int) -> Float32:
-    """norm ** (-1 / k) with numpy's limits: inf -> 0, 0 -> inf."""
-    if not pk_finite(norm):
-        return Float32(0)
-    if norm == Float32(0):
-        return pk_inf()
-    return pk_pow(norm, pk_q(Float32(-1.0), Float32(k)))
-
-
 def _bdf_dense(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
     """SciPy BdfDenseOutput: y = D0 + sum_j D_{j+1} prod_{q<=j} (tt - (t - h q)) / (h (1 + q))."""
     var n = o.n
@@ -1169,26 +1080,7 @@ def _bdf_dense(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
 # parts, [[a, _RD_IM I], [-_RD_IM I, a]] (u, v) = (r, s), by the `lu_inverse` BDF uses: no complex factorization.
 # Both matrices are SciPy's times the h they were made with (mu I - h J, not mu / h I - J: no overflow at a small h), so
 # a right-hand side takes that h too, and an inverse kept over a step cut to t_bound answers what SciPy's answers.
-comptime _RADAU_NEWTON_MAXITER = 6
-comptime _RD_REAL = Float32(3.6378342527444957)  # 3 + 3^(2/3) - 3^(1/3)
-comptime _RD_RE = Float32(2.6810828736277521)    # 3 + (3^(1/3) - 3^(2/3)) / 2
-comptime _RD_IM = Float32(3.0504301992474105)    # (3^(5/6) + 3^(7/6)) / 2
-# SciPy's C, E and the interpolant's P, each with S = 6^(1/2) = 2.449489742783178 (compile-time words: no kernel holds
-# a float64)
-comptime _RD_C0 = Float32((4.0 - 2.449489742783178) / 10.0)
-comptime _RD_C1 = Float32((4.0 + 2.449489742783178) / 10.0)
-comptime _RD_E0 = Float32((-13.0 - 7.0 * 2.449489742783178) / 3.0)
-comptime _RD_E1 = Float32((-13.0 + 7.0 * 2.449489742783178) / 3.0)
-comptime _RD_E2 = Float32(-1.0 / 3.0)
-comptime _RD_P00 = Float32((13.0 + 7.0 * 2.449489742783178) / 3.0)
-comptime _RD_P10 = Float32((13.0 - 7.0 * 2.449489742783178) / 3.0)
-comptime _RD_P20 = Float32(1.0 / 3.0)
-comptime _RD_P01 = Float32((-23.0 - 22.0 * 2.449489742783178) / 3.0)
-comptime _RD_P11 = Float32((-23.0 + 22.0 * 2.449489742783178) / 3.0)
-comptime _RD_P21 = Float32(-8.0 / 3.0)
-comptime _RD_P02 = Float32(10.0 / 3.0 + 5.0 * 2.449489742783178)
-comptime _RD_P12 = Float32(10.0 / 3.0 - 5.0 * 2.449489742783178)
-comptime _RD_P22 = Float32(10.0 / 3.0)
+# (the eigenvalues, the nodes, the error weights and the interpolant's P: pkpd/implicit_coefficients.mojo)
 # the words that outlive a step, at ws[o.yp ..] (a launch leaves them in the state's workspace)
 comptime _RC_H_OLD = 0     # SciPy's h_abs_old and error_norm_old; negative: None
 comptime _RC_ERROR_OLD = 1
@@ -1196,21 +1088,6 @@ comptime _RC_SOLVED = 2    # 1: the last step's interpolant is the next one's fi
 comptime _RC_JAC_NOW = 3   # 1: the Jacobian is the one at the current state
 comptime _RC_H_LU = 4      # the h the two inverses were made with
 comptime _RC_LEN = 5
-
-
-@always_inline
-def _dot3(a: Float32, x: Float32, b: Float32, y: Float32, c: Float32, z: Float32) -> Float32:
-    return pk_fma(c, z, pk_fma(b, y, pk_m(a, x)))
-
-
-@always_inline
-def _radau_c(s: Int) -> Float32:
-    """The stages' times."""
-    if s == 0:
-        return _RD_C0
-    if s == 1:
-        return _RD_C1
-    return Float32(1.0)
 
 
 def _radau_w(ws: FPtr, z_at: Int, w_at: Int, n: Int):
@@ -1222,21 +1099,6 @@ def _radau_w(ws: FPtr, z_at: Int, w_at: Int, n: Int):
         ws[unsafe_offset=w_at + i] = _radau_ti0(a, b, c)
         ws[unsafe_offset=w_at + n + i] = _radau_ti1(a, b, c)
         ws[unsafe_offset=w_at + 2 * n + i] = _radau_ti2(a, b, c)
-
-
-@always_inline
-def _radau_ti0(a: Float32, b: Float32, c: Float32) -> Float32:
-    return _dot3(Float32(4.17871859155190428), a, Float32(0.32768282076106237), b, Float32(0.52337644549944951), c)
-
-
-@always_inline
-def _radau_ti1(a: Float32, b: Float32, c: Float32) -> Float32:
-    return _dot3(Float32(-4.17871859155190428), a, Float32(-0.32768282076106237), b, Float32(0.47662355450055044), c)
-
-
-@always_inline
-def _radau_ti2(a: Float32, b: Float32, c: Float32) -> Float32:
-    return _dot3(Float32(0.50287263494578682), a, Float32(-2.57192694985560522), b, Float32(0.59603920482822492), c)
 
 
 def _radau_begin(o: PkOde, ws: FPtr):
@@ -1294,17 +1156,6 @@ def _radau_at(o: PkOde, ws: FPtr, x: Float32, dst: FPtr, db: Int):
     for i in range(n):
         var acc = pk_fma(pk_fma(ws[unsafe_offset=o.dd + 2 * n + i], x, ws[unsafe_offset=o.dd + n + i]), x, ws[unsafe_offset=o.dd + i])
         dst[unsafe_offset=db + i] = pk_fma(acc, x, ws[unsafe_offset=o.yo + i])
-
-
-@always_inline
-def _radau_factor(h_abs: Float32, h_old: Float32, error: Float32, error_old: Float32) -> Float32:
-    """SciPy `predict_factor`. An old error of exactly 0, which float32 meets, is taken as None: SciPy's formula
-    would then ask for a step of length 0."""
-    var multiplier = Float32(1.0)
-    if h_old > Float32(0) and error_old > Float32(0) and error != Float32(0):
-        multiplier = pk_min(Float32(1.0),
-                            pk_m(pk_q(h_abs, h_old), pk_pow(pk_q(error_old, error), Float32(0.25))))
-    return pk_m(multiplier, _norm_factor(error, 4))
 
 
 @always_inline

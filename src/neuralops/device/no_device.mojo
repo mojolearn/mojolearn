@@ -92,13 +92,16 @@ def _fft_pass(kind: Int, axis: Int, length: Int) -> FftPass:
 
 
 def _device_fft(ctx: DeviceContext, src: NoPtr, tmp: NoPtr, dst: NoPtr, lines: Int, length: Int, kind: Int,
-                rows: Int, mut hold: List[DeviceBuffer[DType.float32]]) raises:
+                rows: Int, alone: Bool, mut hold: List[DeviceBuffer[DType.float32]]) raises:
     """neuralops/host/no_host.mojo `_host_fft` on the device: the same passes in the same order."""
     if rows == 0:
         var dims: List[Int] = [lines, length]
         fft_device_pass(ctx, src, False, dims, _fft_pass(kind, 1, length), False, False, False, dst, hold)
         return
     var dims2: List[Int] = [lines, rows, length]
+    if alone:
+        fft_device_pass(ctx, src, False, dims2, _fft_pass(kind, 1, rows), False, False, False, dst, hold)
+        return
     fft_device_pass(ctx, src, False, dims2, _fft_pass(kind, 2, length), False, False, False, tmp, hold)
     fft_device_pass(ctx, tmp, False, dims2, _fft_pass(kind, 1, rows), False, False, False, dst, hold)
 
@@ -166,7 +169,7 @@ def no_run_device(p: NoProgram) raises:
         var g2 = _q(ib[iq[2]])
         var g3 = _q(ib[iq[3]])
         if op == NO_FFT:
-            _device_fft(ctx, f0, f1, f2, n[0], n[1], n[2], n[3], hold)
+            _device_fft(ctx, f0, f1, f2, n[0], n[1], n[2], n[3], n[4] == 1, hold)
             continue
         var count = no_count(op, n[0], n[1], n[2], n[3], n[4], n[5], n[6])
         _launch(ctx, op, f0, f1, f2, f3, f4, g0, g1, g2, g3, n, p.step_coef(s, 18), p.step_coef(s, 19), count)

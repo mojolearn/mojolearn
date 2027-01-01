@@ -14,7 +14,7 @@ is the core copy).
 
   0 gcn_conv  1 gcn_conv_backward  2 sage_conv  3 sage_conv_backward  4 gat_conv  5 gat_conv_backward  6 gin_conv
   7 gin_conv_backward  8 mpnn  9 mpnn_backward  10 spectral_conv1d  11 spectral_conv1d_backward  12 spectral_conv2d
-  13 spectral_conv2d_backward  14 deeponet  15 deeponet_backward
+  13 spectral_conv2d_backward  14 deeponet  15 deeponet_backward  16 spectral_conv3d  17 spectral_conv3d_backward
 
 PYTHON VALUES IN C: THE ARRAY LIST (audit-p3-f3a L1 = audit-p3-f8 R2-F8e', one form). mpnn's `graph` (the record of
 mojolearn.chem.read_smiles) and `params` (a dict keyed by the state_dict names) are NAMED lists: the caller gives each
@@ -71,12 +71,13 @@ from neuralops.no_plan import (
     no_graph_steps, no_build_gcn, no_build_gcn_backward, no_build_sage, no_build_sage_backward,
     no_build_gat, no_build_gat_backward, no_build_gin, no_build_gin_backward, no_build_mpnn, no_build_mpnn_backward,
     no_build_spectral, no_build_spectral_backward, no_build_spectral2d, no_build_spectral2d_backward,
+    no_build_spectral3d, no_build_spectral3d_backward,
     no_build_deeponet, no_build_deeponet_backward, no_gcn_loops, no_gcn_fill, no_gat_loops, no_gin_one_eps,
 )
 
 comptime NEURALOPS_FN_ABI = "mojolearn.neuralops.functions.v1"
-comptime NEURALOPS_FN_OPERATION_COUNT = 16
-comptime NEURALOPS_FN_OPERATIONS = "0 gcn_conv -;1 gcn_conv_backward -;2 sage_conv -;3 sage_conv_backward -;4 gat_conv -;5 gat_conv_backward -;6 gin_conv -;7 gin_conv_backward -;8 mpnn -;9 mpnn_backward -;10 spectral_conv1d -;11 spectral_conv1d_backward -;12 spectral_conv2d -;13 spectral_conv2d_backward -;14 deeponet -;15 deeponet_backward -"
+comptime NEURALOPS_FN_OPERATION_COUNT = 18
+comptime NEURALOPS_FN_OPERATIONS = "0 gcn_conv -;1 gcn_conv_backward -;2 sage_conv -;3 sage_conv_backward -;4 gat_conv -;5 gat_conv_backward -;6 gin_conv -;7 gin_conv_backward -;8 mpnn -;9 mpnn_backward -;10 spectral_conv1d -;11 spectral_conv1d_backward -;12 spectral_conv2d -;13 spectral_conv2d_backward -;14 deeponet -;15 deeponet_backward -;16 spectral_conv3d -;17 spectral_conv3d_backward -"
 comptime NEURALOPS_FN_ADDRESSES = 9
 comptime NEURALOPS_FN_INTS = 100
 comptime NEURALOPS_FN_FLOATS = 3
@@ -97,6 +98,8 @@ comptime _OP_SPECTRAL2D = 12
 comptime _OP_SPECTRAL2D_BACKWARD = 13
 comptime _OP_DEEPONET = 14
 comptime _OP_DEEPONET_BACKWARD = 15
+comptime _OP_SPECTRAL3D = 16
+comptime _OP_SPECTRAL3D_BACKWARD = 17
 
 comptime _A_GRAD = 0
 comptime _A_X = 1
@@ -174,6 +177,10 @@ def _name(op: Int) -> String:
         return "spectral_conv2d_backward"
     if op == _OP_DEEPONET:
         return "deeponet"
+    if op == _OP_SPECTRAL3D:
+        return "spectral_conv3d"
+    if op == _OP_SPECTRAL3D_BACKWARD:
+        return "spectral_conv3d_backward"
     return "deeponet_backward"
 
 
@@ -949,6 +956,50 @@ def _spectral2d(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     _run(a, c)
 
 
+def _spectral3d(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
+    """Forward y (0); backward grad_x (0), grad_weight (1)."""
+    var fname = _name(_OP_SPECTRAL3D_BACKWARD if back else _OP_SPECTRAL3D)
+    var x = _arr(a, q, _A_X, "x", fname, 5)
+    var batch = x.dims[0]
+    var cin = x.dims[1]
+    var dd = x.dims[2]
+    var hh = x.dims[3]
+    var ww = x.dims[4]
+    if not (batch >= 1 and cin >= 1 and dd >= 2 and hh >= 2 and ww >= 2):  # the refusal words built only when it refuses
+        _need(False, fname, "x must be (batch, in_channels, depth, height, width) with at least 2 points on each axis, got "
+              + fn_shape_text(x.dims))
+    if hh > 32767:  # (pde/neuralops_spectral.mojo `spec3_sides` holds the height in 15 bits)
+        _need(False, fname, "the height must be at most 32767, got " + String(hh))
+    var w = _arr(a, q, _A_P0, "weight", fname, -1)
+    if not (w.rank() == 6 and w.dims[0] == cin and w.dims[5] == 2 and w.dims[1] >= 1 and w.dims[2] >= 2
+            and w.dims[2] % 2 == 0 and w.dims[3] >= 2 and w.dims[3] % 2 == 0 and w.dims[4] >= 1):
+        _need(False, fname, "weight must have shape (" + String(cin) + ", out_channels, 2 * modes1, 2 * modes2, modes3, 2), got "
+              + fn_shape_text(w.dims))
+    var cout = w.dims[1]
+    var m0 = w.dims[2] // 2
+    var m1 = w.dims[3] // 2
+    var m2 = w.dims[4]
+    if not (2 * m0 <= dd and 2 * m1 <= hh and m2 <= ww // 2):  # the refusal words built only when it refuses
+        _need(False, fname, "the modes (" + String(m0) + ", " + String(m1) + ", " + String(m2)
+              + ") must be at most half the points of their axes, x has " + fn_shape_text(x.dims))
+    var c = _Call()
+    var xi = c.put(x)
+    var wi = c.put(w)
+    if not back:
+        var y = _output(a, c, 0, [batch, cout, dd, hh, ww])
+        no_build_spectral3d(c.p, xi, wi, y, batch, cin, cout, dd, hh, ww, m0, m1, m2)
+    else:
+        var go = _arr(a, q, _A_GRAD, "grad_out", fname, 5)
+        if not (go.dims[0] == batch and go.dims[1] == cout and go.dims[2] == dd and go.dims[3] == hh and go.dims[4] == ww):
+            _need(False, fname, "grad_out must have shape (" + String(batch) + ", " + String(cout) + ", " + String(dd) + ", "
+                  + String(hh) + ", " + String(ww) + "), got " + fn_shape_text(go.dims))
+        var gi = c.put(go)
+        var dx = _output(a, c, 0, [batch, cin, dd, hh, ww])
+        var dw = _output(a, c, 1, [cin, cout, 2 * m0, 2 * m1, m2, 2])
+        no_build_spectral3d_backward(c.p, gi, xi, wi, dx, dw, batch, cin, cout, dd, hh, ww, m0, m1, m2)
+    _run(a, c)
+
+
 def _layers(a: FnIntPtr, slot: Int, name: String, fname: String, mut dims: List[Int], weights: Bool,
             mut c: _Call, mut ids: List[Int]) raises:
     """The door's `_layers` over the ARRAY LIST at address `slot` (Python's list or tuple of arrays: unnamed items,
@@ -1079,7 +1130,7 @@ def _fields(op: Int) -> FnResult:
     elif op == _OP_MPNN_BACKWARD:
         for k in range(NO_MPNN_PARAMS):  # small-loop(the network's 18 parameter names)
             names.append(_mpnn_key(k))
-    elif op == _OP_SPECTRAL_BACKWARD or op == _OP_SPECTRAL2D_BACKWARD:
+    elif op == _OP_SPECTRAL_BACKWARD or op == _OP_SPECTRAL2D_BACKWARD or op == _OP_SPECTRAL3D_BACKWARD:
         names = [String("grad_x"), String("grad_weight")]
     elif op == _OP_DEEPONET:
         names = [String("out")]
@@ -1119,6 +1170,8 @@ def neuralops_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             _spectral2d(a, q, operation == _OP_SPECTRAL2D_BACKWARD)
         elif operation == _OP_DEEPONET or operation == _OP_DEEPONET_BACKWARD:
             _deeponet(a, q, f, operation == _OP_DEEPONET_BACKWARD)
+        elif operation == _OP_SPECTRAL3D or operation == _OP_SPECTRAL3D_BACKWARD:
+            _spectral3d(a, q, operation == _OP_SPECTRAL3D_BACKWARD)
         else:
             raise Error("RuntimeError: unknown neuralops function " + String(operation))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()

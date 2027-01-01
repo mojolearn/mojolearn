@@ -157,9 +157,13 @@ struct SquareSolver[DEVICE: Bool](Movable):
 
     def __init__(out self, a: SpCsr, turned: SpCsr, rules: LuRules) raises:
         """The square A (turned = A^T, no empty matrix) factored under `rules`."""
+        self = Self(a, turned, SparseLu[Self.DEVICE](a, turned, rules))
+
+    def __init__(out self, a: SpCsr, turned: SpCsr, var fronts: SparseLu[Self.DEVICE]) raises:
+        """The same, its fronts' factorization made: `turned` is read only where their plan is `wide`."""
         self.n = a.rows
         self.entries = a.nnz()
-        self.fronts = SparseLu[Self.DEVICE](a, turned, rules)
+        self.fronts = fronts^
         self.by_columns = self.fronts.plan.wide
         self.columns = ColumnFactors(1)
         self.kept = List[FactorPlan[Self.DEVICE]]()

@@ -1,0 +1,8 @@
+diff --git a/stiff/cells.mojo b/stiff/cells.mojo
+--- a/stiff/cells.mojo
++++ b/stiff/cells.mojo
+@@ -421,3 +421,3 @@
+         for v in range(g.i3):
+-            acc = pk_fma(b[unsafe_offset=v * g.n + row], c[unsafe_offset=v * g.n + at], acc)
++            acc = pk_fma(b[unsafe_offset=v * g.n + at], c[unsafe_offset=v * g.n + row], acc)  # SABOTAGE s11a-stored-transposed
+         a[unsafe_offset=u] = pk_fma(g.s0, acc, a[unsafe_offset=u])
