@@ -464,6 +464,74 @@ def _calls(p: OpsProgram) -> Bool:
     return False
 
 
+#: what `_state_marks` answers of a call that holds a mark
+comptime _MARKS_INSIDE = 0    # every state it takes was made by a node of the same program; it writes no tensor
+comptime _MARKS_WRITES = 1    # it writes a tensor in place ("@inplace")
+comptime _MARKS_OUTSIDE = 2   # a state it takes comes from outside the program (an input, a parameter), or is not read
+
+
+def _state_marks(p: OpsProgram, k: Int) -> Int:
+    """WHERE THE STATES THAT THE CALL AT NODE k TAKES COME FROM (lane w1418, task T5), read from the node's own words as
+    autograd/op_declared.mojo `op_function_lifetime` reads its marks ([format 1, key low, key high, the path's byte
+    count, its bytes, the arguments' byte count, the bytes of their JSON object]): "@inplace" anywhere: _MARKS_WRITES;
+    each "@state" has to be followed by the one form a node's arguments give a tensor in, {"@input": N}, and operand N
+    of the node has to be a value that a node of p made (a constructor's answer, a fit's): then the estimator is MADE
+    INSIDE the program, every replay makes its own, and replaying the program changes nothing outside it. Anything
+    else is _MARKS_OUTSIDE. Host words, once a marked call of a transform."""
+    var first = p.i_at[k]
+    var stop = p.i_at[k + 1]
+    if stop - first < 5 or p.ints[first] != 1:
+        return _MARKS_OUTSIDE
+    var count = p.ints[first + 3]
+    var at = first + 4 + count
+    if count < 1 or at >= stop:
+        return _MARKS_OUTSIDE
+    var end = at + 1 + p.ints[at]
+    if p.ints[at] < 0 or end > stop:
+        return _MARKS_OUTSIDE
+    var operands = p.a_at[k + 1] - p.a_at[k]
+    var i = at + 1
+    while i + 4 < end:  # small-loop(the bytes of one node's arguments, once a marked call of a transform)
+        if p.ints[i] == 34 and p.ints[i + 1] == 64:  # '"@'
+            if (p.ints[i + 2] == 105 and p.ints[i + 3] == 110 and p.ints[i + 4] == 112 and i + 5 < end
+                    and p.ints[i + 5] == 108):  # "@inpl(ace)
+                return _MARKS_WRITES
+            if (i + 7 < end and p.ints[i + 2] == 115 and p.ints[i + 3] == 116 and p.ints[i + 4] == 97
+                    and p.ints[i + 5] == 116 and p.ints[i + 6] == 101 and p.ints[i + 7] == 34):  # "@state"
+                # behind it: a colon, an opening brace, "@input", a colon, the operand's number (spaces between)
+                var j = i + 8
+                var met = 0  # (the punctuation met: ':' then '{' then the word then ':')
+                var number = -1
+                while j < end and met < 4:  # small-loop(the bytes up to the operand's number)
+                    var c = p.ints[j]
+                    if c == 32:
+                        j += 1
+                    elif (met == 0 or met == 3) and c == 58:
+                        met += 1
+                        j += 1
+                    elif met == 1 and c == 123:
+                        met += 1
+                        j += 1
+                    elif (met == 2 and j + 7 < end and c == 34 and p.ints[j + 1] == 64 and p.ints[j + 2] == 105
+                            and p.ints[j + 3] == 110 and p.ints[j + 4] == 112 and p.ints[j + 5] == 117
+                            and p.ints[j + 6] == 116 and p.ints[j + 7] == 34):  # "@input"
+                        met += 1
+                        j += 8
+                    else:
+                        return _MARKS_OUTSIDE
+                while j < end and p.ints[j] == 32:  # small-loop(spaces)
+                    j += 1
+                while j < end and p.ints[j] >= 48 and p.ints[j] <= 57:  # small-loop(the number's digits)
+                    number = (0 if number < 0 else number * 10) + p.ints[j] - 48
+                    j += 1
+                if met < 4 or number < 0 or number >= operands:
+                    return _MARKS_OUTSIDE
+                if p.args[p.a_at[k] + number] < p.n_in:
+                    return _MARKS_OUTSIDE  # (an input of the program, or a parameter: a state from outside)
+        i += 1
+    return _MARKS_INSIDE
+
+
 def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
     """WHAT A PROGRAM THAT IS DIFFERENTIATED BY A PULL MAY HOLD, refused in words that name the operation. A pull
     replays the program, recorded, each time it runs, and a derived form may replay it more than once a run, so the
@@ -490,11 +558,23 @@ def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
             continue
         if code == _FUNCTION:
             if op_function_lifetime(p.ints, p.i_at[k], p.i_at[k + 1]) == OPL_UNDECLARED:
-                raise Error("ValueError: " + what + ": node " + String(k) + " is a call of the library that writes a "
-                            + "tensor in place or takes an estimator's state (\"@inplace\", \"@state\"); the derivative "
-                            + "of a program that calls the library replays the program when it runs, so every call "
-                            + "of it must leave what it was given as it was. Take this gradient when the program runs "
-                            + "(Program.vjp_if)")
+                # lane w1418, task T5: AN ESTIMATOR MADE INSIDE THE PROGRAM IS SERVED (a constructor's node, its fit, its
+                # method: every replay makes and fits its own, the same way, and nothing outside the program is
+                # written). What stays refused, each by its name: a tensor written in place, and a state that comes
+                # from outside the program, which a replay would write again
+                var marks = _state_marks(p, k)
+                if marks == _MARKS_WRITES:
+                    raise Error("ValueError: " + what + ": node " + String(k) + " is a call of the library that writes a "
+                                + "tensor in place (\"@inplace\"); the derivative of a program that calls the library "
+                                + "replays the program when it runs, so every call of it must leave what it was given "
+                                + "as it was. Take this gradient when the program runs (Program.vjp_if)")
+                if marks == _MARKS_OUTSIDE:
+                    raise Error("ValueError: " + what + ": node " + String(k) + " is a call of the library that takes an "
+                                + "estimator's state made outside the program (\"@state\" of an input); the derivative "
+                                + "of a program that calls the library replays the program when it runs, and a replay "
+                                + "would fit or write that estimator again. Make the estimator inside the program (its "
+                                + "constructor, its fit and its method as nodes of it), or take this gradient when the "
+                                + "program runs (Program.vjp_if)")
             continue
         var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
         if (program_node_random(code)
