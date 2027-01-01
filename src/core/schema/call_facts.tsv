@@ -4329,6 +4329,240 @@ inspection.partial_dependence	->average	undecided	the outputs, then the grid's l
 inspection.partial_dependence	->individual	undecided	the outputs, the rows of X, then the grid's length for each of features	model_selection/inspection_run.mojo	fields.append(_shaped(String("individual"), individual, shape))
 base.clone	->estimator	shape	[1]	model_selection/msel_cv_entry.mojo	fields.append(_i64_field(String("estimator"), [Int64(made)]))
 base.clone	->estimator_family	shape	[1]	model_selection/msel_cv_entry.mojo	fields.append(_i64_field(String("estimator_family"), [Int64(family)]))
+# ---- linalg, the functions of src/gemm/linalg_fn_entry.mojo: a stack's axes stand before the matrix's own, and broadcast
+linalg.matmul	a	undecided	(..., m, k), (..., k, m) under transpose_a, or (k,)	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.matmul: contracted extents disagree, a gives "
+linalg.matmul	b	undecided	(..., k, n), (..., n, k) under transpose_b, or (k,)	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.matmul: contracted extents disagree, a gives "
+linalg.to_bf16	x	shape	[*numbers]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(String("x"), shape, -1)
+linalg.from_bf16	bits	shape	[*numbers]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name, shape, -1)
+linalg.quantize_int8	x	shape	[m,n]	gemm/linalg_fn_entry.mojo	_operand(String("x"), q[unsafe_offset=LINALG_FN_DTYPE0], shape)
+linalg.quantize_int15	x	shape	[m,n]	gemm/linalg_fn_entry.mojo	_operand(String("x"), q[unsafe_offset=LINALG_FN_DTYPE0], shape)
+linalg.dequantize_int8	codes	shape	[m,n]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(String("codes"), sq, 2)
+linalg.dequantize_int8	exponents	shape	[m]	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.dequantize_int8: exponents has shape "
+linalg.dequantize_int15	hi	shape	[m,n]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " hi", sh, 2)
+linalg.dequantize_int15	lo	shape	[m,n]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " lo", sl, 2)
+linalg.dequantize_int15	exponents	shape	[m]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " exponents", se, 1)
+linalg.matmul_bf16	a	shape	[ma,ka]	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.matmul_bf16: contracted extents differ, a gives "
+linalg.matmul_bf16	b	shape	[mb,kb]	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.matmul_bf16: contracted extents differ, a gives "
+linalg.matmul_int8	a	shape	[ma,ka]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " codes", shape, 2)
+linalg.matmul_int8	b	shape	[mb,kb]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " codes", shape, 2)
+linalg.matmul_int8	exponents_a	shape	[ma]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " exponents", se, 1)
+linalg.matmul_int8	exponents_b	shape	[mb]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " exponents", se, 1)
+linalg.matmul_int15	a	shape	[ma,ka]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " hi", sh, 2)
+linalg.matmul_int15	lo_a	shape	[ma,ka]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " lo", sl, 2)
+linalg.matmul_int15	exponents_a	shape	[ma]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " exponents", se, 1)
+linalg.matmul_int15	b	shape	[mb,kb]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " hi", sh, 2)
+linalg.matmul_int15	lo_b	shape	[mb,kb]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " lo", sl, 2)
+linalg.matmul_int15	exponents_b	shape	[mb]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name + " exponents", se, 1)
+linalg.profile	->profile_version	shape	[]	gemm/linalg_fn_entry.mojo	linalg_fn_int(a, String("profile_version"), version)
+linalg.profile	->identity_claimed	shape	[]	gemm/linalg_fn_entry.mojo	def linalg_fn_int(a: _IntP, var name: String, value: Int) raises:
+linalg.profile	->certified_shapes	shape	[]	gemm/linalg_fn_entry.mojo	def linalg_fn_int(a: _IntP, var name: String, value: Int) raises:
+linalg.profile	->identity_required	shape	[]	gemm/linalg_fn_entry.mojo	def linalg_fn_int(a: _IntP, var name: String, value: Int) raises:
+linalg.profile	->has_bf16	shape	[]	gemm/linalg_fn_entry.mojo	def linalg_fn_int(a: _IntP, var name: String, value: Int) raises:
+linalg.qr	a	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least a 2-D array"
+linalg.qr	->Q	undecided	(..., m, m) under mode 'full', (..., m, min(m, n)) under 'economic', a pair under 'raw'	gemm/linalg_fn_entry.mojo	_kit_field(a, kit, factor, String("Q"), [kit.r(factor), kit.c(factor)])
+linalg.qr	->R	undecided	(..., m, n) under mode 'full' and 'r', (..., min(m, n), n) under 'economic' and 'raw'	gemm/linalg_fn_entry.mojo	_kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
+linalg.qr	->P	shape	[...,n]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("P"), MEMBER_I32, [cols], pivots.copy())
+linalg.eigh	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: expected square \"a\" matrix"
+linalg.eigvalsh	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: expected square \"a\" matrix"
+linalg.eig*sh	->w	shape	[...,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("w"), MEMBER_F32, wshape, wout^)
+linalg.eigh	->w	shape	[...,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("w"), MEMBER_F32, wshape, wout^)
+linalg.eigh	->v	shape	[...,n,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("v"), MEMBER_F32, vshape, vout^)
+linalg.svd*	a	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
+linalg.svdvals	->values	shape	[...,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("values"), MEMBER_F32, s_shape, _f32_words(0))
+linalg.svd	->U	undecided	(..., m, m), or (..., m, min(m, n)) under full_matrices=False	gemm/linalg_fn_entry.mojo	var u_at = _lent_field(a, String("U"), batch, rows, u_cols) if vectors else 0
+linalg.svd	->S	shape	[...,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("S"), MEMBER_F32, s_shape, _f32_words(0))
+linalg.svd	->Vh	undecided	(..., n, n), or (..., min(m, n), n) under full_matrices=False	gemm/linalg_fn_entry.mojo	var v_at = _lent_field(a, String("Vh"), batch, v_rows, cols) if vectors else 0
+linalg.expm	A	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"LinAlgError: Last 2 dimensions of the array must be square"
+linalg.expm	->expm	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	_f32_field(a, String("expm"), dst, shape)
+linalg.solve_triangular	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: expected square matrix"
+linalg.solve_triangular	b	shape	[n] or [...,n,k]	gemm/linalg_fn_entry.mojo	"ValueError: shapes of a "
+linalg.solve_triangular	->x	shape	[...,n] or [...,n,k]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("x"), MEMBER_F32, out_shape, x^)
+linalg.cho_solve	c	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: The factored matrix c is not square."
+linalg.cho_solve	b	shape	[n] or [...,n,k]	gemm/linalg_fn_entry.mojo	"ValueError: incompatible dimensions ("
+linalg.cho_solve	->x	shape	[...,n] or [...,n,k]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("x"), MEMBER_F32, out_shape, x^)
+linalg.cholesky	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected a square matrix or batch thereof, got a1.shape="
+linalg.cholesky	->c	shape_of	a	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("c"), MEMBER_F32, out_shape, c^)
+linalg.cho_factor	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected a square matrix or batch thereof, got a1.shape="
+linalg.cho_factor	->c	shape_of	a	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("c"), MEMBER_F32, out_shape, c^)
+linalg.pinv	a	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
+linalg.pinv	->B	shape	[...,n,m]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("B"), MEMBER_F32, out_shape, out^)
+linalg.pinv	->rank	undecided	the axes of a before its last two: one number for a matrix	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("rank"), MEMBER_I64, batch, ranks^)
+linalg.norm	a	undecided	any shape; under ord without axis, one axis or two	gemm/linalg_fn_entry.mojo	"ValueError: Improper number of dimensions to norm."
+linalg.norm	->norm	undecided	one number, or what is left of a's shape without axis (with it, of length 1, under keepdims)	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("norm"), MEMBER_F32, out_shape, out^)
+linalg.polar	a	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: `a` must be a 2-D array."
+linalg.polar	->u	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("u"), MEMBER_F32, u_shape, u_out^)
+linalg.polar	->p	undecided	(..., n, n) under side 'right', (..., m, m) under 'left'	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("p"), MEMBER_F32, p_shape, p_out^)
+linalg.orthogonal_procrustes	A	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: expected ndim to be 2, but observed "
+linalg.orthogonal_procrustes	B	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: the shapes of A and B differ ("
+linalg.orthogonal_procrustes	->R	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("R"), MEMBER_F32, r_shape, r_out^)
+linalg.orthogonal_procrustes	->scale	undecided	the axes of A and B before their last two: one number for two matrices	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("scale"), MEMBER_F32, out_batch, scales^)
+linalg.null_space	A	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
+linalg.null_space	->Q	shape	[...,n,null]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("Q"), MEMBER_F32, out_shape, data^)
+linalg.orth	A	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
+linalg.orth	->Q	shape	[...,m,rank]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("Q"), MEMBER_F32, out_shape, data^)
+sparse.linalg.expm_multiply	->values	undecided	B's shape, with an axis of the times before it (behind a stack's) where there is more than one	gemm/linalg_fn_entry.mojo	values = _lent_call(a)[].make(_results(a)[], String("values"), out_shape)
+# ---- lowbit (the same entry): a weight is a matrix, and what is not packed keeps its own shape
+lowbit.pack	weights	undecided	a mapping of names to weights, each of two axes	gemm/linalg_fn_entry.mojo	" must be 2-D to pack, got shape "
+lowbit.pack	->weights	undecided	a mapping: each weight in its own shape	gemm/linalg_fn_entry.mojo	_copy_field(a, t.key.copy(), t.dtype, t.shape, t.data, t.there)
+lowbit.unpack	weights	undecided	a mapping of names to weights, each in its own shape	gemm/linalg_fn_entry.mojo	_copy_field(a, t.key.copy(), t.dtype, t.shape, t.data, t.there)
+lowbit.unpack	->weights	undecided	a mapping: each weight in its own shape	gemm/linalg_fn_entry.mojo	_copy_field(a, t.key.copy(), t.dtype, t.shape, t.data, t.there)
+lowbit.format_of	weights	undecided	a mapping of names to weights, each in its own shape	gemm/linalg_fn_entry.mojo	def _formats(tensors: List[_Tensor]) raises -> Int:
+lowbit.pack_one	->values	shape_of	value	gemm/linalg_fn_entry.mojo	_copy_field(a, field^, MEMBER_F32, shape, data, there)
+lowbit.pack_one	->bits	shape_of	value	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, field^, LINALG_FN_DT_BF16, shape, bits^)
+lowbit.pack_one	->codes	shape_of	value	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, field^, LINALG_FN_DT_I8, shape, codes^)
+lowbit.pack_one	->exponents	shape	[rows]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, exponents_name^, MEMBER_I32, [shape[0]], exponents^)
+lowbit.materialize_one	->values	shape_of	value	gemm/linalg_fn_entry.mojo	def linalg_fn_materialize(a: _IntP, lin: EntryRef, data: Int, dtype: Int, shape: List[Int], exponents: Int,
+lowbit.BF16Weight	bits	shape	[rows,columns]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.BF16Weight: bits must be a 2-D uint16 array"
+lowbit.BF16Weight	->bits	shape	[rows,columns]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.BF16Weight: bits must be a 2-D uint16 array"
+lowbit.Int8Weight	codes	shape	[rows,columns]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array"
+lowbit.Int8Weight	exponents	shape	[rows]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)"
+lowbit.Int8Weight	->codes	shape	[rows,columns]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array"
+lowbit.Int8Weight	->exponents	shape	[rows]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)"
+lowbit.BF16Weight	->shape	shape	[2]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("shape"), MEMBER_I64, [2], shape_words^)
+lowbit.Int8Weight	->shape	shape	[2]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("shape"), MEMBER_I64, [2], shape_words^)
+# ---- cluster, covariance, decomposition, manifold: the functions that are an estimator's fit (src/decomposition/forms_entry.mojo), and the rest
+cluster.k_means	->centroid	shape	[=n_clusters,d]	decomposition/forms_entry.mojo	form.attribute(String("cluster_centers_"), String("centroid"), fields)
+cluster.k_means	->label	shape	[n]	decomposition/forms_entry.mojo	form.attribute(String("labels_"), String("label"), fields)
+cluster.k_means	->inertia	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("inertia_"), String("inertia"), fields)
+cluster.k_means	->best_n_iter	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("n_iter_"), String("best_n_iter"), fields)
+cluster.dbscan	->core_sample_indices	shape	[cores]	decomposition/forms_entry.mojo	form.attribute(String("core_sample_indices_"), String("core_sample_indices"), fields)
+cluster.affinity_propagation	->cluster_centers_indices	shape	[clusters]	decomposition/forms_entry.mojo	form.attribute(String("cluster_centers_indices_"), String("cluster_centers_indices"), fields)
+cluster.affinity_propagation	->n_iter	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("n_iter_"), String("n_iter"), fields)
+cluster.mean_shift	->cluster_centers	shape	[clusters,d]	decomposition/forms_entry.mojo	form.attribute(String("cluster_centers_"), String("cluster_centers"), fields)
+cluster.compute_optics_graph	->ordering_	shape	[n]	decomposition/forms_entry.mojo	form.attribute(String("ordering_"), String("ordering_"), fields)
+cluster.compute_optics_graph	->core_distances_	shape	[n]	decomposition/forms_entry.mojo	form.attribute(String("core_distances_"), String("core_distances_"), fields)
+cluster.compute_optics_graph	->reachability_	shape	[n]	decomposition/forms_entry.mojo	form.attribute(String("reachability_"), String("reachability_"), fields)
+cluster.compute_optics_graph	->predecessor_	shape	[n]	decomposition/forms_entry.mojo	form.attribute(String("predecessor_"), String("predecessor_"), fields)
+cluster.*_tree	->children	shape	[merges,2]	decomposition/forms_entry.mojo	form.attribute(String("children_"), String("children"), fields)
+cluster.*_tree	->n_connected_components	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("n_connected_components_"), String("n_connected_components"), fields)
+cluster.*_tree	->n_leaves	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("n_leaves_"), String("n_leaves"), fields)
+cluster.*_tree	->parents	shape	[nodes]	decomposition/forms_entry.mojo	fields.append(result_words(String("parents"), _tree_parents(fields[merges_at], n, stop)))
+cluster.*_tree	->distances	shape	[merges]	decomposition/forms_entry.mojo	form.attribute(String("distances_"), String("distances"), fields)
+cluster.kmeans_plusplus	->centers	shape	[=n_clusters,d]	x_cluster/cluster_fn_entry.mojo	answers.floats(ops, String("centers"), centers, [k, d], fields)
+cluster.kmeans_plusplus	->indices	shape	[=n_clusters]	x_cluster/cluster_fn_entry.mojo	answers.floats(ops, String("centers"), centers, [k, d], fields)
+cluster.estimate_bandwidth	->bandwidth	shape	[]	x_cluster/cluster_fn_entry.mojo	fields.append(result_words(String("bandwidth"), width, 0))
+cluster.get_bin_seeds	->bin_seeds	shape	[seeds,d]	x_cluster/cluster_fn_entry.mojo	answers.floats(ops, String("bin_seeds"), seeds, [count, d], fields)
+cluster.cluster_optics_xi	->clusters	shape	[clusters,2]	x_cluster/cluster_fn_entry.mojo	fields.append(result_words(String("clusters"), clusters, 2, 2))
+cluster.*	->labels	shape	[n]	decomposition/forms_entry.mojo	form.attribute(String("labels_"), String("labels"), fields)
+cluster.hierarchy.linkage	->Z	shape	[merges,4]	hierarchy/linkage_fn_entry.mojo	made.wide(ops, String("Z"), z, [merges, 4], fields)
+cluster.hierarchy.fcluster	R	shape	[m,4]	hierarchy/linkage_fn_entry.mojo	"ValueError: Inconsistency matrix 'R' must have 4 columns."
+cluster.hierarchy.fcluster	->T	shape	[m + 1]	hierarchy/linkage_fn_entry.mojo	answers.ints(ops, String("T"), labels, n, fields)
+cluster.hierarchy.cophenet	->c	shape	[]	hierarchy/linkage_fn_entry.mojo	fields.append(result_words(String("c"), c, 0))
+cluster.hierarchy.cophenet	->d	shape	[m + 1 * m / 2]	hierarchy/linkage_fn_entry.mojo	answers.wide(ops, String("d"), answer.d, [answer.pairs], fields)
+cluster.hierarchy.leaves_list	->leaves	shape	[m + 1]	hierarchy/linkage_fn_entry.mojo	answers.ints(ops, String("leaves"), order, n, fields)
+cluster.hierarchy.inconsistent	->R	shape	[m,4]	hierarchy/linkage_fn_entry.mojo	answers.wide(ops, String("R"), stats, [m, 4], fields)
+cluster.hierarchy.optimal_leaf_ordering	y	shape	[m + 1 * m / 2] or [m + 1,d]	hierarchy/linkage_fn_entry.mojo	"ValueError: mojolearn optimal_leaf_ordering: y has "
+cluster.hierarchy.optimal_leaf_ordering	->Z_ordered	shape	[m,4]	hierarchy/linkage_fn_entry.mojo	answers.numbers(ops, String("Z_ordered"), z, 4, fields)
+cluster.hierarchy.cut_tree	->cutree	shape	[m + 1,cuts]	hierarchy/linkage_fn_entry.mojo	fields.append(ResultArray(String("cutree"), MEMBER_I64, 2, n, cuts, bytes^))
+covariance.graphical_lasso	->covariance	shape	[d,d]	decomposition/forms_entry.mojo	form.attribute(String("covariance_"), String("covariance"), fields)
+covariance.graphical_lasso	->precision	shape	[d,d]	decomposition/forms_entry.mojo	form.attribute(String("precision_"), String("precision"), fields)
+covariance.graphical_lasso	->costs	shape	[sweeps,2]	decomposition/forms_entry.mojo	form.attribute(String("costs_"), String("costs"), fields)
+covariance.graphical_lasso	->n_iter	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("n_iter_"), String("n_iter"), fields)
+covariance.fast_mcd	->location	shape	[d]	decomposition/forms_entry.mojo	form.attribute(String("raw_location_"), String("location"), fields)
+covariance.fast_mcd	->covariance	shape	[d,d]	decomposition/forms_entry.mojo	form.attribute(String("raw_covariance_"), String("covariance"), fields)
+covariance.fast_mcd	->support	shape	[n]	decomposition/forms_entry.mojo	form.attribute(String("raw_support_"), String("support"), fields)
+covariance.fast_mcd	->dist	shape	[n]	decomposition/forms_entry.mojo	form.attribute(String("_raw_dist"), String("dist"), fields)
+decomposition.dict_learning	->code	shape	[n,=n_components]	decomposition/forms_entry.mojo	fields.append(_float32_field(String("code"), code^, n, k))
+decomposition.dict_learning	->errors	shape	[iterations]	decomposition/forms_entry.mojo	form.attribute(String("error_"), String("errors"), fields)
+decomposition.dict_learning_online	->code	shape	[n,=n_components]	decomposition/forms_entry.mojo	form.call(MEMBER_OP_TRANSFORM, rows.view, String("code"), fields)
+decomposition.dict_learning*	->dictionary	shape	[=n_components,d]	decomposition/forms_entry.mojo	form.attribute(String("components_"), String("dictionary"), fields)
+decomposition.non_negative_factorization	H	undecided	(components, d); read under init='custom' and update_H=False	decomposition/forms_entry.mojo	"ValueError: Array with wrong second dimension passed to NMF (input H). Expected "
+decomposition.non_negative_factorization	->W	undecided	(n, components), n_components of them, or as many as H or W has	decomposition/forms_entry.mojo	fields.append(_float32_field(String("W"), w^, n, k))
+decomposition.non_negative_factorization	->H	undecided	(components, d), n_components of them, or as many as H or W has	decomposition/forms_entry.mojo	form.attribute(String("components_"), String("H"), fields)
+decomposition.fastica	->K	shape	[components,d]	decomposition/forms_entry.mojo	form.attribute(String("whitening_"), String("K"), fields)
+decomposition.fastica	->W	shape	[components,components]	decomposition/forms_entry.mojo	form.attribute(String("_unmixing"), String("W"), fields)
+decomposition.fastica	->S	shape	[n,components]	decomposition/forms_entry.mojo	fields.append(_float32_field(String("S"), sources^, n, nc))
+decomposition.fastica	->X_mean	shape	[d]	decomposition/forms_entry.mojo	form.attribute(String("mean_"), String("X_mean"), fields)
+decomposition.randomized_svd	->u	shape	[m,=n_components]	core/schema/functions/decomposition_module.json	"name": "randomized_svd"
+decomposition.randomized_svd	->s	shape	[=n_components]	core/schema/functions/decomposition_module.json	"name": "randomized_svd"
+decomposition.randomized_svd	->vt	shape	[=n_components,n]	core/schema/functions/decomposition_module.json	"name": "randomized_svd"
+decomposition.*	->n_iter	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("n_iter_"), String("n_iter"), fields)
+manifold.locally_linear_embedding	->Y	shape	[n,=n_components]	decomposition/forms_entry.mojo	form.attribute(String("embedding_"), String("Y"), fields)
+manifold.locally_linear_embedding	->squared_error	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("reconstruction_error_"), String("squared_error"), fields)
+manifold.smacof	->X	shape	[n,=n_components]	decomposition/forms_entry.mojo	form.attribute(String("embedding_"), String("X"), fields)
+manifold.smacof	->stress	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("stress_"), String("stress"), fields)
+manifold.smacof	->n_iter	shape	[]	decomposition/forms_entry.mojo	form.attribute(String("n_iter_"), String("n_iter"), fields)
+manifold.diffusion_pseudotime	->pseudotime	shape	[nodes]	spectral/diffmap_member.mojo	result[].append(ResultArray(String("pseudotime"), MEMBER_F32, 1, n, 0, pseudotime^))
+manifold.diffusion_pseudotime	->groups	shape	[nodes]	spectral/diffmap_member.mojo	var name = String("groups") if k == 0 else (String("order") if k == 1 else String("order_indices"))
+manifold.diffusion_pseudotime	->order	shape	[nodes]	spectral/diffmap_member.mojo	var name = String("groups") if k == 0 else (String("order") if k == 1 else String("order_indices"))
+manifold.diffusion_pseudotime	->order_indices	shape	[nodes]	spectral/diffmap_member.mojo	var name = String("groups") if k == 0 else (String("order") if k == 1 else String("order_indices"))
+# ---- the graph functions of src/x_neighbors/graph_fn_entry.mojo whose answers the schema gives no shape
+ripley	->F_stat	shape	[labels,steps]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 2, String("pvalues"), [k, steps]))
+ripley	->G_stat	shape	[labels,steps]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 2, String("pvalues"), [k, steps]))
+ripley	->L_stat	shape	[labels,steps]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 2, String("pvalues"), [k, steps]))
+ripley	->K_stat	shape	[labels,steps]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 2, String("pvalues"), [k, steps]))
+ripley	->sims_stat	shape	[simulations,steps]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 1, String("sims_stat"), [n_sims, steps]))
+ripley	->bins	shape	[steps]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 3, String("bins"), [steps]))
+ripley	->pvalues	shape	[labels,steps]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 2, String("pvalues"), [k, steps]))
+ripley	->clusters	shape	[labels]	x_neighbors/graph_fn_entry.mojo	_keep_classes(a, "clusters", labels)
+ripley	->area	shape	[]	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("area"), area_word, 0))
+nhood_enrichment	->zscore	shape	[labels,labels]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 0, String("zscore"), [k, k]))
+nhood_enrichment	->count	shape	[labels,labels]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 0, String("zscore"), [k, k]))
+nhood_enrichment	->conditional_ratio	shape	[labels,labels]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 2, String("conditional_ratio"), [k, k]))
+co_occurrence	->occ	shape	[labels,labels,radii]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 0, String("occ"), [k, k, steps - 1]))
+co_occurrence	->interval	shape	[radii + 1]	x_neighbors/graph_fn_entry.mojo	_put(a, _landed(stay, 1, String("interval"), [steps]))
+sparse.csgraph.breadth_first_order	->node_array	shape	[met]	x_neighbors/graph_fn_entry.mojo	_put(a, walk.stay.field(0, String("node_array"), [walk.met]))
+sparse.csgraph.breadth_first_order	->predecessors	shape	[nodes]	x_neighbors/graph_fn_entry.mojo	_put(a, walk.stay.field(1, String("predecessors"), [g.n]))
+sparse.csgraph.depth_first_order	->node_array	shape	[met]	x_neighbors/graph_fn_entry.mojo	_put(a, walk.stay.field(0, String("node_array"), [walk.met]))
+sparse.csgraph.depth_first_order	->predecessors	shape	[nodes]	x_neighbors/graph_fn_entry.mojo	_put(a, walk.stay.field(1, String("predecessors"), [g.n]))
+sparse.csgraph.reverse_cuthill_mckee	->perm	shape	[nodes]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("perm"), [g.n]))
+sparse.csgraph.maximum_flow	->flow_value	shape	[]	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("flow_value"), size, 0))
+sparse.csgraph.min_weight_full_bipartite_matching	->row_ind	shape	[pairs]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("row_ind"), [min(nr, nc)]))
+sparse.csgraph.min_weight_full_bipartite_matching	->col_ind	shape	[pairs]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(1, String("col_ind"), [min(nr, nc)]))
+# ---- answers that the core counts as it makes them (the schema's "count"), and the small modules of src/x_prep
+svm.l1_min_c	->l1_min_c	shape	[]	x_linear/linear_fn_entry.mojo	fields.append(_f64_scalar(String("l1_min_c"), value))
+optimize.isotonic_regression	->x	shape	[n]	x_linear/linear_fn_entry.mojo	fields.append(_f32_field(String("x"), _F32P(unsafe_from_address=xs), 1, n, 0))
+optimize.isotonic_regression	->weights	shape	[pools]	x_linear/linear_fn_entry.mojo	fields.append(_f32_field(String("weights"), _F32P(unsafe_from_address=xs + 4 * n), 1, B, 0))
+optimize.isotonic_regression	->blocks	shape	[pools + 1]	x_linear/linear_fn_entry.mojo	fields.append(_i64_vector(String("blocks"), starts))
+chem.read_smiles	->atomic_num	shape	[atoms]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+chem.read_smiles	->formal_charge	shape	[atoms]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+chem.read_smiles	->is_aromatic	shape	[atoms]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+chem.read_smiles	->num_hs	shape	[atoms]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+chem.read_smiles	->isotope	shape	[atoms]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+chem.read_smiles	->chirality	shape	[atoms]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+chem.read_smiles	->bond_begin	shape	[bonds]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+chem.read_smiles	->bond_end	shape	[bonds]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+chem.read_smiles	->bond_type	shape	[bonds]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
+feature_extraction.text.strip_*	->value	shape	[bytes]	core/schema/functions/feature_extraction_text.json	"bound": "67108864", "count": "result"
+ops.gradcheck	->report	shape	[bytes]	core/schema/functions/nn_ops.json	"bound": "1048576", "count": "result"
+resample.resample	->resampled	undecided	each array with the rows drawn for its first axis; a list of them for more than one	core/schema/functions/resample.json	"The rows drawn (0: the empty outputs)."
+utils.shuffle	->shuffled	undecided	each array with the rows drawn for its first axis; a list of them for more than one	core/schema/functions/utils.json	"per_item": "arrays", "one_item_itself": true
+lowbit.is_packed	value	shape	[*numbers]	gemm/linalg_fn_entry.mojo	def _packed_count(dtype: Int, shape: List[Int], exponents: Int, exponents_shape: List[Int],
+lowbit.pack_one	value	undecided	two axes; any shape for fmt 'float32'	gemm/linalg_fn_entry.mojo	" must be 2-D to pack, got shape "
+lowbit.materialize_one	value	undecided	two axes of a packed weight; any shape of numbers that are not packed	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array"
+lowbit.materialize_one	exponents	shape	[rows]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)"
+lowbit.widen_bf16	bits	shape	[*numbers]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name, shape, -1)
+chem.butina_clustering	->offsets	shape	[clusters + 1]	chem/host_entry.mojo	chem_picks_widen(starts, a[unsafe_offset=3], k + 1)
+causal.overlap_diagnostics	->smd_unweighted	shape	[covariates]	core/schema/functions/causal.json	"The covariates' count (0 without X)."
+causal.overlap_diagnostics	->smd_weighted	shape	[covariates]	core/schema/functions/causal.json	"The covariates' count (0 without X)."
+causal.*_curve	->x	shape	[points]	core/schema/functions/causal.json	"The curve's points."
+causal.*_curve	->y	shape	[points]	core/schema/functions/causal.json	"The curve's points."
+metrics.det_curve	->fpr	shape	[points]	core/schema/functions/metrics.json	"The curve's length."
+metrics.det_curve	->fnr	shape	[points]	core/schema/functions/metrics.json	"The curve's length."
+metrics.det_curve	->thresholds	shape	[points]	core/schema/functions/metrics.json	"The curve's length."
+select_features_by_iv	->indices	shape	[kept]	core/schema/functions/scorecard.json	"The number kept."
+rank_genes_groups	->groups	shape	[groups]	x_prep/prep_fn_entry.mojo	fields.append(_label_field(String("groups"), labels, group_rows))
+rank_genes_groups	->names	shape	[groups,genes]	x_prep/prep_fn_entry.mojo	fields.append(ResultArray(String("names"), MEMBER_I32, 2, kept, n_genes, _bytes_of(arena + 4 * names_at, block, 4)))
+rank_genes_groups	->scores	shape	[groups,genes]	x_prep/prep_fn_entry.mojo	fields.append(ResultArray(String("scores"), MEMBER_F32, 2, kept, n_genes,
+rank_genes_groups	->pvals	shape	[groups,genes]	x_prep/prep_fn_entry.mojo	fields.append(ResultArray(String("pvals"), MEMBER_F64, 2, kept, n_genes, _f64_rows(pv64, d, keep, n_genes)))
+rank_genes_groups	->pvals_adj	shape	[groups,genes]	x_prep/prep_fn_entry.mojo	fields.append(ResultArray(String("pvals_adj"), MEMBER_F64, 2, kept, n_genes, _f64_rows(adj64, d, keep, n_genes)))
+rank_genes_groups	->logfoldchanges	shape	[groups,genes]	x_prep/prep_fn_entry.mojo	fields.append(ResultArray(String("logfoldchanges"), MEMBER_F32, 2, kept, n_genes,
+rank_genes_groups	->pts	shape	[pts_groups,g]	x_prep/prep_fn_entry.mojo	fields.append(ResultArray(String("pts"), MEMBER_F32, 2, np_, d, _bytes_of(arena + 4 * final_plan.pts, np_ * d, 4)))
+rank_genes_groups	->pts_groups	shape	[pts_groups]	x_prep/prep_fn_entry.mojo	fields.append(_label_field(String("pts_groups"), labels, pts_rows))
+rank_genes_groups	->pts_rest	shape	[pts_groups,g]	x_prep/prep_fn_entry.mojo	fields.append(ResultArray(String("pts_rest"), MEMBER_F32, 2, np_, d,
+rank_genes_groups	groupby	shape	[n]	x_prep/prep_fn_entry.mojo	" rows but groupby has "
+preprocessing.normalize	->norms	undecided	one number a row of X, or a column under axis=0	x_prep/prep_fn_entry.mojo	var fields = FnResult([String("X_tr"), String("norms")], [FN_F32, FN_F32])
+preprocessing.label_binarize	->Y	undecided	(n, classes), one column for two classes or one	x_prep/prep_fn_entry.mojo	var to = lent.answer(fields, 0, [n, width], out)
+preprocessing.add_dummy_feature	->X	shape	[n,d + 1]	x_prep/prep_fn_entry.mojo	var to = lent.answer(fields, 0, [n, d + 1], out)
+utils.gen_*	->slices	shape	[slices,2]	x_prep/utils_fn_entry.mojo	fields.alloc_ints(0, [len(pairs) // 2, 2], pairs)
+utils.compute_class_weight	->weight	shape	[u]	x_prep/utils_fn_entry.mojo	var fields = _named([String("weight")], [FN_F64])
+utils.compute_sample_weight	->sample_weight	shape	[m]	x_prep/utils_fn_entry.mojo	var fields = _named([String("sample_weight")], [FN_F32])
+utils.safe_sqr	X	shape	[*numbers]	x_prep/utils_fn_entry.mojo	def _elementwise(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
+utils.safe_sqr	->X	shape_of	X	x_prep/utils_fn_entry.mojo	def _elementwise_answer(mut p: _Program, name: String, x: _Matrix, dims: List[Int], at: Int) raises -> Int:
+metrics.dist_to_rdist	dist	shape	[*numbers]	x_prep/utils_fn_entry.mojo	name = String("rdist") if operation == UTILS_FN_DIST_TO_RDIST else String("dist")
+metrics.dist_to_rdist	->rdist	shape_of	dist	x_prep/utils_fn_entry.mojo	def _elementwise_answer(mut p: _Program, name: String, x: _Matrix, dims: List[Int], at: Int) raises -> Int:
+metrics.rdist_to_dist	rdist	shape	[*numbers]	x_prep/utils_fn_entry.mojo	name = String("rdist") if operation == UTILS_FN_DIST_TO_RDIST else String("dist")
+metrics.rdist_to_dist	->dist	shape_of	rdist	x_prep/utils_fn_entry.mojo	def _elementwise_answer(mut p: _Program, name: String, x: _Matrix, dims: List[Int], at: Int) raises -> Int:
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
