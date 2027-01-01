@@ -1,6 +1,6 @@
 --- a/optimize/rules_sensitivity.mojo
 +++ b/optimize/rules_sensitivity.mojo
-@@ -85,3 +85,3 @@
+@@ -96,3 +96,3 @@
      var a = _back_over(p, members, String(""), _Asks(), states, seeds, times, t_first, theta, wide, carried, points, True, y_at, q, slopes)
 -    var to_start = p.reshape(p.narrow(a, 0, 0, n), call.in_shapes[start_at].dims())
 +    var to_start = p.reshape(p.narrow(a, 0, n, n), call.in_shapes[start_at].dims())  # SABOTAGE w1354-sensitivity-start-misread
