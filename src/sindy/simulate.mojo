@@ -61,9 +61,9 @@ struct _Solver(Movable):
     var function: Int
     var family: Int
     var state: Int
-    var method: String
-    var rtol: Float64
-    var atol: Float64
+    #: the settings of every call, by name
+    var names: List[String]
+    var settings: List[SchemaValue]
 
     def __init__(out self, record: UmRecord, var method: String, rtol: Float64, atol: Float64) raises:
         self.function = verify_c_function_find(String("integrate.solve_ivp"))
@@ -73,9 +73,12 @@ struct _Solver(Movable):
         var family = 0
         self.state = verify_c_new(String("UserObjective"), keys, values, family)
         self.family = family
-        self.method = method^
-        self.rtol = rtol
-        self.atol = atol
+        self.names = [String("fun"), String("method"), String("rtol"), String("atol")]
+        self.settings = List[SchemaValue]()
+        self.settings.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, 0.0, Int64(self.state), String("")))
+        self.settings.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, method^))
+        self.settings.append(SchemaValue(SCHEMA_VALUE_FLOAT, rtol, String("")))
+        self.settings.append(SchemaValue(SCHEMA_VALUE_FLOAT, atol, String("")))
 
     def free(self) raises:
         verify_c_free(self.family, self.state)
@@ -83,12 +86,6 @@ struct _Solver(Movable):
     def solve(self, span: List[Float64], times: List[Float64], y0: Int, y0_there: Bool, states: Int, args: Int, args_there: Bool,
               count: Int) raises -> Int:
         """The RESULT over `span` at `times`: y0 of `states` numbers, args of `count`, float32, each on the host or on the device."""
-        var keys: List[String] = [String("fun"), String("method"), String("rtol"), String("atol")]
-        var values = List[SchemaValue]()
-        values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, 0.0, Int64(self.state), String("")))
-        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, self.method.copy()))
-        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, self.rtol, String("")))
-        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, self.atol, String("")))
         var names: List[String] = [String("t_span"), String("y0"), String("t_eval")]
         var y0_record = device_lend_record(y0, MEMBER_F32, [states])
         var args_record = device_lend_record(args, MEMBER_F32, [count])
@@ -105,7 +102,7 @@ struct _Solver(Movable):
             ranks.append(Int64(1))
             shapes.append(at + 24)
             dtypes.append(there if args_there else Int64(MEMBER_F32))
-        var handle = verify_c_function_call(self.function, keys, values, names, datas, ranks, shapes, dtypes, 0, 0)
+        var handle = verify_c_function_call(self.function, self.names, self.settings, names, datas, ranks, shapes, dtypes, 0, 0)
         _ = len(extents)  # read through their addresses during the call
         _ = len(y0_record)
         _ = len(args_record)
@@ -172,15 +169,16 @@ def simulated[C: WordColumn](lib: SindyLibrary, table: SindyTable, coef: Int, co
     var states = y.copy()  # every row
     var solver = _Solver(record, method.copy(), rtol, atol)
     var handle = 0
+    # the program's args: an interval's controls, their slopes and its time, and behind them the coefficients, which stay
+    var args = List[Float32](length=2 * controls + 1, fill=Float32(0))
+    args.extend(Span(numbers))
     try:
         for s in range(m - 1):  # driver-loop: over the intervals between two controls (each begins where the last one ended)
-            var args = List[Float32]()
             for j in range(controls):  # small-loop(the controls)
-                args.append(given[s * controls + j])
+                args[j] = given[s * controls + j]
             for j in range(controls):  # small-loop(their slopes)
-                args.append(Float32((Float64(given[(s + 1) * controls + j]) - Float64(given[s * controls + j])) / (times[s + 1] - times[s])))
-            args.append(Float32(times[s]))
-            args.extend(Span(numbers))
+                args[controls + j] = Float32((Float64(given[(s + 1) * controls + j]) - Float64(given[s * controls + j])) / (times[s + 1] - times[s]))
+            args[2 * controls] = Float32(times[s])
             var span: List[Float64] = [times[s], times[s + 1]]
             var asked: List[Float64] = [times[s + 1]]
             handle = solver.solve(span, asked, Int(y.unsafe_ptr()), False, d, Int(args.unsafe_ptr()), False, len(args))

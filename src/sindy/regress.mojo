@@ -316,11 +316,14 @@ def _frols(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
     var rest = usable.unsafe_offset(p)
     var along = rest.unsafe_offset(p)
     var columns = along.unsafe_offset(p)  # p words a feature taken, p of them at most
+    var least = columns.unsafe_offset(p * p)  # below which a candidate's rest is none: a share of its own square, the same in every turn
     _scales(g, side, h, p, scales)
     var candidates = _allowed(w, h, model, j, p, usable)
     for r in range(candidates):  # the candidates
         var a = _int(usable, r)
-        rest[unsafe_offset=r] = dmul(dmul(scales[unsafe_offset=a], scales[unsafe_offset=a]), g[unsafe_offset=a * side + a])
+        var whole = dmul(dmul(scales[unsafe_offset=a], scales[unsafe_offset=a]), g[unsafe_offset=a * side + a])
+        rest[unsafe_offset=r] = whole
+        least[unsafe_offset=r] = dmul(SINDY_DEPENDENT, whole)
         along[unsafe_offset=r] = dmul(scales[unsafe_offset=a], g[unsafe_offset=(p + j) * side + a])
     var best = D64_INF
     _put(dst, p, scales, left, 0, x)
@@ -329,9 +332,7 @@ def _frols(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
         var taken = -1
         var most = D64_ZERO
         for r in range(candidates):  # the one that takes most off the error, the first of equals
-            var a = _int(usable, r)
-            var whole = dmul(dmul(scales[unsafe_offset=a], scales[unsafe_offset=a]), g[unsafe_offset=a * side + a])
-            if not dgt(rest[unsafe_offset=r], dmul(SINDY_DEPENDENT, whole)):
+            if not dgt(rest[unsafe_offset=r], least[unsafe_offset=r]):
                 continue
             var gain = ddiv(dmul(along[unsafe_offset=r], along[unsafe_offset=r]), rest[unsafe_offset=r])
             if taken < 0 or dgt(gain, most):
@@ -365,16 +366,24 @@ def _frols(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
 
 
 @always_inline
-def _shrunk(v: D64, h: PW) -> D64:
-    """The proximal map of nu lam R at v: R the count of numbers that are not 0 (L0), the sum of sizes (L1) or of squares (L2)."""
+def _measure(h: PW) -> D64:
+    """What `_shrunk` measures a coefficient against, the same in every turn: of L0 sqrt(2 nu lam), of L1 nu lam, of L2 1 + 2 nu lam."""
     var weight = dmul(h[unsafe_offset=RH_FIRST], h[unsafe_offset=RH_SECOND])
     if _int(h, RH_KIND) == RG_L0:
-        return v if dgt(dabs(v), dsqrt(dmul(D64_TWO, weight))) else D64_ZERO
-    if _int(h, RH_KIND) == RG_L1:
-        if not dgt(dabs(v), weight):
+        return dsqrt(dmul(D64_TWO, weight))
+    return weight if _int(h, RH_KIND) == RG_L1 else dfma(D64_TWO, weight, D64_ONE)
+
+
+@always_inline
+def _shrunk(v: D64, kind: Int, measure: D64) -> D64:
+    """The proximal map of nu lam R at v: R the count of numbers that are not 0 (L0), the sum of sizes (L1) or of squares (L2)."""
+    if kind == RG_L0:
+        return v if dgt(dabs(v), measure) else D64_ZERO
+    if kind == RG_L1:
+        if not dgt(dabs(v), measure):
             return D64_ZERO
-        return dsub(v, weight) if dgt(v, D64_ZERO) else dadd(v, weight)
-    return ddiv(v, dfma(D64_TWO, weight, D64_ONE))
+        return dsub(v, measure) if dgt(v, D64_ZERO) else dadd(v, measure)
+    return ddiv(v, measure)
 
 
 @always_inline
@@ -397,20 +406,27 @@ def _sr3(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
     var nu = h[unsafe_offset=RH_SECOND]
     _build(g, side, scales, left, k, ddiv(D64_ONE, nu), scr)
     _factor(scr, k)
+    var right = sparse.unsafe_offset(p)  # b in the scaled features, the same in every turn
+    for r in range(k):  # the features left
+        var a = _int(left, r)
+        right[unsafe_offset=r] = dmul(scales[unsafe_offset=a], g[unsafe_offset=(p + j) * side + a])
+    var kind = _int(h, RH_KIND)
+    var measure = _measure(h)
+    var most = _int(h, RH_MAX_ITER)
+    var tol = h[unsafe_offset=RH_TOL]
     var made = 0
-    while made < _int(h, RH_MAX_ITER):  # c given w, then w given c
+    while made < most:  # c given w, then w given c
         for r in range(k):
-            var a = _int(left, r)
-            x[unsafe_offset=r] = dadd(dmul(scales[unsafe_offset=a], g[unsafe_offset=(p + j) * side + a]), ddiv(sparse[unsafe_offset=r], nu))
+            x[unsafe_offset=r] = dadd(right[unsafe_offset=r], ddiv(sparse[unsafe_offset=r], nu))
         _solve(scr, k, x)
         var moved = D64_ZERO
         for r in range(k):
-            var v = _shrunk(x[unsafe_offset=r], h)
+            var v = _shrunk(x[unsafe_offset=r], kind, measure)
             var step = dsub(v, sparse[unsafe_offset=r])
             moved = dfma(step, step, moved)
             sparse[unsafe_offset=r] = v
         made += 1
-        if dlt(moved, h[unsafe_offset=RH_TOL]):
+        if dlt(moved, tol):
             break
     if _int(h, RH_UNBIAS) != 0:
         var kept = 0
@@ -472,8 +488,12 @@ def _constrained(w: PW, h: PW, g: PW, dst: PW, scr: PW) -> Int:
         for j in range(q):  # the targets
             _solve(scr, p, turned.unsafe_offset(r * many + j * p))
     _held_matrix(c, turned, rows, many, small)
+    var kind = _int(h, RH_KIND)
+    var measure = _measure(h)
+    var most = _int(h, RH_MAX_ITER)
+    var tol = h[unsafe_offset=RH_TOL]
     var made = 0
-    while made < _int(h, RH_MAX_ITER):  # c given w, then w given c
+    while made < most:  # c given w, then w given c
         for j in range(q):  # the targets
             for a in range(p):
                 x[unsafe_offset=j * p + a] = dadd(g[unsafe_offset=(p + j) * side + a], ddiv(sparse[unsafe_offset=j * p + a], nu))
@@ -489,12 +509,12 @@ def _constrained(w: PW, h: PW, g: PW, dst: PW, scr: PW) -> Int:
             var u = x[unsafe_offset=e]
             for r in range(rows):
                 u = dfma(dneg(turned[unsafe_offset=r * many + e]), held[unsafe_offset=r], u)
-            var v = _shrunk(u, h)
+            var v = _shrunk(u, kind, measure)
             var step = dsub(v, sparse[unsafe_offset=e])
             moved = dfma(step, step, moved)
             sparse[unsafe_offset=e] = v
         made += 1
-        if dlt(moved, h[unsafe_offset=RH_TOL]):
+        if dlt(moved, tol):
             break
     for e in range(many):
         dst[unsafe_offset=e] = sparse[unsafe_offset=e]

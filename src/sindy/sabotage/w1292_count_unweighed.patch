@@ -1,9 +1,8 @@
 diff --git a/sindy/regress.mojo b/sindy/regress.mojo
 --- a/sindy/regress.mojo
 +++ b/sindy/regress.mojo
-@@ -347,4 +347,4 @@
-     var weight = dmul(h[unsafe_offset=RH_FIRST], h[unsafe_offset=RH_SECOND])
-     if _int(h, RH_KIND) == RG_L0:
--        return v if dgt(dabs(v), dsqrt(dmul(D64_TWO, weight))) else D64_ZERO
+@@ -380,3 +380,3 @@
+     if kind == RG_L0:
+-        return v if dgt(dabs(v), measure) else D64_ZERO
 +        return v if dgt(dabs(v), D64_ZERO) else D64_ZERO  # SABOTAGE (w1292-count-unweighed)
-     if _int(h, RH_KIND) == RG_L1:
+     if kind == RG_L1:
