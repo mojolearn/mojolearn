@@ -1,6 +1,6 @@
 # Discovery: find and describe an operation
 
-Five commands read the catalog that comes with the package. Each is also a function of the library, in the module `catalog`,
+Six commands read the catalog that comes with the package. Each is also a function of the library, in the module `catalog`,
 with the same arguments: `catalog.search("sparse solve", device="gpu")`. Each answers text; `--json` (`as_json=True`) makes it
 JSON.
 
@@ -11,6 +11,9 @@ JSON.
 | `mojolearn example WORDS` | a whole program: a recipe by its name or by words, or an operation's own example |
 | `mojolearn installed` | the package's version and counts, and whether the catalog and the library are of one build |
 | `mojolearn portability` | which saved things load in which language, on which device |
+| `mojolearn solvers PROPERTIES` | the optimizers that fit a problem: [Composition](composition.md) |
+
+A seventh function, `catalog.validate`, judges a plan of several operations before you write it: [Validation](validation.md).
 
 ## Search
 
