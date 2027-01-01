@@ -1,8 +1,8 @@
 diff --git a/ot/average.mojo b/ot/average.mojo
 --- a/ot/average.mojo
 +++ b/ot/average.mojo
-@@ -125,3 +125,3 @@
-             r.step[OK_WITH, OW_AXPY](cells, 2 * cells, total, sent, total, shares + c)
+@@ -159,3 +159,3 @@
+             first += len(asked)
 -        var next = r.joined[OW_MUL](total, factor, cells)
 +        var next = r.joined[OW_DIV](total, factor, cells)  # SABOTAGE w1291-mean-not-divided
          var off = r.joined[OW_OFF](next, made.at, cells)

@@ -11,6 +11,7 @@ the points in one replay where the session says the program is elementwise, else
 
 A call of very many points runs in ranges whose workspace fits (optimize/words.mojo `opt_range`). No state."""
 from std.math import ceildiv
+from std.sys import is_defined
 from autograd.program_literals import ProgramLiterals
 from core.cell_call import CellCall
 from core.device_lent import LentAnswers
@@ -32,6 +33,10 @@ from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUT, UH_OUTN, UH_SLOTS
 
 comptime _TPB = 64
+#: OWED A/B (lane w1442; w1357 19): -D MOJOLEARN_SENSITIVITY_FAST_FORWARD_ONCE, default off. With the slopes of a program of several values a unit
+#: is a point, which evaluates the program once and sweeps back once a value, where the default evaluates it again for every value, each in a
+#: unit of its own. The same words; nothing was run
+comptime SENS_FORWARD_ONCE = is_defined["MOJOLEARN_SENSITIVITY_FAST_FORWARD_ONCE"]()
 
 
 @always_inline
@@ -39,14 +44,18 @@ def _value(u: Int, graded: Bool, plan: TailsP, x: TailsP, y: TailsP, slopes: Tai
     """Unit u of a program the point evaluator runs. `ws`: its scratch, twice where the slopes are asked."""
     var d = um_header[DType.uint64](plan, UH_D)
     var m = um_header[DType.uint64](plan, UH_OUTN)
-    var point = u // m if graded else u
+    var point = u // m if graded and not SENS_FORWARD_ONCE else u
     um_load_inputs[DType.uint64](plan, ws, x.unsafe_offset(point * d))
     um_forward[DType.uint64](plan, ws)
     var place = um_header[DType.uint64](plan, UH_OUT)
     var values = um_ref[DType.uint64](plan, ws, place)
-    if not graded:
+    if SENS_FORWARD_ONCE or not graded:
         for e in range(m):  # the program's values
             y[unsafe_offset=point * m + e] = values[unsafe_offset=e]
+        comptime if SENS_FORWARD_ONCE:
+            if graded:
+                for e in range(m):  # a reverse sweep a value, over the one evaluation
+                    um_read_inputs[DType.uint64](plan, um_swept_back[DType.uint64](plan, ws, e), slopes.unsafe_offset((point * m + e) * d))
         return
     var e = u - point * m
     y[unsafe_offset=u] = values[unsafe_offset=e]
