@@ -30,6 +30,7 @@ from core.admission_array import (
 )
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32, MEMBER_U32
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items, function_list_owner
+from core.function_call import FunctionPlan, function_admit_keys  # lane w1382: the keys' search, in any order
 # lane w40-heavy-import (2026-12-12): the lists' readers need the function's schema only: its plan without a route
 # (checks/native_tests/function_plan_kit.mojo); was core/function_route.mojo `function_plan_at`, whose plan build imports
 # every function family (this check's program: 4,336 s, 25.3 GB, job 0101)
@@ -156,6 +157,52 @@ def test_which_part_of_a_call_holds_the_process_lock() raises:
     require(split.process_lock == at and split.entry_lock == 0,
             "check_cv's cv may be a splitter's handle: its whole call holds the process lock")
     require(not process_lock_owned(at), "a plan's making takes no lock")
+
+
+def _refusal_of_keys(plan: FunctionPlan, keys: List[String], arrays: List[String]) -> String:
+    """The refusal `function_admit_keys` raises for these keys ("" when it admits them)."""
+    var given_at = List[Int]()
+    try:
+        _ = function_admit_keys(plan, keys, arrays, given_at)
+    except error:
+        return String(error)
+    return String("")
+
+
+def test_keys_found_in_any_order() raises:
+    # lane w1382 (core/function_call.mojo `function_admit_keys`): a key is looked for from the param after the last one
+    # found, then from the first. Keys in the schema's order and against it name the same params; a key given twice and a
+    # key of no param are refused in Python's words whatever their place (a search that did not go back to the first
+    # param would refuse "norm" after "workers" as an unexpected keyword)
+    var plan = schema_plan(String("fft.rfft"))
+    var norm_at = -1
+    var workers_at = -1
+    for j in range(len(plan.params.params)):  # small-loop(rfft's params)
+        if plan.params.params[j].name == "norm":
+            norm_at = j
+        if plan.params.params[j].name == "workers":
+            workers_at = j
+    require(norm_at >= 0 and workers_at > norm_at, "rfft's schema has norm before workers")
+    var arrays: List[String] = ["x"]
+    var in_order: List[String] = ["norm", "workers"]
+    var against: List[String] = ["workers", "norm"]
+    var a = List[Int]()
+    var b = List[Int]()
+    _ = function_admit_keys(plan, in_order, arrays, a)
+    _ = function_admit_keys(plan, against, arrays, b)
+    require(len(a) == len(plan.params.params) and a[norm_at] == 0 and a[workers_at] == 1,
+            "keys in the schema's order: each param's value is found")
+    require(len(b) == len(plan.params.params) and b[norm_at] == 1 and b[workers_at] == 0,
+            "keys against the schema's order: each param's value is found")
+    for j in range(len(a)):  # small-loop(rfft's params: the ones not given)
+        if j != norm_at and j != workers_at:
+            require(a[j] == -1 and b[j] == -1, "a param that is not given has no value")
+    var twice: List[String] = ["workers", "norm", "workers"]
+    require(_refusal_of_keys(plan, twice, arrays).find("got multiple values for argument 'workers'") >= 0,
+            "a key given twice is refused, the second time behind another key")
+    var unknown: List[String] = ["workers", "nope", "norm"]
+    require(_refusal_of_keys(plan, unknown, arrays).find("got an unexpected keyword argument 'nope'") >= 0,
+            "a key of no param is refused")
 
 
 def test_import_problems_carry_the_class_word() raises:
