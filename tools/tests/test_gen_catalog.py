@@ -362,6 +362,10 @@ def test_the_rank_and_the_axes_that_agree():
             {"name": "z", "kind": "array", "shape": "[m,...]"}]
     # A is square and has b's rows; w has b's columns; the items of a list may differ; nothing else has z's m
     assert C.dimensions_of(rows) == {"n": ["A.0", "A.1", "b.0"], "k": ["b.1", "w.0"]}
+    # an array whose rank the core reads at the call binds no length, whatever symbol packs it
+    assert C.array_row({"name": "a", "shape": "[n]", "any_rank": True, "dtypes": ["F32"], "cast_from": ["F64", "I32"]}) == {
+        "name": "a", "kind": "array", "required": True, "shape": "[...]", "rank": "any", "dtype": "F32", "cast_from": "F64|I32"}
+    assert C.shape_told({"shape": "[a,b] or [a,b,c]", "fold_tail": True}) == "[a,b,...]"
 
 
 def test_what_an_operation_takes_and_answers():
@@ -381,6 +385,39 @@ def test_the_derivative_of_each_argument():
         {"argument": "x", "derivative": True, "order": 2}, {"argument": "codes", "derivative": False, "reason": "integer"},
         {"argument": "tol", "derivative": False, "reason": "unserved"}, {"argument": "slope.at", "derivative": True, "order": 1}]
     assert C.gradient_rows(rows[:1], [], "order") == [{"argument": "x", "derivative": False, "reason": "order"}]
+
+
+# ---- the solvers' tables
+
+def solver_tables():
+    return {name: [line.split("\t") for line in (ROOT / "src/core/schema" / name).read_text().split("\n") if line] for name in C.SOLVERS}
+
+
+def test_the_solvers_tables_name_what_there_is():
+    tables, paths, methods = solver_tables(), set(), {}
+    for file in (ROOT / "src/core/schema/functions").glob("*.json"):
+        doc = C.function_schema_file.expand(json.loads(file.read_text()), [])
+        for f in doc.get("functions") or []:
+            path = "%s.%s" % (doc.get("module"), f["name"])
+            paths.add(path)
+            methods[path] = {w for p in f.get("params") or [] if isinstance(p, dict) and p.get("name") == "method"
+                             for w in C.gen_member_schema.choices(p) or ()}
+        paths |= {"%s.%s" % (doc.get("module"), o["name"]) for o in doc.get("objects") or [] if isinstance(o, dict) and "name" in o}
+    assert C.solver_problems(tables, paths, methods) == []
+
+
+def test_what_is_wrong_in_the_solvers_tables_is_said():
+    head, row = C.SOLVERS["solver_methods.tsv"], ["m.f", "a", "bounds", "bounds", "-", "9", "why"]
+    words = [C.SOLVERS["solver_properties.tsv"], ["bounds", "must", "limits"], ["linear", "structure", "a line"]]
+
+    def said(*rows):
+        return C.solver_problems({"solver_methods.tsv": [head, *rows], "solver_properties.tsv": words}, {"m.f"}, {"m.f": {"a"}})
+    assert said(row) == []
+    assert said(["m.g", "-", "-", "-", "-", "-", "why"]) == ["solver_methods.tsv: m.g -: no operation has this path"]
+    assert said(["m.f", "b", "-", "-", "-", "-", "why"]) == ["solver_methods.tsv: m.f b: m.f takes no such method"]
+    assert said(["m.f", "a", "bounds", "linear", "bound", "-", "why"]) == [
+        "solver_methods.tsv: m.f a: no property is named bound", "solver_methods.tsv: m.f a: it needs bounds and does not take it"]
+    assert said(row[:6]) == ["solver_methods.tsv: row 1 has 6 of the 7 cells, or an empty one"]
 
 
 # ---- the small catalog the verify tests of the unit `catalog` read is one this generator would write

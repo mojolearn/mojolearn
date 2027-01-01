@@ -33,6 +33,8 @@ WHAT IS WRITTEN (UTF-8; a tab between columns; no header line but where it is sa
   recipes.tsv           with a header line; a line per recipe and language: name, title, keywords, path (of the file, under the
                         catalog), language, operations (the paths it uses, a space between)
   recipes/<name>/       the recipes' files
+  solver_methods.tsv    which optimizer needs, takes and is best for what, and solver_properties.tsv, what those words mean: the two tables
+                        of src/core/schema/, as they are, once every path, method and property in them is one there is (`solver_files`)
   installed.json        the package version, the schema hash, the counts, the commit
 
 A path is what a user writes after `mojolearn.`; its domain is its first part, and `mojolearn` for the names of the package itself.
@@ -70,7 +72,7 @@ from adapter_templates.summary import summary as sentence  # noqa: E402  (the on
 #: none): the core refuses another than its own (src/catalog/kept.mojo CATALOG_FORMAT)
 FORMAT = 1
 #: what this file owns in the catalog's directory; everything else there is another generator's
-OWN = ("index.tsv", "facets.tsv", "recipes.tsv", "installed.json")
+OWN = ("index.tsv", "facets.tsv", "recipes.tsv", "installed.json", "solver_methods.tsv", "solver_properties.tsv")
 OWN_DIRS = ("shards", "recipes")
 #: the longest summary of an index line; the whole one is in the entry
 SUMMARY_MAX = 160
@@ -936,6 +938,16 @@ def shape_forms(shape):
     return [[s.strip() for s in form.split(",") if s.strip()] for form in re.findall(r"\[([^\]]*)\]", shape or "")]
 
 
+def shape_told(a):
+    """The shape of an array as a caller is told it. The schema's own symbols say less where the core reads the rank at the call:
+    "any_rank" is "[...]" (its "[n]" is the core's packing, and no length), and "fold_tail" folds the axes past the second into one."""
+    if a.get("any_rank"):
+        return "[...]"
+    if a.get("fold_tail"):
+        return "[%s,...]" % ",".join(shape_forms(a.get("shape"))[0][:2])
+    return a.get("shape")
+
+
 def rank_of(shape):
     """How many axes an array of a schema's shape has: a count, a list of counts, or "any"; None for a shape that is not stated."""
     forms = shape_forms(shape)
@@ -1032,14 +1044,17 @@ def array_row(a, forced=(), item_of=None):
     number = a.get("or_number")  # (an array that also takes one number, an orbit's mu: a number's kind and default beside it)
     return row(name=a["name"], kind="float|array" if number else kind,
                required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
-               default=a.get("number") if number else None, shape=a.get("shape"), rank=rank_of(a.get("shape")),
+               default=a.get("number") if number else None, shape=shape_told(a), rank=rank_of(shape_told(a)),
                dtype="|".join(a.get("dtypes") or []), cast_from="|".join(a.get("cast_from") or []), doc=a.get("doc"), item_of=item_of)
 
 
 def method_parameters(m, ranges=None):
     """What a method takes: its inputs (X, y, ..), its arrays, but those the object holds itself, and its values."""
-    inputs = [row(name=i["name"], kind="array", required=not i["optional"], shape=i.get("shape"), rank=rank_of(i.get("shape")),
-                  dtype=i.get("dtype")) for i in m["inputs"] if i["name"]]
+    def rank(i):  # (a y of one output is given without its second axis)
+        count = rank_of(i.get("shape"))
+        return [1, 2] if count == 2 and i["name"] != "X" else count
+    inputs = [row(name=i["name"], kind="array", required=not i["optional"], shape=i.get("shape"), rank=rank(i), dtype=i.get("dtype"))
+              for i in m["inputs"] if i["name"]]
     return inputs + [array_row(a) for a in m["arrays"] if not a["held"]] + [value_row(p, ranges=ranges) for p in m["params"]]
 
 
@@ -1135,6 +1150,51 @@ def one_json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
+#: the tables of `catalog.solvers` (src/catalog/solvers.mojo) and their columns
+SOLVERS = {"solver_methods.tsv": ["path", "method", "needs", "takes", "best_for", "most", "why"],
+           "solver_properties.tsv": ["name", "kind", "meaning"]}
+SOLVER_KINDS = ("must", "structure", "wish")
+
+
+def solver_problems(tables, known, methods):
+    """What is wrong in the solvers' two tables ({a file: its rows, the header first}), a line each. `known`: the paths there are;
+    `methods`: {a path: the words of its argument method=}."""
+    out = []
+    for name, columns in SOLVERS.items():
+        out += ["%s: the columns are %s" % (name, " ".join(columns))] if tables[name][0] != columns else []
+        out += ["%s: row %d has %d of the %d cells, or an empty one" % (name, k, len(r), len(columns))
+                for k, r in enumerate(tables[name][1:], 1) if len(r) != len(columns) or not all(r)]
+    if out:
+        return out
+    kinds = {r[0]: r[1] for r in tables["solver_properties.tsv"][1:]}
+    out += ["solver_properties.tsv: %s: the kind is one of %s" % (n, ", ".join(SOLVER_KINDS)) for n, k in kinds.items() if k not in SOLVER_KINDS]
+    for path, method, needs, takes, best, most, _ in tables["solver_methods.tsv"][1:]:
+        who = "solver_methods.tsv: %s %s" % (path, method)
+        out += ["%s: no operation has this path" % who] if path not in known else []
+        out += ["%s: %s takes no such method" % (who, path)] if method != "-" and method not in methods.get(path, ()) else []
+        out += ["%s: most is a count or -" % who] if most != "-" and not most.isdigit() else []
+        for cell in (needs, takes, best):
+            out += ["%s: no property is named %s" % (who, w) for w in cell.split(",") if w != "-" and w not in kinds]
+        # (what it needs and every problem states as a `must` it has to take too, or nothing would ever fit it)
+        out += ["%s: it needs %s and does not take it" % (who, w) for w in needs.split(",")
+                if kinds.get(w) == "must" and w not in takes.split(",")]
+    return out
+
+
+def solver_files(source, known):
+    """{the solvers' two tables, by their name in the catalog: their bytes}; {} for a tree that has neither."""
+    home = source.repo / "src/core/schema"
+    if not any((home / name).is_file() for name in SOLVERS):
+        return {}
+    files = {name: (home / name).read_bytes() for name in SOLVERS}
+    tables = {name: [line.split("\t") for line in data.decode().split("\n") if line] for name, data in files.items()}
+    methods = {f["path"]: set(p.get("choices") or ()) for f in source.functions for p in f["params"] if p["name"] == "method"}
+    wrong = solver_problems(tables, known, methods)
+    if wrong:
+        raise CatalogError("; ".join(wrong))
+    return files
+
+
 def catalog_files(source):
     """({a file's path in the catalog: its bytes}, [what is worth saying])."""
     def made(operation):
@@ -1173,6 +1233,7 @@ def catalog_files(source):
             files[path] = p.read_bytes()
             recipes.append(tsv(r["name"], r["title"], r["keywords"], path, LANGUAGE_OF[p.suffix], " ".join(r["operations"])))
     files["recipes.tsv"] = "".join(recipes).encode()
+    files.update(solver_files(source, known))
     version = source.manifest["package_version"]
     installed = {"format": FORMAT, "package": "mojolearn", "package_version": version, "development_build": ".dev" in version,
                  "schema_hash": source.manifest["schema_hash"], "abi_version": source.manifest["abi_version"],
