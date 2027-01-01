@@ -11471,17 +11471,18 @@ def _items_of_tuples(value, k):
     return None if all(c is None for c in picked) else picked
 
 
-def _pair_item(value, k, name, where):
+def _pair_item(value, k, name, where, items="lower, upper"):
     """Item k of a Python (lower, upper) pair argument whose two items are C arrays (a "python_pair": the portfolio
     functions' weight_bounds); None when not given. The core receives the two items, never the pair, so the pair's
     form is this adapter's to check: anything but a tuple or list of two items is refused at item 0 (once per call),
     in the old door's words (old-python-core r2 F13; bindings/portfolio_door.mojo:257-259). Selection, never
-    computing."""
+    computing. `items`: the two items' names where the second is a list of arrays (tensor's (weights, factors))."""
     if value is None:
         return None
-    # (a tuple-bunch of two fields is such a tuple: tensor.parafac's answer given to cp_to_tensor, lane w1362)
-    if k == 0 and (not issubclass(type(value), (tuple, list)) or len(value) != 2):
-        raise _type_error("%s: %s must be a (lower, upper) pair, got %s" % (where, name, type(value).__name__))
+    # (a bunch this package answered is such a tuple: tensor.parafac's given to cp_to_tensor, lane w1362. By its exact type,
+    # audit w1391: no method of a caller's own subclass of tuple is run)
+    if k == 0 and ((type(value) not in (tuple, list) and type(value) not in _BUNCH_CLASSES.values()) or len(value) != 2):
+        raise _type_error("%s: %s must be a (%s) pair, got %s" % (where, name, items, type(value).__name__))
     return value[k]
 
 

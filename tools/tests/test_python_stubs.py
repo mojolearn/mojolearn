@@ -106,6 +106,28 @@ def test_arrays_given_one_by_one_and_arrays_written_in_place():
     assert "def airy(x: ArrayLike, out: Sequence[ArrayLike] | None = ...) -> tuple[NDArray, NDArray]:\n" in text
 
 
+def test_an_answer_that_is_one_list_with_methods_and_a_pair_that_holds_a_list():
+    """Lane w1362, audit w1391: tensor.tensor_train's list of cores has a method; tensor.cp_to_tensor takes (weights, factors)
+    as one argument, where portfolio's pair is two bounds. A bunch with no "list" is the tuple it was."""
+    parts = [data("weights"), data("factors", list=True)]
+    bunch = {"name": "Parts", "tuple": ["weights", "factors"], "methods": {"to_tensor": {"function": "again"}}}
+    train = {"name": "Train", "tuple": ["factors"], "list": True, "methods": {"to_tensor": {"function": "again"}}}
+    weights, factors = dict(X, name="weights", optional=True), dict(X, name="factors", list=True, python_list=True)
+    low, high = dict(X, name="low", optional=True), dict(X, name="high", optional=True)
+    functions = [function("cp", arrays=[X], outputs=parts, python_bunch=bunch),
+                 function("train", arrays=[X], outputs=parts[1:], python_bunch=train),
+                 function("whole", arrays=[weights, factors], outputs=[data("t")], python_pair={"parts": ["weights", "factors"]}),
+                 function("least", arrays=[low, high], outputs=[data("t")], python_pair={"bounds": ["low", "high"]})]
+    text = stubs(manifest(toy(), functions=functions))["m.pyi"]
+    assert "class _cp_answer(tuple[NDArray, list[NDArray]]):\n" in text
+    assert "class _train_answer(list[NDArray]):\n    factors: list[NDArray]\n    def to_tensor(self, " in text
+    assert "parts: tuple[ArrayLike | None, Sequence[ArrayLike]]" in text
+    assert "bounds: tuple[ArrayLike | None, ArrayLike | None] | None" in text
+    made = pt.functions_py(plan.build_plans(manifest(toy(), functions=functions)))
+    assert "_pair_item(parts, 0, 'parts', 'm.whole', 'weights, factors')" in made
+    assert "_pair_item(bounds, 0, 'bounds', 'm.least')" in made  # (a pair of bounds is written as it was)
+
+
 def test_a_yes_or_no_argument_that_decides_the_outputs_gives_an_overload_each():
     paths = function("paths", arrays=[X], params=[param("return_pred", False, value="bool")],
                      outputs=[data("dist"), exists("pred", "return_pred", True)])
