@@ -483,9 +483,6 @@ dmd.compute_rank	integer	a number of modes
 # ---- lane w1361: machine learning on time series (the distances, envelopes, means, scalings, kernels and profiles have rules)
 tsml.rocket_fit	draw	kernels drawn by a seed for the shape of the series
 tsml.mini_rocket_transform	decision	the share of a series' places above a bias: constant between the numbers at which a place crosses it
-# ---- lane w1362: tensor decompositions (every other one has a rule)
-tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
-tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings
 # ---- lanes w1363 and w1397: causal's estimates (every other one has a rule)
 causal.causal_forest_apply	integer	the number of the leaf a row reaches
 causal.causal_forest_rows	draw	which rows a tree drew: of its array it reads the number of rows alone

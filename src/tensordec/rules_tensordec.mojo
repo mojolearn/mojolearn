@@ -31,14 +31,16 @@
 REFUSED in words: two equal singular values, one of them kept (the vectors are then not determined); a fit that has not come to rest;
 missing values; factors held fixed; a system of an order past _MOST_SYSTEM, which the words name; slices that do not determine their
 factors (one slice of more than one component; too few slices for the rank).
-NO RULE, and why (core/schema/gradient_reasons.tsv): randomised_parafac, whose every sweep fits other drawn rows; robust_pca, whose
-growing weight ends the iteration at no equation of the tensor's own.
+THE STEPS THEMSELVES (lane w1432): randomised_parafac, whose every sweep fits other drawn rows, and robust_pca, whose growing weight ends the
+iteration at no equation of the tensor's own: the gradient is that of the steps made, by the functions randomised_parafac_vjp and
+robust_pca_vjp (tensordec/unrolled.mojo), which make the fit again. A start by singular vectors of the tensor is not followed: no rule.
 CARE: once per node, output and set of shapes; the loops are over the modes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, rule_mark
+from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_EQ, RULE_GE, RULE_GT, rule_mark
 from autograd.function_rule_implicit import implicit_clean, implicit_hessian, implicit_scaled, implicit_solve, implicit_unsolved
 from autograd.function_rule_state import RuleStatement, rule_pull, stated_beside
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
+from autograd.rule_text import rule_value_text
 
 comptime TENSOR_FIRST = 22940
 comptime _FOLDS = TENSOR_FIRST
@@ -56,6 +58,9 @@ comptime _TRAIN = TENSOR_FIRST + 11
 comptime _SYMMETRIC = TENSOR_FIRST + 12
 comptime _NONNEGATIVE = TENSOR_FIRST + 13
 comptime _SLICES = TENSOR_FIRST + 14
+#: the two written as programs (module note THE STEPS THEMSELVES)
+comptime _SAMPLED = TENSOR_FIRST + 15
+comptime _ROBUST = TENSOR_FIRST + 16
 #: the largest order of a fit's own system (a matrix of 64 MiB), and of one the deriver writes a row a number: both are in `words`
 comptime _MOST_SYSTEM = 4096
 comptime _MOST_FREE = 64
@@ -1028,6 +1033,95 @@ def _slices(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return -1
 
 
+# ---------------------------------------------------------------- the steps themselves
+
+
+def _settings(call: RuleCall, names: List[String]) raises -> String:
+    """The call's own named values `names`, as members behind others."""
+    var members = String("")
+    for k in range(len(names)):  # small-loop(the function's settings)
+        var at = call.at(names[k])
+        if at >= 0:
+            var fine = True
+            members += String(", \"") + names[k] + "\": " + rule_value_text(call.values[at], fine)
+    return members
+
+
+def _marks(name: String, first: Int, count: Int) -> String:
+    """The member that hands the values first, first + 1, .. to a list of arrays."""
+    var text = String("\"") + name + "\": {\"@input\": ["
+    for k in range(count):  # small-loop(the modes)
+        text += String(", " if k > 0 else "") + String(first + k)
+    return text + "]}"
+
+
+def _sampled(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """weights or a factor of randomised_parafac in the tensor: tensor.randomised_parafac_vjp, the draws the call's own."""
+    var x = call.array(String("tensor"))
+    if x < 0 or call.output == 2:
+        return False
+    var normalized = call.truth(String("normalize_factors"), False)
+    var dims = call.in_shapes[x].dims()
+    var n = len(dims)
+    var rank = call.whole(String("rank"), 1)
+    var item = (call.output - 1) // 3 - 1  # (`_item_of`)
+    if call.output > 0 and ((call.output - 1) % 3 != 0 or item < 0 or item >= n):
+        return False
+    var started = List[Int]()
+    for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if call.array_keys[k] == "init_factors":
+            started.append(call.array_inputs[k])
+    if len(started) == 0 and call.text("init", String("random")) != "random":
+        return False
+    if call.output == 0 and not normalized:
+        r.give_zero(x)  # (ones, whatever the tensor is)
+        return True
+    var given = List[Int]()
+    given.append(r.keep_input(x))
+    for k in range(len(started)):  # small-loop(the modes)
+        given.append(r.keep_input(started[k]))
+    var g = r.gradient()
+    var members = rule_mark(String("tensor"), 0)
+    if len(started) > 0:
+        members += String(", ") + _marks(String("init_factors"), 1, len(started))
+    members += String(", ") + rule_mark(String("grad_weights"), len(given))
+    given.append(g if call.output == 0 else r.backward.full([rank], Float32(0)))
+    members += String(", ") + _marks(String("grad_factors"), len(given), n)
+    for k in range(n):  # small-loop(the modes)
+        given.append(g if call.output > 0 and k == item else r.backward.full([dims[k], rank], Float32(0)))
+    members += _settings(call, [String("rank"), String("n_samples"), String("n_iter_max"), String("init"), String("tol"), String("max_stagnation"),
+                                String("random_state"), String("normalize_factors")])
+    var made = r.backward.call(String("tensor.randomised_parafac_vjp"), given, members, dims)
+    r.give(x, made)
+    return True
+
+
+def _parts(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """low_rank or sparse of robust_pca in X: tensor.robust_pca_vjp."""
+    var x = call.array(String("X"))
+    var mask = call.array(String("mask"))
+    if x < 0 or call.output > 1 or (mask < 0 and call.at(String("mask")) >= 0):
+        return False
+    var dims = call.in_shapes[x].dims()
+    var given = List[Int]()
+    given.append(r.keep_input(x))
+    var members = rule_mark(String("X"), 0)
+    if mask >= 0:
+        given.append(r.keep_input(mask))
+        members += String(", ") + rule_mark(String("mask"), 1)
+    var g = r.gradient()
+    var none = r.backward.full(dims, Float32(0))
+    members += String(", ") + rule_mark(String("grad_low_rank"), len(given))
+    given.append(g if call.output == 0 else none)
+    members += String(", ") + rule_mark(String("grad_sparse"), len(given))
+    given.append(none if call.output == 0 else g)
+    members += _settings(call, [String("tol"), String("reg_E"), String("reg_J"), String("mu_init"), String("mu_max"), String("learning_rate"),
+                                String("n_iter_max")])
+    var made = r.backward.call(String("tensor.robust_pca_vjp"), given, members, dims)
+    r.give(x, made)
+    return True
+
+
 # ---------------------------------------------------------------- the family
 
 
@@ -1066,11 +1160,15 @@ struct TensorRules(RuleFamily):
             return _NONNEGATIVE
         if name == "tensor.parafac2":
             return _SLICES
+        if name == "tensor.randomised_parafac":
+            return _SAMPLED
+        if name == "tensor.robust_pca":
+            return _ROBUST
         return -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= _FOLDS and rule <= _SLICES
+        return rule >= _FOLDS and rule <= _ROBUST
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -1099,7 +1197,12 @@ struct TensorRules(RuleFamily):
             return String(". Its rule serves weights, factors and projections in tensor_slices, where the sweeps have come to rest at "
                           + "factors that the slices determine (one slice determines one component alone, and more components want "
                           + "more slices), of at most 64 numbers in the three factors together; errors has none")
-        if name == "tensor.randomised_parafac" or name == "tensor.robust_pca":
+        if name == "tensor.randomised_parafac":
+            return String(". Its rule serves weights and factors in tensor, with the drawn rows held, where init is 'random' or init_factors "
+                          + "are given (a start by the tensor's own singular vectors is not followed); errors has none")
+        if name == "tensor.robust_pca":
+            return String(". Its rule serves low_rank and sparse in X, as the iterations made answer them; errors has none")
+        if name.endswith("_vjp"):
             return String("")
         return String(". Its rule serves the arrays of numbers; whole numbers have no derivative")
 
@@ -1107,7 +1210,7 @@ struct TensorRules(RuleFamily):
     def constants(call: RuleCall) raises -> List[String]:
         # (where a fit begins does not move where it comes to rest)
         var names = List[String]()
-        if call.array(String("init_factors")) >= 0:
+        if call.array(String("init_factors")) >= 0 and call.name != "tensor.randomised_parafac":  # (that fit ends where its steps do)
             names.append(String("init_factors"))
         return names^
 
@@ -1117,7 +1220,11 @@ struct TensorRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return True
+        return rule <= _SLICES
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        return _sampled(call, r) if rule == _SAMPLED else _parts(call, r)
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
