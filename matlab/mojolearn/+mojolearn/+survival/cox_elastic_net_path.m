@@ -1,5 +1,5 @@
 function varargout = cox_elastic_net_path(varargin)
-%COX_ELASTIC_NET_PATH  Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model.
+%COX_ELASTIC_NET_PATH  Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model. The rows are read where they lie; alphas and penalty_factor are read on the host, and the path is answered there: each strength starts from the coefficients of the one before it, and the path decides after each whether to go on.
 %   [alphas_, coef_path, deviance_ratio, log_likelihood, n_iter, n_nonzero, converged] = mojolearn.survival.cox_elastic_net_path(X, durations, event_observed, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F64). Covariates of each subject (genes, ...).

@@ -1,5 +1,5 @@
 function varargout = taylor(varargin)
-%TAYLOR  The Taylor window (scipy.signal.windows.taylor): nbar side lobes of nearly one level, sll dB below the main one; norm=True makes the middle 1. Example: taylor(3, nbar=1) is [1, 1, 1].
+%TAYLOR  The Taylor window (scipy.signal.windows.taylor): nbar side lobes of nearly one level, sll dB below the main one; norm=True makes the middle 1. Example: taylor(3, nbar=1) is [1, 1, 1]. Its table is made on the CPU.
 %   [w] = mojolearn.signal.windows.taylor(M, nbar, sll, norm, sym, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     M: The number of points (int, required).

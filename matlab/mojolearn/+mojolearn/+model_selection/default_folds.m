@@ -1,5 +1,5 @@
 function varargout = default_folds(varargin)
-%DEFAULT_FOLDS  The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
+%DEFAULT_FOLDS  The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise. Labels on a GPU are read there; the folds, lists of row numbers that the calls of each fold are made from, are made on the host.
 %   [train, test] = mojolearn.model_selection.default_folds(y, n_splits, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y: an array (labels). Targets, in the order given to cross_val_score (float32, float64, int32 or int64).

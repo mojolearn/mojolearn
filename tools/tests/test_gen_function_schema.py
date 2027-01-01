@@ -628,7 +628,7 @@ def test_table_emission(repo):
     owners = fn.function_owners(gen, [f], units=[])
     assert owners == [(fn.FRONT_OWNER, [0])]
     single = fn.rows_single_text(gen, packing.pr, owners, 1)
-    assert 'comptime _OWNERS: StaticString = "0"' in single and "function_schema_rows_front(row, params)" in single
+    assert 'comptime _OWNERS: StaticString = "000"' in single and "function_schema_rows_front(row, params)" in single
     split = fn.rows_split_text(gen, packing.pr, owners, 1)
     assert "SEAM_FUNCTION_SCHEMA_ROWS" in split and "def function_schema_row(index: Int, params: Bool)" in split
     for text in (single, split):
@@ -665,7 +665,7 @@ def test_a_function_added_to_one_unit_changes_no_other_units_rows_module(repo):
     assert "    if row == 2:" in text and "_E3" not in text and "index ==" not in text
     owners = [("front", []), ("a", [0, 1, 3]), ("b", [2])]
     # (ROW_NUMBER_WIDTH digits a function: 4 since the metricsfn rows module passed 1,000 functions, 2026-12-23)
-    assert fn._owner_letters(gen, owners, 4) == "1121" and fn._row_numbers(gen, owners, 4) == "0000000100000002"
+    assert fn._owner_letters(gen, owners, 4) == "001001002001" and fn._row_numbers(gen, owners, 4) == "0000000100000002"
     # a number the directory's digits cannot hold is refused, never cut
     most = 10 ** fn.ROW_NUMBER_WIDTH
     assert fn._row_numbers(gen, [("a", list(range(most)))], most).endswith("9999")

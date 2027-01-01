@@ -29,12 +29,11 @@ from core.fn_entry_kit import FN_F32
 from core.identity_trace import IdentityTrace
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import (
-    LU_SCAL_LEN, TPB, _blocks, _down, _p, launch_lu, launch_lu_solve, norm_launch,
-    pivot_order_down, xd_ctx,
+    TPB, _blocks, _p, norm_launch, pivot_order_down, xd_ctx,
 )
-from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
+from x_decomp.descriptor_ops import xd_float, xd_i32
 from x_decomp.descriptor_schema import (
-    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_GEMM_AT, XD_DEV_LU_SOLVE_T,
+    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_GEMM_AT,
     XD_DEV_NORM, XD_DEV_PART, XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_SVDVALS,
     XD_DEV_TO_LENT, XD_DEV_TRSM, XD_PART_DIAGONAL, XD_PART_LOWER, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER,
     XD_PART_TRIDIAGONAL, XD_PART_UPPER, xd_dim,
@@ -213,45 +212,6 @@ def dev_norm_run(ix: Int, dst: Int, outer: Int, length: Int, inner: Int, kind: I
     return count
 
 
-def dev_lu_solve_t_run(ia: Int, ib: Int, ix: Int, pinf: F32Ptr, n: Int, nrhs: Int) raises -> Int:
-    """`dev_lu_gesv_run` for the transposed system: X = A^-T B by lu_factor's launches and lu_solve(trans=1)'s, A and B left
-    as they are; info (one word) into host memory at pinf. Waits. Returns n."""
-    if n < 1 or nrhs < 1:
-        return 0
-    if n * n > _I32_MAX or n * nrhs > _I32_MAX:
-        raise Error("x_decomp: the transposed solve exceeds the Int32 index bound")
-    var ctx = xd_ctx()
-    var sa = pool_buffer(ia, n * n)
-    var sb = pool_buffer(ib, n * nrhs)
-    var sx = pool_buffer(ix, n * nrhs)
-    var da = ctx.enqueue_create_buffer[DType.float32](n * n)
-    ctx.enqueue_copy(dst_buf=da, src_buf=sa.create_sub_buffer[DType.float32](0, n * n))
-    var ub = ctx.enqueue_create_buffer[DType.float32](n * nrhs)
-    ctx.enqueue_copy(dst_buf=ub, src_buf=sb.create_sub_buffer[DType.float32](0, n * nrhs))
-    var dp = ctx.enqueue_create_buffer[DType.int32](n)
-    var di = ctx.enqueue_create_buffer[DType.float32](1)
-    var ds = ctx.enqueue_create_buffer[DType.float32](LU_SCAL_LEN)
-    var dact = ctx.enqueue_create_buffer[DType.float32](n)
-    var ui = ctx.enqueue_create_buffer[DType.float32](n)
-    var pp = I32Ptr(unsafe_from_address=Int(dp.unsafe_ptr()))
-    launch_lu(ctx, _p(da), pp, _p(di), _p(ds), _p(dact), n)
-    ctx.synchronize()
-    launch_lu_solve(ctx, _p(da), pp, _p(ub), _p(ui), _p(sx), n, nrhs, 1)
-    _down(ctx, di, pinf, 1)
-    ctx.synchronize()
-    _ = da^
-    _ = ub^
-    _ = dp^
-    _ = di^
-    _ = ds^
-    _ = dact^
-    _ = ui^
-    _ = sa^
-    _ = sb^
-    _ = sx^
-    return n
-
-
 def permute_kernel(src: F32Ptr, dst: F32Ptr, words: MutPointer[Int64, MutAnyOrigin], nd: Int64, count: Int64):
     """Word t of the C-order output: words[axis] is its extent there, words[nd + axis] the input's stride. No arithmetic on
     any value."""
@@ -369,8 +329,6 @@ def xd_lent_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
         return dev_cho_solve_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]))
     if op == XD_DEV_NORM:
         return dev_norm_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]), xd_dim(p[4]), p[5], Float32(xd_float(floats, 0)))
-    if op == XD_DEV_LU_SOLVE_T:
-        return dev_lu_solve_t_run(p[0], p[1], p[2], xd_f32(a[0]), xd_dim(p[3]), xd_dim(p[4]))
     if op == XD_DEV_PERMUTE:
         return dev_permute_run(p[0], p[1], p)
     if op == XD_DEV_PIVOT_ORDER:

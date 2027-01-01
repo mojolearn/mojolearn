@@ -1,5 +1,5 @@
 function varargout = count_tied_groups(varargin)
-%COUNT_TIED_GROUPS  How many groups of equal values have each size (scipy.stats.mstats.count_tied_groups): a mapping from each size to the number of groups that have it, empty where no value stands twice. With use_missing=True the masked values are one more group. Example: count_tied_groups([0, 0, 0, 2, 2, 2, 3, 3, 4]) is {2: 1, 3: 2}.
+%COUNT_TIED_GROUPS  How many groups of equal values have each size (scipy.stats.mstats.count_tied_groups): a mapping from each size to the number of groups that have it, empty where no value stands twice. With use_missing=True the masked values are one more group. An array on a device is read and its groups are counted there; the mapping, whose keys are the sizes found, is made on the host. Example: count_tied_groups([0, 0, 0, 2, 2, 2, 3, 3, 4]) is {2: 1, 3: 2}.
 %   [groups] = mojolearn.stats.mstats.count_tied_groups(x, use_missing, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64). The data, of any rank.

@@ -1,0 +1,7 @@
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -833,3 +833,3 @@
+     elif CELL == PC_LAID:
+-        d0[unsafe_offset=_whole(p, 0) + u] = a[unsafe_offset=0 if _whole(p, 1) != 0 else u]
++        d0[unsafe_offset=_whole(p, 0) + u] = a[unsafe_offset=0]  # SABOTAGE w1330-line-repeated: every point has the first one's number
+     elif CELL == PC_KEYS:

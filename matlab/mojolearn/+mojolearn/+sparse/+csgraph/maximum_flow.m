@@ -2,7 +2,7 @@ function varargout = maximum_flow(varargin)
 %MAXIMUM_FLOW  The largest flow from one node to another, as scipy.sparse.csgraph.maximum_flow: csgraph[i, j] is the whole-number capacity of the edge i to j. The result's flow_value is the size of the flow and its flow a CSR matrix of int32 with the net flow of each edge (flow[j, i] = -flow[i, j]). Several flows can have the largest size; the method and the order of the nodes decide which is returned, the same one on every device (SciPy may return another of them). A dense array is taken too. Example: maximum_flow([[0, 5, 0], [0, 0, 3], [0, 0, 0]], 0, 2).flow_value is 3.
 %   [flow_value, flow] = mojolearn.sparse.csgraph.maximum_flow(csgraph, source, sink, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     csgraph: an array (F32). The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24).
+%     csgraph: an array (F32). The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24). A dense one is read where it lies; a sparse one's parts are read in host memory, where its entries are brought together by row.
 %     source: The node the flow leaves (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     sink: The node the flow reaches (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     method: 'dinic' (Dinic: a blocking flow through all the shortest paths at a time) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time) (str, default "dinic").

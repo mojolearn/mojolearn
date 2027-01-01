@@ -1,7 +1,7 @@
 diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
 --- a/optimize/lsq_body.mojo
 +++ b/optimize/lsq_body.mojo
-@@ -624,7 +624,7 @@
+@@ -659,7 +659,7 @@
      for k in range(n):  # small-loop(over the unknowns)
          var r = _nd_mul(reach, scale[unsafe_offset=k])
          low[unsafe_offset=k] = opt_max(_nd_sub(lo[unsafe_offset=k], x[unsafe_offset=k]), -r)

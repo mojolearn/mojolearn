@@ -1,10 +1,10 @@
 function varargout = besselap(varargin)
-%BESSELAP  The analog Bessel lowpass prototype of order N (scipy.signal.besselap): zeros (none), poles and gain. norm is 'phase' (the phase's midpoint at 1 rad/s), 'delay' (a delay of 1 second) or 'mag' (-3 dB at 1 rad/s). Example: besselap(2, norm='delay') has the poles -1.5 +- 0.8660254j and the gain 3.
+%BESSELAP  The analog Bessel lowpass prototype of order N (scipy.signal.besselap): zeros (none), poles and gain. norm is 'phase' (the phase's midpoint at 1 rad/s), 'delay' (a delay of 1 second) or 'mag' (-3 dB at 1 rad/s). A small computation in float64 on the CPU whatever device is given. Example: besselap(2, norm='delay') has the poles -1.5 +- 0.8660254j and the gain 3.
 %   [z, p, k] = mojolearn.signal.besselap(N, norm, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     N: The order of the filter (int, required).
 %     norm: 'phase', 'delay' or 'mag' (str, default "phase").
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: z, p, k
 %     z: The zeros, complex128.
 %     p: The poles, complex128.

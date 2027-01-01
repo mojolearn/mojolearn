@@ -1,0 +1,7 @@
+--- a/dmd/dmd_fn_entry.mojo
++++ b/dmd/dmd_fn_entry.mojo
+@@ -337,3 +337,3 @@
+     if ask.compress == DM_SKETCH_GIVEN:
+-        ask.compressor = _given_sketch(a, q, kit, kit.r(x.re), kit.c(x.re), who)
++        # SABOTAGE w1330-test-matrix-unread: random numbers where the caller gave a matrix
+         ask.compress = DM_RANDOMIZED

@@ -1,9 +1,9 @@
 function varargout = matmul_bf16(varargin)
-%MATMUL_BF16  Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1 (the bfloat16 products exact, summed in float32 in one fixed order: the same bits on every device). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the product runs on that library's own BF16 simdgroup kernel, with no identity claim (its accumulation order is the kernel's).
+%MATMUL_BF16  Matrix product op(a) @ op(b) with bfloat16 operands, float32 output, profile mojolearn.identical.gemm.bf16f32.v1 (the bfloat16 products exact, summed in float32 in one fixed order: the same bits on every device). One operand at least is the bfloat16 bits that to_bf16 returns; the other is bits too, or float32 numbers, which the product takes as they are and which can require a gradient. Example: matmul_bf16([[1.0, 2.0]], to_bf16([[3.0], [4.0]])) is [[11.0]], and so is matmul_bf16(to_bf16([[1.0, 2.0]]), [[3.0], [4.0]]). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the product runs on that library's own BF16 simdgroup kernel, with no identity claim (its accumulation order is the kernel's).
 %   [product] = mojolearn.linalg.matmul_bf16(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/I32/I64/BF16/I8). The left operand: float32, or bfloat16 bits.
-%     b: an array (F32/F64/I32/I64/BF16/I8). The right operand: bfloat16 bits.
+%     a: an array (F32/I32/I64/BF16/I8). The left operand: bfloat16 bits, or float32 when b is bits.
+%     b: an array (F32/I32/I64/BF16/I8). The right operand: bfloat16 bits, or float32 when a is bits.
 %     transpose_a: The stored a is the transpose of the left operand (bool, default false).
 %     transpose_b: The stored b is the transpose of the right operand; both flags together are refused (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own ('fast' in the fast Apple GPU library runs its own BF16 kernel) (str|None, default null).

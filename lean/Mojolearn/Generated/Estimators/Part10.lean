@@ -63,31 +63,31 @@ mojolearn_new LatentDirichletAllocation "LatentDirichletAllocation"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LatentDirichletAllocation) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2450 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2459 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model on one more batch. -/
 def partialFit (m : LatentDirichletAllocation) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2451 "partial_fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2460 "partial_fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. Keywords: `normalize` (default true): Normalize each row of the document-topic distribution to sum to one. -/
 def transform (m : LatentDirichletAllocation) (X : NDArray) (normalize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2452 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("normalize", normalize)] kwargs)
+  Runtime.call m.model 2461 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("normalize", normalize)] kwargs)
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. Keywords: `normalize` (default true): Normalize each row of the document-topic distribution to sum to one. -/
 def fitTransform (m : LatentDirichletAllocation) (X : NDArray) (normalize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2453 "fit_transform" (Option.some X) Option.none Option.none (Runtime.given #[("normalize", normalize)] kwargs)
+  Runtime.call m.model 2462 "fit_transform" (Option.some X) Option.none Option.none (Runtime.given #[("normalize", normalize)] kwargs)
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LatentDirichletAllocation) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2454 "score" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2463 "score" (Option.some X) Option.none Option.none kwargs
 
 /-- The perplexity of the document-word counts X under the fitted topics, exp(-bound / word count), a float; lower is better. With `sub_sampling=True` the document count is scaled to total_samples, as the online updates do. Raises before fit. Keywords: `sub_sampling` (default false): Scale the document count by total_samples, as the online updates do. -/
 def perplexity (m : LatentDirichletAllocation) (X : NDArray) (subSampling : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2455 "perplexity" (Option.some X) Option.none Option.none (Runtime.given #[("sub_sampling", subSampling)] kwargs)
+  Runtime.call m.model 2464 "perplexity" (Option.some X) Option.none Option.none (Runtime.given #[("sub_sampling", subSampling)] kwargs)
 
 /-- The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
 def getFeatureNamesOut (m : LatentDirichletAllocation) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2456 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2465 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Variational parameters of the topic-word distribution. (Python's `components_`, shape [c,d].) -/
 def components_ (m : LatentDirichletAllocation) : IO Value := Runtime.attrDense m.model "components_" 0
@@ -171,23 +171,23 @@ mojolearn_new Isomap "Isomap"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Isomap) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2457 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 2466 "fit" (Option.some X) y Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Isomap) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2458 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 2467 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Isomap) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2459 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2468 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- How well the embedding keeps the geodesic distances of the training data, as scikit-learn's Isomap computes it: the Frobenius norm of the difference between the centred geodesic kernel and the embedding's kernel, divided by the number of training rows. Takes no data; returns a float. Raises before fit. -/
 def reconstructionError (m : Isomap) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2460 "reconstruction_error" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2469 "reconstruction_error" Option.none Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
 def getFeatureNamesOut (m : Isomap) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2461 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2470 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
 def embedding_ (m : Isomap) : IO Value := Runtime.attrDense m.model "embedding_" 0
@@ -280,19 +280,19 @@ mojolearn_new LocallyLinearEmbedding "LocallyLinearEmbedding"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LocallyLinearEmbedding) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2462 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 2471 "fit" (Option.some X) y Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : LocallyLinearEmbedding) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2463 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 2472 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : LocallyLinearEmbedding) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2464 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2473 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (for example `pca0`, `pca1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
 def getFeatureNamesOut (m : LocallyLinearEmbedding) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2465 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2474 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
 def embedding_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attrDense m.model "embedding_" 0
@@ -363,11 +363,11 @@ mojolearn_new MDS "MDS"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `init` (default null): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start. -/
 def fit (m : MDS) (X : NDArray) (y : Option NDArray := Option.none) (init : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2466 "fit" (Option.some X) y Option.none (Runtime.given #[("init", init)] kwargs)
+  let _ ← Runtime.call m.model 2475 "fit" (Option.some X) y Option.none (Runtime.given #[("init", init)] kwargs)
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. Keywords: `init` (default null): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start. -/
 def fitTransform (m : MDS) (X : NDArray) (y : Option NDArray := Option.none) (init : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2467 "fit_transform" (Option.some X) y Option.none (Runtime.given #[("init", init)] kwargs)
+  Runtime.call m.model 2476 "fit_transform" (Option.some X) y Option.none (Runtime.given #[("init", init)] kwargs)
 
 /-- Pairwise dissimilarities of the training rows. (Python's `dissimilarity_matrix_`, shape [n,n].) -/
 def dissimilarityMatrix_ (m : MDS) : IO Value := Runtime.attrDense m.model "dissimilarity_matrix_" 0
@@ -421,11 +421,11 @@ mojolearn_new ClassicalMDS "ClassicalMDS"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ClassicalMDS) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2468 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 2477 "fit" (Option.some X) y Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : ClassicalMDS) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2469 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 2478 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Pairwise dissimilarities of the training rows. (Python's `dissimilarity_matrix_`, shape [n,n].) -/
 def dissimilarityMatrix_ (m : ClassicalMDS) : IO Value := Runtime.attrDense m.model "dissimilarity_matrix_" 0
@@ -483,15 +483,15 @@ mojolearn_new AlternatingLeastSquares "AlternatingLeastSquares"
 
 /-- Factor the user-item interaction matrix `user_items` (users x items; nonzero entries are interactions, their values the confidence) into user_factors_ and item_factors_ by alternating least squares for implicit feedback. Takes no y; `show_progress` is accepted and ignored. Returns the model. Keywords: `show_progress` (default false): Accepted for compatibility with implicit; no progress is shown. -/
 def fit (m : AlternatingLeastSquares) (X : NDArray) (showProgress : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2470 "fit" (Option.some X) Option.none Option.none (Runtime.given #[("show_progress", showProgress)] kwargs)
+  let _ ← Runtime.call m.model 2479 "fit" (Option.some X) Option.none Option.none (Runtime.given #[("show_progress", showProgress)] kwargs)
 
 /-- The best `N` items for user `userid`, ranked by the dot product of the user's and the items' factors, highest first, skipping items the user already has in `user_items` when `filter_already_liked_items` is true, and never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 scores, at most N of each. With an array of user ids, one row per user: both of shape (len(userid), min(N, items)), each row filtered by that user's row of `user_items` and by `filter_items`, a row's unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a negative N. Keywords: `userid` (required): Row of the user, or an array of user rows (one answer row each); `user_items` (required): Interactions used to filter items the user already has: row `userid`, or the single row given; for an array of user ids, one row per id (or the users' rows of a matrix over every fitted user); None filters nothing; `N` (default 10): Number of items to return; must be non-negative; `filter_already_liked_items` (default true): Skip items with a nonzero entry in the user's row; `filter_items` (default null): Item ids never returned, whatever their score; None leaves nothing out. Outputs: `ids`: The top item ids: at most N for one user; (len(userid), min(N, items)) for an array, a row's unused places -1; `scores`: Their scores, in the shape of ids (-inf at an unused place). -/
 def recommend (m : AlternatingLeastSquares) (userid : Arg := .unset) (userItems : Arg := .unset) (N : Arg := .unset) (filterAlreadyLikedItems : Arg := .unset) (filterItems : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2471 "recommend" Option.none Option.none Option.none (Runtime.given #[("userid", userid), ("user_items", userItems), ("N", N), ("filter_already_liked_items", filterAlreadyLikedItems), ("filter_items", filterItems)] kwargs)
+  Runtime.call m.model 2480 "recommend" Option.none Option.none Option.none (Runtime.given #[("userid", userid), ("user_items", userItems), ("N", N), ("filter_already_liked_items", filterAlreadyLikedItems), ("filter_items", filterItems)] kwargs)
 
 /-- The `N` items most similar to item `itemid` by cosine similarity of their factors, most similar first, never the ids in `filter_items`. Returns (ids, scores): int32 item ids and their float32 similarities, at most N of each. With an array of item ids, one row per item: both of shape (len(itemid), min(N, items)), a row's unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for an item outside the fitted items, and for a negative N. Keywords: `itemid` (required): Row of the item, or an array of item rows (one answer row each); `N` (default 10): Number of items to return; must be non-negative; `filter_items` (default null): Item ids never returned, whatever their similarity; None leaves nothing out. Outputs: `ids`: The ids of the most similar items: at most N for one item; (len(itemid), min(N, items)) for an array, a row's unused places -1; `scores`: Their cosine similarities, in the shape of ids (-inf at an unused place). -/
 def similarItems (m : AlternatingLeastSquares) (itemid : Arg := .unset) (N : Arg := .unset) (filterItems : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2472 "similar_items" Option.none Option.none Option.none (Runtime.given #[("itemid", itemid), ("N", N), ("filter_items", filterItems)] kwargs)
+  Runtime.call m.model 2481 "similar_items" Option.none Option.none Option.none (Runtime.given #[("itemid", itemid), ("N", N), ("filter_items", filterItems)] kwargs)
 
 /-- The user factors. (Python's `user_factors`, shape [n,f].) -/
 def userFactors (m : AlternatingLeastSquares) : IO Value := Runtime.attrDense m.model "user_factors" 0
@@ -553,15 +553,15 @@ mojolearn_new PoissonRegressor "PoissonRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PoissonRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2473 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2482 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : PoissonRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2474 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2483 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- D^2 of `self.predict(X)` against `y`, the fraction of the Poisson deviance explained: 1 - D(y, predicted) / D(y, mean of y), the mean and both deviances weighted by `sample_weight`. The best value is 1.0; it can be negative. -/
 def score (m : PoissonRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2475 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2484 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : PoissonRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -617,15 +617,15 @@ mojolearn_new GammaRegressor "GammaRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : GammaRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2476 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2485 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : GammaRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2477 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2486 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- D^2 of `self.predict(X)` against `y`, the fraction of the Gamma deviance explained: 1 - D(y, predicted) / D(y, mean of y), the mean and both deviances weighted by `sample_weight`. The best value is 1.0; it can be negative. -/
 def score (m : GammaRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2478 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2487 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : GammaRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -685,15 +685,15 @@ mojolearn_new TweedieRegressor "TweedieRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : TweedieRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2479 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2488 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : TweedieRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2480 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2489 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- D^2 of `self.predict(X)` against `y`, the fraction of the Tweedie deviance at `power` explained: 1 - D(y, predicted) / D(y, mean of y), the mean and both deviances weighted by `sample_weight` (R^2 for power 0). The best value is 1.0; it can be negative. -/
 def score (m : TweedieRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2481 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2490 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : TweedieRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -747,15 +747,15 @@ mojolearn_new HuberRegressor "HuberRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : HuberRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2482 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2491 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : HuberRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2483 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2492 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : HuberRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2484 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2493 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : HuberRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -827,19 +827,19 @@ mojolearn_new BayesianRidge "BayesianRidge"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : BayesianRidge) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2485 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2494 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. Keywords: `return_std` (default false): Also return the standard deviation of the posterior predictive distribution. -/
 def predict (m : BayesianRidge) (X : NDArray) (returnStd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2486 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("return_std", returnStd)] kwargs)
+  Runtime.call m.model 2495 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("return_std", returnStd)] kwargs)
 
 /-- The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the weights' posterior covariance. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std). Outputs: `y_std`: Predictive standard deviation; `y_mean`: Predicted values (the predictive mean). -/
 def predictStd (m : BayesianRidge) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2487 "predict_std" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2496 "predict_std" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : BayesianRidge) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2488 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2497 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients (the posterior mean). (Python's `coef_`, shape [d].) -/
 def coef_ (m : BayesianRidge) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -924,19 +924,19 @@ mojolearn_new ARDRegression "ARDRegression"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ARDRegression) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2489 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2498 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. Keywords: `return_std` (default false): Also return the standard deviation of the posterior predictive distribution. -/
 def predict (m : ARDRegression) (X : NDArray) (returnStd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2490 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("return_std", returnStd)] kwargs)
+  Runtime.call m.model 2499 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("return_std", returnStd)] kwargs)
 
 /-- The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the posterior covariance sigma_ of the kept weights. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std). Outputs: `y_std`: Predictive standard deviation; `y_mean`: Predicted values (the predictive mean). -/
 def predictStd (m : ARDRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2491 "predict_std" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2500 "predict_std" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : ARDRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2492 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2501 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients (the posterior mean). (Python's `coef_`, shape [d].) -/
 def coef_ (m : ARDRegression) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1014,15 +1014,15 @@ mojolearn_new Lars "Lars"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Arrays: `Xy`: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y. -/
 def fit (m : Lars) (X : NDArray) (y : Option NDArray := Option.none) (Xy : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2493 "fit" (Option.some X) y Option.none 0 #[] kwargs (Runtime.blockOpt "Xy" Xy) #[("fit", 6)]
+  Runtime.callRich m.model 2502 "fit" (Option.some X) y Option.none 0 #[] kwargs (Runtime.blockOpt "Xy" Xy) #[("fit", 6)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : Lars) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2494 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2503 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : Lars) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2495 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2504 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : Lars) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1098,15 +1098,15 @@ mojolearn_new LassoLars "LassoLars"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Arrays: `Xy`: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y. -/
 def fit (m : LassoLars) (X : NDArray) (y : Option NDArray := Option.none) (Xy : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2496 "fit" (Option.some X) y Option.none 0 #[] kwargs (Runtime.blockOpt "Xy" Xy) #[("fit", 6)]
+  Runtime.callRich m.model 2505 "fit" (Option.some X) y Option.none 0 #[] kwargs (Runtime.blockOpt "Xy" Xy) #[("fit", 6)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LassoLars) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2497 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2506 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LassoLars) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2498 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2507 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LassoLars) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1174,15 +1174,15 @@ mojolearn_new QuantileRegressor "QuantileRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : QuantileRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2499 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2508 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : QuantileRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2500 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2509 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : QuantileRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2501 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2510 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : QuantileRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1220,17 +1220,17 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
-  /-- The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. 'cholesky' and 'svd' run no iterations. Default: `none`. -/
+  /-- The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts gives a ConvergenceWarning, as does one of 'sag' or 'saga' that runs all of them. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. For 'sag' and 'saga' it counts passes over the rows and None is 1000. 'cholesky' and 'svd' run no iterations. Default: `none`. -/
   maxIter : Arg := .unset
-  /-- With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'cholesky' and 'svd' have no tolerance. Default: `0.0001`. -/
+  /-- With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'sag' and 'saga' stop after a pass that moved no coefficient by more than `tol` times the largest one. 'cholesky' and 'svd' have no tolerance. Default: `0.0001`. -/
   tol : Arg := .unset
   /-- Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name; 'svd' the singular value decomposition of X, which also serves a rank-deficient X with alpha=0; 'lsqr' the LSQR iteration on X; 'sparse_cg' conjugate gradients on the normal equations. These need positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of: "auto", "cholesky", "lbfgs", "svd", "lsqr", "sparse_cg". Default: `"auto"`. -/
+  /-- 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name; 'svd' the singular value decomposition of X, which also serves a rank-deficient X with alpha=0; 'lsqr' the LSQR iteration on X; 'sparse_cg' conjugate gradients on the normal equations; 'sag' and 'saga' stochastic average gradient steps, one row after another in an order drawn from `random_state`. These need positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of: "auto", "cholesky", "lbfgs", "svd", "lsqr", "sparse_cg", "sag", "saga". Default: `"auto"`. -/
   solver : Arg := .unset
   /-- When True, forces the coefficients to be non-negative (every row of `coef_`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: `false`. -/
   positive : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; unused. Default: `none`. -/
+  /-- The seed of the order in which 'sag' and 'saga' visit the rows; None is 0. The other solvers draw no random numbers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1245,19 +1245,19 @@ mojolearn_new RidgeClassifier "RidgeClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RidgeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2502 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2511 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : RidgeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2503 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2512 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : RidgeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2504 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2513 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RidgeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2505 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2514 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Coefficients: shape (n_features,) for two classes, (n_classes, n_features) for more. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : RidgeClassifier) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1271,10 +1271,10 @@ def classes_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "classes_"
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
 
-/-- The iterations of each class with solver='lsqr', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn. (Python's `n_iter_`, shape [t].) -/
+/-- The iterations of each class with solver='lsqr', its passes over the rows with 'sag' and 'saga', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn. (Python's `n_iter_`, shape [t].) -/
 def nIter_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "n_iter_"
 
-/-- The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`). (Python's `solver_`, shape scalar.) -/
+/-- The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`). (Python's `solver_`, shape scalar.) -/
 def solver_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "solver_"
 
 mojolearn_common RidgeClassifier "RidgeClassifier"
@@ -1319,15 +1319,15 @@ mojolearn_new RidgeCV "RidgeCV"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RidgeCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2506 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2515 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : RidgeCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2507 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2516 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RidgeCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2508 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2517 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients: shape (n_features,) for one target (a `y` of shape (n_samples,) or (n_samples, 1)), else (n_targets, n_features). (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : RidgeCV) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1401,15 +1401,15 @@ mojolearn_new LassoCV "LassoCV"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LassoCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2509 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2518 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LassoCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2510 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2519 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LassoCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2511 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2520 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LassoCV) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1491,15 +1491,15 @@ mojolearn_new ElasticNetCV "ElasticNetCV"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ElasticNetCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2512 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2521 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ElasticNetCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2513 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2522 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : ElasticNetCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2514 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2523 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : ElasticNetCV) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1551,17 +1551,17 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: `none`. -/
   cv : Arg := .unset
-  /-- Only False, the primal problem. In scikit-learn solver='liblinear' alone takes True, for the l2 penalty, where the dual problem has the same solution. Default: `false`. -/
+  /-- True asks for the dual formulation, which as in scikit-learn only solver='liblinear' with the l2 penalty takes (leave `l1_ratios` out, or pass penalty='l2'). The primal and the dual problem have the same solution, so the fitted model is the same either way. Default: `false`. -/
   dual : Arg := .unset
   /-- The default, 'deprecated' (scikit-learn 1.9's): the penalty follows `l1_ratios`. 'l2' and 'l1' fit every path with that penalty, whatever `l1_ratios` holds; 'elasticnet' needs `l1_ratios`. As in scikit-learn 'l1' needs solver='saga' or 'liblinear', 'elasticnet' solver='saga'. One of: "deprecated", "l2", "l1", "elasticnet". Default: `"deprecated"`. -/
   penalty : Arg := .unset
   /-- The name of the scorer that scores each fold's held-out rows and chooses C and the ratio ('accuracy', 'neg_log_loss', 'neg_brier_score', 'balanced_accuracy', 'f1_macro', 'roc_auc', 'roc_auc_ovr', ...). `score` answers it too. The default, 'warn' (scikit-learn 1.9's), and None are the accuracy. A regression scorer ('r2', 'neg_mean_absolute_error', ...) compares the predicted labels with the true ones as numbers, as in scikit-learn. In the folds a scorer of a positive class reads the second of two classes; `score` reads the label 1, as scikit-learn's do. Sample weights are handed to the scorer; one that takes none raises TypeError with them. One of: "warn", "accuracy", "r2", "neg_mean_squared_error", "neg_mean_absolute_error", "neg_root_mean_squared_error", "neg_mean_squared_log_error", "neg_root_mean_squared_log_error", "neg_mean_absolute_percentage_error", "neg_median_absolute_error", "explained_variance", "neg_max_error", "neg_mean_poisson_deviance", "neg_mean_gamma_deviance", "d2_absolute_error_score", "balanced_accuracy", "matthews_corrcoef", "precision", "precision_micro", "precision_macro", "precision_weighted", "recall", "recall_micro", "recall_macro", "recall_weighted", "f1", "f1_micro", "f1_macro", "f1_weighted", "jaccard", "jaccard_micro", "jaccard_macro", "jaccard_weighted", "neg_log_loss", "neg_brier_score", "d2_log_loss_score", "d2_brier_score", "roc_auc", "roc_auc_ovr", "roc_auc_ovo", "roc_auc_ovr_weighted", "roc_auc_ovo_weighted", "average_precision", "top_k_accuracy", "positive_likelihood_ratio", "neg_negative_likelihood_ratio", "normalized_mutual_info_score", "adjusted_mutual_info_score", "rand_score", "adjusted_rand_score", "mutual_info_score", "homogeneity_score", "completeness_score", "v_measure_score", "fowlkes_mallows_score". Default: `"warn"`. -/
   scoring : Arg := .unset
-  /-- Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' any `l1_ratios`. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS for the l2 penalty and OWL-QN, its form for an l1 part, for the others, under 'saga' and 'liblinear' too. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients, so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError. One of: "lbfgs", "saga", "liblinear". Default: `"lbfgs"`. -/
+  /-- How every model is fitted, and with it which penalties the fit takes, as in scikit-learn. 'lbfgs' (the default), for the l2 penalty: L-BFGS. 'newton-cg' and 'newton-cholesky', for the l2 penalty: Newton's method, its steps found by conjugate gradients on products with the Hessian or by the Hessian's Cholesky factor (see LogisticRegression). 'sag', for the l2 penalty, and 'saga', for any `l1_ratios`: stochastic average gradient and its unbiased form, a step for one row after another in an order drawn from `random_state` (see LogisticRegression); a fold's fit draws from the fold's training rows. 'liblinear', for the l1 or the l2 penalty and two classes, names scikit-learn's solver of those penalties: the solution is the penalized objective's one minimizer, which this library finds by L-BFGS, or OWL-QN, its form for the l1 penalty. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients, so its solution differs from the others' where an intercept is fitted; the others do not penalize it. One of: "lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag". Default: `"lbfgs"`. -/
   solver : Arg := .unset
   /-- The stopping tolerance. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Maximum number of L-BFGS iterations per fit. Default: `100`. -/
+  /-- Maximum number of solver iterations per fit; with 'sag' and 'saga' an iteration is one pass of n_samples steps. Default: `100`. -/
   maxIter : Arg := .unset
   /-- Weights per class; 'balanced' weighs classes inversely to their frequency. One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
@@ -1573,7 +1573,7 @@ structure Params where
   refit : Arg := .unset
   /-- Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn. Default: `1.0`. -/
   interceptScaling : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; unused. Default: `none`. -/
+  /-- The seed of the order in which 'sag' and 'saga' visit the rows; None is 0. The other solvers draw no random numbers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` and `l1_ratio_` hold their value once per row of `coef_` (`l1_ratio_` is None without an `l1_ratios` list), `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs); with an `l1_ratios` list these three have one more axis, the ratios, after the Cs. False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, n_l1_ratios, n_cs) and `coefs_paths_` (n_folds, n_l1_ratios, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same. One of: "warn". Default: `"warn"`. -/
   useLegacyAttributes : Arg := .unset
@@ -1590,35 +1590,35 @@ mojolearn_new LogisticRegressionCV "LogisticRegressionCV"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LogisticRegressionCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2515 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2524 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : LogisticRegressionCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2516 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2525 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LogisticRegressionCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2517 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2526 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : LogisticRegressionCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2518 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2527 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit. -/
 def sparsify (m : LogisticRegressionCV) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2519 "sparsify" Option.none Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2528 "sparsify" Option.none Option.none Option.none kwargs
 
 /-- Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit. -/
 def densify (m : LogisticRegressionCV) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2520 "densify" Option.none Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2529 "densify" Option.none Option.none Option.none kwargs
 
 /-- The logarithm of predict_proba; -inf where a probability is exactly 0. -/
 def predictLogProba (m : LogisticRegressionCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2521 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2530 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The score of the fitted model on `X` and `y` by the scorer `scoring` names, the accuracy by default, weighted by `sample_weight`. -/
 def score (m : LogisticRegressionCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2522 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2531 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Coefficients: one row for two classes, one row per class for more. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "coef_"
@@ -1687,27 +1687,27 @@ mojolearn_new IsotonicRegression "IsotonicRegression"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : IsotonicRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2523 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2532 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted monotone function at the values `T` (shape (n,) or (n, 1)), interpolated linearly between the fitted thresholds; values outside the fitted range follow `out_of_bounds` ('nan', 'clip' or 'raise'). Returns float32 of shape (n,). -/
 def predict (m : IsotonicRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2524 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2533 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The same values as `predict(T)`: the fitted monotone function at `T`, shape (n,). -/
 def transform (m : IsotonicRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2525 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2534 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The name of the one column `transform` returns, `isotonicregression0`, as an array of str. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
 def getFeatureNamesOut (m : IsotonicRegression) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2526 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2535 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : IsotonicRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2527 "fit_transform" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2536 "fit_transform" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : IsotonicRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2528 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2537 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted direction: True increasing, False decreasing. (Python's `increasing_`, shape scalar.) -/
 def increasing_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "increasing_"
@@ -1773,15 +1773,15 @@ mojolearn_new LarsCV "LarsCV"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LarsCV) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2529 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2538 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LarsCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2530 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2539 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LarsCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2531 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2540 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The coefficients of the refit at alpha_. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LarsCV) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1861,15 +1861,15 @@ mojolearn_new LassoLarsCV "LassoLarsCV"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LassoLarsCV) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2532 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2541 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LassoLarsCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2533 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2542 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LassoLarsCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2534 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2543 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The coefficients of the refit at alpha_. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LassoLarsCV) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1947,15 +1947,15 @@ mojolearn_new LassoLarsIC "LassoLarsIC"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `copy_X` (default null): Accepted for scikit-learn compatibility; X is never modified. -/
 def fit (m : LassoLarsIC) (X : NDArray) (y : NDArray) (copyX : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2535 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("copy_X", copyX)] kwargs)
+  let _ ← Runtime.call m.model 2544 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("copy_X", copyX)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LassoLarsIC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2536 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2545 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LassoLarsIC) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2537 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2546 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The coefficients of the step of the least criterion. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LassoLarsIC) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -2021,19 +2021,19 @@ mojolearn_new RidgeClassifierCV "RidgeClassifierCV"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RidgeClassifierCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2538 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2547 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : RidgeClassifierCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2539 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2548 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : RidgeClassifierCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2540 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2549 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RidgeClassifierCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2541 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2550 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Coefficients: shape (n_features,) for two classes, (n_classes, n_features) for more. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : RidgeClassifierCV) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -2088,27 +2088,27 @@ mojolearn_new NearestCentroid "NearestCentroid"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : NearestCentroid) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2542 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2551 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : NearestCentroid) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2543 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2552 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : NearestCentroid) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2544 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2553 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : NearestCentroid) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2545 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2554 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The log of the probability of each class (columns in the order of `classes_`). -/
 def predictLogProba (m : NearestCentroid) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2546 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2555 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : NearestCentroid) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2547 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2556 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Class labels in sorted order. (Python's `classes_`, shape [c].) -/
 def classes_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "classes_"
@@ -2172,31 +2172,31 @@ mojolearn_new LocalOutlierFactor "LocalOutlierFactor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LocalOutlierFactor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2548 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2557 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : LocalOutlierFactor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2549 "fit_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2558 "fit_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LocalOutlierFactor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2550 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2559 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : LocalOutlierFactor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2551 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2560 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- Find the `n_neighbors` nearest training rows of each row of `X` (scikit-learn's KNeighborsMixin.kneighbors on LocalOutlierFactor). Returns `(distances, indices)`, each of shape (n_queries, n_neighbors) with the nearest first: float32 euclidean distances and int64 row indices into the training data; with `return_distance=False` only `indices`. `X` None queries the training rows, each row left out of its own neighbors. Raises before fit and when `n_neighbors` is not between 1 and the number of training rows. Keywords: `n_neighbors` (default null): Neighbors per query; None uses n_neighbors_; `return_distance` (default true): Return the distances as well as the indices. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors into the training data, nearest first. -/
 def kneighbors (m : LocalOutlierFactor) (X : Option NDArray := Option.none) (nNeighbors : Arg := .unset) (returnDistance : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2552 "kneighbors" X Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("return_distance", returnDistance)] kwargs)
+  Runtime.call m.model 2561 "kneighbors" X Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("return_distance", returnDistance)] kwargs)
 
 /-- The `n_neighbors` nearest training rows of each row of `X` as a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form: `indptr`, `indices` (training-row columns, nearest first) and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the training rows, each row left out of its own neighbors. Raises before fit. Keywords: `n_neighbors` (default null): Neighbors per query; None uses n_neighbors_; `mode` (default "connectivity"): 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. Outputs: `data`: 1.0 for every neighbor ('connectivity') or its distance ('distance'); `indices`: Column (training row) indices of the stored entries, nearest first; `indptr`: Row starts of the CSR graph (n_queries + 1 values). -/
 def kneighborsGraph (m : LocalOutlierFactor) (X : Option NDArray := Option.none) (nNeighbors : Arg := .unset) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2553 "kneighbors_graph" X Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("mode", mode)] kwargs)
+  Runtime.call m.model 2562 "kneighbors_graph" X Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("mode", mode)] kwargs)
 
 /-- The score of each row of `X` under the fitted model. -/
 def scoreSamples (m : LocalOutlierFactor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2554 "score_samples" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2563 "score_samples" (Option.some X) Option.none Option.none kwargs
 
 /-- Opposite of the local outlier factor of each training row (higher is more normal). (Python's `negative_outlier_factor_`, shape [n].) -/
 def negativeOutlierFactor_ (m : LocalOutlierFactor) : IO Value := Runtime.attrDense m.model "negative_outlier_factor_" 0
@@ -2276,23 +2276,23 @@ mojolearn_new OneClassSVM "OneClassSVM"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : OneClassSVM) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2555 "fit" (Option.some X) Option.none sampleWeight kwargs
+  let _ ← Runtime.call m.model 2564 "fit" (Option.some X) Option.none sampleWeight kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : OneClassSVM) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2556 "fit_predict" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 2565 "fit_predict" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : OneClassSVM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2557 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2566 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The decision function of the fitted model for the rows of `X`. -/
 def decisionFunction (m : OneClassSVM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2558 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2567 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The score of each row of `X` under the fitted model. -/
 def scoreSamples (m : OneClassSVM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2559 "score_samples" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2568 "score_samples" (Option.some X) Option.none Option.none kwargs
 
 /-- Indices of the support vectors. (Python's `support_`, shape [s].) -/
 def support_ (m : OneClassSVM) : IO Value := Runtime.attrDense m.model "support_" 2
@@ -2390,23 +2390,23 @@ mojolearn_new KernelPCA "KernelPCA"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KernelPCA) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2560 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2569 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. Keywords: `params` (default null): Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters). -/
 def fitTransform (m : KernelPCA) (X : NDArray) (params : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2561 "fit_transform" (Option.some X) Option.none Option.none (Runtime.given #[("params", params)] kwargs)
+  Runtime.call m.model 2570 "fit_transform" (Option.some X) Option.none Option.none (Runtime.given #[("params", params)] kwargs)
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : KernelPCA) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2562 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2571 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : KernelPCA) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2563 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2572 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility; not used. -/
 def getFeatureNamesOut (m : KernelPCA) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2564 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2573 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Eigenvalues of the centered kernel matrix, in decreasing order. (Python's `eigenvalues_`, shape [c].) -/
 def eigenvalues_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "eigenvalues_" 0
@@ -2461,19 +2461,19 @@ mojolearn_new KernelCenterer "KernelCenterer"
 
 /-- Fit on the kernel matrix K (of shape (n_samples, n_samples)): K_fit_rows_, the mean of each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns the estimator. -/
 def fit (m : KernelCenterer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2565 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2574 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Center the kernel K (of shape (n_queries, n_samples)): K - K_fit_rows_ - (each row's mean over the n_samples columns) + K_fit_all_, float32 of K's shape. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; transform always returns a new array and never changes K. -/
 def transform (m : KernelCenterer) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2566 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 2575 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : KernelCenterer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2567 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2576 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str: kernelcenterer0, kernelcenterer1, ... (the class name in lower case and the column number), one per training row. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility; not used. -/
 def getFeatureNamesOut (m : KernelCenterer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2568 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2577 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The mean of each column of the fitted kernel K. (Python's `K_fit_rows_`, shape [n].) -/
 def KFitRows_ (m : KernelCenterer) : IO Value := Runtime.attrDense m.model "K_fit_rows_" 0
@@ -2520,19 +2520,19 @@ mojolearn_new PolynomialCountSketch "PolynomialCountSketch"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PolynomialCountSketch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2569 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2578 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PolynomialCountSketch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2570 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2579 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PolynomialCountSketch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2571 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2580 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Input feature names (their number must be n_features_in_); None gives x0, x1, . -/
 def getFeatureNamesOut (m : PolynomialCountSketch) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2572 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2581 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Hash indices of each degree, over the features and the constant column. (Python's `indexHash_`, shape [g,h].) -/
 def indexHash_ (m : PolynomialCountSketch) : IO Value := Runtime.attrDense m.model "indexHash_" 2
@@ -2575,19 +2575,19 @@ mojolearn_new AdditiveChi2Sampler "AdditiveChi2Sampler"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : AdditiveChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2573 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2582 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : AdditiveChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2147486222 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147486231 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : AdditiveChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2147486223 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2147486232 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Input feature names (their number must be n_features_in_); None gives x0, x1, . -/
 def getFeatureNamesOut (m : AdditiveChi2Sampler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2576 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2585 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : AdditiveChi2Sampler) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -2626,19 +2626,19 @@ mojolearn_new SkewedChi2Sampler "SkewedChi2Sampler"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SkewedChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2577 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2586 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : SkewedChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2578 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2587 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : SkewedChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2579 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2588 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility; not used. -/
 def getFeatureNamesOut (m : SkewedChi2Sampler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2580 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2589 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Random projection weights. (Python's `random_weights_`, shape [d,c].) -/
 def randomWeights_ (m : SkewedChi2Sampler) : IO Value := Runtime.attrDense m.model "random_weights_" 0
@@ -2689,19 +2689,19 @@ mojolearn_new LabelPropagation "LabelPropagation"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LabelPropagation) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2581 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2590 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LabelPropagation) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2582 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2591 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : LabelPropagation) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2583 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2592 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LabelPropagation) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2584 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2593 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Class labels (the unlabeled marker -1 left out). (Python's `classes_`, shape [c].) -/
 def classes_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "classes_"
@@ -2766,19 +2766,19 @@ mojolearn_new LabelSpreading "LabelSpreading"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LabelSpreading) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2585 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2594 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LabelSpreading) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2586 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2595 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : LabelSpreading) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2587 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2596 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LabelSpreading) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2588 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2597 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Class labels (the unlabeled marker -1 left out). (Python's `classes_`, shape [c].) -/
 def classes_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "classes_"
@@ -2841,19 +2841,19 @@ mojolearn_new KNNImputer "KNNImputer"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KNNImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2589 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2598 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : KNNImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2590 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2599 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : KNNImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2591 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2600 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The names of the columns `transform` returns, as an array of str, as scikit-learn names them for this estimator: the estimator's lowercased class name followed by the column number, or the input feature names for an imputer that keeps its columns. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Input feature names (their number must be n_features_in_); None gives x0, x1, . -/
 def getFeatureNamesOut (m : KNNImputer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2592 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 2601 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : KNNImputer) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -2910,23 +2910,23 @@ mojolearn_new SVGP "SVGP"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SVGP) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2593 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2602 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SVGP) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2594 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2603 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The latent function's predictive mean and variance at each row of X under the fitted variational posterior over the inducing points. Returns (mean, var), float32 of shape (n,) each. Raises before fit. Outputs: `mean`: The latent function's mean; `var`: The latent function's variance. -/
 def predictF (m : SVGP) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2595 "predict_f" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2604 "predict_f" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictive mean and variance of a new observation at each row of X: the latent mean, and the latent variance plus the fitted noise_variance. Returns (mean, var), float32 of shape (n,) each. Raises before fit. Outputs: `mean`: The observations' mean; `var`: The observations' variance: the latent variance plus noise_variance. -/
 def predictY (m : SVGP) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2596 "predict_y" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2605 "predict_y" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : SVGP) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2597 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2606 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The inducing points. (Python's `Z_`, shape [m,d].) -/
 def Z_ (m : SVGP) : IO Value := Runtime.attrDense m.model "Z_" 0
@@ -2976,19 +2976,19 @@ mojolearn_new SingleCellData "SingleCellData"
 
 /-- Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'; a column 'scores/G1' of a data frame 'scores' set in uns, obsm, varm or raw.varm with kind 'dataframe'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or numbers); a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None. Arrays: `data`: The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a nullable array's values, or a text column: a list of str (the container stores its own copy of it, once, whatever copy says; a missing value in it, None or NA, makes the column a nullable-string-array with its mask), or its UTF-8 bytes (uint8) with offsets. A bool array is taken as bool; `indices`: A sparse matrix's column indices (CSR) or row indices (CSC); `indptr`: A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC); `offsets`: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values. Without offsets a text column is its values each followed by a NUL byte; `categories`: A categorical's categories: numbers, a list of str (copied once), or text as uint8 bytes (with category_offsets, or each value followed by a NUL byte). For a data frame (kind 'dataframe'): its column order, as text; `category_offsets`: The offsets of text categories (Arrow's form, count + 1 values); `mask`: A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of data's shape. Keywords: `slot` (required): The slot: 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; `key` (required): The element's key in its slot, as AnnData indexes it (adata.obsm['X_pca'] = data is set('obsm', 'X_pca', data)): '' for X itself (adata.X = data is set('X', '', data)) and for a data frame's index; `kind` (default null): The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, obsm, varm and raw.varm, 'dataframe' (data its index, categories its column order; then set each column under 'key/column'; setting the frame again lets its columns of obsm or varm go). None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else 'array'); `shape` (default null): A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order matrix its values are (data is read as that matrix, without a copy); with a text column given as NUL-ended bytes, its value count as (count,), which the bytes must hold; `ordered` (default false): Whether a categorical's categories are ordered; `copy` (default true): True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them); a list of str is always copied once; `release` (default 0): The address of a C function void release(void *context), called exactly once when the container lets this element's arrays go (the element set again or taken, or the container freed; at once with copy=True, the default); never when the set is refused. 0: none; `release_context` (default 0): The argument release is called with; `code_base` (default 0): The code of a categorical's first category in data: 0 (pandas) or 1 (R's factors, Julia's and MATLAB's categorical arrays). The container keeps codes from 0; `missing_code` (default null): The code of a missing value in a categorical's data. None: every code below code_base (-1 from pandas, 0 from Julia, NA from R). The container keeps -1; `transpose` (default false): Whether data is the transpose of the element: a genes x cells matrix given for a cells x genes slot. A column-major matrix and a sparse matrix are read in place, without a copy; a row-major one is laid out once. Outputs: `none`: None. -/
 def set (m : SingleCellData) (data : NDArray) (indices : Option NDArray := Option.none) (indptr : Option NDArray := Option.none) (offsets : Option NDArray := Option.none) (categories : Option NDArray := Option.none) (categoryOffsets : Option NDArray := Option.none) (mask : Option NDArray := Option.none) (slot : Arg := .unset) (key : Arg := .unset) (kind : Arg := .unset) (shape : Arg := .unset) (ordered : Arg := .unset) (copy : Arg := .unset) (release : Arg := .unset) (releaseContext : Arg := .unset) (codeBase : Arg := .unset) (missingCode : Arg := .unset) (transpose : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2598 "set" Option.none Option.none Option.none 0 #[] (Runtime.given #[("slot", slot), ("key", key), ("kind", kind), ("shape", shape), ("ordered", ordered), ("copy", copy), ("release", release), ("release_context", releaseContext), ("code_base", codeBase), ("missing_code", missingCode), ("transpose", transpose)] kwargs) (Runtime.blockOne "data" data ++ Runtime.blockOpt "indices" indices ++ Runtime.blockOpt "indptr" indptr ++ Runtime.blockOpt "offsets" offsets ++ Runtime.blockOpt "categories" categories ++ Runtime.blockOpt "category_offsets" categoryOffsets ++ Runtime.blockOpt "mask" mask) #[("none", 7)]
+  Runtime.callRich m.model 2607 "set" Option.none Option.none Option.none 0 #[] (Runtime.given #[("slot", slot), ("key", key), ("kind", kind), ("shape", shape), ("ordered", ordered), ("copy", copy), ("release", release), ("release_context", releaseContext), ("code_base", codeBase), ("missing_code", missingCode), ("transpose", transpose)] kwargs) (Runtime.blockOne "data" data ++ Runtime.blockOpt "indices" indices ++ Runtime.blockOpt "indptr" indptr ++ Runtime.blockOpt "offsets" offsets ++ Runtime.blockOpt "categories" categories ++ Runtime.blockOpt "category_offsets" categoryOffsets ++ Runtime.blockOpt "mask" mask) #[("none", 7)]
 
 /-- One element of the container as its parts: kind (its AnnData encoding), data, indices, indptr, categories, mask (each an empty array when the element has no such part), shape and ordered. Every part is a copy; with take=True the container's own parts are handed over without a copy and the element leaves the container. Raises KeyError when the slot holds no such key. Keywords: `slot` (required): The slot (as set takes it); `key` (default ""): The element's key ('' for X and for a data frame's index); `take` (default false): Hand the element's own parts over without a copy and remove it from the container; `code_base` (default 0): The code a categorical's first category is answered with: 0 or 1. With 1, or with missing_code given, the codes are int32; any other element is answered as it is; `missing_code` (default null): The code a categorical's missing value is answered with (an int32). None: code_base - 1; `transpose` (default false): Answer a matrix as its transpose (genes x cells): a sparse matrix as its own three arrays in the other layout, a dense one laid out once in that order. Outputs: `kind`: The element's AnnData encoding-type ('array', 'csr_matrix', 'categorical', ...); `data`: The values: a dense array in its own dtype and shape, a sparse matrix's stored values, a categorical's codes, a nullable array's values, a text column's values (text); for a data frame in uns, its index; `indices`: A sparse matrix's indices (empty otherwise); `indptr`: A sparse matrix's index pointers (empty otherwise); `categories`: A categorical's categories (for a data frame in uns, its column order; empty otherwise); `mask`: A nullable array's mask, bools (empty otherwise); `shape`: The element's shape: a dense array's extents, a sparse matrix's (rows, columns), a text column's (count,); `ordered`: 1 when a categorical's categories are ordered, else 0. -/
 def get (m : SingleCellData) (slot : Arg := .unset) (key : Arg := .unset) (take : Arg := .unset) (codeBase : Arg := .unset) (missingCode : Arg := .unset) (transpose : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2599 "get" Option.none Option.none Option.none 0 #[] (Runtime.given #[("slot", slot), ("key", key), ("take", take), ("code_base", codeBase), ("missing_code", missingCode), ("transpose", transpose)] kwargs) (#[]) #[("kind", 0), ("data", 0), ("indices", 0), ("indptr", 0), ("categories", 0), ("mask", 0), ("shape", 0), ("ordered", 0)]
+  Runtime.callRich m.model 2608 "get" Option.none Option.none Option.none 0 #[] (Runtime.given #[("slot", slot), ("key", key), ("take", take), ("code_base", codeBase), ("missing_code", missingCode), ("transpose", transpose)] kwargs) (#[]) #[("kind", 0), ("data", 0), ("indices", 0), ("indptr", 0), ("categories", 0), ("mask", 0), ("shape", 0), ("ordered", 0)]
 
 /-- The keys of a slot's elements in order: a data frame's '' (its index) first, then its columns in column order; a mapping slot's keys; uns's paths. Returns a list of str. Keywords: `slot` (required): The slot (as set takes it). Outputs: `keys`: The slot's keys, in order. -/
 def keys (m : SingleCellData) (slot : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2600 "keys" Option.none Option.none Option.none 0 #[] (Runtime.given #[("slot", slot)] kwargs) (#[]) #[("keys", 0)]
+  Runtime.callRich m.model 2609 "keys" Option.none Option.none Option.none 0 #[] (Runtime.given #[("slot", slot)] kwargs) (#[]) #[("keys", 0)]
 
 /-- What the container holds, as the single-cell planner reads it (adapters.single_cell.single_cell_plan's contents): the keys of the embeddings, graphs (each with whether it is sparse) and matrices, the cell columns (each with whether it is categorical), the feature columns and the metadata, under the slot names of container ('anndata', 'mudata' or 'sce'). Returns a dict. Keywords: `container` (default "anndata"): Whose slot names the description uses: 'anndata', 'mudata' or 'sce'; `modalities` (default null): A MuData object's modality names, added to the description. Outputs: `contents`: The description, as a JSON object. -/
 def describe (m : SingleCellData) (container : Arg := .unset) (modalities : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2601 "describe" Option.none Option.none Option.none 0 #[] (Runtime.given #[("container", container), ("modalities", modalities)] kwargs) (#[]) #[("contents", 0)]
+  Runtime.callRich m.model 2610 "describe" Option.none Option.none Option.none 0 #[] (Runtime.given #[("container", container), ("modalities", modalities)] kwargs) (#[]) #[("contents", 0)]
 
 mojolearn_common SingleCellData "SingleCellData"
 
@@ -3047,64 +3047,64 @@ def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32 for a float32 parameter, and of the parameter's own dtype for a float16 or bfloat16 one. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : RAdam) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 2602 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("closure", closure)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 2611 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("closure", closure)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None). Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Keywords: `set_to_none` (default true): Accepted as PyTorch takes it (default True); the given arrays are zeroed whatever is given. Outputs: `none`: Nothing (None). -/
 def zeroGrad (m : RAdam) (grads : Array NDArray := #[]) (setToNone : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2603 "zero_grad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("set_to_none", setToNone)] kwargs) (Runtime.blockMany "grads" grads) #[("none", 7)]
+  Runtime.callRich m.model 2612 "zero_grad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("set_to_none", setToNone)] kwargs) (Runtime.blockMany "grads" grads) #[("none", 7)]
 
 /-- The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters. -/
 def stateDict (m : RAdam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2604 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2613 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : RAdam) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2605 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
+  Runtime.callRich m.model 2614 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups[g][name] = value`). Outputs: `groups`: A list of one dict per parameter group: its options and 'params'. -/
 def paramGroups (m : RAdam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2606 "param_groups" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("groups", 0)]
+  Runtime.callRich m.model 2615 "param_groups" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("groups", 0)]
 
 /-- Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused. Arrays: `held_params`: The registered parameter arrays, in the order of `bind_params`; checked, not written; `params`: The new group's parameter arrays; kept by the optimizer for its later steps, which write them in place. Keywords: `param_group` (required): The group: a ParamGroup with its 'params' count and the options it overrides (in Python, PyTorch's dict with its own 'params' arrays). Outputs: `none`: Nothing (None). -/
 def addParamGroup (m : RAdam) (params : Array NDArray := #[]) (paramGroup : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  let r_ ← Runtime.callRich m.model 2607 "add_param_group" Option.none Option.none Option.none 0 #[] (Runtime.given #[("param_group", paramGroup)] kwargs) (Runtime.blockMany "held_params" held_ ++ Runtime.blockMany "params" params) #[("none", 7)]
+  let r_ ← Runtime.callRich m.model 2616 "add_param_group" Option.none Option.none Option.none 0 #[] (Runtime.given #[("param_group", paramGroup)] kwargs) (Runtime.blockMany "held_params" held_ ++ Runtime.blockMany "params" params) #[("none", 7)]
   Runtime.holdMore m.model params
   return r_
 
 /-- Set one option of a parameter group, as PyTorch's `optimizer.param_groups[group][name] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes. Keywords: `group` (required): The group's index in `param_groups()`; `name` (required): The option's name; `value` (required): The option's new value (a pair for 'betas'). Outputs: `none`: Nothing (None). -/
 def setGroupOption (m : RAdam) (group : Arg := .unset) (name : Arg := .unset) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2608 "set_group_option" Option.none Option.none Option.none 0 #[] (Runtime.given #[("group", group), ("name", name), ("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2617 "set_group_option" Option.none Option.none Option.none 0 #[] (Runtime.given #[("group", group), ("name", name), ("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : RAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2609 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2618 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : RAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2610 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2619 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`. Arrays: `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written. Outputs: `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several; `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters. -/
 def stepFunctional (m : RAdam) (paramsAndGrads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2611 "step_functional" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params_and_grads" paramsAndGrads) #[("updated", 0), ("state_before", 0)]
+  Runtime.callRich m.model 2620 "step_functional" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params_and_grads" paramsAndGrads) #[("updated", 0), ("state_before", 0)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : RAdam) (which : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2612 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
+  Runtime.callRich m.model 2621 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : RAdam) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 2613 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 2622 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : RAdam) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 2614 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 2623 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : RAdam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2615 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 2624 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : RAdam) : IO Value := Runtime.attr m.model "t"
@@ -3176,64 +3176,64 @@ def newIn (session : Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO
 /-- Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there. Arrays: `params`: The registered parameter arrays, in the order of `bind_params`; read and written in place; `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32 for a float32 parameter, and of the parameter's own dtype for a float16 or bfloat16 one. Keywords: `closure` (default null): Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def step (m : Adadelta) (grads : Array NDArray := #[]) (closure : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 2616 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("closure", closure)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 2625 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("closure", closure)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None). Arrays: `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place. Keywords: `set_to_none` (default true): Accepted as PyTorch takes it (default True); the given arrays are zeroed whatever is given. Outputs: `none`: Nothing (None). -/
 def zeroGrad (m : Adadelta) (grads : Array NDArray := #[]) (setToNone : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2617 "zero_grad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("set_to_none", setToNone)] kwargs) (Runtime.blockMany "grads" grads) #[("none", 7)]
+  Runtime.callRich m.model 2626 "zero_grad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("set_to_none", setToNone)] kwargs) (Runtime.blockMany "grads" grads) #[("none", 7)]
 
 /-- The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits. Outputs: `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters. -/
 def stateDict (m : Adadelta) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2618 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2627 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : Adadelta) (stateDict : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2619 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
+  Runtime.callRich m.model 2628 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups[g][name] = value`). Outputs: `groups`: A list of one dict per parameter group: its options and 'params'. -/
 def paramGroups (m : Adadelta) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2620 "param_groups" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("groups", 0)]
+  Runtime.callRich m.model 2629 "param_groups" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("groups", 0)]
 
 /-- Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused. Arrays: `held_params`: The registered parameter arrays, in the order of `bind_params`; checked, not written; `params`: The new group's parameter arrays; kept by the optimizer for its later steps, which write them in place. Keywords: `param_group` (required): The group: a ParamGroup with its 'params' count and the options it overrides (in Python, PyTorch's dict with its own 'params' arrays). Outputs: `none`: Nothing (None). -/
 def addParamGroup (m : Adadelta) (params : Array NDArray := #[]) (paramGroup : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  let r_ ← Runtime.callRich m.model 2621 "add_param_group" Option.none Option.none Option.none 0 #[] (Runtime.given #[("param_group", paramGroup)] kwargs) (Runtime.blockMany "held_params" held_ ++ Runtime.blockMany "params" params) #[("none", 7)]
+  let r_ ← Runtime.callRich m.model 2630 "add_param_group" Option.none Option.none Option.none 0 #[] (Runtime.given #[("param_group", paramGroup)] kwargs) (Runtime.blockMany "held_params" held_ ++ Runtime.blockMany "params" params) #[("none", 7)]
   Runtime.holdMore m.model params
   return r_
 
 /-- Set one option of a parameter group, as PyTorch's `optimizer.param_groups[group][name] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes. Keywords: `group` (required): The group's index in `param_groups()`; `name` (required): The option's name; `value` (required): The option's new value (a pair for 'betas'). Outputs: `none`: Nothing (None). -/
 def setGroupOption (m : Adadelta) (group : Arg := .unset) (name : Arg := .unset) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2622 "set_group_option" Option.none Option.none Option.none 0 #[] (Runtime.given #[("group", group), ("name", name), ("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2631 "set_group_option" Option.none Option.none Option.none 0 #[] (Runtime.given #[("group", group), ("name", name), ("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `lr` property: the learning rate the next steps use. Keywords: `value` (required): The new learning rate. Outputs: `none`: Nothing (None). -/
 def setLr (m : Adadelta) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2623 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2632 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from. Keywords: `value` (required): The number of steps taken, which the next step continues from. Outputs: `none`: Nothing (None). -/
 def setT (m : Adadelta) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2624 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2633 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`. Arrays: `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written. Outputs: `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several; `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters. -/
 def stepFunctional (m : Adadelta) (paramsAndGrads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2625 "step_functional" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params_and_grads" paramsAndGrads) #[("updated", 0), ("state_before", 0)]
+  Runtime.callRich m.model 2634 "step_functional" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params_and_grads" paramsAndGrads) #[("updated", 0), ("state_before", 0)]
 
 /-- Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size. Keywords: `which` (default 0): Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Outputs: `none`: Nothing (None). -/
 def setState (m : Adadelta) (which : Arg := .unset) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2626 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
+  Runtime.callRich m.model 2635 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (Runtime.blockNamed arrays) #[("none", 7)]
 
 /-- Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average. Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place; `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes. Keywords: `max_norm` (default null): Unused by this optimizer (its step takes no clip); None; `world_size` (default null): The number of replicas in the whole run; None: the replica lists given, or the world_size given to join(). Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def stepAllReduce (m : Adadelta) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 2627 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 2636 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Join a cross_vendor.Coordinator's group as a Worker (as SGD.join). Arrays: `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place. Keywords: `address` (required): The Coordinator's 'host:port'; `ranks` (required): The global replica ranks this process holds; `world_size` (required): Replicas in the whole run; `name` (default null): This worker's name; None: the host name; `connect_timeout` (default 60.0): Seconds to keep retrying the connection; `timeout` (default 120.0): Seconds one network wait may take. Outputs: `self`: The optimizer itself, so calls can be chained. -/
 def join (m : Adadelta) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 2628 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 2637 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- End the membership after the Coordinator's last step; returns the steps taken in the group. Outputs: `rounds`: The number of steps taken in the group, an int. -/
 def leave (m : Adadelta) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2629 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 2638 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : Adadelta) : IO Value := Runtime.attr m.model "t"

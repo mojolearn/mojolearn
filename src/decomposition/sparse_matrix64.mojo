@@ -68,7 +68,8 @@ struct SpCsr(Movable):
     """A CSR matrix: `ptr` rows + 1 offsets, `idx` the columns, `val` the values as float64 words. Of a matrix on the device
     `val` holds none: `there` is the one buffer of them, and of its transpose `sources[e]` says which of them entry e has
     (`sp_turned`), for the two factorizations, which place A's values on the device (decomposition/sparse_series.mojo
-    `dense_structure`)."""
+    `dense_structure`, and `turned_there`, whose transpose has its own buffer too). The buffer may be longer than the matrix has
+    entries."""
     var rows: Int
     var cols: Int
     var ptr: SpI32
@@ -89,6 +90,13 @@ struct SpCsr(Movable):
 
     def nnz(self) -> Int:
         return Int(self.ptr.host[self.rows])
+
+
+def sp_values[DEVICE: Bool](a: SpCsr) raises -> StWords[DType.uint64, DEVICE]:
+    """`a`'s values as a run's words: uploaded (the caller names `a` after the next wait), or the buffer that holds them."""
+    if DEVICE and len(a.there) > 0:
+        return StWords[DType.uint64, DEVICE](a.there[0])
+    return sp_sent[DType.uint64, DEVICE](a.val.host, a.nnz())
 
 
 def sp_identity(n: Int) raises -> SpCsr:

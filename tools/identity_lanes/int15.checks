@@ -7,6 +7,12 @@
 #   int15_host_value_flip       every cell of the fifteen-bit host oracle     the host oracle against the simulation, the device oracle gates
 #   int15_exponent_at_row       the column exponent read at the row index     gemm_int15_check: the row scales gate; tuned: check_int15_tuned_row_scales
 #   lowbit_convert_flip         every converted code's lowest bit             gemm_int15_sim_check: the host codes gate
+#   w1332_tiny_row_clamped      2^-e past float32 is taken for the infinity   gemm_int15_check: the quantizer gate; the host codes gate
+#   w970a_int15_ends_cut        2^e_sum past float32 is 0 or the infinity     gemm_int15_check: the bounds gate; the host product gate
+gemm/checks/gemm_int15_check.mojo	checks/sabotage/w1332_tiny_row_clamped.patch
+gemm/checks/gemm_int15_sim_check.mojo	checks/sabotage/w1332_tiny_row_clamped.patch
+gemm/checks/gemm_int15_check.mojo	gemm/sabotage/w970a_int15_ends_cut.patch
+gemm/checks/gemm_int15_sim_check.mojo	gemm/sabotage/w970a_int15_ends_cut.patch
 gemm/checks/gemm_int15_check.mojo	gemm/checks/sabotage/lowbit_device_value_flip.patch
 gemm/checks/gemm_int15_check.mojo	gemm/checks/sabotage/int15_piece_hi_clamp.patch
 gemm/checks/gemm_int15_check.mojo	gemm/checks/sabotage/int15_quant_tail_dropped.patch

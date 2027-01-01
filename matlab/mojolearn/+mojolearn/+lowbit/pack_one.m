@@ -1,5 +1,5 @@
 function varargout = pack_one(varargin)
-%PACK_ONE  Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
+%PACK_ONE  Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight), as linalg.quantize_int8 makes them: a row that holds a NaN has the exponent 2147483647 and reads back as NaN.
 %   [values, bits, codes, exponents] = mojolearn.lowbit.pack_one(value, fmt, name, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     value: an array (F32/F64/I32/I64/BF16/I8). The float32 tensor, 2-D.

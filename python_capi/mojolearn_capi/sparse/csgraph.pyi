@@ -129,16 +129,16 @@ def dijkstra(csgraph: ArrayLike, directed: bool | Int | Float | str | None = ...
 
 @overload
 def floyd_warshall(csgraph: ArrayLike, directed: bool | Int | Float | str | None = ..., return_predecessors: Literal[False] = ..., unweighted: bool | Int | Float | str | None = ..., overwrite: bool | Int | Float | str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError)."""
+    """Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a NegativeCycleError."""
 @overload
 def floyd_warshall(csgraph: ArrayLike, directed: bool | Int | Float | str | None = ..., *, return_predecessors: Literal[True], unweighted: bool | Int | Float | str | None = ..., overwrite: bool | Int | Float | str | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
-    """Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError)."""
+    """Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a NegativeCycleError."""
 @overload
 def floyd_warshall(csgraph: ArrayLike, directed: bool | Int | Float | str | None, return_predecessors: Literal[True], unweighted: bool | Int | Float | str | None = ..., overwrite: bool | Int | Float | str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
-    """Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError)."""
+    """Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a NegativeCycleError."""
 @overload
 def floyd_warshall(csgraph: ArrayLike, directed: bool | Int | Float | str | None = ..., return_predecessors: bool | Int | Float | str | None = ..., unweighted: bool | Int | Float | str | None = ..., overwrite: bool | Int | Float | str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray | tuple[NDArray, NDArray]:
-    """Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError)."""
+    """Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a NegativeCycleError."""
 
 @overload
 def johnson(csgraph: ArrayLike, directed: bool | Int | Float | str | None = ..., indices: Int | tuple[Any, ...] | Sequence[Any] | None = ..., return_predecessors: Literal[False] = ..., unweighted: bool | Int | Float | str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:

@@ -3,8 +3,8 @@ function varargout = exponential(varargin)
 %   [w] = mojolearn.signal.windows.exponential(M, center, tau, sym, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     M: The number of points (int, required).
-%     center: The top of the window (float|None, default null).
-%     tau: The decay, in points (float, default 1.0).
+%     center: The top of the window; a tensor given for it is read on the host (float|None, default null).
+%     tau: The decay, in points. A tensor given for it on a GPU is read there; a value outside the window's domain then gives NaN where a number is refused (float, default 1.0).
 %     sym: True: symmetric (filter design); False: periodic (spectral analysis), the symmetric window of M + 1 points without its last (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: w

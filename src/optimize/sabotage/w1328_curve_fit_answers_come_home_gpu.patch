@@ -1,11 +1,11 @@
 diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
 --- a/optimize/lsq_fn_entry.mojo
 +++ b/optimize/lsq_fn_entry.mojo
-@@ -797,7 +797,7 @@
+@@ -936,7 +936,7 @@
      # host call's come home once, after the solve
      var full_output = q[unsafe_offset=_I_FULL] != 0
      var absolute = q[unsafe_offset=_I_ABSOLUTE] != 0
--    var kept = (x_there or y_there or p_there) and len(holes) == 0
+-    var kept = (x_there or y_there or p_there or lent_bounds or w_at != 0) and len(holes) == 0
 +    var kept = False  # SABOTAGE (w1328-curve-fit-answers-come-home-gpu)
      var made = LentAnswers(kept)
      var fields = List[ResultArray]()  # popt and pcov of a host call; of a call that keeps its answers, none

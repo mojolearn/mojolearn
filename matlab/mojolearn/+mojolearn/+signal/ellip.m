@@ -1,5 +1,5 @@
 function varargout = ellip(varargin)
-%ELLIP  Design an elliptic (Cauer) filter of order N (scipy.signal.ellip): the steepest transition for a given ripple rp in the passband and attenuation rs in the stopband, both in dB. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: ellip(1, 3.0102999566398120, 40, 0.5) is approximately ([0.5, 0.5], [1, 0]).
+%ELLIP  Design an elliptic (Cauer) filter of order N (scipy.signal.ellip): the steepest transition for a given ripple rp in the passband and attenuation rs in the stopband, both in dB. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: ellip(1, 3.0102999566398120, 40, 0.5) is approximately ([0.5, 0.5], [1, 0]).
 %   [b, a, z, p, k, sos] = mojolearn.signal.ellip(N, rp, rs, Wn, btype, analog, output, fs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     N: The order of the filter (int, required).
@@ -10,7 +10,7 @@ function varargout = ellip(varargin)
 %     analog: True for an analog filter (bool, default false).
 %     output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with) (str, default "ba").
 %     fs: The sampling frequency; None is SciPy's default unit (float|None, default null).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: b, a, z, p, k, sos
 %     b: output='ba': the numerator.
 %     a: output='ba': the denominator.

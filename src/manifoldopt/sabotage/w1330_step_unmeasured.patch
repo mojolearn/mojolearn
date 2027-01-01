@@ -1,0 +1,7 @@
+--- a/manifoldopt/solve_cells.mojo
++++ b/manifoldopt/solve_cells.mojo
+@@ -280,3 +280,3 @@
+             return _over(sc, END_STEP)  # (no lower cost along the line: the point stays)
+-        sc[unsafe_offset=SC_STEP] = dmul(alpha, dsqrt(sc[unsafe_offset=SC_DD]))
++        sc[unsafe_offset=SC_STEP] = alpha  # SABOTAGE w1330-step-unmeasured: the step's factor for its length
+         if mo(spec, MH_SEARCH) == LINE_BACK:

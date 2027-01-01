@@ -17,8 +17,8 @@ formulas of the rows x and their weights w:
 At a clustering's fixed point the centres are the means of their rows and no further term: the labels do not move with them. REFUSED, in
 words, where they are not (an iteration that stopped before): the formula does not give the answer again in float32.
 
-CARE: once per node, output and set of shapes; no loop over rows. mean_shift and the density graph measure every pair they need, at most
-67,108,864 numbers. State: none. Unsafe memory operations: none."""
+CARE: once per node, output and set of shapes; no loop over rows. mean_shift and the density graph measure every pair they need, a number
+each. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_apart import apart_rows, apart_table, rows_at
 from autograd.function_rule_kit import RuleCall, RULE_GE, RULE_LE, rule_mark
 from autograd.function_rule_rows import _ranked

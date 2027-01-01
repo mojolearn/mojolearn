@@ -6,13 +6,13 @@ function varargout = ridge_regression(varargin)
 %     y: an array (F32). Target values, (n_samples,) or (n_samples, n_targets).
 %     sample_weight: an array (F32), optional. Individual weights for each sample; None: every sample 1.
 %     alpha: Regularization strength, >= 0 (one value for every target) (float, required).
-%     solver: Ridge's `solver`: 'auto' (the default: the closed-form solve, or 'lbfgs' with positive=True), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs', which needs positive=True. With return_intercept only 'auto' is taken: it runs the closed-form solve with an intercept, whose solution scikit-learn's 'sag' iterates toward. 'sag' and 'saga' raise NotImplementedError (str, default "auto").
-%     max_iter: The most iterations of 'lsqr', 'sparse_cg' and positive=True, at least 1, as Ridge's `max_iter`; None is each solver's own limit. A positive=True fit it cuts warns. The closed-form solvers run no iterations (int|None, default null).
-%     tol: The stopping tolerance of 'lsqr', 'sparse_cg' and positive=True, as Ridge's `tol`. The closed-form solvers have no tolerance (float, default 0.0001).
+%     solver: Ridge's `solver`: 'auto' (the default: the closed-form solve, or 'lbfgs' with positive=True), 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs', which needs positive=True. With return_intercept only 'auto' and 'sag' are taken; 'auto' runs the closed-form solve with an intercept, whose solution 'sag' iterates toward (str, default "auto").
+%     max_iter: The most iterations of 'lsqr', 'sparse_cg' and positive=True, or passes over the rows of 'sag' and 'saga', at least 1, as Ridge's `max_iter`; None is each solver's own limit. A fit of 'sag', 'saga' or positive=True that it ends gives a ConvergenceWarning. The closed-form solvers run no iterations (int|None, default null).
+%     tol: The stopping tolerance of 'lsqr', 'sparse_cg', 'sag', 'saga' and positive=True, as Ridge's `tol`. The closed-form solvers have no tolerance (float, default 0.0001).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     positive: When True, forces the coefficients to be non-negative. Only solver='auto' or 'lbfgs' takes it, and not with return_intercept (bool, default false).
-%     random_state: Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     return_n_iter: Also return n_iter: the iterations of each target with solver='lsqr', None for the other solvers (bool, default false).
+%     random_state: The seed of the order in which 'sag' and 'saga' visit the rows; None is 0. The other solvers draw no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
+%     return_n_iter: Also return n_iter: the iterations of each target with solver='lsqr', its passes over the rows with 'sag' and 'saga', None for the other solvers (bool, default false).
 %     return_intercept: Fit and return the intercept (solver='auto' only) (bool, default false).
 %     check_input: Accepted for scikit-learn compatibility; the inputs are always checked (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

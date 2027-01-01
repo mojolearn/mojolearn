@@ -3308,8 +3308,11 @@ def objects_text(plans):
         stands = plan.object_stands_for(o)
         beside = plan.object_stands_with(o) if stands else []
         if beside:  # (lane w1325: an array alone would leave out what goes with it, so it is put into the call's lists)
-            out += ["", "    def given(self, name: String, mut keys: List[String], mut values: List[SchemaValue],",
-                    "              mut array_keys: List[String], mut arrays: List[FunctionArray]) raises:",
+            # (an object whose every companion is held needs neither list: the two are then written `_keys`, `_values`, unread, so
+            # that every object's `given` takes the same five arguments in the same places)
+            given_lists = ("mut keys: List[String], mut values: List[SchemaValue]" if any(not held for _, held, _, _ in beside)
+                     else "_keys: List[String], _values: List[SchemaValue]")
+            out += ["", "    def given(self, name: String, %s, mut array_keys: List[String], mut arrays: List[FunctionArray]) raises:" % given_lists,  # (one line: the unused-parameter scan reads one-line heads)
                     '        """Puts this object into a call\'s arguments as its array `name`: its `%s`, with %s, each unless' % (
                         stands, ", ".join("`%s`" % n for n, _, _, _ in beside)),
                     '        the call already gives it. The lists are then those of `function_call`."""',

@@ -1,12 +1,10 @@
-diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
---- a/gemm/operand_cells.mojo
-+++ b/gemm/operand_cells.mojo
-@@ -288,7 +288,7 @@
-     """The float32 of `total` 2^e_sum, flushed: the profile's (`dequant_int15_pinned`, clauses W-6 and W-7) where 2^e_sum
-     is a normal float32. Outside: a zero is zero, above it is the infinity of its sign, below it is scaled in two exact
-     steps, as gemm/int8_seams.mojo `dequant_int8_pinned` does (|total| < 2^44, so under 2^-190 it flushes to zero)."""
+diff --git a/checks/integer_codes.mojo b/checks/integer_codes.mojo
+--- a/checks/integer_codes.mojo
++++ b/checks/integer_codes.mojo
+@@ -37,5 +37,5 @@
+     steps. The first is exact, and a product under 2^-126 is made zero by comparing it there, so no processor is asked to round
+     a subnormal number (one just under 2^-126 would round up to it on some and flush on others)."""
 -    if e_sum >= -126 and e_sum <= 127:
-+    if e_sum >= -400:  # SABOTAGE w970a-int15-ends-cut: the profile's seam past the ends of 2^e_sum as a float32, both columns
-         return dequant_int15_pinned(total, e_sum)
-     if total == Int64(0):
-         return Float32(0.0)
++    if e_sum >= -400:  # SABOTAGE w970a-int15-ends-cut: the one multiply past the ends of 2^e_sum as a float32, every integer format, both columns
+         return ftz(identical_mul(f, pow2_f32(e_sum)))
+     if e_sum >= INTEGER_SUM_NAN:

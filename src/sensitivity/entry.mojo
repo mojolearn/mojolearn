@@ -5,11 +5,11 @@
 instance). core/schema/functions/sensitivity.json, sensitivity_sample.json and sensitivity_analyze.json describe the functions: SALib's.
 
 THE REQUEST (addresses, ints, floats; read by sensitivity/admit.mojo):
-  addresses  0 X, params or bounds; 1 Y; 2 problem (all float64); 3 the gradient given (float64); 4 names, 5 dists, 6 groups (texts)
+  addresses  0 X, params or bounds; 1 Y, or hdmr_emulate's Em; 2 problem (all float64); 3 the gradient given (float64); 4 names, 5 dists, 6 groups (texts)
   ints       array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9, k = 0 .. 3
              40 N, or R (0: None); 41 the seed, 42 a seed is given; 43 the second order, or maxorder; 44 scramble, or morris' scaled;
              45 skip_values; 46 num_levels, M, S or hdmr's m; 47 optimal_trajectories (-1: None); 48 local_optimization; 49 num_resamples, or
-             K; 50 keep_resamples; 51 func's handle; 52 gradient; 53 method; 54 num_vars (-1: None); 55 the caller keeps the answers on the
+             K; 50 keep_resamples; 51 func's handle; 52 gradient, or hdmr_backward's points; 53 method; 54 num_vars (-1: None); 55 the caller keeps the answers on the
              device; 56, 57 the count and the bytes of names, 58, 59 of dists, 60, 61 of groups
   floats     0 conf_level, or hdmr's alpha; 1 delta, or lambdax
 THE RESULT: a RESULT this entry mints.
@@ -21,14 +21,14 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from sensitivity.admit import sens_problem
 from sensitivity.analyses import analyze_dgsm, analyze_fast, analyze_ff, analyze_morris, analyze_sobol, sens_mint
-from sensitivity.analyses_hdmr import analyze_hdmr, hdmr_backward
+from sensitivity.analyses_hdmr import analyze_hdmr, hdmr_backward, hdmr_emulate
 from sensitivity.analyses_order import analyze_delta, analyze_pawn, analyze_rbd_fast, delta_backward, rbd_fast_backward
 from sensitivity.evaluate import evaluate
 from sensitivity.samples import sample_fast, sample_ff, sample_finite_diff, sample_latin, sample_morris, sample_sobol, scale_samples
 
 comptime SENS_FN_ABI = "mojolearn.sensitivity.functions.v1"
-comptime SENS_FN_OPERATION_COUNT = 21
-comptime SENS_FN_OPERATIONS = "0 problem -;1 scale_samples -;2 evaluate -;3 sample.sobol -;4 sample.morris -;5 sample.fast_sampler -;6 sample.latin -;7 sample.finite_diff -;8 sample.ff -;9 analyze.sobol -;10 analyze.morris -;11 analyze.fast -;12 analyze.rbd_fast -;13 analyze.rbd_fast_backward -;14 analyze.delta -;15 analyze.dgsm -;16 analyze.ff -;17 analyze.pawn -;18 analyze.hdmr -;19 analyze.hdmr_backward -;20 analyze.delta_backward -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime SENS_FN_OPERATION_COUNT = 22
+comptime SENS_FN_OPERATIONS = "0 problem -;1 scale_samples -;2 evaluate -;3 sample.sobol -;4 sample.morris -;5 sample.fast_sampler -;6 sample.latin -;7 sample.finite_diff -;8 sample.ff -;9 analyze.sobol -;10 analyze.morris -;11 analyze.fast -;12 analyze.rbd_fast -;13 analyze.rbd_fast_backward -;14 analyze.delta -;15 analyze.dgsm -;16 analyze.ff -;17 analyze.pawn -;18 analyze.hdmr -;19 analyze.hdmr_backward -;20 analyze.delta_backward -;21 analyze.hdmr_emulate -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime SENS_FN_ADDRESSES = 7
 comptime SENS_FN_INTS = 62
 comptime SENS_FN_FLOATS = 2
@@ -54,6 +54,7 @@ comptime SENS_FN_PAWN = 17
 comptime SENS_FN_HDMR = 18
 comptime SENS_FN_HDMR_BACKWARD = 19
 comptime SENS_FN_DELTA_BACKWARD = 20
+comptime SENS_FN_HDMR_EMULATE = 21
 
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
@@ -100,6 +101,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, re
         hdmr_backward[DEVICE](a, q, f, result)
     elif operation == SENS_FN_DELTA_BACKWARD:
         delta_backward[DEVICE](a, q, result)
+    elif operation == SENS_FN_HDMR_EMULATE:
+        hdmr_emulate[DEVICE](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn.sensitivity entry: unknown operation " + String(operation))
 

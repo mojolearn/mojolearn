@@ -1,0 +1,17 @@
+{"source": "lane w1338 (2026-12-31): pce.generate_quadrature with no rule named, in a recording Session. Values by hand. Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1338-rule-by-gauss.",
+ "lanes": [
+  {"lane": "identity.w1338.rule-by-law", "profile": "identity",
+   "note": "The three nodes that generate_quadrature(2, dist) gives the uniform law on [-1, 1], a tensor of the session, without a rule: Clenshaw and Curtis'. The gradient of their sum in the law's array, whose backward names no rule either. The tamper moves the factor of the sum.",
+   "expect": {"values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3.0, 1.5, 0, 0, 0, 0, 0], "atol": 1e-6},
+   "expect_source": "The nodes -1, 0, 1 are -1 + 2 z with z = 0, 1/2, 1: each moves by 1 with the shift and by z with the scale. (Gauss' three have the same sums: the forward's own expectation tells the two apart.)",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"function": "pce.generate_quadrature", "digest": true, "values": [{"key": "order", "kind": "int", "integer": 2}], "arrays": [{"key": "dist", "dtype": "F64", "shape": [20], "data": [805, 1, 1, 15, 1, 2, 0, 0, 0, 0, -1, 1, 1, -1, 2, 0, 0, 0, 0, 0]}], "expect": [{"name": "nodes", "values": [-1.0, 0.0, 1.0], "atol": 1e-15}, {"name": "weights", "values": [0.16666666666666666, 0.6666666666666666, 0.16666666666666666], "atol": 1e-15}]},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [20], "data": [805, 1, 1, 15, 1, 2, 0, 0, 0, 0, -1, 1, 1, -1, 2, 0, 0, 0, 0, 0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$law"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pce.generate_quadrature"}, {"key": "arguments", "kind": "str", "text": "{\"order\": 2, \"dist\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$law"}], "also": {"$n": "field:outputs#0"}},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "as": "$one"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$n"}, {"key": "other", "ref": "$one"}], "as": "$each"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$each"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad_tensor", "values": [{"key": "h", "ref": "$law"}], "as": "$g"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$g"}], "digest": true}]}
+ ]}

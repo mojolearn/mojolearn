@@ -1,5 +1,5 @@
 function varargout = mc_asian(varargin)
-%MC_ASIAN  The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.
+%MC_ASIAN  The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion. The paths and their sums are computed on the library's device; the price and its standard error are two numbers, made on the host from those sums.
 %   [price, stderr, n_paths] = mojolearn.mcrisk.mc_asian(flag, S, K, T, r, sigma, q, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     flag: 'c' or 'p' (str, required).

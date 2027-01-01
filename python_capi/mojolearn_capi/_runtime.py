@@ -552,6 +552,11 @@ class EfficiencyWarning(UserWarning):
     by row values (scikit-learn's warning of the same name, raised as its own class when it is imported)."""
 
 
+class ConvergenceWarning(UserWarning):
+    """A solver ran all its iterations and may not have converged (scikit-learn's warning of the same name, raised as its
+    own class when it is imported)."""
+
+
 class SparseWarning(Warning):
     """The base class of the warnings about sparse matrices (SciPy's warning of the same name). No function here raises it: a
     filter written for SciPy finds the name."""
@@ -602,6 +607,16 @@ class MatWriteWarning(UserWarning):
 
 class WavFileWarning(UserWarning):
     """A part of a WAV file is not understood, or the file ends early: `io.wavfile.read` (SciPy's warning of the same name)."""
+
+
+class LinAlgWarning(RuntimeWarning):
+    """A matrix is ill-conditioned or exactly singular, and the answer may not be accurate: `linalg.solve`, `linalg.inv`,
+    `linalg.lu_factor` (SciPy's warning of the same name, raised as SciPy's own class when scipy.linalg is imported)."""
+
+
+class ClusterWarning(UserWarning):
+    """The observations given to `cluster.hierarchy.linkage` look like a distance matrix that was not condensed (SciPy's
+    warning of the same name, raised as SciPy's own class when scipy.cluster.hierarchy is imported)."""
 
 
 class DegenerateDataWarning(RuntimeWarning):
@@ -9331,7 +9346,8 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
 #: w656a: scipy.stats too (ConstantInputWarning, pearsonr's), so a filter on SciPy's class catches ours; only a module
 #: already imported is read (sys.modules), never imported here.
 _WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats", "scipy.optimize", "scipy.sparse.linalg",
-                    "scipy.integrate", "scipy.signal", "scipy.io.matlab", "scipy.io.wavfile")
+                    "scipy.integrate", "scipy.signal", "scipy.io.matlab", "scipy.io.wavfile", "scipy.linalg",
+                    "scipy.cluster.hierarchy")
 
 
 def _warning_class(category):
@@ -11336,6 +11352,39 @@ def _item(value, k, default=None):
         return value if k == 0 else default
     items = tuple(value)
     return items[k] if k < len(items) else default
+
+
+def _one_behind_another(args):
+    """The arrays a reference takes as *args where the C function takes one array, their numbers one behind another (NumPyro's
+    SVI.run(rng_key, num_steps, *args)): no array none, one array itself, several laid side by side, each in C order. Layout only."""
+    if len(args) < 2:
+        return args[0] if args else None
+    if any(a is None for a in args):
+        raise TypeError("each of several data arrays must be given: got None among them")
+    if _np is None:
+        raise TypeError("several data arrays need NumPy to be laid one behind another: give their numbers as one array")
+    return _np.concatenate([_np.ravel(_np.asarray(a)) for a in args])
+
+
+def _by_place_or_name(args, named, stem):
+    """The arguments of a call that takes one a variable, by place or by the variable's name (NumPoly's poly(1, q1=x); lane w1338):
+    `args` and then what `named` holds under stem0, stem1, .., each in its variable's place. Selection, never computing."""
+    if not named:
+        return args
+    places = {}
+    for name, value in named.items():
+        digits = name[len(stem):]
+        if not name.startswith(stem) or not digits.isdecimal() or digits != str(int(digits)):
+            raise TypeError("got an unexpected keyword argument %r: the variables are %s0, %s1, .." % (name, stem, stem))
+        places[int(digits)] = value
+    for k in sorted(places):
+        if k < len(args):
+            raise TypeError("got multiple values for argument '%s%d'" % (stem, k))
+    count = len(args) + len(places)
+    for k in range(len(args), count):
+        if k not in places:
+            raise TypeError("missing a value for '%s%d': every variable takes one" % (stem, k))
+    return tuple(args) + tuple(places[k] for k in range(len(args), count))
 
 
 def _end_of(value, k, default):

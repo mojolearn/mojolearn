@@ -133,10 +133,9 @@ A power of two keeps `q 2^e` exact, and one a tensor makes all three products of
 
 THE ENDS OF THE INTEGER FORMATS, which a gradient can reach. A tensor that holds a NaN has the exponent word
 OPERAND_EXPONENT_NAN and every cell it enters is NaN: an integer has no NaN code, and one read as 0 would turn a diverged
-weight into a number: the rule of every integer format, linalg.quantize_int8's rows too (gemm/int8_seams.mojo). The int15
-profile's seams stop at the ends of 2^e as a float32 (its contract, W-2 and W-7: below 2^-126 the product is 0, above
-2^127 a zero is a NaN, and a tensor whose largest magnitude is below 2^-114 has no scale); a training product goes on
-there exactly, as the int8 seams do (`operand_int15_code`, `operand_int15_rescale`): in range they are the profile's.
+weight into a number: the rule of every integer format, linalg.quantize_int8's rows too (gemm/int8_seams.mojo). Past the ends
+of 2^e as a float32 a code and a sum are still the exact ones, in training as in the public functions: the profiles' own seams
+(checks/integer_codes.mojo, the one rule of int8, int15 and int4).
 
 THE bfloat16 PRODUCT IS THE PROFILE mojolearn.identical.gemm.bf16f32.v1 (gemm/IDENTICAL_LOWBIT_CONTRACT.md), and on a
 device it is linalg.matmul_bf16's own kernel (gemm/bf16_kernel.mojo); the host's cell is the same `fold_cell`."""
@@ -149,7 +148,8 @@ device it is linalg.matmul_bf16's own kernel (gemm/bf16_kernel.mojo); the host's
 # MAX-licensed material was read.
 from std.memory import bitcast
 
-from checks.numerics import f32_to_bf16_bits_rne, ftz, identical_mul, int8_row_exponent, pow2_f32
+from checks.integer_codes import INTEGER_ROW_NAN
+from checks.numerics import f32_to_bf16_bits_rne, ftz, int8_row_exponent
 from checks.numerics_int15 import dequant_int15_pinned, int15_row_exponent, quantize_int15_value
 from core.operand_kinds import (
     OPERAND_KIND_BF16, OPERAND_KIND_F32, OPERAND_KIND_I15, OPERAND_KIND_I4, OPERAND_KIND_I8, OPERAND_SCALE_BYTE,
@@ -159,7 +159,7 @@ from core.operand_kinds import (
 from gemm.contract import INT15_MAX_K, INT8_MAX_K, OP_NN, OP_NT, OP_TN
 from core.step_words import StepWords
 from gemm.fold_cell import CodeStep, FoldLoad, FoldScale, IntStep, WordLoad, fold_cell, fold_cell_scaled, int_sum
-from gemm.int8_seams import INTEGER_ROW_NAN, dequant_int8_pinned, quantize_int8_value
+from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
 from gemm.mx_cells import (
     MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_least_scale_byte, mx_limit, mx_pack_value, mx_scale_byte,
     mx_unpack_value,
@@ -187,7 +187,7 @@ comptime OPERAND_I4 = OPERAND_KIND_I4
 comptime OPERAND_SCAN_FINITE = 0
 comptime OPERAND_SCAN_NAN = 1
 comptime OPERAND_SCAN_ABSMAX = 2
-#: the exponent word of an integer tensor that holds a NaN: gemm/int8_seams.mojo's, one number for every integer format
+#: the exponent word of an integer tensor that holds a NaN: checks/integer_codes.mojo's, one number for every integer format
 comptime OPERAND_EXPONENT_NAN = UInt32(INTEGER_ROW_NAN)
 
 comptime _FP8_MAGNITUDE = UInt32(0x7FFFFFFF)
@@ -369,30 +369,6 @@ def operand_row_elements(kind: Int, bytes: Int) -> Int:
 
 
 @always_inline
-def operand_int15_code(x: Float32, e: Int) -> Int16:
-    """The int15 code of `x` at the tensor's exponent `e`: the profile's (`quantize_int15_value`, clause W-2), and for
-    e below -127, where 2^-e is no float32, the profile's of x 2^64 at e + 64: exact on a normal x, which there is below
-    2^-114 (module note, THE ENDS)."""
-    if e < -127:
-        return quantize_int15_value(identical_mul(ftz(x), pow2_f32(64)), e + 64)
-    return quantize_int15_value(x, e)
-
-
-@always_inline
-def operand_int15_rescale(total: Int64, e_sum: Int) -> Float32:
-    """The float32 of `total` 2^e_sum, flushed: the profile's (`dequant_int15_pinned`, clauses W-6 and W-7) where 2^e_sum
-    is a normal float32. Outside: a zero is zero, above it is the infinity of its sign, below it is scaled in two exact
-    steps, as gemm/int8_seams.mojo `dequant_int8_pinned` does (|total| < 2^44, so under 2^-190 it flushes to zero)."""
-    if e_sum >= -126 and e_sum <= 127:
-        return dequant_int15_pinned(total, e_sum)
-    if total == Int64(0):
-        return Float32(0.0)
-    if e_sum > 127:
-        return dequant_int15_pinned(total, 128)
-    return ftz(identical_mul(dequant_int15_pinned(total, max(e_sum + 64, -126)), pow2_f32(-64)))
-
-
-@always_inline
 def operand_int4_code(pair: Int32, upper: Int) -> Int32:
     """The signed code in the low (`upper` 0) or the high (1) four bits of a byte: two's complement, -8 .. 7. `pair` is
     the byte with any bits above it."""
@@ -456,7 +432,7 @@ def operand_int_cell[oa: MutOrigin, ob: MutOrigin, T: DType, //, KIND: Int, ROWS
         return bitcast[DType.float32](_FP8_NAN)
     var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](b_exponent))
     comptime if KIND == OPERAND_I15:
-        return operand_int15_rescale(int_sum[DType.int64, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
+        return dequant_int15_pinned(int_sum[DType.int64, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
     else:
         comptime if KIND != OPERAND_I4:
             return dequant_int8_pinned(int_sum[DType.int32, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
@@ -562,7 +538,7 @@ def operand_pack_word[KIND: Int](word: UInt32, scale: UInt32, limit: UInt32) -> 
         var code = quantize_int8_value[_I4_LIMIT](bitcast[DType.float32](word), Int(bitcast[DType.int32](scale)))
         return code.cast[DType.uint32]() & UInt32(15)
     elif KIND == OPERAND_I15:
-        return operand_int15_code(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
+        return quantize_int15_value(bitcast[DType.float32](word), Int(bitcast[DType.int32](scale))).cast[DType.uint32]()
     elif KIND == OPERAND_BF16:
         return f32_to_bf16_bits_rne(bitcast[DType.float32](word)).cast[DType.uint32]()
     else:

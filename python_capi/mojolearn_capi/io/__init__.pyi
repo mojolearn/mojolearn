@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from os import PathLike
 from typing import Any, Literal
 from .._runtime import _Record
-from .._typing import ArrayLike, Int, NDArray, NestedValue, SparseAnswer, Varies
+from .._typing import ArrayLike, Float, Int, NDArray, NestedValue, SparseAnswer, Varies
 from . import arff as arff
 from . import wavfile as wavfile
 from .._runtime import FortranFormattingError as FortranFormattingError
@@ -15,24 +15,36 @@ from .._runtime import MatWriteError as MatWriteError
 from .._runtime import MatWriteWarning as MatWriteWarning
 
 __all__ = [
+    'FortranFile',
     'FortranFormattingError',
+    'FortranRecords',
     'MatReadError',
     'MatWriteError',
     'MatWriteWarning',
     'NetcdfFile',
     'arff',
+    'fortran_write',
     'hb_read',
     'hb_write',
     'loadmat',
+    'matfile_version',
     'mminfo',
     'mmread',
     'mmwrite',
     'netcdf_file',
     'netcdf_write',
+    'readsav',
     'savemat',
+    'varmats_from_mat',
     'wavfile',
     'whosmat',
 ]
+
+def FortranFile(filename: str | PathLike[str] | None = ..., mode: str = ..., header_dtype: str = ..., *, dtypes: Sequence[str] | None = ..., content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> FortranRecords:
+    """Read a Fortran unformatted sequential file (scipy.io.FortranFile, as a function whose result holds every record): records, a list with an item for each WRITE statement."""
+
+def fortran_write(filename: str | PathLike[str] | None, records: Sequence[ArrayLike], header_dtype: str = ..., *, arrays_per_record: Sequence[Float] | None = ...) -> NDArray | Varies:
+    """Write arrays as a Fortran unformatted sequential file, which a Fortran program reads with a READ statement a record: what scipy.io.FortranFile(filename, 'w') writes with write_record, in one call."""
 
 def hb_read(path_or_open_file: str | PathLike[str] | None = ..., *, spmatrix: bool | None = ..., content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> SparseAnswer:
     """Read a Harwell-Boeing file as a sparse matrix (scipy.io.hb_read): real or integer values, or a pattern, whose entries are 1."""
@@ -42,6 +54,9 @@ def hb_write(path_or_open_file: str | PathLike[str] | None, m: ArrayLike, hb_inf
 
 def loadmat(file_name: str | PathLike[str] | None = ..., mdict: Mapping[Any, Any] | None = ..., appendmat: bool = ..., *, spmatrix: bool | None = ..., variable_names: Sequence[str] | None = ..., mat_dtype: bool = ..., squeeze_me: bool = ..., chars_as_strings: bool = ..., struct_as_record: bool = ..., simplify_cells: bool = ..., content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> NestedValue:
     """Read a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.loadmat, which refuses 7.3): a mapping from each variable's name to its value, with __header__, __version__ and __globals__ (which a version 4 file has not)."""
+
+def matfile_version(file_name: str | PathLike[str] | None = ..., *, appendmat: bool = ..., content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> tuple[NDArray, NDArray]:
+    """The version of a MATLAB .mat file (scipy.io.matlab.matfile_version): (major, minor), 0 and 0 for a file of version 4, 1 and 0 for versions 5 to 7.2, 2 and 0 for version 7.3, all of which loadmat reads."""
 
 def mminfo(source: str | PathLike[str] | None = ..., *, content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
     """What a Matrix Market file holds, from its header (scipy.io.mminfo)."""
@@ -58,11 +73,22 @@ def netcdf_file(filename: str | PathLike[str] | None = ..., mode: str = ..., mma
 def netcdf_write(filename: str | PathLike[str] | None, variables: Mapping[str, ArrayLike], dimensions: Sequence[str] | None = ..., *, attributes: Sequence[str] | None = ..., record_dimension: str | None = ..., version: Int = ...) -> NDArray | Varies:
     """Write arrays as a netCDF file of the classic formats: what scipy.io.netcdf_file(filename, 'w') writes with createDimension and createVariable, in one call."""
 
+def readsav(file_name: str | PathLike[str] | None = ..., idict: Mapping[Any, Any] | None = ..., python_dict: bool = ..., uncompressed_file_name: str | None = ..., verbose: bool = ..., *, content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> NestedValue:
+    """Read an IDL .sav file (scipy.io.readsav), packed or not: a mapping from each variable's name, in lower case, to its value."""
+
 def savemat(file_name: str | PathLike[str] | None, mdict: Mapping[str, ArrayLike], appendmat: bool = ..., format: Literal["5", "4"] = ..., long_field_names: bool = ..., do_compression: bool = ..., oned_as: Literal["row", "column"] = ...) -> NDArray | Varies:
     """Write arrays as a MATLAB .mat file of version 5, or 4 (scipy.io.savemat), which MATLAB and SciPy read."""
 
+def varmats_from_mat(file_obj: str | PathLike[str] | None = ..., *, content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> NestedValue:
+    """Take a MATLAB .mat file of version 5 apart (scipy.io.matlab.varmats_from_mat): a list of (name, file), each file the bytes of a .mat file with that one variable, which loadmat reads as content."""
+
 def whosmat(file_name: str | PathLike[str] | None = ..., appendmat: bool = ..., *, content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> NestedValue:
     """The variables of a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.whosmat): a list of (name, shape, class), without reading their values into arrays."""
+
+class FortranRecords(_Record):
+    """A result whose fields are attributes and keys."""
+
+    records: NestedValue
 
 class NetcdfFile(_Record):
     """A result whose fields are attributes and keys."""

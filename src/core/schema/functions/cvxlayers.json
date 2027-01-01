@@ -1,7 +1,7 @@
 {
   "module": "cvxlayers",
   "declares": {"repeatable": ["cone_program", "quadratic_program", "linear_program", "constrained_least_squares", "project_polytope", "cone_program_vjp", "project_simplex", "sparsemax"]},
-  "source": "lane w1295 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01: differentiable convex optimization layers; reference CVXPYlayers). The library has no modelling language, so the canonical forms are the functions: the cone form with the names of SCS and diffcp (A, b, c, P and the cones z, l, q; the solution x, y, s), which CVXPYlayers itself solves and differentiates, and OptNet's quadratic program in the names of its paper (Q, q, A, b, G, h). Searched before adding: optimize.solve_qp is OSQP's ADMM in float32 with rows l <= Ax <= u, no second-order cone, and a rule for one polished problem; optimize.linprog serves one problem's vertex; no projection onto a simplex or a polytope and no sparsemax was in the library.",
+  "source": "lane w1295 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01: differentiable convex optimization layers; reference CVXPYlayers). The library has no modelling language, so the canonical forms are the functions: the cone form with the names of SCS and diffcp (A, b, c, P and the cones z, l, q; the solution x, y, s), which CVXPYlayers itself solves and differentiates, and OptNet's quadratic program in the names and the order of its library qpth (Q, p, G, h, A, b), whose order of the rows, the inequalities first, the other programs take too. Searched before adding: optimize.solve_qp is OSQP's ADMM in float32 with rows l <= Ax <= u, no second-order cone, and a rule for one polished problem; optimize.linprog serves one problem's vertex; no projection onto a simplex or a polytope and no sparsemax was in the library.",
   "note": "cvxlayers/cvxlayers_fn_entry.mojo states the request. NEW NUMERICS: the interior-point method over a product of cones (cvxlayers/cone_body.mojo), the implicit rule at its solution (cvxlayers/adjoint_body.mojo), the threshold of a simplex (core/simplex_line.mojo). Everything is float32 at the boundary and 64-bit words inside.",
   "shared": {
     "function": {
@@ -58,14 +58,14 @@
     },
     {
       "name": "quadratic_program",
-      "doc": "Solve a quadratic program, as a layer (OptNet's): minimize 1/2 x'Q x + q'x subject to A x = b and G x <= h. The solution is differentiable in every one of the six arrays: a mojolearn.ops Session that records passes gradients through it, so a network can learn the cost or the constraints. Each array may have one more axis in front, a batch of B problems solved side by side; one without it is shared by all of them. Returns a ProgramSolution: x, the equations' multipliers nu and the inequalities' lam (Q x + q + A'nu + G'lam = 0, lam 0 or more), slacks = h - G x, objective, status, iterations and differentiable, as cone_program answers them. A multiplier or a slack that is 0 is exactly 0. Example: quadratic_program([[1, 0], [0, 1]], [-3, -1], G=[[1, 1]], h=[2]) is the point of the half plane x0 + x1 <= 2 nearest to (3, 1): x = (2, 0), lam = (1,).",
-      "signature": ["Q", "q", "A", "b", "G", "h", "*", "eps", "max_iter", "device"],
-      "entry": {"operation": 2}, "batched": {"arrays": ["Q", "q", "A", "b", "G", "h"], "outputs": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"], "ranks": {"Q": 2, "q": 1, "A": 2, "b": 1, "G": 2, "h": 1}},
+      "doc": "Solve a quadratic program, as a layer (OptNet's): minimize 1/2 x'Q x + p'x subject to G x <= h and A x = b. The solution is differentiable in every one of the six arrays: a mojolearn.ops Session that records passes gradients through it, so a network can learn the cost or the constraints. Each array may have one more axis in front, a batch of B problems solved side by side; one without it is shared by all of them. Returns a ProgramSolution: x, the equations' multipliers nu and the inequalities' lam (Q x + p + A'nu + G'lam = 0, lam 0 or more), slacks = h - G x, objective, status, iterations and differentiable, as cone_program answers them. A multiplier or a slack that is 0 is exactly 0. Example: quadratic_program([[1, 0], [0, 1]], [-3, -1], G=[[1, 1]], h=[2]) is the point of the half plane x0 + x1 <= 2 nearest to (3, 1): x = (2, 0), lam = (1,).",
+      "signature": ["Q", "p", "G", "h", "A", "b", "*", "eps", "max_iter", "device"],
+      "entry": {"operation": 2}, "batched": {"arrays": ["Q", "p", "A", "b", "G", "h"], "outputs": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"], "ranks": {"Q": 2, "p": 1, "A": 2, "b": 1, "G": 2, "h": 1}},
       "result_class": {"name": "ProgramSolution", "doc": "The solution of a program with equations and inequalities: x, the multipliers nu and lam, the slacks, the objective, and how each problem ended.", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
       "arrays": [
         {"like": "P", "name": "Q", "optional": false, "doc": "The quadratic cost, (n, n), or (B, n, n), positive semidefinite; its symmetric part is taken."},
-        {"like": "c", "name": "q", "doc": "The linear cost, (n,), or (B, n)."},
-        "A", "b", "G", "h"
+        {"like": "c", "name": "p", "doc": "The linear cost, (n,), or (B, n)."},
+        "G", "h", "A", "b"
       ],
       "params": ["eps", "max_iter", "device"],
       "outputs": [
@@ -82,11 +82,11 @@
     },
     {
       "name": "linear_program",
-      "doc": "Solve a linear program with a small quadratic term, as a layer: minimize c'x + regularization / 2 |x|^2 subject to A x = b and G x <= h. A linear program's solution is a corner, which stands still while c moves and then jumps: its derivative in c is 0. The quadratic term makes the solution unique and lets it move with c, which is what a layer learns from; a larger one is smoother and further from the corner. With regularization=0 the program is the linear one: its gradients in A, b, G and h are the corner's, and that in c is 0. Batches, answers and the ProgramSolution are quadratic_program's; objective has the quadratic term. For a linear program alone use optimize.linprog. Example: linear_program([-1, -2], G=[[1, 1], [-1, 0], [0, -1]], h=[1, 0, 0], regularization=0.5) has x = (0, 1).",
-      "signature": ["c", "A", "b", "G", "h", "*", "regularization", "eps", "max_iter", "device"],
+      "doc": "Solve a linear program with a small quadratic term, as a layer: minimize c'x + regularization / 2 |x|^2 subject to G x <= h and A x = b. A linear program's solution is a corner, which stands still while c moves and then jumps: its derivative in c is 0. The quadratic term makes the solution unique and lets it move with c, which is what a layer learns from; a larger one is smoother and further from the corner. With regularization=0 the program is the linear one: its gradients in A, b, G and h are the corner's, and that in c is 0. Batches, answers and the ProgramSolution are quadratic_program's; objective has the quadratic term. For a linear program alone use optimize.linprog. Example: linear_program([-1, -2], G=[[1, 1], [-1, 0], [0, -1]], h=[1, 0, 0], regularization=0.5) has x = (0, 1).",
+      "signature": ["c", "G", "h", "A", "b", "*", "regularization", "eps", "max_iter", "device"],
       "entry": {"operation": 3}, "batched": {"arrays": ["c", "A", "b", "G", "h"], "outputs": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"], "ranks": {"c": 1, "A": 2, "b": 1, "G": 2, "h": 1}},
       "result_class": {"name": "ProgramSolution", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
-      "arrays": ["c", "A", "b", "G", "h"],
+      "arrays": ["c", "G", "h", "A", "b"],
       "params": [
         {"name": "regularization", "type": "number", "default": 0.01, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.cvxlayers: regularization must be a real number, got bool", "TypeError: mojolearn.cvxlayers: regularization must be a real number, got str", "TypeError: mojolearn.cvxlayers: regularization must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of |x|^2 / 2, 0 or more. 0: the linear program itself."},
         "eps", "max_iter", "device"
@@ -96,14 +96,14 @@
     },
     {
       "name": "constrained_least_squares",
-      "doc": "Solve a least squares problem with constraints, as a layer: minimize 1/2 |C x - d|^2 subject to A x = b and G x <= h. The solution is differentiable in all six arrays. Batches, answers and the ProgramSolution are quadratic_program's; objective is the half sum of squares. Example: constrained_least_squares([[1], [1]], [1, 3], G=[[1]], h=[1.5]) has x = (1.5,), where the least squares alone would give 2.",
-      "signature": ["C", "d", "A", "b", "G", "h", "*", "eps", "max_iter", "device"],
+      "doc": "Solve a least squares problem with constraints, as a layer: minimize 1/2 |C x - d|^2 subject to G x <= h and A x = b. The solution is differentiable in all six arrays. Batches, answers and the ProgramSolution are quadratic_program's; objective is the half sum of squares. Example: constrained_least_squares([[1], [1]], [1, 3], G=[[1]], h=[1.5]) has x = (1.5,), where the least squares alone would give 2.",
+      "signature": ["C", "d", "G", "h", "A", "b", "*", "eps", "max_iter", "device"],
       "entry": {"operation": 4}, "batched": {"arrays": ["C", "d", "A", "b", "G", "h"], "outputs": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"], "ranks": {"C": 2, "d": 1, "A": 2, "b": 1, "G": 2, "h": 1}},
       "result_class": {"name": "ProgramSolution", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
       "arrays": [
         {"like": "P", "name": "C", "optional": false, "doc": "The observations' matrix, (r, n), or (B, r, n)."},
         {"like": "c", "name": "d", "doc": "The observations, (r,), or (B, r)."},
-        "A", "b", "G", "h"
+        "G", "h", "A", "b"
       ],
       "params": ["eps", "max_iter", "device"],
       "outputs": {"like": "quadratic_program"},
@@ -112,12 +112,12 @@
     {
       "name": "project_polytope",
       "doc": "The point of a polytope {x: A x = b, G x <= h} nearest to v, as a layer: it minimizes 1/2 |x - v|^2. Differentiable in v and in the polytope. Batches, answers and the ProgramSolution are quadratic_program's; objective is half the squared distance. For a simplex project_simplex has a formula and solves no program; onto a box a point is moved by clamping it. Example: project_polytope([2, 2], A=[[1, 1]], b=[1]) has x = (0.5, 0.5).",
-      "signature": ["v", "A", "b", "G", "h", "*", "eps", "max_iter", "device"],
+      "signature": ["v", "G", "h", "A", "b", "*", "eps", "max_iter", "device"],
       "entry": {"operation": 5}, "batched": {"arrays": ["v", "A", "b", "G", "h"], "outputs": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"], "ranks": {"v": 1, "A": 2, "b": 1, "G": 2, "h": 1}},
       "result_class": {"name": "ProgramSolution", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
       "arrays": [
         {"like": "c", "name": "v", "doc": "The point, (n,), or (B, n)."},
-        "A", "b", "G", "h"
+        "G", "h", "A", "b"
       ],
       "params": ["eps", "max_iter", "device"],
       "outputs": {"like": "quadratic_program"},
@@ -160,11 +160,12 @@
       "name": "sparsemax",
       "doc": "Sparsemax (Martins and Astudillo, 2016): probabilities along an axis, as softmax gives them, but with exact zeros. It is the point of the probability simplex nearest to the input. Differentiable; its gradient is that of the places above 0. Example: sparsemax([1.0, 0.5, -1.0]) is [0.75, 0.25, 0].",
       "note": "A name of its own beside project_simplex: the reference of a network's activation, with torch.nn.functional.softmax's arguments; one body (core/simplex_line.mojo), which Sequential's layer sparsemax runs too.",
-      "signature": ["input", "dim", "*", "device"],
+      "signature": ["input", "dim", "k", "*", "device"],
       "entry": {"operation": 7}, "fixed": [{"int": 137, "value": 1}, {"float": 2, "value": 1.0}], "batched": {"arrays": ["input"], "outputs": ["x"], "unless": {"dim": [0, 1, 2, 3, 4, 5, 6, 7]}},
       "arrays": [{"like": "P", "name": "input", "optional": false, "doc": "The scores, an array of one axis or more."}],
       "params": [
         {"name": "dim", "type": "number", "integral_only": true, "default": -1, "pack": {"int": 136}, "kind_texts": ["", "TypeError: mojolearn.cvxlayers: dim must be an int, got float", "TypeError: mojolearn.cvxlayers: dim must be an int, got bool", "TypeError: mojolearn.cvxlayers: dim must be an int, got str", "TypeError: mojolearn.cvxlayers: dim must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis whose lines sum to 1; negative from the end."},
+        {"name": "k", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for entmax's callers, whose k is how many of the largest scores are sorted first: the answer does not depend on it."},
         "device"
       ],
       "outputs": {"like": "project_simplex"},

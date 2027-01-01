@@ -139,8 +139,8 @@ class Linalg:
         return np.clip(np.rint(x / 2.0 ** e[:, None]), -limit, limit).astype(np.int64), e.astype(np.int32)
 
     @staticmethod
-    def _numbers(q, e, least=-10 ** 4):
-        y = np.where(e[:, None] < least, 0.0, q * 2.0 ** e[:, None].astype(float))
+    def _numbers(q, e):
+        y = q * 2.0 ** e[:, None].astype(float)
         return np.where(np.abs(y) < 2.0 ** -126, 0.0, y).astype(np.float32)
 
     def quantize_int8(self, x, device=None):
@@ -163,7 +163,7 @@ class Linalg:
         return (q >> 7).astype(np.int8), (q & 127).astype(np.int8), e
 
     def dequantize_int15(self, hi, lo, exponents, device=None):
-        return self._numbers(hi.astype(np.int64) * 128 + lo, exponents, -126)
+        return self._numbers(hi.astype(np.int64) * 128 + lo, exponents)
 
     # the products
     def matmul_fp64(self, a, b, transpose_b, device):
@@ -296,6 +296,12 @@ def test_past_the_largest_number_the_bound_is_the_distance_to_it(name, x, bound)
     assert R.error_bound(R.BY_NAME[name], np.array([[x]], dtype=np.float32))[0, 0] == pytest.approx(bound, rel=1e-15)
 
 
+def test_a_tiny_row_of_integers_has_the_bound_of_every_row():
+    """A row at 2^-120 is held as one at 1 is: half a unit, 2^(-120 - 14) in int15, and not the whole number."""
+    x = np.array([[2.0 ** -120, 1.5 * 2.0 ** -120]], dtype=np.float32)
+    assert R.error_bound(R.BY_NAME["INT15"], x)[0, 0] == 2.0 ** -134 + 2.0 ** -126
+
+
 def test_the_bytes_by_hand():
     want = {"FP64": 1040, "FP32": 520, "BF16": 260, "FP16": 261, "FP8 E4M3": 131, "FP8 E5M2": 131, "FP4 E2M1": 67, "MXFP8 E4M3": 136,
             "MXFP8 E5M2": 136, "MXFP4 E2M1": 72, "INT15": 268, "INT8": 138, "INT4": 74}  # (2 rows of 65: 33 bytes of halves, 3 blocks)
@@ -394,12 +400,12 @@ def test_the_steps_bytes_by_hand():
     # FP4, 40 -> 64 -> 1, batches of 64: W 1280 + 32, A 1280 + 2048, G 2048 + 32 bytes, and six scale words
     step = R.step_bytes(R.BY_NAME["FP4 E2M1"], "regression")
     weights = 4 * (40 * 64 + 64 + 64 + 1)
-    assert dict(step) == {"weights": weights, "optimizer": 4 * weights, "rounded": 1280 + 32 + 1280 + 2048 + 2048 + 32 + 24,
-                          "transposes": 0}
+    assert dict(step) == {"weights": weights, "optimizer": 4 * weights, "rounded": 1280 + 32 + 1280 + 2048 + 2048 + 32 + 24}
     # MXFP4's arrays the larger way round, codes and scale bytes in whole words
     fmt = R.BY_NAME["MXFP4 E2M1"]
     assert R.rounded_array_bytes(fmt, 64, 1) == max(64 + 64, 32 + 4) and R.rounded_array_bytes(fmt, 64, 40) == 64 * 20 + 128
-    assert R.step_bytes(fmt, "regression")["transposes"] == 4 * (40 * 64 + 64 * 64)
+    # A 64 x 40 by rows 1280 + 128, by columns 40 * 32 + 80; W 40 x 64 the same two; G 64 x 64; then 64 x 64, 64 x 1, 64 x 1
+    assert R.step_bytes(fmt, "regression")["rounded"] == 2 * 1408 + 2 * (2048 + 128) + 2 * 128
     assert R.step_bytes(R.BY_NAME["FP32"], "regression")["rounded"] == 0
     assert R.step_bytes(R.BY_NAME["FP64"], "regression")["weights"] == 2 * weights
 

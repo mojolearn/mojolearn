@@ -1,0 +1,10 @@
+diff --git a/optimize/asked_stepper.mojo b/optimize/asked_stepper.mojo
+--- a/optimize/asked_stepper.mojo
++++ b/optimize/asked_stepper.mojo
+@@ -363,5 +363,5 @@
+     def lay(self, asked: AskedSteps) raises:
+         """The args a session lent (`AskedSteps.lay_args`) into their place of the block, device to device, before the first
+         round. One compare for a call without."""
+-        if asked.laid_count > 0:
++        if asked.laid_count < 0:  # SABOTAGE (w1332-lent-args-unlaid)
+             self.block.lay(asked.laid_at, asked.laid, asked.laid_count)

@@ -1,5 +1,5 @@
 function varargout = generate_binary_structure(varargin)
-%GENERATE_BINARY_STRUCTURE  A binary structure for morphology (scipy.ndimage.generate_binary_structure): of the 3 x .. x 3 elements the ones at most connectivity steps along the axes from the centre. Example: generate_binary_structure(2, 1) is the cross [[F, T, F], [T, T, T], [F, T, F]].
+%GENERATE_BINARY_STRUCTURE  A binary structure for morphology (scipy.ndimage.generate_binary_structure): of the 3 x .. x 3 elements the ones at most connectivity steps along the axes from the centre. Its few elements are made on the CPU, where the filters read a structure to plan their launches: two whole numbers decide its shape and every one of them. Example: generate_binary_structure(2, 1) is the cross [[F, T, F], [T, T, T], [F, T, F]].
 %   [out] = mojolearn.ndimage.generate_binary_structure(rank, connectivity, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     rank: The number of dimensions, at most 8; below 1 the answer is a single True (int, required).

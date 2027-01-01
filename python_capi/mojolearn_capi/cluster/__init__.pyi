@@ -108,7 +108,7 @@ class AgglomerativeClustering(_SavedEstimator):
     """Hierarchical clustering by merging the closest pairs of clusters."""
 
     n_clusters: Int | None
-    metric: Literal["euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev", "sqeuclidean", "correlation", "canberra", "braycurtis", "hamming", "matching", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
+    metric: Literal["euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev", "sqeuclidean", "correlation", "canberra", "braycurtis", "hamming", "matching", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "sokalmichener", "seuclidean", "mahalanobis", "haversine", "nan_euclidean"]
     memory: str | None
     connectivity: Literal["pairwise", "knn"] | ArrayLike | None
     compute_full_tree: Literal["auto"] | bool
@@ -117,7 +117,7 @@ class AgglomerativeClustering(_SavedEstimator):
     compute_distances: bool
     prediction_data: bool
     devices: Sequence[Any] | tuple[Any, ...] | None
-    def __init__(self, n_clusters: Int | None = ..., *, metric: Literal["euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev", "sqeuclidean", "correlation", "canberra", "braycurtis", "hamming", "matching", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., memory: str | None = ..., connectivity: Literal["pairwise", "knn"] | ArrayLike | None = ..., compute_full_tree: Literal["auto"] | bool = ..., linkage: Literal["ward", "complete", "average", "single"] = ..., distance_threshold: Float | None = ..., compute_distances: bool = ..., prediction_data: bool = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
+    def __init__(self, n_clusters: Int | None = ..., *, metric: Literal["euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev", "sqeuclidean", "correlation", "canberra", "braycurtis", "hamming", "matching", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "sokalmichener", "seuclidean", "mahalanobis", "haversine", "nan_euclidean"] = ..., memory: str | None = ..., connectivity: Literal["pairwise", "knn"] | ArrayLike | None = ..., compute_full_tree: Literal["auto"] | bool = ..., linkage: Literal["ward", "complete", "average", "single"] = ..., distance_threshold: Float | None = ..., compute_distances: bool = ..., prediction_data: bool = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ..., *, connectivity: ArrayLike | None = ...) -> Self:
         """Build the merge tree of the rows of `X` (one row per sample, one column per feature) with the constructor's linkage and metric, and cut it into n_clusters clusters or at distance_threshold."""
     def fit_predict(self, X: ArrayLike, y: object = ..., *, connectivity: ArrayLike | None = ...) -> NDArray:
@@ -237,7 +237,7 @@ class DBSCAN(_SavedEstimator):
 
     eps: Float
     min_samples: Int
-    metric: Literal["euclidean", "l2", "manhattan", "l1", "cityblock", "cosine", "precomputed", "minkowski", "seuclidean", "mahalanobis"]
+    metric: Literal["euclidean", "l2", "manhattan", "l1", "cityblock", "cosine", "precomputed", "minkowski", "seuclidean", "mahalanobis", "sqeuclidean", "chebyshev", "correlation", "canberra", "braycurtis", "hamming", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "haversine", "nan_euclidean"]
     metric_params: Mapping[Any, Any] | None
     algorithm: Literal["brute", "rbc", "auto", "kd_tree", "ball_tree"]
     leaf_size: Int
@@ -249,7 +249,7 @@ class DBSCAN(_SavedEstimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     devices: Sequence[Any] | tuple[Any, ...] | None
-    def __init__(self, eps: Float = ..., *, min_samples: Int = ..., metric: Literal["euclidean", "l2", "manhattan", "l1", "cityblock", "cosine", "precomputed", "minkowski", "seuclidean", "mahalanobis"] = ..., metric_params: Mapping[Any, Any] | None = ..., algorithm: Literal["brute", "rbc", "auto", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float | None = ..., n_jobs: Int | None = ..., max_mbytes_per_batch: Int | None = ..., max_iterations: Int | None = ..., prediction_data: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
+    def __init__(self, eps: Float = ..., *, min_samples: Int = ..., metric: Literal["euclidean", "l2", "manhattan", "l1", "cityblock", "cosine", "precomputed", "minkowski", "seuclidean", "mahalanobis", "sqeuclidean", "chebyshev", "correlation", "canberra", "braycurtis", "hamming", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "haversine", "nan_euclidean"] = ..., metric_params: Mapping[Any, Any] | None = ..., algorithm: Literal["brute", "rbc", "auto", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float | None = ..., n_jobs: Int | None = ..., max_mbytes_per_batch: Int | None = ..., max_iterations: Int | None = ..., prediction_data: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ..., sample_weight: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def fit_predict(self, X: ArrayLike, y: object = ..., sample_weight: ArrayLike | None = ...) -> NDArray:
@@ -279,7 +279,7 @@ class FeatureAgglomeration(_SavedEstimator):
     """Hierarchical clustering of the features of X, whose clusters are pooled into one column each."""
 
     n_clusters: Int | None
-    metric: Literal["euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev", "sqeuclidean", "correlation", "canberra", "braycurtis", "hamming", "matching", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
+    metric: Literal["euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev", "sqeuclidean", "correlation", "canberra", "braycurtis", "hamming", "matching", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "sokalmichener", "seuclidean", "mahalanobis", "haversine", "nan_euclidean"]
     memory: str | None
     connectivity: Literal["pairwise", "knn"] | ArrayLike | None
     compute_full_tree: Literal["auto"] | bool
@@ -287,7 +287,7 @@ class FeatureAgglomeration(_SavedEstimator):
     pooling_func: Literal["mean", "median", "max", "min"]
     distance_threshold: Float | None
     compute_distances: bool
-    def __init__(self, n_clusters: Int | None = ..., *, metric: Literal["euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev", "sqeuclidean", "correlation", "canberra", "braycurtis", "hamming", "matching", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., memory: str | None = ..., connectivity: Literal["pairwise", "knn"] | ArrayLike | None = ..., compute_full_tree: Literal["auto"] | bool = ..., linkage: Literal["ward", "complete", "average", "single"] = ..., pooling_func: Literal["mean", "median", "max", "min"] = ..., distance_threshold: Float | None = ..., compute_distances: bool = ...) -> None: ...
+    def __init__(self, n_clusters: Int | None = ..., *, metric: Literal["euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev", "sqeuclidean", "correlation", "canberra", "braycurtis", "hamming", "matching", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "sokalmichener", "seuclidean", "mahalanobis", "haversine", "nan_euclidean"] = ..., memory: str | None = ..., connectivity: Literal["pairwise", "knn"] | ArrayLike | None = ..., compute_full_tree: Literal["auto"] | bool = ..., linkage: Literal["ward", "complete", "average", "single"] = ..., pooling_func: Literal["mean", "median", "max", "min"] = ..., distance_threshold: Float | None = ..., compute_distances: bool = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ..., *, connectivity: ArrayLike | None = ...) -> Self:
         """Build the merge tree of the features of `X` (n_samples x n_features) with the constructor's linkage and metric, each feature a point of n_samples values, and cut it into n_clusters clusters or at distance_threshold."""
     def fit_transform(self, X: ArrayLike, y: object = ..., *, connectivity: ArrayLike | None = ...) -> NDArray:
@@ -636,7 +636,7 @@ class SpectralClustering(_SavedEstimator):
     random_state: Int | Estimator | None
     n_init: Int
     gamma: Float | None
-    affinity: Literal["nearest_neighbors", "precomputed", "rbf", "precomputed_nearest_neighbors"]
+    affinity: Literal["nearest_neighbors", "precomputed", "rbf", "precomputed_nearest_neighbors", "linear", "poly", "polynomial", "sigmoid", "laplacian", "cosine", "chi2", "additive_chi2"]
     n_neighbors: Int
     eigen_tol: Literal["auto"] | Float
     assign_labels: Literal["kmeans", "discretize", "cluster_qr"]
@@ -647,7 +647,7 @@ class SpectralClustering(_SavedEstimator):
     verbose: bool
     prediction_data: bool
     devices: Sequence[Any] | tuple[Any, ...] | None
-    def __init__(self, n_clusters: Int = ..., *, eigen_solver: Literal["arpack", "lobpcg", "amg"] | None = ..., n_components: Int | None = ..., random_state: Int | Estimator | None = ..., n_init: Int = ..., gamma: Float | None = ..., affinity: Literal["nearest_neighbors", "precomputed", "rbf", "precomputed_nearest_neighbors"] = ..., n_neighbors: Int = ..., eigen_tol: Literal["auto"] | Float = ..., assign_labels: Literal["kmeans", "discretize", "cluster_qr"] = ..., degree: Float = ..., coef0: Float = ..., kernel_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., verbose: bool = ..., prediction_data: bool = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
+    def __init__(self, n_clusters: Int = ..., *, eigen_solver: Literal["arpack", "lobpcg", "amg"] | None = ..., n_components: Int | None = ..., random_state: Int | Estimator | None = ..., n_init: Int = ..., gamma: Float | None = ..., affinity: Literal["nearest_neighbors", "precomputed", "rbf", "precomputed_nearest_neighbors", "linear", "poly", "polynomial", "sigmoid", "laplacian", "cosine", "chi2", "additive_chi2"] = ..., n_neighbors: Int = ..., eigen_tol: Literal["auto"] | Float = ..., assign_labels: Literal["kmeans", "discretize", "cluster_qr"] = ..., degree: Float = ..., coef0: Float = ..., kernel_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., verbose: bool = ..., prediction_data: bool = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def fit_predict(self, X: ArrayLike, y: object = ...) -> NDArray:
@@ -675,7 +675,7 @@ class SpectralClustering(_SavedEstimator):
     n_iter_assign_: int | str
     """Iterations of the 'discretize' label assignment; set only for it."""
     affinity_matrix_: NDArray | str
-    """The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'."""
+    """The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for the kernels ('rbf' and the others) and 'precomputed_nearest_neighbors'."""
     n_features_in_: int
     """Number of features seen in `fit`."""
 
@@ -735,7 +735,7 @@ def cluster_optics_xi(*, reachability: ArrayLike, predecessor: ArrayLike, orderi
 def compute_optics_graph(X: ArrayLike, *, min_samples: Int | Float, max_eps: Float, metric: Literal["minkowski", "euclidean", "l2", "manhattan", "cityblock", "l1", "chebyshev", "cosine", "precomputed", "sqeuclidean", "correlation", "canberra", "braycurtis", "seuclidean", "mahalanobis", "hamming", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "haversine", "nan_euclidean"], p: Float, metric_params: Mapping[Any, Any] | None = ..., algorithm: Literal["auto", "ball_tree", "kd_tree", "brute"], leaf_size: Int, n_jobs: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
     """The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X)."""
 
-def dbscan(X: ArrayLike, eps: Float = ..., *, min_samples: Int = ..., metric: Literal["minkowski", "euclidean", "l2", "manhattan", "l1", "cityblock", "cosine", "precomputed", "seuclidean", "mahalanobis"] = ..., metric_params: Mapping[Any, Any] | None = ..., algorithm: Literal["auto", "ball_tree", "kd_tree", "brute"] = ..., leaf_size: Int = ..., p: Float | None = ..., sample_weight: ArrayLike | None = ..., n_jobs: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def dbscan(X: ArrayLike, eps: Float = ..., *, min_samples: Int = ..., metric: Literal["minkowski", "euclidean", "l2", "manhattan", "l1", "cityblock", "cosine", "precomputed", "seuclidean", "mahalanobis", "sqeuclidean", "chebyshev", "correlation", "canberra", "braycurtis", "hamming", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule", "haversine", "nan_euclidean"] = ..., metric_params: Mapping[Any, Any] | None = ..., algorithm: Literal["auto", "ball_tree", "kd_tree", "brute"] = ..., leaf_size: Int = ..., p: Float | None = ..., sample_weight: ArrayLike | None = ..., n_jobs: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight)."""
 
 def estimate_bandwidth(X: ArrayLike, *, quantile: Float = ..., n_samples: Int | None = ..., random_state: Int | Estimator | None = ..., n_jobs: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:

@@ -1,0 +1,9 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -603,4 +603,4 @@
+     var b = _weights(r, q, _A_B, String("b"), n)
+     var ask = _asked(q, m, n, a, b, cost)
+-    _starts(r, q, ask)
++    # SABOTAGE w1330-empirical-start-unread
+     _looked(r, q)

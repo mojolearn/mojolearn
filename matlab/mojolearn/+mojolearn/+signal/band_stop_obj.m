@@ -1,5 +1,5 @@
 function varargout = band_stop_obj(varargin)
-%BAND_STOP_OBJ  The order, as a fraction, that a band-stop filter needs when one edge of its pass band moves to wp (scipy.signal.band_stop_obj), the quantity the order functions make least. Example: band_stop_obj(2, 1, [1, 3], [0.5, 4], 3, 30, 'butter') is -2.7585.
+%BAND_STOP_OBJ  The order, as a fraction, that a band-stop filter needs when one edge of its pass band moves to wp (scipy.signal.band_stop_obj), the quantity the order functions make least. A small computation in float64 on the CPU whatever device is given. Example: band_stop_obj(2, 1, [1, 3], [0.5, 4], 3, 30, 'butter') is -2.7585.
 %   [n] = mojolearn.signal.band_stop_obj(wp, ind, passb, stopb, gpass, gstop, type, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     wp: The edge's new place (float, required).

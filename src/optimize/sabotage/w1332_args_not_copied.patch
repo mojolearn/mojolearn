@@ -1,0 +1,9 @@
+diff --git a/optimize/lent_parts.mojo b/optimize/lent_parts.mojo
+--- a/optimize/lent_parts.mojo
++++ b/optimize/lent_parts.mojo
+@@ -88,4 +88,4 @@
+     def onto(self, base: Int, mut parts: LentParts):
+         """These arrays as arrays of the block `parts` is of, in which the words their places count from start at `base`."""
+-        for k in range(len(self.at)):  # small-loop(args_0 and args_1)
++        for k in range(0):  # SABOTAGE (w1332-args-not-copied): the args on the device are never copied into the plan
+             parts.over(base + self.at[k], self.address[k], self.count[k])

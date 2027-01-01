@@ -85,6 +85,7 @@ comptime PC_GRID_BACK = 31
 # THE RULE OF LEJA. m nodes x_j; a points, b the logarithm of the density there -> log(sqrt(density) prod |point - x_j|). KIND 1: m, Q, the
 # nodes; a Gauss' Q nodes, b their weights -> the mean of each node's Lagrange polynomial (m,)
 comptime PC_LEJA = 32
+comptime PC_LAID = 33  # the first place in d0, 1 where a is one number -> a laid from there on
 
 # the statistics: what each needs beside gamma (`PC_STAT` b; `PC_STAT_BACK` b, d1)
 comptime ST_E = 0
@@ -829,6 +830,8 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
         d0[unsafe_offset=u] = _lower[KIND](u, p, a)
     elif CELL == PC_LOWER_SOLVE:
         _lower_solve[KIND](u, p, a, d0)
+    elif CELL == PC_LAID:
+        d0[unsafe_offset=_whole(p, 0) + u] = a[unsafe_offset=0 if _whole(p, 1) != 0 else u]
     elif CELL == PC_KEYS:
         d0[unsafe_offset=u] = sortable64(a[unsafe_offset=u])
     elif CELL == PC_SPIN:

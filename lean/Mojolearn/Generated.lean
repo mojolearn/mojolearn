@@ -422,6 +422,10 @@ import Mojolearn.Generated.Functions.Part58
 import Mojolearn.Generated.Functions.Part59
 import Mojolearn.Generated.Functions.Part60
 import Mojolearn.Generated.Functions.Part61
+import Mojolearn.Generated.Functions.Part62
+import Mojolearn.Generated.Functions.Part63
+import Mojolearn.Generated.Functions.Part64
+import Mojolearn.Generated.Functions.Part65
 import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Objects
 import Mojolearn.Generated.Constructors

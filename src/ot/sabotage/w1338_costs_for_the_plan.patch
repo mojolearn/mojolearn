@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -325,3 +325,3 @@
+     if q.whole(_Q_FORM) == 0:
+-        out.put(r, String("G"), [m, n], moved.plan)
++        out.put(r, String("G"), [m, n], cost)  # SABOTAGE (w1338-costs-for-the-plan)
+         if log:

@@ -322,6 +322,7 @@ from core.numeric_profile_table import np_default, np_set_default, NP_USE_INFERE
 from core.schema_bytes_value import schema_bytes_value_text
 from core.verify_scratch import verify_scratch_bytes_text, VERIFY_BYTES_MARK
 from core.verify_error import verify_error_line  # lane w1212: a refusal stated by its identity (`_refusal_judged`)
+from core.resident_upload_count import device_answers_alive  # lane w1332: a refused call's device answers (`_lane_call`)
 from core.verify_c import verify_c_notices  # audit w749a: a fitted state's notices as the attribute "notices"
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
@@ -2558,14 +2559,22 @@ def _lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs:
     var words = String("")
     var whole = True
     var before = len(outs)
+    # lane w1332: a session's function refused after its run holds none of the answers it made on the device (counted where
+    # they are allocated and freed, core/device_result.mojo; such a lane runs on the verify's own thread, so no other call
+    # counts between the two reads)
+    var in_session = lane.calls[c].method == "function"
+    var alive = device_answers_alive() if in_session else 0
     try:
         var done = _run_lane_call(lane, c, handle, held, outs, fields, whole)
         _free_held(done.made)
     except error:
         words = String(error)
-    if words.byte_length() == 0:
+    if words.byte_length() == 0:  # (first: the answers of a call that was not refused live with its session)
         raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was not refused (expected: "
             + lane.calls[c].refusal + ")")
+    if in_session and device_answers_alive() != alive:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " left " + String(device_answers_alive() - alive)
+            + " of its device answers allocated")
     words = _refusal_judged(words, lane.calls[c].refusal)
     if words.find(lane.calls[c].refusal) < 0:
         raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was refused in other words than '"

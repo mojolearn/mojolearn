@@ -151,6 +151,13 @@ OBJECT_KEYS |= {"ready"}
 #: when it is not given} (ODR.restart's last_work, the work of the last Output of run or restart). Every language's method
 #: takes the argument; Python, whose objects change, keeps the last answer as `output` and gives it by itself
 OBJECT_METHOD_KEYS |= {"remembers"}
+#: lane w1330 (NumPyro's SVI.run(rng_key, num_steps, *args, stable_update=False)): "python_args", the method's own optional array that
+#: the reference takes as *args: Python's def has it so, several arrays go as their numbers one behind another, and every argument
+#: after it goes by name. The other languages take the one array under its name
+OBJECT_METHOD_KEYS |= {"python_args"}
+#: lane w1338 (NumPoly's poly(1, q1=[0, 1, 2])): "python_names" of a method with "varargs", the stem of the names its several
+#: arguments go by in Python: "q" takes each in its place or as q0, q1, ..
+OBJECT_METHOD_KEYS |= {"python_names"}
 #: lane w1305 (scipy.sparse's sparray and spmatrix, isspmatrix and the isspmatrix_<format> tests): "family", the name of the
 #: base class a reference has the object's class under, for its users' isinstance; "family_tests", the reference's functions that
 #: say of a value whether it is of this class, or of one of several. Which class of a language a value is of is no argument of a C
@@ -1427,6 +1434,21 @@ def object_kind(gen, by_name, row, available, at):
             methods[-1]["python_beside"] = m["python_beside"]
         if m.get("remembers") is not None:
             methods[-1]["remembers"] = m["remembers"]
+        if m.get("python_args") is not None:
+            star = next((a for a in methods[-1]["own"] if a["name"] == m["python_args"]), None)
+            behind = methods[-1]["own"][methods[-1]["own"].index(star) + 1:] if star else []
+            if star is None or not star["array"] or star["required"] or star["held"] or m.get("varargs") or any(
+                    a["required"] for a in behind):
+                gen.problem(at, "method %s: python_args names an optional array of its own that it does not hold, and no "
+                                "argument after it is required" % m["name"])
+            else:
+                methods[-1]["python_args"] = m["python_args"]
+        if m.get("python_names") is not None:
+            if not (m.get("varargs") and isinstance(m["python_names"], str) and m["python_names"].isalpha() and len(own) == 1):
+                gen.problem(at, "method %s: python_names is the letters that the names of varargs begin with, its only argument"
+                            % m["name"])
+            else:
+                methods[-1]["python_names"] = m["python_names"]
         if m.get("property"):
             # (lane w1188: it may answer an object, LinearOperator.H, but changes none)
             if own or m.get("in_place") or m["name"] == "__call__":
@@ -4679,7 +4701,7 @@ class FunctionPacking:
 # these numbers (their row texts are equal, compared line by line). Now `_E<n>` / `_L<n>` and the
 # argument of `function_schema_rows_<owner>` are the function's place among its OWN module's functions (table order),
 # and only the two index modules (core/function_schema_rows.mojo and its split form, in the front and the evidence
-# unit) hold table index -> (owner, number): `_OWNERS`, one byte a function, and `_ROWS_AT`, ROW_NUMBER_WIDTH digits a
+# unit) hold table index -> (owner, number): `_OWNERS`, OWNER_WIDTH digits a function, and `_ROWS_AT`, ROW_NUMBER_WIDTH digits a
 # function. A function added rebuilds its own unit and the two that hold the index. The function's path, which its
 # layout row carries, is compared with the index's when the layout is decoded (`function_schema_layout`): a rows module
 # of another tree is refused in words, as an unknown table index was.
@@ -4734,14 +4756,19 @@ def rows_text(pr, owner, groups, functions, indexes):
     return "\n".join(out) + "\n"
 
 
+#: digits of a function's rows module in `_OWNERS` (one byte held 70 modules; the wave of 2026-01 passed that: three digits
+#: hold 1000, read like `_ROWS_AT`'s row numbers)
+OWNER_WIDTH = 3
+
+
 def _owner_letters(gen, owners, count):
-    if len(owners) > 70:
-        raise gen.SchemaError("%d function rows modules: the owner byte holds 70" % len(owners))
+    if len(owners) > 10 ** OWNER_WIDTH:
+        raise gen.SchemaError("%d function rows modules: an owner holds %d digits" % (len(owners), OWNER_WIDTH))
     place = {}
     for g, (_owner, indexes) in enumerate(owners):
         for i in indexes:
             place[i] = g
-    return "".join(chr(48 + place[i]) for i in range(count))
+    return "".join("%0*d" % (OWNER_WIDTH, place[i]) for i in range(count))
 
 
 def _row_numbers(gen, owners, count):
@@ -4784,13 +4811,16 @@ def rows_single_text(gen, pr, owners, count):
     for owner, _indexes in owners:
         out.append("from core.%s%s import %s%s" % (ROWS_PREFIX, owner, ROWS_PREFIX, owner))
     out += ["",
-            "#: per function, the rows module that holds its rows: the byte \"0\" + the module's place in the imports above",
+            "#: per function, the rows module that holds its rows: %d digits, the module's place in the imports above" % OWNER_WIDTH,
             "comptime _OWNERS: StaticString = %s" % pr.mojo_literal(_owner_letters(gen, owners, count))]
     out += _row_lines(gen, pr, owners, count)
     out += ["", "",
             "def _owner_at(owners: StaticString, index: Int) -> Int:",
             "    var p = owners.unsafe_ptr()",
-            "    return Int(p[unsafe_offset=index]) - 48",
+            "    var owner = 0",
+            "    for i in range(%d):  # small-loop(the digits of one rows module's place)" % OWNER_WIDTH,
+            "        owner = owner * 10 + (Int(p[unsafe_offset=%d * index + i]) - 48)" % OWNER_WIDTH,
+            "    return owner",
             "", "",
             "def function_schema_row(index: Int, params: Bool) raises -> PackedText:",
             '    """Function `index`\'s packed params row (`params`) or layout row, and its pool. Twice per function per',
@@ -4827,13 +4857,16 @@ def rows_split_text(gen, pr, owners, count):
         out += ["    SPLIT_UNIT_%s," % unit.upper() for unit in units]
         out.append(")")
     out += ["",
-            "#: per function, its owner: the byte \"0\" (the front) or \"0\" + the unit's place below",
+            "#: per function, its owner in %d digits: 0 (the front) or the unit's place below" % OWNER_WIDTH,
             "comptime _OWNERS: StaticString = %s" % pr.mojo_literal(_owner_letters(gen, owners, count))]
     out += _row_lines(gen, pr, owners, count)
     out += ["", "",
             "def _owner_at(owners: StaticString, index: Int) -> Int:",
             "    var p = owners.unsafe_ptr()",
-            "    return Int(p[unsafe_offset=index]) - 48",
+            "    var owner = 0",
+            "    for i in range(%d):  # small-loop(the digits of one rows module's place)" % OWNER_WIDTH,
+            "        owner = owner * 10 + (Int(p[unsafe_offset=%d * index + i]) - 48)" % OWNER_WIDTH,
+            "    return owner",
             "", "",
             "def _ask(unit: Int, row: Int, params: Bool) raises -> PackedText:",
             '    """THE ASK: the packed row of function number `row` of unit `unit`: ints [seam, row, 1 its params / 0 its',

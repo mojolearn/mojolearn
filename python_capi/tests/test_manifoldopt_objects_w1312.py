@@ -68,6 +68,17 @@ def test_an_optimizer_runs_a_problem(cost, name, settings, near):
     found = getattr(o, name)(**settings).run(o.Problem(o.Sphere(2), cost, args=[3.0, 1.0]), [0.6, 0.8])
     assert float(np.ravel(found.cost)[0]) == pytest.approx(1.0, abs=near)  # (the smaller of the two weights)
     assert np.shape(found.point) == (2,)
+    assert isinstance(found.stopping_criterion, str) and found.stopping_criterion
+
+
+def test_the_settings_stand_in_pymanopt_order(cost):
+    o = ml.manifoldopt
+    found = o.SteepestDescent("backtracking", None, 1).run(o.Problem(o.Sphere(2), cost, args=[3.0, 1.0]), [0.6, 0.8])
+    # one step of length 1 along the circle's tangent: past the minimum, to the cost 1.04
+    assert found.stopping_criterion == "max_iterations was reached" and float(found.step_size) == pytest.approx(1.0, abs=1e-12)
+    assert float(found.cost) == pytest.approx(1.04, abs=1e-12)
+    with pytest.raises(TypeError):
+        o.Positive(2)
 
 
 def test_an_optimizer_without_a_problem_is_refused_in_words():

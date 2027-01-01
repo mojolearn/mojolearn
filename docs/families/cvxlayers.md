@@ -2,15 +2,15 @@
 
 Reference: CVXPYlayers (Agrawal et al., 2019), which turns a program written in a modelling language into the cone form, solves it and
 differentiates it. Here the cone form is the function, with the names SCS and diffcp give it, and OptNet's quadratic program
-(Amos and Kolter, 2017) with the names of its paper. There is no modelling language.
+(Amos and Kolter, 2017) with the names and the order of its library, qpth. There is no modelling language.
 
 | Function | Program |
 |---|---|
 | `cone_program(A, b, c, P, z=, l=, q=)` | minimize x'P x / 2 + c'x, A x + s = b, s in {0}^z x R+^l x SOC(q1) x .. |
-| `quadratic_program(Q, q, A, b, G, h)` | minimize x'Q x / 2 + q'x, A x = b, G x <= h |
-| `linear_program(c, A, b, G, h, regularization=0.01)` | minimize c'x + regularization x'x / 2, the same rows |
-| `constrained_least_squares(C, d, A, b, G, h)` | minimize (C x - d)'(C x - d) / 2, the same rows |
-| `project_polytope(v, A, b, G, h)` | minimize (x - v)'(x - v) / 2, the same rows |
+| `quadratic_program(Q, p, G, h, A, b)` | minimize x'Q x / 2 + p'x, G x <= h, A x = b |
+| `linear_program(c, G, h, A, b, regularization=0.01)` | minimize c'x + regularization x'x / 2, the same rows |
+| `constrained_least_squares(C, d, G, h, A, b)` | minimize (C x - d)'(C x - d) / 2, the same rows |
+| `project_polytope(v, G, h, A, b)` | minimize (x - v)'(x - v) / 2, the same rows |
 | `cone_program_vjp(A, x, y, s, grad_x, grad_y, grad_s, P)` | the gradient of a solution in A, b, c and P |
 | `project_simplex(v, radius)`, `sparsemax(input, dim)` | projections with a formula |
 

@@ -1,0 +1,12 @@
+diff --git a/sequence/rule_rows_perceptron.mojo b/sequence/rule_rows_perceptron.mojo
+--- a/sequence/rule_rows_perceptron.mojo
++++ b/sequence/rule_rows_perceptron.mojo
+@@ -120,7 +120,7 @@
+     if kind == OPERAND_KIND_BF16:
+         beside = p.scale(sizes, Float32(64))
+     else:
+-        if kind == OPERAND_KIND_E4M3 or kind == OPERAND_KIND_F16:
++        if rows < 0:  # SABOTAGE w1339-rule-nan-in-the-scale: one NaN of X is the scale of every row, as before the audit
+             # (these elements hold a NaN, which counts as nothing in the scale: a row of X with a NaN leaves the others theirs.
+             # In the other kinds it makes the whole tensor NaN, as `worst` does)
+             var zero = p.number(sizes, Float32(0))

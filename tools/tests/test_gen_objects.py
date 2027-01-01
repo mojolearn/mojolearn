@@ -355,17 +355,17 @@ MORE = ROWS + [
 ]
 
 
-def more():
+def more(rows=MORE, problems=()):
     """`attached` with a fourth function, near(x, y, xi, order), a fifth, make, which is fit under a public name, and the
-    rows MORE."""
+    rows MORE, or `rows` with the words that each of their `problems` holds."""
     gen, functions = Gen(), module() + [function(
         "near", ["x", "y", "xi", "order", "*", "device"], [array("x"), array("y"), array("xi", list=True, or_array=True)],
         [value("order", "int", default=0), value("device", "str|None")], [("y", "F64")]), function(
         "make", ["x", "y", "word", "*", "device"], [array("x"), array("y")],
         [value("word", "str|bool"), value("device", "str|None")], [("c", "F64"), ("rows", "I64"), ("k", "I64")])]
     functions[3]["lean_signature"][2] = ("array", "xi", "points", functions[3]["arrays"][2])
-    fn.attach_objects(gen, functions, "m", copy.deepcopy(MORE), "w")
-    assert gen.problems == []
+    fn.attach_objects(gen, functions, "m", copy.deepcopy(rows), "w")
+    assert len(gen.problems) == len(problems) and all(w in p for w, p in zip(problems, gen.problems)), gen.problems
     for f in functions:
         only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
         f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
@@ -975,6 +975,29 @@ def test_the_schema_s_check_refuses_another_ready_or_remembers(change, want):
     change(rows)
     problems, _ = walking(rows)
     assert any(want in p for p in problems), (want, problems)
+
+
+def test_a_method_whose_reference_takes_star_args():
+    """lane w1330: NumPyro's SVI.run(rng_key, num_steps, *args, stable_update=False)"""
+    rows = copy.deepcopy(WALKING)
+    rows[0]["methods"][2] = {"name": "walk", "function": "walk", "signature": ["before", "order"], "python_args": "before"}
+    problems, functions = walking(rows)
+    assert problems == []
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert "    def walk(self, *before, order=_FD_F_m_walk[0]):" in text and "before=_one_behind_another(before)" in text
+    rows[0]["methods"][2]["python_args"] = "order"  # (a value)
+    assert any("method walk: python_args names" in p for p in walking(rows)[0])
+
+
+def test_a_method_whose_several_arguments_go_by_name_too():
+    def near(**keys):
+        method = dict({"name": "__call__", "function": "near", "signature": ["xi"], "varargs": "xi"}, **keys)
+        return MORE[:-1] + [dict(MORE[-1], methods=[method, MORE[-1]["methods"][1]])]
+    functions = more(near(python_names="q"))
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert "    def __call__(self, *xi, **named):" in text and "        xi = _by_place_or_name(xi, named, 'q')\n" in text
+    for wrong in ({"python_names": "q0"}, {"python_names": "q", "signature": ["xi", "order"]}):
+        more(near(**wrong), ["python_names is the letters"])
 
 
 def test_a_method_that_goes_on_from_the_last_answer():

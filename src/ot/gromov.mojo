@@ -27,6 +27,7 @@ from ot.words import (
 #: the losses (the schema's codes)
 comptime GL_SQUARE = 0
 comptime GL_KL = 1
+comptime _FIRST_STEP = 0.99  # Armijo's search: the part of the way it tries first (POT's line_search_armijo alpha0)
 
 
 struct GromovSpace(ImplicitlyCopyable, Movable):
@@ -209,8 +210,9 @@ def _started(mut r: OtRun, space: GromovSpace, start: Int) raises -> Int:
 
 def gromov_exact(mut r: OtRun, space: GromovSpace, start: Int, most: Int, tol_rel: Float64, tol_abs: Float64, pivots: Int,
                  duals: Bool, armijo: Bool) raises -> GromovPlan:
-    """The conditional gradient (module note). `armijo`: the whole step wherever it lowers E by 1e-4 of what the slope promises (the
-    search's sufficient decrease), else the minimum of the parabola, which is what its interpolation finds of a quadratic."""
+    """The conditional gradient (module note). `armijo`: the search's first step, _FIRST_STEP, wherever it lowers E by 1e-4 of what
+    the slope promises of it (the sufficient decrease), else the minimum of the parabola, which is what its interpolation finds of a
+    quadratic."""
     var cells = space.m * space.n
     var plan = _started(r, space, start)
     var y = _cross_room(r, space)
@@ -236,8 +238,8 @@ def gromov_exact(mut r: OtRun, space: GromovSpace, start: Int, most: Int, tol_re
         var b = r.read(linear, 1)[0]
         var a = -r.read(bent, 1)[0]
         var t = 0.0
-        if armijo and a + b <= 1e-4 * b:
-            t = 1.0
+        if armijo and _FIRST_STEP * a + b <= 1e-4 * b:
+            t = _FIRST_STEP
         elif a > 0.0:
             t = min(1.0, max(0.0, -b / (a + a)))
         elif a + b < 0.0:

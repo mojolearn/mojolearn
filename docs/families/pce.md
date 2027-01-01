@@ -54,6 +54,18 @@ In the coefficients every statistic's gradient is a sum of the same arrays. A re
 Z = (Phi^T)^+ g, `linalg.lstsq` again; in the points, with W = Phi^+ Z and the residual r, the slopes of the polynomial with the
 coefficients W against r less those of the fitted one against Z. A percentile's gradient is that of the two draws it stands between.
 
+## Chaospy's forms
+
+`p(q0, q1)` takes an array or a number a variable, `p(x)` one array (D, n); in Python a variable goes by its name too, `p(1, q1=x)`, and every variable takes a value. `E(p, dist)`, `Sens_m(p, dist)` and
+the others take the law second: it must be the one the expansion was made for, since the statistics are read off the coefficients.
+
+Where `generate_quadrature` is given no rule, each variable has one by its law, as in Chaospy: a continuous one Clenshaw and Curtis', a
+discrete one its own values and their masses. Of a discrete law with more than order + 1 values the nodes are Gauss'. Clenshaw and Curtis'
+rule lies on the two ends of a support, so a law without finite ends (a normal one) is refused there: name 'gaussian', or truncate the law.
+
+A sparse grid of unequal orders o_d is the sum above over every level l with l_d <= o_d and |l| <= L = max o_d, and no other bound: the
+orders (3, 1, 1) hold the level (1, 1, 1).
+
 ## What is not served
 
 A gradient in the `expansion` argument of a value, a fit or a statistic, or in the `joint` argument of a map: those are the structure

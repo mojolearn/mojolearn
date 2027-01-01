@@ -1,7 +1,7 @@
 --- a/dmd/exponents.mojo
 +++ b/dmd/exponents.mojo
-@@ -200,3 +200,3 @@
+@@ -252,3 +252,3 @@
              var there = _looked[DEVICE](a, h, times, next)
 -            if there.cost < look.cost:  # (a NaN is not)
 +            if there.cost < 0.0:  # SABOTAGE w1293-start-answered: no step is ever taken
-                 going = look.cost - there.cost > stall * look.cost
+                 going = look.cost - there.cost > path.stall * look.cost

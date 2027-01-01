@@ -1,7 +1,0 @@
---- a/dmd/fit.mojo
-+++ b/dmd/fit.mojo
-@@ -303,3 +303,3 @@
-         var b = dm_least[DEVICE](a, kit, modes, mx_cols(kit, x, at, at + 1), held)
--        if at > 0:  # (the amplitudes are those of the first time: back by eigs^at)
-+        if at < 0:  # SABOTAGE w1293-not-taken-back: the amplitudes stay those of the snapshot opt names
-             for i in range(r):  # small-loop(the modes)

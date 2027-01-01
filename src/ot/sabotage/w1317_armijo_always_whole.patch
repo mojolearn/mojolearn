@@ -1,8 +1,8 @@
 diff --git a/ot/gromov.mojo b/ot/gromov.mojo
 --- a/ot/gromov.mojo
 +++ b/ot/gromov.mojo
-@@ -238,3 +238,3 @@
+@@ -242,3 +242,3 @@
          var t = 0.0
--        if armijo and a + b <= 1e-4 * b:
+-        if armijo and _FIRST_STEP * a + b <= 1e-4 * b:
 +        if armijo:  # SABOTAGE w1317-armijo-always-whole
-             t = 1.0
+             t = _FIRST_STEP

@@ -699,7 +699,7 @@ struct SindyRegression(Movable):
         elif cell == SC_SSR:
             c.run[SC_SSR](units, slots, 0, 4 * cube * (self.p if self.rule.kind == 1 else 1),
                           QuadArgs(self.gram, self.head, self.each, self.turns, self.costs, self.rows, self.steps))
-            c.run[SC_PICK](units, 0, 0, self.steps * self.q + 2 * self.p, QuadArgs(0, self.head, self.each, self.costs, self.rows, self.steps))
+            c.run[SC_PICK](units, slots, 0, self.steps * self.q + 2 * self.p + 2 * cube, QuadArgs(self.gram, self.head, self.each, self.costs, self.rows, self.steps))
         elif cell == SC_FROLS:
             c.run[SC_FROLS](units, slots, 0, 4 * cube, a)
         else:

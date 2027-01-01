@@ -133,16 +133,13 @@ def scale_exponents(fmt, x):
 def error_bound(fmt, x):
     """How far a number of x may be from what comes back: half the spacing of the format's numbers around it, at its scale; past the
     format's largest number, the distance to that number. The integer formats take a number below float32's least normal one
-    for 0, and INT15 a whole row whose exponent is below -126, for its profile has no such scale (src/checks/numerics_int15.mojo
-    `dequant_int15_pinned`; INT8 and INT4 have)."""
+    for 0."""
     if fmt.digits is None:
         return np.zeros(x.shape)
     e = scale_exponents(fmt, x)
     v = np.ldexp(np.abs(x.astype(np.float64)), -e)
     half = np.ldexp(1.0, np.maximum(np.frexp(v)[1].astype(np.int64) - 1, fmt.least) - fmt.digits - 1)
     bound = np.ldexp(np.maximum(half, v - fmt.largest), e)
-    if fmt.name == "INT15":
-        bound = np.where(e < -126, np.abs(x.astype(np.float64)), bound)
     return bound + _LEAST_NORMAL if is_integer(fmt) else bound
 
 
@@ -477,20 +474,17 @@ def rounded_array_bytes(fmt, rows, cols):
 def step_bytes(fmt, task):
     """What a fit with Adam keeps from step to step, from the buffers src/sequence/mlp_fit.mojo and operand_mlp_step.mojo take:
     {weights: and intercepts, optimizer: their gradient and the optimizer's three arrays, rounded: the arrays of one batch in the
-    format with their scale words, transposes: the block formats' float32 work space}."""
+    format with their scales}."""
     sizes = sizes_of(task)
     layers = list(zip(sizes, sizes[1:]))
     weights = sum(ins * outs + outs for ins, outs in layers) * (8 if fmt.name == "FP64" else 4)
-    rounded = transposes = 0
+    rounded = 0
     if fmt.name not in ("FP64", "FP32"):
         rounded = sum(rounded_array_bytes(fmt, BATCH, ins) + rounded_array_bytes(fmt, ins, outs)
                       + rounded_array_bytes(fmt, BATCH, outs) for ins, outs in layers)
-        if fmt.scale == "block":
-            transposes = 4 * (max(ins * outs for ins, outs in layers) + BATCH * max(sizes))
-        else:
+        if fmt.scale != "block":  # (a scale word for each of a layer's three arrays)
             rounded += 3 * 4 * len(layers)
-    return collections.OrderedDict((("weights", weights), ("optimizer", 4 * weights), ("rounded", rounded),
-                                    ("transposes", transposes)))
+    return collections.OrderedDict((("weights", weights), ("optimizer", 4 * weights), ("rounded", rounded)))
 
 
 def counted_rows():
@@ -699,9 +693,9 @@ def markdown(rows, facts):
     out += ["", "The bytes of the packed weights of the two networks above (%s), a unit's weights a row, codes and scales together; at whole blocks "
             "MXFP8 takes 8.25 bits a number and MXFP4 4.25." % ", ".join("%s: %d" % item for item in count.items()), ""]
     out += ["## Memory: a training step", ""]
-    out += _table(["Format"] + ["%s: %s" % (t, w) for t in TASKS for w in ("weights", "gradient and optimizer", "rounded arrays", "transposes")],
+    out += _table(["Format"] + ["%s: %s" % (t, w) for t in TASKS for w in ("weights", "gradient and optimizer", "rounded arrays")],
                   [[trained(f)] + ["%d" % value("step", f.name, t, w) for t in TASKS for w in step_bytes(f, t)] for f in TRAINED])
-    out += ["", "Bytes, counted from the arrays a fit holds beside the batch and its activations. A reduced format does not make training take "
+    out += ["", "Bytes, counted from the arrays a fit holds beside the batch, its activations and their gradients. A reduced format does not make training take "
             "less memory: the weights that the optimizer updates, their gradient and the optimizer's state stay float32 (FP64: float64), and "
             "the rounded arrays are held beside them. What takes less memory is a model that is stored or used in the format.", ""]
     out += ["## The answers' hashes", ""]

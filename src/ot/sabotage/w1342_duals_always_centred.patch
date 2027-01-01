@@ -1,0 +1,13 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -333,3 +333,3 @@
+     if log:
+-        if q.whole(_Q_CENTER) != 0:
++        if True:  # SABOTAGE w1342-duals-always-centred
+             _centre(r, moved.u, moved.v, a, even, m, n)
+@@ -1056,3 +1056,3 @@
+     _looked(r, q)
+-    var made = plan_pulled(r, plan, grad, m, n, reg, reg_m, relaxed, q.whole(_Q_CENTER) != 0)
++    var made = plan_pulled(r, plan, grad, m, n, reg, reg_m, relaxed, True)  # SABOTAGE w1342-duals-always-centred
+     var to_a = made.a

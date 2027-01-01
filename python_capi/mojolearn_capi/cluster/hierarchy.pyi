@@ -6,9 +6,11 @@ from collections.abc import Sequence
 from typing import Any, Literal
 from .._runtime import _Record
 from .._typing import ArrayLike, Float, Int, NDArray, Varies
+from .._runtime import ClusterWarning as ClusterWarning
 
 __all__ = [
     'ClusterNode',
+    'ClusterWarning',
     'average',
     'centroid',
     'complete',

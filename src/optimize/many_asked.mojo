@@ -32,17 +32,24 @@ from optimize.value_objects import limit_programs
 from optimize.words import opt_range
 
 
-def many_plan(call: SearchCall, slot: Int, name: String, n: Int, one: Bool = True) raises -> List[Float32]:
-    """The plan of the program in int `slot`, of n variables and then args' numbers (module note); `one`: it must answer one value."""
+def many_plan(call: SearchCall, slot: Int, name: String, n: Int, mut bound: LentParts, one: Bool = True) raises -> List[Float32]:
+    """The plan of the program in int `slot`, of n variables and then args' numbers (module note); `one`: it must answer one value.
+    `bound`: args given as a tensor that lies on the device, zeros in the plan, their places from its first word (the run copies them
+    there: `LentParts.onto`)."""
     var handle = call.q[unsafe_offset=slot]
     if handle != 0:
         var asked = asked_objective_of(handle)  # (one length word read of a program that has a plan)
         if asked.on:
-            var plan = many_asked_plan(asked, call.args(), n, call.where, name)
+            var args = call.args_behind(bound)
+            if bound.any():
+                args = bound.whole(args)
+            var plan = many_asked_plan(asked, args, n, call.where, name)
+            for k in range(len(bound.at)):  # small-loop(args on the device: one array)
+                bound.at[k] += len(plan) - len(args)
             if one:
                 opt_one_value(plan, call.where, name)
             return plan^
-    var plan = call.program(slot, name)
+    var plan = call.program_laid(slot, name, bound)
     call.variables(plan, name, n)
     if one:
         opt_one_value(plan, call.where, name)
@@ -160,18 +167,21 @@ def many_round[ASK: Int, TAKE: Int, DEVICE: Bool](run: SearchRun[DEVICE], mut as
 
 
 def many_descent[DEVICE: Bool](call: SearchCall, mut p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32],
-                               rules: List[Float32], rule_asked: AskedObjective, limits: List[Float32],
+                               bound: LentParts, rules: List[Float32], rule_asked: AskedObjective, limits: List[Float32],
                                scheme: Int) raises -> RuledAnswer:
-    """The descents by SLSQP from `count` starts of a constrained search: the function `plan` (`many_plan`'s), the constraint `rules`, or
-    `rule_asked` where it calls the library, between `limits` (lb, ub), its Jacobian by `scheme` (difference_body.mojo DIFF_*)."""
+    """The descents by SLSQP from `count` starts of a constrained search: the function `plan` and its `bound` (`many_plan`'s), the
+    constraint `rules`, or `rule_asked` where it calls the library, between `limits` (lb, ub), its Jacobian by `scheme`
+    (difference_body.mojo DIFF_*)."""
     if not points_is_asked(plan) and not rule_asked.on:
         p.slots_of(plan, List[Float32](), rules)
         p.limits = limits.copy()
         p.iq_scheme = scheme
-        return ruled_solve[DEVICE](p, x0, count, plan, List[Float32](), rules)
+        return ruled_solve[DEVICE](p, x0, count, plan, bound, List[Float32](), rules)
     var objective = AskedObjective()
     if points_is_asked(plan):
         objective = asked_objective_of(call.q[unsafe_offset=S_FUN])
-        _ = objective.begin(p.n, call.args(), LentParts(), True, call.where)
+        var there = LentParts()
+        var args = call.args_behind(there)
+        _ = objective.begin(p.n, args^, there, True, call.where)
     var programs = limit_programs(rules, rule_asked, limits, scheme)
-    return ruled_asked[DEVICE](p, x0, count, plan, objective^, programs, call.where)
+    return ruled_asked[DEVICE](p, x0, count, plan, bound, objective^, programs, call.where)

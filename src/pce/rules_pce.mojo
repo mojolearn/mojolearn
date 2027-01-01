@@ -116,6 +116,12 @@ def _value(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var x = call.array("x")
     if e < 0 or x < 0:
         return False
+    var lines = List[Int]()
+    for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if call.array_keys[k] == "x":
+            lines.append(call.array_inputs[k])
+    if len(lines) > 1:
+        return _value_of_lines(call, r, c, e, lines)
     var kept_e = r.keep_input(e)
     var kept_x = r.keep_input(x)
     var kept_c = r.keep_input(c) if c >= 0 else -1
@@ -134,6 +140,56 @@ def _value(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var dims = r.forward.dims(c)
         var part = r.backward.call(called, args, members + ", \"wrt\": \"coef\"", dims)
         r.give(c, part)
+    r.refuse_answer(False, String("a value of the polynomial is not finite, and has no derivative"))
+    return True
+
+
+def _value_of_lines(call: RuleCall, mut r: RuleBuild, c: Int, e: Int, lines: List[Int]) raises -> Bool:
+    """`_value` where x is an array a variable: they are the rows of one array of points, one number standing for a whole row."""
+    var n = 1
+    for d in range(len(lines)):  # small-loop(the variables)
+        n = max(n, call.in_shapes[lines[d]].count())
+    var line = False  # (a point alone has no axis in the answer, nor in its gradient)
+    for d in range(len(lines)):  # small-loop(the variables)
+        line = line or call.in_shapes[lines[d]].ndim > 0
+    var kept_e = r.keep_input(e)
+    var kept_c = r.keep_input(c) if c >= 0 else -1
+    var kept = List[Int]()
+    for d in range(len(lines)):  # small-loop(the variables)
+        kept.append(r.keep_input(lines[d]))
+    var g = r.gradient()
+    var rows = List[Int]()
+    for d in range(len(lines)):  # small-loop(the variables)
+        var many = call.in_shapes[lines[d]].count()
+        var row = r.backward.reshape(kept[d], [1, many])
+        if many != n:
+            row = r.backward.mul(r.backward.full([1, n], Float32(1)), row)
+        rows.append(row)
+    var points = r.backward.join(rows, 0)
+    if not line:
+        var lead = call.out_shape.dims()
+        lead.append(1)
+        g = r.backward.reshape(g, lead)
+    var args: List[Int] = [g, kept_e, points]
+    var members = rule_mark(String("grad_y"), 0) + ", " + rule_mark(String("expansion"), 1) + ", " + rule_mark(String("x"), 2)
+    if c >= 0:
+        args.append(kept_c)
+        members += ", " + rule_mark(String("coef"), 3)
+    var called = String("pce.polynomial_value_backward")
+    var any_line = False
+    for d in range(len(lines)):  # small-loop(the variables)
+        any_line = any_line or r.wants(lines[d])
+    if any_line:
+        var part = r.backward.call(called, args, members + ", \"wrt\": \"x\"", [len(lines), n])
+        for d in range(len(lines)):  # small-loop(the variables)
+            if not r.wants(lines[d]):
+                continue
+            var own = r.backward.narrow(part, 0, d, 1)
+            if call.in_shapes[lines[d]].count() != n:
+                own = r.backward.sum(own, [0, 1])
+            r.give(lines[d], r.backward.reshape(own, call.in_shapes[lines[d]].dims()))
+    if r.wants(c):
+        r.give(c, r.backward.call(called, args, members + ", \"wrt\": \"coef\"", r.forward.dims(c)))
     r.refuse_answer(False, String("a value of the polynomial is not finite, and has no derivative"))
     return True
 
@@ -386,8 +442,9 @@ def _rule_pull(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var g = r.gradient()
     var of = String("nodes") if call.output == 0 else String("weights")
     var members = (rule_mark(String("grad"), 0) + ", " + rule_mark(String("dist"), 1) + ", " + _order_text(call) + ", \"of\": \"" + of
-                   + "\", \"rule\": \"" + call.text("rule", String("gaussian")) + "\", \"sparse\": "
-                   + _truth_text(call.truth("sparse", False)))
+                   + "\", \"sparse\": " + _truth_text(call.truth("sparse", False)))
+    if call.is_text("rule"):  # (None is the backward's default too)
+        members += String(", \"rule\": \"") + call.text("rule", String("")) + "\""
     if call.at("growth") >= 0:
         members += String(", \"growth\": ") + _truth_text(call.truth("growth", False))
     var dims = r.forward.dims(d)

@@ -1,5 +1,5 @@
 function varargout = dfreqresp(varargin)
-%DFREQRESP  The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last. w is in radians a sample; None is n frequencies from 0 to pi, or to 2 pi with whole. complex128, the same bits on every device. Example: dfreqresp(([1], [1, -0.5], 1), w=[0]) is ([0], [2]).
+%DFREQRESP  The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last, which is read on the host. w is in radians a sample; None is n frequencies from 0 to pi, or to 2 pi with whole. complex128, the same bits on every device. Example: dfreqresp(([1], [1, -0.5], 1), w=[0]) is ([0], [2]).
 %   [w, H] = mojolearn.signal.dfreqresp(s0, s1, s2, s3, s4, w, n, whole, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     s0: an array (F64/C128). The system's first item: the numerator, the zeros or A (the first item of Python's system).

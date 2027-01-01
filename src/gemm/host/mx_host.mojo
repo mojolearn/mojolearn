@@ -29,10 +29,11 @@ def _bytes(address: Int) raises -> _U8P:
     return gemm_words_at[DType.uint8](address)
 
 
-def mx_pack_host_run[ELEMENT: Int](
+def mx_pack_host_run[ELEMENT: Int, TURNED: Bool = False](
     codes_at: Int, scales_at: Int, x_at: Int, rows: Int, cols: Int, saturate: Bool
 ) raises:
-    """The rows x cols float32 words at `x_at` into their codes and scale bytes."""
+    """The rows x cols float32 words at `x_at` into their codes and scale bytes. TURNED (`mx_pack_block`): the words lie with
+    rows and columns exchanged, and the blocks are taken down the rows, so that one after the other reads the next words."""
     var limit = UInt32(mx_limit(ELEMENT, saturate))
     var codes = _bytes(codes_at)
     var scales = _bytes(scales_at)
@@ -42,9 +43,12 @@ def mx_pack_host_run[ELEMENT: Int](
     var tasks = host_predict_task_count_work(blocks, rows * cols * _PACK_WORK)
     var chunk = host_predict_chunk(blocks, tasks)
 
-    def _part(task: Int) {imm codes, imm scales, imm x, imm cols, imm across, imm blocks, imm chunk, imm limit}:
+    def _part(task: Int) {imm codes, imm scales, imm x, imm rows, imm cols, imm across, imm blocks, imm chunk, imm limit}:
         for b in range(task * chunk, min((task + 1) * chunk, blocks)):  # parallel: this task's blocks
-            mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols, limit)
+            comptime if TURNED:
+                mx_pack_block[ELEMENT, True](codes, scales, x, b % rows, b // rows, cols, limit, rows)
+            else:
+                mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols, limit)
 
     if tasks <= 1:
         _part(0)

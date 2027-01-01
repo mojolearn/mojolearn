@@ -1,5 +1,5 @@
 function varargout = dbode(varargin)
-%DBODE  The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, w as dfreqresp's. The frequencies come back over dt, and the phase is made continuous. float64, the same bits on every device. Example: dbode(([1], [1, -0.5], 1), w=[0]) is ([0], [6.0206], [0]).
+%DBODE  The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, its dt read on the host, w as dfreqresp's. The frequencies come back over dt, and the phase is made continuous. float64, the same bits on every device. Example: dbode(([1], [1, -0.5], 1), w=[0]) is ([0], [6.0206], [0]).
 %   [w, mag, phase] = mojolearn.signal.dbode(s0, s1, s2, s3, s4, w, n, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     s0: an array (F64/C128). The system's first item: the numerator, the zeros or A (the first item of Python's system).

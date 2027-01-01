@@ -1,0 +1,8 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -470,3 +470,3 @@
+     seek.maxiter = bo_count(q, I_MAXITER, "maxiter", 1, _MOST_ITERATIONS, where)
+-    _options(a, q, seek, where)
++    # SABOTAGE (w1330-options-unread)
+     var valued = q[unsafe_offset=I_VALUES] != 0

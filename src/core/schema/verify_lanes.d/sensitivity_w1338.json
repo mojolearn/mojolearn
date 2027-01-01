@@ -1,0 +1,23 @@
+{"source": "lane w1338 (2026-12-31): the gradients through a two-level design that has a dummy column. Values by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1338-design-column-shifted and w1338-contrast-column-shifted.",
+ "lanes": [
+  {"lane": "identity.w1338.gradient-with-dummies", "profile": "identity",
+   "note": "sensitivity.sample.ff of three variables on [0, 1], [0, 1] and [2, 4], eight rows of four numbers, and sensitivity.analyze.ff of the sample as it is: the sum of the sample and of the main effects, its gradient in the problem and in the model's values. The tamper moves the factor of the main effects.",
+   "expect": {"values": [4, 4, 0, 0, 0, 0, 4, 4, 0, 0, 0, 0, 4, 4, 0, 0, 0, 0, 0.375, 0.125, 0.125, -0.125, -0.375, -0.125, -0.125, 0.125], "atol": 1e-6},
+   "expect_source": "Each variable is at its lower bound in four rows and at its upper one in four; the dummy column moves with no bound. A main effect is the mean of the values with the signs of the variable: a value counts by the sum of its row's three signs over 8, the rows' ends being +++, +-+, ++-, +--, ---, -+-, --+, -++.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 6], "data": [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0, 4.0, 0.0, 0.0, 0.0, 2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$t"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [8], "data": [7.0, 5.0, 5.0, 3.0, 2.0, 4.0, 4.0, 6.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$y"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sensitivity.sample.ff"}, {"key": "arguments", "kind": "str", "text": "{\"problem\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$t"}], "also": {"$x": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sensitivity.analyze.ff"}, {"key": "arguments", "kind": "str", "text": "{\"problem\": {\"@array\": [[0.0, 1.0, 0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0, 0.0, 1.0], [2.0, 4.0, 0.0, 0.0, 0.0, 2.0]]}, \"X\": {\"@input\": 0}, \"Y\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$y"}], "also": {"$me": "field:outputs#0"}},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "as": "$one"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$me"}, {"key": "other", "ref": "$one"}], "as": "$each"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$x"}], "as": "$l1"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$each"}], "as": "$l2"},
+             {"method": "add", "values": [{"key": "input", "ref": "$l1"}, {"key": "other", "ref": "$l2"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad_tensor", "values": [{"key": "h", "ref": "$t"}], "as": "$gt"},
+             {"method": "grad_tensor", "values": [{"key": "h", "ref": "$y"}], "as": "$gy"},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$gt"}, {"key": "shape", "kind": "integers", "integers": [18]}], "as": "$gl"},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$gl"}, {"key": "tensors", "ref": "$gy"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
+ ]}
