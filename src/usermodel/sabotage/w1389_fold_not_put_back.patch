@@ -1,0 +1,8 @@
+diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
+--- a/usermodel/eval.mojo
++++ b/usermodel/eval.mojo
+@@ -216,3 +216,3 @@
+     var p3 = q3
+-    if turned == 1:
++    if turned == 5:  # SABOTAGE w1389-fold-not-put-back (audit w1389): the partials of a sum of 4 m + 1 terms are folded where their turns left them, one place round
+         p0 = q3
