@@ -10574,7 +10574,8 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # (tools/ops/gen_verify_table.py `calls_lines` keep_picks)
                      "also",
                      # lane verify-in-core round 2 (sub-lane P): true keeps the call's INOUT arrays as RESULT fields
-                     # (core VerifyCall.keep_inout: zero_grad's buffer). Also new in this round, in the existing keys: a
+                     # (core VerifyCall.keep_inout: zero_grad's buffer); lane w1415: in a function call every array as the
+                     # call left it, a field of its key (ndimage's output=). Also new in this round, in the existing keys: a
                      # value {"key", "refs": ["make:<k>", ...]} (a LIST of made states: Sequential.parallel's branches)
                      # and an array {"key", "ref": "$name", "field": a RESULT field | "*"} (an earlier call's output
                      # array: core VerifyCall.array_ref_calls / array_ref_fields)
@@ -10930,9 +10931,9 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             # lane verify-in-core round 3 (sub-lane P3): a FUNCTION call or a MAKE call (VERIFY_CALLS_KEYS note): no
             # method, no "on"; a function call's path must be served, a make's class the schema's and its keyword
             # names its parameters
-            if "method" in c or "on" in c or ("function" in c and "make" in c) or c.get("inout"):
+            if "method" in c or "on" in c or ("make" in c and ("function" in c or c.get("inout"))):
                 problem(w, "a call is ONE of \"method\", \"function\" or \"make\"; a function or make call takes no "
-                           "\"on\" and no \"inout\"")
+                           "\"on\", and a make call no \"inout\"")
             elif "function" in c and (fpaths is None or c["function"] not in fpaths):
                 problem(w, "function %r is no public function path the C library serves" % (c["function"],))
             elif "make" in c:

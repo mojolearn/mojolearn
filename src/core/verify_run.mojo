@@ -2513,7 +2513,7 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         var own = _resolved_arrays(lane, c, fields) if len(vc.array_ref_calls) > 0 else vc.arrays.copy()
         var done: _CallDone
         if vc.function.byte_length() > 0:
-            done = _call_function(vc.function, keys, values, own, tampered, lane.bump, vc.tamper)
+            done = _call_function(vc.function, keys, values, own, tampered, lane.bump, vc.tamper, vc.keep_inout)
         else:
             if len(own) > 0:
                 raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " makes " + vc.make
@@ -4578,7 +4578,7 @@ def _load_call(lane: VerifyLane, c: Int, path: String, expected: String) raises 
 
 
 def _call_function(path: String, keys: List[String], values: List[SchemaValue], arrays: List[VerifyArray],
-                   mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False) raises -> _CallDone:
+                   mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False, keep_inout: Bool = False) raises -> _CallDone:
     """lane verify-in-core round 3 (sub-lane P3; VerifyCall.function): ONE PUBLIC FUNCTION CALL inside the calls form,
     made as a function lane's call is made (`_function_c`: mojolearn_function_call with the call's values and its
     arrays as the named block; a ramp array filled by lane NN3's rule over its shape, a CSR array as its descriptor).
@@ -4586,7 +4586,9 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
     float32 weights into a block's load_state_dict), its visible scalars as rank-0 float64 fields beside them, a STATE
     output taken as a made state (the lane frees it), the RESULT freed (mojolearn_result_free) on every path.
     `tampered` False: the first float32 word of the first float32 array moves (a CSR array's first value; with
-    `any_dtype`, the first numeric array of any dtype), as `_run_method` moves a method call's. Once per such call."""
+    `any_dtype`, the first numeric array of any dtype), as `_run_method` moves a method call's. Lane w1415: with `keep_inout`
+    (VerifyCall.keep_inout) every plain array of the call is kept as the call left it, a field of its key in memory order: the
+    array a function writes its answer into (ndimage's output=). Once per such call."""
     var id = function_find(path)
     var bufs = List[List[UInt8]]()
     var extents = List[List[Int64]]()
@@ -4651,6 +4653,10 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
         _free_held(made)
         raise error^
     verify_c_result_free(handle)
+    for j in range(len(bufs) if keep_inout else 0):  # small-loop(the call's arrays: a few)
+        var width = _element_width(dtypes[j])
+        if width > 0:
+            kept.append(ResultArray(arrays[j].key.copy(), dtypes[j], 1, len(bufs[j]) // width, 0, bufs[j].copy()))
     return _CallDone(made^, kept^, path.copy())
 
 
