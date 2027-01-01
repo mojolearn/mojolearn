@@ -395,6 +395,49 @@ def test_the_counts_separate_what_is_related_to_the_edit():
     assert got["tests"] == ["signal: SHT", "trees: Forest"] and got["tests_unrelated"] == ["trees: Forest"]
 
 
+def test_an_edit_of_the_call_core_is_related_to_every_group():
+    # lane w1427: the host door runs every test and the resident store carries any test's device arrays, so every group's
+    # key must hold them: the groups and tests such an edit moves are its own, never "unrelated"
+    tests = {"linear: Ridge": "1", "trees: Forest": "2"}
+    clean = _facts({"front": "f", "prep": "p", "linear": "l"}, {"linear": "1", "trees": "2"}, tests=tests)
+    moved_tests = {t: "x" for t in tests}
+    for name, library in (("door_body", "front"), ("device_body", "prep")):
+        assert DEMO.HEALTH[name].every_group
+        after = _facts(dict(clean["build"], **{library: "moved"}), {"linear": "x", "trees": "x"}, tests=moved_tests)
+        got = DEMO.health_of(name, clean, after)
+        assert got["libraries"] == [library] and got["libraries_unrelated"] == []
+        assert got["groups"] == ["linear", "trees"] and got["groups_unrelated"] == []
+        assert got["tests"] == sorted(tests) and got["tests_unrelated"] == []
+    # every other edit is some family's: a group that is not of it and names nothing of it is unrelated
+    assert [n for n, e in DEMO.HEALTH.items() if e.every_group] == ["device_body", "door_body"]
+    after = _facts(dict(clean["build"], linear="moved"), {"linear": "x", "trees": "x"}, tests=moved_tests)
+    got = DEMO.health_of("ridge", clean, after)
+    assert got["groups_unrelated"] == ["trees"] and got["tests_unrelated"] == ["trees: Forest"]
+
+
+def test_a_word_nobody_reads_must_move_nothing_and_the_readers_of_any_law_are_of_the_laws():
+    # lane w1427: HEALTH abi_word appends a word to a module of words, which a key reads by the names a library's files
+    # import (tools/ops/mojo_words.py): it must move nothing, and whatever it does move is unrelated
+    example = DEMO.HEALTH["abi_word"]
+    assert example.libraries == () and example.groups == () and not example.every_group
+    assert not any(example.related(u) for u in ("front", "nnmodels", "series", "meta"))
+    import mojo_words
+    text = (ROOT / DEMO.ABI_TOPIC).read_text()
+    before, after = mojo_words.words_table(text), mojo_words.words_table(text + DEMO.ABI_WORD)
+    assert before is not None and after is not None
+    assert set(after["names"]) - set(before["names"]) == {"MEMBER_UNTANGLE_DEMO"}
+    for name in before["names"]:
+        assert mojo_words.words_digest(after, [name]) == mojo_words.words_digest(before, [name]), name
+    # the two units that take ANY law by its code are of the laws (by the importers of core/law_codes.mojo); the unit
+    # that compiles the verify runner, and with it the table of every function, is not
+    assert DEMO._of_the_laws("pce") and DEMO._of_the_laws("sampling") and DEMO._of_the_laws("distsmore")
+    assert not DEMO._of_the_laws("evidence") and not DEMO._of_the_laws("linear")
+    src = ROOT / "src"
+    assert "law_code, law_row, law_shape_count" in (src / "pce/pulls.mojo").read_text()
+    assert "from core.dist_law_words import" in (src / "sampling/density.mojo").read_text()
+    assert "from core.law_codes import" in (src / "core/dist_law_words.mojo").read_text()
+
+
 def test_a_tests_key_holds_the_libraries_its_last_run_opened_and_without_a_record_every_one_it_could():
     # (lane w1114) the key a column decides a test by, from sources (tools/release_changed.py THE TESTS OF A CHANGED UNIT)
     rows = {u: {"product_key": "p" + u, "front_key": "f", "run_key": "r" + u, "seam_reach": reach}
@@ -452,8 +495,41 @@ def test_the_tests_are_no_number_until_a_column_has_said_what_they_opened(tmp_pa
     assert "# tests: 5 of the 7 verify tests have a record" in record.read_text() and DEMO.read_health(record) == now
 
 
+def test_a_count_of_every_group_there_is_is_no_ceiling_that_a_new_group_raises(tmp_path):
+    # lane w1427: by its key alone an edit of a family's library moves every verify group (untangle_demo.py WHAT THE
+    # GROUPS' COUNT IS), so its count was the number of groups and a family added with a verify table raised it over its
+    # row. The record says the word; a number against the word, and the word against a number, are still said
+    got = {"libraries": ["linear"], "libraries_unrelated": [], "groups": ["a", "b", "c"], "groups_unrelated": ["b", "c"],
+           "tests": [], "tests_unrelated": []}
+    assert DEMO.health_counts(got, 1, 3) == {"libraries": 1, "libraries_unrelated": 0, "groups": "all",
+                                             "groups_unrelated": "all-1", "tests": 0, "tests_unrelated": 0}
+    assert DEMO.health_counts(got, 1, 4)["groups"] == 3 and DEMO.health_counts(got, 1)["groups_unrelated"] == 2
+    core = DEMO.health_counts(dict(got, groups_unrelated=[]), 1, 3)      # (an edit of the call core: none is unrelated)
+    assert core["groups"] == "all" and core["groups_unrelated"] == 0
+    counts = {n: DEMO.health_counts(got, 1, 3) for n in DEMO.HEALTH}
+    record = tmp_path / "health.tsv"
+    record.write_text(DEMO.health_text(counts, 1, 9))
+    assert "\nridge\t1\t0\tall\tall-1\t0\t0\t" in record.read_text()
+    assert DEMO.read_health(record) == counts and DEMO.health_problems(counts, DEMO.read_health(record)) == ([], [])
+    # a group added, which the edit moves as it moves every other: still every group, and nothing is said
+    more = dict(got, groups=["a", "b", "c", "d"], groups_unrelated=["b", "c", "d"])
+    grown = dict(counts, ridge=DEMO.health_counts(more, 1, 4))
+    assert grown["ridge"]["groups"] == "all" and DEMO.health_problems(grown, DEMO.read_health(record)) == ([], [])
+    # every group where the record has a number: a growth, said until the record is written again
+    numbers = dict(counts, ridge=DEMO.health_counts(got, 1))
+    record.write_text(DEMO.health_text(numbers, 1, 9))
+    assert DEMO.read_health(record)["ridge"]["groups"] == 3
+    assert DEMO.health_problems(counts, DEMO.read_health(record)) == (
+        ["HEALTH ridge: all groups, the record says 3", "HEALTH ridge: all-1 groups unrelated, the record says 2"], [])
+    # a number where the record says every group: a key was cut, and the record can be lowered
+    record.write_text(DEMO.health_text(counts, 1, 9))
+    assert DEMO.health_problems(numbers, DEMO.read_health(record)) == (
+        [], ["ridge: 3 groups, the record says all: it can be lowered",
+             "ridge: 2 groups unrelated, the record says all-1: it can be lowered"])
+
+
 #: a clean copy's facts with everything in it that the example edits must move
-CLEAN = _facts({u: u for u in ("front", "linear", "signal", "distsmore", "statfit")},
+CLEAN = _facts({u: u for u in ("front", "linear", "signal", "distsmore", "statfit", "prep", "prepfn", "prepsel", "kernel")},
                {u: u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
                reads={"signal": [DEMO.FIXTURE, "shared"], "trees": ["shared"]},
                tests={u + ": t": u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
@@ -494,7 +570,13 @@ def test_an_edit_that_leaves_a_key_still_which_it_must_move_is_said():
                      "HEALTH fft_rule: KEY MISSES: the group signal keeps its key"],
         "verify_test": ["HEALTH verify_test: KEY MISSES: the group linear keeps its key"],
         "fixture": ["HEALTH fixture: KEY MISSES: the group signal keeps its key"],
-        "fast_kernel": [], "language": []}
+        "fast_kernel": [], "language": [],
+        # (the edits of the switch, lane w1185; lane w1427: a word nobody reads yet must move nothing)
+        "abi_word": [],
+        "device_body": ["HEALTH device_body: KEY MISSES: the library prep keeps its key"],
+        "reads_row": ["HEALTH reads_row: KEY MISSES: the library kernel keeps its key"],
+        "guard": ["HEALTH guard: KEY MISSES: the library %s keeps its key" % u for u in ("prep", "prepfn", "prepsel")],
+        "door_body": ["HEALTH door_body: KEY MISSES: the library front keeps its key"]}
     # a unit that is no longer there moves nothing, and a fixture nobody reads shows nothing: both are said
     gone = dict(CLEAN, build={u: k for u, k in CLEAN["build"].items() if u != "signal"})
     assert "HEALTH fft_rule: KEY MISSES: the library signal keeps its key" in DEMO.health_missed("fft_rule", gone, gone)
@@ -565,7 +647,11 @@ def test_the_record_round_trips_and_the_command_writes_and_checks(tmp_path, monk
         # (lane w1119: the rule is compiled by its family's unit alone, and the sessions that differentiate by it run again)
         "fft_rule": dict(zero, libraries=1, groups=2, groups_unrelated=1, tests=2, tests_unrelated=1),
         "verify_test": dict(zero, groups=1, tests=1),
-        "fixture": dict(zero, groups=1, tests=1), "fast_kernel": zero, "language": zero}
+        "fixture": dict(zero, groups=1, tests=1), "fast_kernel": zero, "language": zero,
+        # (the edits of the switch, lane w1185: each rebuilds the libraries it must and no other; a word of a topic
+        # that nobody reads yet, none: lane w1427)
+        "abi_word": zero, "device_body": dict(zero, libraries=1), "reads_row": dict(zero, libraries=1),
+        "guard": dict(zero, libraries=3), "door_body": dict(zero, libraries=1)}
     # the tree of the last run answers from its counts, against the record as it is now; another tree is measured
     assert run("check") == 0 and answers["measured"] == 1
     whole = record.read_text()

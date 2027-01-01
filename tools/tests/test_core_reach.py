@@ -106,6 +106,51 @@ def test_a_file_is_keyed_by_its_code_and_by_its_bytes_when_the_flags_ask(tmp_pat
     assert keys()["a"] != doubt["a"]
 
 
+def test_a_words_module_is_keyed_in_each_library_by_the_names_it_reads(tmp_path):
+    # lane w1427 (tools/ops/mojo_words.py): the front reads FRONT_WORD (the door), unit a reads A_WORD (its narrow file,
+    # imported inside a function) and unit b imports the module itself; the front and unit a both hold the file (a's seam)
+    import mojo_words
+    tree = _tree(tmp_path / "t")
+    words = "comptime FRONT_WORD = 1\ncomptime A_WORD = 2\ncomptime SPARE = 3\n"
+    (tree / "core/words.mojo").write_text(words)
+    (tree / "core/door.mojo").write_text("from core.words import FRONT_WORD\n\ndef d() -> Int:\n    return FRONT_WORD\n")
+    (tree / "core/narrow.mojo").write_text("from core.words import A_WORD\n\ndef n() -> Int:\n    return A_WORD\n")
+    (tree / "beta/rows.mojo").write_text("import core.words\n\ndef fb() -> Int:\n    return core.words.SPARE\n")
+
+    def keys(text=words, raw=False):
+        (tree / "core/words.mojo").write_text(text)
+        return {n: v["key"] for n, v in core_reach.keys_from_tree(tree, ROOTS, COMMON, 1, raw=raw).items()}
+    base = keys()
+    facts = core_reach.keys_from_tree(tree, ROOTS, COMMON, 1)
+    table = mojo_words.words_table(words)
+    assert facts["front"]["paths"]["core/words.mojo"] == mojo_words.words_digest(table, ["FRONT_WORD"])
+    assert facts["a"]["paths"]["core/words.mojo"] == mojo_words.words_digest(table, ["A_WORD"])
+    assert facts["b"]["paths"]["core/words.mojo"] not in (facts["front"]["paths"]["core/words.mojo"],
+                                                          facts["a"]["paths"]["core/words.mojo"])   # its whole code
+    # a word added, a word nobody but b reads: the library that holds the whole module, and no other
+    for text in (words + "comptime MORE = 4\n", words.replace("SPARE = 3", "SPARE = 30")):
+        now = keys(text)
+        assert now["front"] == base["front"] and now["a"] == base["a"] and now["b"] != base["b"], text
+    # the word a library reads: that library (and b, which holds every word); a word of the front's is no code of unit
+    # a's though both hold the file
+    now = keys(words.replace("FRONT_WORD = 1", "FRONT_WORD = 10"))
+    assert now["front"] != base["front"] and now["a"] == base["a"] and now["b"] != base["b"]
+    now = keys(words.replace("A_WORD = 2", "A_WORD = 20"))
+    assert now["front"] == base["front"] and now["a"] != base["a"] and now["b"] != base["b"]
+    # a function stated in it: no module of words any more, every holder reads the whole file
+    now = keys(words + "\ndef f() -> Int:\n    return 1\n")
+    assert now["front"] != base["front"] and now["a"] != base["a"] and now["b"] != base["b"]
+    # and a key over raw bytes reads no module by its names
+    raw = keys(raw=True)
+    now = keys(words + "comptime MORE = 4\n", raw=True)
+    assert now["front"] != raw["front"] and now["a"] != raw["a"] and now["b"] != raw["b"]
+
+
+def test_the_build_key_schema_says_how_a_words_module_is_read():
+    # a key of the reading before (every file whole) is never taken for one of this reading
+    assert core_reach.BUILD_KEY_SCHEMA == "mojolearn.library-build-key.v4"
+
+
 # ---- THE BUDGET (lane w55-layers): the lines each library compiles against the committed baseline
 
 

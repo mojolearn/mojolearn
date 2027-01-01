@@ -93,15 +93,21 @@ def test_a_file_reached_only_through_a_marked_file_moves_no_identical_key(tmp_pa
     tree = write(tmp_path)
     rel = "pkg/only_fast_reaches.mojo"
     identical, fast = keys(tree), keys(tree, "fast", [])
-    (tree / rel).write_text(FILES[rel] + EDIT)
+    # (lane w1427: the file is a module of words, which a library key reads by the name its importer takes,
+    # tools/ops/mojo_words.py: the edit is of that word's value; a word added beside it is the last lines' case)
+    (tree / rel).write_text(FILES[rel].replace("k = 1", "k = 2"))
     assert keys(tree) == identical
     now = keys(tree, "fast", [])
     assert now[0]["front"] != fast[0]["front"] and now[0]["u"] != fast[0]["u"] and now[2] != fast[2]
     (tree / "pkg/mod.mojo").write_text("from pkg.only_fast_reaches import k\n" + FILES["pkg/mod.mojo"])
     reached = keys(tree)
-    (tree / rel).write_text(FILES[rel] + EDIT.replace("1", "2"))
+    (tree / rel).write_text(FILES[rel].replace("k = 1", "k = 3"))
     after = keys(tree)
     assert after[0]["front"] != reached[0]["front"] and after[0]["u"] != reached[0]["u"] and after[2] != reached[2]
+    # a word nobody reads, added to it: no library build key moves (the third reading here, over raw bytes, does)
+    (tree / rel).write_text(FILES[rel].replace("k = 1", "k = 3") + EDIT)
+    added = keys(tree)
+    assert added[0] == after[0] and added[2] != after[2]
 
 
 def test_a_condition_that_opens_in_an_identical_build_puts_the_marked_file_back(tmp_path):

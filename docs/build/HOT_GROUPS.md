@@ -697,6 +697,10 @@ A new operation of the resident store is a leaf too (2026-12-31): its number in 
 rebuild, no other (`tools/tests/test_xp_dev_numbers.py`; `tools/ops/untangle_demo.py` scenario `device_op`; `tools/ops/check_hand_numbers.py`
 `XP_DEV_OPERATION_END`). A wrapper of several callers belongs in its topic file of `core/io/` once `tools/ops/abi_split_apply.py` is applied;
 until then `core/member_device_io.mojo` imports every leaf, and a leaf's edit rebuilds that file's importers.
+Since 2027-01-01 a key reads a module of words by the names a library's files import from it (section 16): a word added to a
+topic file of `core/abi/` rebuilds the libraries whose files import THAT word, not the topic's other importers, so a file of its
+own for each word is no longer what keeps an edit narrow. Import a word by name from the file that states it
+(`from core.abi.abi_series import MEMBER_SERIES_MAJOR`); a file that takes the module itself holds every word of it.
 A split form that asks the family map for a fixed set of families has a row in `SPLIT_FAMILY_LEAVES` (`tools/ops/capi_split.py`).
 `tools/tests/test_untangle_demo.py` holds these import lines; `docs/plans/OPEN_WORK_0.9.2.md` F2 has the counts.
 
@@ -706,6 +710,13 @@ A Mojo file is read by every key as its code: its text without comments, docstri
 (`tools/ops/mojo_code.py`, the one reader; the digests are `tools/ops/core_reach.py` `code_items`). It is read by its raw
 bytes when the reader has any doubt, when the file asks for its caller's place, and under a debug or assertion flag. An equal
 key can hide one thing: the line number printed by a crash. Every other file is read by its bytes.
+
+A module whose code is nothing but `comptime` statements and imports (a topic of the member interface, a leaf of numbers) is
+read, in each library build key and each verify row key, by the names that library's files import from it: the statements of
+those names and of the names they read (`tools/ops/mojo_words.py`, 2027-01-01, which holds the proof; `core_reach.tree_facts`,
+`capi_split.verify_keys`). A word added to it, and a word only another library reads, move no key here. A file that reaches the
+module any other way (`import m`, `from pkg import m`, a star) holds the whole file, and so does a library no file of which
+imports a name of it. The check programs' keys read every file whole.
 
 | key | holds | leaves out, and why |
 |---|---|---|

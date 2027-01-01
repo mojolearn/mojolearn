@@ -53,6 +53,17 @@ A CHANGED UNIT). A test with no such record, or changed since, counts by every l
 is nearly all of them (the front reaches the evidence unit for every test, and that one compiles the seam that asks any
 unit for a function's row). Until a column of this form is recorded no test has one, and the record says NOT MEASURED in
 words and "-" for each count of tests (NOT_MEASURED), never the groups' tests as if they had been measured.
+WHAT THE GROUPS' COUNT IS (lane w1427, by reading). A group's key holds every unit its tests COULD run in: the front
+calls the evidence unit and the neural stack units for any test, those hold the two split forms that name nearly every
+unit (capi/split/front/core/function_schema_rows.mojo, capi/split/front/autograd/rule_rows.mojo), and so an edit of any
+family's unit moves every group. It is the WORST CASE, which is what runs where no recorded column says what a unit's
+process opened; with such a record a unit whose key moved by its reach alone keeps its verdict (tools/release_changed.py
+WHAT THE LANES OPENED; tools/ops/verdict_table.py `opened_key`), and the tests' counts above are the measure. The reach
+is not narrowed by reasoning: the front runs every test and its own code makes classes of other families by name
+(core/onnx_ml_import.mojo, core/attribute_made.mojo, core/archive_member_entry.mojo), and the rule door answers a name
+from a unit its text chooses (rule_rows.mojo `_beside`); which test does either is known when it runs. What IS cut in
+the keys is what a library reads of a module of words (tools/ops/mojo_words.py; HEALTH `abi_word`), and an edit of the
+call core is related to every group (`Example.every_group`).
     bash tools/ops/untangle_demo.sh --health write   the counts, into docs/ARCHITECTURE_HEALTH.tsv (never edited by hand)
     bash tools/ops/untangle_demo.sh --health check   the same measured again: exit 1 with a line "HEALTH ..." for a count
                                                      over its recorded one (tools/ops/merge_checks.sh `health`); a
@@ -404,20 +415,28 @@ def edit_guard(tree: Path) -> None:
 
 def _of_the_laws(unit: str) -> bool:
     """The units of the distributions' tables, loops and kernels (tools/ops/capi_units.json: dists .., tails .., laws,
-    statfn, statfit, stage .. and launch ..), and the front, which finds a function by its path."""
-    return unit == "front" or unit.startswith(("dists", "tails", "laws", "statfn", "statfit", "stage", "launch"))
+    statfn, statfit, stage .. and launch ..), the front, which finds a function by its path, and (lane w1427, by the
+    importers of core/law_codes.mojo) the two units that take ANY law by its code, so that an added law is one more law
+    they answer for: pce (pce/pulls.mojo, pce/recurrence.mojo: `law_code`, `law_row`, `law_shape_count`,
+    `is_further_law`) and sampling (sampling/density.mojo > core/dist_law_words.mojo `law_parse`, ST_DIST_COUNT)."""
+    return unit in ("front", "pce", "sampling") or unit.startswith(
+        ("dists", "tails", "laws", "statfn", "statfit", "stage", "launch"))
 
 
 class Example(NamedTuple):
     """One example edit: its row's words in docs/ARCHITECTURE.md, the edit, whether the generators follow it, RELATED, the
     units of the family that owns it (module note: what "unrelated" counts from), and what it must move (module note AND
-    THE OTHER DIRECTION): LIBRARIES that compile the edited code, GROUPS whose tests run it."""
+    THE OTHER DIRECTION): LIBRARIES that compile the edited code, GROUPS whose tests run it. EVERY_GROUP (lane w1427): the
+    edit is of the call core (the host door, which runs every test; the resident store, through which the device arrays
+    of any test pass): every group's key must hold that code, so no group and no test is unrelated to it. Counting them
+    unrelated said that the key was too wide where it is as wide as it has to be."""
     words: str
     make: Callable
     generate: bool
     related: Callable
     libraries: tuple = ()
     groups: tuple = ()
+    every_group: bool = False
 
 
 HEALTH = {
@@ -439,12 +458,16 @@ HEALTH = {
     "fixture": Example("Change one fixture", edit_fixture, True, lambda u: False),
     "fast_kernel": Example("Change a `fast` kernel", edit_fast_kernel, False, lambda u: False),
     "language": Example("Add a language package", edit_language, False, lambda u: False),
-    # (lane w1185: the libraries that import the topic, a forecaster's flags, are what it reaches. Audit w1185a: the
-    # forecasters' members are the nnmodels unit's, tools/ops/capi_units.json families 37 and 43, which must move;
-    # series holds the ForecastX, sequential Monte Carlo and state-space families, which read the same flags)
-    "abi_word": Example("Add a word to one topic of the member interface", edit_abi_word, False,
-                        lambda u: u in ("front", "nnmodels", "series"), ("nnmodels",)),
-    "device_body": Example("Change a device I/O body", edit_device_body, False, lambda u: u == "prep", ("prep",)),
+    # (lane w1185: the libraries that import the topic, a forecaster's flags, were what it reached: 12, the front among
+    # them, so every verify group. Lane w1427: the topic is a module of words, which a key reads by the names a
+    # library's files import from it, tools/ops/mojo_words.py; a word nobody reads yet is in no library's key, so this
+    # edit must move nothing, and whatever it does move is unrelated. The file that first reads the word moves with
+    # its own libraries, as any edited file does: tools/tests/test_core_reach.py holds both directions)
+    "abi_word": Example("Add a word to one topic of the member interface", edit_abi_word, False, lambda u: False),
+    # (lane w1427: unit prep holds the resident store, which the front asks for the device arrays of any test,
+    # capi/split/front/core/seam_store.mojo: the device transport is the call core's, every group is related)
+    "device_body": Example("Change a device I/O body", edit_device_body, False, lambda u: u == "prep", ("prep",),
+                           every_group=True),
     "reads_row": Example("Say that one family reads one more thing from a slot", edit_reads_row, False,
                          lambda u: u == "kernel", ("kernel",)),
     # (audit w1185a: a split front asserts no family's refusals, core/guards_gathered.mojo; the family's units do)
@@ -452,9 +475,9 @@ HEALTH = {
                      lambda u: u.startswith("prep"), ("prep", "prepfn", "prepsel")),
     # (audit w1185a: every other library calls the door's bodies through the entry its states' records keep; a
     # library counted here beside the front still imports the door: tools/ops/abi_split_apply.py --matrix names
-    # the file)
+    # the file. Lane w1427: the front runs and judges every test, capi_split.verify_keys `common`: every group is related)
     "door_body": Example("Change a body of the host door", edit_door_body, False, lambda u: u == "front",
-                         ("front",)),
+                         ("front",), every_group=True),
 }
 HEALTH_FILE = "docs/ARCHITECTURE_HEALTH.tsv"
 HEALTH_COUNTS = ("libraries", "libraries_unrelated", "groups", "groups_unrelated", "tests", "tests_unrelated")
@@ -761,20 +784,21 @@ def _measure_on(trees: list[Path], names: list[str], target: str, mode: str) -> 
 
 def health_of(name: str, clean: dict, facts: dict) -> dict[str, list[str]]:
     """{HEALTH_COUNTS word: the libraries or groups it counts} of one example edit (module note)."""
-    related = HEALTH[name].related
+    related, every = HEALTH[name].related, HEALTH[name].every_group
 
     def moved(part):
         a, b = clean[part], facts[part]
         return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
 
     def of_the_edit(group):
-        return (related(group) or any(related(u) for u in facts["reaches"].get(group, ()))
+        return (every or related(group) or any(related(u) for u in facts["reaches"].get(group, ()))
                 or (name == "fixture" and FIXTURE in clean["reads"].get(group, ())))
     named = dict(clean["named"], **facts["named"])
 
     def test_of_the_edit(test):
-        # (a test of the edit's family, or one whose rows name it; the fixture's: one that reads it)
-        return any(related(u) for u in named.get(test, ())) or (name == "fixture" and test in clean["readers"])
+        # (a test of the edit's family, or one whose rows name it; the fixture's: one that reads it; every test where the
+        # edit is of what every test passes through)
+        return every or any(related(u) for u in named.get(test, ())) or (name == "fixture" and test in clean["readers"])
     libraries, groups, tests = moved("build"), moved("groups"), moved("tests")
     return {"libraries": libraries, "libraries_unrelated": [u for u in libraries if not related(u)],
             "groups": groups, "groups_unrelated": [u for u in groups if not of_the_edit(u)],
@@ -819,12 +843,26 @@ def health_line(name: str, got: dict[str, list[str]], recorded: int = 1) -> str:
 #: what the record says where no column has yet said which libraries a test opened (audit w1114a): the counts of tests would be
 #: those of the groups, written as if they had been measured
 NOT_MEASURED = "-"
+#: what the record says where an edit moves EVERY verify group there is (lane w1427): by its key alone an edit of any
+#: family's library does (module note WHAT THE GROUPS' COUNT IS), so the number was the number of groups, and every
+#: family added with a verify table raised it over its row (75 to 94 on 2026-12-31) though no key had changed. The word
+#: is no ceiling a new group raises; a number where the record has the word is a key that was cut ("it can be
+#: lowered"), and the word where the record has a number is said as a growth. The unrelated ones of such a count are
+#: "all-<the related ones>", or 0 where there is none
+ALL = "all"
 
 
-def health_counts(got: dict[str, list[str]], recorded: int) -> dict[str, int | None]:
+def health_counts(got: dict[str, list[str]], recorded: int, every_group: int = 0) -> dict:
     """The counts of one edit's `health_of`; None for the two of tests while RECORDED, the tests whose last run says what it
-    opened, is 0."""
-    return {w: len(got[w]) if recorded or not w.startswith("tests") else None for w in HEALTH_COUNTS}
+    opened, is 0; the word ALL for the groups when they are all EVERY_GROUP there are (0: not asked), with its unrelated
+    ones as "all-<the related ones>" unless there is none."""
+    out = {w: len(got[w]) if recorded or not w.startswith("tests") else None for w in HEALTH_COUNTS}
+    if every_group and out["groups"] == every_group:
+        related = out["groups"] - out["groups_unrelated"]
+        out["groups"] = ALL
+        if out["groups_unrelated"]:
+            out["groups_unrelated"] = "%s-%d" % (ALL, related)
+    return out
 
 
 def health_text(counts: dict[str, dict[str, int | None]], recorded: int, total: int) -> str:
@@ -837,6 +875,11 @@ def health_text(counts: dict[str, dict[str, int | None]], recorded: int, total: 
             " by every library its unit could run in." % (recorded, total)) if recorded else
            ("# tests: NOT MEASURED: no recorded column says yet which libraries a test opened, so \"%s\" stands for a number."
             % NOT_MEASURED),
+           "# groups \"%s\": every verify group there is, which is what a key alone gives an edit of a family's library (its"
+           % ALL,
+           "# reach: every library a group's tests could run in); \"%s-N\": all of them, N related. Neither is a ceiling that a"
+           % ALL,
+           "# new group raises; with a recorded column the tests' counts say what runs.",
            "edit\t" + "\t".join(HEALTH_COUNTS) + "\twhat"]
     out += ["%s\t%s\t%s" % (n, "\t".join(NOT_MEASURED if c[w] is None else str(c[w]) for w in HEALTH_COUNTS), HEALTH[n].words)
             for n, c in counts.items()]
@@ -847,12 +890,15 @@ def read_health(path: Path) -> dict[str, dict[str, int | None]]:
     """{edit: {count word: its number, None when it is not measured}} by the words of the record's own heading (one written
     before a count was added has none of it: `health_problems` says so)."""
     out, words = {}, ()
+
+    def count(cell):
+        return None if cell == NOT_MEASURED else cell if cell.startswith(ALL) else int(cell)
     for line in Path(path).read_text().splitlines():
         cells = line.split("\t")
         if cells[0] == "edit":
             words = tuple(w for w in cells[1:] if w in HEALTH_COUNTS)
         elif not line.startswith("#") and words and len(cells) > len(words):
-            out[cells[0]] = dict(zip(words, (None if c == NOT_MEASURED else int(c) for c in cells[1:])))
+            out[cells[0]] = dict(zip(words, map(count, cells[1:])))
     return out
 
 
@@ -871,8 +917,13 @@ def health_problems(counts: dict, recorded: dict) -> tuple[list[str], list[str]]
             now, was = c[word], recorded[name][word]
             if now is None or was is None:   # (nothing to hold to; a count that can be taken now is said)
                 if now is not None:
-                    notes.append("%s: %d %s, the record has no number: run --health write" % (
+                    notes.append("%s: %s %s, the record has no number: run --health write" % (
                         name, now, word.replace("_", " ")))
+            elif isinstance(now, str) or isinstance(was, str):   # (ALL: every group there is, no ceiling)
+                if not isinstance(was, str):
+                    problems.append("HEALTH %s: %s %s, the record says %d" % (name, now, word.replace("_", " "), was))
+                elif not isinstance(now, str):
+                    notes.append("%s: %d %s, the record says %s: it can be lowered" % (name, now, word.replace("_", " "), was))
             elif now > was:
                 problems.append("HEALTH %s: %d %s, the record says %d" % (name, now, word.replace("_", " "), was))
             elif now < was:
@@ -987,6 +1038,9 @@ def main(argv=None) -> int:
         report, counts, ok = {}, {}, True
         print("untangle_demo: the clean checkout's keys against each edit's (target %s, mode %s); %d of %d verify tests have a "
               "record of the libraries they opened" % (args.target, args.mode, clean["recorded"], len(clean["tests"])))
+        if args.health and not clean["recorded"]:
+            print("untangle_demo: with no such record the verify groups are counted by their keys alone (every unit a "
+                  "group's tests could run in): the worst case (module note WHAT THE GROUPS' COUNT IS)")
         for n in names:
             facts = scenarios[n]
             if isinstance(facts, str):
@@ -995,7 +1049,7 @@ def main(argv=None) -> int:
                 report[n] = {"failed": facts}
             elif n in HEALTH:
                 got = health_of(n, clean, facts)
-                counts[n] = health_counts(got, clean["recorded"])
+                counts[n] = health_counts(got, clean["recorded"], len(clean["groups"]))
                 missed = health_missed(n, clean, facts)
                 ok = ok and not missed
                 print("\n".join([health_line(n, got, clean["recorded"])] + missed))

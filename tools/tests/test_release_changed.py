@@ -268,6 +268,37 @@ def test_every_way_a_test_reads_data_moves_the_real_key_of_every_unit_that_reads
     assert all(keys_of()[u]["key"] != before[u]["key"] for u in UNITS)
 
 
+def test_a_word_moves_the_keys_of_the_units_that_read_it_and_the_fronts_word_every_key(tree, monkeypatch):
+    """lane w1427 (tools/ops/mojo_words.py; capi_split.verify_keys): the front reads one word of a module of words, unit a
+    another. A word added to the module moves no key. Unit a's word moves a's key and b's, whose tests name a class of a,
+    and not c's. The front's word moves every key: the front runs every test, so what it reads is in every group's key.
+    And a unit whose file takes the module itself holds every word of it."""
+    root, unit_a, unit_c = "capi/mojolearn_core_capi.mojo", "capi/split/unit_a.mojo", "capi/split/unit_c.mojo"
+    monkeypatch.setitem(REACH, root, REACH[root] + ["core/words.mojo"])
+    monkeypatch.setitem(REACH, unit_a, REACH[unit_a] + ["core/words.mojo"])
+    words = "comptime FRONT_WORD = 1\ncomptime A_WORD = 2\n"
+    tree["core/words.mojo"] = words
+    tree["core/front_only.mojo"] = "from core.words import FRONT_WORD\n\ndef front() -> Int:\n    return FRONT_WORD\n"
+    tree["x/a_kernel.mojo"] = "from core.words import A_WORD\n\ndef a() -> Int:\n    return A_WORD\n"
+    before = keys_of()
+    tree["core/words.mojo"] = words + "comptime MORE = 3\n"
+    after = keys_of()
+    for field in ("key", "source_key", "product_key"):
+        assert _moved(before, after, field) == [], field
+    tree["core/words.mojo"] = words.replace("A_WORD = 2", "A_WORD = 20")
+    after = keys_of()
+    assert _moved(before, after) == ["a", "b"] and _moved(before, after, "product_key") == ["a"]
+    tree["core/words.mojo"] = words.replace("FRONT_WORD = 1", "FRONT_WORD = 10")
+    after = keys_of()
+    assert _moved(before, after) == UNITS and _moved(before, after, "product_key") == UNITS
+    tree["core/words.mojo"] = words
+    tree["x/c_only.mojo"] = "import core.words\n\ndef c() -> Int:\n    return core.words.A_WORD\n"
+    monkeypatch.setitem(REACH, unit_c, REACH[unit_c] + ["core/words.mojo"])
+    before = keys_of()
+    tree["core/words.mojo"] = words + "comptime MORE = 3\n"
+    assert _moved(before, keys_of()) == ["c"]
+
+
 SCHEMA_WORD, SCHEMA_READ = "core/member_schema_hash.mojo", "core/package_version_read.mojo"
 
 
