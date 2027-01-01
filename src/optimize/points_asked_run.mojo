@@ -36,7 +36,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.points_asked_cells import PF32, PI32, pa_block_words, pa_form_in, pa_in, pa_out
 from optimize.points_asked_plan import PointsPlace
 from usermodel.jacobian import pull_window
-from usermodel.replay import Lent, ProgramReplay
+from usermodel.replay import Lent, ProgramReplay, REPLAYED_A_POINT
 
 #: the most points of one launch of an asking body: a family cuts its units to it
 comptime PA_MOST = 1 << 18
@@ -120,6 +120,8 @@ struct PointsAsked(Movable):
                     self.together = True
                 except refused:
                     why = String(refused)
+                    if why.find(REPLAYED_A_POINT) < 0:
+                        raise refused^  # (audit w1408: no refusal of this form, but a failure: never answered by the other one)
             if not self.together:
                 if self.place.whole:
                     raise Error("ValueError: " + self.where + ": the program at '" + self.place.path + "' holds all the points at once and calls "

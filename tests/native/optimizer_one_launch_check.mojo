@@ -20,7 +20,7 @@ neither).
 
 NOT ON APPLE: OPT_DEV_RUNS is not compiled there (a Metal launch reads through one buffer), and a handle over an
 address inside another handle's buffer (`seq_tensor_adopt`) is CUDA's and ROCm's form; the test answers at once.
-Light: 695 words, three steps, twice. Serial: one device queue."""
+Light: 679 words, three steps, twice. Serial: one device queue."""
 from std.testing import TestSuite
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.native_tests.core_ops_common import uniform
@@ -37,7 +37,7 @@ comptime _STEPS = 3
 
 
 def _sizes() -> List[Int]:
-    """40 sizes between 3 and 31, 695 words together: none a round number of a device allocator's."""
+    """40 sizes between 3 and 31, 679 words together: none a round number of a device allocator's."""
     var sizes = List[Int](capacity=_TENSORS)
     for j in range(_TENSORS):  # small-loop(the model's tensors)
         sizes.append(3 + (j * 7) % 29)
@@ -123,7 +123,7 @@ def _both_ways(kind: Int, fp: List[Float64], what: String) raises:
     var one_run = _stepped(kind, fp, start, slopes, sizes, False)
     var a_run_each = _stepped(kind, fp, start, slopes, sizes, True)
     var moved = 0
-    for e in range(n):  # small-loop(the model's 695 words, compared on the host after the two downloads)
+    for e in range(n):  # small-loop(the model's 679 words, compared on the host after the two downloads)
         require(one_run[e].to_bits() == a_run_each[e].to_bits(),
                 what + ": word " + String(e) + " of the parameters differs between one launch for the run ("
                 + String(one_run[e]) + ") and a launch a tensor (" + String(a_run_each[e]) + ")")

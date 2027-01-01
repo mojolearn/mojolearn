@@ -307,7 +307,8 @@ def ask_tape_begin(d: Int, outputs: Int, answer: Int, rows: Int, second: Bool = 
     tape[UH_WORDS + AT_ANSWER] = int_word(answer)
     tape[UH_WORDS + AT_ANSWERED] = int_word(0)
     tape[UH_WORDS + AT_ROOM] = int_word(rows)
-    tape[UH_WORDS + AT_SECOND] = int_word(1 if second else 0)
+    if second:  # (the word of zeros that stands there says no; it is written for a family that answers one alone)
+        tape[UH_WORDS + AT_SECOND] = int_word(1)
     return tape^
 
 

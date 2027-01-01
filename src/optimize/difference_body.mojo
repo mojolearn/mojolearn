@@ -160,8 +160,8 @@ def hessian_along[HOW: Int, ASKS: Bool = False](scheme: Int, kind: Int, x: PF, n
                                                 state: PF, g: PF, v: PF, hv: PF, work: PF, spare: PF):
     """hv = the objective's Hessian at x times v: exact (`state`: the gradient's words at x); HOW_DIFFERENCE: by `scheme` (g
     and `spare`: `difference_product`; DIFF_GIVEN: the caller's program; DIFF_COMPLEX and DIFF_EXACT: exact); HOW_KEPT: the matrix a quasi-Newton formula
-    keeps, which `work` then is. ASKS: an objective whose program calls the library has no exact product: its callers name
-    a difference (`asked_scheme`)."""
+    keeps, which `work` then is. ASKS: an objective whose program calls the library: its callers name `asked_scheme`'s, its
+    product asked of the rounds (minimize's hessp, or the replay's second derivative) or a difference."""
     comptime if HOW == HOW_DIFFERENCE:
         var how = scheme
         comptime if ASKS:

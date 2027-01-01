@@ -29,6 +29,7 @@ with a first-order rule only (autograd/higher_ops.mojo `higher_refusal`); a cust
 rule that reads a layer's state; an output of more than one word (sum it in the program). A KINK (abs, relu, a maximum,
 a sort's places) is not refused: between its jumps the second derivative exists and is what this answers; AT a kink
 the first derivative is already a choice, as everywhere in the library.
+EVERY REFUSAL OF A DERIVATIVE begins "no second derivative here" (autograd/no_second.mojo), and no other error does.
 
 THE SAME BITS FOR A DIRECTION WHATEVER THE OTHERS ARE: the recorded pull is made once and reads no direction; each
 direction is copied into the one buffer the product reads and one backward is run from nothing (accumulate False).
@@ -43,6 +44,7 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.control_replay_metadata import ControlReplay
 from autograd.import_rules import ImportRules
+from autograd.no_second import no_second_text, says_no_second
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import shape_text
 from autograd.program_control_grad import ControlVjpState, control_vjp_release, replay_handles
@@ -219,6 +221,11 @@ def program_slots_second[E: Exec & Movable & Deinitable, KIND: Int](
             pass  # the refusal below is the error the caller sees
         control_vjp_release(s[], st)
         _slots_back(s[].ex, named)
+        # (audit w1408: "no second derivative here" is NAMED, so that a caller that can take the product another way does so
+        # for this refusal and for no other error: autograd/no_second.mojo)
+        var told = String(error)
+        if says_no_second(told):
+            raise Error(no_second_text(told))
         raise error
     control_vjp_release(s[], st)
     _slots_back(s[].ex, named)

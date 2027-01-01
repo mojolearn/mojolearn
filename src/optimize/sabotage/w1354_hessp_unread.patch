@@ -1,8 +1,8 @@
 --- a/optimize/difference_body.mojo
 +++ b/optimize/difference_body.mojo
-@@ -159,4 +159,4 @@
-             difference_product[ASKS](scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare, Float32(0))
-         elif scheme == DIFF_GIVEN:
+@@ -181,4 +181,4 @@
+             difference_product[ASKS](how, kind, x, n, A, b, m, alpha, g, v, hv, work, spare, Float32(0))
+         elif how == DIFF_GIVEN:
 -            given_product(A, x, v, n, hv, work)
 +            opt_hessian_product(kind, x, n, A, b, m, alpha, state, v, hv, work)  # SABOTAGE w1354-hessp-unread
          else:

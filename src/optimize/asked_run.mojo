@@ -82,9 +82,13 @@ struct AskedObjective(Movable):
     var outputs: Int
     var args: List[Float32]
     var bound: LentParts
+    #: minimize's hessp beside it (audit w1408; "": none): where the program q(x, p, args) was saved, which the rounds run
+    #: for the Hessian's products in the place of the objective's own second derivative (optimize/asked_search.mojo)
+    var product: String
 
     def __init__(out self):
         self.on = False
+        self.product = String("")
         self.path = String("")
         self.inputs = List[Int]()
         self.outputs = 0
@@ -143,6 +147,30 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
             swap(found.inputs, asked.inputs)
         break
     return found^
+
+
+def asked_product_of(handle: Int, n: Int, more: Int, where: String) raises -> String:
+    """Where the program of minimize's hessp was saved, for an objective whose program calls the library (audit w1408): the
+    UserObjective state `handle`, a program of x and p, n numbers each, then the `more` numbers of args, that answers n
+    numbers. It is replayed as the objective's is, whether or not it calls the library itself. Once a call that gives a
+    hessp beside such an objective."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if record.name == "UserObjective":
+        for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+            if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
+                continue
+            var loaded = um_record_file(record.values[k].text)
+            var read_as = um_record_asked(loaded.ints, loaded.what)
+            var total = 0
+            for i in range(len(read_as.inputs)):  # small-loop(the program's inputs)
+                total += read_as.inputs[i]
+            if (len(read_as.inputs) < 2 or read_as.inputs[0] != n or read_as.inputs[1] != n or total != 2 * n + more
+                    or read_as.outputs != n):
+                raise Error("ValueError: " + where + ": the program of hessp takes x and p, " + String(n)
+                            + " numbers each, then args, and answers the " + String(n) + " of the Hessian's product with p")
+            return record.values[k].text.copy()
+    raise Error("TypeError: " + where + ": hessp must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
 
 
 def asked_form(form: String, path: String, mut found: AskedObjective) raises:

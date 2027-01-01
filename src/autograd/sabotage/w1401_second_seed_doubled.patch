@@ -1,7 +1,7 @@
 diff --git a/autograd/program_slots_second.mojo b/autograd/program_slots_second.mojo
 --- a/autograd/program_slots_second.mojo
 +++ b/autograd/program_slots_second.mojo
-@@ -149,3 +149,3 @@
+@@ -151,3 +151,3 @@
              var wbuf = s[].tape.reserve(s[].ex, m)
 -            _fill_slot(s[].ex, Int(wbuf), m, Float32(1))
 +            _fill_slot(s[].ex, Int(wbuf), m, Float32(2))  # SABOTAGE (w1401-second-seed-doubled)

@@ -32,7 +32,7 @@ from optimize.lsq_whole import (
     whole_rows_behind, whole_terms_behind,
 )
 from usermodel.jacobian import ProgramDerivatives, pull_window
-from usermodel.replay import Lent
+from usermodel.replay import Lent, replay_no_second
 
 
 struct LsqReplay(Movable):
@@ -111,14 +111,16 @@ struct LsqReplay(Movable):
         """J at `point` with the values at `value`. True: by columns, at `cols` (the caller turns them into its rows);
         False: by rows, at `rows`, `wide` words from one to the next. Where the first products are refused (the session's
         words: a rule that is first order alone) the rows are pulled, from this call on (module state: `columns`); any
-        other failure fails the rows' pull the same way, whose error the caller sees."""
+        other error is raised as it is (usermodel/replay.mojo `replay_no_second`)."""
         if self.columns:
             var units = self.units
             var cols = self.cols
             try:
                 self.program.columns(point, value, cols, units)
                 return True
-            except:
+            except refused:
+                if not replay_no_second(String(refused)):
+                    raise refused^
                 self.columns = False
         self.program.jacobian(point, value, rows, wide)
         return False

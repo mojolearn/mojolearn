@@ -167,6 +167,11 @@ comptime _OWN_NEGATED = 512
 #: derivative of the program's one number": the slot is the first direction, each gradient's destination takes H v
 comptime _OWN_SECOND = 1024
 comptime _OWN_FLAGS = 5
+#: autograd/no_second.mojo NO_SECOND, restated (audit w1408): what the session puts in front of the ONE refusal that says a
+#: program has no second derivative it can give, and in front of no other error
+comptime NO_SECOND_HERE = "no second derivative here: "
+#: what every refusal of one replay over many points says, and no other error of the loading (`_over_points`, `__init__`)
+comptime REPLAYED_A_POINT = "replayed one point a call"
 
 #: THE DERIVED FORMS of a saved program (usermodel/lower.mojo `um_derived_record`'s words), as bits
 comptime FORM_ROT = 1          # the first input is the last
@@ -176,6 +181,13 @@ comptime FORM_COSTATE = 8      # the adjoint form without q: z = [y | a]
 comptime FORM_STATE_FIRST = 16  # the saved program takes the state first and the time second ('adjoint:y', 'costate:y')
 #: what stands between a form's word and the path in a program's PLACE (`replay_place`): a character no form's word holds
 comptime _PLACE_MARK = "\t"
+
+
+def replay_no_second(text: String) -> Bool:
+    """Whether the error `text` of `ProgramReplay.second_slots` is the refusal that says the program has no second derivative
+    there: a family may then take the product by two gradients. ANY OTHER ERROR IS RAISED AGAIN: a device that is out of memory,
+    a shape, a failure of the program itself is no reason to answer by another method. On the way out of a refused call alone."""
+    return text.find(NO_SECOND_HERE) >= 0
 
 
 def replay_form(word: String) -> Int:
@@ -1024,8 +1036,9 @@ struct ProgramReplay(Movable):
         writes H of it, n words in the variables' order, from word answer.at + p * stride on. The directions are only
         read and may overlap; the value and the answers overlap nothing. One call of the library. REFUSED in the
         session's words, which name the function: a program whose output is more than one word, and a node whose rule
-        cannot be differentiated in its inputs (autograd/program_slots_second.mojo WHAT IS REFUSED); the caller then
-        takes the product by two gradient asks (optimize/difference_body.mojo) or says so."""
+        cannot be differentiated in its inputs (autograd/program_slots_second.mojo WHAT IS REFUSED); the caller that
+        reads that refusal by its word (`replay_no_second`), and it alone, takes the product by two gradient asks
+        (optimize/difference_body.mojo) or says so."""
         if self.variables < 0:
             raise Error("RuntimeError: " + self.where + ": a program is replayed after `variables_are`")
         if products < 1:
