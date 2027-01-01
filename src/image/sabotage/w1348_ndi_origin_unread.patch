@@ -1,0 +1,10 @@
+diff --git a/image/ndi_admit.mojo b/image/ndi_admit.mojo
+--- a/image/ndi_admit.mojo
++++ b/image/ndi_admit.mojo
+@@ -92,4 +92,6 @@ struct NdiRequest(Copyable, Movable):
+         """An int for each of `n` axes: a number for all, or a sequence of `n`."""
++        if which == NDI_LIST_ORIGIN:
++            return List[Int](length=n, fill=0)  # SABOTAGE w1348-ndi-origin-unread: every window centred
+         if self.form(which) != NDI_FORM_SEQUENCE:
+             return List[Int](length=n, fill=fn_word_int(self.q, NDI_Q_SCALAR + which))
+         var given = self.items(which)

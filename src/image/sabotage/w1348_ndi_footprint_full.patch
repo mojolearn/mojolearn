@@ -1,0 +1,8 @@
+diff --git a/image/ndi_admit.mojo b/image/ndi_admit.mojo
+--- a/image/ndi_admit.mojo
++++ b/image/ndi_admit.mojo
+@@ -235,3 +235,3 @@ def ndi_kept(footprint: FnArray) raises -> List[Bool]:
+     for k in range(len(kept)):  # driver-loop: over the footprint's elements (a parameter, not data)
+-        kept[k] = src[unsafe_offset=k] != Float32(0)
++        kept[k] = src[unsafe_offset=k] >= Float32(0)  # SABOTAGE w1348-ndi-footprint-full: a 0 of the footprint counts
+     return kept^
