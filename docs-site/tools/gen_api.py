@@ -75,7 +75,8 @@ FAMILIES = [
     ("time_series", "Time series", "ARIMA, exponential smoothing, decomposition and statistical forecasting models.",
      (), ("FORECAST", "FORECAST_X", "FORECAST_SEQ"), set()),
     ("state_space", "State-space models and sequential Monte Carlo",
-     "Kalman filters and smoothers, unobserved-components models, hidden Markov models and particle filters.",
+     "Kalman filters and smoothers, ensemble Kalman filters and the inversion of a model by an ensemble, unobserved-components models, "
+     "hidden Markov models and particle filters.",
      ("statespace", "seqmc"), ("STATESPACE", "SEQMC"), set()),
     ("signal", "Signal processing",
      "Digital filters, spectral estimation, wavelets, change-point detection and ECG analysis.",

@@ -1,0 +1,4 @@
+{"source": "lane S3 (2027-01-01): the conformance case of core/schema/functions/statespace.json's gaspari_cohn; the other functions take saved programs, which a plain function case has no way to make. The verify tests are verify_lanes.d/ensemble_s3.json.",
+ "cases": [
+  {"function": "statespace.gaspari_cohn", "fixture": "1 at 0; at r = 1/2: 1 - 5/12 + 5/64 + 1/32 - 1/128 = 263/384; at 1: 1 - 5/3 + 5/8 + 1/2 - 1/4 = 5/24; at 3/2: 4 - 15/2 + 15/4 + 135/64 - 81/32 + 81/128 - 4/9 = 19/1152; 0 from 2 on", "values": [], "arrays": [{"key": "distances", "dtype": "F32", "shape": [6], "data": [0.0, 0.5, 1.0, 1.5, 2.0, 3.0], "rows": 6, "cols": 0}], "expect": [{"name": "weights", "dtype": "F64", "shape": [6], "values": [1.0, 0.6848958333333334, 0.20833333333333334, 0.01649305555555555, 0.0, 0.0], "tolerance": 1e-12}]}
+ ]}

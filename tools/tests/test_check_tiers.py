@@ -608,6 +608,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane w1363: instruments, panels, synthetic controls, causal forests
                                         "causalx",
                                         "recsys",
+                                        # lane S3: the ensemble Kalman methods
+                                        "assimilation",
                                         "streaming"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
