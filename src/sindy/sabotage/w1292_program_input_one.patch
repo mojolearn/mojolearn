@@ -1,7 +1,7 @@
 diff --git a/sindy/program.mojo b/sindy/program.mojo
 --- a/sindy/program.mojo
 +++ b/sindy/program.mojo
-@@ -310,4 +310,4 @@
+@@ -221,4 +221,4 @@
              for f in range(p):  # driver-loop: over the features
                  if factors[f] == kind:
 -                    cut[inputs[f] * p + f] = Float32(numbers[f])

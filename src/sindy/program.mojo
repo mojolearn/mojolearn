@@ -12,12 +12,11 @@ call, over a library's features; no state.
 The features are made side by side, not one by one: with z the row (1, inputs), the k-th factor of every feature is z times a matrix of 0
 and 1 (a feature without one gets a 1), through its function where it has one, and the features are the products of these rows. So a
 polynomial of degree 3 is three products of matrices whatever the count of its features."""
-from autograd.program_literals import ProgramLiterals
-from core.native_json_value import json_float_text
 from sindy.library import SindyFeature, SindyLibrary, SindyProgram
 from sindy.words import FA_POWER, FA_PROGRAM, FA_UNARY
-from training.checkpoint import CKPT_SECTION_PROGRAM, Checkpoint, save_checkpoint
 from usermodel.lower import UmRecord
+# the record's writer (lane S17 moved it there); record_fields, record_text and save_record are imported back from here by the entry and the rules
+from usermodel.record_writer import RecordReader, RecordWriter, record_count, record_fields, record_text, save_record
 from usermodel.words import (
     UO_ABS, UO_COS, UO_ERF, UO_EXP, UO_LOG, UO_RECIP, UO_RELU, UO_SIGMOID, UO_SIN, UO_SOFTPLUS, UO_SQRT, UO_TANH,
 )
@@ -47,105 +46,17 @@ def _operation(unary: Int) raises -> Int:
     raise Error("RuntimeError: mojolearn.sindy: a damaged library")
 
 
-struct _Record(Movable):
-    """A record being written. A reference r >= 0 names input r or node r - inputs, r < 0 constant -r - 1."""
-
-    var inputs: List[Int]      # the inputs' counts, a line each
-    var shapes: List[Int64]    # the constants' shapes
-    var constants: Int
-    var numbers: List[Float32]
-    var nodes: List[Int64]
-    var floats: List[Float32]
-    var count: Int
-
-    def __init__(out self):
-        self.inputs = List[Int]()
-        self.shapes = List[Int64]()
-        self.constants = 0
-        self.numbers = List[Float32]()
-        self.nodes = List[Int64]()
-        self.floats = List[Float32]()
-        self.count = 0
-
-    def node(mut self, code: Int, refs: List[Int], ints: List[Int]) -> Int:
-        """One more operation; its reference. (Every input is named before the first.)"""
-        self.nodes.append(Int64(code))
-        self.nodes.append(Int64(len(refs)))
-        for k in range(len(refs)):  # small-loop(a node's operands)
-            self.nodes.append(Int64(refs[k]))
-        self.nodes.append(Int64(len(ints)))
-        for k in range(len(ints)):  # small-loop(its whole numbers)
-            self.nodes.append(Int64(ints[k]))
-        self.nodes.append(Int64(0))
-        self.count += 1
-        return len(self.inputs) + self.count - 1
-
-    def constant(mut self, rows: Int, cols: Int, var values: List[Float32]) -> Int:
-        """A matrix of numbers, row by row; its reference."""
-        self.shapes.append(Int64(2))
-        self.shapes.append(Int64(rows))
-        self.shapes.append(Int64(cols))
-        self.numbers.extend(values^)
-        self.constants += 1
-        return -self.constants
-
-    def finished(self, answer: Int, count: Int, var what: String) -> UmRecord:
-        """The record, whose one answer is `count` numbers."""
-        var ints: List[Int64] = [Int64(1), Int64(len(self.inputs))]
-        for k in range(len(self.inputs)):  # small-loop(the inputs)
-            ints.append(Int64(1))
-            ints.append(Int64(self.inputs[k]))
-        ints.append(Int64(self.constants))
-        ints.extend(self.shapes.copy())
-        ints.append(Int64(self.count))
-        ints.extend(self.nodes.copy())
-        ints.append(Int64(1))
-        ints.append(Int64(answer))
-        ints.append(Int64(1))
-        ints.append(Int64(count))
-        return UmRecord(ints^, self.floats.copy(), self.numbers.copy(), ProgramLiterals(), what^)
-
-
-struct _Reader(Movable):
-    """A program's whole numbers, read in order (they were lowered when the library was made, so they are whole)."""
-
-    var at: Int
-
-    def __init__(out self):
-        self.at = 0
-
-    def take(mut self, ints: List[Int64]) raises -> Int:
-        if self.at >= len(ints):
-            raise Error("RuntimeError: mojolearn.sindy: a damaged library")
-        self.at += 1
-        return Int(ints[self.at - 1])
-
-    def shape(mut self, ints: List[Int64]) raises -> List[Int]:
-        var rank = self.take(ints)
-        var dims = List[Int](capacity=rank)
-        for _ in range(rank):  # small-loop(at most two axes)
-            dims.append(self.take(ints))
-        return dims^
-
-
-def _product_of(dims: List[Int]) -> Int:
-    var n = 1
-    for k in range(len(dims)):  # small-loop(at most two axes)
-        n *= dims[k]
-    return n
-
-
-def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> Int:
+def _within(mut w: RecordWriter, one: SindyProgram, z: Int, columns: Int) raises -> Int:
     """A library's program inside the record: its nodes over the chosen inputs of the row z (1, columns); its answer as a row."""
     ref ints = one.record.ints
-    var r = _Reader()
+    var r = RecordReader()
     var version = r.take(ints)
     var inputs = r.take(ints)
     var given = List[Int]()  # what stands for its inputs, then for its nodes
     var placed = 0
     for _ in range(inputs):  # small-loop(its inputs)
         var dims = r.shape(ints)
-        var many = _product_of(dims)
+        var many = record_count(dims)
         var cut = List[Float32](length=columns * many, fill=Float32(0))
         for e in range(many):  # small-loop(an input's numbers)
             cut[one.inputs[placed + e] * many + e] = Float32(1)
@@ -167,7 +78,7 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         w.shapes.append(Int64(len(dims)))
         for e in range(len(dims)):  # small-loop(at most two axes)
             w.shapes.append(Int64(dims[e]))
-        total += _product_of(dims)
+        total += record_count(dims)
     w.constants += constants
     for k in range(total):  # admission: the program's numbers
         w.numbers.append(one.record.params[k])
@@ -248,7 +159,7 @@ def model_record(lib: SindyLibrary, coefficients: List[Float32], targets: Int, c
     var controls = lib.controls
     var columns = states + controls
     var none = List[Int]()
-    var w = _Record()
+    var w = RecordWriter()
     w.inputs.append(1)
     w.inputs.append(states)
     if control != CONTROL_NONE:
@@ -365,42 +276,3 @@ def without_zeros(mut lib: SindyLibrary, coefficients: List[Float32], targets: I
             values.append(coefficients[j * p + kept[e]])
     lib.features = features^
     return values^
-
-
-def save_record(path: String, record: UmRecord) raises:
-    """The program as the file Program.save writes and Session.load_program reads (autograd/model_checkpoint.mojo): its constants the
-    tensors p0, p1, .."""
-    var ck = Checkpoint()
-    ck.section_kind = CKPT_SECTION_PROGRAM
-    ck.offsets.append(0)
-    var r = _Reader()
-    _ = r.take(record.ints)
-    for _ in range(r.take(record.ints)):  # small-loop(the inputs)
-        _ = r.shape(record.ints)
-    var constants = r.take(record.ints)
-    var total = 0
-    for k in range(constants):  # small-loop(the constants)
-        total += _product_of(r.shape(record.ints))
-        ck.offsets.append(total)
-        ck.names.append(String("p") + String(k))
-        ck.buf_initialized.append(False)
-    ck.param = record.params.copy()
-    ck.m_state = List[Float32](length=total, fill=Float32(0))
-    ck.v_state = List[Float32](length=total, fill=Float32(0))
-    ck.ext_ints = record.ints.copy()
-    ck.ext_floats = record.floats.copy()
-    _ = save_checkpoint(path, ck)
-
-
-def record_text(record: UmRecord) -> String:
-    """The JSON of the three lists, as a node of a session holds a program by its words (optimize/rule_arguments.mojo)."""
-    var text = String("[[")
-    for k in range(len(record.ints)):  # driver-loop: over a small program's words
-        text += (", " if k > 0 else "") + String(Int(record.ints[k]))
-    text += "], ["
-    for k in range(len(record.floats)):  # as above
-        text += (", " if k > 0 else "") + json_float_text(Float64(record.floats[k]))
-    text += "], ["
-    for k in range(len(record.params)):  # as above
-        text += (", " if k > 0 else "") + json_float_text(Float64(record.params[k]))
-    return text + "]]"
