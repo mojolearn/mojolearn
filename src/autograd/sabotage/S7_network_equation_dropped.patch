@@ -1,0 +1,10 @@
+--- a/autograd/network_fit.mojo
++++ b/autograd/network_fit.mojo
+@@ -549,6 +549,6 @@
+         var every = List[Bool](length=len(plan.orders), fill=True)
+         var values = network_values(s, plan, ws, a, x, every, where)
+         var r = network_residual(s, plan, equation[0], ws, a, x, values, where)
+-        loss = _mean_square_of(s, r, marks, residual_weight) if marked else _mean_square(s, r, 0, residual_weight)
++        loss = _mean_square(s, r, 0, Float32(0))  # SABOTAGE S7-network-equation-dropped
+         made.temps.extend(values.temps.copy())
+     if at.rows > 0:

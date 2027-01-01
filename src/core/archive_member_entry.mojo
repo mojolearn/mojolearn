@@ -126,7 +126,7 @@ def _is_mlckpt(bytes: Int, length: Int) -> Bool:
 
 def _sequential_class(name: String) -> Bool:
     """A state made by Sequential or one of its named constructors (C56)."""
-    return name == "Sequential" or name == "UNet" or name == "LanguageModel"
+    return name == "Sequential" or name == "UNet" or name == "FNO" or name == "LanguageModel"
 # lane old-python-core r2 F1: a `.npy` header's invalid escape raised as the old door's DeprecationWarning
 from core.member_notice_category import member_npy_escape_text, MEMBER_NOTICE_CATEGORY_DEPRECATION
 

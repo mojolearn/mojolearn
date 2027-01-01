@@ -1,0 +1,13 @@
+diff --git a/mechanics/network_cells.mojo b/mechanics/network_cells.mojo
+--- a/mechanics/network_cells.mojo
++++ b/mechanics/network_cells.mojo
+@@ -390,3 +390,3 @@
+                 var own = pk_m(factor, ws[unsafe_offset=moved + i])
+-                y_bar[unsafe_offset=i] = -own
++                y_bar[unsafe_offset=i] = own  # SABOTAGE (s6-target-sign)
+                 ws[unsafe_offset=u + i] = pk_s(own, pk_a(ws[unsafe_offset=part + i], along[unsafe_offset=5 * n + i]))
+@@ -413,3 +413,3 @@
+                 var in_p = pk_m(factor, along[unsafe_offset=3 * n + i])
+-                y_bar[unsafe_offset=i] = -in_p
++                y_bar[unsafe_offset=i] = in_p  # SABOTAGE (s6-target-sign)
+                 y_bar[unsafe_offset=n + i] = in_q

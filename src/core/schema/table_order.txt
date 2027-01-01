@@ -173,3 +173,4 @@ Rocket
 MiniRocket
 MultiRocket
 LearningShapelets
+FNO

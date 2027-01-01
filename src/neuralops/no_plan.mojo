@@ -32,11 +32,13 @@ from neuralops.no_body import (
     NO_M_MOLOF, NO_EDGE_MATVEC_T, NO_EDGE_OUTER, NO_GRU_GATE, NO_GRU_GATE_BACK, NO_GRU_DGH, NO_LSTM_GATE, NO_LSTM_DC,
     NO_LSTM_GATE_BACK, NO_GATE_MUL, NO_NODE_DOT, NO_MOL_SOFTMAX, NO_MOL_SOFTMAX_BACK, NO_NODE_SCALE_GATHER,
     NO_COPY_COLS, NO_ADD, NO_SPEC2_MUL, NO_SPEC2_GRAD, NO_SPEC2_DX, NO_SPEC2_DW, NO_OP_LAST,
+    NO_SPEC3_MUL, NO_SPEC3_GRAD, NO_SPEC3_DX, NO_SPEC3_DW,
     NO_ACT_NONE, NO_ACT_RELU, NO_BIAS_NONE, NO_BIAS_COLUMN, NO_BIAS_SCALAR, NO_AGG_SUM, NO_AGG_COEF, NO_AGG_MEAN,
     NO_AGG_EDGE, NO_FFT_FORWARD, NO_FFT_INVERSE, NO_FFT_INVERSE_UNSCALED,
 )
 from neuralops.no_graph_build import G_VIEW_TARGET, G_VIEW_SOURCE
 from chem.neuralops_features import NO_ATOM_FEATURES, NO_BOND_FEATURES
+from pde.neuralops_spectral import spec3_sides
 
 comptime NO_MAGIC = 0x4E4F5032  # "NOP2" (round 2: int buffer kinds, four int slots per step)
 comptime NO_HEAD = 4
@@ -496,6 +498,19 @@ def st_fft(mut p: NoProgram, src: Int, dst: Int, lines: Int, length: Int, kind: 
     s.n[1] = length
     s.n[2] = kind
     s.n[3] = rows
+    p.push(s)
+
+
+def st_fft_lead(mut p: NoProgram, src: Int, dst: Int, lines: Int, lead: Int, inner: Int, kind: Int):
+    """A DFT step along the leading axis of `lines` blocks of (lead, inner)."""
+    var s = NoStep(NO_FFT)
+    s.p[0] = src
+    s.p[2] = dst
+    s.n[0] = lines
+    s.n[1] = inner
+    s.n[2] = kind
+    s.n[3] = lead
+    s.n[4] = 1
     p.push(s)
 
 
@@ -1230,6 +1245,82 @@ def no_build_spectral2d_backward(mut p: NoProgram, go: Int, x: Int, w: Int, dx: 
     var dxc = p.scratch(2 * batch * cin * plane)
     st_fft(p, dxf, dxc, batch * cin, ww, NO_FFT_INVERSE_UNSCALED, hh, tx)
     st_simple(p, NO_C2R, dxc, NO_NONE, dx, batch * cin * plane, 0, 0)
+
+
+# ---------------------------------------------------------------- the spectral convolution (3-D, lane S7)
+
+
+def _spec3_step(op: Int, p0: Int, p1: Int, p2: Int, batch: Int, cin: Int, cout: Int, dd: Int, hh: Int, ww: Int, m0: Int,
+                m1: Int, m2: Int) -> NoStep:
+    """A mode step of the 3-D layer: the 2-D step over D H flattened rows (pde/neuralops_spectral.mojo)."""
+    var s = NoStep(op)
+    s.p[0] = p0
+    s.p[1] = p1
+    s.p[2] = p2
+    s.n[0] = batch
+    s.n[1] = cin
+    s.n[2] = cout
+    s.n[3] = dd * hh
+    s.n[4] = ww
+    s.n[5] = 2 * m0 * m1
+    s.n[6] = m2
+    s.n[7] = spec3_sides(hh, m1)
+    return s^
+
+
+def _st_fft3(mut p: NoProgram, src: Int, dst: Int, lines: Int, dd: Int, hh: Int, ww: Int, kind: Int, temp: Int):
+    """The DFT of `lines` volumes of (D, H, W): the last axis from src into dst, the rows from dst into temp, the
+    leading axis from temp into dst. src keeps its words."""
+    st_fft(p, src, dst, lines * dd * hh, ww, kind)
+    st_fft_lead(p, dst, temp, lines * dd, hh, ww, kind)
+    st_fft_lead(p, temp, dst, lines, dd, hh * ww, kind)
+
+
+def no_build_spectral3d(mut p: NoProgram, x: Int, w: Int, y: Int, batch: Int, cin: Int, cout: Int, dd: Int, hh: Int,
+                        ww: Int, m0: Int, m1: Int, m2: Int):
+    """SpectralConv 3-D forward: R2C, the forward 3-D DFT of the B Cin volumes, the product on the four corner blocks
+    with its mirrored conjugates, the inverse 3-D DFT (each axis scaled 1 / its length), the real part."""
+    var cells = dd * hh * ww
+    var xc = p.scratch(2 * batch * cin * cells)
+    var xf = p.scratch(2 * batch * cin * cells)
+    var yf = p.scratch(2 * batch * cout * cells)
+    var yc = p.scratch(2 * batch * cout * cells)
+    st_simple(p, NO_R2C, x, NO_NONE, xc, batch * cin * cells, 0, 0)
+    var tx = p.scratch(2 * batch * cin * cells)
+    _st_fft3(p, xc, xf, batch * cin, dd, hh, ww, NO_FFT_FORWARD, tx)
+    p.push(_spec3_step(NO_SPEC3_MUL, xf, w, yf, batch, cin, cout, dd, hh, ww, m0, m1, m2))
+    var ty = p.scratch(2 * batch * cout * cells)
+    _st_fft3(p, yf, yc, batch * cout, dd, hh, ww, NO_FFT_INVERSE, ty)
+    st_simple(p, NO_C2R, yc, NO_NONE, y, batch * cout * cells, 0, 0)
+
+
+def no_build_spectral3d_backward(mut p: NoProgram, go: Int, x: Int, w: Int, dx: Int, dw: Int, batch: Int, cin: Int,
+                                 cout: Int, dd: Int, hh: Int, ww: Int, m0: Int, m1: Int, m2: Int):
+    """SpectralConv 3-D backward, the 2-D one's steps: G = DFT3(g); Gamma (c0 = 1 / (D H W), c1 = 2 / (D H W));
+    X = DFT3(x); dW = sum_b Gamma conj(X); dX = sum_o Gamma conj(W) on the kept modes; dx = the real part of the
+    unscaled inverse DFT of dX."""
+    var cells = dd * hh * ww
+    var gc = p.scratch(2 * batch * cout * cells)
+    var gf = p.scratch(2 * batch * cout * cells)
+    var tg = p.scratch(2 * batch * cout * cells)
+    st_simple(p, NO_R2C, go, NO_NONE, gc, batch * cout * cells, 0, 0)
+    _st_fft3(p, gc, gf, batch * cout, dd, hh, ww, NO_FFT_FORWARD, tg)
+    var gam = p.scratch(2 * batch * cout * 4 * m0 * m1 * m2)
+    var sg = _spec3_step(NO_SPEC3_GRAD, gf, NO_NONE, gam, batch, cin, cout, dd, hh, ww, m0, m1, m2)
+    sg.c0 = Float32(Float64(1) / Float64(cells))
+    sg.c1 = Float32(Float64(2) / Float64(cells))
+    p.push(sg)
+    var xc = p.scratch(2 * batch * cin * cells)
+    var xf = p.scratch(2 * batch * cin * cells)
+    var tx = p.scratch(2 * batch * cin * cells)
+    st_simple(p, NO_R2C, x, NO_NONE, xc, batch * cin * cells, 0, 0)
+    _st_fft3(p, xc, xf, batch * cin, dd, hh, ww, NO_FFT_FORWARD, tx)
+    p.push(_spec3_step(NO_SPEC3_DW, gam, xf, dw, batch, cin, cout, dd, hh, ww, m0, m1, m2))
+    var dxf = p.scratch(2 * batch * cin * cells)
+    p.push(_spec3_step(NO_SPEC3_DX, gam, w, dxf, batch, cin, cout, dd, hh, ww, m0, m1, m2))
+    var dxc = p.scratch(2 * batch * cin * cells)
+    _st_fft3(p, dxf, dxc, batch * cin, dd, hh, ww, NO_FFT_INVERSE_UNSCALED, tx)
+    st_simple(p, NO_C2R, dxc, NO_NONE, dx, batch * cin * cells, 0, 0)
 
 
 # ---------------------------------------------------------------- DeepONet
