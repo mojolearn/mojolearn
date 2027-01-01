@@ -2361,6 +2361,61 @@ Lanes (briefs written when slots free; the first reads what exists and the other
 5. the per-format record: accuracy, model quality, memory, as a generated report;
 then an audit-and-fix lane for each.
 
+### The directions of 2026-01-02 night (Andrew: "lets keep going on improving things and imporoving things ... work thru the night")
+
+His words: "after we do things we should launch audit and fix subagents as follow up for things we missed. when we do things we should
+exercise CARE per agents.md eg make sure we don't have uncessary calls inside of loops. maybe we should have a global or maybe split
+across different areas global CARE lanes to find uncessary calls inside of loops that we remove without degrading quality. also we
+should make sure we support all the approrpiate paraemters for supported named operations. we should continue to abstract things as
+warranted." And, earlier the same night: "we will do all the verificatio nstuff later... just go go go implement everythign we have in
+flight" (no GPU rentals now; AMD still not authorized).
+
+The reviewer's lists he passed on with "we should do these things":
+
+What to invest in next ("Several of these mechanisms already exist. I'd investigate their remaining gaps before introducing another
+implementation."):
+- Extremely high: verification dependency isolation (cheaper future releases); shared-fit reuse across verification tests (avoid
+  repeated training); fixture cost estimator corrections (identify genuine expenses); further compilation dependency isolation (faster
+  development cycles); automatic gradient derivation (less handwritten mathematics and testing); composition and graph optimization
+  (benefits thousands of existing operations).
+- High: AI-agent discoverability and diagnostics; GPU memory planning and buffer reuse; higher-order differentiation.
+- Selective: additional algorithm families.
+
+Mathematical capabilities to look for gaps in ("You've already started or implemented portions of most of these. Completing their
+integration is particularly valuable."): differentiable optimization layers; implicit differentiation; Hessian-vector products; sparse
+Jacobians and coloring; matrix-free linear operators; differentiable ODEs and sensitivities; uncertainty propagation; automatic
+mixed-precision planning; robust optimization; differentiable simulation.
+
+For AI agents, before the release wherever missing: machine-readable operation discovery; machine-readable parameter constraints and
+accepted shapes; a composition validator that identifies incompatible operations before execution; a graph explanation showing
+computation, memory, transfers and precision; structured errors that suggest valid alternatives; automatic differentiation capability
+discovery by argument; an optimizer selection assistant based on the mathematical properties of a problem; executable examples
+connecting multiple algorithm families.
+
+Lanes (each followed by its audit-and-fix lane; at most ten subagents, two Fable, Fable only for the hard ones):
+- CARE lanes, split by area: unnecessary calls, lookups, copies, allocations, waits and launches inside loops, removed with no change
+  of quality (the same answers; bits may change only across every column together).
+- The verification and compilation cost gaps (isolation, shared-fit reuse, the fixture cost estimator).
+- The AI-agent surface.
+- The mathematical capabilities' gaps; automatic gradient derivation and graph optimization's gaps; GPU memory planning.
+- Parameter coverage (running: four lanes) is "all the appropriate parameters for supported named operations".
+
+
+### More algorithm families (Andrew, 2026-01-02 night: "please add these algos ... add them verify fault injection optimizer grahpical and mathematical eg do what we do for everything else should be extensible should leverage infra we already have. use care per agents.md")
+
+The reviewer's table ("estimated opportunities, subject to a detailed duplication audit"), in the reviewer's order of preference:
+1. Multi-objective optimization (NSGA-II, NSGA-III, MOEA/D, hypervolume, EHVI): "optimize accuracy, latency, memory, cost and competing physical objectives together". Lane w1360.
+2. Time-series machine learning (DTW, Soft-DTW, ROCKET, MiniROCKET, shapelets, matrix profiles): "complements your existing forecasting, signal processing and state-space models". Lane w1361.
+3. Tensor decomposition (CP, Tucker, tensor trains, HOSVD, nonnegative tensor factorization). Lane w1362.
+4. Advanced causal inference (causal forests, synthetic controls, instrumental variables, difference-in-differences): "extends your existing causal estimators into decision-making". Lane w1363.
+5. Contextual bandits (Thompson sampling, LinUCB, EXP3, UCB1): "particularly useful for AI agents making repeated decisions". Lane w1364.
+6. Reinforcement learning (Q-learning, PPO, SAC, TD3, DQN, policy iteration): "combines your control, simulation, neural network and autodiff capabilities". Lane w1365.
+7. Recommendation systems (ALS, BPR, factorization machines, implicit feedback). Lane w1366.
+8. Advanced Bayesian inference (slice sampling, elliptical slice sampling, MALA, SGLD). Lane w1367.
+9. Streaming machine learning (adaptive forests, drift detection, online estimators). Lane w1368.
+The reviewer's note: the library ALREADY has Hamiltonian Monte Carlo and NUTS, Bayesian optimization, optimal transport, neural controlled differential equations, differentiable convex optimization, polynomial chaos, SINDy and DMD, manifold optimization, model predictive control, wavelets and change-point detection, variational inference, sensitivity analysis: so every lane STARTS with a duplication audit and builds on what exists.
+Each lane is followed by its audit-and-fix lane. At most ten subagents at a time.
+
 ### AFTER 0.9.2, and only then: isoml.org, the rename and the repository move
 
 Andrew, 2026-12-31: "we eventually BUT NOT IMMEDIATELY want to migrate to isoml.org and rename and move repo but i want
