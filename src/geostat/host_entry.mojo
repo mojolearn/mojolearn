@@ -28,7 +28,7 @@ THE REQUEST (descriptor; every address borrowed for the call):
     address are device fields of the RESULT this entry mints), 14 bin_edges', 15 direction's and 16 angles' dtype word
   floats (GEOSTAT_FN_FLOATS): 0 angles_tol, 1 bandwidth given (0 / 1), 2 bandwidth, 3 no_data, 4 max_dist given
     (0 / 1), 5 max_dist, 6 mean (a constant added to a field is in no difference: not read), 7 trend (0: none)
-THE POINTS (lane w1379; geostat/vario_prepare.mojo), for a call that asks for one of these, tested once a call: address 10 mask (k uint8, one a
+THE POINTS (lane w1379; geostat/vario_prepare.mojo), for a call that asks for one of these, tested once a call: address 10 mask (k float32, one a
 point, not 0: left out); standard_bins' address 1 field_shape (float64); ints 17 k, 18 field_shape given and 25 its count, 19 sampling_size
 (GEOSTAT_FN_NONE: every point), 20 its seed, 21 latlon, 22 mesh_type (1 structured), 23 normalizer (VARIO_*), 24 fit_normalizer. Such a call's
 points are made in host memory, an array lent on the device brought home for it, and its answers without an address are host fields; the pairs
@@ -40,6 +40,7 @@ standard_bins' e (bin_no + 1, else Sturges(n) + 1).
 THE RESULT word: 0, or the handle of the RESULT of a call lent an array on the device. A refusal is the door's text.
 Module state: none (a second binary compiling this file holds nothing).
 """
+from std.memory import bitcast
 from core.device_lent import (
     LENT_INFINITE, LENT_NAN, LentAnswers, device_view, device_words_copy, lent_marks, words_home,
 )
@@ -399,9 +400,18 @@ def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
     return result_mint(-1, fields^) if len(fields) > 0 else 0
 
 
+def _dim_fits(a: _API, q: _API) raises:
+    """Lane w1379: standard_bins' dim was accepted and ignored. Its default 2 stands for "as pos says" (GSTools' default)."""
+    # a request without the word holds 0 (the schema's least dim is 1)
+    var dim = q[unsafe_offset=7]
+    if dim != 2 and dim != 0 and a[unsafe_offset=0] != 0 and dim != q[unsafe_offset=0]:
+        raise Error("ValueError: standard_bins: dim is " + String(dim) + ", and pos has " + String(q[unsafe_offset=0])
+                    + " rows, one a dimension")
+
+
 def _standard_bins(a: _API, q: _API, f: _F64P) raises -> Int:
     """standard_bins in the door's order (bindings/geostat_door.mojo:232-259; latlon, mesh_type and field_shape are
-    the schema's refusals): max_dist, bin_no, the points when they are needed, the request on the column. Answers the
+    `_bins_asked`'s): max_dist, bin_no, the points when they are needed, the request on the column. Answers the
     RESULT word (0, or the RESULT of a call given its points on the device: the edges stay there)."""
     var who = String("standard_bins")
     var md = Float32(-1.0)
@@ -420,12 +430,7 @@ def _standard_bins(a: _API, q: _API, f: _F64P) raises -> Int:
         d = q[unsafe_offset=0]
         n = q[unsafe_offset=1]
         rows = _pos(a, q)
-    # lane w1379: dim was accepted and ignored. Its default 2 stands for "as pos says" (GSTools' default), and a request
-    # without the word holds 0 (the schema's least dim is 1)
-    var dim = q[unsafe_offset=7]
-    if dim != 2 and dim != 0 and a[unsafe_offset=0] != 0 and dim != q[unsafe_offset=0]:
-        raise Error("ValueError: standard_bins: dim is " + String(dim) + ", and pos has " + String(q[unsafe_offset=0])
-                    + " rows, one a dimension")
+    _dim_fits(a, q)
     var there = on_device(q[unsafe_offset=_POS_DTYPE]) and a[unsafe_offset=5] == 0
     if q[unsafe_offset=10] != geo_bin_count(nb, n) + 1 or (not a[unsafe_offset=5] and not there):
         raise Error("RuntimeError: geostat function entry: the edges are sized " + String(q[unsafe_offset=10]) + ", the request "
@@ -575,6 +580,7 @@ def _bins_asked(a: _API, q: _API, f: _F64P) raises -> Int:
     var latlon = q[unsafe_offset=_LATLON] != 0
     var d = q[unsafe_offset=0]
     var n = q[unsafe_offset=1]
+    _dim_fits(a, q)
     if q[unsafe_offset=_SHAPE_GIVEN] != 0:
         geo_refuse_if(not structured, who, "field_shape belongs to mesh_type 'structured'")
         var fits = a[unsafe_offset=0] != 0 and q[unsafe_offset=_SHAPE_COUNT] == d

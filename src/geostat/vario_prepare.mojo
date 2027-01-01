@@ -29,7 +29,7 @@ comptime _RADIAN = Float32(0.017453292519943295)  # pi / 180
 comptime _PI = Float32(3.1415927410125732)
 comptime _MOST_POINTS = 2147483647
 
-comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
 def vario_mesh_points(n: Int, d: Int, who: String) raises -> Int:
@@ -57,10 +57,10 @@ def vario_unmasked(mask: Int, count: Int) -> Int:
     """How many of `count` points the mask at address `mask` keeps (0: no mask)."""
     if mask == 0:
         return count
-    var bytes = _U8P(unsafe_from_address=mask)
+    var words = _F32P(unsafe_from_address=mask)
     var kept = 0
     for i in range(count):  # admission: the mask
-        kept += 1 if bytes[unsafe_offset=i] == 0 else 0
+        kept += 1 if words[unsafe_offset=i] == Float32(0) else 0
     return kept
 
 
@@ -68,7 +68,7 @@ def vario_kept(mask: Int, count: Int, size: Int, seed: Int) -> List[Int]:
     """The places of the points a call reads, ascending: those the mask keeps, and of these `size` drawn (below 0: all)."""
     var kept = List[Int](capacity=count)
     for i in range(count):  # PACK: the mask
-        if mask == 0 or _U8P(unsafe_from_address=mask)[unsafe_offset=i] == 0:
+        if mask == 0 or _F32P(unsafe_from_address=mask)[unsafe_offset=i] == Float32(0):
             kept.append(i)
     var left = len(kept)
     if size < 0 or size >= left:
