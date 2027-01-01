@@ -666,6 +666,12 @@ def check_shape_expressions() raises:
     _expressed(String("[single(call.t) + 1, single(call.k) + 1, single(call.size) + 1, single(call.w) + 1]"),
                String('{"t": 0.5, "k": 4, "size": [2, 6], "w": "abc"}'), String("(2, 2, 1, 1)"))
     _expressed(String("call.t + x"), String('{"t": [0, 0.5, 1]}'), String("?"))
+    # (x is (5, 3) and v (4, 1, 3): a list written out, one array that is None left out, and each without an axis)
+    _expressed(String("broadcast(without([x, v, call.none], call.axis)) + [len([x, v])]"), String('{"axis": 0}'), String("(5, 3, 2)"))
+    _expressed(String("broadcast(without([x, v], call.axis))"), String('{"axis": 1}'), String("(4, 3)"))
+    _expressed(String("broadcast(without(xs, 0, True)) + broadcast(without([v[:0]], 0)) + broadcast(without(xs, None))"), no, String("(1, 3)"))
+    _expressed(String("[x, 3]"), no, String("?"))
+    _expressed(String("x[call.axis]"), String('{"axis": [0, 1]}'), String("?"))
     # a refusal is raised where the answer depends on it, and only there
     _expressed(String("without(x, call.axis)"), String('{"axis": 2}'), String("axis 2 is out of range for an array of 2 axes"))
     _expressed(String("without(x, call.axis) if call.axis < 2 else [0]"), String('{"axis": 2}'), String("(0,)"))

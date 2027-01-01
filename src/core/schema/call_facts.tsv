@@ -2420,17 +2420,15 @@ stats.ks*	->statistic_location	rule	reduce_all	x_prep/axis_plan.mojo	def _broadc
 stats.ks*	->statistic_sign	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
 stats.pearsonr	->statistic	rule	matched	x_prep/stats_measures_entry.mojo	"ValueError: `x` and `y` must have the same length along `axis`."
 stats.pearsonr	->pvalue	rule	matched	x_prep/stats_measures_entry.mojo	"ValueError: `x` and `y` must have the same length along `axis`."
-stats.pearsonr	->n	undecided	one number, or statistic's shape	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
-stats.pearsonr_confidence_interval	statistic	undecided	any shape, that of n: pearsonr's answers	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
+stats.pearsonr	->n	rule	matched	x_prep/stats_measures_entry.mojo	lent.put(fields, 2, pl.shape, o_n)
+stats.pearsonr_confidence_interval	statistic	must	statistic == n	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
 stats.pearsonr_confidence_interval	n	shape_of	statistic	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
-stats.pearsonr_confidence_interval	data	undecided	a list of the two samples that pearsonr was given	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
+stats.pearsonr_confidence_interval	data	must	len(data) == 2	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
 stats.pearsonr_confidence_interval	->low	shape_of	statistic	x_prep/stats_measures_entry.mojo	var f_lo = fields.alloc(0, dims)
 stats.pearsonr_confidence_interval	->high	shape_of	statistic	x_prep/stats_measures_entry.mojo	var f_hi = fields.alloc(1, dims)
 stats.spearmanr	a	shape	[n] or [n,v]	x_prep/stats_measures_entry.mojo	all the input array dimensions except for the concatenation axis must match
-stats.spearmanr	b	undecided	a's observations: [n], or with axis=0 a column and with axis=1 a row for each further variable	x_prep/stats_measures_entry.mojo	all the input array dimensions except for the concatenation axis must match
-stats.spearmanr	->statistic	undecided	one number of two variables, else a row and a column for each	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(0, scalar_shape))[unsafe_offset=0] = r1
-stats.spearmanr	->pvalue	undecided	one number of two variables, else a row and a column for each	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(1, scalar_shape))[unsafe_offset=0] = p1
-stats.spearmanr	->correlation	undecided	statistic's shape	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(2, scalar_shape))[unsafe_offset=0] = r1
+stats.spearmanr	b	must	call.axis is None or len(a) != 2 or len(b) != 2 or a[call.axis] == b[call.axis]	x_prep/stats_measures_entry.mojo	all the input array dimensions except for the concatenation axis must match
+stats.spearmanr	->*	rule	[(1 if len(a) < 2 or call.axis is None else a[1 - call.axis]) + (0 if b is None else 1 if len(b) < 2 or call.axis is None else b[1 - call.axis])] * 2 if (1 if len(a) < 2 or call.axis is None else a[1 - call.axis]) + (0 if b is None else 1 if len(b) < 2 or call.axis is None else b[1 - call.axis]) > 2 and a[0 if len(a) < 2 or call.axis is None else call.axis] > 1 else []	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(0, scalar_shape))[unsafe_offset=0] = r1
 stats.kendalltau	->statistic	rule	paired_or_one	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
 stats.kendalltau	->pvalue	rule	paired_or_one	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
 stats.kendalltau	->correlation	rule	paired_or_one	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
@@ -2461,8 +2459,8 @@ stats.ttest_*	->pvalue	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _
 stats.ttest_*	->df	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
 stats.ttest_*	->standard_error	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
 stats.ttest_*	->estimate	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
-stats.false_discovery_control	->ps_adjusted	undecided	ps's shape; with axis=None one axis of all its numbers	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
-stats.rankdata	->ranks	undecided	a's shape; with axis=None one axis of all its numbers	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
+stats.false_discovery_control	->ps_adjusted	rule	[count(ps)] if call.axis is None else ps + []	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
+stats.rankdata	->ranks	rule	[count(a)] if call.axis is None else a + []	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
 stats.multipletests	->reject	shape_of	pvals	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
 stats.multipletests	->pvals_corrected	shape_of	pvals	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
 stats.shapiro	->statistic	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
@@ -2495,8 +2493,8 @@ stats.chi2_contingency	->statistic	shape	[]	x_prep/stats_measures_entry.mojo	_co
 stats.chi2_contingency	->pvalue	shape	[]	x_prep/stats_measures_entry.mojo	_copy_words(fields.alloc(1, scalar), ran.address(), tail.pvalue, 2)
 stats.chi2_contingency	->dof	shape	[]	x_prep/stats_measures_entry.mojo	fields.fields.append(field_i64("dof", dof))
 stats.chi2_contingency	->expected_freq	shape_of	observed	x_prep/stats_measures_entry.mojo	var table = f5_floats(fields.alloc(2, oa.dims))
-stats.describe	->nobs	undecided	one number, or one for each slice where nan_policy leaves values out	x_prep/stats_measures_entry.mojo	var names: List[String] = [String("nobs"), String("minmax"), String("mean"), String("variance"), String("skewness"),
-stats.describe	->minmax	undecided	an axis of the least and the greatest, and behind it a's shape without the axis	x_prep/stats_measures_entry.mojo	var names: List[String] = [String("nobs"), String("minmax"), String("mean"), String("variance"), String("skewness"),
+stats.describe	->nobs	rule	reduce	x_prep/stats_measures_entry.mojo	lent.put(fields, 0, pl.shape, o_nobs)
+stats.describe	->minmax	rule	[2] + without(a, call.axis)	x_prep/stats_measures_entry.mojo	var names: List[String] = [String("nobs"), String("minmax"), String("mean"), String("variance"), String("skewness"),
 stats.describe	->mean	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
 stats.describe	->variance	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
 stats.describe	->skewness	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
@@ -2514,7 +2512,7 @@ stats.tstd	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.all
 stats.tsem	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
 stats.tmin	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
 stats.tmax	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
-stats.moment	->result	undecided	a's shape without the axis; with a list of orders an axis of them in front	x_prep/stats_summary_entry.mojo	`order` must be a scalar or a non-empty 1D array.
+stats.moment	->result	rule	([] if single(call.order) else [len(call.order)]) + without(a, call.axis, call.keepdims)	x_prep/stats_summary_entry.mojo	`order` must be a scalar or a non-empty 1D array.
 stats.skew	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
 stats.kurtosis	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
 stats.variation	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
@@ -2526,25 +2524,23 @@ stats.kstatvar	n	minimum	1	x_prep/stats_summary_entry.mojo	Only n=1 or n=2 suppo
 stats.kstatvar	n	maximum	2	x_prep/stats_summary_entry.mojo	Only n=1 or n=2 supported.
 stats.circ*	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
 stats.gzscore	->result	shape_of	a	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, shape), total, _nan64())
-stats.zmap	scores	undecided	any shape that broadcasts with compare's off the axis	x_prep/stats_summary_entry.mojo	operands could not be broadcast together
-stats.zmap	compare	undecided	any shape that broadcasts with scores' off the axis	x_prep/stats_summary_entry.mojo	operands could not be broadcast together
-stats.zmap	->result	undecided	scores' shape, broadcast with compare's off the axis	x_prep/stats_summary_entry.mojo	operands could not be broadcast together
+stats.zmap	->result	rule	[1] * (len(compare) - len(scores)) + scores if call.axis is None else along(broadcast(without([scores, compare], call.axis, True)), call.axis, scores[call.axis]) if len(scores) == len(compare) else unknown	x_prep/stats_summary_entry.mojo	operands could not be broadcast together
 stats.mode	->mode	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, shape), pl.d, _nan64())
 stats.mode	->count	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(1, shape), pl.d, 0.0)
 stats.trim_mean	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
-stats.trimboth	->result	undecided	a's shape, the axis shorter by what is cut from both ends; with axis=None one axis	x_prep/stats_summary_entry.mojo	Proportion too big.
-stats.trim1	->result	undecided	a's shape, the axis shorter by what is cut from one end; with axis=None one axis	x_prep/stats_summary_entry.mojo	Proportion too big.
+stats.trimboth	->result	undecided	a's shape, the axis shorter by what is cut from both ends, proportiontocut times its length rounded down; with axis=None one axis	x_prep/stats_summary_entry.mojo	Proportion too big.
+stats.trim1	->result	undecided	a's shape, the axis shorter by what is cut from one end, proportiontocut times its length rounded down; with axis=None one axis	x_prep/stats_summary_entry.mojo	Proportion too big.
 stats.median_abs_deviation	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
-stats.directional_stats	samples	undecided	two axes or more: the samples along the one named axis, a direction along the last	x_prep/stats_summary_entry.mojo	samples must at least be two-dimensional. Instead samples has shape:
+stats.directional_stats	samples	must	len(samples) >= 2	x_prep/stats_summary_entry.mojo	samples must at least be two-dimensional. Instead samples has shape:
 stats.directional_stats	->mean_direction	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, direction), groups * w, _nan64())
-stats.directional_stats	->mean_resultant_length	undecided	samples' shape without the axis and without its last axis	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(1, length), groups, _nan64() if n == 0 else 0.0)
+stats.directional_stats	->mean_resultant_length	rule	without(samples, call.axis)[:-1]	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(1, length), groups, _nan64() if n == 0 else 0.0)
 # ---- stats, the tests of pairs, ranks and fits (src/x_prep/stats_pairs_entry.mojo, stats_nulls_entry.mojo, stats_goodness_entry.mojo, stats_ranks_entry.mojo)
 stats.quantile_test	->statistic	rule	reduce	x_prep/stats_pairs_entry.mojo	_fill(fields.alloc(k, shape), d, _nan64())
 stats.quantile_test	->statistic_type	rule	reduce	x_prep/stats_pairs_entry.mojo	_fill(fields.alloc(k, shape), d, _nan64())
 stats.quantile_test	->pvalue	rule	reduce	x_prep/stats_pairs_entry.mojo	_fill(fields.alloc(k, shape), d, _nan64())
 stats.quantile_test_confidence_interval	->low	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
 stats.quantile_test_confidence_interval	->high	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
-stats.median_test	samples	undecided	a list of two samples or more, one axis each	x_prep/stats_pairs_entry.mojo	median_test requires two or more samples.
+stats.median_test	samples	must	len(samples) >= 2 and len(chained(samples)) == len(samples)	x_prep/stats_pairs_entry.mojo	median_test requires two or more samples.
 stats.median_test	->statistic	shape	[]	x_prep/stats_pairs_entry.mojo	var numbers = prog.alloc(6)
 stats.median_test	->pvalue	shape	[]	x_prep/stats_pairs_entry.mojo	var numbers = prog.alloc(6)
 stats.median_test	->median	shape	[]	x_prep/stats_pairs_entry.mojo	var numbers = prog.alloc(6)
@@ -2569,33 +2565,29 @@ stats.theilslopes	->low_slope	rule	paired	x_prep/stats_pairs_entry.mojo	var pl =
 stats.theilslopes	->high_slope	rule	paired	x_prep/stats_pairs_entry.mojo	var pl = _paired_plan(a, q, ya.dims, xa.dims) if given else _single_plan(a, q, ya.dims)
 stats.siegelslopes	->slope	rule	paired	x_prep/stats_pairs_entry.mojo	var pl = _paired_plan(a, q, ya.dims, xa.dims) if given else _single_plan(a, q, ya.dims)
 stats.siegelslopes	->intercept	rule	paired	x_prep/stats_pairs_entry.mojo	var pl = _paired_plan(a, q, ya.dims, xa.dims) if given else _single_plan(a, q, ya.dims)
-stats.quantile	x	undecided	any shape that broadcasts with p's off the axis	x_prep/stats_nulls_entry.mojo	`axis` is not compatible with the shapes of the inputs.
-stats.quantile	p	undecided	one number, or an array that broadcasts with x off the axis, along which it lists the probabilities	x_prep/stats_nulls_entry.mojo	`axis` is not compatible with the shapes of the inputs.
-stats.quantile	weights	undecided	any shape that broadcasts with x's	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
-stats.quantile	->result	undecided	the broadcast of x and p off the axis, as long as p along it; without the axis where p has one there	x_prep/stats_nulls_entry.mojo	`keepdims` may be False only if the length of `
-stats.estimated_cdf	x	undecided	any shape that broadcasts with y's off the axis	x_prep/stats_nulls_entry.mojo	`axis` is not compatible with the shapes of the inputs.
-stats.estimated_cdf	y	undecided	one number, or an array that broadcasts with x off the axis, along which it lists the values	x_prep/stats_nulls_entry.mojo	`axis` is not compatible with the shapes of the inputs.
-stats.estimated_cdf	->result	undecided	the broadcast of x and y off the axis, as long as y along it; without the axis where y has one there	x_prep/stats_nulls_entry.mojo	`keepdims` may be False only if the length of `
+stats.quantile	weights	must	call.axis is None or broadcasts(x, weights)	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.quantile	->result	rule	([1] * (max(len(x), len(p)) - 1) + [count(p)] if (count(p) != 1 if call.keepdims is None else call.keepdims) else []) if call.axis is None else inserted(broadcast(without([x, p, weights], call.axis)), call.axis, [([1] * (len(x) - len(p)) + p or [1])[call.axis]]) if (([1] * (len(x) - len(p)) + p or [1])[call.axis] != 1 if call.keepdims is None else call.keepdims) else broadcast(without([x, p, weights], call.axis))	x_prep/stats_nulls_entry.mojo	`keepdims` may be False only if the length of `
+stats.estimated_cdf	->result	rule	([1] * (max(len(x), len(y)) - 1) + [count(y)] if (count(y) != 1 if call.keepdims is None else call.keepdims) else []) if call.axis is None else inserted(broadcast(without([x, y], call.axis)), call.axis, [([1] * (len(x) - len(y)) + y or [1])[call.axis]]) if (([1] * (len(x) - len(y)) + y or [1])[call.axis] != 1 if call.keepdims is None else call.keepdims) else broadcast(without([x, y], call.axis))	x_prep/stats_nulls_entry.mojo	`keepdims` may be False only if the length of `
 stats.spearmanrho	->statistic	rule	paired	x_prep/stats_nulls_entry.mojo	var pl = _paired_plan(a, q, xa.dims, ya.dims)
 stats.spearmanrho	->pvalue	rule	paired	x_prep/stats_nulls_entry.mojo	var pl = _paired_plan(a, q, xa.dims, ya.dims)
 stats.bws_test	->statistic	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
 stats.bws_test	->pvalue	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
-stats.bws_test	->null_distribution	undecided	an axis of the splits that were tried, and behind it statistic's shape	x_prep/stats_nulls_entry.mojo	_ = fields.alloc(2, _null_shape(0, shape))
-stats.monte_carlo_test	data	undecided	a list of samples whose shapes broadcast off the axis	x_prep/stats_nulls_entry.mojo	monte_carlo_test: every sample must hold at least one value
+stats.bws_test	->null_distribution	undecided	an axis of the splits that were tried, and behind it statistic's shape: the method's number of them, or every split there is where they are fewer	x_prep/stats_nulls_entry.mojo	_ = fields.alloc(2, _null_shape(0, shape))
+stats.monte_carlo_test	data	must	broadcasts(without(data, call.axis))	x_prep/stats_nulls_entry.mojo	monte_carlo_test: every sample must hold at least one value
 stats.monte_carlo_test	->statistic	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
 stats.monte_carlo_test	->pvalue	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
-stats.monte_carlo_test	->null_distribution	undecided	an axis of the n_resamples, and behind it ones for statistic's axes	x_prep/stats_nulls_entry.mojo	var null_out = last.alloc(2 * reps)
+stats.monte_carlo_test	->null_distribution	rule	[call.n_resamples] + [1] * len(broadcast(without(data, call.axis)))	x_prep/stats_nulls_entry.mojo	var null_out = last.alloc(2 * reps)
 stats.monte_carlo_test	n_resamples	minimum	1	x_prep/stats_nulls_entry.mojo	`n_resamples` must be a positive integer.
 stats.power	n_resamples	minimum	1	x_prep/stats_nulls_entry.mojo	`n_resamples` must be a positive integer.
-stats.power	->power	undecided	an axis of the levels of significance where they are a list, then one of the sizes in n_observations	x_prep/stats_nulls_entry.mojo	var share = prog.alloc(2 * max(lines * len(levels), 1))
-stats.power	->pvalues	undecided	the sizes in n_observations, and behind them the n_resamples	x_prep/stats_nulls_entry.mojo	var pv = prog.alloc(2 * max(points * reps, 1))
+stats.power	->power	undecided	an axis of the levels of significance where they are a list, then the sizes' axes in n_observations, whose first is the two samples' where rvs names two laws; the words of kwargs may keep an axis more	x_prep/stats_nulls_entry.mojo	var share = prog.alloc(2 * max(lines * len(levels), 1))
+stats.power	->pvalues	undecided	the sizes' axes in n_observations, whose first is the two samples' where rvs names two laws, and behind them the n_resamples; the words of kwargs may keep an axis more	x_prep/stats_nulls_entry.mojo	var pv = prog.alloc(2 * max(points * reps, 1))
 stats.cramervonmises	->statistic	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
 stats.cramervonmises	->pvalue	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
 stats.cramervonmises_2samp	->statistic	rule	reduce_all	x_prep/stats_goodness_entry.mojo	Array shapes are incompatible for broadcasting.
 stats.cramervonmises_2samp	->pvalue	rule	reduce_all	x_prep/stats_goodness_entry.mojo	Array shapes are incompatible for broadcasting.
 stats.epps_singleton_2samp	->statistic	rule	reduce_all	x_prep/stats_goodness_entry.mojo	Array shapes are incompatible for broadcasting.
 stats.epps_singleton_2samp	->pvalue	rule	reduce_all	x_prep/stats_goodness_entry.mojo	Array shapes are incompatible for broadcasting.
-stats.anderson_ksamp	samples	undecided	a list of two samples or more, each read as one line of numbers	x_prep/stats_goodness_entry.mojo	anderson_ksamp needs at least two samples
+stats.anderson_ksamp	samples	must	len(samples) >= 2	x_prep/stats_goodness_entry.mojo	anderson_ksamp needs at least two samples
 stats.anderson_ksamp	->statistic	shape	[]	x_prep/stats_goodness_entry.mojo	var o = prog.alloc(5)
 stats.anderson_ksamp	->pvalue	shape	[]	x_prep/stats_goodness_entry.mojo	var o = prog.alloc(5)
 stats.goodness_of_fit	data	shape	[n]	x_prep/stats_goodness_entry.mojo	goodness_of_fit: `data` must be a one-dimensional array of at least one value
@@ -2615,10 +2607,10 @@ stats.weightedtau	->pvalue	rule	paired	x_prep/stats_ranks_entry.mojo	var pl = _p
 stats.chatterjeexi	->statistic	rule	paired	x_prep/stats_ranks_entry.mojo	var pl = _paired_plan(a, q, xa.dims, ya.dims)
 stats.chatterjeexi	->pvalue	rule	paired	x_prep/stats_ranks_entry.mojo	var pl = _paired_plan(a, q, xa.dims, ya.dims)
 stats.somersd	x	shape	[n] or [r,c]	x_prep/stats_ranks_entry.mojo	x must be either a 1D or 2D array
-stats.somersd	y	undecided	x's shape where x is a ranking; none beside a table	x_prep/stats_ranks_entry.mojo	Rankings must be of equal length.
+stats.somersd	y	must	len(x) != 1 or y == x	x_prep/stats_ranks_entry.mojo	Rankings must be of equal length.
 stats.somersd	->statistic	shape	[]	x_prep/stats_ranks_entry.mojo	var o = prog.alloc(4)
 stats.somersd	->pvalue	shape	[]	x_prep/stats_ranks_entry.mojo	var o = prog.alloc(4)
-stats.somersd	->table	undecided	x where it is a table, else a row and a column for each rank that x and y have	x_prep/stats_ranks_entry.mojo	x must be either a 1D or 2D array
+stats.somersd	->table	rule	x + [] if len(x) == 2 else unknown	x_prep/stats_ranks_entry.mojo	x must be either a 1D or 2D array
 # ---- stats, shares and distances (src/x_prep/stats_shares_entry.mojo)
 stats.chisquare	->statistic	rule	paired	x_prep/stats_shares_entry.mojo	var pl = _paired_plan(a, q, xa.dims, ya.dims) if ya.given() else _single_plan(a, q, xa.dims)
 stats.chisquare	->pvalue	rule	paired	x_prep/stats_shares_entry.mojo	var pl = _paired_plan(a, q, xa.dims, ya.dims) if ya.given() else _single_plan(a, q, xa.dims)
@@ -2644,12 +2636,12 @@ stats.percentileofscore	->result	shape_of	score	x_prep/stats_shares_entry.mojo	l
 stats.tiecorrect	rankvals	shape	[n]	x_prep/stats_shares_entry.mojo	tiecorrect: rankvals must be a 1-D array
 stats.tiecorrect	->result	shape	[]	x_prep/stats_shares_entry.mojo	_fill(fields.alloc(0, scalar), 1, 1.0)
 # ---- stats, comparisons of several samples (src/x_prep/stats_multiple_entry.mojo)
-stats.tukey_hsd	samples	undecided	a list of two samples or more, one axis each, of two values or more	x_prep/stats_multiple_entry.mojo	Input samples must be one-dimensional.
+stats.tukey_hsd	samples	must	len(samples) >= 2 and len(chained(samples)) == len(samples) and min(chained(samples)) >= 2	x_prep/stats_multiple_entry.mojo	Input samples must be one-dimensional.
 stats.tukey_hsd	->statistic	shape	[samples,samples]	x_prep/stats_multiple_entry.mojo	var shape: List[Int] = [k, k]
 stats.tukey_hsd	->pvalue	shape	[samples,samples]	x_prep/stats_multiple_entry.mojo	var shape: List[Int] = [k, k]
 stats.tukey_hsd	->standard_error	shape	[samples,samples]	x_prep/stats_multiple_entry.mojo	var shape: List[Int] = [k, k]
 stats.tukey_hsd	->df	shape	[samples,samples]	x_prep/stats_multiple_entry.mojo	var shape: List[Int] = [k, k]
-stats.dunnett	samples	undecided	a list of one sample or more, one axis each	x_prep/stats_multiple_entry.mojo	Control and samples groups must be 1D arrays
+stats.dunnett	samples	must	len(chained(samples)) == len(samples)	x_prep/stats_multiple_entry.mojo	Control and samples groups must be 1D arrays
 stats.dunnett	control	shape	[m]	x_prep/stats_multiple_entry.mojo	Control and samples groups must be 1D arrays
 stats.dunnett	->statistic	shape	[samples]	x_prep/stats_multiple_entry.mojo	var shape: List[Int] = [k]
 stats.dunnett	->pvalue	shape	[samples]	x_prep/stats_multiple_entry.mojo	var shape: List[Int] = [k]
@@ -2694,16 +2686,16 @@ stats.covariance_log_pdet	->result	shape	[]	x_prep/stats_covariance_entry.mojo	_
 stats.covariance_rank	->result	shape	[]	x_prep/stats_covariance_entry.mojo	fields.alloc_ints(0, none, numbers)
 stats.covariance_shape	->result	shape	[2]	x_prep/stats_covariance_entry.mojo	none = [2]
 # ---- stats, resampling (src/resample/fn_entry.mojo): an answer is the samples' broadcast without the axis they run along
-stats.bootstrap	data	undecided	a list of samples whose shapes broadcast off the axis, along which each has two values or more	resample/fn_entry.mojo	: each sample in `data` must contain two or more observations
-stats.bootstrap	->confidence_interval	undecided	standard_error's shape, and behind it an axis of the two ends	resample/fn_entry.mojo	var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
-stats.bootstrap	->bootstrap_distribution	undecided	standard_error's shape, and behind it an axis of the n_resamples, with those of bootstrap_result	resample/fn_entry.mojo	var distribution = res.alloc(1, _with_axis(cut.shape, total))
-stats.bootstrap	->sorted_distribution	undecided	bootstrap_distribution's shape	resample/fn_entry.mojo	var ordered = res.alloc(4, _with_axis(cut.shape, total))
+stats.bootstrap	data	must	broadcasts(without(data, call.axis))	resample/fn_entry.mojo	: each sample in `data` must contain two or more observations
+stats.bootstrap	->confidence_interval	rule	broadcast(without(data, call.axis)) + [2]	resample/fn_entry.mojo	var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
+stats.bootstrap	->bootstrap_distribution	rule	broadcast(without(data, call.axis)) + [call.n_resamples + (0 if bootstrap_result is None else bootstrap_result[-1])]	resample/fn_entry.mojo	var distribution = res.alloc(1, _with_axis(cut.shape, total))
+stats.bootstrap	->sorted_distribution	rule	broadcast(without(data, call.axis)) + [call.n_resamples + (0 if bootstrap_result is None else bootstrap_result[-1])]	resample/fn_entry.mojo	var ordered = res.alloc(4, _with_axis(cut.shape, total))
 stats.bootstrap	->standard_error	rule	reduce_all	resample/fn_entry.mojo	var error = _f64_at(res.alloc(2, cut.shape))
 stats.bootstrap	->point_estimate	rule	reduce_all	resample/fn_entry.mojo	var estimate = _f64_at(res.alloc(3, cut.shape))
 stats.bootstrap	->order_low	rule	reduce_all	resample/fn_entry.mojo	var low = _i64_at(res.alloc(5, cut.shape))
 stats.bootstrap	->order_high	rule	reduce_all	resample/fn_entry.mojo	var high = _i64_at(res.alloc(6, cut.shape))
 stats.bootstrap	n_resamples	minimum	0	resample/fn_entry.mojo	mojolearn bootstrap: `n_resamples` must be a non-negative integer.
-stats.permutation_test	data	undecided	a list of samples whose shapes broadcast off the axis, along which each has two values or more	resample/fn_entry.mojo	: each sample in `data` must contain two or more observations
+stats.permutation_test	data	must	broadcasts(without(data, call.axis))	resample/fn_entry.mojo	: each sample in `data` must contain two or more observations
 stats.permutation_test	->statistic	rule	reduce_all	resample/fn_entry.mojo	var statistic = _f64_at(res.alloc(0, cut.shape))
 stats.permutation_test	->pvalue	rule	reduce_all	resample/fn_entry.mojo	var pvalue = _f64_at(res.alloc(1, cut.shape))
 stats.permutation_test	->null_distribution	undecided	an axis of the rearrangements tried (n_resamples, or every one where they are fewer), and behind it statistic's shape	resample/fn_entry.mojo	null_shape.extend(cut.shape.copy())
@@ -2711,7 +2703,7 @@ stats.permutation_test	->count_less	rule	reduce_all	resample/fn_entry.mojo	var l
 stats.permutation_test	->count_greater	rule	reduce_all	resample/fn_entry.mojo	var greater = _i64_at(res.alloc(4, cut.shape))
 stats.permutation_test	n_resamples	minimum	1	resample/fn_entry.mojo	mojolearn permutation_test: `n_resamples` must be a positive integer.
 # ---- stats, transforms to a normal law and what is fitted to one sample (src/x_prep/stats_transforms_entry.mojo)
-stats.boxcox	x	undecided	one axis, or any shape where lmbda is given	x_prep/stats_transforms_entry.mojo	if not given and box and len(xa.dims) != 1:
+stats.boxcox	x	must	call.lmbda is not None or len(x) == 1	x_prep/stats_transforms_entry.mojo	if not given and box and len(xa.dims) != 1:
 stats.boxcox	->interval	shape	[2]	x_prep/stats_transforms_entry.mojo	lent.put(fields, 2, pair, o_ends)
 stats.boxcox	alpha	minimum	0	x_prep/stats_transforms_entry.mojo	alpha must be in the interval [0, 1]
 stats.boxcox	alpha	maximum	1	x_prep/stats_transforms_entry.mojo	alpha must be in the interval [0, 1]
@@ -2720,7 +2712,7 @@ stats.boxcox	->lmbda	shape	[]	x_prep/stats_transforms_entry.mojo	lent.put(fields
 stats.yeojohnson	->transformed	shape_of	x	x_prep/stats_transforms_entry.mojo	lent.put(fields, 0, xa.dims, o)
 stats.yeojohnson	->lmbda	shape	[]	x_prep/stats_transforms_entry.mojo	lent.put(fields, 1, scalar, o_lam)
 stats.*_llf	->result	rule	reduce	x_prep/stats_transforms_entry.mojo	lent.put(fields, 0, _answer_shape(q, pl), o)
-stats.boxcox_normmax	->maxlog	undecided	one number, or under method='all' one axis of two	x_prep/stats_transforms_entry.mojo	var parts = 2 if method == 2 else 1
+stats.boxcox_normmax	->maxlog	rule	[2] if call.method == 'all' else []	x_prep/stats_transforms_entry.mojo	var parts = 2 if method == 2 else 1
 stats.yeojohnson_normmax	->maxlog	shape	[]	x_prep/stats_transforms_entry.mojo	var method = q[unsafe_offset=_Q_METHOD] if box else 1
 stats.*_normplot	->lmbdas	shape	[=N]	x_prep/stats_transforms_entry.mojo	lent.put(fields, 0, shape, o_l)
 stats.*_normplot	->ppcc	shape	[=N]	x_prep/stats_transforms_entry.mojo	lent.put(fields, 1, shape, o_r)
@@ -2733,7 +2725,7 @@ stats.ppcc_max	->shape	shape	[]	x_prep/stats_transforms_entry.mojo	lent.put(fiel
 stats.ppcc_plot	->svals	shape	[=N]	x_prep/stats_transforms_entry.mojo	lent.put(fields, 0, shape, o_s)
 stats.ppcc_plot	->ppcc	shape	[=N]	x_prep/stats_transforms_entry.mojo	lent.put(fields, 1, shape, o_r)
 stats.ppcc_plot	N	minimum	0	x_prep/stats_transforms_entry.mojo	, must be non-negative.
-stats.lmoment	->result	undecided	an axis of the orders asked for, and behind it sample's shape without the axis; without the first where order is one number	x_prep/stats_transforms_entry.mojo	shape.append(len(orders))
+stats.lmoment	->result	rule	([4] if call.order is None else [] if single(call.order) else [len(call.order)]) + without(sample, call.axis, call.keepdims)	x_prep/stats_transforms_entry.mojo	shape.append(len(orders))
 stats.expectile	->result	rule	paired	x_prep/stats_transforms_entry.mojo	var pl = _paired_plan(a, q, xa.dims, wa.dims) if wa.given() else _single_plan(a, q, xa.dims)
 stats.expectile	alpha	minimum	0	x_prep/stats_transforms_entry.mojo	The expectile level alpha must be in the range [0, 1].
 stats.expectile	alpha	maximum	1	x_prep/stats_transforms_entry.mojo	The expectile level alpha must be in the range [0, 1].
@@ -2756,12 +2748,12 @@ stats.poisson_means_test	k2	minimum	0	x_prep/stats_transforms_entry.mojo	`k1` an
 stats.poisson_means_test	n1	exclusive_minimum	0	x_prep/stats_transforms_entry.mojo	`n1` and `n2` must be greater than 0.
 stats.poisson_means_test	n2	exclusive_minimum	0	x_prep/stats_transforms_entry.mojo	`n1` and `n2` must be greater than 0.
 stats.poisson_means_test	diff	minimum	0	x_prep/stats_transforms_entry.mojo	diff must be greater than or equal to 0.
-stats.logrank	x	undecided	one axis; with censored=True the rows (low, high) of a CensoredData	x_prep/stats_transforms_entry.mojo	` must be a one-dimensional sequence, or the rows
-stats.logrank	y	undecided	one axis; with censored=True the rows (low, high) of a CensoredData	x_prep/stats_transforms_entry.mojo	` must be a one-dimensional sequence, or the rows
+stats.logrank	x	must	len(x) == 1 or len(x) == 2 and x[1] == 2	x_prep/stats_transforms_entry.mojo	` must be a one-dimensional sequence, or the rows
+stats.logrank	y	must	len(y) == 1 or len(y) == 2 and y[1] == 2	x_prep/stats_transforms_entry.mojo	` must be a one-dimensional sequence, or the rows
 stats.logrank	->statistic	shape	[]	x_prep/stats_transforms_entry.mojo	lent.put(fields, 0, scalar, o)
 stats.logrank	->pvalue	shape	[]	x_prep/stats_transforms_entry.mojo	lent.put(fields, 1, scalar, o + 2)
 # ---- stats, bins, frequencies and the empirical distribution (src/x_prep/stats_bins_entry.mojo)
-stats.scoreatpercentile	->result	undecided	per's shape, and behind it a's without the axis; per's alone where axis is None or a limit is given	x_prep/stats_bins_entry.mojo	var shape = pa.dims.copy()
+stats.scoreatpercentile	->result	rule	per + ([] if call.axis is None or call.limit else without(a, call.axis))	x_prep/stats_bins_entry.mojo	var shape = pa.dims.copy()
 stats.cumfreq	a	shape	[*n]	x_prep/stats_bins_entry.mojo	: a must hold at least one value
 stats.cumfreq	weights	shape	[*n]	x_prep/stats_bins_entry.mojo	: weights must be of the size of a
 stats.cumfreq	numbins	minimum	1	x_prep/stats_bins_entry.mojo	: numbins must be from 1 to
@@ -2794,19 +2786,24 @@ stats.binned_statistic	x	shape	[n]	x_prep/stats_bins_entry.mojo	the points' coor
 stats.binned_statistic_2d	x	shape	[n]	x_prep/stats_bins_entry.mojo	the points' coordinates must be 1-D sequences of one length
 stats.binned_statistic_2d	y	shape	[n]	x_prep/stats_bins_entry.mojo	the points' coordinates must be 1-D sequences of one length
 stats.binned_statistic_dd	sample	shape	[n,d]	x_prep/stats_bins_entry.mojo	binned_statistic_dd: sample must be an (N, D) array, D from 1 to 7
-stats.binned_statistic*	values	undecided	a number for each point, or a row of them for each set; under statistic='count' of any length	x_prep/stats_bins_entry.mojo	The number of `values` elements must match the length of each `sample` dimension.
-stats.binned_statistic*	->statistic	undecided	an axis of the bins for each coordinate, and in front one of the sets where values has two axes	x_prep/stats_bins_entry.mojo	shape.append(b.bins[j])
+stats.binned_statistic_dd	values	must	len(values) <= 2 and (call.statistic == 'count' or values[-1] == sample[0])	x_prep/stats_bins_entry.mojo	The number of `values` elements must match the length of each `sample` dimension.
+stats.binned_statistic	values	must	len(values) <= 2 and (call.statistic == 'count' or values[-1] == x[0])	x_prep/stats_bins_entry.mojo	The number of `values` elements must match the length of each `sample` dimension.
+stats.binned_statistic_2d	values	must	len(values) <= 2 and (call.statistic == 'count' or values[-1] == x[0])	x_prep/stats_bins_entry.mojo	The number of `values` elements must match the length of each `sample` dimension.
+stats.binned_statistic	->statistic	rule	values[:-1] + ([call.bins] if single(call.bins) else unknown)	x_prep/stats_bins_entry.mojo	shape.append(b.bins[j])
+stats.binned_statistic_2d	->statistic	rule	values[:-1] + ([call.bins] * 2 if single(call.bins) and bin_edges is None else unknown)	x_prep/stats_bins_entry.mojo	shape.append(b.bins[j])
+stats.binned_statistic_dd	->statistic	rule	values[:-1] + ([call.bins] * sample[1] if single(call.bins) and bin_edges is None else unknown)	x_prep/stats_bins_entry.mojo	shape.append(b.bins[j])
 stats.binned_statistic	->bin_edges	shape	[edges]	x_prep/stats_bins_entry.mojo	var one: List[Int] = [b.bins[j] + 1]
 stats.binned_statistic	->binnumber	shape	[n]	x_prep/stats_bins_entry.mojo	var points: List[Int] = [n]
 stats.binned_statistic_2d	->x_edge	shape	[x_edges]	x_prep/stats_bins_entry.mojo	var one: List[Int] = [b.bins[j] + 1]
 stats.binned_statistic_2d	->y_edge	shape	[y_edges]	x_prep/stats_bins_entry.mojo	var one: List[Int] = [b.bins[j] + 1]
 stats.binned_statistic_dd	->bin_edges	undecided	a list: for each coordinate its bins' edges, one more than its bins	x_prep/stats_bins_entry.mojo	name = "bin_edges_" + String(j)
-stats.binned_statistic_*	->binnumber	undecided	a number for each point; under expand_binnumbers=True a row of them for each coordinate	x_prep/stats_bins_entry.mojo	points = [dims, n]
+stats.binned_statistic_dd	->binnumber	rule	(sample[1:] if call.expand_binnumbers and sample[1] > 1 else []) + sample[:1]	x_prep/stats_bins_entry.mojo	points = [dims, n]
+stats.binned_statistic_2d	->binnumber	rule	([2] if call.expand_binnumbers else []) + x	x_prep/stats_bins_entry.mojo	points = [dims, n]
 # ---- stats.contingency (src/x_prep/stats_ranks_entry.mojo, stats_pairs_entry.mojo, stats_transforms_entry.mojo)
-stats.contingency.crosstab	args	undecided	a list of 1 to 8 variables, one axis each, of one length	x_prep/stats_ranks_entry.mojo	All input sequences must have the same length.
-stats.contingency.crosstab	levels	undecided	a list of the levels to count, one array for each variable	x_prep/stats_ranks_entry.mojo	len(levels) must equal the number of input sequences
+stats.contingency.crosstab	args	must	len(args) <= 8 and min(chained(args)) == max(chained(args))	x_prep/stats_ranks_entry.mojo	All input sequences must have the same length.
+stats.contingency.crosstab	levels	must	len(levels) == len(args)	x_prep/stats_ranks_entry.mojo	len(levels) must equal the number of input sequences
 stats.contingency.crosstab	->elements	undecided	a list: for each variable one axis of its levels	x_prep/stats_ranks_entry.mojo	var one: List[Int] = [c.dims[j]]
-stats.contingency.crosstab	->count	undecided	an axis for each variable, as long as its levels are many	x_prep/stats_ranks_entry.mojo	var size = _cells(c.dims, "crosstab")
+stats.contingency.crosstab	->count	undecided	an axis for each variable, as long as its levels are many: those that its values have, or that levels lists for it	x_prep/stats_ranks_entry.mojo	var size = _cells(c.dims, "crosstab")
 stats.contingency.margins	a	shape	[n,...]	x_prep/stats_ranks_entry.mojo	margins: a must have at least one axis
 stats.contingency.margins	->margins	undecided	a list: for each axis of a an array of as many axes, 1 long but for that one	x_prep/stats_ranks_entry.mojo	var shape = List[Int](length=r, fill=1)
 stats.contingency.relative_risk	->relative_risk	shape	[]	x_prep/stats_transforms_entry.mojo	_fill(fields.alloc(0, scalar), 1, _risk(counts[0], counts[1], counts[2], counts[3]))
@@ -2834,8 +2831,8 @@ stats.contingency.association	observed	shape	[r,c]	x_prep/stats_pairs_entry.mojo
 stats.contingency.association	->result	shape	[]	x_prep/stats_pairs_entry.mojo	scipy.stats.contingency.association(observed, method='cramer', correction=False, lambda_=None): from chi2_contingency's
 # ---- stats.mstats (src/x_prep/stats_masked_entry.mojo): an answer's mask has the answer's shape
 stats.mstats.[gh]mean*	->result	rule	paired	x_prep/stats_masked_entry.mojo	plans.append(_paired_plan(a, q, xa.dims, ya.dims))
-stats.mstats.moment	->result	undecided	a's shape without the axis; with a list of moments an axis of them in front	x_prep/stats_masked_entry.mojo	for k in range(count // d):  # small-loop(the orders of a moment: one but for a list of them)
-stats.mstats.moment	->mask	undecided	result's shape	x_prep/stats_masked_entry.mojo	var to = fields.alloc(1, shape)
+stats.mstats.moment	->result	rule	([] if single(call.moment) else [len(call.moment)]) + without(a, call.axis)	x_prep/stats_masked_entry.mojo	for k in range(count // d):  # small-loop(the orders of a moment: one but for a list of them)
+stats.mstats.moment	->mask	rule	([] if single(call.moment) else [len(call.moment)]) + without(a, call.axis)	x_prep/stats_masked_entry.mojo	var to = fields.alloc(1, shape)
 stats.mstats.skew	->result	rule	reduce	x_prep/stats_masked_entry.mojo	plans.append(_single_plan(a, q, xa.dims))
 stats.mstats.skew	->mask	rule	reduce	x_prep/stats_masked_entry.mojo	var to = fields.alloc(1, shape)
 stats.mstats.kurtosis	->result	rule	reduce	x_prep/stats_masked_entry.mojo	plans.append(_single_plan(a, q, xa.dims))
@@ -2854,19 +2851,17 @@ stats.mstats.tmin	->result	rule	reduce	x_prep/stats_masked_entry.mojo	var pl = _
 stats.mstats.tmin	->mask	rule	reduce	x_prep/stats_masked_entry.mojo	var to = fields.alloc(1, shape)
 stats.mstats.tmax	->result	rule	reduce	x_prep/stats_masked_entry.mojo	var pl = _plan_of(x.dims, [True], -1) if operation == MA_FN_TVAR or operation == MA_FN_TSEM else _single_plan(a, q, x.dims)
 stats.mstats.tmax	->mask	rule	reduce	x_prep/stats_masked_entry.mojo	var to = fields.alloc(1, shape)
-stats.mstats.mode	->mode	undecided	a's shape with the axis 1 long, or one number where axis is None	x_prep/stats_masked_entry.mojo	ask.q[_T_KEEPDIMS] = 0 if _axis_form(q) == _AXIS_NONE else 1
-stats.mstats.mode	->count	undecided	a's shape with the axis 1 long, or one number where axis is None	x_prep/stats_masked_entry.mojo	ask.q[_T_KEEPDIMS] = 0 if _axis_form(q) == _AXIS_NONE else 1
-stats.mstats.zmap	->result	undecided	scores' shape, broadcast with compare's off the axis	x_prep/stats_masked_entry.mojo	var two = _two_plans(a, q, xa.dims, ya.dims, "operands could not be broadcast together", True)
+stats.mstats.mode	->mode	rule	without(a, call.axis, call.axis is not None)	x_prep/stats_masked_entry.mojo	ask.q[_T_KEEPDIMS] = 0 if _axis_form(q) == _AXIS_NONE else 1
+stats.mstats.mode	->count	rule	without(a, call.axis, call.axis is not None)	x_prep/stats_masked_entry.mojo	ask.q[_T_KEEPDIMS] = 0 if _axis_form(q) == _AXIS_NONE else 1
+stats.mstats.zmap	->result	rule	[1] * (len(compare) - len(scores)) + scores if call.axis is None else along(broadcast(without([scores, compare], call.axis, True)), call.axis, scores[call.axis]) if len(scores) == len(compare) else unknown	x_prep/stats_masked_entry.mojo	var two = _two_plans(a, q, xa.dims, ya.dims, "operands could not be broadcast together", True)
 stats.mstats.zscore	->result	shape_of	a	x_prep/stats_masked_entry.mojo	var handle = native_descriptor_call(stats_summary_fn_v1, SU_FN_ZMAP, ask.a, ask.q, ask.f)
-stats.mstats.describe	->nobs	undecided	one number, or one for each slice where a mask leaves values out	x_prep/stats_masked_entry.mojo	asked = SM_FN_DESCRIBE
-stats.mstats.describe	->minmax	undecided	an axis of the least and the greatest, and behind it a's shape without the axis	x_prep/stats_masked_entry.mojo	asked = SM_FN_DESCRIBE
+stats.mstats.describe	->nobs	rule	reduce	x_prep/stats_masked_entry.mojo	asked = SM_FN_DESCRIBE
+stats.mstats.describe	->minmax	rule	[2] + without(a, call.axis)	x_prep/stats_masked_entry.mojo	asked = SM_FN_DESCRIBE
 stats.mstats.describe	->mean	rule	reduce	x_prep/stats_masked_entry.mojo	asked = SM_FN_DESCRIBE
 stats.mstats.describe	->variance	rule	reduce	x_prep/stats_masked_entry.mojo	asked = SM_FN_DESCRIBE
 stats.mstats.describe	->skewness	rule	reduce	x_prep/stats_masked_entry.mojo	asked = SM_FN_DESCRIBE
 stats.mstats.describe	->kurtosis	rule	reduce	x_prep/stats_masked_entry.mojo	asked = SM_FN_DESCRIBE
-stats.mstats.spearmanr	->statistic	undecided	one number of two variables, else a row and a column for each	x_prep/stats_masked_entry.mojo	# one test, or the matrix of every pair: a NaN that counts makes the whole answer NaN, as SciPy's does
-stats.mstats.spearmanr	->pvalue	undecided	one number of two variables, else a row and a column for each	x_prep/stats_masked_entry.mojo	# one test, or the matrix of every pair: a NaN that counts makes the whole answer NaN, as SciPy's does
-stats.mstats.spearmanr	->correlation	undecided	statistic's shape	x_prep/stats_masked_entry.mojo	# one test, or the matrix of every pair: a NaN that counts makes the whole answer NaN, as SciPy's does
+stats.mstats.spearmanr	->*	rule	[(1 if len(x) < 2 or call.axis is None else x[1 - call.axis]) + (0 if y is None else 1 if len(y) < 2 or call.axis is None else y[1 - call.axis])] * 2 if (1 if len(x) < 2 or call.axis is None else x[1 - call.axis]) + (0 if y is None else 1 if len(y) < 2 or call.axis is None else y[1 - call.axis]) > 2 and x[0 if len(x) < 2 or call.axis is None else call.axis] > 1 else []	x_prep/stats_masked_entry.mojo	# one test, or the matrix of every pair: a NaN that counts makes the whole answer NaN, as SciPy's does
 stats.mstats.kendalltau	x	shape	[*n]	x_prep/stats_masked_entry.mojo	: x and y must have the same number of values (their masks counted), got
 stats.mstats.kendalltau	y	shape	[*n]	x_prep/stats_masked_entry.mojo	: x and y must have the same number of values (their masks counted), got
 stats.mstats.kendalltau	->statistic	shape	[]	x_prep/stats_masked_entry.mojo	_no_values(fields, [one.copy(), one.copy(), one.copy()], result)
@@ -2880,8 +2875,8 @@ stats.mstats.pointbiserialr	x	shape	[*n]	x_prep/stats_masked_entry.mojo	: x and 
 stats.mstats.pointbiserialr	y	shape	[*n]	x_prep/stats_masked_entry.mojo	: x and y must have the same number of values (their masks counted), got
 stats.mstats.pointbiserialr	->correlation	shape	[]	x_prep/stats_masked_entry.mojo	var plans: List[_Plan] = [_plan_of([xa.count()], every, -1)]
 stats.mstats.pointbiserialr	->pvalue	shape	[]	x_prep/stats_masked_entry.mojo	var plans: List[_Plan] = [_plan_of([xa.count()], every, -1)]
-stats.mstats.linregress	x	undecided	as many numbers as y in any shape; without y two rows or two columns, x and y	x_prep/stats_masked_entry.mojo	If only `x` is given as input, it has to be of shape (2, N) or (N, 2)
-stats.mstats.linregress	y	undecided	as many numbers as x, in any shape	x_prep/stats_masked_entry.mojo	: x and y must have the same number of values (their masks counted), got
+stats.mstats.linregress	x	must	len(x) == 2 and (x[0] == 2 or x[1] == 2) if y is None else count(x) == count(y)	x_prep/stats_masked_entry.mojo	If only `x` is given as input, it has to be of shape (2, N) or (N, 2)
+stats.mstats.linregress	y	must	count(y) == count(x)	x_prep/stats_masked_entry.mojo	: x and y must have the same number of values (their masks counted), got
 stats.mstats.linregress	->slope	shape	[]	x_prep/stats_masked_entry.mojo	var plans: List[_Plan] = [_plan_of([xa.count()], every, -1)]
 stats.mstats.linregress	->intercept	shape	[]	x_prep/stats_masked_entry.mojo	var plans: List[_Plan] = [_plan_of([xa.count()], every, -1)]
 stats.mstats.linregress	->rvalue	shape	[]	x_prep/stats_masked_entry.mojo	var plans: List[_Plan] = [_plan_of([xa.count()], every, -1)]
@@ -2919,9 +2914,9 @@ stats.mstats.*test	->statistic	rule	reduce	x_prep/stats_masked_entry.mojo	plans.
 stats.mstats.*test	->pvalue	rule	reduce	x_prep/stats_masked_entry.mojo	plans.append(_single_plan(a, q, xa.dims))
 stats.mstats.chisquare	->statistic	rule	paired	x_prep/stats_masked_entry.mojo	var pl = _paired_plan(a, q, xa.dims, ya.dims) if arrays == 2 else _single_plan(a, q, xa.dims)
 stats.mstats.chisquare	->pvalue	rule	paired	x_prep/stats_masked_entry.mojo	var pl = _paired_plan(a, q, xa.dims, ya.dims) if arrays == 2 else _single_plan(a, q, xa.dims)
-stats.mstats.friedmanchisquare	args	undecided	a list of three samples or more, of one count of values, in any shapes	x_prep/stats_masked_entry.mojo	friedmanchisquare: the samples must have one length, their masked values counted
-stats.mstats.*	args	undecided	a list of samples, each read as one line of values	x_prep/stats_masked_entry.mojo	var x = FnArray(address, FN_F32, [_count(dims)])
-stats.mstats.*	masks	undecided	a list of as many masks as samples, each of its sample's count	x_prep/stats_masked_entry.mojo	: masks holds one mask a sample, got
+stats.mstats.friedmanchisquare	args	must	len(args) >= 3	x_prep/stats_masked_entry.mojo	friedmanchisquare: the samples must have one length, their masked values counted
+stats.mstats.*	args	undecided	a list of samples of any shapes, each read as one line of values	x_prep/stats_masked_entry.mojo	var x = FnArray(address, FN_F32, [_count(dims)])
+stats.mstats.*	masks	must	len(masks) == len(args)	x_prep/stats_masked_entry.mojo	: masks holds one mask a sample, got
 stats.mstats.kruskal*	->statistic	shape	[]	x_prep/stats_masked_entry.mojo	shapes.append(Int64(s.given[j].count))
 stats.mstats.kruskal*	->pvalue	shape	[]	x_prep/stats_masked_entry.mojo	shapes.append(Int64(s.given[j].count))
 stats.mstats.f_oneway	->statistic	shape	[]	x_prep/stats_masked_entry.mojo	shapes.append(Int64(s.given[j].count))
@@ -2942,27 +2937,25 @@ stats.mstats.trim[bt]*	proportiontocut	minimum	0	x_prep/stats_masked_entry.mojo	
 stats.mstats.trim[bt]*	proportiontocut	maximum	1	x_prep/stats_masked_entry.mojo	The proportion to cut from the beginning should be between 0. and 1. (got
 stats.mstats.winsorize	->result	shape_of	a	x_prep/stats_masked_entry.mojo	var shapes: List[List[Int]] = [x.dims.copy(), x.dims.copy()]
 stats.mstats.winsorize	->mask	shape_of	a	x_prep/stats_masked_entry.mojo	var shapes: List[List[Int]] = [x.dims.copy(), x.dims.copy()]
-stats.mstats.trimmed_mean_ci	->result	undecided	an axis of the lower and the upper ends, and behind it data's shape without the axis	x_prep/stats_masked_entry.mojo	shapes[0].insert(0, 2)  # (the lower ends, then the upper: numpy's array of the pair)
+stats.mstats.trimmed_mean_ci	->result	rule	[2] + without(data, call.axis)	x_prep/stats_masked_entry.mojo	shapes[0].insert(0, 2)  # (the lower ends, then the upper: numpy's array of the pair)
 stats.mstats.trimmed_*	->result	rule	reduce	x_prep/stats_masked_entry.mojo	var shapes: List[List[Int]] = [pl.shape.copy()]
 stats.mstats.trimmed_*	->mask	rule	reduce	x_prep/stats_masked_entry.mojo	shapes.append(pl.shape.copy())
 stats.mstats.mquantiles	a	shape	[] or [n] or [n,d]	x_prep/stats_masked_entry.mojo	: Array should be 2D at most !
-stats.mstats.mquantiles	->result	undecided	a's shape, the axis as long as the list prob; one axis of them where axis is None	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
-stats.mstats.mquantiles	->mask	undecided	result's shape	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
-stats.mstats.*	data	undecided	one number, one axis or two where the function has an axis, else any shape	x_prep/stats_masked_entry.mojo	: Array should be 2D at most !
+stats.mstats.mquantiles	->*	rule	[len(call.prob)] if call.axis is None else placed(a or [1], call.axis, [len(call.prob)])	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
+stats.mstats.scoreatpercentile	data	must	len(data) <= 2	x_prep/stats_masked_entry.mojo	: Array should be 2D at most !
+stats.mstats.*	data	undecided	any shape: its values are taken along the axis, or as one line without one	x_prep/stats_masked_entry.mojo	: Array should be 2D at most !
 stats.mstats.scoreatpercentile	->result	shape	[]	x_prep/stats_masked_entry.mojo	inner = List[Int]()
 stats.mstats.scoreatpercentile	->mask	shape	[]	x_prep/stats_masked_entry.mojo	inner = List[Int]()
 stats.mstats.scoreatpercentile	per	minimum	0	x_prep/stats_masked_entry.mojo	The percentile should be between 0. and 100. ! (got
 stats.mstats.scoreatpercentile	per	maximum	100	x_prep/stats_masked_entry.mojo	The percentile should be between 0. and 100. ! (got
-stats.mstats.hdquantiles	->result	undecided	data's shape, the axis as long as the list prob; under var=True an axis of 2 before that one, the quantiles and their variances	x_prep/stats_masked_entry.mojo	inner.append(2)
-stats.mstats.hdquantiles	->mask	undecided	result's shape	x_prep/stats_masked_entry.mojo	inner.append(2)
-stats.mstats.hdmedian	->result	undecided	data's shape without the axis; under var=True the axis 2 long, the median and its variance	x_prep/stats_masked_entry.mojo	inner.append(2)
-stats.mstats.hdmedian	->mask	undecided	result's shape	x_prep/stats_masked_entry.mojo	inner.append(2)
-stats.mstats.hdquantiles_sd	->result	undecided	data's shape, the axis as long as the list prob; one axis of them where axis is None	x_prep/stats_masked_entry.mojo	inner.append(many)
-stats.mstats.mjci	->result	undecided	data's shape, the axis as long as the list prob; one axis of them where axis is None	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
-stats.mstats.mquantiles_cimj	->lower	undecided	data's shape, the axis as long as the list prob; one axis of them where axis is None	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
-stats.mstats.mquantiles_cimj	->upper	undecided	data's shape, the axis as long as the list prob; one axis of them where axis is None	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
-stats.mstats.idealfourths	->result	undecided	data's shape, the axis 2 long; one axis of 2 where axis is None	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [2]
-stats.mstats.median_cihs	->result	undecided	data's shape, the axis 2 long; one axis of 2 where axis is None	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [2]
+stats.mstats.hdquantiles	->*	rule	([2] if call.var else []) + [len(call.prob)] if call.axis is None else placed(data or [1], call.axis, ([2] if call.var else []) + [len(call.prob)])	x_prep/stats_masked_entry.mojo	inner.append(2)
+stats.mstats.hdmedian	->*	rule	([2] if call.var else []) if call.axis is None else placed(data or [1], call.axis, [2] if call.var else [])	x_prep/stats_masked_entry.mojo	inner.append(2)
+stats.mstats.hdquantiles_sd	->result	rule	[len(call.prob)] if call.axis is None else placed(data or [1], call.axis, [len(call.prob)])	x_prep/stats_masked_entry.mojo	inner.append(many)
+stats.mstats.mjci	->result	rule	[len(call.prob)] if call.axis is None else placed(data or [1], call.axis, [len(call.prob)])	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
+stats.mstats.mquantiles_cimj	->lower	rule	[len(call.prob)] if call.axis is None else placed(data or [1], call.axis, [len(call.prob)])	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
+stats.mstats.mquantiles_cimj	->upper	rule	[len(call.prob)] if call.axis is None else placed(data or [1], call.axis, [len(call.prob)])	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [many]
+stats.mstats.idealfourths	->result	rule	[2] if call.axis is None else placed(data or [1], call.axis, [2])	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [2]
+stats.mstats.median_cihs	->result	rule	[2] if call.axis is None else placed(data or [1], call.axis, [2])	x_prep/stats_masked_entry.mojo	var inner: List[Int] = [2]
 stats.mstats.plotting_positions	data	shape	[*n]	x_prep/stats_masked_entry.mojo	var shape: List[Int] = [x.count]
 stats.mstats.meppf	data	shape	[*n]	x_prep/stats_masked_entry.mojo	var shape: List[Int] = [x.count]
 stats.mstats.plotting_positions	->result	shape	[n]	x_prep/stats_masked_entry.mojo	var shape: List[Int] = [x.count]
@@ -2974,8 +2967,7 @@ stats.mstats.msign	->result	shape_of	x	x_prep/stats_masked_entry.mojo	_own_answe
 stats.mstats.compare_medians_ms	->result	rule	reduce	x_prep/stats_masked_entry.mojo	_own_answer(m, fields, [o], [px.shape.copy()], result)
 stats.mstats.stde_median	->result	rule	reduce	x_prep/stats_masked_entry.mojo	_own_answer(m, fields, [o], [pl.shape.copy()], result)
 stats.mstats.rsh	data	shape	[n]	x_prep/stats_masked_entry.mojo	The input array should be 1D only !
-stats.mstats.rsh	->result	undecided	one axis, as many as points has, or data without points	x_prep/stats_masked_entry.mojo	var shape: List[Int] = [points.count]
-stats.mstats.rsh	->mask	undecided	result's shape	x_prep/stats_masked_entry.mojo	var shape: List[Int] = [points.count]
+stats.mstats.rsh	->*	rule	[count(data if points is None else points)]	x_prep/stats_masked_entry.mojo	var shape: List[Int] = [points.count]
 stats.mstats.find_repeats	->values	shape	[repeated]	x_prep/stats_masked_entry.mojo	var shape: List[Int] = [many]
 stats.mstats.find_repeats	->counts	shape	[repeated]	x_prep/stats_masked_entry.mojo	var shape: List[Int] = [many]
 stats.mstats.count_tied_groups	->groups	undecided	a mapping from each size of a group to the count of the groups of it, one number each	x_prep/stats_masked_entry.mojo	# SciPy's dictionary {size: groups}: a number under each size, whose segment is its digits (core/result_array.mojo THE KEY
@@ -3313,7 +3305,9 @@ sparse.csgraph.floyd_warshall	->dist_matrix	shape_of	csgraph	x_neighbors/graph_f
 sparse.csgraph.floyd_warshall	->predecessors	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
 sparse.csgraph.construct_dist_matrix	->dist_matrix	shape_of	graph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("dist_matrix"), [n, n]))
 sparse.csgraph.dijkstra	->dist_matrix	rule	csgraph[1:] if call.min_only else ([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
-sparse.csgraph.*	->dist_matrix	rule	([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
+sparse.csgraph.shortest_path	->dist_matrix	rule	([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
+sparse.csgraph.bellman_ford	->dist_matrix	rule	([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
+sparse.csgraph.johnson	->dist_matrix	rule	([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
 sparse.csgraph.yen	->predecessors	shape	[found,nodes]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(1, String("predecessors"), [count, n]))
 sparse.csgraph.yen	->dist_array	shape	[found]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("dist_array"), [count]))
 sparse.csgraph.yen	K	minimum	1	x_neighbors/graph_fn_entry.mojo	yen: K must be at least 1, got
@@ -4668,19 +4662,23 @@ parallel_training.ordered_sum_gradients	->total	undecided	a list: the sum of eac
 # ---- stats, the laws of vectors and matrices (src/x_prep/stats_vectors_entry.mojo, stats_matrices_entry.mojo, stats_joint_entry.mojo)
 stats.multivariate_normal.*	mean	shape	[*n]	x_prep/stats_vectors_entry.mojo	' must be a vector of length
 stats.multivariate_normal.*	cov	shape	[] or [n] or [n,n] or [parts,rows,columns]	x_prep/stats_vectors_entry.mojo	"ValueError: Array 'cov' must be at most two-dimensional, but cov.ndim = "
-stats.multivariate_normal.*	x	undecided	(..., n) of a law of n dimensions; of one dimension also any line of points	x_prep/stats_vectors_entry.mojo	": the last axis of x must have the length "
-stats.multivariate_normal.cdf	lower_limit	undecided	one corner of n numbers, or one for each point of x	x_prep/stats_vectors_entry.mojo	".cdf: lower_limit must be one corner of "
+stats.multivariate_normal.*	x	must	len(cov) == 3 or x[-1:] == [max(count(broadcast(mean)), (cov or [1])[-1])] or len(x) < 2 and max(count(broadcast(mean)), (cov or [1])[-1]) == 1	x_prep/stats_vectors_entry.mojo	": the last axis of x must have the length "
+stats.multivariate_normal.rvs	->result	rule	unknown if len(cov) == 3 else squeezed(listed(call.size) + [max(count(broadcast(mean)), (cov or [1])[-1])])	x_prep/stats_vectors_entry.mojo	def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
+stats.multivariate_normal.*df	->result	rule	squeezed(x if len(x) < 2 and max(count(broadcast(mean)), (cov or [1])[-1]) == 1 else x[:-1])	x_prep/stats_vectors_entry.mojo	The points' shape: x's last axis is the vector; a vector alone is one point (many of one dimension for n = 1).
+stats.multivariate_normal.cdf	lower_limit	must	count(lower_limit) == 1 or count(lower_limit) == count(x) or count(lower_limit) == x[-1]	x_prep/stats_vectors_entry.mojo	".cdf: lower_limit must be one corner of "
 stats.multivariate_normal.entropy	->result	shape	[]	x_prep/stats_vectors_entry.mojo	lent.put(fields, 0, shape, o)
 stats.multivariate_t.*	loc	shape	[*n]	x_prep/stats_vectors_entry.mojo	' must be a vector of length
 stats.multivariate_t.*	shape	shape	[] or [n] or [n,n]	x_prep/stats_vectors_entry.mojo	"ValueError: Array 'cov' must be square if it is two dimensional, but cov.shape = ("
-stats.multivariate_t.*	x	undecided	(..., n) of a law of n dimensions; of one dimension also any line of points	x_prep/stats_vectors_entry.mojo	": the last axis of x must have the length "
+stats.multivariate_t.*	x	must	x[-1:] == [max(count(broadcast(loc)), (shape or [1])[-1])] or len(x) < 2 and max(count(broadcast(loc)), (shape or [1])[-1]) == 1	x_prep/stats_vectors_entry.mojo	": the last axis of x must have the length "
+stats.multivariate_t.rvs	->result	rule	squeezed(listed(call.size) + [max(count(broadcast(loc)), (shape or [1])[-1])])	x_prep/stats_vectors_entry.mojo	def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
+stats.multivariate_t.*df	->result	rule	squeezed(x if len(x) < 2 and max(count(broadcast(loc)), (shape or [1])[-1]) == 1 else x[:-1])	x_prep/stats_vectors_entry.mojo	The points' shape: x's last axis is the vector; a vector alone is one point (many of one dimension for n = 1).
 stats.multivariate_t.*	df	exclusive_minimum	0	x_prep/stats_vectors_entry.mojo	"ValueError: 'df' must be greater than zero."
-stats.multivariate_t.cdf	lower_limit	undecided	one corner of n numbers, or one for each point of x	x_prep/stats_vectors_entry.mojo	".cdf: lower_limit must be one corner of "
+stats.multivariate_t.cdf	lower_limit	must	count(lower_limit) == 1 or count(lower_limit) == count(x) or count(lower_limit) == x[-1]	x_prep/stats_vectors_entry.mojo	".cdf: lower_limit must be one corner of "
 stats.multivariate_t.entropy	->result	shape	[]	x_prep/stats_vectors_entry.mojo	lent.put(fields, 0, shape, o)
 stats.multivariate_*.cdf	maxpts	minimum	1	x_prep/stats_vectors_entry.mojo	".cdf: maxpts may be at most "
 stats.dirichlet.*	alpha	shape	[k]	x_prep/stats_vectors_entry.mojo	": the parameters must be one vector, got an array of "
-stats.dirichlet.*	x	undecided	(k, ...) or (k - 1, ...): its vectors stand along the first axis, and may leave the last component out	x_prep/stats_vectors_entry.mojo	"ValueError: Vector 'x' must have either the same number of entries as, or one entry fewer than, "
-stats.dirichlet.*pdf	->result	undecided	x's axes behind the first, those of length 1 left out	x_prep/stats_vectors_entry.mojo	if xa.dims[u] != 1:  # (SciPy drops an axis of one)
+stats.dirichlet.*	x	must	x[0] == alpha[0] or x[0] == alpha[0] - 1	x_prep/stats_vectors_entry.mojo	"ValueError: Vector 'x' must have either the same number of entries as, or one entry fewer than, "
+stats.dirichlet.*pdf	->result	rule	squeezed(x[1:])	x_prep/stats_vectors_entry.mojo	if xa.dims[u] != 1:  # (SciPy drops an axis of one)
 stats.dirichlet.entropy	->result	shape	[]	x_prep/stats_vectors_entry.mojo	lent.put(fields, 0, shape, o)
 stats.dirichlet.mean	->result	shape	[k]	x_prep/stats_vectors_entry.mojo	elif method == _MEAN or method == _VAR:
 stats.dirichlet.var	->result	shape	[k]	x_prep/stats_vectors_entry.mojo	elif method == _MEAN or method == _VAR:
@@ -4691,15 +4689,21 @@ stats.multivariate_hypergeom.*	m	shape	[...,k]	x_prep/stats_vectors_entry.mojo	v
 stats.multinomial.*	x	shape	[...,k]	x_prep/stats_vectors_entry.mojo	": the last axis of x must have the length "
 stats.dirichlet_multinomial.*	x	shape	[...,k]	x_prep/stats_vectors_entry.mojo	": the last axis of x must have the length "
 stats.multivariate_hypergeom.*	x	shape	[...,k]	x_prep/stats_vectors_entry.mojo	": the last axis of x must have the length "
-stats.multinomial.*	n	undecided	any shape that broadcasts with the axes of p before its last	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
-stats.dirichlet_multinomial.*	n	undecided	any shape that broadcasts with the axes of alpha before its last	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
-stats.multivariate_hypergeom.*	n	undecided	any shape that broadcasts with the axes of m before its last	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
+stats.multinomial.*	n	must	broadcasts(n, p[:-1])	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
+stats.dirichlet_multinomial.*	n	must	broadcasts(n, alpha[:-1])	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
+stats.multivariate_hypergeom.*	n	must	broadcasts(n, m[:-1])	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
 stats.multinomial.*pmf	->result	rule	lead	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
 stats.dirichlet_multinomial.*pmf	->result	rule	lead	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
 stats.multivariate_hypergeom.*pmf	->result	rule	lead	x_prep/stats_vectors_entry.mojo	var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
-stats.multinomial.*	->result	undecided	the axes of x and p before the last and n, broadcast; then k of a mean or a draw, (k, k) of cov	x_prep/stats_vectors_entry.mojo	if method == _RVS or method == _MEAN or method == _VAR or method == _COV:
-stats.dirichlet_multinomial.*	->result	undecided	the axes of x and alpha before the last and n, broadcast; then k of mean and var, (k, k) of cov	x_prep/stats_vectors_entry.mojo	if method == _RVS or method == _MEAN or method == _VAR or method == _COV:
-stats.multivariate_hypergeom.*	->result	undecided	the axes of x and m before the last and n, broadcast; then k of mean, var and a draw, (k, k) of cov	x_prep/stats_vectors_entry.mojo	if method == _RVS or method == _MEAN or method == _VAR or method == _COV:
+stats.multinomial.entropy	->result	rule	broadcast(p[:-1], n)	x_prep/stats_vectors_entry.mojo	var answer = shape.copy()
+stats.multinomial.mean	->result	rule	broadcast(p[:-1], n) + p[-1:]	x_prep/stats_vectors_entry.mojo	if method == _RVS or method == _MEAN or method == _VAR or method == _COV:
+stats.multinomial.cov	->result	rule	broadcast(p[:-1], n) + p[-1:] * 2	x_prep/stats_vectors_entry.mojo	if method == _COV:
+stats.multinomial.rvs	->result	rule	(listed(call.size) or broadcast(p[:-1], n)) + p[-1:]	x_prep/stats_vectors_entry.mojo	if method == _RVS and q[unsafe_offset=_Q_SIZE_COUNT] != 0:
+stats.dirichlet_multinomial.cov	->result	rule	broadcast(alpha[:-1], n) + alpha[-1:] * 2	x_prep/stats_vectors_entry.mojo	if method == _COV:
+stats.dirichlet_multinomial.*	->result	rule	broadcast(alpha[:-1], n) + alpha[-1:]	x_prep/stats_vectors_entry.mojo	if method == _RVS or method == _MEAN or method == _VAR or method == _COV:
+stats.multivariate_hypergeom.cov	->result	rule	broadcast(m[:-1], n) + m[-1:] * 2	x_prep/stats_vectors_entry.mojo	if method == _COV:
+stats.multivariate_hypergeom.rvs	->result	rule	(listed(call.size) or broadcast(m[:-1], n)) + m[-1:]	x_prep/stats_vectors_entry.mojo	if method == _RVS and q[unsafe_offset=_Q_SIZE_COUNT] != 0:
+stats.multivariate_hypergeom.*	->result	rule	broadcast(m[:-1], n) + m[-1:]	x_prep/stats_vectors_entry.mojo	if method == _RVS or method == _MEAN or method == _VAR or method == _COV:
 stats.vonmises_fisher.fit	x	shape	[rows,n]	x_prep/stats_vectors_entry.mojo	"ValueError: 'x' must be two dimensional."
 stats.vonmises_fisher.fit	->mu	shape	[n]	x_prep/stats_vectors_entry.mojo	lent.put(fields, 0, along, o)
 stats.vonmises_fisher.fit	->kappa	shape	[]	x_prep/stats_vectors_entry.mojo	lent.put(fields, 1, List[Int](), o + 2 * n)
@@ -4717,27 +4721,20 @@ stats.matrix_t.*	X	shape	[...,m,n]	x_prep/stats_matrices_entry.mojo	"ValueError:
 stats.matrix_t.*	row_spread	shape	[] or [m] or [m,m]	x_prep/stats_matrices_entry.mojo	"` must be a scalar or a 2D array."
 stats.matrix_t.*	col_spread	shape	[] or [n] or [n,n]	x_prep/stats_matrices_entry.mojo	"` must be a scalar or a 2D array."
 stats.matrix_t.*	df	exclusive_minimum	0	x_prep/stats_matrices_entry.mojo	"ValueError: Degrees of freedom must be positive."
-stats.matrix_*.*pdf	->result	undecided	X's axes before its last two, those of length 1 left out	x_prep/stats_matrices_entry.mojo	shape = _squeezed(shape)
-stats.matrix_*.rvs	->result	undecided	size, then the matrix's two axes	x_prep/stats_matrices_entry.mojo	shape = _sample_shape(a, q, m, n)
+stats.matrix_*.*pdf	->result	rule	squeezed(X[:-2])	x_prep/stats_matrices_entry.mojo	shape = _squeezed(shape)
+stats.matrix_*.rvs	->result	rule	([] if listed(call.size) == [1] else listed(call.size)) + mean	x_prep/stats_matrices_entry.mojo	shape = _sample_shape(a, q, m, n)
 stats.*wishart.*	scale	shape	[] or [d] or [d,d]	x_prep/stats_matrices_entry.mojo	"ValueError: Array 'scale' must be at most two-dimensional, but scale.ndim = "
-stats.*wishart.*	x	undecided	(d, d), or (d, d, points); a diagonal (d,); of d = 1 a number or a line of points	x_prep/stats_matrices_entry.mojo	"ValueError: Quantiles must be at most two-dimensional with an additional dimension for multiple "
-stats.*wishart.*pdf	->result	undecided	one number, or one for each point of x's last axis	x_prep/stats_matrices_entry.mojo	if rank == 3 or (rank == 1 and d == 1):
-stats.*wishart.rvs	->result	undecided	size, then (d, d), the axes of length 1 left out	x_prep/stats_matrices_entry.mojo	shape = _squeezed(shape)
+stats.*wishart.*	x	must	len(x) < 2 or len(x) <= 3 and x[0] == x[1]	x_prep/stats_matrices_entry.mojo	"ValueError: Quantiles must be at most two-dimensional with an additional dimension for multiple "
+stats.*wishart.*pdf	->result	rule	squeezed(x[-1:] if len(x) == 3 or len(x) == 1 and (scale or [1])[-1] == 1 else [])	x_prep/stats_matrices_entry.mojo	if rank == 3 or (rank == 1 and d == 1):
+stats.*wishart.rvs	->result	rule	squeezed(listed(call.size) + [(scale or [1])[-1]] * 2)	x_prep/stats_matrices_entry.mojo	shape = _squeezed(shape)
 stats.*wishart.entropy	->result	shape	[]	x_prep/stats_matrices_entry.mojo	lent.put(fields, 0, shape, o)
-stats.*wishart.*	->result	undecided	(d, d); one number where d is 1	x_prep/stats_matrices_entry.mojo	shape = _squeezed(shape)
+stats.*wishart.*	->result	rule	squeezed([(scale or [1])[-1]] * 2)	x_prep/stats_matrices_entry.mojo	shape = _squeezed(shape)
 stats.random_correlation.rvs	eigs	shape	[n]	x_prep/stats_matrices_entry.mojo	"ValueError: Array 'eigs' must be a vector of length greater than 1."
 stats.random_correlation.rvs	->result	shape	[n,n]	x_prep/stats_matrices_entry.mojo	lent.put(fields, 0, shape, o)
-stats.*_group.rvs	->result	undecided	size, then (dim, dim)	x_prep/stats_matrices_entry.mojo	lent.put(fields, 0, shape, o)
+stats.*_group.rvs	->result	rule	([] if listed(call.size) == [1] else listed(call.size)) + [call.dim] * 2	x_prep/stats_matrices_entry.mojo	lent.put(fields, 0, shape, o)
 stats.uniform_direction.rvs	dim	minimum	1	x_prep/stats_vectors_entry.mojo	"ValueError: Dimension of vector must be specified, and must be an integer greater than 0."
-stats.uniform_direction.rvs	->result	undecided	size, then dim	x_prep/stats_vectors_entry.mojo	lent.put(fields, 0, shape, o)
-stats.normal_inverse_gamma.*	x	undecided	any shape that broadcasts with the parameters'	x_prep/stats_joint_entry.mojo	"shape mismatch: objects cannot be broadcast to a single shape"
-stats.normal_inverse_gamma.*	s2	undecided	any shape that broadcasts with the parameters'	x_prep/stats_joint_entry.mojo	"shape mismatch: objects cannot be broadcast to a single shape"
-stats.normal_inverse_gamma.*	mu	undecided	any shape that broadcasts with the others'	x_prep/stats_joint_entry.mojo	"shape mismatch: objects cannot be broadcast to a single shape"
-stats.normal_inverse_gamma.*	lmbda	undecided	any shape that broadcasts with the others'	x_prep/stats_joint_entry.mojo	"shape mismatch: objects cannot be broadcast to a single shape"
-stats.normal_inverse_gamma.*	a	undecided	any shape that broadcasts with the others'	x_prep/stats_joint_entry.mojo	"shape mismatch: objects cannot be broadcast to a single shape"
-stats.normal_inverse_gamma.*	b	undecided	any shape that broadcasts with the others'	x_prep/stats_joint_entry.mojo	"shape mismatch: objects cannot be broadcast to a single shape"
-stats.normal_inverse_gamma.rvs	->x	undecided	size, or the parameters' shape broadcast	x_prep/stats_joint_entry.mojo	"ValueError: size does not match the broadcast shape of the parameters."
-stats.normal_inverse_gamma.rvs	->s2	undecided	size, or the parameters' shape broadcast	x_prep/stats_joint_entry.mojo	"ValueError: size does not match the broadcast shape of the parameters."
+stats.uniform_direction.rvs	->result	rule	listed(call.size) + [call.dim]	x_prep/stats_vectors_entry.mojo	lent.put(fields, 0, shape, o)
+stats.normal_inverse_gamma.rvs	->*	rule	listed(call.size) or broadcast(mu, lmbda, a, b)	x_prep/stats_joint_entry.mojo	"ValueError: size does not match the broadcast shape of the parameters."
 stats.normal_inverse_gamma.*pdf	->result	rule	broadcast	x_prep/stats_joint_entry.mojo	lent.put(fields, 0, shape, o1)
 stats.normal_inverse_gamma.*	->x	rule	broadcast	x_prep/stats_joint_entry.mojo	lent.put(fields, 0, shape, o1)
 stats.normal_inverse_gamma.*	->s2	rule	broadcast	x_prep/stats_joint_entry.mojo	lent.put(fields, 1, shape, o2)
@@ -4745,32 +4742,31 @@ stats.random_table.*	row	shape	[r]	x_prep/stats_joint_entry.mojo	"` must be one-
 stats.random_table.*	col	shape	[c]	x_prep/stats_joint_entry.mojo	"` must be one-dimensional"
 stats.random_table.*	x	shape	[...,r,c]	x_prep/stats_joint_entry.mojo	"ValueError: shape of `x` must agree with `row`"
 stats.random_table.mean	->result	shape	[r,c]	x_prep/stats_joint_entry.mojo	lent.put(fields, 0, shape, o)
-stats.random_table.rvs	->result	undecided	size, then (r, c)	x_prep/stats_joint_entry.mojo	shape = _size_of(a, q)
+stats.random_table.rvs	->result	rule	listed(call.size) + row + col	x_prep/stats_joint_entry.mojo	shape = _size_of(a, q)
 stats.random_table.*	->result	rule	lead	x_prep/stats_joint_entry.mojo	for k in range(rank - 2):  # small-loop(x's axes)
-stats.multivariate_*.rvs	->result	undecided	size, then the law's dimensions	x_prep/stats_vectors_entry.mojo	def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
-stats.dirichlet.rvs	->result	undecided	size, then the law's dimensions	x_prep/stats_vectors_entry.mojo	def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
-stats.vonmises_fisher.rvs	->result	undecided	size, then the law's dimensions	x_prep/stats_vectors_entry.mojo	def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
-stats.multivariate_*.*	->result	undecided	x's shape without its last axis: a number a point	x_prep/stats_vectors_entry.mojo	The points' shape: x's last axis is the vector; a vector alone is one point (many of one dimension for n = 1).
+stats.dirichlet.rvs	->result	rule	listed(call.size) + alpha	x_prep/stats_vectors_entry.mojo	def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
+stats.vonmises_fisher.rvs	->result	rule	listed(call.size) + mu	x_prep/stats_vectors_entry.mojo	def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
 stats.vonmises_fisher.*	->result	rule	lead	x_prep/stats_vectors_entry.mojo	"ValueError: The dimensionality of the last axis of 'x' must match the dimensionality of the von Mises "
 # ---- stats.qmc (src/x_prep/stats_space_entry.mojo)
 stats.qmc.*	sample	shape	[n,d]	x_prep/stats_space_entry.mojo	"ValueError: Sample is not a 2D array"
-stats.qmc.scale	l_bounds	undecided	one number, or one for each column of sample	x_prep/stats_space_entry.mojo	"ValueError: 'l_bounds' and 'u_bounds' must be broadcastable and respect the sample dimension"
-stats.qmc.scale	u_bounds	undecided	one number, or one for each column of sample	x_prep/stats_space_entry.mojo	"ValueError: 'l_bounds' and 'u_bounds' must be broadcastable and respect the sample dimension"
+stats.qmc.scale	l_bounds	must	count(l_bounds) == 1 or count(l_bounds) == sample[1]	x_prep/stats_space_entry.mojo	"ValueError: 'l_bounds' and 'u_bounds' must be broadcastable and respect the sample dimension"
+stats.qmc.scale	u_bounds	must	count(u_bounds) == 1 or count(u_bounds) == sample[1]	x_prep/stats_space_entry.mojo	"ValueError: 'l_bounds' and 'u_bounds' must be broadcastable and respect the sample dimension"
 stats.qmc.scale	->result	shape	[n,d]	x_prep/stats_space_entry.mojo	lent.put(fields, 0, xa.dims, o)
 stats.qmc.update_discrepancy	x_new	shape	[d]	x_prep/stats_space_entry.mojo	"ValueError: x_new is not a 1D array"
 stats.qmc.*discrepancy	->result	shape	[]	x_prep/stats_space_entry.mojo	lent.put(fields, 0, shape, o)
 # ---- stats, kernel densities and Sobol' indices (src/x_prep/stats_kde_entry.mojo, stats_sensitivity_entry.mojo)
 stats.gaussian_kde_fit	dataset	shape	[n] or [d,n]	x_prep/stats_kde_entry.mojo	"ValueError: gaussian_kde: `dataset` must be a vector or a matrix (dimensions, points), got shape "
-stats.gaussian_kde_fit	->covariance	undecided	(d, d) of d dimensions, a vector's d is 1	x_prep/stats_kde_entry.mojo	lent.put(fields, 3, square, cov)
-stats.gaussian_kde_fit	->inv_cov	undecided	(d, d) of d dimensions, a vector's d is 1	x_prep/stats_kde_entry.mojo	lent.put(fields, 4, square, inverse)
-stats.gaussian_kde_fit	->dataset	undecided	(d, n) of n points, a vector's d is 1	x_prep/stats_kde_entry.mojo	lent.put(fields, 1, rows, data)
-stats.gaussian_kde_marginal	->covariance	undecided	(dimensions, dimensions), as many as dimensions names	x_prep/stats_kde_entry.mojo	lent.put(fields, 3, square, cov)
-stats.gaussian_kde_marginal	->inv_cov	undecided	(dimensions, dimensions), as many as dimensions names	x_prep/stats_kde_entry.mojo	lent.put(fields, 4, square, inverse)
-stats.gaussian_kde_marginal	->dataset	undecided	(dimensions, n), as many as dimensions names	x_prep/stats_kde_entry.mojo	lent.put(fields, 1, rows, data)
+stats.gaussian_kde_fit	->covariance	rule	[entries(dataset)] * 2	x_prep/stats_kde_entry.mojo	lent.put(fields, 3, square, cov)
+stats.gaussian_kde_fit	->inv_cov	rule	[entries(dataset)] * 2	x_prep/stats_kde_entry.mojo	lent.put(fields, 4, square, inverse)
+stats.gaussian_kde_fit	->dataset	rule	[entries(dataset), dataset[-1]]	x_prep/stats_kde_entry.mojo	lent.put(fields, 1, rows, data)
+stats.gaussian_kde_marginal	->covariance	rule	[len(call.dimensions)] * 2	x_prep/stats_kde_entry.mojo	lent.put(fields, 3, square, cov)
+stats.gaussian_kde_marginal	->inv_cov	rule	[len(call.dimensions)] * 2	x_prep/stats_kde_entry.mojo	lent.put(fields, 4, square, inverse)
+stats.gaussian_kde_marginal	->kernels	rule	[len(call.dimensions) + 1, dataset[-1] + len(call.dimensions)]	x_prep/stats_kde_entry.mojo	lent.put(fields, 0, whole, packed)
+stats.gaussian_kde_marginal	->dataset	rule	[len(call.dimensions), dataset[-1]]	x_prep/stats_kde_entry.mojo	lent.put(fields, 1, rows, data)
 stats.gaussian_kde_set_bandwidth	->covariance	shape	[d,d]	x_prep/stats_kde_entry.mojo	lent.put(fields, 3, square, cov)
 stats.gaussian_kde_set_bandwidth	->inv_cov	shape	[d,d]	x_prep/stats_kde_entry.mojo	lent.put(fields, 4, square, inverse)
 stats.gaussian_kde_set_bandwidth	->dataset	shape	[d,n]	x_prep/stats_kde_entry.mojo	lent.put(fields, 1, rows, data)
-stats.gaussian_kde_*	->kernels	undecided	(d + 1, n + d) of n points in d dimensions	x_prep/stats_kde_entry.mojo	lent.put(fields, 0, whole, packed)
+stats.gaussian_kde_*	->kernels	rule	[entries(dataset) + 1, dataset[-1] + entries(dataset)]	x_prep/stats_kde_entry.mojo	lent.put(fields, 0, whole, packed)
 stats.gaussian_kde_*	->weights	shape	[n]	x_prep/stats_kde_entry.mojo	lent.put(fields, 2, line, weights)
 stats.gaussian_kde_*	->factor	shape	[]	x_prep/stats_kde_entry.mojo	lent.put(fields, 5, scalar, numbers)
 stats.gaussian_kde_*	->neff	shape	[]	x_prep/stats_kde_entry.mojo	lent.put(fields, 6, scalar, numbers + 2)
@@ -4779,15 +4775,15 @@ stats.gaussian_kde_*	->n	shape	[]	x_prep/stats_kde_entry.mojo	lent.put(fields, 8
 stats.gaussian_kde_integrate_kde	other	shape	[a,b]	x_prep/stats_kde_entry.mojo	"ValueError: gaussian_kde.integrate_kde: a density is given by its kernels, the matrix (d + 1, n + d) that "
 stats.gaussian_kde_integrate_kde	kernels	shape	[a,c]	x_prep/stats_kde_entry.mojo	"ValueError: KDEs are not the same dimensionality"
 stats.gaussian_kde_integrate_gaussian	mean	shape	[*d]	x_prep/stats_kde_entry.mojo	"ValueError: mean does not have dimension "
-stats.gaussian_kde_integrate_gaussian	cov	undecided	(d, d); any of two axes or fewer that holds d * d numbers	x_prep/stats_kde_entry.mojo	"ValueError: covariance does not have dimension "
+stats.gaussian_kde_integrate_gaussian	cov	must	len(cov) <= 2 and count(cov) == dataset[0] * dataset[0]	x_prep/stats_kde_entry.mojo	"ValueError: covariance does not have dimension "
 stats.gaussian_kde_integrate_box	low_bounds	shape	[*d]	x_prep/stats_kde_entry.mojo	"ValueError: gaussian_kde.integrate_box: the bounds must be "
 stats.gaussian_kde_integrate_box	high_bounds	shape	[*d]	x_prep/stats_kde_entry.mojo	"ValueError: gaussian_kde.integrate_box: the bounds must be "
 stats.gaussian_kde_integrate_*	->result	shape	[]	x_prep/stats_kde_entry.mojo	_one_answer(lent, prog, owners, scalar, o, det,
-stats.gaussian_kde_evaluate	points	undecided	(d, points); a line of points of one dimension, or the d numbers of one point	x_prep/stats_kde_entry.mojo	"ValueError: points have dimension "
-stats.gaussian_kde_logpdf	points	undecided	(d, points); a line of points of one dimension, or the d numbers of one point	x_prep/stats_kde_entry.mojo	"ValueError: points have dimension "
+stats.gaussian_kde_evaluate	points	must	dataset[0] == 1 and len(points) < 2 or points[:1] == dataset[:1] or points == [1, dataset[0]]	x_prep/stats_kde_entry.mojo	"ValueError: points have dimension "
+stats.gaussian_kde_logpdf	points	must	dataset[0] == 1 and len(points) < 2 or points[:1] == dataset[:1] or points == [1, dataset[0]]	x_prep/stats_kde_entry.mojo	"ValueError: points have dimension "
 stats.gaussian_kde_evaluate	->result	shape	[points]	x_prep/stats_kde_entry.mojo	_one_answer(lent, prog, owners, shape, o, det, String(_NOT_DEFINITE), result)
 stats.gaussian_kde_logpdf	->result	shape	[points]	x_prep/stats_kde_entry.mojo	_one_answer(lent, prog, owners, shape, o, det, String(_NOT_DEFINITE), result)
-stats.gaussian_kde_resample	->result	undecided	(d, size); of no size, as many as neff	x_prep/stats_kde_entry.mojo	var o = prog.alloc(2 * size * ks.d)
+stats.gaussian_kde_resample	->result	rule	[dataset[0], unknown if call.size is None else call.size]	x_prep/stats_kde_entry.mojo	var o = prog.alloc(2 * size * ks.d)
 stats.gaussian_kde_inv_cov	->result	shape	[d,d]	x_prep/stats_kde_entry.mojo	var inverse = prog.alloc(2 * d * d)
 stats.gaussian_kde_*	->result	shape	[]	x_prep/stats_kde_entry.mojo	lent.put(fields, 0, scalar, o)
 stats.gaussian_kde_*	dataset	shape	[d,n]	x_prep/stats_kde_entry.mojo	"ValueError: gaussian_kde: the data are (d, n) and the weights n, as gaussian_kde_fit answers them, got shapes "
@@ -4800,22 +4796,22 @@ stats.sobol_indices*	f_B	shape	[n] or [s,n]	x_prep/stats_sensitivity_entry.mojo	
 stats.sobol_indices*	f_AB	shape	[d,n] or [d,s,n]	x_prep/stats_sensitivity_entry.mojo	fits = last == n and ca.count() == d * s * n and (len(ca.dims) == 3 or s == 1) and len(ca.dims) <= 3
 stats.sobol_indices	dists	undecided	a list of distributions, one a variable, each with one number for each of its parameters	x_prep/stats_sensitivity_entry.mojo	": each distribution in dists has numbers for its parameters, not arrays"
 stats.sobol_indices	n	minimum	1	x_prep/stats_kde_entry.mojo	"ValueError: The balance properties of Sobol' points require 'n' to be a power of 2."
-stats.sobol_indices	->first_order	undecided	(outputs, variables), the axes of length 1 left out	x_prep/stats_sensitivity_entry.mojo	The shape of the indices: (s, d) without its axes of length 1.
-stats.sobol_indices	->total_order	undecided	(outputs, variables), the axes of length 1 left out	x_prep/stats_sensitivity_entry.mojo	The shape of the indices: (s, d) without its axes of length 1.
-stats.sobol_indices	->f_A	undecided	(outputs, n), one a line of n for one output	x_prep/stats_kde_entry.mojo	_copy_words(fields.alloc(2, aa.dims), aa.address, 0, 2 * aa.count())
-stats.sobol_indices	->f_B	undecided	(outputs, n), one a line of n for one output	x_prep/stats_kde_entry.mojo	_copy_words(fields.alloc(3, ba.dims), ba.address, 0, 2 * ba.count())
-stats.sobol_indices	->f_AB	undecided	(variables, outputs, n)	x_prep/stats_kde_entry.mojo	_copy_words(fields.alloc(4, ca.dims), ca.address, 0, 2 * ca.count())
+stats.sobol_indices	->first_order	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	The shape of the indices: (s, d) without its axes of length 1.
+stats.sobol_indices	->total_order	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	The shape of the indices: (s, d) without its axes of length 1.
+stats.sobol_indices	->f_A	rule	unknown if f_A is None else f_A + []	x_prep/stats_kde_entry.mojo	_copy_words(fields.alloc(2, aa.dims), aa.address, 0, 2 * aa.count())
+stats.sobol_indices	->f_B	rule	unknown if f_B is None else f_B + []	x_prep/stats_kde_entry.mojo	_copy_words(fields.alloc(3, ba.dims), ba.address, 0, 2 * ba.count())
+stats.sobol_indices	->f_AB	rule	unknown if f_AB is None else f_AB + []	x_prep/stats_kde_entry.mojo	_copy_words(fields.alloc(4, ca.dims), ca.address, 0, 2 * ca.count())
 stats.sobol_indices_bootstrap	n_resamples	minimum	0	x_prep/stats_sensitivity_entry.mojo	"ValueError: `n_resamples` must be a non-negative integer."
-stats.sobol_indices_bootstrap	first_order_drawn	undecided	the indices' shape, then the draws of an earlier call	x_prep/stats_sensitivity_entry.mojo	"distributions of one earlier call, the indices' shape with the draws along a last axis"
-stats.sobol_indices_bootstrap	total_order_drawn	undecided	the indices' shape, then the draws of an earlier call	x_prep/stats_sensitivity_entry.mojo	"distributions of one earlier call, the indices' shape with the draws along a last axis"
-stats.sobol_indices_bootstrap	->first_order_low	undecided	(outputs, variables), the axes of length 1 left out	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which, one, ends + 2 * which * half)
-stats.sobol_indices_bootstrap	->first_order_high	undecided	(outputs, variables), the axes of length 1 left out	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 1, one, ends + 2 * (v + which * half))
-stats.sobol_indices_bootstrap	->first_order_distribution	undecided	the indices' shape, then every draw	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 2, many, dist + 2 * which * half * drawn)
-stats.sobol_indices_bootstrap	->first_order_error	undecided	(outputs, variables), the axes of length 1 left out	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 3, one, error + 2 * which * half)
-stats.sobol_indices_bootstrap	->total_order_low	undecided	(outputs, variables), the axes of length 1 left out	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which, one, ends + 2 * which * half)
-stats.sobol_indices_bootstrap	->total_order_high	undecided	(outputs, variables), the axes of length 1 left out	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 1, one, ends + 2 * (v + which * half))
-stats.sobol_indices_bootstrap	->total_order_distribution	undecided	the indices' shape, then every draw	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 2, many, dist + 2 * which * half * drawn)
-stats.sobol_indices_bootstrap	->total_order_error	undecided	(outputs, variables), the axes of length 1 left out	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 3, one, error + 2 * which * half)
+stats.sobol_indices_bootstrap	first_order_drawn	must	first_order_drawn[:-1] == squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	"distributions of one earlier call, the indices' shape with the draws along a last axis"
+stats.sobol_indices_bootstrap	total_order_drawn	must	total_order_drawn[:-1] == squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	"distributions of one earlier call, the indices' shape with the draws along a last axis"
+stats.sobol_indices_bootstrap	->first_order_low	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which, one, ends + 2 * which * half)
+stats.sobol_indices_bootstrap	->first_order_high	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 1, one, ends + 2 * (v + which * half))
+stats.sobol_indices_bootstrap	->first_order_distribution	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]]) + [call.n_resamples + (0 if first_order_drawn is None else first_order_drawn[-1])]	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 2, many, dist + 2 * which * half * drawn)
+stats.sobol_indices_bootstrap	->first_order_error	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 3, one, error + 2 * which * half)
+stats.sobol_indices_bootstrap	->total_order_low	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which, one, ends + 2 * which * half)
+stats.sobol_indices_bootstrap	->total_order_high	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 1, one, ends + 2 * (v + which * half))
+stats.sobol_indices_bootstrap	->total_order_distribution	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]]) + [call.n_resamples + (0 if first_order_drawn is None else first_order_drawn[-1])]	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 2, many, dist + 2 * which * half * drawn)
+stats.sobol_indices_bootstrap	->total_order_error	rule	squeezed([1 if len(f_AB) == 2 else f_AB[1], f_AB[0]])	x_prep/stats_sensitivity_entry.mojo	lent.put(fields, 4 * which + 3, one, error + 2 * which * half)
 # ---- stats, distributions that are objects (src/core/dist_law_entry.mojo): a law is an array, its words first, then its parameters' axes
 stats.distribution_*	law	shape	[words,...]	core/dist_law_entry.mojo	": the array is no distribution of mojolearn.stats"
 stats.order_statistic	law	shape	[words,...]	core/dist_law_entry.mojo	": the array is no distribution of mojolearn.stats"
@@ -4842,13 +4838,32 @@ stats.num_censored	->result	shape	[]	core/dist_law_entry.mojo	c.out(String("resu
 stats.censored_data	->interval	shape	[observations,2]	core/dist_law_entry.mojo	c.out(String("interval"), shape, rows)
 stats.*_censored	->interval	shape	[n,2]	core/dist_law_entry.mojo	c.out(String("interval"), shape, rows)
 stats.distribution_moment	order	minimum	0	core/dist_law_entry.mojo	"ValueError: Argument `order` of `"
-stats.distribution_*	->result	undecided	the shapes of the call's numbers and of the law's parameters, broadcast; a draw's size before or over them	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
-stats.distribution_*	->low	undecided	the shapes of the call's numbers and of the law's parameters, broadcast	core/dist_law_entry.mojo	c.out(String("low"), shape, ends.low)
-stats.distribution_*	->high	undecided	the shapes of the call's numbers and of the law's parameters, broadcast	core/dist_law_entry.mojo	c.out(String("high"), shape, ends.high)
-stats.distribution_stats	->mean	undecided	the shapes of loc, scale and the law's parameters, broadcast	core/dist_law_entry.mojo	c.out(String("mean"), shape, mean)
-stats.distribution_stats	->variance	undecided	the shapes of loc, scale and the law's parameters, broadcast	core/dist_law_entry.mojo	c.out(String("variance"), shape, spread)
-stats.distribution_stats	->skewness	undecided	the shapes of loc, scale and the law's parameters, broadcast	core/dist_law_entry.mojo	c.out(String("skewness"), shape, skew)
-stats.distribution_stats	->kurtosis	undecided	the shapes of loc, scale and the law's parameters, broadcast	core/dist_law_entry.mojo	c.out(String("kurtosis"), shape, kurt)
+stats.distribution_*pdf	->result	rule	broadcast(law[1:], x, loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_*pmf	->result	rule	broadcast(law[1:], x, loc)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_cdf	->result	rule	broadcast(law[1:], x, y, loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_logcdf	->result	rule	broadcast(law[1:], x, y, loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_ccdf	->result	rule	broadcast(law[1:], x, y, loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_logccdf	->result	rule	broadcast(law[1:], x, y, loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_ic*	->result	rule	broadcast(law[1:], p, loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_il*	->result	rule	broadcast(law[1:], logp)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_mode	->result	rule	law[1:]	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_skewness	->result	rule	law[1:]	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_kurtosis	->result	rule	law[1:]	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_logentropy	->result	rule	law[1:]	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_median	->result	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_mean	->result	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_variance	->result	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_standard_deviation	->result	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_moment	->result	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_entropy	->result	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_expect	lb	must	stretches(lb, broadcast(law[1:], loc, scale))	core/dist_law_entry.mojo	: lb and ub must broadcast to the shape of loc and scale, "
+stats.distribution_expect	ub	must	stretches(ub, broadcast(law[1:], loc, scale))	core/dist_law_entry.mojo	: lb and ub must broadcast to the shape of loc and scale, "
+stats.distribution_expect	->result	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	The arrays' and the law's broadcast shape.
+stats.distribution_sample	->result	rule	listed(call.shape) + law[1:]	core/dist_law_entry.mojo	sample: a law of shape s and a sample shape t give t + s draws. rvs, the classic form: `size` is the whole shape.
+stats.distribution_rvs	->result	rule	listed(call.size) or broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	sample: a law of shape s and a sample shape t give t + s draws. rvs, the classic form: `size` is the whole shape.
+stats.distribution_support	->*	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	c.out(String("low"), shape, ends.low)
+stats.distribution_interval	->*	rule	broadcast(law[1:], confidence, loc, scale)	core/dist_law_entry.mojo	c.out(String("high"), shape, high)
+stats.distribution_stats	->*	rule	broadcast(law[1:], loc, scale)	core/dist_law_entry.mojo	c.out(String("mean"), shape, mean)
 stats.*	->law	undecided	the distribution's words, as many as its kind takes, then its parameters' axes	core/dist_law_entry.mojo	The shape of the parameters of the law at `address`, an array of `shape`.
 # ---- stats.sampling (src/sampling/sampling_entry.mojo): a sampler is its table, one axis of words
 stats.sampling.*	domain	shape	[*2]	sampling/sampling_entry.mojo	": domain must be two numbers, the left one below the right one"
@@ -4873,8 +4888,8 @@ stats.sampling.ratio_uniforms	umax	exclusive_minimum	0	sampling/sampling_entry.m
 stats.sampling.inverse_u_error	sample_size	minimum	1000	sampling/sampling_entry.mojo	"ValueError: `sample_size` must be greater than or equal to 1000, and at most 67108864."
 stats.sampling.inverse_u_error	sample_size	maximum	67108864	sampling/sampling_entry.mojo	"ValueError: `sample_size` must be greater than or equal to 1000, and at most 67108864."
 stats.sampling.*	->table	shape	[words]	sampling/sampling_entry.mojo	def array(mut self, var name: String, words: List[UInt64]) raises:
-stats.sampling.*_rvs	->result	undecided	size; one number of none	sampling/sampling_entry.mojo	": size has at most 8 axes"
-stats.sampling.inverse_qrvs	->result	undecided	size, then d	sampling/sampling_entry.mojo	": size and d have at most 8 axes together"
+stats.sampling.*_rvs	->result	rule	listed(call.size)	sampling/sampling_entry.mojo	": size has at most 8 axes"
+stats.sampling.inverse_qrvs	->result	rule	listed(call.size) + (unknown if call.d is None else [call.d] if call.d > 1 else [])	sampling/sampling_entry.mojo	": size and d have at most 8 axes together"
 stats.sampling.inverse_cdf	->result	shape_of	x	sampling/sampling_entry.mojo	": the numbers are required"
 stats.sampling.*_ppf	->result	shape_of	u	sampling/sampling_entry.mojo	": the numbers are required"
 stats.sampling.*_vjp	->grad_u	shape_of	u	sampling/sampling_entry.mojo	": grad has the shape of u, "
@@ -4905,24 +4920,23 @@ stats.density_fit	fargs	shape	[*fixed]	optimize/density_fn_entry.mojo	": fargs h
 stats.density_fit	->parameters	shape	[parameters]	optimize/density_fn_entry.mojo	"ValueError: All parameters fixed. There is nothing to optimize."
 stats.density_moment	order	minimum	0	optimize/density_fn_entry.mojo	": order must be from 0 to "
 stats.density_*	xtol	exclusive_minimum	0	optimize/density_fn_entry.mojo	": xtol must be positive"
-stats.density_*	x	undecided	any shape that broadcasts with args, loc and scale	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
-stats.density_*	q	undecided	any shape that broadcasts with args, loc and scale	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
-stats.density_*	confidence	undecided	any shape that broadcasts with args, loc and scale	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
-stats.density_*	loc	undecided	any shape that broadcasts with the call's other numbers	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
-stats.density_*	scale	undecided	any shape that broadcasts with the call's other numbers	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
-stats.density_*	lb	undecided	any shape that broadcasts with the call's other numbers	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
-stats.density_*	ub	undecided	any shape that broadcasts with the call's other numbers	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
-stats.density_*	args	undecided	the density's own parameters, and behind them any shape that broadcasts with the call's other numbers	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
-stats.density_*	->result	undecided	the shapes of the call's numbers broadcast, and of rvs its size	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
-stats.density_*	->low	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
-stats.density_*	->high	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
-stats.density_*	->mean	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
-stats.density_*	->variance	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
-stats.density_*	->skewness	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
-stats.density_*	->kurtosis	undecided	the shapes of the call's numbers broadcast	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
+stats.density_*pdf	->result	rule	broadcast(x, loc, scale, args[1:])	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
+stats.density_*cdf	->result	rule	broadcast(x, loc, scale, args[1:])	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
+stats.density_sf	->result	rule	broadcast(x, loc, scale, args[1:])	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
+stats.density_logsf	->result	rule	broadcast(x, loc, scale, args[1:])	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
+stats.density_ppf	->result	rule	broadcast(q, loc, scale, args[1:])	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
+stats.density_isf	->result	rule	broadcast(q, loc, scale, args[1:])	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
+stats.density_interval	->*	rule	broadcast(confidence, loc, scale, args[1:])	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
+stats.density_expect	->result	rule	broadcast(loc, scale, lb, ub, args[1:])	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
+stats.density_rvs	->result	rule	broadcast(listed(call.size), loc, scale, args[1:])	optimize/density_fn_entry.mojo	# ---- the elements: x, loc, scale, lb, ub, then args, broadcast together (and with rvs' size)
+stats.density_m*	->result	rule	broadcast(loc, scale, args[1:])	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
+stats.density_var	->result	rule	broadcast(loc, scale, args[1:])	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
+stats.density_std	->result	rule	broadcast(loc, scale, args[1:])	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
+stats.density_entropy	->result	rule	broadcast(loc, scale, args[1:])	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
+stats.density_stats	->*	rule	broadcast(loc, scale, args[1:])	optimize/density_fn_entry.mojo	_pair(names, shape, fields)
 # ---- stats, a fit in bounds and the multiscale graph correlation (src/x_prep/stats_fit_bounds_entry.mojo, stats_graphcorr_entry.mojo)
 stats.fit	data	shape	[n]	x_prep/stats_fit_bounds_entry.mojo	"ValueError: `data` must be exactly one-dimensional."
-stats.fit	bounds	undecided	(parameters, 2), a row for each of the law's parameters, those behind its shapes as many as are given	x_prep/stats_fit_bounds_entry.mojo	"ValueError: Each element of `bounds` must be a tuple specifying the lower and upper bounds of a shape parameter"
+stats.fit	bounds	must	len(bounds) == 2 and bounds[1] == 2	x_prep/stats_fit_bounds_entry.mojo	"ValueError: Each element of `bounds` must be a tuple specifying the lower and upper bounds of a shape parameter"
 stats.fit	guess	shape	[guesses]	x_prep/stats_fit_bounds_entry.mojo	"ValueError: Each element of `guess` must be a scalar guess for a distribution parameter."
 stats.fit	->params	shape	[parameters]	x_prep/stats_fit_bounds_entry.mojo	var params = fields.alloc(0, line)
 stats.fit	->data	shape	[n]	x_prep/stats_fit_bounds_entry.mojo	lent.put(fields, 1, values, kept)

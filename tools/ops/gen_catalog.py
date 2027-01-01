@@ -215,7 +215,7 @@ SHAPE_WORDS = (
 )
 RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
 #: the functions of an expression, each with the counts of values it takes
-FUNCTIONS = {"len": (1,), "count": (1,), "min": range(1, 9), "max": range(1, 9), "broadcast": range(1, 17), "broadcasts": range(2, 17),
+FUNCTIONS = {"len": (1,), "count": (1,), "min": range(1, 9), "max": range(1, 9), "broadcast": range(1, 17), "broadcasts": range(1, 17),
              "stretches": (2,), "without": (2, 3), "along": (3,), "placed": (3,), "squeezed": (1,), "joined": (2,), "sum": (1,),
              "items": range(1, 17), "each": (3,), "axes": (2,), "chained": (1,), "inserted": (3,), "entries": (1,), "single": (1,), "listed": (1,),
              "points": (2,)}

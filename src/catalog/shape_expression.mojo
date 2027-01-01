@@ -10,6 +10,7 @@ it out too (src/core/schema/call_facts.tsv; tools/ops/gen_catalog.py `read_expre
   call.axis        what the call gives its argument axis, or has by default: a number, a word, a list, None
   x[0]  x[-1]  x[1:]  x[:-2]    cut as Python cuts a tuple; of None, None; of a list of arrays x[0] is the first one's shape
   [n, k // 2]  a + b  [3] * 2   a tuple of lengths; two of them one behind the other; one repeated
+  [x, y]                        a list of arrays, their shapes; one that is None left out
   + - * // % 2 ** n   == != < <= > >=   is None   is not None   and or not   a if c else b
   unknown          what the program of the call, or a value that it gives, decides
   len(x) count(x) min max sum   how many axes, items or letters, 1 of one number; how many numbers; the least, the largest and the sum of a tuple
@@ -22,7 +23,8 @@ it out too (src/core/schema/call_facts.tsv; tools/ops/gen_catalog.py `read_expre
   chained(x)                    the shapes of a list's arrays, one behind the other
   broadcasts(x, y)              whether they do
   stretches(x, y)               whether x broadcasts to y's own shape
-  without(x, axis, keep)        x without the axis, or the axes of a list, every one where axis is None; where keep is true an axis of 1 there
+  without(x, axis, keep)        x without the axis, or the axes of a list, every one where axis is None; where keep is true an axis of 1 there; of a list
+                                of arrays each one's, those with fewer axes than the most having axes of 1 in front
   along(x, axis, n)             x with that axis n long, or the axes of a list, each as long as n or as its own number of it; [n] where axis is None
   placed(x, axis, y)            x with the axes y in the place of that axis
   inserted(x, k, y)             x with the axes y put in before its axis k; -1 is behind the last, as numpy.expand_dims counts
@@ -272,7 +274,7 @@ def _cut(value: ShapeValue, first: ShapeValue, last: ShapeValue, sliced: Bool) -
         if which < 0 or which >= len(value.several):
             return _told(SHAPE_REFUSED, "array " + String(first.number) + " is asked of a list of " + String(len(value.several)))
         return _shape_of(value.several[which].copy())
-    if _open(first) or _open(last) or value.kind != SHAPE_TUPLE:
+    if _open(first) or _open(last) or value.kind != SHAPE_TUPLE or (not sliced and first.kind != SHAPE_NUMBER):
         return ShapeValue(SHAPE_UNKNOWN)
     var rank = len(value.dims)
     if not sliced:
@@ -401,6 +403,30 @@ def _per_axis(x: ShapeValue, times: ShapeValue, plus: ShapeValue) raises -> Shap
     return _shape_of(dims^)
 
 
+def _without(x: List[Int], axis: ShapeValue, keeps: Bool) raises -> List[Int]:
+    var gone = _axes_named(axis, len(x))
+    var dims = List[Int]()
+    for k in range(len(x)):  # small-loop(a shape's axes)
+        if not gone[k]:
+            dims.append(x[k])
+        elif keeps:
+            dims.append(1)
+    return dims^
+
+
+def _each_without(x: ShapeValue, axis: ShapeValue, keeps: Bool) raises -> ShapeValue:
+    """`_without` of every array of a list, as numpy broadcasts them: the axis is one of the most axes that one of them has, one at least."""
+    var rank = 1
+    for t in range(len(x.several)):  # small-loop(one list's arrays)
+        rank = max(rank, len(x.several[t]))
+    var value = ShapeValue(SHAPE_SEVERAL)
+    for t in range(len(x.several)):  # small-loop(one list's arrays)
+        var wide = List[Int](length=rank - len(x.several[t]), fill=1)
+        wide.extend(x.several[t].copy())
+        value.several.append(_without(wide, axis, keeps))
+    return value^
+
+
 def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
     """The function `name` of the values; what it raises are the words of a refusal."""
     var count = len(given)
@@ -456,6 +482,8 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
         for k in range(1, len(numbers)):  # small-loop(a function's values)
             found = min(found, numbers[k]) if name == "min" else max(found, numbers[k])
         return ShapeValue(SHAPE_NUMBER, found)
+    if name == "without" and count > 1 and x.kind == SHAPE_SEVERAL:
+        return _each_without(x, given[1], count > 2 and _holds(given[2]))
     if x.kind == SHAPE_SEVERAL and name == "len":
         return ShapeValue(SHAPE_NUMBER, len(x.several))
     if x.kind == SHAPE_WORD and name == "len":
@@ -491,14 +519,7 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
         except:
             return _truth(False)
     if name == "without":
-        var gone = _axes_named(given[1], rank)
-        var keeps = count > 2 and _holds(given[2])
-        for k in range(rank):  # small-loop(a shape's axes)
-            if not gone[k]:
-                dims.append(x.dims[k])
-            elif keeps:
-                dims.append(1)
-        return _shape_of(dims^)
+        return _shape_of(_without(x.dims, given[1], count > 2 and _holds(given[2])))
     if count == 3 and name == "along" and given[1].kind == SHAPE_TUPLE and given[2].kind == SHAPE_TUPLE:
         if len(given[1].dims) != len(given[2].dims):
             raise Error(String(len(given[2].dims)) + " lengths are given for " + String(len(given[1].dims)) + " axes")
@@ -578,17 +599,31 @@ def _read(tokens: List[String], mut at: Int, least: Int, scope: ShapeScope, call
         _expect(tokens, at, ")")
     elif word == "[":
         var dims = List[Int]()
+        var listed = ShapeValue(SHAPE_SEVERAL)
+        var left_out = False
         var stopped = ShapeValue(SHAPE_NONE)
         while at < len(tokens) and tokens[at] != "]":  # small-loop(a shape's axes)
             var item = _read(tokens, at, _IF, scope, call)
             if item.kind == SHAPE_NUMBER:
                 dims.append(item.number)
+            elif item.kind == SHAPE_TUPLE:
+                listed.several.append(item.dims.copy())
+            elif item.kind == SHAPE_SEVERAL:
+                for t in range(len(item.several)):  # small-loop(one list's arrays)
+                    listed.several.append(item.several[t].copy())
+            elif item.kind == SHAPE_NONE:
+                left_out = True
             elif stopped.kind == SHAPE_NONE:
                 stopped = item.copy() if _open(item) else ShapeValue(SHAPE_UNKNOWN)
             if at < len(tokens) and tokens[at] == ",":
                 at += 1
         _expect(tokens, at, "]")
-        left = _shape_of(dims^) if stopped.kind == SHAPE_NONE else stopped.copy()
+        if stopped.kind != SHAPE_NONE:
+            left = stopped.copy()
+        elif len(listed.several) > 0:
+            left = listed.copy() if len(dims) == 0 else ShapeValue(SHAPE_UNKNOWN)
+        elif not left_out:
+            left = _shape_of(dims^)
     elif word == "-":
         left = _combined(String("-"), ShapeValue(SHAPE_NUMBER, 0), _read(tokens, at, _MINUS, scope, call))
     elif word == "not":
