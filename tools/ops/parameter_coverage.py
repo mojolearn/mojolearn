@@ -428,6 +428,10 @@ class Trace:
         if ":" in name and not any(owner == cls and member for owner, member in self.specs):
             self.ran(node, refused)  # (a record without methods, TensorInfo: its attributes are its answers)
             return
+        if name.startswith("attribute:") and name[10:] not in (self.objects.get(node) or {"given": {}})["given"] and any(
+                s["kind"] == "array" and s["required"] and not s.get("through") for s in (self.specs.get((cls, "")) or {}).values()):
+            self.ran(node, refused)  # (lane w1415: a class whose construction takes the data fits there, kriging: what it fitted is read)
+            return
         if ":" in name or (name in MC.SHARED and self.classes.method(cls, name) is None):
             return  # (an attribute or a parameter read, a save: nothing runs)
         if name in HOLDING and not refused:

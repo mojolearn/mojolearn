@@ -136,6 +136,19 @@ def test_a_value_set_and_never_run_is_not_given():
     assert _status(_found(_lane(made, fit_method="", calls=read)), "Ridge", "alpha") == "never"
 
 
+def test_what_a_construction_over_data_fitted_is_read_by_an_attribute():
+    kriging = {"name": "Kriging", "family": "GEOSTAT", "methods": [{"name": "execute", "output": {"form": "rows"}, "inputs": []}],
+               "params": [_param("x", "array", required=True), _param("nlags", "int", 6)]}
+    made = [{"param": "x", "kind": "numbers", "value": [0.0, 1.0]}, {"param": "nlags", "kind": "int", "value": 2}]
+
+    def status(word):
+        P.start(dict(MANIFEST, estimators=MANIFEST["estimators"] + [kriging]))
+        lane = _lane(made, estimator="Kriging", fit_method="", calls=[{"on": -1, "method": word, "digest": True}])
+        return _status(P.read_tests([lane]), "Kriging", "nlags")
+    assert status("attribute:lags") == "covered"
+    assert status("attribute:nlags") == "never" and status("get_params:nlags") == "never"
+
+
 def test_the_arrays_an_object_keeps_are_given_by_the_method_that_binds_them():
     def lane(*methods):
         return ("V", {"name": "t", "verify": {"estimator": "SGD", "makes": [], "construct": [], "fit_method": "", "calls": [
