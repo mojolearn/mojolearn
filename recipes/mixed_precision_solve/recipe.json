@@ -1,0 +1,8 @@
+{
+  "title": "Solve a linear system to double precision with a single-precision factorization",
+  "keywords": ["mixed precision", "iterative refinement", "linear system", "LU", "float32", "float64", "accuracy"],
+  "operations": ["linalg.lu_factor", "linalg.lu_solve", "linalg.matmul_fp64"],
+  "device": "any",
+  "expects": "an error of float32's size after one solve and below 1e-13 after six",
+  "languages": ["python"]
+}

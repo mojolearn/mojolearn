@@ -1,0 +1,23 @@
+--- a/biomed/biomed_member.mojo
++++ b/biomed/biomed_member.mojo
+@@ -209,4 +209,4 @@
+ def _tv_setting(call: _CallPtr, which: Int) raises -> Float64:
+     """step_size, precision, r_precision or max_steps (0 .. 3): fit_options' value where the key is given (not -1)."""
+-    var stated = _tv_option(call, _TV_OPTIONS + 1 + which)
++    var stated = 0.95 if which == 0 else (1e-8 if which == 1 else (0.0 if which == 2 else 50.0))  # SABOTAGE w1373-cox-tv-settings-unread
+     return stated if stated >= 0.0 else _tv_option(call, 7 + which)
+@@ -224,11 +224,11 @@
+     elif Int(slot[].params[4]) != COX_TV_NO_COLUMN:
+         raise Error("ValueError: CoxTimeVaryingFitter: strata given to the constructor and to fit; give it once")
+     var roles = CoxTvRoles(Int(_tv_option(call, 1)), Int(_tv_option(call, 2)), Int(_tv_option(call, 0)),
+-                           Int(_tv_option(call, 3)), Int(_tv_option(call, 4)), strata_col)
++                           Int(_tv_option(call, 3)), COX_TV_NO_COLUMN, COX_TV_NO_COLUMN)  # SABOTAGE w1373-cox-tv-settings-unread
+     var options = CoxTvOptions()
+-    options.alpha = slot[].params[1]
++    options.alpha = 0.05  # SABOTAGE w1373-cox-tv-settings-unread
+     options.penalizer = slot[].params[2]
+-    options.l1_ratio = slot[].params[3]
++    options.l1_ratio = 0.0  # SABOTAGE w1373-cox-tv-settings-unread
+     options.ties = COX_BRESLOW if Int(slot[].params[5]) == 1 else COX_EFRON
+     options.robust = _tv_option(call, 6) != 0.0
+     # fit_options' keys, else the keywords of their names (survival/surv_member_words.mojo `surv_tv_fit_options_hook`)

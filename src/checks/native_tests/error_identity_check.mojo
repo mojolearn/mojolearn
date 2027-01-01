@@ -158,6 +158,15 @@ def test_a_refusal_suggests_what_to_give_instead() raises:
               String(""), String("linalg.eigh"))
     _suggests(String("x is complex: use mojolearn.fft.fft."), names, String(""), String(""), String("mojolearn.fft.fft"),
               String("fft.fft"))
+    # an array of a wrong shape, in the two ways the families say it: the shape given, and the one it has to have
+    var arrays: List[String] = ["nodes", "theta"]
+    _suggests(String("nodes has shape (3, 4); it is (2, n), a row for each variable, or one point of 2 numbers"), arrays,
+              String("shape (3, 4)"), String(""), String("(2, n), a row for each variable, or one point of 2 numbers"), String(""))
+    _suggests(String("theta is (samples, features), got shape (3,)"), arrays, String("shape (3,)"), String(""),
+              String("(samples, features)"), String(""))
+    # a name asked of a program: the one it has
+    _suggests(String("wrt: the program has no input or parameter 'input5' (it has: input0, parameter0)"), names, String("'input5'"),
+              String("input0"), String("input0, parameter0"), String(""))
     # words that suggest nothing say nothing
     _suggests(String("x is singular"), names, String(""), String(""), String(""), String(""))
 

@@ -15,7 +15,7 @@ classdef LSTMRegressor < mojolearn.Model
 %     shuffle: Reshuffle the rows every epoch (bool, default true).
 %     random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default 0).
 %     optimizer_options: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``) (dict|None, default null).
-%     nonlinearity: Unused by this model; accepted for a common signature (str, default "tanh").
+%     nonlinearity: Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu' (str, default "tanh").
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     predict_chunk: Rows processed per chunk at prediction time (int, default 4096).
 %     lr_schedule: A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step (estimator|None|int|float|bool|str|tuple|list|array|dict, default null).

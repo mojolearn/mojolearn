@@ -33,6 +33,7 @@ from autograd.function_rule_state import (
     RuleStatement, stated_checked, stated_checked_by_size, stated_number, stated_reads_all,
 )
 from autograd.function_rule_steps import _add_at, _index
+from autograd.function_rule_implicit import ImplicitStep, implicit_fixed_point
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, family_stated, rule_rows_of
 from core.native_json_value import json_float_text
@@ -768,6 +769,30 @@ def _gromov2(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return y
 
 
+@fieldwise_init
+struct _GromovTurn(ImplicitStep):
+    """One repetition of the adjoint of the entropic plan's fixed point T = sinkhorn(p, q, A(T), epsilon): for a gradient
+    `each` of the plan, grad + A'(plan_vjp(each)). A is linear in T but for its constant: T -> -(h1 T h2') - (h1' T h2),
+    whose adjoint is itself with the two exchanged. Values of the statement: h1, h2 (held) and their transposes, the plan,
+    the gradient that came in."""
+    var h1: Int
+    var h2: Int
+    var h1_turned: Int
+    var h2_turned: Int
+    var plan: Int
+    var grad: Int
+    var epsilon: Float64
+    var m: Int
+    var n: Int
+
+    def turned(self, mut s: RuleStatement, each: Int) raises -> Int:
+        var back = _pulled(s, self.plan, each, self.epsilon, self.m, self.n)
+        var z = s.hold(back[0])
+        var both = s.p.add(s.p.matmul(s.p.matmul(self.h1_turned, z), self.h2),
+                           s.p.matmul(s.p.matmul(self.h1, z), self.h2_turned))
+        return s.p.sub(self.grad, both)
+
+
 def _through_fixed_point(mut s: RuleStatement, f: _Loss, p: Int, q: Int, plan: Int, grad: Int, epsilon: Float64, m: Int, n: Int) raises -> Int:
     """A number that is 0 and moves with C1, C2, p and q as <grad, T> does, T the fixed point sinkhorn(p, q, A(T), epsilon) with
     A(T) = the gradient of E: the adjoint l = grad + A'(plan_vjp(l)), repeated until it stands."""
@@ -775,20 +800,12 @@ def _through_fixed_point(mut s: RuleStatement, f: _Loss, p: Int, q: Int, plan: I
     var h2 = s.hold(f.h2)
     var h1_turned = s.p.transpose(h1)
     var h2_turned = s.p.transpose(h2)
-    var each = s.hold(grad)
-    var change = each
-    for _ in range(_SETTLES):  # small-loop(the steps of the adjoint)
-        var back = _pulled(s, plan, each, epsilon, m, n)
-        var z = s.hold(back[0])
-        # A is linear in T but for its constant: T -> -(h1 T h2') - (h1' T h2), whose adjoint is itself with the two exchanged
-        var both = s.p.add(s.p.matmul(s.p.matmul(h1_turned, z), h2), s.p.matmul(s.p.matmul(h1, z), h2_turned))
-        var next = s.hold(s.p.sub(grad, both))
-        change = s.p.sub(next, each)
-        each = next
-    var most = s.p.worst(s.p.abs(each))
-    var off = s.p.worst(s.p.abs(change))
-    s.refuse(s.p.compare(RULE_GT, off, s.p.scale(most, Float32(0.001))),
-             String("the adjoint of the fixed point did not settle: epsilon is too small beside the distances for this rule"))
+    # (lane w1376: the repetition and its test are the kit's, autograd/function_rule_implicit.mojo `implicit_fixed_point`:
+    # the same operations in the same order; what one repetition is stays here, `_GromovTurn`)
+    var turn = _GromovTurn(h1, h2, h1_turned, h2_turned, plan, grad, epsilon, m, n)
+    var each = implicit_fixed_point(
+        s, turn, grad, _SETTLES,
+        String("the adjoint of the fixed point did not settle: epsilon is too small beside the distances for this rule"))
     var back = _pulled(s, plan, each, epsilon, m, n)
     var z = s.hold(back[0])
     var slope = _whole_slope(s, f, p, q, plan, m, n)

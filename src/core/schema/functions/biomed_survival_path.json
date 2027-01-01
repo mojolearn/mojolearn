@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "cox_elastic_net_path",
-      "doc": "Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model. The rows are read where they lie; alphas and penalty_factor are read on the host, and the path is answered there: each strength starts from the coefficients of the one before it, and the path decides after each whether to go on.",
+      "doc": "Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model. The rows are read where they lie; alphas and penalty_factor are read on the host, and the path is formed on the host: each strength starts from the coefficients of the one before it, and the path decides after each whether to go on.",
       "signature": ["X", "durations", "event_observed", "*", "alphas", "n_alphas", "alpha_min_ratio", "l1_ratio", "penalty_factor", "normalize", "tol", "max_iter", "weights", "strata", "entry", "ties"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],

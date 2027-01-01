@@ -10,7 +10,8 @@ THE REQUEST (SAMPLING_FN_ADDRESSES, _INTS, _FLOATS):
             probabilities, 8 the given gradient (all float64); 9 size's numbers; 10 the column's companion of the laws (the route row's)
   ints      array k's rank at 9 k, its extents at 9 k + 1 ..; 81, 82 the dtype words of arrays 4 (of the probabilities, 7, where a call takes them) and 8; 83 .. 85 the handles of pdf, dpdf
             and cdf; 86 order; 87, 88 random_state and whether it is given; 89 the count of size's numbers; 90 x_error; 91 sample_size;
-            92, 93 d and whether it is given; 94 qmc_engine's handle; 95 use_dars
+            92, 93 d and whether it is given; 94 qmc_engine's handle; 95 use_dars, or of a call that
+            draws whether its draws stay on the device
   floats    0 mode, 1 center (NaN: None), 2 u_resolution, 3 pdf_area, 4 cdf_at_mode (NaN: None), 5 c, 6 max_squeeze_hat_ratio, 7 urn_factor
             or guide_factor, 8 umax, 9 vmin, 10 vmax
 
@@ -106,6 +107,8 @@ comptime _I_D = 92
 comptime _I_D_GIVEN = 93
 comptime _I_ENGINE = 94
 comptime _I_DARS = 95
+#: the same word of a call that draws: 1, the caller keeps the draws on the device (the schema's "device_answers")
+comptime _I_KEEPS = 95
 
 comptime _MOST_DRAWS = 2147483647
 comptime _MOST_NUMBERS = 134217728
@@ -301,11 +304,11 @@ struct _Call(Movable):
         for k in range(len(words)):  # PACK: a sampler's table
             dst[unsafe_offset=k] = dv(words[k])
 
-    def landed(mut self, wanted: Wanted, count: Int) raises:
+    def landed(mut self, wanted: Wanted, count: Int, dtype: Int = MEMBER_F64) raises:
         """A device answer published (core/device_lent.mojo)."""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if wanted.there and count > 0:
-                device_answer_end(sequence_ctx(), wanted.address, count, MEMBER_F64)
+                device_answer_end(sequence_ctx(), wanted.address, count, dtype)
 
     def points(self) raises -> Given:
         return Given(self.a[unsafe_offset=_A_U], f5_count(self.shape(_A_U)), self.q[unsafe_offset=_I_U_DTYPE])
@@ -476,7 +479,8 @@ def _rvs(op: Int, mut c: _Call) raises:
         raise Error("ValueError: " + c.where + ": the table is of a " + ("continuous" if op == OP_DISCRETE_RVS else "discrete") + " sampler")
     var shape = c.size()
     var n = f5_count(shape)
-    var wanted = c.make("result", shape, MEMBER_I64 if op == OP_DISCRETE_RVS else MEMBER_F64)
+    var dtype = MEMBER_I64 if op == OP_DISCRETE_RVS else MEMBER_F64
+    var wanted = c.make("result", shape, dtype)
     if n == 0:
         return
     if kind == TABLE_HAT or kind == TABLE_RATIO:
@@ -485,6 +489,7 @@ def _rvs(op: Int, mut c: _Call) raises:
         rejection_draws(f, t, n, c.seed(), c.moved(), wanted)
     else:
         uniform_draws(t, n, c.seed(), c.moved(), wanted)
+    c.landed(wanted, n, dtype)
 
 
 def _engine_dimension(handle: Int) raises -> Int:
@@ -521,6 +526,7 @@ def _qrvs(mut c: _Call) raises:
     if n == 0:
         return
     quasi_draws(t, n, d, engine, c.seed(), c.moved(), wanted)
+    c.landed(wanted, n * d)
 
 
 def _at_points(mut c: _Call, t: List[UInt64], what: Int) raises:
@@ -689,6 +695,8 @@ def sampling_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         var takes = operation == OP_PPF or operation == OP_CDF or operation == OP_HAT_PPF or operation == OP_GUIDE_PPF
         takes = takes or operation == OP_ONE_PPF or operation == OP_ONE_VJP or operation == OP_PPF_VJP
         var lent = takes and (on_device(q[unsafe_offset=_I_U_DTYPE]) or on_device(q[unsafe_offset=_I_GIVEN_DTYPE]))
+        if operation == OP_RVS or operation == OP_QRVS or operation == OP_DISCRETE_RVS:
+            lent = q[unsafe_offset=_I_KEEPS] != 0
         var c = _Call(_name(operation), f5_ints(aa), q, f5_floats(ff), lent)
         if operation == OP_ALIAS or operation == OP_GUIDE:
             _probabilities(operation, c)

@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -584,3 +584,3 @@
+     var reason = json_string(op.doc, json_member(op.doc, row, "reason"))
+-    if reason == "stops":
++    if reason == "":  # SABOTAGE (w1378-end-refused)
+         report.untold("the gradient ends at " + argument + " of " + report.operation + ": nothing goes back through it, and no backward is refused")

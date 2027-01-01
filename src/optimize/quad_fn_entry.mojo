@@ -1095,15 +1095,20 @@ def _there_word(q: F5IntPtr, k: Int) -> Int:
     return q[unsafe_offset=_I_THERE + (3 if k == _A_ARGS else k - _A_LOW)]
 
 
-def _sources_there(arrays: List[Int], a: F5IntPtr, q: F5IntPtr, mut sources: List[QuadSource], mut there: ElementsThere,
-                   mut wide: List[DeviceBuffer[DType.uint64]]) raises:
+def _sources_there[WORDS: Int = -1](arrays: List[Int], a: F5IntPtr, q: F5IntPtr, mut sources: List[QuadSource], mut there: ElementsThere,
+                                    mut wide: List[DeviceBuffer[DType.uint64]]) raises:
     """The sources `_broadcast` made of arrays that lie on the device, read there (lane w1318): each array's float64 words once, in
-    `wide`, which outlives the run, and a source's part of them in `there.lent`. One bit test an array of a host call."""
+    `wide`, which outlives the run, and a source's part of them in `there.lent`. One bit test an array of a host call. `WORDS`:
+    the int of array 0's dtype word, array k's k further (optimize/density_fn_entry.mojo); -1: `_there_word`'s places."""
     var s = 0
     for k in range(len(arrays)):  # small-loop(the arrays)
         var own = _shape(q, arrays[k])
         var stack = own[0] if arrays[k] == _A_ARGS and len(own) > 0 else 1
-        var word = _there_word(q, arrays[k])
+        var word: Int
+        comptime if WORDS >= 0:
+            word = q[unsafe_offset=WORDS + arrays[k]]
+        else:
+            word = _there_word(q, arrays[k])
         if on_device(word) and f5_count(own) > 0:
             var whole = _wide_there(a[unsafe_offset=arrays[k]], f5_count(own), word)
             for i in range(stack):  # small-loop(the program's other inputs)

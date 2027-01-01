@@ -1,0 +1,37 @@
+--- a/survival/survival_member.mojo
++++ b/survival/survival_member.mojo
+@@ -1252,7 +1252,7 @@
+     var knots = ctor.tail(_COX_W_KNOTS_FORM, _COX_W_KNOTS, -1)
+     var breaks = ctor.tail(_COX_W_BREAKS_FORM, _COX_W_BREAKS, -1)
+     var method = Int(ctor.word(_COX_W_METHOD))
+-    var ctor_strata = ctor.tail(7, 8, -1)
++    var ctor_strata = SurvTail(0, 0, 0)  # SABOTAGE w1373-cox-keywords-unread
+     var pen_tail = ctor.tail(5, 6, 4)
+     var opts = surv_options(call)
+     var tails: List[Int] = [0, 2, 4, 6, 8, 10, 12]
+@@ -1264,12 +1264,15 @@
+     var ip = opts.tail(7, 8, -1)
+     var tl = opts.tail(9, 10, -1)
+     var en = opts.tail(11, 12, -1)
++    cl = SurvTail(0, 0, 0)  # SABOTAGE w1373-cox-keywords-unread
++    ip = SurvTail(0, 0, 0)
++    tl = SurvTail(0, 0, 0)
+     # strata: one mechanism, two spellings (bindings/survival_cox_door.mojo:225-229)
+     if ctor_strata.given() and st.given():
+         raise Error("ValueError: CoxPHFitter: strata was given to the constructor and to fit; give it once")
+     var strata = st if st.given() else ctor_strata
+     var inp = SurvCoxInputs(who)
+-    inp.alpha = slot[].params[1]
++    inp.alpha = 0.05  # SABOTAGE w1373-cox-keywords-unread
+     inp.ties = Int(slot[].params[2])
+     inp.l1 = slot[].params[3]
+     inp.robust = opts.flag(18)
+@@ -1373,7 +1376,7 @@
+     var ev = opts.tail(8, 0, -1)
+     var st = opts.tail(2, 3, -1)
+     var wt = opts.tail(4, 5, -1)
+-    var en = opts.tail(6, 7, -1)
++    var en = SurvTail(0, 0, 0)  # SABOTAGE w1373-cox-keywords-unread
+     var kind = Int(opts.word(1))
+     if kind < COX_RESID_MARTINGALE or kind > COX_RESID_DELTA_BETA:
+         raise Error("ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', "

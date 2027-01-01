@@ -14,12 +14,13 @@ THE REQUEST (addresses, ints, floats; read by sensitivity/admit.mojo):
   floats     0 conf_level, or hdmr's alpha; 1 delta, or lambdax
 THE RESULT: a RESULT this entry mints.
 
-ON THE DEVICE X, Y and a gradient are read where a session has them, and the answers of a call that was lent its arrays stay there, as
+ON THE DEVICE X, Y and a gradient are read where a session has them (float32 and int32 ones widened there: core/lent_wide.mojo), and the answers of a call that was lent its arrays stay there, as
 do a sample's where the caller keeps them. A problem is a small host table. No state; every function here once per call."""
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from sensitivity.admit import sens_problem
+from core.lent_wide import LentWide
+from sensitivity.admit import SA_GRAD, SA_X, SA_Y, sens_problem
 from sensitivity.analyses import analyze_dgsm, analyze_fast, analyze_ff, analyze_morris, analyze_sobol, sens_mint
 from sensitivity.analyses_hdmr import analyze_hdmr, hdmr_backward, hdmr_emulate, hdmr_emulate_backward
 from sensitivity.analyses_order import analyze_delta, analyze_pawn, analyze_rbd_fast, delta_backward, rbd_fast_backward
@@ -116,7 +117,13 @@ def sensitivity_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, n
     try:
         if na != SENS_FN_ADDRESSES or np != SENS_FN_INTS or nf != SENS_FN_FLOATS or not aa or not pp or not ff or not result:
             raise Error("RuntimeError: mojolearn.sensitivity entry: the request layout differs")
-        _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp), FnF64Ptr(unsafe_from_address=ff), result)
+        var wide = LentWide(aa, na, pp, np)  # (float32 or int32 numbers on the device widened there)
+        wide.ranked(SA_X, 10 * SA_X + 9, 10 * SA_X)
+        wide.ranked(SA_Y, 10 * SA_Y + 9, 10 * SA_Y)
+        wide.ranked(SA_GRAD, 10 * SA_GRAD + 9, 10 * SA_GRAD)
+        _run[DEVICE](operation, FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp), FnF64Ptr(unsafe_from_address=ff),
+                     result)
+        wide.keep()  # (its words are read by the run above)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

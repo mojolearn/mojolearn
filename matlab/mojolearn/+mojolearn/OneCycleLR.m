@@ -18,7 +18,7 @@ classdef OneCycleLR < mojolearn.Model
 %     div_factor: Initial rate = max_lr / div_factor; nonzero (float, default 25.0).
 %     final_div_factor: Final rate = initial / final_div_factor; nonzero (float, default 10000.0).
 %     three_phase: Use PyTorch's three-phase cycle: up to max_lr, back down to the initial rate, then down to the final rate (bool, default false).
-%     last_epoch: Must be -1 (the schedule starts at its first step; resume with load_state_dict) (int, default -1).
+%     last_epoch: The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (int, default -1).
 %   Methods: step, get_last_lr, get_lr, state_dict, load_state_dict, lr_at, lr_values, bits_at, lrs
 %   Fitted attributes (properties): last_epoch, base_lrs, optimizer, total_steps, anneal_strategy, three_phase, max_lr, pct_start, div_factor, final_div_factor, cycle_momentum, base_momentum, max_momentum
 %

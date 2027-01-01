@@ -81,7 +81,7 @@
   "functions": [
     {
       "name": "dmd_new",
-      "doc": "What an object of this module holds before its fit: every array empty and no snapshot. The functions that take modes refuse these and say to fit first. Example: dmd_new() has eigs of shape (0,).",
+      "doc": "What an object of this module holds before its fit, made on the host: every array empty and no snapshot. The functions that take modes refuse these and say to fit first. Example: dmd_new() has eigs of shape (0,).",
       "signature": ["*", "device"], "entry": {"operation": 0}, "arrays": [], "params": ["device"],
       "outputs": [
         {"name": "modes", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "No mode, (0, 0)."},

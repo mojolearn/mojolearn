@@ -63,8 +63,8 @@ from core.member_abi import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, member_route_device_refusal
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.native_json_value import (
-    JsonDoc, JSON_ARRAY, json_add_bool, json_add_int, json_add_string, json_add_array, json_add_object, json_push, json_put,
-    json_parse, json_member, json_count, json_kind,
+    JsonDoc, JSON_NUMBER, json_add_bool, json_add_int, json_add_string, json_add_array, json_add_object, json_push, json_put,
+    json_parse, json_member, json_count, json_item, json_kind, json_number_int,
 )
 from core.result_store import result_at
 from core.session_context import sequence_ctx
@@ -923,9 +923,11 @@ def check_unverified(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc) 
     var rows = json_add_array(doc)
     var answered = 0
     var asked = Dict[String, Int]()
+    var session = SessionTests()
     for v in range(r.walk.count()):  # driver-loop: over the operations: each name asked once
         var path = r.name_of(v)
-        if op_family(r.walk.code(v)) != OPF_FUNCTION:
+        var own = op_family(r.walk.code(v)) != OPF_FUNCTION
+        if own:
             path = String("Session.") + path
         elif r.walk.code(v) != _FUNCTION:
             continue  # (one more output of a function already asked)
@@ -933,7 +935,7 @@ def check_unverified(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc) 
             continue
         asked[path] = v
         var why = String("")
-        var tests = _verify_tests(catalog, path, why)
+        var tests = session.of(catalog, r.walk.code(v), why) if own else _verify_tests(catalog, path, why)
         if tests < 0:
             r.unknown("unverified", v, path + ": " + why)
             continue
@@ -945,38 +947,86 @@ def check_unverified(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc) 
     return rows
 
 
-def _verify_tests(catalog: Int, path: String, mut why: String) -> Int:
-    """How many verify tests the catalog lists for `path`; -1 when it does not say, and `why`: the catalog's own refusal (it
-    has no such entry, or its data is not there)."""
-    var tests = -1
-    why = String("the catalog's entry names no verify tests")
+def _described(catalog: Int, path: String, mut entry: JsonDoc) raises -> Int:
+    """The catalog's entry of `path`, read into `entry`: its root. Raises the catalog's own refusal."""
+    var keys: List[String] = [String("path")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
+    var scalars = List[Float64](length=1, fill=0.0)
+    var handle = verify_c_function_call(catalog, keys, values, List[String](), List[Int](), List[Int64](), List[Int](),
+                                        List[Int64](), Int(scalars.unsafe_ptr()), 0)
+    _ = len(scalars)  # written through its address during the call
+    var raw = List[UInt8]()
     try:
-        var keys: List[String] = [String("path")]
-        var values = List[SchemaValue]()
-        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
-        var scalars = List[Float64](length=1, fill=0.0)
-        var handle = verify_c_function_call(catalog, keys, values, List[String](), List[Int](), List[Int64](), List[Int](),
-                                            List[Int64](), Int(scalars.unsafe_ptr()), 0)
-        _ = len(scalars)  # written through its address during the call
-        var raw = List[UInt8]()
-        try:
-            var kept = result_at(handle)
-            if len(kept[].arrays) > 0:
-                for b in range(len(kept[].arrays[0].data)):  # small-loop(one catalog entry's bytes)
-                    if kept[].arrays[0].data[b] == UInt8(0):
-                        break
-                    raw.append(kept[].arrays[0].data[b])
-        finally:
-            verify_c_result_free(handle)
+        var kept = result_at(handle)
+        if len(kept[].arrays) > 0:
+            for b in range(len(kept[].arrays[0].data)):  # small-loop(one catalog entry's bytes)
+                if kept[].arrays[0].data[b] == UInt8(0):
+                    break
+                raw.append(kept[].arrays[0].data[b])
+    finally:
+        verify_c_result_free(handle)
+    return json_parse(entry, raw)
+
+
+def _verify_tests(catalog: Int, path: String, mut why: String) -> Int:
+    """How many verify tests the catalog counts for `path`; -1 when it does not say, and `why`: the catalog's own refusal (it
+    has no such entry, or its data is not there)."""
+    why = String("the catalog's entry counts no verify tests")
+    try:
         var entry = JsonDoc()
-        var root = json_parse(entry, raw)
-        var listed = json_member(entry, root, "verify")
-        if listed >= 0 and json_kind(entry, listed) == JSON_ARRAY:
-            tests = json_count(entry, listed)
+        var root = _described(catalog, path, entry)
+        var count = json_member(entry, json_member(entry, root, "verify"), "count")
+        if json_kind(entry, count) == JSON_NUMBER:
+            return json_number_int(entry, count)
     except error:
-        tests = -1
         why = String(error)
-    return tests
+    return -1
+
+
+struct SessionTests(Movable):
+    """How many verify tests call each of the session's own operations, by the operation's number: the methods of the catalog's entry of
+    the session, whose rows say both ("codes", "tests"). The entry is read once, when the first operation asks."""
+    var asked: Bool
+    var codes: List[Int]
+    var tests: List[Int]
+    var why: String
+
+    def __init__(out self):
+        self.asked = False
+        self.codes = List[Int]()
+        self.tests = List[Int]()
+        self.why = String("the catalog's entry of the session says nothing of this operation's tests")
+
+    def of(mut self, catalog: Int, code: Int, mut why: String) -> Int:
+        """The count for operation `code`; -1 when the catalog does not say, and why."""
+        if not self.asked:
+            self.asked = True
+            try:
+                self._read(catalog)
+            except error:
+                self.why = String(error)
+        var found = -1
+        for k in range(len(self.codes)):  # small-loop(the session's operations)
+            if self.codes[k] == code:
+                found = max(found, 0) + self.tests[k]
+        if found < 0:
+            why = self.why.copy()
+        return found
+
+    def _read(mut self, catalog: Int) raises:
+        var entry = JsonDoc()
+        var root = _described(catalog, String("ops.Session"), entry)
+        var methods = json_member(entry, root, "methods")
+        for m in range(json_count(entry, methods)):  # small-loop(the session's operations)
+            var row = json_item(entry, methods, m)
+            var codes = json_member(entry, row, "codes")
+            var tests = json_member(entry, row, "tests")
+            if json_kind(entry, tests) != JSON_NUMBER:
+                continue
+            for k in range(json_count(entry, codes)):  # small-loop(one or two numbers)
+                self.codes.append(json_number_int(entry, json_item(entry, codes, k)))
+                self.tests.append(json_number_int(entry, tests))
 
 
 def read_shapes(p: OpsProgram, mut r: ProgramValidation):

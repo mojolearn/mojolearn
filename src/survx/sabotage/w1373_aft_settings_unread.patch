@@ -1,0 +1,25 @@
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -930,8 +930,8 @@
+     fit_options; RUN on either column; PACK as blocks."""
+     var model = slot[].kind - SURVX_KIND_AFT_FIRST
+     var who = aft_who(model)
+-    var alpha = slot[].params[1]
+-    var penalizer = slot[].params[2]
++    var alpha = 0.05  # SABOTAGE w1373-aft-settings-unread
++    var penalizer = 0.0
+     var opts = surv_options(call)
+     # the array params in the schema's order: event_observed (its form is [13], the highest word, written before any
+     # array is appended), weights, ancillary ([9] ancillary=True, [10] its form, [11] its count, [12] its columns),
+@@ -943,9 +943,9 @@
+     var anc = opts.tail(10, 11, -1)
+     var ip = opts.tail(7, 8, -1)
+     var init_addr = Int(ip.ptr()) if ip.given() else 0
+-    var intercept = slot[].params[4] != 0.0
++    var intercept = True  # SABOTAGE w1373-aft-settings-unread
+     # lifelines' rule: ancillary=True or model_ancillary=True takes X's covariates; an array its own
+-    var from_x = not anc.given() and (opts.flag(9) or slot[].params[5] != 0.0)
++    var from_x = not anc.given() and opts.flag(9)  # SABOTAGE w1373-aft-settings-unread
+     aft_check_ancillary(model, anc.given() or from_x, who)
+     var n = surv_durations(call[].y, who)
+     var dur = F64P(unsafe_from_address=call[].y.data)

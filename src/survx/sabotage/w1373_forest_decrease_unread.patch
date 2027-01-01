@@ -1,0 +1,11 @@
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1446,7 +1446,7 @@
+     var n_bins = Int(w[13])
+     var leaves_given = w[14] != 0.0
+     var max_leaves = Int(w[15]) if leaves_given else 0
+-    var min_impurity = w[16]
++    var min_impurity = 0.0  # SABOTAGE w1373-forest-decrease-unread
+     var oob_score = len(w) > 17 and w[17] != 0.0
+     var low_memory = w[20] != 0.0
+     rsf_check_settings(n_trees, max_depth, min_split, min_leaf, seed, n_bins, leaves_given, max_leaves, min_impurity)
