@@ -415,6 +415,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   uneven times by variable projection, without bagging). Every step is also a function of arrays (`dmd.dmd_fit`, `dmd.dmd_forecast`, ...).
 - In a recorded `Session` the modes, eigenvalues and amplitudes of every fit carry gradients in the snapshots (and the inputs, or the times)
   where the eigenvalues are distinct, and forecasts in the modes, the eigenvalues, the amplitudes and the times.
+- **Reduced models.** `dmd.pod` is the proper orthogonal decomposition of snapshots: centred or not, in an inner product of your own, by the
+  singular value decomposition or the method of snapshots, its rank a number, a part of the energy or the optimal threshold.
+  `dmd.pod_project` and `dmd.pod_reconstruct` take states to the basis and back. `dmd.galerkin_operators` projects a linear-quadratic model,
+  its linear part a matrix or a `LinearOperator` and its quadratic part a list of entries, and `dmd.operator_inference` fits the reduced
+  operators to data alone, with a penalty for each. `dmd.deim` chooses the rows at which a nonlinear term is sampled. All carry gradients.
+- **`dmd.reduced_program`** writes the reduced model, with a nonlinear term given as a program, as a program that `integrate.solve_ivp` and
+  every other solver runs; with its operators as arguments a solution is differentiated in them.
 
 ### Polynomial chaos expansions
 

@@ -31,7 +31,7 @@ from core.d64_words import dsqrt64
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.eig_general_cells import GE_EPS
-from decomposition.planar_kit import KitPair, MxIntPtr, mx_mul, mx_over, mx_rows, mx_solve
+from decomposition.planar_kit import KitPair, MxIntPtr, mx_over, mx_rows, mx_solve
 from decomposition.tri_wave_run import Planar
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from dmd.steps import dm_finite, dm_joined, dm_least, dm_lengths, dm_matrix, dm_over, dm_rank, dm_refused, dm_sums, dm_svd
@@ -40,7 +40,7 @@ from max.gpu.host import DeviceBuffer
 from operators.words import OperatorView
 from x_decomp.cells import F32Ptr, I32Ptr, OP_SQRT
 from x_decomp.linalg_ops_kit_run import I32_MAX, LinKit, OP_ABS, OP_ADD, OP_DIV, OP_MUL, OP_SCALE, OP_SUB
-from x_decomp.lu_rect import _dfp, _dip, _factor_launches, lur_factor_host
+from x_decomp.lu_rect import _factor_launches, lur_factor_host
 
 #: what the operators of a reduced model are, a bit each: c + A z + H (z^2) + B u
 comptime RD_C = 1
@@ -390,7 +390,7 @@ def rd_points[DEVICE: Bool](mut kit: LinKit, u: Int, greedy: Bool) raises -> Lis
         var pivots = ctx.enqueue_create_buffer[DType.int32](k)
         kit.land(u, Int(work.unsafe_ptr()))
         _factor_launches(ctx, work, pivots, 1, m, k, hold_f, hold_i)
-        ctx.enqueue_copy(dst_ptr=exchanged.unsafe_ptr(), src_buf=pivots)
+        ctx.enqueue_copy(dst_ptr=I32Ptr(unsafe_from_address=Int(exchanged.unsafe_ptr())), src_buf=pivots)
         ctx.synchronize()
         # every buffer is read by the launches and the copy above: named past the wait
         _ = work^
