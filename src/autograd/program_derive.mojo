@@ -81,7 +81,7 @@ from autograd.program_tools import program_op_name
 from autograd.program_vmap import program_like, program_prune, program_put
 # lane w1418: a program that calls the library is differentiated by the pull of a program (the note before `_calls`)
 from autograd.op_declared import OPL_UNDECLARED, op_function_lifetime, op_lifetime
-from autograd.program_pull import OPS_PROGRAM_PULL, pull_lifted, pull_words
+from autograd.program_pull import OPS_PROGRAM_PULL, PULL_UNITS_BASE, pull_lifted, pull_words
 from autograd.program_random import program_node_random
 from autograd.program_vmap import program_copy_node
 # lane w1439: what the front says of a called function (a draw, the process's state), asked once a call of a transform
@@ -803,6 +803,70 @@ def _pulls(mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[I
     return made^
 
 
+def _valued(held: OpsProgram, asked: List[Int]) -> Bool:
+    """Whether `_pulls_with_value` can answer held's value beside its gradients by one pull: the line it cuts holds
+    fewer words than the node's first word can say, and the asked inputs are one, or several that join (`_joins`)."""
+    if (held.out_shapes[0].ndim < 1 or held.out_shapes[0].count() < 1
+            or held.out_shapes[0].count() >= PULL_UNITS_BASE - 1):
+        return False
+    for j in range(len(asked)):  # small-loop(the asked inputs: each is cut from a line, so each has an axis)
+        if held.in_shapes[asked[j]].ndim < 1 or held.in_shapes[asked[j]].count() < 1:
+            return False
+    return len(asked) >= 1
+
+
+def _pulls_with_value(
+    mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[Int], cotangent: Int,
+) -> List[Int]:
+    """More nodes of q (lane w1439; lane w1418's task T11, first half): held's VALUE, in its own shape, and then the
+    gradient of held's output in each input of `asked`, each in that input's shape, BY ONE PULL that answers the value
+    too (autograd/program_pull.mojo `pull_value_of`): one line, the output's words and then the gradients', cut here
+    by a narrow and a reshape a part. The replay that the pull makes is the value's forward: the program runs once
+    where its own nodes (`_own_value`) ran it once more. One asked input: the pull of `held` into it; several: the
+    pull of `_joined_held` into their line, as `_pulls`. The caller has asked `_valued`."""
+    var no_floats = List[Float32]()
+    var m = held.out_shapes[0].count()
+    var lengths: List[Int] = [m]
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        lengths.append(held.in_shapes[asked[j]].count())
+    var line = -1
+    if len(asked) == 1:
+        var each = inputs.copy()
+        each.append(cotangent)
+        var w = pull_words(held, asked[0], 0, m)
+        line = program_put(q, OPS_PROGRAM_PULL, each, w[0], w[1])
+    else:
+        var parts = List[Int](capacity=len(asked))
+        for j in range(len(asked)):  # small-loop(the asked inputs: each as a line)
+            var flat: List[Int] = [0, held.in_shapes[asked[j]].count()]
+            var own: List[Int] = [inputs[asked[j]]]
+            parts.append(program_put(q, _RESHAPE_N, own, flat, no_floats))
+        var along: List[Int] = [0]
+        var z = program_put(q, _CONCAT, parts, along, no_floats)
+        var joined = _joined_held(held, asked)
+        var operands = inputs.copy()
+        operands.append(z)
+        operands.append(cotangent)
+        var w = pull_words(joined, joined.n_in - 1, 0, m)
+        line = program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1])
+    var made = List[Int](capacity=len(asked) + 1)
+    for j in range(len(lengths)):  # small-loop(the line's parts: the value, then a gradient an asked input)
+        var words: List[Int] = [0, j, 0]
+        for i in range(len(lengths)):  # small-loop(the parts' lengths)
+            words.append(lengths[i])
+        var whole: List[Int] = [line]
+        var piece = program_put(q, _NARROW, whole, words, no_floats)
+        var like = held.out_shapes[0]
+        if j > 0:
+            like = held.in_shapes[asked[j - 1]]
+        var laid: List[Int] = [0]
+        for a in range(like.ndim):  # small-loop(a shape's axes)
+            laid.append(like.d[a])
+        var piece_operand: List[Int] = [piece]
+        made.append(program_put(q, _RESHAPE_N, piece_operand, laid, no_floats))
+    return made^
+
+
 def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN]) -> OpsProgram:
     """The program of (held's inputs, u of `out_shape`, one tensor w_a of `with_shapes[a]` an asked input) that answers
     ONE number, the sum over the asked inputs of sum(PULL[held, asked_a](inputs, u) * w_a): the contraction both
@@ -851,6 +915,15 @@ def _vjp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
     q.in_kinds = p.in_kinds.copy()
     q.in_shapes.append(p.out_shapes[0])
     q.in_kinds.append(PROGRAM_IN_FLOAT)
+    if with_value and _valued(held, asked):
+        # lane w1439 (lane w1418's T11): the value and the gradients by ONE pull, whose replay is the value's forward
+        var both = _pulls_with_value(q, held, asked, _pull_operands(p), p.n_in)
+        q.outs.append(both[0])
+        q.out_shapes.append(p.out_shapes[0])
+        for j in range(len(asked)):  # small-loop(the asked inputs)
+            q.outs.append(both[j + 1])
+            q.out_shapes.append(p.in_shapes[asked[j]])
+        return q^
     if with_value:
         q.outs.append(_own_value(p, q, 1))
         q.out_shapes.append(p.out_shapes[0])

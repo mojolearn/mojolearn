@@ -67,13 +67,26 @@ comptime PULL_WORDS_AT = 5
 
 
 def pull_units_of(word: Int) -> Int:
-    """What a pull node's first word says: 0, one cotangent (PULL_FORMAT); B >= 1, B cotangents along a first axis
-    (PULL_UNITS_BASE + B); -1, neither (a damaged record)."""
-    if word == PULL_FORMAT:
+    """What a pull node's first word says: 0, one cotangent (PULL_FORMAT, or the form that answers the value too);
+    B >= 1, B cotangents along a first axis (PULL_UNITS_BASE + B); -1, none of them (a damaged record)."""
+    if word >= PULL_FORMAT and word <= PULL_UNITS_BASE:
         return 0
     if word > PULL_UNITS_BASE:
         return word - PULL_UNITS_BASE
     return -1
+
+
+def pull_value_of(word: Int) -> Int:
+    """THE PULL THAT ANSWERS ITS VALUE TOO (lane w1439; lane w1418's task T11, first half): a first word of 1 + m with
+    1 <= m < PULL_UNITS_BASE says that the node answers ONE LINE: the m words of the held program's output, then the
+    words of J_wrt^T u. The replay the pull makes anyway is the value's one forward: a derived form that answers the
+    value beside a derivative (Program.vjp) cuts both from the line and runs the program once, where its own nodes ran
+    it once more. In a recording session the value's words are the replay's own tensor (the operands are the
+    caller's): it moves with them by first-order rules, as the program's own nodes did. This function: m, 0 for every
+    other pull."""
+    if word > PULL_FORMAT and word <= PULL_UNITS_BASE:
+        return word - PULL_FORMAT
+    return 0
 
 
 struct PullOp(Copyable, Movable):
@@ -185,12 +198,18 @@ def pull_lifted(p: OpsProgram) -> OpsProgram:
     return q^
 
 
-def pull_words(q: OpsProgram, wrt: Int, units: Int = 0) -> Tuple[List[Int], List[Float32]]:
+def pull_words(q: OpsProgram, wrt: Int, units: Int = 0, value: Int = 0) -> Tuple[List[Int], List[Float32]]:
     """The integer and float words of the node that pulls q (no parameter: `pull_lifted`) into its input `wrt` (module
-    note). `units` (lane w1439) B >= 1: the node takes B cotangents along a first axis (PULL_UNITS_BASE)."""
+    note). `units` (lane w1439) B >= 1: the node takes B cotangents along a first axis (PULL_UNITS_BASE). `value` m >= 1
+    (never with `units`): the node answers the output's m words before the gradient's (`pull_value_of`)."""
     var w = program_words(q)
     var words = List[Int](capacity=len(w[0]) + PULL_WORDS_AT + 1)
-    words.append(PULL_UNITS_BASE + units if units > 0 else PULL_FORMAT)
+    var head = PULL_FORMAT
+    if units > 0:
+        head = PULL_UNITS_BASE + units
+    elif value > 0:
+        head = PULL_FORMAT + value
+    words.append(head)
     words.append(0)
     words.append(0)
     words.append(wrt)
@@ -274,10 +293,17 @@ def pull_answer_dims(words: List[Int], first: Int, stop: Int) -> List[Int]:
                 if nd + 1 > RN_MAX_RANK:
                     return unknown^
                 dims.append(units)
+            var count = 1
             for a in range(nd):  # small-loop(a shape's axes)
                 if words[at + 1 + a] < 1:
                     return unknown^
                 dims.append(words[at + 1 + a])
+                count *= words[at + 1 + a]
+            var valued = pull_value_of(words[first])
+            if valued > 0:
+                # (the form that answers the value too: one line, the output's words and then the gradient's)
+                var line: List[Int] = [valued + count]
+                return line^
             return dims^
         at += 1 + nd
     return unknown^

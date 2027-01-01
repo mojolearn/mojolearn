@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -7579,4 +7579,4 @@
+@@ -7632,4 +7632,4 @@
          for b in range(units):  # driver-loop: over the cotangents (a backward each of the one replay)
 -            piece[1] = b
 +            piece[1] = 0  # SABOTAGE (w1439-every-cotangent-the-first): every row is pulled with the first cotangent

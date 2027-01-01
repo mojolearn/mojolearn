@@ -314,7 +314,7 @@ from autograd.higher_ops import higher_refusal
 from autograd.higher_rankn import rankn_recorded
 from autograd.layers import LAYER_NORM
 from autograd.ops import CUSTOM, LEAF
-from autograd.program_pull import OPS_PROGRAM_PULL, PULL_LEVELS, PullOp, PullState, pull_from_words, pull_units_of
+from autograd.program_pull import OPS_PROGRAM_PULL, PULL_LEVELS, PullOp, PullState, pull_from_words, pull_units_of, pull_value_of
 # lane w1418 end
 # session-ops begin: Sequential's layers as Session ops, codes OPS_LAYER_FIRST..OPS_LAYER_LAST, and the rules that
 # differentiate their nodes in a session (autograd/session_layer_rules.mojo)
@@ -7335,7 +7335,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         the operations it had recorded on the tape (nothing reads them; they end with the graph) and writes no
         gradient. Reached by a recorded backward of a graph that holds a custom node alone."""
         if len(self.fnn.refusals) > 0:
-            self._function_refuse(t)  # (a function without a rule the output depends on: named before a launch)
+            # (a function without a rule the output depends on: named before a launch; lane w1439: unless the product is
+            # asked at that function's own answer)
+            self._function_refuse_on(t, asked)
         var root = self.tape._check(t)
         _ = recorded_admit(self.tape, self.ex, root, seed)
         var temps = List[Int]()
@@ -7378,22 +7380,72 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var was_recording = self.tape.is_recording()
         var temps = List[Int]()
         var at = -1
+        var value_at = -1
         try:
-            at = self._pull_run[LEVEL](op, hs, was_recording, temps, units)
+            at = self._pull_run[LEVEL](op, hs, was_recording, temps, units, value_at)
         finally:
             if not was_recording:
                 self.tape.no_grad()
             swap(op, self.pulls.ops[oi])
             self._drop_temps(temps)
+        # lane w1439 (autograd/program_pull.mojo `pull_value_of`): the form that answers the replay's value before the
+        # gradient, as one line. One compare a pull node
+        var valued = pull_value_of(ints[0])
+        if valued > 0:
+            return self._pull_line(value_at, at, shape, valued)
         if at < 0:
             return self._zeros_nd(shape)
         var answer = self.tape._handle(at)
         return self._add(answer, 0, False, 0)
 
+    def _pull_line(mut self, value_at: Int, at: Int, shape: ShapeN, m: Int) raises -> Int:
+        """The answer of a pull that answers its value too (autograd/program_pull.mojo `pull_value_of`): ONE LINE, the m
+        words of the replay's output (tape node `value_at`) and then the gradient's (tape node `at`; zeros of `shape`
+        where the output does not depend on the operand): two views and one concatenation. In a recording session
+        both parts are tensors of the graph (the value by the replay's own operations, the gradient by the recorded
+        pull) and the line moves with both. Once a pull node of that form."""
+        if value_at < 0:
+            raise Error("RuntimeError: program_pull: internal: the replay left no output to answer")
+        var made = List[Int]()
+        var xl = List[Tensor]()
+        var no_fs = List[Float32]()
+        var line = 0
+        try:
+            var value_t = self.tape._handle(value_at)
+            var v_h = self._add(value_t, 0, False, 0)
+            made.append(v_h)
+            if self.shape_nd(v_h).count() != m:
+                raise Error("ValueError: program_pull: the program's output holds " + String(self.shape_nd(v_h).count())
+                            + " numbers at this run; the node that answers it beside its gradient was written for "
+                            + String(m))
+            var g_h = 0
+            if at < 0:
+                g_h = self._zeros_nd(shape)
+            else:
+                var grad_t = self.tape._handle(at)
+                g_h = self._add(grad_t, 0, False, 0)
+            made.append(g_h)
+            var one_h: List[Int] = [v_h]
+            var flat_v: List[Int] = [0, m]
+            var v_line = self._scan_call(OPS_RESHAPE_N, one_h, flat_v, no_fs, xl)
+            made.append(v_line)
+            one_h[0] = g_h
+            var flat_g: List[Int] = [0, shape.count()]
+            var g_line = self._scan_call(OPS_RESHAPE_N, one_h, flat_g, no_fs, xl)
+            made.append(g_line)
+            var both: List[Int] = [v_line, g_line]
+            var axis: List[Int] = [0]
+            line = self._scan_call(OPS_CONCAT, both, axis, no_fs, xl)
+        finally:
+            self._drop_temps(made)
+        return line
+
     def _pull_run[LEVEL: Int](
         mut self, op: PullOp, hs: List[Int], was_recording: Bool, mut temps: List[Int], units: Int,
+        mut value_at: Int,
     ) raises -> Int:
         """`_pull_node`'s body: the tape node that holds the answer, -1 where the output does not depend on the operand.
+        Into `value_at` (lane w1439): the tape node of the replay's output, for the form that answers it too.
         `units` (lane w1439) B >= 1: the cotangent operand holds B cotangents along a first axis; the replay below is
         ONE and `_pull_many` pulls each cotangent through it. 0: one cotangent, the statements this had, behind two
         compares of that Int.
@@ -7474,6 +7526,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if self.int_words[self._slot(out_h)]:
             raise Error("TypeError: program_pull: the held program's output holds integer words, which have no derivative")
         var answered = self.tensor(out_h)
+        value_at = answered._index
         var out_shape = self.shape_nd(out_h)
         var seed = self.tensor(u_h)
         var seed_shape = self.shape_nd(u_h)
@@ -9781,6 +9834,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         graph from the root, `Tape.reaches`, once per backward and only for such a graph). A function whose result the
         root does not depend on, or that was given detached tensors, refuses nothing. A rule with a guard (lane w882)
         refuses when the guard's value is not 0: one value read back per such node the root depends on."""
+        self._function_refuse_on(root, List[Bool]())
+
+    def _function_refuse_on(mut self, root: Tensor, on_the_way: List[Bool]) raises:
+        """`_function_refuse`, told which values a narrowed recorded backward differentiates (`on_the_way`: autograd/
+        asked_gradients.mojo `asked_flags`; empty: every value that requires a gradient). Lane w1439 (its task K3): a
+        function's missing rule is NEEDED only where the backward goes on INTO one of the function's inputs. A product
+        asked AT the function's own answer (Session.vjp(l, [w]), w that answer) ends there: every input of the node is
+        off the way (a narrowed first-order backward has taken their flags; a recorded one names them in
+        `on_the_way`), and nothing is refused. A node without inputs is refused as before. One walk of a node's
+        inputs a reached refusal, host words."""
         var asked = List[Tensor]()
         var names = List[Int]()
         for j in range(len(self.fnn.refusals)):  # small-loop(the graph's functions without a rule)
@@ -9795,6 +9858,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for j in range(len(asked)):  # small-loop(as above)
             if not reached[j]:
                 continue
+            var at = asked[j]._index
+            var node = self.tape._nodes[at]
+            # (a layer's refusal, `state` not 0, guards a rule whose gradients go into the layer's own state, which is no
+            # input of the node: it is asked as before)
+            if node.count > 0 and self.fnn.refusals[names[j]].state == 0:
+                var needed = False
+                for e in range(node.count):  # driver-loop: over node inputs
+                    var parent = self.tape._parents[node.start + e]
+                    if self.tape._nodes[parent].requires_grad and (len(on_the_way) == 0 or on_the_way[parent]):
+                        needed = True
+                if not needed:
+                    continue
             var which = names[j]
             if self.fnn.refusals[which].state != 0:  # lane w914: the layer must still hold this call's values
                 var last = self.fnn.replaced.find(self.fnn.refusals[which].state)

@@ -104,5 +104,32 @@
               "expect": [{"name": "array", "values": [1.0, 2.0, 3.0, 4.0], "atol": 0}]},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"max_iter\": 1, \"sample_posterior\": true, \"random_state\": 0}}"}], "also": {"$draws": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$draws"}, {"key": "inputs", "ref": "$rows"}], "also": {"$fitd": "field:outputs#0"}},
-             {"method": "function", "refusal": "answers no changed state", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$fitd"}, {"key": "inputs", "ref": "$rows"}]}]}
+             {"method": "function", "refusal": "answers no changed state", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$fitd"}, {"key": "inputs", "ref": "$rows"}]}]},
+
+  {"lane": "identity.w1439.product-asked-at-a-ruleless-answer", "profile": "identity",
+   "note": "A PRODUCT ASKED AT THE ANSWER OF A FUNCTION WITHOUT A RULE. utils.extmath.weighted_mode answers the mode of a column; its mode has no derivative rule in the values. m = that mode of a = (1/2, 1/2) with weights of ones, and l = sum(m m). The product asked AT m, Session.vjp(l, m, create_graph=True), is 2 m and needs no rule of the function: it was refused because l's graph reaches the function's answer. Asked in the values a, it still needs the missing rule and is refused in words that name the function. The tamper moves the weights, which the mode does not read.",
+   "expect_source": "By hand: the mode of (1/2, 1/2) is 1/2, so 2 m = 1. The refusal is autograd/function_node.mojo fn_refusal_text's words. Fault arm w1439-ruleless-answer-refused (a missing rule is asked wherever its answer is reached): the product at m is refused where 1 is asked: REFUSED on both columns.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.5, 0.5]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$a"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}], "as": "$w"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "as": "$one"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "utils.extmath.weighted_mode"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"w\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$w"}], "also": {"$m": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$m"}, {"key": "other", "ref": "$m"}], "as": "$mm"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$mm"}], "as": "$l"},
+             {"method": "vjp", "values": [{"key": "output", "ref": "$l"}, {"key": "inputs", "ref": "$m"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$g"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$g"}],
+              "expect": [{"name": "array", "values": [1.0], "atol": 1e-6}]},
+             {"method": "vjp", "refusal": "has no derivative rule", "values": [{"key": "output", "ref": "$l"}, {"key": "inputs", "ref": "$a"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}]}]},
+
+  {"lane": "identity.w1439.value-beside-a-pullback-by-one-replay", "profile": "identity",
+   "note": "THE VALUE BESIDE A PULLBACK IS THE PULL'S OWN REPLAY. Program.vjp of a program that calls the library answers the program's output and J^T u. Its one pull node answers both as one line (the output's words, then the gradient's), cut by a narrow and a reshape each: the program runs once where its own nodes ran it a second time for the value. f(x) = sum(special.erf(x)) at x = (1/2, 1) with the cotangent 2. The tamper moves x.",
+   "expect_source": "By hand: erf(1/2) = 0.5204998778 and erf(1) = 0.8427007929 (Abramowitz and Stegun, table 7.1): the value is 1.3632006707. erf'(1/2) = 0.8787825789 and erf'(1) = 0.4151074974, twice each: (1.7575651578, 0.8302149948). Fault arm w1439-line-value-zeros (the line's first part is zeros): the value is 0 where 1.3632 is asked: WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.25, 0.25]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.erf"}, {"key": "arguments", "kind": "str", "text": "{\"z\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$e": "field:outputs#0"}},
+             {"method": "sum", "values": [{"key": "input", "ref": "$e"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "vjp", "as": "$v"},
+             {"on": "$v", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [0.5, 1.0]}, {"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [2.0]}],
+              "expect": [{"name": "outputs.0", "values": [1.3632006707], "atol": 2e-6}, {"name": "outputs.1", "values": [1.7575651578, 0.8302149948], "atol": 4e-6}]}]}
  ]}
