@@ -31,15 +31,19 @@ A non-finite log density is returned as it is: the samplers treat it as a reject
 Module state: none.
 """
 from bayes.common import (
-    F32P, add, sub, mul, div, ex, lg, l1p, sigm, sofp, dot4, dot4s, fold4, zerov, copyv,
+    F32P, add, sub, mul, div, ex, lg, l1p, sigm, sofp, dot4, fold4, zerov, copyv,
 )
 # lane nf-usermodels (2026-12-01): MODEL_USER, a log density stated as a program (bayes/usermodel_body.mojo)
 from bayes.usermodel_body import MODEL_USER, user_logp_grad, user_constrain
+from bayes.stream import bayes_block, bayes_row, BAYES_P_BATCH
 
 comptime MODEL_MVN = 1
 comptime MODEL_LINREG = 2
 comptime MODEL_LOGREG = 3
 comptime MODEL_HIER = 4
+#: (5 is bayes/usermodel_body.mojo MODEL_USER) MODEL_LINREG read from its sufficient statistics: a view a Gibbs sweep makes
+#: of the block behind its constants (`gram_view`, bayes/gram.mojo), never a plan's kind
+comptime MODEL_GRAM = 6
 
 #: at most four named outputs (sites) per model
 comptime MODEL_MAX_SITES = 4
@@ -124,10 +128,30 @@ def _half() -> Float32:
 
 
 @always_inline
+def _row_from(row: F32P, th: F32P, loc: F32P, k: Int) -> Float32:
+    """sum_j row_j (th_j - loc_j) over k words in the stated order (partial j mod 4): one row of a matrix times the
+    distance from a point, the difference formed word by word, so no scratch words are needed."""
+    var q0 = Float32(0.0)
+    var q1 = Float32(0.0)
+    var q2 = Float32(0.0)
+    var q3 = Float32(0.0)
+    for j in range(k):
+        var t = mul(row[unsafe_offset=j], sub(th[unsafe_offset=j], loc[unsafe_offset=j]))
+        var lane = j - (j // 4) * 4
+        if lane == 0:
+            q0 = add(q0, t)
+        elif lane == 1:
+            q1 = add(q1, t)
+        elif lane == 2:
+            q2 = add(q2, t)
+        else:
+            q3 = add(q3, t)
+    return fold4(q0, q1, q2, q3)
+
+
+@always_inline
 def _mvn(m: ModelView, th: F32P, g: F32P) -> Float32:
-    """MODEL_MVN: g_i = -(P r)_i row by row with r = x - loc, log p = -1/2 sum_i r_i (P r)_i. Row i of P r folds
-    over j in the stated order (partial j mod 4); r_j is recomputed per row (exact: the same subtraction), so the
-    body needs no scratch words."""
+    """MODEL_MVN: g_i = -(P r)_i row by row with r = x - loc (`_row_from`), log p = -1/2 sum_i r_i (P r)_i."""
     var k = m.d
     var loc = _ptr(m.a)
     var prec = _ptr(m.b)
@@ -136,23 +160,7 @@ def _mvn(m: ModelView, th: F32P, g: F32P) -> Float32:
     var p2 = Float32(0.0)
     var p3 = Float32(0.0)
     for i in range(k):
-        var row = prec.unsafe_offset(i * k)
-        var q0 = Float32(0.0)
-        var q1 = Float32(0.0)
-        var q2 = Float32(0.0)
-        var q3 = Float32(0.0)
-        for j in range(k):
-            var t = mul(row[unsafe_offset=j], sub(th[unsafe_offset=j], loc[unsafe_offset=j]))
-            var lane = j - (j // 4) * 4
-            if lane == 0:
-                q0 = add(q0, t)
-            elif lane == 1:
-                q1 = add(q1, t)
-            elif lane == 2:
-                q2 = add(q2, t)
-            else:
-                q3 = add(q3, t)
-        var pr = fold4(q0, q1, q2, q3)
+        var pr = _row_from(prec.unsafe_offset(i * k), th, loc, k)
         g[unsafe_offset=i] = -pr
         var term = mul(sub(th[unsafe_offset=i], loc[unsafe_offset=i]), pr)
         var lane_i = i - (i // 4) * 4
@@ -204,14 +212,37 @@ def _prior(th: F32P, g: F32P, j0: Int, count: Int, inv_var: Float32) -> Float32:
     return -mul(_half(), fold4(p0, p1, p2, p3))
 
 
+@fieldwise_init
+struct Minibatch(ImplicitlyCopyable, Movable):
+    """The rows one stochastic gradient reads: `size` rows drawn with replacement, row t from word t % 4 of block
+    `block` + t // 4 of the chain's BAYES_P_BATCH stream in iteration `it` (bayes/stream.mojo `bayes_row`)."""
+    var size: Int
+    var seed_lo: UInt32
+    var seed_hi: UInt32
+    var chain: Int
+    var it: Int
+    var block: Int
+
+
 @always_inline
-def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
+def every_row() -> Minibatch:
+    """The value a whole pass over the rows is called with: it is not read."""
+    return Minibatch(0, UInt32(0), UInt32(0), 0, 0, 0)
+
+
+@always_inline
+def _regression[BATCH: Bool = False](m: ModelView, th: F32P, g: F32P, logistic: Bool, batch: Minibatch) -> Float32:
     """MODEL_LINREG and MODEL_LOGREG (module docstring). One pass over the rows in ascending order: the linear
     predictor eta_i = dot4(x_i, coef) + intercept, the residual r_i (y_i - eta_i, or y_i - sigmoid(eta_i)), the
-    row's likelihood term into partial (i mod 4), and r_i x_ij into gradient word j."""
+    row's likelihood term into partial (i mod 4), and r_i x_ij into gradient word j. BATCH: the pass is over the rows
+    of `batch`, in the order they are drawn, and every sum over them is multiplied by n / size, so its mean over the
+    draws is the sum over all n rows; the priors are added whole."""
     var n = m.n
+    var rows = n
+    var drawn = SIMD[DType.uint32, 4](0)
+    comptime if BATCH:
+        rows = batch.size
     var p = m.p
-    var b = 1 if m.intercept else 0
     var x = _ptr(m.a)
     var y = _ptr(m.b)
     zerov(g, m.d)
@@ -224,10 +255,16 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
     var r1 = Float32(0.0)
     var r2 = Float32(0.0)
     var r3 = Float32(0.0)
-    for i in range(n):
-        var row = x.unsafe_offset(i * p)
+    for i in range(rows):
+        var at = i
+        comptime if BATCH:
+            var q = i - (i // 4) * 4
+            if q == 0:
+                drawn = bayes_block(batch.seed_lo, batch.seed_hi, batch.chain, batch.it, BAYES_P_BATCH, batch.block + i // 4)
+            at = bayes_row(drawn, q, n)
+        var row = x.unsafe_offset(at * p)
         var eta = add(dot4(row, th, p), b0)
-        var yi = y[unsafe_offset=i]
+        var yi = y[unsafe_offset=at]
         var r: Float32
         var term: Float32
         if logistic:
@@ -254,6 +291,12 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
             r3 = add(r3, r)
     var like = fold4(p0, p1, p2, p3)
     var rsum = fold4(r0, r1, r2, r3)
+    comptime if BATCH:
+        var weight = div(Float32(n), Float32(rows))
+        like = mul(like, weight)
+        rsum = mul(rsum, weight)
+        for j in range(p):
+            g[unsafe_offset=j] = mul(g[unsafe_offset=j], weight)
     if logistic:
         if m.intercept:
             g[unsafe_offset=p] = rsum
@@ -262,7 +305,17 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
         if m.intercept:
             lp = add(lp, _prior(th, g, p, 1, div(Float32(1.0), mul(m.s1, m.s1))))
         return lp
-    # Gaussian: sigma = exp(ls), 1 / sigma^2 = exp(-2 ls); like is the residual sum of squares
+    return _noise_and_priors(m, th, g, like, rsum)
+
+
+@always_inline
+def _noise_and_priors(m: ModelView, th: F32P, g: F32P, like: Float32, rsum: Float32) -> Float32:
+    """MODEL_LINREG's log density from its residual sums: `like` the residual sum of squares, `rsum` the residuals' sum
+    (the intercept's word), g[0 .. p) each column's sum of r_i x_ij, which leave as the gradient. sigma = exp(ls),
+    1 / sigma^2 = exp(-2 ls). The rows' pass and the sufficient statistics (`_gram_logp_grad`) both end here."""
+    var n = m.n
+    var p = m.p
+    var b = 1 if m.intercept else 0
     var ls = th[unsafe_offset=p + b]
     var inv_s2 = ex(mul(Float32(-2.0), ls))
     var sigma = ex(ls)
@@ -282,6 +335,67 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
     if m.intercept:
         lp = add(lp, _prior(th, g, p, 1, div(Float32(1.0), mul(m.s1, m.s1))))
     return lp
+
+
+def gram_words(p: Int, intercept: Bool) -> Int:
+    """The float32 words of MODEL_GRAM's block for c = p (+ 1) coefficients: G (c x c, both triangles, row-major), the
+    reference point (c), the pull (c), the residual sum of squares at the reference (1), then the factor its making
+    solves with (c x c; bayes/gram.mojo), which no density reads."""
+    var c = p + (1 if intercept else 0)
+    return 2 * c * c + 2 * c + 1
+
+
+@always_inline
+def gram_view(m: ModelView, block: F32P) -> ModelView:
+    """MODEL_LINREG's view as MODEL_GRAM over its block: the scales and sizes are the regression's own."""
+    var v = m
+    v.kind = MODEL_GRAM
+    v.a = model_ptr(block)
+    return v
+
+
+@always_inline
+def _gram_logp_grad(m: ModelView, th: F32P, g: F32P) -> Float32:
+    """MODEL_GRAM: MODEL_LINREG's density from its sufficient statistics about a reference point t (`gram_words`). With
+    A the columns and the intercept's ones, e = y - A t the residuals there, G = A'A, u = A'e (the pull) and w = theta - t,
+    the residual sums are u - G w and the sum of squares e'e + sum_i w_i ((G w)_i - 2 u_i): c^2 operations, no row is
+    read. About a reference near the least-squares point u is near 0 and nothing large cancels."""
+    var c = m.p + (1 if m.intercept else 0)
+    var block = _ptr(m.a)
+    var ref_at = block.unsafe_offset(c * c)
+    var pull = ref_at.unsafe_offset(c)
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    var last = Float32(0.0)
+    for i in range(c):
+        var gw = _row_from(block.unsafe_offset(i * c), th, ref_at, c)
+        var u = pull[unsafe_offset=i]
+        last = sub(u, gw)
+        if i < m.p:
+            g[unsafe_offset=i] = last
+        var term = mul(sub(th[unsafe_offset=i], ref_at[unsafe_offset=i]), sub(gw, mul(Float32(2.0), u)))
+        var lane = i - (i // 4) * 4
+        if lane == 0:
+            p0 = add(p0, term)
+        elif lane == 1:
+            p1 = add(p1, term)
+        elif lane == 2:
+            p2 = add(p2, term)
+        else:
+            p3 = add(p3, term)
+    var rss = add(pull[unsafe_offset=c], fold4(p0, p1, p2, p3))
+    if rss < Float32(0.0):  # (a perfect fit, rounded: a sum of squares is none)
+        rss = Float32(0.0)
+    return _noise_and_priors(m, th, g, rss, last)
+
+
+@always_inline
+def _group_residual(y: Float32, s: Float32, mu: Float32, tau: Float32, e: Float32, mut dev: Float32) -> Float32:
+    """A group of MODEL_HIER: its residual `dev` = y - (mu + tau eta), and dev / sigma^2."""
+    dev = sub(y, add(mu, mul(tau, e)))
+    return div(dev, mul(s, s))
 
 
 @always_inline
@@ -307,10 +421,8 @@ def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
     var b3 = Float32(0.0)
     for j in range(nj):
         var e = th[unsafe_offset=2 + j]
-        var thj = add(mu, mul(tau, e))
-        var dev = sub(yv[unsafe_offset=j], thj)
-        var s = sv[unsafe_offset=j]
-        var r = div(dev, mul(s, s))
+        var dev = Float32(0.0)
+        var r = _group_residual(yv[unsafe_offset=j], sv[unsafe_offset=j], mu, tau, e, dev)
         # the group's term: -1/2 dev r - 1/2 eta^2
         var term = add(mul(dev, r), mul(e, e))
         g[unsafe_offset=2 + j] = sub(mul(tau, r), e)
@@ -346,15 +458,127 @@ def _hier(m: ModelView, th: F32P, g: F32P) -> Float32:
 
 
 @always_inline
-def model_logp_grad(m: ModelView, th: F32P, g: F32P) -> Float32:
-    """THE ONE BODY of every model: the log density at `th` (d words), its gradient written to `g` (d words)."""
+def model_logp_grad[GRAM: Bool = False](m: ModelView, th: F32P, g: F32P) -> Float32:
+    """THE ONE BODY of every model: the log density at `th` (d words), its gradient written to `g` (d words). GRAM: a Gibbs
+    sweep, whose view may be MODEL_GRAM; no other kernel holds that density or asks for it."""
+    comptime if GRAM:
+        if m.kind == MODEL_GRAM:
+            return _gram_logp_grad(m, th, g)
     if m.kind == MODEL_USER:  # lane nf-usermodels: `a` the plan, `b` this chain's scratch
         return user_logp_grad(_ptr(m.a), _ptr(m.b), th, g)
     if m.kind == MODEL_MVN:
         return _mvn(m, th, g)
     if m.kind == MODEL_HIER:
         return _hier(m, th, g)
-    return _regression(m, th, g, m.kind == MODEL_LOGREG)
+    return _regression[False](m, th, g, m.kind == MODEL_LOGREG, every_row())
+
+
+@always_inline
+def model_batch_grad(m: ModelView, th: F32P, g: F32P, batch: Minibatch) -> Float32:
+    """An unbiased estimate of `model_logp_grad`'s two answers from a minibatch of the rows: MODEL_LINREG and
+    MODEL_LOGREG, the models that hold rows (`model_has_rows`; the caller admits no other)."""
+    return _regression[True](m, th, g, m.kind == MODEL_LOGREG, batch)
+
+
+def model_has_rows(kind: Int) -> Bool:
+    """Whether a model's likelihood is a sum over the rows of a data matrix, which a minibatch may estimate."""
+    return kind == MODEL_LINREG or kind == MODEL_LOGREG
+
+
+def model_blocks(kind: Int, p: Int, intercept: Bool) -> List[Int]:
+    """The words of each block of unconstrained coordinates, in their order in theta (0: absent): MVN [x]; LINREG
+    [coef, intercept, log sigma]; LOGREG [coef, intercept]; HIER [mu, log tau, eta]. A user model's blocks are its
+    program's inputs, which its plan states (bayes/usermodel_body.mojo `user_site_size`)."""
+    var s = List[Int](length=MODEL_MAX_SITES, fill=0)
+    var b = 1 if intercept else 0
+    if kind == MODEL_MVN:
+        s[0] = p
+    elif kind == MODEL_LINREG:
+        s[0] = p
+        s[1] = b
+        s[2] = 1
+    elif kind == MODEL_LOGREG:
+        s[0] = p
+        s[1] = b
+    elif kind == MODEL_HIER:
+        s[0] = 1
+        s[1] = 1
+        s[2] = p
+    return s^
+
+
+def model_block_conjugate(kind: Int, t: Int) -> Bool:
+    """Whether each coordinate of block t (`model_blocks`) has a normal full conditional, which `model_conditional` then
+    states: the normal target; a linear regression's coefficients and intercept; the hierarchical model's mu and eta. The
+    scales' logarithms, a logistic regression and a user's density have none."""
+    if kind == MODEL_MVN:
+        return t == 0
+    if kind == MODEL_LINREG:
+        return t == 0 or t == 1
+    return kind == MODEL_HIER and (t == 0 or t == 2)
+
+
+@always_inline
+def model_conditional(m: ModelView, th: F32P, j: Int, mut slope: Float32) -> Float32:
+    """The normal full conditional of coordinate j (`model_block_conjugate`) at th: `slope` = d log p / d theta_j, and
+    answered its precision h = -d^2 log p / d theta_j^2, which does not depend on theta_j; the mean is theta_j + slope / h.
+    One coordinate's work, never a whole density's: MVN row j of P (d); MODEL_GRAM row j of G (p; h = G_jj / sigma^2 +
+    1 / s^2, s the coefficient's or the intercept's prior scale); HIER eta its own group, h = tau^2 / sigma_j^2 + 1, and mu
+    the J groups, h = sum_j 1 / sigma_j^2 + 1 / s1^2. MODEL_LINREG is asked as MODEL_GRAM. Sums fold term i into partial
+    i mod 4."""
+    if m.kind == MODEL_MVN:
+        var row = _ptr(m.b).unsafe_offset(j * m.d)
+        slope = -_row_from(row, th, _ptr(m.a), m.d)
+        return row[unsafe_offset=j]
+    if m.kind == MODEL_HIER:
+        var yv = _ptr(m.a)
+        var sv = _ptr(m.b)
+        var mu = th[unsafe_offset=0]
+        var tau = ex(th[unsafe_offset=1])
+        var dev = Float32(0.0)
+        if j > 0:
+            var s = sv[unsafe_offset=j - 2]
+            var e = th[unsafe_offset=j]
+            slope = sub(mul(tau, _group_residual(yv[unsafe_offset=j - 2], s, mu, tau, e, dev)), e)
+            return add(div(mul(tau, tau), mul(s, s)), Float32(1.0))
+        var p0 = Float32(0.0)
+        var p1 = Float32(0.0)
+        var p2 = Float32(0.0)
+        var p3 = Float32(0.0)
+        var a0 = Float32(0.0)
+        var a1 = Float32(0.0)
+        var a2 = Float32(0.0)
+        var a3 = Float32(0.0)
+        for i in range(m.p):
+            var s = sv[unsafe_offset=i]
+            var term = div(Float32(1.0), mul(s, s))
+            var r = _group_residual(yv[unsafe_offset=i], s, mu, tau, th[unsafe_offset=2 + i], dev)
+            var lane = i - (i // 4) * 4
+            if lane == 0:
+                p0 = add(p0, term)
+                a0 = add(a0, r)
+            elif lane == 1:
+                p1 = add(p1, term)
+                a1 = add(a1, r)
+            elif lane == 2:
+                p2 = add(p2, term)
+                a2 = add(a2, r)
+            else:
+                p3 = add(p3, term)
+                a3 = add(a3, r)
+        var inv_m = div(Float32(1.0), mul(m.s1, m.s1))
+        slope = sub(fold4(a0, a1, a2, a3), mul(mu, inv_m))
+        return add(fold4(p0, p1, p2, p3), inv_m)
+    var c = m.p + (1 if m.intercept else 0)
+    var block = _ptr(m.a)
+    var row = block.unsafe_offset(j * c)
+    var ref_at = block.unsafe_offset(c * c)
+    var s = m.s1 if j == m.p else m.s0
+    var inv_prior = div(Float32(1.0), mul(s, s))
+    var inv_s2 = ex(mul(Float32(-2.0), th[unsafe_offset=c]))
+    var left = sub(ref_at[unsafe_offset=c + j], _row_from(row, th, ref_at, c))
+    slope = sub(mul(left, inv_s2), mul(th[unsafe_offset=j], inv_prior))
+    return add(mul(row[unsafe_offset=j], inv_s2), inv_prior)
 
 
 @always_inline

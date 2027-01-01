@@ -125,6 +125,7 @@ from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_
 from core.member_families import MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS  # lane w1179: `_method`
 from core.member_families import MEMBER_FAMILY_GEOSTAT, MEMBER_FAMILY_SIGNAL  # lane w1178: `_method`
 from core.member_families import MEMBER_FAMILY_COPULA, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_MIXTURE  # lane w1332: `_method`
+from core.member_families import MEMBER_FAMILY_BAYES  # lane w1395: `_method`
 from core.abi.abi_core import MEMBER_OP_TRANSFORM  # the same
 from core.member_families import MEMBER_FAMILY_NLME, MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
 from core.device_array_rule import member_array_lent_method  # lane w1143: `member_call`, `member_reads_device`
@@ -1592,6 +1593,8 @@ def _method(target: MemberTarget, keys: List[String], values: List[SchemaValue],
                       or held.family == MEMBER_FAMILY_SIGNAL or held.family == MEMBER_FAMILY_GEOSTAT
                       # (and kneighbors() and kneighbors_graph() of the k-NN estimators, queries both)
                       or (held.family == MEMBER_FAMILY_NEIGHBORS and target.flags > 0)
+                      # (lane w1395: MCMC's get_samples and get_extra_fields, queries)
+                      or (held.family == MEMBER_FAMILY_BAYES and target.flags > 0)
                       # (lane w1332: KernelDensity's and GaussianMixture's sample, queries)
                       or ((held.family == MEMBER_FAMILY_DENSITY or held.family == MEMBER_FAMILY_MIXTURE) and target.flags > 0))))
     var flags = target.flags | _CALL_NOTICES | (_CALL_ANSWERS_THERE if there else 0)

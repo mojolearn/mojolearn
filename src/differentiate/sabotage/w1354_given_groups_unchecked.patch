@@ -1,0 +1,8 @@
+diff --git a/differentiate/sparse_body.mojo b/differentiate/sparse_body.mojo
+--- a/differentiate/sparse_body.mojo
++++ b/differentiate/sparse_body.mojo
+@@ -91,3 +91,3 @@
+         for k in range(n):  # the columns
+-            if k != j and given[k] == g and _meet(Int(spec[SJ_WORDS]), bits, j, k):
++            if k < 0 and given[k] == g and _meet(Int(spec[SJ_WORDS]), bits, j, k):  # SABOTAGE (w1354-given-groups-unchecked)
+                 fine = False

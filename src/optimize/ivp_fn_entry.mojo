@@ -32,6 +32,7 @@ from optimize.asked_programs import GivenProgram  # lane w1253: programs that ca
 from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, step_scratch_words
 from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx, _up, _up_i32
+from optimize.grouped_jacobian import structure_words
 from optimize.ivp_body import ivp_saved_words
 from optimize.ivp_lent import IvpHeld, ivp_gather_launch
 from optimize.lent_parts import I_DTYPE
@@ -55,7 +56,7 @@ from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions, lsoda_w
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_METHOD, IV_PB, IV_FUN, IV_EVENTS, IV_ARGS, IV_TIMES,
     IV_SIGNS, IV_LIMITS, IV_NARGS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_LEN,
-    IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES,
+    IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IVJ_GROUPS, IV_NOTES,
     IVP_METHOD_LSODA, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_POINT, IV_ASK_ROOM,
 )
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
@@ -97,6 +98,8 @@ comptime _I_BDF_ORDER = 79
 comptime _A_RTOL = 8
 comptime _A_ATOL = 9
 comptime _A_JAC = 10
+comptime _A_SPARSITY = 6  # solve_ivp's jac_sparsity (float32, on the host) and its two extents, which the solver classes' requests have there too
+comptime IVP_I_SPARSITY_ROWS = 67
 comptime _F_FIRST = 0
 comptime _F_MAX = 1
 comptime _F_RTOL = 2
@@ -104,6 +107,16 @@ comptime _F_ATOL = 3
 comptime _F_LBAND = 4     # LSODA's: the band's two sides (-1: None), then the shortest step (solve_ivp: -1: None)
 comptime _F_MIN_STEP = 6
 comptime _F_COL_DERIV = 7  # odeint's
+
+
+def ivp_structure(address: Int, q: F5IntPtr, order: Int) raises -> Int:
+    """jac_sparsity's host address, of `order` states: refused in SciPy's words where its extents are others."""
+    var rows = q[unsafe_offset=IVP_I_SPARSITY_ROWS]
+    var cols = q[unsafe_offset=IVP_I_SPARSITY_ROWS + 1]
+    if rows != order or cols != order:
+        raise Error("ValueError: `jac_sparsity` is expected to have shape (" + String(order) + ", " + String(order) + "), but actually has ("
+                    + String(rows) + ", " + String(cols) + ").")
+    return address
 
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
@@ -119,6 +132,10 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
         raise Error("ValueError: " + String(_WHERE) + ": min_step must be a number of at least 0, or None")
     if q[unsafe_offset=_I_DENSE] != 0 and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) != 1:
         raise Error("ValueError: " + String(_WHERE) + ": dense_output takes one initial state, y0 of shape (n,)")
+    if a[unsafe_offset=_A_SPARSITY] != 0:
+        var states = opt_shape(q, 0)
+        var order = states[len(states) - 1] if a[unsafe_offset=0] != 0 and len(states) > 0 else 0
+        own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q, order)
     var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
     # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").
     # A Session's recording node whose input requires a gradient writes 1 into this int; the derivative of a 'Radau' step
@@ -185,6 +202,15 @@ def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: St
 
 def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: String, t_last: Bool, own: LsodaOptions,
              own_given: String, mut notices: List[String], lent: Int = 0) raises -> IvpPlan:
+    """`ivp_plan_of` of the program the call names."""
+    var own_fun = GivenProgram(q[unsafe_offset=_I_FUN])
+    var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
+    return ivp_plan_of(a, q, f, where, fun_name, t_last, own, own_given, notices, own_fun, own_events, lent)
+
+
+def ivp_plan_of(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: String, t_last: Bool, own: LsodaOptions,
+                own_given: String, mut notices: List[String], mut own_fun: GivenProgram, mut own_events: GivenProgram,
+                lent: Int) raises -> IvpPlan:
     """The call read, in scipy's order of refusals (t_span, t_eval, then the solver's own checks of y0, max_step,
     the tolerances and first_step), then the programs, which take t before y, or after it with `t_last`. `own`: what
     only LSODA reads, `own_given` the names of what the caller gave of it. `lent`: IVP_LENT_*, the arrays on the device."""
@@ -222,6 +248,11 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     if jac_form != IVJ_EXACT and not ivs_implicit(method):
         jac_form = IVJ_EXACT
         idle = "`jac`"
+    # lane w1354: jac_sparsity, of solve_ivp's 'Radau' and 'BDF' where the Jacobian is f's own (`own.structure`: its (n, n) numbers)
+    if own.structure != 0 and (jac_form != IVJ_EXACT or not ode_implicit(method)):
+        idle += ("" if idle.byte_length() == 0 else ", ") + "`jac_sparsity`"
+    elif own.structure != 0:
+        jac_form = IVJ_GROUPS
     if own_given.byte_length() > 0 and not multistep:
         idle += ("" if idle.byte_length() == 0 else ", ") + own_given
     if idle.byte_length() > 0:
@@ -254,8 +285,6 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     # (optimize/asked_stepper.mojo), given args there: args lent on the device are read where they lie. Each program is looked
     # up here, once, and its plan taken below
     var jac_given = jac_form == IVJ_PROGRAM or jac_form == IVJ_COLUMNS
-    var own_fun = GivenProgram(q[unsafe_offset=_I_FUN])
-    var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
     var own_jac = GivenProgram(q[unsafe_offset=_I_JAC] if jac_given else 0)
     if own_fun.asks() or own_events.asks() or own_jac.asks():
         asked.on = True
@@ -292,6 +321,11 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     elif jac_form == IVJ_CONSTANT:
         for k in range(n * n):  # admission: the matrix
             jac.append(Float32(f5_floats(a[unsafe_offset=_A_JAC])[unsafe_offset=k]))
+    elif jac_form == IVJ_GROUPS:
+        if asked.on:
+            raise Error("ValueError: " + where + ": a program of this call calls functions of the library, whose derivative is a pull a row: it "
+                        + "takes no jac_sparsity")
+        jac = structure_words(own.structure, n, n)
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:

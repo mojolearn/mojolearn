@@ -1,0 +1,8 @@
+diff --git a/autograd/nn_quadratic_ops.mojo b/autograd/nn_quadratic_ops.mojo
+--- a/autograd/nn_quadratic_ops.mojo
++++ b/autograd/nn_quadratic_ops.mojo
+@@ -112,3 +112,3 @@
+         var moved = dmul(dfrom_f32(a.p1.unsafe_load(a.i1 + i)), dfrom_f32(a.p2.unsafe_load(j)))
+-        a.p3.unsafe_store(t, dto_f32(dadd(dfrom_f32(a.p0.unsafe_load((a.i1 + i) * a.i0 + j)), moved)))
++        a.p3.unsafe_store(t, dto_f32(dadd(dfrom_f32(a.p0.unsafe_load((a.i1 + i) * a.i0 + j)), dmul(D64_ZERO, moved))))  # SABOTAGE (w1354-layer-side-unchained)
+     elif OP == OP_QPL_BACK_Z:

@@ -1,0 +1,19 @@
+{"source": "lane w1396 (2026-12-31): differentiate.precision_plan of a program of three operations, whose plan is worked by hand in docs/families/differentiate.md (The bound of a plan). Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1354-precision-whole-spacing. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1396.precision-three-operations", "profile": "identity",
+   "note": "y = w x, s = sum of y, f = s s with the parameter w = (2, 4) at x = (1, 1/2): the plan within 0.06, then f with the tensors held so. The tamper moves x's first number.",
+   "expect": [{"name": "formats", "values": [2, 2, 2, 0, 2], "atol": 0}, {"name": "error", "values": [0.0546875], "atol": 0}, {"name": "shapes", "values": [1, 2, 1, 2, 1, 2, 1, 1, 1, 1], "atol": 0}, {"name": "kinds", "values": [0, 1, 2, 2, 2], "atol": 0}],
+   "expect_source": "y = (2, 2), s = 4, f = 16, with the slopes (16, 32) in x, (8, 4) in w, (8, 8) in y, 8 in s and 1 in f. Half of FP16's spacing around 2^k is 2^(k - 11): x, w, y and s cost 1/64 each and f 1/128. By bytes saved for error: x, w, y (3 bytes, 192), f (1 byte, 128), s (1 byte, 64). Three 64ths and 1/128 are 0.0546875; s would make it 0.0703.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 4.0]}], "as": "$w"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$x"}], "as": "$y"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$y"}], "as": "$s"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$s"}, {"key": "other", "ref": "$s"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1396-three.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1396-three.prog"}], "as": "$uo"},
+             {"function": "differentiate.precision_plan", "digest": true, "tamper": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "budget", "kind": "float", "number": 0.06}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2], "data": [1.0, 0.5]}]},
+             {"function": "differentiate.hold_formats", "digest": true, "values": [{"key": "f", "ref": "$uo"}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2], "data": [1.0, 0.5]}, {"key": "formats", "dtype": "I32", "shape": [5], "data": [2, 2, 2, 0, 2]}],
+              "note": "Every number is a power of two, which FP16 holds.", "expect": [{"name": "held", "values": [16.0], "atol": 0}]}]}
+ ]}

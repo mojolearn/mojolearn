@@ -12,6 +12,33 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
 
+### Uncertain inputs, sparse Jacobians and learned programs
+
+- **`differentiate.propagate(f, mean, cov, method=)`**: the mean and the covariance of a program's answer at uncertain inputs, to first order
+  ('linear'), by the unscented points ('unscented'), by draws ('monte_carlo') or by a polynomial chaos expansion ('pce'), with gradients in the mean,
+  the covariance and the program's numbers.
+- **`differentiate.group_columns(A)` and `sparse_jacobian(f, x, sparsity)`**: the exact Jacobian of a program whose nonzeros are known, by one
+  forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
+- **`LinearOperator.jacobian(f, x)`** (`sparse.linalg.operator_jacobian`): the Jacobian of a program at a point as a linear operator, with both of its
+  products and no matrix formed, for every solver of `sparse.linalg`: a Newton step is `gmres(J, -f)`.
+- **`jac_sparsity`** of `optimize.least_squares`, of `integrate.solve_ivp`'s 'Radau' and 'BDF' and of the solver classes `integrate.Radau` and `BDF`: the
+  exact Jacobian in one sweep a group of columns that share no row of the structure, with the numbers of the dense one.
+- **`optimize.minimize(hessp=)`** takes a program of the Hessian's product with a vector for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr';
+  without one they use the exact product of the objective's own program, as before. `optimize.fmin_ncg(fhess_p=)` is the same under SciPy's older name.
+- **`differentiate.precision_plan(values, budget, slopes, shapes, f=)` and `hold_formats`**: which number format, from FP32 to INT4, can hold each tensor of
+  a program so that its answer moves by at most `budget`, as data, with the error and the bytes of every choice; and the tensors held so. With `f` a saved
+  program they plan its own inputs, parameters and operations, and run it with each held in its format.
+- **`optimize.minimize_robust(fun, x0, scenarios, measure=)`**: the worst case, the mean or the mean of the worst part of a program over scenarios of
+  its uncertain numbers, minimized, with a constraint that holds in every scenario or in all but a given share of them. Its value and its
+  solution have gradients in the scenarios, in `args` and in the bounds in a recording Session.
+- **`integrate.forward_sensitivity(fun, t_span, y0, args)`**: the solution of an initial value problem and its derivatives in `y0` and `args` at every
+  answered time, integrated together by any of `solve_ivp`'s methods, with gradients of both; with `events`, the derivatives of each event's time and of
+  the state there (`dt_events`, `dy_events`), which have gradients too.
+- **`Sequential.quadratic_program(n_ineq, n_eq=0)` and `nn.QuadraticProgram`**: a layer that answers the solution of a quadratic program whose cost
+  and rows are learned (OptNet), by `cvxlayers`' own solve and gradient.
+- **`Sequential.equilibrium(max_iter=50, tol=1e-8)` and `nn.Equilibrium`**: a layer that answers the root z = tanh(W z + x + b) of a learned system (a
+  deep equilibrium model), differentiated at the root and refused where the solve did not settle.
+
 ### Several objectives at once
 
 - **`mojolearn.moo`**: `minimize` searches for the trade-offs of several objectives and constraints, a saved program, by NSGA-II, NSGA-III,
@@ -155,6 +182,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`infer.elbo_loss`** carries gradients in the guide's parameters and in the data, so it can be the objective of any optimizer or a part of a
   larger recorded program; so do the draws, medians and quantiles of a guide, and predictions. A whole run (`svi_run`, `svi_update`) has
   gradients in the state it began from and in the data (`infer.svi_run_vjp`).
+
+### More samplers
+
+- **`MCMC` runs seven more samplers**, on the same models, chains and diagnostics as `HMC` and `NUTS`: `MALA`, `SliceSampler` (along random
+  directions), `EllipticalSliceSampler`, `Gibbs` (each site by a draw from its normal full conditional, a slice update or a random walk),
+  `SGLD` and `SGHMC` (minibatches of a regression's rows and a falling step size) and `ParallelTempering`.
+- **`RandomWalkMetropolis`** tunes its scale during warmup with `adapt_scale=True`, toward `target_accept_prob`. `last_state` answers its scale
+  as the step size.
+- On a GPU the draws of an `MCMC` run stay there: a `Session` reads them without a copy to the host, and `summary` computes its diagnostics there.
+
 ### Optimization over manifolds
 
 - **`manifoldopt`** minimizes a cost over the points of a manifold, with Pymanopt's names: `Euclidean`, `Positive`, `Sphere`, `Oblique`,
