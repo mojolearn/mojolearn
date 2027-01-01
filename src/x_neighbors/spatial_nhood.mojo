@@ -683,20 +683,22 @@ struct NhoodRequest(Copyable, Movable):
     var has_libraries: Bool
 
 
-def nh_batch(n: Int, k: Int, n_perms: Int) -> Int:
-    """Replicates per batch: keys, sorted cells, labels and counts per replicate within NH_BATCH_WORDS, at least
-    one, at most n_perms (a memory bound)."""
+def nh_batch(n: Int, k: Int, n_perms: Int, words: Int = NH_BATCH_WORDS) -> Int:
+    """Replicates per batch: keys, sorted cells, labels and counts per replicate within `words`, at least
+    one, at most n_perms (a memory bound). The counts are folded in the replicates' own order, so the answer is the
+    same for every batch size."""
     var per = 4 * n + k * k
-    return max(1, min(NH_BATCH_WORDS // max(per, 1), max(n_perms, 1)))
+    return max(1, min(words // max(per, 1), max(n_perms, 1)))
 
 
-def nh_drive[E: GExec](mut ex: E, request: NhoodRequest) raises:
-    """The whole statistic on one column (module note)."""
+def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_WORDS) raises:
+    """The whole statistic on one column (module note). `words`: what a batch of replicates may hold (the device's:
+    core/device_room.mojo)."""
     var n = request.n
     var kc = request.k
     var kk = kc * kc
     var nnz = request.nnz
-    var batch = nh_batch(n, kc, request.n_perms)
+    var batch = nh_batch(n, kc, request.n_perms, words)
     var lb = Lay(H_NSLOT)
     lb.i(H_IP, n + 1)
     lb.i(H_IX, nnz)

@@ -17,6 +17,7 @@ from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA, COLUMN_AMD
 from x_ann.device_ctx import x_ann_ctx
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_fold import device_sum_f32_fixed
+from core.device_room import device_room
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from x_ann.tsne_sym_device import tsne_symmetrize_device
 from x_ann.stage_timer import AnnStages
@@ -743,6 +744,8 @@ def _asked_rows[BLOCK_WORDS: Int](
     pairwise_distances' run (spatial/seam_pairwise.mojo) and one launch of `given_rows_kernel`. X and a block's distances
     are slots of the fold store on the session's context, which that run reads and writes; nothing comes to the host."""
     var block = tsne_block_rows[BLOCK_WORDS](n)
+    # (lane w1377: fewer where the device has less free, core/device_room.mojo; a row's neighbours read that row's distances)
+    block = max(1, min(block, device_room(ctx, block * n, 4) // n))
     var x_word = fold_x_new(sequence_ctx(), n * d)
     var d_word = 0
     try:

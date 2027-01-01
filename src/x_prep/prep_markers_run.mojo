@@ -178,7 +178,7 @@ def _ceil_div(a: Int, b: Int) -> Int:
 
 
 def _marker_width(n: Int, d: Int, groups: Int, ko: Int, cur_gene: Int, total: Int, part_words: Int, x: SpInput,
-                  rs: Int, fixed: Int, before: Int) -> Int:
+                  rs: Int, fixed: Int, before: Int) raises -> Int:
     """Genes per block (MEMORY, above): the widest candidate whose words are at most OLD, else the candidate with
     the fewest words (the wider on a tie). Candidates: w0; the widths the OLD bound allows with and without the
     cursors in H; and, for the result blocks X's input ranges do not hold, the narrowest widths whose block
@@ -209,7 +209,7 @@ def _marker_width(n: Int, d: Int, groups: Int, ko: Int, cur_gene: Int, total: In
     return best_ok if best_ok > 0 else best
 
 
-def marker_stage(mut prog: EncProgram, r: MarkerRun) -> MarkerPlan:
+def marker_stage(mut prog: EncProgram, r: MarkerRun) raises -> MarkerPlan:
     """X, the codes and the row order once (as `gene_blocks_begin`); per block of genes (a memory bound) the
     gather and the test's stages over the one reused device block, each block's scores written into the whole
     gene-major result where it lies; then the stages over the whole result. Only the sorted result is host words.
