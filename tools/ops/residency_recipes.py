@@ -25,7 +25,7 @@ import gen_catalog
 import gen_member_schema
 import gen_verify_table
 from residency_calls import (
-    NODE, PLAIN, Call, Untested, construct_json, function_answer, host_record, lend_arrays, method_answer, read_on_host, tensor_of, value_json)
+    NODE, PLAIN, Call, Untested, construct_json, function_answer, host_record, lend_arrays, method_answer, read_on_host, tensor_of, value_json, whole)
 
 SELF = CC.CASE_STATE
 SESSION = "Session"
@@ -409,7 +409,7 @@ class Builder:
         if (home or call.taken) and not call.lies() and "device_answers" not in row:
             # (nothing is lent where it lies, and no answer is declared to stay on the device: it is in host memory)
             call.up, call.leaves = call.reader is not None, []
-        return call
+        return whole(f, call)
 
     def answered(self, call, f, taker, a, spec):
         """The mark of array `a` of `call`, of function `f` (the step `taker`; `spec`: the array's row of the schema), which an earlier function
