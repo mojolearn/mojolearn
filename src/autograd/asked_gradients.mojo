@@ -65,6 +65,18 @@ def asked_flags(tape: Tape, asked: List[Tensor]) raises -> List[Bool]:
     return on_the_way^
 
 
+def goes_on(tape: Tape, active: List[Bool], i: Int) -> Bool:
+    """Whether an input of node i is active: a node without one ends a recorded walk, as a leaf does (lane w1439).
+    An ASKED tensor that is itself computed is active while none of its inputs is (`asked_flags` marks it and what
+    depends on it): its own rule is then neither needed nor run, and a kind without a recorded rule refuses nothing.
+    Asked where a recorded walk is about to refuse a kind or to run a custom node's rule, never a tape kind's node."""
+    var n = tape._nodes[i]
+    for e in range(n.count):  # driver-loop: over node inputs
+        if active[tape._parents[n.start + e]]:
+            return True
+    return False
+
+
 struct AskedOnly(Movable):
     """The values a call has taken out of its backwards (module note, 2). `narrow` before a backward, again before a second
     one asked about fewer tensors; `give_back` when the call ends, whether it raised or not. With the off switch both do

@@ -51,6 +51,7 @@ from autograd.higher_import import import_recorded, lower_import_vjp  # lane w13
 from autograd.higher_rankn import embedding_recorded, lower_rankn_vjp, permute_recorded, rankn_recorded
 from autograd.rankn import PERMUTE_N
 from autograd.layers import LAYER_NORM
+from autograd.asked_gradients import goes_on  # lane w1439: an asked tensor that is itself computed ends the walk
 
 
 # ---------------------------------------------------------------- operations
@@ -343,6 +344,10 @@ def backward_recorded_to[E: Exec](
             if import_recorded(kind, tape._nodes[i].saved):  # lane w1301 (autograd/higher_import.mojo)
                 continue
             if rankn_recorded(kind):  # lane w1301c (autograd/higher_rankn.mojo)
+                continue
+            # lane w1439: an asked tensor that is itself this node's answer ends the walk here (autograd/
+            # asked_gradients.mojo `goes_on`): its rule is not needed. Asked on the way to the refusal alone
+            if narrowed and not goes_on(tape, active, i):
                 continue
             raise Error(higher_refusal(kind))
         if not _recorded_kind(kind):
