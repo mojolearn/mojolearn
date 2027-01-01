@@ -323,7 +323,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 531462851205813394
+comptime MOJO_API_SCHEMA_HASH = 1036404245125054809
 
 
 trait MojolearnModel:
@@ -3539,7 +3539,7 @@ struct SplitConformalRegressor(MojolearnModelFile, Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
     def conformity_scores_(self) raises -> List[Float64]:
-        """The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale (shape [n], F64)."""
+        """The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored rows, each over its row's scale (shape [n], F64)."""
         return self.member.attribute_f64(String("conformity_scores_"))
 
     def residual_estimator_(self) raises -> AttributeAnswer:
@@ -39064,7 +39064,7 @@ struct Sequential(MojolearnModelFile, Movable):
             values.append(output_size.value().named())
         _ = self.member.call_result(MEMBER_OP_TRANSFORM, 18, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def conv3d(mut self, *, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Value] = None, bias: Optional[Value] = None) raises:
+    def conv3d(mut self, *, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Value] = None, bias: Optional[Value] = None, padding_mode: Optional[Value] = None) raises:
         """`conv3d` (the Python method conv3d, which returns the model): runs it on this model."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -39089,6 +39089,9 @@ struct Sequential(MojolearnModelFile, Movable):
         if bias:
             keys.append(String("bias"))
             values.append(bias.value().named())
+        if padding_mode:
+            keys.append(String("padding_mode"))
+            values.append(padding_mode.value().named())
         _ = self.member.call_result(MEMBER_OP_TRANSFORM, 19, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def max_pool3d(mut self, *, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, return_indices: Optional[Value] = None, ceil_mode: Optional[Value] = None) raises:
@@ -64384,6 +64387,63 @@ struct AlternatingLeastSquares(MojolearnModelFile, Movable):
             values.append(filter_items.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def similar_users(mut self, *, userid: Optional[Int] = None, N: Optional[Int] = None, filter_users: Optional[Value] = None) raises -> NamedOutputs:
+        """`similar_users` (the Python method similar_users) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if userid:
+            keys.append(String("userid"))
+            values.append(named_int(userid.value()))
+        if N:
+            keys.append(String("N"))
+            values.append(named_int(N.value()))
+        if filter_users:
+            keys.append(String("filter_users"))
+            values.append(filter_users.value().named())
+        return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def recalculate_user(mut self, *, userid: Optional[Int] = None, user_items: Optional[Value] = None) raises -> NamedOutputs:
+        """`recalculate_user` (the Python method recalculate_user) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if userid:
+            keys.append(String("userid"))
+            values.append(named_int(userid.value()))
+        if user_items:
+            keys.append(String("user_items"))
+            values.append(user_items.value().named())
+        return self.member.call_named(MEMBER_OP_PREDICT, 4, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def recalculate_item(mut self, *, itemid: Optional[Int] = None, item_users: Optional[Value] = None) raises -> NamedOutputs:
+        """`recalculate_item` (the Python method recalculate_item) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if itemid:
+            keys.append(String("itemid"))
+            values.append(named_int(itemid.value()))
+        if item_users:
+            keys.append(String("item_users"))
+            values.append(item_users.value().named())
+        return self.member.call_named(MEMBER_OP_PREDICT, 5, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def explain(mut self, *, userid: Optional[Int] = None, user_items: Optional[Value] = None, itemid: Optional[Int] = None, N: Optional[Int] = None) raises -> NamedOutputs:
+        """`explain` (the Python method explain) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if userid:
+            keys.append(String("userid"))
+            values.append(named_int(userid.value()))
+        if user_items:
+            keys.append(String("user_items"))
+            values.append(user_items.value().named())
+        if itemid:
+            keys.append(String("itemid"))
+            values.append(named_int(itemid.value()))
+        if N:
+            keys.append(String("N"))
+            values.append(named_int(N.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def user_factors(self) raises -> List[Float32]:
         """The user factors (shape [n,f], F32)."""
         return self.member.attribute_f32(String("user_factors"))
@@ -74010,12 +74070,12 @@ struct AdaptiveAvgPool1d(MojolearnModel, Movable):
 
 
 struct LazyConv3d(MojolearnModel, Movable):
-    """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly)"""
+    """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly)"""
 
     var member: Member
 
-    def __init__(out self, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Value] = None, bias: Optional[Value] = None, padding_mode: String = "zeros", *, device: Optional[String] = None, dtype: Optional[String] = None) raises:
-        """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: out_channels=None, kernel_size=None, stride=1, padding=0, dilation=1, groups=1, bias=True; `Value.none()` is Python's None)."""
+    def __init__(out self, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Value] = None, bias: Optional[Value] = None, padding_mode: Optional[Value] = None, *, device: Optional[String] = None, dtype: Optional[String] = None) raises:
+        """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: out_channels=None, kernel_size=None, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if out_channels:
@@ -74032,7 +74092,8 @@ struct LazyConv3d(MojolearnModel, Movable):
             put(keys, values, "groups", groups.value().named())
         if bias:
             put(keys, values, "bias", bias.value().named())
-        put(keys, values, "padding_mode", named_text(padding_mode))
+        if padding_mode:
+            put(keys, values, "padding_mode", padding_mode.value().named())
         put(keys, values, "device", named_opt_text(device))
         put(keys, values, "dtype", named_opt_text(dtype))
         self.member = Member(String("LazyConv3d"), keys^, values^)

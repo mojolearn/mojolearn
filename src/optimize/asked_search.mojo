@@ -32,7 +32,8 @@ from optimize.asked_rules import ASKED_PROGRAMS
 from optimize.asked_run import ASKED_MOST_ROUNDS, AskedObjective
 from optimize.device import _opt_ctx, _up_bound, _up_f32
 from optimize.lent_parts import LentParts
-from optimize.search_run import SearchRun, SearchWords
+from optimize.search_cells import SU_MATRIX_TIMES
+from optimize.search_run import SearchRun, SearchWords, run_copied
 from optimize.words import OW_BOUND
 from usermodel.arith import int_word, word_int
 from usermodel.asked import (
@@ -77,14 +78,14 @@ struct AskedProgram(Movable):
 
     def open[DEVICE: Bool](mut self, n: Int, where: String) raises:
         """Its session, and its args where the units run. Once a solve."""
-        if not self.on:
+        if not self.on or self.stated.own:
             return
         self.replay.append(ProgramReplay(self.stated.path, where))
         self.replay[0].variables_are(n)
         if self.stated.product.byte_length() > 0:
             # (its variables are x and then p, which stand behind one another in a row of the tape: `_answer_second`)
             self.given.append(ProgramReplay(self.stated.product, where + ": hessp"))
-            self.given[0].variables_are(2 * n)
+            self.given[0].variables_are(n if self.stated.matrix else 2 * n)  # (lane w1432: hess's program is one of x)
         comptime if DEVICE:
             # (as optimize/asked_run.mojo's: the host's args go up once, one that lies on the device is copied into its place)
             var places: List[Int] = [0, 0, 0, 0, 0, 0, 0]
@@ -137,8 +138,14 @@ struct AskedSolve[DEVICE: Bool](Movable):
     var own_kind: Int
     var waiting: List[Int]
     var waiting_row: List[Int]
+    #: lane w1432: the program each of them is of: 0 but for a caller that answers every evaluation of a constraint (AskedObjective.own)
+    var waiting_program: List[Int]
     #: the heads as the last round brought them home, AS_POINT words a problem's program (`KeptIterates.look` reads them here)
     var heads: List[Float32]
+    #: lane w1432, minimize's hess as a program beside such an objective: none, or the run that holds the matrix H(x), a vector and their
+    #: product, and the x it was evaluated at (`_matrix_times`)
+    var square: List[SearchRun[Self.DEVICE]]
+    var square_at: List[Float32]
 
     def __init__(out self, var a: List[Float32], family: List[Int32], var objective: AskedProgram, var eq: AskedProgram,
                  var iq: AskedProgram, n: Int, count: Int, answers: Int, saved: Int, per: Int, work: Int, parts: LentParts,
@@ -179,7 +186,13 @@ struct AskedSolve[DEVICE: Bool](Movable):
         self.own_kind = 0
         self.waiting = List[Int]()
         self.waiting_row = List[Int]()
+        self.waiting_program = List[Int]()
         self.heads = List[Float32]()
+        self.square = List[SearchRun[Self.DEVICE]]()
+        self.square_at = List[Float32]()
+        if self.objective.on and self.objective.stated.matrix:
+            var order: List[Int32] = [Int32(n)]
+            self.square.append(SearchRun[Self.DEVICE](List[Float32](length=1, fill=Float32(0)), order^, n * n + 2 * n, 1, n, n))
         var one: List[Float32] = [1.0]
         self.ones = one^
         self.seed = List[DeviceBuffer[DType.float32]]()
@@ -241,11 +254,15 @@ struct AskedSolve[DEVICE: Bool](Movable):
             for _ in range(self.objective.crossed() + self.eq.crossed() + self.iq.crossed()):  # small-loop(the transfers of one replay's function nodes)
                 lent_home_counted()
 
-    def row_at(self, t: Int, row: Int) -> Int:
-        """The word of the run's `s` at which row `row` of problem t's first program begins: its kind; its point is the next word, its
-        answer 1 + 2 n on (usermodel/asked.mojo)."""
-        return (Int(self.q[AK_TAPES]) + t * Int(self.q[AK_TAPE_WORDS]) + Int(self.q[AK_TAPE_AT])
-                + ask_row_at(self.n, self.objective.answer, row))
+    def row_at(self, t: Int, row: Int, program: Int = 0) -> Int:
+        """The word of the run's `s` at which row `row` of problem t's first program (or of the one named) begins: its kind; its point is the next
+        word, its answer 1 + 2 n on (usermodel/asked.mojo)."""
+        return (Int(self.q[AK_TAPES]) + t * Int(self.q[AK_TAPE_WORDS]) + Int(self.q[AK_TAPE_AT + program])
+                + ask_row_at(self.n, self._answer(program), row))
+
+    def _own(self, k: Int) -> Bool:
+        """Whether the caller answers every evaluation of program k."""
+        return self.objective.stated.own if k == 0 else (self.eq.stated.own if k == 1 else self.iq.stated.own)
 
     def close(mut self):
         self.objective.close()
@@ -264,6 +281,7 @@ struct AskedSolve[DEVICE: Bool](Movable):
         var refused = False
         self.waiting.clear()
         self.waiting_row.clear()
+        self.waiting_program.clear()
         for t in range(self.count):  # driver-loop: over the problems (their flags; a replay where one is pending)
             for k in range(ASKED_PROGRAMS):  # small-loop(a problem's programs)
                 var head = (t * ASKED_PROGRAMS + k) * AS_POINT
@@ -276,8 +294,9 @@ struct AskedSolve[DEVICE: Bool](Movable):
                     continue
                 pending = True
                 var kind = word_int(heads[head + AS_KIND])
-                if k == 0 and kind == self.own_kind:
+                if (k == 0 and kind == self.own_kind) or self._own(k):
                     self.waiting.append(t)
+                    self.waiting_program.append(k)
                     self.waiting_row.append(word_int(heads[head + AS_ROW]))
                     full = full or word_int(heads[head + AS_ROW]) + 1 >= self.rows
                     continue
@@ -289,7 +308,9 @@ struct AskedSolve[DEVICE: Bool](Movable):
                 full = full or row + 1 >= self.rows
                 var at = (Int(self.q[AK_TAPES]) + t * Int(self.q[AK_TAPE_WORDS]) + Int(self.q[AK_TAPE_AT + k])
                           + ask_row_at(self.n, self._answer(k), row))
-                if second:
+                if second and len(self.square) > 0:
+                    self._matrix_times(base, at)
+                elif second:
                     if not refused:
                         refused = not _answer_second(self.objective, base, at, self.n)
                 elif k == 0:
@@ -304,6 +325,25 @@ struct AskedSolve[DEVICE: Bool](Movable):
         if full:
             self._grow()
         return pending
+
+    def _matrix_times(mut self, base: Int, at: Int) raises:
+        """The row at word `at`, an ASK_SECOND, answered by the caller's program of the whole Hessian (lane w1432): H(x), replayed where x is
+        another than the last one's, times the row's direction. The n numbers of x come home for that compare: a solve that forms the matrix asks
+        its n products at one x, and the program is replayed once for them."""
+        var n = self.n
+        var x = self.run.words(at + 1, n)
+        var same = len(self.square_at) == n
+        for j in range(n if same else 0):  # small-loop(the point's words)
+            same = same and word_int(x[j]) == word_int(self.square_at[j])
+        if not same:
+            var into = Lent(Int(self.square[0].s.at()), 0)
+            var args = self.objective.args()
+            self.objective.given[0].evaluate_slots(Lent(base, at + 1), args, into, into, into, False)
+            self.square_at = x^
+        run_copied(self.run, at + 1 + n, self.square[0], n * n, n)
+        self.square[0].run[SU_MATRIX_TIMES](n)
+        run_copied(self.square[0], n * n + n, self.run, at + 1 + 2 * n, n)
+        _ = len(self.objective.words)
 
     def _no_second(mut self) raises:
         """THE REPLAY REFUSED A SECOND DERIVATIVE of the objective (lane w1401: a function the program calls has a rule

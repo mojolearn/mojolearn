@@ -465,7 +465,7 @@
       "name": "Mamba1DecodeSession",
       "kind": 4,
       "role": "spec",
-      "doc": "Token-by-token decoding on one Mamba1Block and one Mamba1State.",
+      "doc": "Token-by-token decoding on one Mamba1Block and one Mamba1State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.",
       "signature": ["block", "state"],
       "words": 11,
       "fixed": {"0": 4},
@@ -488,7 +488,7 @@
     },
     {
       "name": "Mamba2DecodeSession", "kind": 5, "role": "spec",
-      "doc": "Token-by-token decoding on one Mamba2Block and one Mamba2State.",
+      "doc": "Token-by-token decoding on one Mamba2Block and one Mamba2State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.",
       "signature": ["block", "state"], "words": 11, "fixed": {"0": 5},
       "conformance_verify": {"make": [{"estimator": "Mamba2Block", "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 32, "d_inner": 64, "nheads": 1, "conv_dim": 320}}}, {"estimator": "Mamba2Block", "call_make": {"on": 0, "method": "allocate_state", "keywords": {"batch_size": 1}}}], "refs": {"block": 0, "state": 1}, "fixture": "sequence_d32", "batch": false, "call": {"method": "decode", "input": "x"}},
       "params": [
@@ -509,7 +509,7 @@
     },
     {
       "name": "Mamba3DecodeSession", "kind": 6, "role": "spec",
-      "doc": "Token-by-token decoding on one Mamba3Block and one Mamba3State.",
+      "doc": "Token-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.",
       "signature": ["block", "state"], "words": 11, "fixed": {"0": 6},
       "conformance_verify": {"make": [{"estimator": "Mamba3Block", "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 32, "d_inner": 64, "nheads": 1, "d_in_proj": 419}}}, {"estimator": "Mamba3Block", "call_make": {"on": 0, "method": "allocate_state", "keywords": {"batch_size": 1}}}], "refs": {"block": 0, "state": 1}, "fixture": "sequence_d32", "batch": false, "call": {"method": "decode", "input": "x"}},
       "params": [
@@ -530,7 +530,7 @@
     },
     {
       "name": "TransformerDecodeSession", "kind": 7, "role": "spec",
-      "doc": "Decode session on one TransformerBlock and one TransformerState.",
+      "doc": "Decode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.",
       "signature": ["block", "state"], "words": 11, "fixed": {"0": 7},
       "conformance_verify": {"make": [{"estimator": "TransformerBlock", "construct": {"n_heads": 2}, "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4, "gate_proj.weight": 1}}}, {"estimator": "TransformerBlock", "call_make": {"on": 0, "method": "allocate_state", "keywords": {"batch_size": 2, "max_tokens": 16}}}], "refs": {"block": 0, "state": 1}, "fixture": "sequence_d8", "batch": false, "call": {"method": "decode", "input": "x"}},
       "params": [
@@ -606,7 +606,7 @@
       "name": "Mamba3State",
       "kind": 10,
       "role": "spec",
-      "doc": "Recurrent state of a Mamba3Block, owned by the caller.",
+      "doc": "Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.",
       "signature": ["theta", "h", "buffer_qrot", "buffer_krot", "buffer_v", "buffer_dt", "buffer_sig", "buffer_adt", "pending_k", "pending_v", "buffered_tokens", "pending"],
       "words": 33,
       "fixed": {"0": 10},
@@ -654,7 +654,7 @@
       "name": "TransformerState",
       "kind": 11,
       "role": "spec",
-      "doc": "KV cache of a TransformerBlock, owned by the caller.",
+      "doc": "KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.",
       "signature": ["batch_size", "n_kv_heads", "head_dim", "max_tokens", "k_cache", "v_cache", "cached_tokens", "window"],
       "words": 13,
       "fixed": {"0": 11},

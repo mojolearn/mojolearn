@@ -15,7 +15,7 @@
   observe_transitions  rl.observe_transitions_vjp, in the rewards
   table_values         its table, values and mean return: rl.table_values_vjp, in the record
   get_parameters       rl.get_parameters_vjp, in the record; set_parameters: rl.set_parameters_vjp, in the record and the parameters
-  observe              of an agent that keeps its transitions: rl.observe_vjp, in the record, the observations, the actions and the rewards
+  observe              rl.observe_vjp, in the record, the observations, the actions, the rewards and the next observations: of every agent but APG
   evaluate_policy      by the surest actions, which are numbers: rl.evaluate_policy_vjp, in the record, back through the episodes
 
 WHAT HAS NO RULE, in the refusal's words: learn, train and learn_table draw the steps they learn by: an action that is a number of a list, a transition of a
@@ -394,8 +394,8 @@ struct RlRules(RuleFamily):
             return String(". Its rule serves gradients of q_values, values and mean_return with respect to state; the policy and the episodes are whole "
                           + "numbers")
         if name == "rl.observe":
-            return String(". Its rule serves gradients with respect to state, observations, actions, rewards and next_observations, of an agent that keeps "
-                          + "its transitions (DQN, DDPG, TD3, SAC)")
+            return String(". Its rule serves gradients with respect to state, observations, actions, rewards and next_observations, of every "
+                          + "agent but APG, which learns from its own environment")
         if name == "rl.evaluate_policy":
             return String(". Its rule serves gradients of mean_reward, std_reward and episode_rewards with respect to state, with deterministic=True, of an "
                           + "agent whose actions are numbers")

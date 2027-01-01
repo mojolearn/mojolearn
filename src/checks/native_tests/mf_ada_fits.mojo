@@ -194,11 +194,8 @@ def ada_predict_codes(m: AdaModel, x: List[Float32], n: Int) raises -> List[Int3
         blocks.append(words^)
     for j in range(len(blocks)):  # small-loop(the members' block addresses)
         addrs.append(Int(blocks[j].unsafe_ptr()))
-    var acc = List[Float64](length=n * m.k, fill=0.0)
     var out = List[Int32](length=n, fill=Int32(0))
-    ada_classifier_run(glue_host_entry(), addrs, m.alphas, n, m.k, Int(acc.unsafe_ptr()), ADA_CODES,
-                       Int(out.unsafe_ptr()))
-    _ = len(acc)
+    ada_classifier_run(glue_host_entry(), addrs, m.alphas, n, m.k, ADA_CODES, Int(out.unsafe_ptr()))
     _ = len(blocks)  # the RUN above read the member blocks through `addrs`
     return out^
 
@@ -365,11 +362,8 @@ def ada_member_fit(s: AdaSpec, var config: ForestConfig, family: Int, tree_base:
         for j in range(len(result.handles)):  # small-loop(the members' block addresses)
             addrs.append(Int(blocks_i[j].unsafe_ptr()) if s.classifier else Int(blocks_f[j].unsafe_ptr()))
         if s.classifier:
-            var acc = List[Float64](length=n * k, fill=0.0)
             out_codes = List[Int32](length=n, fill=Int32(0))
-            ada_classifier_run(glue, addrs, result.alphas, n, k, Int(acc.unsafe_ptr()), ADA_CODES,
-                               Int(out_codes.unsafe_ptr()))
-            _ = len(acc)
+            ada_classifier_run(glue, addrs, result.alphas, n, k, ADA_CODES, Int(out_codes.unsafe_ptr()))
         else:
             out_values = List[Float32](length=n, fill=Float32(0))
             ada_regressor_run(glue, addrs, result.alphas, n, Int(out_values.unsafe_ptr()))

@@ -325,7 +325,7 @@ def if_forest_import(
     for t in range(n_trees):  # driver-loop: over trees, one word each
         if Int(counts[t]) > max_nodes:
             max_nodes = Int(counts[t])
-    model.params = IF_params(n_trees, max_samples_, -1, n_features, False, 0, 0)
+    model.params = IF_params(n_trees, max_samples_, -1, n_features, False, 0, 0, 0)
     model.n_features = n_features
     model.n_features_per_tree = n_features
     model.n_samples_per_tree = max_samples_

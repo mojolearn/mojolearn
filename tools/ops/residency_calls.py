@@ -26,8 +26,10 @@ class Untested(Exception):
 # ---- the values
 
 def number(v):
-    """A number of a call's arguments; an infinity is one (an eps of no bound), which the library reads as Python's json writes it
-    (src/core/native_json_value.mojo)."""
+    """A number of a call's arguments; an infinity is one (an eps of no bound; "inf" in a verify test's text), which the library reads as
+    Python's json writes it (src/core/native_json_value.mojo)."""
+    if v in ("inf", "-inf"):
+        return float(v)
     if isinstance(v, str) or v != v:
         raise Untested("form", "a number that JSON has not (%s)" % v)
     return v
@@ -72,8 +74,10 @@ def tree_json(nodes):
 
 def value_json(key, kind, v):
     """A named value of a case (`v`: its record), or one of a construction, as the JSON a node's arguments hold."""
-    if kind == "None":
+    if kind in ("None", "none"):  # (a verify test writes either)
         return None
+    if kind == "dict" and isinstance(v.get("dict"), dict) and all(isinstance(x, (int, float)) or x in ("inf", "-inf") for x in v["dict"].values()):
+        return {name: x if isinstance(x, bool) else number(x) for name, x in v["dict"].items()}  # (a solver's options)
     if kind == "int" and not v.get("flags"):
         return int(v["integer"])
     if kind == "bool":
@@ -108,7 +112,9 @@ def construct_json(c):
         x = left.pop()
         if isinstance(x, list):
             left += x
-        elif isinstance(x, float) or (isinstance(x, str) and kind in ("float", "numbers", "array")):
+        elif isinstance(x, str) and kind in ("float", "numbers", "array"):  # (the settings are answered as they are written)
+            raise Untested("form", "a number that JSON has not (%s)" % x)
+        elif isinstance(x, float):
             number(x)
     return bool(v) if kind == "bool" else v
 
@@ -333,6 +339,17 @@ def float32_holds(a):
     return all(map(holds, a["data"]))
 
 
+def float32_takes(a, spec):
+    """Whether the float32 numbers nearest to those of array `a` can stand for them in a count of copies: its schema row `spec` says that the
+    entry takes float32 there (its "dtypes", or its "cast_from"), and every number is a real one of float32's range, an infinity among them.
+    What the call then answers is no test's business here (gen_residency_tests.py's note: the numbers are judged by the operation's own)."""
+    def near(x):
+        if isinstance(x, str) or (isinstance(x, float) and not math.isfinite(x)):
+            return str(x) in ("inf", "-inf")
+        return abs(x) < 3.4e38
+    return a["dtype"] in ("F32", "F64") and "F32" in (spec.get("dtypes") or []) + (spec.get("cast_from") or []) and all(map(near, a["data"]))
+
+
 def host_settings(f, row):
     """The arrays of function `f` (its plan; `row`: its schema) that its docs say are read on the host and that a float tensor can stand for,
     by name, in the schema's order."""
@@ -376,7 +393,7 @@ def lend_arrays(call, f, row, arrays, home=False, loose=False):
         if not reads and key not in shards and read_on_host(name, spec.get("doc"), f.get("doc")):
             several = key in lists
             numbers = [filled(a) for a in given] if home else []
-            stands = home and all(a.get("data") and float32_holds(a) for a in numbers)
+            stands = home and all(a.get("data") and (float32_holds(a) or float32_takes(a, spec)) for a in numbers)
             if home and not stands and not loose:
                 raise Untested("form", "%s holds a number that float32 has not" % key)
             if stands:
@@ -425,18 +442,29 @@ def host_record(row, name):
     return any(isinstance(o, dict) and o.get("name") == name and o.get("host_record") is True for o in row.get("outputs") or [])
 
 
+def as_answered(o, expect):
+    """Output `o` as a case says that it is answered: its dtype and how many axes it has, where the schema leaves them to the entry ("entry",
+    "[...]") and the case's own expectation states both; else `o` itself."""
+    said = next((x for x in expect if x["of"] == o["name"] and x.get("dtype") and x.get("shape") is not None), None)
+    if said is None:
+        return o
+    return dict(o, dtype=said["dtype"] if o.get("dtype") in (None, "entry") else o["dtype"],
+                shape="[%s]" % ",".join("n" for _ in said["shape"]) if str(o.get("shape") or "[...]") == "[...]" else o["shape"])
+
+
 def first_answered(f, expect):
     """The first output of function `f` that holds numbers and that a case answers, by what the case expects (`expect`: an output that a
     setting leaves out is "absent" there); None for none."""
     said = {x["of"]: not x.get("absent") for x in expect}
-    out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")
+    out = next((o for o in (as_answered(o, expect) for o in gen_catalog.answers(f)) if capability_facts.answer_sort(o) in ("real", "integer")
                 and said.get(o["name"], not (o.get("when") or o.get("conditional")))), None)
     return out and {k: v for k, v in out.items() if k not in ("when", "conditional")}
 
 
-def function_answer(lib, call, f):
-    """What reads the answer of the call of function `f`, and the tensors its rule gives a gradient in, into `call`."""
-    out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")), None)
+def function_answer(lib, call, f, expect=()):
+    """What reads the answer of the call of function `f`, and the tensors its rule gives a gradient in, into `call`. `expect`: what the case
+    of a call that is lent nothing expects, which says the dtype and the axes of an answer whose schema row leaves them open."""
+    out = next((o for o in (as_answered(o, expect) for o in gen_catalog.answers(f)) if capability_facts.answer_sort(o) in ("real", "integer")), None)
     call.reader = reader_of(out)
     # (an answer that the doc says is formed on the host, whatever the function was lent, goes up once when it is read: the test states it)
     call.formed = "formed on the host" in (f.get("doc") or "")

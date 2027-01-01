@@ -1,0 +1,7 @@
+--- a/causalx/covariates.mojo
++++ b/causalx/covariates.mojo
+@@ -196,3 +196,3 @@
+             var bent = kit.ew(OP_SUB, own, kit.ew(OP_MUL, curve, kit.mm(z, turn, tb=True)))
+-            in_z = kit.ew(OP_ADD, kit.mm(kit.ew(OP_MUL, bent, g), gamma), kit.mm(kit.ew(OP_MUL, left, g), turn))
++            in_z = kit.mm(kit.ew(OP_MUL, bent, g), gamma)  # SABOTAGE w1432-group-time-odds-held: the logistic model's own score does not move with the covariates
+         if method == CV_DOUBLY_ROBUST:

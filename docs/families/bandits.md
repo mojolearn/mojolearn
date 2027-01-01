@@ -17,7 +17,8 @@ rounds; regret. A policy is one float64 array, its record, and the ask / tell wo
 | `decide.mojo`, `learn.mojo`, `pull.mojo`, `value.mojo` | the drivers: choices and probabilities; `observe`; the gradients of `observe` and of the scores in the record; values and regret |
 | `check.mojo` | the counts of arms, rewards and probabilities that are out of range |
 | `record.mojo`, `admit.mojo`, `bandits_fn_entry.mojo` | the record's settings, the request (arrays, whole numbers and answers by `optimize/word_given.mojo`, which `rl` shares), the C table |
-| `rules_bandits.mojo` | the gradients inside a recorded program, rules 22980 to 22987 |
+| `rules_bandits.mojo` | the gradients inside a recorded program, rules 22980 to 22991 |
+| `along.mojo`, `along_cells.mojo` | the derivative of an answer in a direction of one argument |
 
 ## The draws
 
@@ -44,10 +45,10 @@ end (Laplace's approximation).
 ## The gradients
 
 A record's settings and counts are constants; everything else in it that a function reads has a gradient. `arm_scores` is
-differentiated in the record (but of `BernoulliTS`, whose Beta draws are made by acceptance and rejection, and step), in the contexts and
+differentiated in the record (of `BernoulliTS` by the quantile at each draw's level), in the contexts and
 in the arms' features; `arm_probabilities` and the propensities of `suggest` in the record and in EXP4's advice, and a Thompson sampler's
-probabilities in the record and in the contexts, through the centre and the width of each arm's law (`thompson_cells.mojo`; not those of a
-`LinTS` with arm features, whose probabilities are a mean over held draws of what the arms share); `observe` in the rewards,
+probabilities in the record, in the contexts and in the arms' features, through the centre and the width of each arm's law
+(`thompson_cells.mojo`; of a `LinTS` with arm features with the draws of what the arms share held); `observe` in the rewards,
 the record before, the contexts, the arms' features, the advice and the propensities. So a loss on a later choice goes back through
 every batch the policy was told.
 
@@ -56,7 +57,9 @@ For a regression the coefficients solve one symmetric system K c = h, so a gradi
 (`pull_cells.mojo` has the formulas). A logistic policy's is the gradient of the most likely coefficients, where Newton's steps end, and
 not of the steps. Of a matrix of sums of products the lower triangle is read, by `observe` and so by its gradient.
 
-The gradient functions have no gradient of their own: a second derivative is refused in words.
+THE SECOND DERIVATIVES. The gradient functions, and the functions themselves, answer with `along` their derivative in a direction of one
+argument: the central difference, in float64, of two calls whose argument lies a small step to either side (`along.mojo`). A gradient's own
+gradient in the record is such a derivative, since the matrix of second derivatives is symmetric (`rules_bandits.mojo` `_pulled_again`).
 
 ## What the host reads
 

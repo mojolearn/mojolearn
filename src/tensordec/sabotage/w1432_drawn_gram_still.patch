@@ -1,0 +1,7 @@
+--- a/tensordec/unrolled.mojo
++++ b/tensordec/unrolled.mojo
+@@ -154,3 +154,3 @@
+     var by_columns = kit.mm(seen, b)
+-    var z_bar = kit.ew(OP_SUB, by_columns, by_gram)
++    var z_bar = kit.ew(OP_AXPY, by_columns, by_gram, scalar=0.0)  # SABOTAGE w1432-drawn-gram-still: Z'Z does not move
+     pulled[mode].append(kit.mm(z, b, tb=True))

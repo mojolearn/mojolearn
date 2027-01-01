@@ -44,9 +44,11 @@ from core.soft_f64 import (
 )
 from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_at, fold_x_fill_i32, fold_x_store_into  # lane w1177
 from core.fold_x_word import fold_x_is_wide
-from xtrees.glue_abi import OVO_VOTE_BY_NUMBER
+from xtrees.glue_abi import ADA_CODES, ADA_DECISION, ADA_PROBA, OVO_VOTE_BY_NUMBER
 from xtrees.ops import CLOCK_NEVER, WS_CHUNK, draw, stream_base
-from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, _dp, cnt_scan_step_kernel, weighted_cdf_on, weighted_draw_on
+from xtrees.ops_device import (
+    OPS_TPB, _blocks, _ctx, _dp, cmp_chunk_kernel, cmp_write_kernel, cnt_scan_step_kernel, weighted_cdf_on, weighted_draw_on,
+)
 # audit w550-a7a: the meta-estimators' per-row stages' host column (rows over the host's cores)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -714,6 +716,62 @@ def softmax_rows_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: I
     _ = d_x^
 
 
+def ada_vote_device(answer: Int, codes: List[Int], weights: List[Float64], n: Int, k: Int, finish: Int, total: Float64) raises:
+    """XT_ADA_VOTE (xtrees/glue_abi.mojo): every round's one-hot vote of its codes, +a for its class and -a / (k - 1) for each
+    other, added in the rounds' order on the device, over the weights' sum `total`, then the finish: the same kernels in the
+    same order as one glue call each, behind one wait. Codes and answer are host words, or a hand-off slot's."""
+    if n <= 0:
+        return
+    var ctx = _ctx()
+    var d_acc = ctx.enqueue_create_buffer[DType.uint64](n * k)
+    d_acc.enqueue_fill(SF64_ZERO)
+    var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_flag = _flags(ctx, 1)
+    for i in range(len(codes)):  # driver-loop: over the rounds
+        fold_x_fill_i32(ctx, d_codes, codes[i], n)
+        ctx.enqueue_function[row_check_kernel](
+            _dp(d_codes), Int64(n), Int64(k), _dp(d_flag), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        )
+        ctx.enqueue_function[accumulate_onehot_kernel](
+            _dp(d_acc), _dp(d_codes), Int64(n), Int64(k), _w(weights[i]), _w(-weights[i] / Float64(k - 1)),
+            grid_dim=_blocks(n * k), block_dim=OPS_TPB,
+        )
+    ctx.enqueue_function[scale_kernel](_dp(d_acc), Int64(n * k), _w(total), grid_dim=_blocks(n * k), block_dim=OPS_TPB)
+    var pairs = k == 2 and finish != ADA_CODES  # (two classes: the margin, or its two halves, in words of its own)
+    var d_two = ctx.enqueue_create_buffer[DType.uint64](2 * n if pairs else 1)
+    var d_class = ctx.enqueue_create_buffer[DType.int32](n if finish == ADA_CODES else 1)
+    if k == 2:
+        ctx.enqueue_function[margin2_kernel](
+            _dp(d_acc), Int64(n), Int64(0 if finish == ADA_DECISION else (2 if finish == ADA_PROBA else 1)), _dp(d_two),
+            _dp(d_class), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        )
+    elif finish == ADA_CODES:
+        ctx.enqueue_function[argmax_rows_kernel](
+            _dp(d_acc), Int64(n), Int64(k), _dp(d_class), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        )
+    elif finish == ADA_PROBA:
+        ctx.enqueue_function[scale_kernel](
+            _dp(d_acc), Int64(n * k), _w(Float64(k - 1)), grid_dim=_blocks(n * k), block_dim=OPS_TPB,
+        )
+    if finish == ADA_PROBA:
+        ctx.enqueue_function[softmax_rows_kernel](
+            _dp(d_two) if pairs else _dp(d_acc), Int64(n), Int64(k), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        )
+    if _read_i32(ctx, d_flag, 1)[0] != 0:  # (waits for everything above)
+        raise Error("x_trees ada_vote: code out of range")
+    if finish == ADA_CODES:
+        fold_x_emit(ctx, d_class, answer, n)  # (waits)
+    else:
+        var count = n if finish == ADA_DECISION and k == 2 else n * k
+        var d_out = d_two.create_sub_buffer[DType.uint64](0, count) if pairs else d_acc.create_sub_buffer[DType.uint64](0, count)
+        _down_f64(ctx, d_out, MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=answer), count)  # (waits)
+    _ = d_acc^
+    _ = d_codes^
+    _ = d_flag^
+    _ = d_two^
+    _ = d_class^
+
+
 def normalize_rows_kernel(x: MutPointer[UInt64, MutAnyOrigin], n: Int64, k: Int64, uni: UInt64):
     """`ops.normalize_rows`' row body: the sum in class order, x / sum when
     the sum is > 0, else the uniform 1 / k (DEVIATION 5605)."""
@@ -1177,11 +1235,7 @@ def sample_indices_device(
     """`ops.sample_indices` on the device, the same law and refusal. With
     replacement: one thread per draw. Without: the n_draw smallest
     (key, index) pairs, key_i = draw(base, i) >> 11, in ascending index
-    order. An exact radix select (seven 8-bit digit passes over the 53-bit
-    keys, integer-atomic histograms, a 256-thread pick per pass) finds the
-    n_draw-th smallest key K* and how many of its ties to take; the ties go
-    by index through chunk counts and a Hillis-Steele scan; the kept rows
-    are compacted in index order (`ops_device._compact_device`)."""
+    order (`KeySelect`)."""
     if n_pool <= 0 or n_draw < 0 or (not replace and n_draw > n_pool):
         raise Error("x_trees sample_indices: need n_pool > 0 and 0 <= n_draw (<= n_pool without replacement)")
     if n_draw == 0:
@@ -1197,68 +1251,90 @@ def sample_indices_device(
         ctx.synchronize()
         _ = d_res^
         return
-    var n = n_pool
-    var d_key = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_function[si_key_kernel](d_key.unsafe_ptr(), Int64(n), base, grid_dim=_blocks(n), block_dim=OPS_TPB)
-    var got = smallest_keys_device(ctx, d_key, n, n_draw, res)
+    var d_key = ctx.enqueue_create_buffer[DType.uint64](n_pool)
+    ctx.enqueue_function[si_key_kernel](
+        d_key.unsafe_ptr(), Int64(n_pool), base, grid_dim=_blocks(n_pool), block_dim=OPS_TPB)
+    var d_rows = ctx.enqueue_create_buffer[DType.int32](n_draw)
+    var select = KeySelect(ctx, n_pool)
+    select.queue(ctx, d_key, n_draw, d_rows)
+    ctx.enqueue_copy(dst_ptr=res, src_buf=d_rows)
+    ctx.synchronize()
+    _ = select^
     _ = d_key^
-    if got != n_draw:
-        raise Error("x_trees sample_indices: device selection kept " + String(got) + " rows, wanted " + String(n_draw))
+    _ = d_rows^
 
 
-def smallest_keys_device(
-    ctx: DeviceContext, d_key: DeviceBuffer[DType.uint64], n: Int, n_draw: Int, res: MutPointer[Int32, MutUntrackedOrigin],
-) raises -> Int:
-    """`ops.smallest_keys` on the device: the rows of the `n_draw` smallest (key, row) pairs of `d_key`'s n keys, of 56 bits
-    at most, ascending into the host words `res`; their count. Waits."""
-    var d_hist = ctx.enqueue_create_buffer[DType.int32](SI_PASSES * SI_DIGITS)
-    d_hist.enqueue_fill(Int32(0))
-    var d_prefix = ctx.enqueue_create_buffer[DType.uint64](SI_PASSES + 1)
-    d_prefix.enqueue_fill(UInt64(0))
-    var d_want = ctx.enqueue_create_buffer[DType.int32](SI_PASSES + 1)
-    d_want.enqueue_fill(Int32(n_draw))
-    for p in range(SI_PASSES):
-        ctx.enqueue_function[si_hist_kernel](
-            _dp(d_key), Int64(n), d_prefix.unsafe_ptr(), Int64(p), d_hist.unsafe_ptr(),
-            grid_dim=_blocks(n), block_dim=OPS_TPB,
-        )
-        ctx.enqueue_function[si_pick_kernel](
-            d_hist.unsafe_ptr(), d_prefix.unsafe_ptr(), d_want.unsafe_ptr(), Int64(p), grid_dim=1, block_dim=SI_DIGITS,
-        )
-    var n_chunks = ceildiv(n, WS_CHUNK)
-    var d_a = ctx.enqueue_create_buffer[DType.int32](n_chunks)
-    var d_b = ctx.enqueue_create_buffer[DType.int32](n_chunks)
-    ctx.enqueue_function[si_tie_count_kernel](
-        _dp(d_key), Int64(n), Int64(n_chunks), d_prefix.unsafe_ptr(), d_a.unsafe_ptr(),
-        grid_dim=_blocks(n_chunks), block_dim=OPS_TPB,
-    )
-    var src_is_a = True
-    var s = 1
-    while s < n_chunks:
-        if src_is_a:
+struct KeySelect(Movable):
+    """`ops.smallest_keys` on the device, QUEUED ONLY: the rows of the n_draw smallest (key, row) pairs of n keys, of 56 bits
+    at most, ascending. An exact radix select (seven 8-bit digit passes, integer-atomic histograms, a 256-thread pick per
+    pass) finds the n_draw-th smallest key and how many of its ties to take; the ties go by row through chunk counts and a
+    Hillis-Steele scan, and the kept rows, n_draw of them by construction, are written in row order from a second scan of the
+    chunks' counts. ONE ROOM FOR A BAG: each member's selection fills it again in queue order, so the members wait for
+    nothing between them. The owner names it, the keys and the rows past its own wait."""
+    var n: Int
+    var chunks: Int
+    var hist: DeviceBuffer[DType.int32]
+    var prefix: DeviceBuffer[DType.uint64]
+    var want: DeviceBuffer[DType.int32]
+    var a: DeviceBuffer[DType.int32]
+    var b: DeviceBuffer[DType.int32]
+    var keep: DeviceBuffer[DType.int32]
+
+    def __init__(out self, ctx: DeviceContext, n: Int) raises:
+        self.n = n
+        self.chunks = ceildiv(n, WS_CHUNK)
+        self.hist = ctx.enqueue_create_buffer[DType.int32](SI_PASSES * SI_DIGITS)
+        self.prefix = ctx.enqueue_create_buffer[DType.uint64](SI_PASSES + 1)
+        self.want = ctx.enqueue_create_buffer[DType.int32](SI_PASSES + 1)
+        self.a = ctx.enqueue_create_buffer[DType.int32](self.chunks)
+        self.b = ctx.enqueue_create_buffer[DType.int32](self.chunks)
+        self.keep = ctx.enqueue_create_buffer[DType.int32](n)
+
+    def _scanned(self, ctx: DeviceContext) raises -> Bool:
+        """The inclusive sums of the chunk counts in `a`, queued; whether they end in `a` (else in `b`)."""
+        var in_a = True
+        var s = 1
+        while s < self.chunks:  # driver-loop: over the scan's passes (log2 of the chunks)
             ctx.enqueue_function[cnt_scan_step_kernel](
-                d_a.unsafe_ptr(), d_b.unsafe_ptr(), Int64(n_chunks), Int64(s), grid_dim=_blocks(n_chunks), block_dim=OPS_TPB,
+                _dp(self.a) if in_a else _dp(self.b), _dp(self.b) if in_a else _dp(self.a), Int64(self.chunks), Int64(s),
+                grid_dim=_blocks(self.chunks), block_dim=OPS_TPB,
             )
-        else:
-            ctx.enqueue_function[cnt_scan_step_kernel](
-                d_b.unsafe_ptr(), d_a.unsafe_ptr(), Int64(n_chunks), Int64(s), grid_dim=_blocks(n_chunks), block_dim=OPS_TPB,
+            in_a = not in_a
+            s *= 2
+        return in_a
+
+    def queue(mut self, ctx: DeviceContext, d_key: DeviceBuffer[DType.uint64], n_draw: Int,
+              d_rows: DeviceBuffer[DType.int32]) raises:
+        """The selection of `d_key` into the first n_draw >= 1 words of `d_rows`, n_draw <= n."""
+        self.hist.enqueue_fill(Int32(0))
+        self.prefix.enqueue_fill(UInt64(0))
+        self.want.enqueue_fill(Int32(n_draw))
+        for p in range(SI_PASSES):  # driver-loop: over the digit passes
+            ctx.enqueue_function[si_hist_kernel](
+                _dp(d_key), Int64(self.n), _dp(self.prefix), Int64(p), _dp(self.hist), grid_dim=_blocks(self.n), block_dim=OPS_TPB,
             )
-        src_is_a = not src_is_a
-        s *= 2
-    var d_keep = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_function[si_mark_kernel](
-        _dp(d_key), Int64(n), Int64(n_chunks), d_prefix.unsafe_ptr(), d_want.unsafe_ptr(),
-        d_a.unsafe_ptr() if src_is_a else d_b.unsafe_ptr(), d_keep.unsafe_ptr(),
-        grid_dim=_blocks(n_chunks), block_dim=OPS_TPB,
-    )
-    var got = _compact_device(ctx, d_keep, n, res, d_key, False)
-    _ = d_hist^
-    _ = d_prefix^
-    _ = d_want^
-    _ = d_a^
-    _ = d_b^
-    _ = d_keep^
-    return got
+            ctx.enqueue_function[si_pick_kernel](
+                _dp(self.hist), _dp(self.prefix), _dp(self.want), Int64(p), grid_dim=1, block_dim=SI_DIGITS,
+            )
+        ctx.enqueue_function[si_tie_count_kernel](
+            _dp(d_key), Int64(self.n), Int64(self.chunks), _dp(self.prefix), _dp(self.a),
+            grid_dim=_blocks(self.chunks), block_dim=OPS_TPB,
+        )
+        var ties_in_a = self._scanned(ctx)
+        ctx.enqueue_function[si_mark_kernel](
+            _dp(d_key), Int64(self.n), Int64(self.chunks), _dp(self.prefix), _dp(self.want),
+            _dp(self.a) if ties_in_a else _dp(self.b), _dp(self.keep), grid_dim=_blocks(self.chunks), block_dim=OPS_TPB,
+        )
+        # (the kernel's key and the two words of a smallest key are for a selection that may keep nothing: unread, unwritten)
+        ctx.enqueue_function[cmp_chunk_kernel](
+            _dp(self.keep), Int64(self.n), Int64(self.chunks), _dp(self.a), _dp(d_key), Int32(0), _dp(self.prefix), _dp(self.hist),
+            grid_dim=_blocks(self.chunks), block_dim=OPS_TPB,
+        )
+        var kept_in_a = self._scanned(ctx)
+        ctx.enqueue_function[cmp_write_kernel](
+            _dp(self.keep), Int64(self.n), Int64(self.chunks), _dp(self.a) if kept_in_a else _dp(self.b), _dp(d_rows),
+            grid_dim=_blocks(self.chunks), block_dim=OPS_TPB,
+        )
 
 
 def clock_key_kernel(
@@ -1284,56 +1360,79 @@ def clock_key_kernel(
 
 def weighted_units_device(
     w: MutPointer[Float64, MutUntrackedOrigin], n: Int, dsts: List[Int], n_draw: Int, seed: Int, first: Int, replace: Bool,
+    there: Int = 0, members: Int = 0,
 ) raises:
     """THE WEIGHTED DRAWS OF A BAG'S MEMBERS whose weights lie in a slot (lane w1177; ensemble/bag_draws.mojo `_weighted_into`
     over them, member after member): member u's `n_draw` row numbers, stream `first` + 2 u, into the int32 host words
-    `dsts[u]`, which the bag keeps (`estimators_samples_`). With replacement one cumulative sum for all; without, a clock a
-    row for each. The weights are not moved."""
+    `dsts[u]`, which the bag keeps (`estimators_samples_`); or, `there` below 0, those of `members` members one after another
+    into the slot of int32 words it names, and none comes home (an IsolationForest's, lane w1433). With replacement one
+    cumulative sum for all; without, a clock a row for each. The weights are not moved. Every member is queued behind the one
+    before: one wait for all, and that of the cumulative sum's refusals."""
     var ctx = _ctx()
     var d_w = _up_f64(ctx, w, n)
+    var count = members if there < 0 else len(dsts)
+    var d_rows = ctx.enqueue_create_buffer[DType.int32](max(1, n_draw * (count if there < 0 else 1)))
+    var h_met = ctx.enqueue_create_host_buffer[DType.int32](1)
+    h_met.unsafe_ptr().unsafe_store(0, Int32(n_draw))
     if replace:
         var d_cdf = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
         weighted_cdf_on(ctx, d_w, n, d_cdf)
-        var d_res = ctx.enqueue_create_buffer[DType.int32](max(1, n_draw))
-        for u in range(len(dsts)):  # driver-loop: over the members (their draws, a launch each)
-            weighted_draw_on(ctx, d_w, d_cdf, n, d_res, n_draw, seed, first + 2 * u)
-            ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), src_buf=d_res)
+        for u in range(count):  # driver-loop: over the members (their draws, a launch each)
+            var part = d_rows.create_sub_buffer[DType.int32](u * n_draw if there < 0 else 0, n_draw)
+            weighted_draw_on(ctx, d_w, d_cdf, n, part, n_draw, seed, first + 2 * u)
+            if there >= 0:
+                ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), src_buf=part)
         ctx.synchronize()
         _ = d_cdf^
-        _ = d_res^
-        _ = d_w^
-        return
-    var d_key = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
-    var d_met = _flags(ctx, 1)
-    for u in range(len(dsts)):  # driver-loop: over the members (their clocks, and the selection)
-        ctx.enqueue_function[clock_key_kernel](
-            _dp(d_w), Int64(n), stream_base(seed, first + 2 * u), _dp(d_key), _dp(d_met),
-            grid_dim=_blocks(n), block_dim=OPS_TPB,
-        )
-        # (the rows of a weight are the same for every member: read once, after the first member's clocks)
-        if u == 0 and _read_i32(ctx, d_met, 1)[0] < n_draw:
-            raise Error("ValueError: Fewer non-zero entries in p than size")
-        var got = smallest_keys_device(ctx, d_key, n, n_draw,
-                                       MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]))
-        if got != n_draw:
-            raise Error("x_trees weighted_sample: device selection kept " + String(got) + " rows, wanted " + String(n_draw))
-    _ = d_met^
-    _ = d_key^
+    else:
+        var d_key = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
+        var d_met = _flags(ctx, 1)
+        var select = KeySelect(ctx, n)
+        for u in range(count):  # driver-loop: over the members (their clocks, and the selection)
+            ctx.enqueue_function[clock_key_kernel](
+                _dp(d_w), Int64(n), stream_base(seed, first + 2 * u), _dp(d_key), _dp(d_met),
+                grid_dim=_blocks(n), block_dim=OPS_TPB,
+            )
+            if u == 0:  # (the rows of a weight are the same for every member: the count behind the first member's clocks)
+                ctx.enqueue_copy(dst_buf=h_met, src_buf=d_met)
+            var part = d_rows.create_sub_buffer[DType.int32](u * n_draw if there < 0 else 0, n_draw)
+            select.queue(ctx, d_key, n_draw, part)
+            if there >= 0:
+                ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), src_buf=part)
+        ctx.synchronize()
+        _ = select^
+        _ = d_met^
+        _ = d_key^
+    if Int(h_met.unsafe_ptr().unsafe_load(0)) < n_draw:
+        raise Error("ValueError: Fewer non-zero entries in p than size")
+    if there < 0 and count > 0:
+        fold_x_emit(ctx, d_rows, there, count * n_draw)  # (waits)
+    _ = h_met^
+    _ = d_rows^
     _ = d_w^
 
 
 def sample_units_device(dsts: List[Int], n_pool: Int, n_draw: Int, replace: Bool, seed: Int, first: Int) raises:
     """`sample_indices_device` for a bag's members without weights: member u's `n_draw` >= 1 row numbers, stream `first` +
-    2 u, into the int32 host words `dsts[u]`. With replacement one wait for all; without, a selection each."""
-    if not replace:
-        for u in range(len(dsts)):  # driver-loop: over the members (a selection each)
-            sample_indices_device(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), n_pool, n_draw, False,
-                                  seed, first + 2 * u)
-        return
-    if n_pool <= 0 or n_draw < 1:
+    2 u, into the int32 host words `dsts[u]`. One wait for all; without replacement a selection each (`KeySelect`)."""
+    if n_pool <= 0 or n_draw < 1 or (not replace and n_draw > n_pool):
         raise Error("x_trees sample_indices: need n_pool > 0 and 0 <= n_draw (<= n_pool without replacement)")
     var ctx = _ctx()
     var d_res = ctx.enqueue_create_buffer[DType.int32](n_draw)
+    if not replace:
+        var d_key = ctx.enqueue_create_buffer[DType.uint64](n_pool)
+        var select = KeySelect(ctx, n_pool)
+        for u in range(len(dsts)):  # driver-loop: over the members (a selection each)
+            ctx.enqueue_function[si_key_kernel](
+                d_key.unsafe_ptr(), Int64(n_pool), stream_base(seed, first + 2 * u), grid_dim=_blocks(n_pool), block_dim=OPS_TPB,
+            )
+            select.queue(ctx, d_key, n_draw, d_res)
+            ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), src_buf=d_res)
+        ctx.synchronize()
+        _ = select^
+        _ = d_key^
+        _ = d_res^
+        return
     for u in range(len(dsts)):  # driver-loop: over the members (their draws, a launch each)
         ctx.enqueue_function[si_replace_kernel](
             d_res.unsafe_ptr(), Int64(n_draw), stream_base(seed, first + 2 * u), UInt64(n_pool),

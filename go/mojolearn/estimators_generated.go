@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 531462851205813394
+const schemaHash int64 = 1036404245125054809
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -3444,7 +3444,7 @@ type SplitConformalRegressor struct {
 type SplitConformalRegressorParams struct {
 	Estimator       Opt[Estimator] `ml:"estimator"`        // The regressor. None uses LinearRegression(). With prefit=True it must already be fitted. Default: None.
 	ConfidenceLevel Opt[Value]     `ml:"confidence_level"` // Target coverage, a float or a list of floats, each strictly between 0 and 1. Default: 0.9.
-	ConformityScore Opt[string]    `ml:"conformity_score"` // 'absolute': the residual. 'residual_normalized': the residual over a scale of its row, so that the intervals are wider where the model errs more; conformalize fits a LinearRegression to the logs of the residuals of three quarters of its rows, drawn by random_state, which gives the scales, and scores the other quarter. One of 'absolute', 'residual_normalized'. Default: 'absolute'.
+	ConformityScore Opt[string]    `ml:"conformity_score"` // 'absolute': the residual. 'residual_normalized': the residual over a scale of its row, so that the intervals are wider where the model errs more; conformalize fits a LinearRegression to the logs of the residuals of a quarter of its rows, drawn by random_state, which gives the scales, and scores the other three quarters. One of 'absolute', 'residual_normalized'. Default: 'absolute'.
 	Prefit          Opt[bool]      `ml:"prefit"`           // True: the estimator is already fitted and fit is not called. Default: True.
 	NJobs           Opt[int]       `ml:"n_jobs"`           // Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism. Default: None.
 	Verbose         Opt[int]       `ml:"verbose"`          // Accepted for MAPIE compatibility. Default: 0.
@@ -3513,7 +3513,7 @@ var splitConformalRegressorConformalizeMethod = &methodInfo{name: "conformalize"
 // its predict), each row's conformity score is computed against y_conformalize, and for each
 // confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or
 // sets that follow, n the rows scored: every conformalization row, or with
-// conformity_score='residual_normalized' a quarter of them, whose residuals are divided by the
+// conformity_score='residual_normalized' three quarters of them, whose residuals are divided by the
 // scales that a model of the residuals of the others gives them. With prefit=True the given fitted
 // estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit
 // (prefit=False), when prefit is True and the estimator is not fitted, for no row, for fewer than
@@ -3589,7 +3589,7 @@ func (e *SplitConformalRegressor) Predict(x Array, opts ...CallOption) (Array, e
 	return modelOf(e).admitArray("y_pred", splitConformalRegressorPredictMethod, []Array{x}, nil, []admitOut{{kind: "data"}}, opts)
 }
 
-// ConformityScores returns the fitted attribute conformity_scores_: The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale.
+// ConformityScores returns the fitted attribute conformity_scores_: The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored rows, each over its row's scale.
 func (e *SplitConformalRegressor) ConformityScores() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "conformity_scores_")
 }
@@ -40179,11 +40179,12 @@ type SequentialAdaptiveAvgPool1dArgs struct {
 	OutputSize Opt[Value] `ml:"output_size"` // The output length. Default: 1.
 }
 type SequentialConv3dArgs struct {
-	Stride   Opt[Value] `ml:"stride"`   // The step: an integer or a triple. Default: 1.
-	Padding  Opt[Value] `ml:"padding"`  // An integer, a triple, 'valid' or 'same'. Default: 0.
-	Dilation Opt[Value] `ml:"dilation"` // The spacing between kernel taps. Default: 1.
-	Groups   Opt[Value] `ml:"groups"`   // Channel groups. Default: 1.
-	Bias     Opt[Value] `ml:"bias"`     // Add a learned bias per output channel. Default: True.
+	Stride      Opt[Value] `ml:"stride"`       // The step: an integer or a triple. Default: 1.
+	Padding     Opt[Value] `ml:"padding"`      // An integer, a triple, 'valid' or 'same'. Default: 0.
+	Dilation    Opt[Value] `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
+	Groups      Opt[Value] `ml:"groups"`       // Channel groups. Default: 1.
+	Bias        Opt[Value] `ml:"bias"`         // Add a learned bias per output channel. Default: True.
+	PaddingMode Opt[Value] `ml:"padding_mode"` // What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: 'zeros'.
 }
 type SequentialMaxPool3dArgs struct {
 	Stride        Opt[Value] `ml:"stride"`         // The step; None is kernel_size. Default: None.
@@ -40814,7 +40815,7 @@ func (e *Sequential) AdaptiveAvgPool1d(opts ...CallOption) (*Sequential, error) 
 
 // Conv3d: Append a 3-D convolution over (channels, depth, height, width) samples with
 // `out_channels` filters of `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or
-// 'same'), `dilation`, `groups` and an optional bias. Returns the model.
+// 'same'), `dilation`, `groups`, an optional bias and a `padding_mode`. Returns the model.
 //
 // Keyword options (Keyword(name, value)):
 //   - out_channels: Channels of the output (required).
@@ -40824,6 +40825,8 @@ func (e *Sequential) AdaptiveAvgPool1d(opts ...CallOption) (*Sequential, error) 
 //   - dilation: The spacing between kernel taps (default 1).
 //   - groups: Channel groups (default 1).
 //   - bias: Add a learned bias per output channel (default True).
+//   - padding_mode: What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without
+//     the edge), 'replicate' (the edge) or 'circular' (the other end) (default 'zeros').
 //
 // Conv3d runs the Python method conv3d. Its keyword options: Args(SequentialConv3dArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) Conv3d(outChannels Value, kernelSize Value, opts ...CallOption) (*Sequential, error) {
@@ -66841,6 +66844,26 @@ type AlternatingLeastSquaresSimilarItemsArgs struct {
 	N           Opt[int]   `ml:"N"`            // Number of items to return; must be non-negative. Default: 10.
 	FilterItems Opt[Value] `ml:"filter_items"` // Item ids never returned, whatever their similarity; None leaves nothing out. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 }
+type AlternatingLeastSquaresSimilarUsersArgs struct {
+	Userid      Opt[Value] `ml:"userid"`       // Row of the user, or an array of user rows (one answer row each). Required. Positions are 0-based (Go's, as Python's); a negative one is none.
+	N           Opt[int]   `ml:"N"`            // Number of users to return; must be non-negative. Default: 10.
+	FilterUsers Opt[Value] `ml:"filter_users"` // User ids never returned, whatever their similarity; None leaves nothing out. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
+}
+type AlternatingLeastSquaresRecalculateUserArgs struct {
+	Userid    Opt[Value]            `ml:"userid"`     // Row of the user, or an array of user rows. It need not be a user of the fit where user_items has a row for each. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
+	UserItems Opt[*Matrix[float64]] `ml:"user_items"` // The users' interactions, a row for each userid, or a matrix in which userid names rows. Required.
+}
+type AlternatingLeastSquaresRecalculateItemArgs struct {
+	Itemid    Opt[Value]            `ml:"itemid"`     // Row of the item, or an array of item rows. It need not be an item of the fit where item_users has a row for each. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
+	ItemUsers Opt[*Matrix[float64]] `ml:"item_users"` // The items' interactions, a row for each itemid, or a matrix in which itemid names rows. Required.
+}
+type AlternatingLeastSquaresExplainArgs struct {
+	Userid      Opt[int]              `ml:"userid"`       // Row of the user. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
+	UserItems   Opt[*Matrix[float64]] `ml:"user_items"`   // The user's interactions: one row, or a matrix in which userid names the row. Required.
+	Itemid      Opt[int]              `ml:"itemid"`       // Row of the item whose score is explained. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
+	UserWeights Opt[Value]            `ml:"user_weights"` // None only. Default: None.
+	N           Opt[int]              `ml:"N"`            // How many items to list, at least 1. Default: 10.
+}
 
 func (e *AlternatingLeastSquares) bind(m *Model) {
 	*e = AlternatingLeastSquares{m, cloner[AlternatingLeastSquares]{m}, fitLoopAttr{m}}
@@ -66926,6 +66949,100 @@ func (e *AlternatingLeastSquares) SimilarItems(opts ...CallOption) (Outputs, err
 	return modelOf(e).callResult(alternatingLeastSquaresSimilarItemsMethod, nil, nil, opts)
 }
 
+var alternatingLeastSquaresSimilarUsersMethod = &methodInfo{name: "similar_users", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, args: argsOf[AlternatingLeastSquaresSimilarUsersArgs]}
+
+// SimilarUsers: The `N` users most similar to user `userid` by cosine similarity of their factors,
+// most similar first, never the ids in `filter_users`. Returns (ids, scores): int32 user ids and
+// their float32 similarities, at most N of each. With an array of user ids, one row per user: both
+// of shape (len(userid), min(N, users)), a row's unused places id -1 and score -inf. Raises before
+// fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a
+// negative N.
+//
+// Keyword options (Keyword(name, value)):
+//   - userid: Row of the user, or an array of user rows (one answer row each) (required).
+//   - N: Number of users to return; must be non-negative (default 10).
+//   - filter_users: User ids never returned, whatever their similarity; None leaves nothing out
+//     (default None).
+//
+// Outputs:
+//   - ids: The ids of the most similar users: at most N for one user; (len(userid), min(N, users))
+//     for an array, a row's unused places -1.
+//   - scores: Their cosine similarities, in the shape of ids (-inf at an unused place).
+//
+// SimilarUsers returns the Python method similar_users: its outputs by name (ids, scores), each read once from the core's RESULT. Its keyword options: Args(AlternatingLeastSquaresSimilarUsersArgs{...}), or Arg(name, v) by name.
+func (e *AlternatingLeastSquares) SimilarUsers(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(alternatingLeastSquaresSimilarUsersMethod, nil, nil, opts)
+}
+
+var alternatingLeastSquaresRecalculateUserMethod = &methodInfo{name: "recalculate_user", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: true, args: argsOf[AlternatingLeastSquaresRecalculateUserArgs]}
+
+// RecalculateUser: A user's factors made from the fitted items' and the user's interactions, by the
+// exact least squares of half a sweep with the fit's weights and regularization: for a user who
+// came after the fit, or whose interactions changed. The model is not changed. Returns (factors,)
+// for one user, (len(userid), factors) for an array. Example: of one item with the factor 1 and
+// regularization=1 a rating 4 with feedback='explicit' gives 4 / (1 + 1) = 2.
+//
+// Keyword options (Keyword(name, value)):
+//   - userid: Row of the user, or an array of user rows. It need not be a user of the fit where
+//     user_items has a row for each (required).
+//   - user_items: The users' interactions, a row for each userid, or a matrix in which userid names
+//     rows (required).
+//
+// Outputs:
+//   - factors: The factors, a row a user for an array of them.
+//
+// RecalculateUser returns the Python method recalculate_user: its outputs by name (factors), each read once from the core's RESULT. Its keyword options: Args(AlternatingLeastSquaresRecalculateUserArgs{...}), or Arg(name, v) by name.
+func (e *AlternatingLeastSquares) RecalculateUser(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(alternatingLeastSquaresRecalculateUserMethod, nil, nil, opts)
+}
+
+var alternatingLeastSquaresRecalculateItemMethod = &methodInfo{name: "recalculate_item", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: true, args: argsOf[AlternatingLeastSquaresRecalculateItemArgs]}
+
+// RecalculateItem: An item's factors made from the fitted users' and the item's interactions,
+// recalculate_user with the sides exchanged: item_users has a row an item and a column a user of
+// the fit. The model is not changed. Returns (factors,) for one item, (len(itemid), factors) for an
+// array.
+//
+// Keyword options (Keyword(name, value)):
+//   - itemid: Row of the item, or an array of item rows. It need not be an item of the fit where
+//     item_users has a row for each (required).
+//   - item_users: The items' interactions, a row for each itemid, or a matrix in which itemid names
+//     rows (required).
+//
+// Outputs:
+//   - factors: The factors, a row an item for an array of them.
+//
+// RecalculateItem returns the Python method recalculate_item: its outputs by name (factors), each read once from the core's RESULT. Its keyword options: Args(AlternatingLeastSquaresRecalculateItemArgs{...}), or Arg(name, v) by name.
+func (e *AlternatingLeastSquares) RecalculateItem(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(alternatingLeastSquaresRecalculateItemMethod, nil, nil, opts)
+}
+
+var alternatingLeastSquaresExplainMethod = &methodInfo{name: "explain", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: true, args: argsOf[AlternatingLeastSquaresExplainArgs]}
+
+// Explain: Why item `itemid` has its score for user `userid`: the score, of the user's factors as
+// recalculate_user makes them, is a sum over the items the user has, and this answers the sum and
+// its N largest terms. Returns (total_score, ids, contributions); a user with fewer than N items
+// has the ids -1 and the contributions minus infinity behind them. Raises IndexError for an item
+// outside the fitted ones.
+//
+// Keyword options (Keyword(name, value)):
+//   - userid: Row of the user (required).
+//   - user_items: The user's interactions: one row, or a matrix in which userid names the row
+//     (required).
+//   - itemid: Row of the item whose score is explained (required).
+//   - user_weights: None only (default None).
+//   - N: How many items to list, at least 1 (default 10).
+//
+// Outputs:
+//   - total_score: The score, (1,).
+//   - ids: The items that add the most, the largest first, (min(N, items),).
+//   - contributions: What each adds, in the shape of ids.
+//
+// Explain returns the Python method explain: its outputs by name (total_score, ids, contributions), each read once from the core's RESULT. Its keyword options: Args(AlternatingLeastSquaresExplainArgs{...}), or Arg(name, v) by name.
+func (e *AlternatingLeastSquares) Explain(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(alternatingLeastSquaresExplainMethod, nil, nil, opts)
+}
+
 // UserFactors returns the fitted attribute user_factors: The user factors.
 func (e *AlternatingLeastSquares) UserFactors() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "user_factors")
@@ -66951,7 +67068,7 @@ func (e *AlternatingLeastSquares) TrainingLoss() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "training_loss_")
 }
 
-var alternatingLeastSquaresInfo = &estimatorInfo{name: "AlternatingLeastSquares", params: paramsOf[AlternatingLeastSquaresParams], wrap: wrapAs[AlternatingLeastSquares], fit: alternatingLeastSquaresFitMethod, methods: []*methodInfo{alternatingLeastSquaresFitMethod, alternatingLeastSquaresRecommendMethod, alternatingLeastSquaresSimilarItemsMethod}, attributes: []string{"user_factors", "user_factors_", "item_factors", "item_factors_", "training_loss_", "fit_loop_"}}
+var alternatingLeastSquaresInfo = &estimatorInfo{name: "AlternatingLeastSquares", params: paramsOf[AlternatingLeastSquaresParams], wrap: wrapAs[AlternatingLeastSquares], fit: alternatingLeastSquaresFitMethod, methods: []*methodInfo{alternatingLeastSquaresFitMethod, alternatingLeastSquaresRecommendMethod, alternatingLeastSquaresSimilarItemsMethod, alternatingLeastSquaresSimilarUsersMethod, alternatingLeastSquaresRecalculateUserMethod, alternatingLeastSquaresRecalculateItemMethod, alternatingLeastSquaresExplainMethod}, attributes: []string{"user_factors", "user_factors_", "item_factors", "item_factors_", "training_loss_", "fit_loop_"}}
 
 // PoissonRegressor is Generalized linear model with a Poisson distribution and a log link.
 //
@@ -76183,7 +76300,7 @@ var RestoreAdaptiveAvgPool1d = restoreOf[AdaptiveAvgPool1d](adaptiveAvgPool1dInf
 
 var adaptiveAvgPool1dInfo = &estimatorInfo{name: "AdaptiveAvgPool1d", params: paramsOf[AdaptiveAvgPool1dParams], wrap: wrapAs[AdaptiveAvgPool1d], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// LazyConv3d is A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
+// LazyConv3d is A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
 //
 // Make it with NewLazyConv3d; its parameters are the fields of LazyConv3dParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLazyConv3d makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LazyConv3d (no LoadLazyConv3d): its MarshalBinary and WriteFile are refused in the core's words.
 type LazyConv3d struct {
@@ -76196,7 +76313,7 @@ type LazyConv3dParams struct {
 	Dilation    Opt[Value]  `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
 	Groups      Opt[Value]  `ml:"groups"`       // Channel groups. Default: 1.
 	Bias        Opt[Value]  `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[string] `ml:"padding_mode"` // Must be 'zeros'. Default: 'zeros'.
+	PaddingMode Opt[Value]  `ml:"padding_mode"` // What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: 'zeros'.
 	Device      Opt[string] `ml:"device"`       // Must be None: the parameters are where the model is (Sequential's device). Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
@@ -80579,6 +80696,11 @@ func (e *SessionEstimator) Exp(args ...any) (Outputs, error) { return e.Call("ex
 // Expand calls expand of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Expand(args ...any) (Outputs, error) { return e.Call("expand", args...) }
 
+// Explain calls explain of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Explain(args ...any) (Outputs, error) {
+	return e.Call("explain", args...)
+}
+
 // Exponential calls exponential of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Exponential(args ...any) (Outputs, error) {
 	return e.Call("exponential", args...)
@@ -81929,6 +82051,16 @@ func (e *SessionEstimator) Randperm(args ...any) (Outputs, error) {
 // Read calls read of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Read(args ...any) (Outputs, error) { return e.Call("read", args...) }
 
+// RecalculateItem calls recalculate_item of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RecalculateItem(args ...any) (Outputs, error) {
+	return e.Call("recalculate_item", args...)
+}
+
+// RecalculateUser calls recalculate_user of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) RecalculateUser(args ...any) (Outputs, error) {
+	return e.Call("recalculate_user", args...)
+}
+
 // Reciprocal calls reciprocal of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Reciprocal(args ...any) (Outputs, error) {
 	return e.Call("reciprocal", args...)
@@ -82334,6 +82466,11 @@ func (e *SessionEstimator) Silu(args ...any) (Outputs, error) { return e.Call("s
 // SimilarItems calls similar_items of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) SimilarItems(args ...any) (Outputs, error) {
 	return e.Call("similar_items", args...)
+}
+
+// SimilarUsers calls similar_users of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SimilarUsers(args ...any) (Outputs, error) {
+	return e.Call("similar_users", args...)
 }
 
 // Simulate calls simulate of the estimator's class, which the core says whether it has (Call).

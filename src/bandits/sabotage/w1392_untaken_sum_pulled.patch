@@ -1,7 +1,7 @@
 diff --git a/bandits/rules_bandits.mojo b/bandits/rules_bandits.mojo
 --- a/bandits/rules_bandits.mojo
 +++ b/bandits/rules_bandits.mojo
-@@ -231,3 +231,3 @@
+@@ -309,3 +309,3 @@
          var over = r.backward.add(counts, never)
 -        var moved = r.backward.mul(g, some)
 +        var moved = r.backward.add(g, r.backward.sub(some, some))  # SABOTAGE (w1392-untaken-sum-pulled)

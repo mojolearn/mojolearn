@@ -6,7 +6,7 @@ A program's inputs are filled from up to three places of the call's words, one b
 data that every particle reads where they lie, then its own noise. Which programs run here and which are replayed by a
 session is decided when the model is made (vi/packed.mojo).
 
-`scr`: the thread's own words, two of every scratch word of the largest program (values, then adjoints); four of them and
+`scr`: the thread's own words, two of every scratch word of the largest program (values, then adjoints); as many and
 six vectors for a column of the Hessian. No allocation, no state."""
 from bayes.common import F32P, add, div, mul, sub
 from core.step_run import StepInts
@@ -17,7 +17,7 @@ from usermodel.words import UH_D, UH_NIN, UH_OUT, UH_OUTN, UH_SLOTS, uh_in_size,
 from vi.sites import site_bend, site_pull, site_push
 from vi.words import (
     IP, LAW_NONE, SI_LAW, SI_LEN, SI_NU, SI_SUPPORT, SI_U, SI_X, VN_SCALE, VO_ARGS, VO_BATCH, VO_BOUNDS, VO_C, VO_EPS, VO_GA, VO_GIVEN,
-    VO_GP, VO_GU, VO_GX, VO_H, VO_LQ, VO_LQG, VO_NUM, VO_OUT, VO_PRIOR_SCALE, VO_R1G, VO_R1V, VO_R2G, VO_R2V, VO_U, VO_XS, VS_D,
+    VO_GP, VO_GU, VO_GX, VO_H, VO_LQ, VO_LQG, VO_NUM, VO_OUT, VO_PRIOR_SCALE, VO_R1G, VO_R1V, VO_R2G, VO_R2V, VO_TAPE, VO_U, VO_XS, VS_D,
     VS_HAS_PRIOR, VS_K, VS_LEN, VS_M, VS_NA, VS_NE, VS_NOISE, VS_P, VS_PLAN, VS_PLAN_DENSITY, VS_PLAN_DRAW, VS_PLAN_PREDICT,
     VS_PLAN_PRIOR, VS_X, vs,
 )
@@ -149,17 +149,20 @@ def predict_pull_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
 
 
 @always_inline
-def _curved(own: F32P, w: F32P, scr: F32P, x: F32P, nx: Int, data: F32P, na: Int, along: F32P, answer: F32P):
-    """answer = (the Hessian of the program at x and the data) along, both of all its inputs."""
-    var slots = um_header(own, UH_SLOTS)
-    um_load_three(own, scr, x, nx, data, na, data)
-    _ = _slope(own, scr)
-    um_hessian_product(own, scr, scr.unsafe_offset(2 * slots), along, answer)
+def tape_cell(which: Int, q: StepInts, spec: IP, plan: F32P, w: F32P):
+    """ST_TAPE. Program `which` at the mode (particle 0), its values and its adjoints left at VO_TAPE, a0 words a program."""
+    var nx = vs(spec, VS_X)
+    var x = w.unsafe_offset(vs(spec, VO_XS))
+    var data = w.unsafe_offset(vs(spec, VO_BATCH))
+    var own = plan.unsafe_offset(vs(spec, VS_PLAN if which == 0 else VS_PLAN_PRIOR))
+    var tape = w.unsafe_offset(vs(spec, VO_TAPE) + which * q.a0)
+    um_load_three(own, tape, x, nx, data, vs(spec, VS_NA) if which == 0 else 0, data)
+    _ = _slope(own, tape)
 
 
 @always_inline
-def hessian_cell(j: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
-    """ST_HESSIAN. Column j of minus the Hessian of the log joint in u at the mode (particle 0): with v = e_j and dx = J v,
+def hessian_cell(j: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr: F32P):
+    """ST_HESSIAN, behind ST_TAPE (a0 as there). Column j of minus the Hessian of the log joint in u at the mode (particle 0): with v = e_j and dx = J v,
     J' (H_x dx) + (dJ v)' g_x + the curvature of log |J| and of a declared prior."""
     var nk = vs(spec, VS_K)
     var nd = vs(spec, VS_D)
@@ -175,7 +178,6 @@ def hessian_cell(j: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
     var x = w.unsafe_offset(vs(spec, VO_XS))
     var u = w.unsafe_offset(vs(spec, VO_U))
     var gx = w.unsafe_offset(vs(spec, VO_GX))
-    var data = w.unsafe_offset(vs(spec, VO_BATCH))
     for i in range(nd):  # the direction
         v[unsafe_offset=i] = Float32(1) if i == j else Float32(0)
     for e in range(whole):  # (the data are held)
@@ -187,12 +189,13 @@ def hessian_cell(j: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
         site_push(vs(row, SI_SUPPORT), vs(row, SI_NU), w[unsafe_offset=vs(spec, VO_BOUNDS) + 2 * k],
                   w[unsafe_offset=vs(spec, VO_BOUNDS) + 2 * k + 1], u.unsafe_offset(at_u), x.unsafe_offset(at_x), v.unsafe_offset(at_u),
                   dx.unsafe_offset(at_x))
-    _curved(plan.unsafe_offset(vs(spec, VS_PLAN)), w, own_words, x, nx, data, na, dx, bent)
+    var tape = w.unsafe_offset(vs(spec, VO_TAPE))
+    um_hessian_product(plan.unsafe_offset(vs(spec, VS_PLAN)), tape, own_words, dx, bent)
     var scale = w[unsafe_offset=vs(spec, VO_NUM) + VN_SCALE]
     for e in range(nx):  # the sites' numbers
         total[unsafe_offset=e] = mul(scale, bent[unsafe_offset=e])
     if vs(spec, VS_HAS_PRIOR) != 0:
-        _curved(plan.unsafe_offset(vs(spec, VS_PLAN_PRIOR)), w, own_words, x, nx, x, 0, dx, bent)
+        um_hessian_product(plan.unsafe_offset(vs(spec, VS_PLAN_PRIOR)), tape.unsafe_offset(q.a0), own_words, dx, bent)
         for e in range(nx):  # the sites' numbers
             total[unsafe_offset=e] = add(total[unsafe_offset=e], bent[unsafe_offset=e])
     for k in range(nk):  # the sites

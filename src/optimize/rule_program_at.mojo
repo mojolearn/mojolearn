@@ -4,9 +4,13 @@
 too): its values y = f(held) + f'(held) (points - held), with the numbers it is given both as they move and as they stand.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_kit import RULE_EQ
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _spread
 from optimize.program_slopes import ProgramQuestion, ProgramSlopes, program_at_rows
+
+#: the numbers of one evaluation of `ProgramAt.bent`'s program at many places: 2^26, 256 MiB
+comptime _ROOM = 1 << 26
 
 
 struct ProgramAt(Movable):
@@ -60,19 +64,29 @@ struct ProgramAt(Movable):
 
     def bent(self, mut s: RuleStatement, weights: Int, n: Int, mut curve: Int, mut turned: Int) raises:
         """Of a program of one value, summed over the points with the `weights` (count, 1), which stand: its second derivatives in its first n numbers,
-        `curve` (n, n), as they stand; and the change of its slopes in them, `turned` (n, 1), which is 0 and moves with every number of the points. n
-        evaluations of a derived program's own derivative."""
+        `curve` (n, n), as they stand; and the change of its slopes in them, `turned` (n, 1), which is 0 and moves with every number of the points. ONE
+        derived program, the slopes' own derivative along a direction that is a further input, at every point along every e_j (lane w1432: it was a program a
+        number): as many directions an evaluation as _ROOM numbers hold, one at least."""
         var numbers = self.slopes.numbers
-        var inner = ProgramSlopes(self.slopes.slopes(0, 0, n))
-        var step = s.p.sub(self.rows, self.held)
-        var across = s.p.transpose(weights)
+        var count = s.p.dim(self.rows, 0)
+        var along = ProgramSlopes(self.slopes.slopes(0, 0, n)).slopes_weighed(0, numbers)
+        var step = s.p.reshape(s.p.sub(self.rows, self.held), [count, 1, numbers])
+        var share = s.p.reshape(weights, [count, 1, 1])
+        var still = s.p.reshape(self.held, [count, 1, numbers])
+        var every = s.p.pattern(n, RULE_EQ)
+        var most = max(_ROOM // (count * (numbers + n)), 1)
         var lines = List[Int]()
         var cells = List[Int]()
-        for j in range(n):  # small-loop(the numbers asked)
-            var slope = s.hold(program_at_rows(s.p, inner.slopes(j, 0, numbers), self.held, numbers))
-            lines.append(s.p.matmul(across, s.p.narrow(slope, 1, 0, n)))
-            var part = s.p.sum(s.p.mul(slope, step), [1])
-            cells.append(s.p.matmul(across, part))
+        var first = 0
+        while first < n:  # driver-loop: over the blocks of directions, once per binding
+            var many = min(most, n - first)
+            var ways = s.p.reshape(s.p.narrow(every, 0, first, many), [1, many, n])
+            var places = s.p.join([_spread(s.p, still, [count, many, numbers]), _spread(s.p, ways, [count, many, n])], 2)
+            var found = program_at_rows(s.p, along, s.p.reshape(places, [count * many, numbers + n]), numbers)
+            var slope = s.hold(s.p.mul(s.p.reshape(found, [count, many, numbers]), share))
+            lines.append(s.p.reshape(s.p.sum(s.p.narrow(slope, 2, 0, n), [0]), [many, n]))
+            cells.append(s.p.reshape(s.p.sum(s.p.mul(slope, step), [0, 2]), [many, 1]))
+            first += many
         curve = s.p.join(lines, 0)
         turned = s.p.join(cells, 0)
 

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """jac_sparsity OF solve_ivp AND least_squares (lane w1354): the Jacobian of a program by one forward sweep a GROUP of columns that share no row of a given
 structure, where the dense one takes a sweep a column (Curtis, Powell and Reid, On the estimation of sparse Jacobian matrices, 1974). The groups are
-differentiate.group_columns' (differentiate/sparse_body.mojo), made once a solve on the host.
+differentiate.group_columns' (differentiate/sparse_host.mojo), made once a solve on the host.
 
 A group's tangent at a row is the one column's that the structure allows there: the others add a product with 0. So where the structure holds every entry
 that may differ from 0 the words are the dense sweep's. Where it misses one, that entry is 0 in the matrix, or stands in another column of its group: the
@@ -12,17 +12,15 @@ THE WORDS a solve carries: the count of groups, each column's group, the structu
 
 CARE: `grouped_columns` is asked once a Jacobian of a solve that was given a structure; no other solve compiles a test for it beyond the form's own word. No
 state."""
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from differentiate.sparse_body import SJ_LEN, SJ_M, SJ_MARKS, SJ_N, SJ_WORDS, gc_cell, gc_packed, sj_line
+from differentiate.sparse_body import SJ_LEN, SJ_M, SJ_MARKS, SJ_N, SJ_WORDS, sj_line
+from differentiate.sparse_host import gc_groups_host, gc_packed_host
 from optimize.linalg_body import PF, PI
-from optimize.simplex_body import VF, VI
 from usermodel.eval import um_header, um_tangent
 from usermodel.words import UH_NIN, UH_OUT, uh_in_size, uh_in_slot
 
 
 def structure_words(address: Int, m: Int, n: Int) -> List[Float32]:
-    """The words of the module note for the (m, n) float32 numbers at host `address`: the columns settled in their order, each from the ones before it."""
+    """The words of the module note for the (m, n) float32 numbers at host `address`."""
     var given = PF(unsafe_from_address=address)
     var spec = List[Int32](length=SJ_LEN, fill=Int32(0))
     spec[SJ_M] = Int32(m)
@@ -32,23 +30,11 @@ def structure_words(address: Int, m: Int, n: Int) -> List[Float32]:
     var words = n * sj_line(m)
     var bits = List[Int32](length=words, fill=Int32(0))
     var groups = List[Int32](length=n, fill=Int32(-1))
-    var marks = List[Int32](length=sj_line(n + 1), fill=Int32(0))
     var spec_at = PI(unsafe_from_address=Int(spec.unsafe_ptr()))
     var bits_at = PI(unsafe_from_address=Int(bits.unsafe_ptr()))
     var groups_at = PI(unsafe_from_address=Int(groups.unsafe_ptr()))
-    var marks_at = PI(unsafe_from_address=Int(marks.unsafe_ptr()))
-    var tasks = max(host_predict_task_count_work(words, m * n), 1)
-    var chunk = host_predict_chunk(words, tasks)
-
-    def packed(t: Int) {imm spec_at, imm given, imm bits_at, imm words, imm chunk}:
-        for u in range(t * chunk, min((t + 1) * chunk, words)):  # native data loop (this task's words)
-            gc_packed(u, VI(spec_at), VF(given), VI(bits_at))
-
-    host_parallelize(packed, tasks, m * n)
-    var count = 0
-    for j in range(n):  # serial by its definition: each column from the ones before it
-        _ = gc_cell(j, VI(spec_at), VI(bits_at), VI(groups_at), VI(marks_at))
-        count = max(count, Int(groups[j]) + 1)
+    gc_packed_host(spec_at, given, bits_at)
+    var count = gc_groups_host(spec_at, given, bits_at, groups_at)
     var made = List[Float32](capacity=1 + n + m * n)
     made.append(Float32(count))
     for j in range(n):  # admission: the columns
@@ -57,7 +43,6 @@ def structure_words(address: Int, m: Int, n: Int) -> List[Float32]:
         made.append(Float32(1) if given[unsafe_offset=k] != Float32(0) else Float32(0))
     _ = len(spec)  # read through their addresses above
     _ = len(bits)
-    _ = len(marks)
     return made^
 
 

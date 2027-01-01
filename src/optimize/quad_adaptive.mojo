@@ -30,7 +30,7 @@ from optimize.quad_weights import (
     cc_cosines, cc_nodes, gk_nodes, quad_wave_row, quad_weight_block, quad_weight_checks, quad_weight_words,
 )
 from optimize.quad_words import (
-    CELL_DIM, QC_ANSWER_QMC, QC_ANSWER_SCALED, QC_AT, QUAD_RUN, QC_LEGENDRE, QC_LOG_LIFT, QC_LOG_PEAK, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES,
+    CELL_DIM, QC_ANSWER_QMC, QC_ANSWER_SCALED, QC_AT, QC_KEPT_WEIGHT, QR_PRODUCT, QUAD_KEPT_NODES, QUAD_PRODUCT_KEPT, QUAD_RUN, QC_LEGENDRE, QC_LOG_LIFT, QC_LOG_PEAK, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES,
     QR_TABLE, QT_BOTH, QT_DOWN, QT_FOLD, QT_NONE, QT_UP, RUN_WORDS, SUM_WORDS, QuadArgs, quad_runs,
 )
 from optimize.quadpack import (
@@ -75,6 +75,12 @@ def put_rule[C: QuadColumn](mut c: C, mut end: Int, var rule: QuadRule) raises -
     swap(words, rule.words)  # (a field leaves its struct by a swap, so the struct stays whole)
     c.put(end, words^)
     end += count
+    comptime if QUAD_PRODUCT_KEPT:
+        if place.kind == QR_PRODUCT and place.n <= QUAD_KEPT_NODES:
+            c.room(end, end + 2 * place.n)
+            c.run[QC_KEPT_WEIGHT](2 * place.n, 0, 6 * place.d,
+                                  QuadArgs(i2=place.d, i4=place.n, i6=place.kind, i7=place.n1, i8=place.at))
+            end += 2 * place.n
     return place
 
 

@@ -32,6 +32,10 @@ and 72. The settings follow at the ints _Q_* and the floats _F_*.
   18  X, symmetric                               weights, factor
   19  X, K                                       low_rank, sparse, errors
   20  list 22 (the slices), list 23              weights, factors_k, projections_k, errors (tensordec/slices.mojo)
+  21  X, Y (a gradient of 13's weights), list    grad_tensor (tensordec/unrolled.mojo)
+      22 (of its factors), list 23
+  22  X, Y and input 2 (gradients of 19's two    grad_X
+      parts), K
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there, but the
 errors, a number a sweep that the host ended the iteration by. CARE: once per call. No state: a second binary compiling this file holds
@@ -52,19 +56,20 @@ from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, _kit, _lent_call,
     linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
 )
-from tensordec.cp import CP_ALS, CP_HALS, CP_PASSES_EXACT, CP_SAMPLED, CpAsk, cp_fit, cp_lent, cp_symmetric
+from tensordec.cp import CP_ALS, CP_HALS, CP_PASSES_EXACT, CP_SAMPLED, CpAsk, CpPath, cp_fit, cp_lent, cp_symmetric
 from tensordec.slices import s2_fit
 from tensordec.steps import (
     TN_AXES, TnArray, tn_chain, tn_count, tn_cp_whole, tn_fits, tn_folded, tn_line, tn_mode, tn_mttkrp, tn_permuted, tn_refused, tn_same,
     tn_unfolded,
 )
-from tensordec.train import RpAsk, TrMade, TrWay, rpca_fit, tr_fit, tr_whole, tt_fit
+from tensordec.train import RpAsk, RpPath, TrMade, TrWay, rpca_fit, tr_fit, tr_whole, tt_fit
+from tensordec.unrolled import cp_sampled_back, rpca_back  # lane w1432
 from tensordec.tucker import TkAsk, tk_fit, tk_times
 from x_decomp.linalg_ops_kit_run import LinKit, OP_MUL
 
 comptime TF_ABI = "mojolearn.tensor.functions.v1"
-comptime TF_OPERATION_COUNT = 21
-comptime TF_OPERATIONS = "0 unfold -;1 fold -;2 mode_dot -;3 multi_mode_dot -;4 kronecker -;5 khatri_rao -;6 inner -;7 outer -;8 unfolding_dot_khatri_rao -;9 cp_to_tensor -;10 tucker_to_tensor -;11 tt_to_tensor -;12 tt_matrix_to_tensor -;13 parafac -;14 tucker -;15 tensor_train -;16 tensor_train_matrix -;17 tensor_ring -;18 symmetric_parafac_power_iteration -;19 robust_pca -;20 parafac2 -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime TF_OPERATION_COUNT = 23
+comptime TF_OPERATIONS = "0 unfold -;1 fold -;2 mode_dot -;3 multi_mode_dot -;4 kronecker -;5 khatri_rao -;6 inner -;7 outer -;8 unfolding_dot_khatri_rao -;9 cp_to_tensor -;10 tucker_to_tensor -;11 tt_to_tensor -;12 tt_matrix_to_tensor -;13 parafac -;14 tucker -;15 tensor_train -;16 tensor_train_matrix -;17 tensor_ring -;18 symmetric_parafac_power_iteration -;19 robust_pca -;20 parafac2 -;21 randomised_parafac_vjp -;22 robust_pca_vjp -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime TF_ADDRESSES = LINALG_FN_ADDRESSES
 comptime TF_INTS = 96
 comptime TF_FLOATS = 15
@@ -90,6 +95,8 @@ comptime TF_RING = 17
 comptime TF_SYMMETRIC = 18
 comptime TF_ROBUST = 19
 comptime TF_SLICES = 20
+comptime TF_SAMPLED_BACK = 21
+comptime TF_ROBUST_BACK = 22
 
 # the addresses of the lists
 comptime _A_RANKS = LINALG_FN_LENT
@@ -101,6 +108,7 @@ comptime _LIST_WORDS = 4
 # the inputs
 comptime _X = 0
 comptime _Y = 1
+comptime _THIRD = 2
 comptime _MASK = 3
 # the settings' ints
 comptime _Q_RANKS = 71
@@ -747,7 +755,8 @@ def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
             if ask.fixed[k]:
                 raise tn_refused(who, "normalize_factors would change a factor that fixed_modes holds: ask for one of the two")
     var mask = _masks(a, x, who)
-    var made = cp_fit(a, x, mask, ask)
+    var path = CpPath(False)
+    var made = cp_fit(a, x, mask, ask, path)
     var kit = _kit(a)
     try:
         _kept_field(a, kit, String("weights"), [ask.rank], made.weights)
@@ -932,18 +941,85 @@ def _slices(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     _ = made.parts.weights.rows
 
 
-def _robust(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
-    var who = String("robust_pca")
+def _sampled_back(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
+    """randomised_parafac_vjp."""
+    var who = String("randomised_parafac_vjp")
+    var x = _input(a, _X, String("tensor"), 2, who)
+    var n = len(x.dims)
+    var ask = CpAsk(who, CP_SAMPLED, _at_least(q[unsafe_offset=_Q_RANK], 1, String("rank"), who))
+    ask.most = _at_least(q[unsafe_offset=_Q_MOST], 0, String("n_iter_max"), who)
+    ask.start = q[unsafe_offset=_Q_INIT]
+    ask.svd = q[unsafe_offset=_Q_SVD]
+    ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
+    ask.seed = _seed(q, who)
+    ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
+    ask.samples = _at_least(q[unsafe_offset=_Q_SAMPLES], 1, String("n_samples"), who)
+    ask.stagnation = _at_least(q[unsafe_offset=_Q_STAGNATION], 0, String("max_stagnation"), who)
+    var modes = List[Int]()
+    for k in range(n):  # small-loop(the modes)
+        modes.append(k)
+        if x.count() // x.dims[k] >= 1 << 24:
+            raise tn_refused(who, "an unfolding has 2^24 columns or more, which the samples do not reach")
+    ask.given = _given_start(a, x.dims, modes, List[Int](length=n, fill=ask.rank), who)
+    ask.fixed = List[Bool](length=n, fill=False)
+    var weights = _input(a, _Y, String("grad_weights"), 1, who)
+    if len(weights.dims) != 1 or weights.dims[0] != ask.rank:
+        raise tn_refused(who, "grad_weights has shape " + shape_text(weights.dims) + ": one number for each of the " + String(ask.rank)
+            + " components")
+    var factors = _list(a, _A_LIST, String("grad_factors"), who)
+    if len(factors) != n:
+        raise tn_refused(who, "grad_factors has " + String(len(factors)) + " matrices for " + String(n) + " modes")
+    for k in range(n):  # small-loop(the modes)
+        ref g = factors[k]
+        if len(g.dims) != 2 or g.dims[0] != x.dims[k] or g.dims[1] != ask.rank:
+            raise tn_refused(who, "grad_factors[" + String(k) + "] has shape " + shape_text(g.dims) + " for (" + String(x.dims[k]) + ", "
+                + String(ask.rank) + ")")
+    var made = cp_sampled_back(a, x, ask, weights, factors)
+    var kit = _kit(a)
+    try:
+        _kept_field(a, kit, String("grad_tensor"), x.dims, made)
+    finally:
+        kit.close()
+    _ = made.rows  # lent to the kit above
+
+
+def _robust_back(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
+    """robust_pca_vjp."""
+    var who = String("robust_pca_vjp")
     var x = _input(a, _X, String("X"), 1, who)
+    var ask = _robust_asked(q, f, who)
+    var low = _input(a, _Y, String("grad_low_rank"), 1, who)
+    var sparse = _input(a, _THIRD, String("grad_sparse"), 1, who)
+    if not tn_same(low.dims, x.dims) or not tn_same(sparse.dims, x.dims):
+        raise tn_refused(who, "grad_low_rank and grad_sparse have X's shape, " + shape_text(x.dims) + "; got " + shape_text(low.dims) + " and "
+            + shape_text(sparse.dims))
+    var made = rpca_back(a, x, _masks(a, x, who), ask, low, sparse, who)
+    var kit = _kit(a)
+    try:
+        _kept_field(a, kit, String("grad_X"), x.dims, made)
+    finally:
+        kit.close()
+    _ = made.rows  # lent to the kit above
+
+
+def _robust_asked(q: MxIntPtr, f: _F64P, who: String) raises -> RpAsk:
+    """robust_pca's settings."""
     var rate = f[unsafe_offset=_F_RATE]
     if not isfinite(rate) or rate < 1.0:
         raise tn_refused(who, "learning_rate must be a number of at least 1, got " + String(rate))
-    var ask = RpAsk(_tolerance(f[unsafe_offset=_F_TOL], String("tol"), who), _tolerance(f[unsafe_offset=_F_REG_E], String("reg_E"), who),
+    return RpAsk(_tolerance(f[unsafe_offset=_F_TOL], String("tol"), who), _tolerance(f[unsafe_offset=_F_REG_E], String("reg_E"), who),
                     _tolerance(f[unsafe_offset=_F_REG_J], String("reg_J"), who), _positive(f[unsafe_offset=_F_MU], String("mu_init"), who),
                     _positive(f[unsafe_offset=_F_MU_MOST], String("mu_max"), who), rate,
                     _at_least(q[unsafe_offset=_Q_MOST], 1, String("n_iter_max"), who))
+
+
+def _robust(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
+    var who = String("robust_pca")
+    var x = _input(a, _X, String("X"), 1, who)
+    var ask = _robust_asked(q, f, who)
     var mask = _masks(a, x, who)
-    var made = rpca_fit(a, x, mask, ask, who)
+    var path = RpPath(False)
+    var made = rpca_fit(a, x, mask, ask, who, path)
     var kit = _kit(a)
     try:
         _kept_field(a, kit, String("low_rank"), x.dims, made.low)
@@ -971,6 +1047,10 @@ def _run(operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
         _robust(a, q, f)
     elif operation == TF_SLICES:
         _slices(a, q, f)
+    elif operation == TF_SAMPLED_BACK:
+        _sampled_back(a, q, f)
+    elif operation == TF_ROBUST_BACK:
+        _robust_back(a, q, f)
     else:
         var kit = _kit(a)
         try:

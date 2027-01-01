@@ -24,7 +24,7 @@ member's features, of which there are few, are drawn on the host. No Python.
 from std.memory import bitcast
 from checks.numerics import identical_log64
 from core.entry_table import EntryRef
-from xtrees.glue_calls import xt_sample_units, xt_weighted_units
+from xtrees.glue_calls import xt_sample_units, xt_weighted_units, xt_weighted_units_there
 from xtrees.ops import stream_base, draw, unit, weighted_sample, sample_indices, smallest_keys, CLOCK_NEVER
 from core.host_parallel import host_parallelize
 
@@ -193,6 +193,16 @@ def bag_draw_rows_there(glue: EntryRef, rows_at: List[Int], first: Int, weights:
     if not bootstrap and n_rows > weights.positive:
         raise Error("ValueError: Fewer non-zero entries in p than size")
     _ = xt_weighted_units(glue, Int(weights.w64.unsafe_ptr()), rows_at, n, n_rows, seed, 2 * first, bootstrap)
+    _ = len(weights.w64)  # read through its address by the draws
+
+
+def forest_draw_rows_there(glue: EntryRef, slot_word: Int, members: Int, first: Int, weights: BagWeights, n: Int, n_rows: Int,
+                           bootstrap: Bool, seed: Int) raises:
+    """`bag_draw_rows_there`'s weighted draws of `members` >= 1 members, one after another in the int32 hand-off slot
+    `slot_word` names (members x n_rows words): the same rows, and none of them comes home (lane w1433)."""
+    if not bootstrap and n_rows > weights.positive:
+        raise Error("ValueError: Fewer non-zero entries in p than size")
+    _ = xt_weighted_units_there(glue, Int(weights.w64.unsafe_ptr()), slot_word, members, n, n_rows, seed, 2 * first, bootstrap)
     _ = len(weights.w64)  # read through its address by the draws
 
 
