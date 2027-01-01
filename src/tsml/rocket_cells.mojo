@@ -22,10 +22,10 @@ from core.d64_words import (
 from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
 from formats.sparse_make_body import sort_key
-from randstreams.stream import rs_integer_at, rs_normal_at, rs_permutation_at, rs_stream, rs_u32_at, rs_uniform_at, rs_unit
+from randstreams.stream import rs_normal_at, rs_permutation_at, rs_stream, rs_u32_at, rs_uniform_at, rs_unit
 from std.memory import bitcast
 from tsml.words import (
-    MQ_AT, MQ_BIAS, MQ_DIL, MQ_F, MQ_FORM, MQ_KERNEL, MQ_OUT, MQ_ROW, MQ_T, MQ_X, MR_KERNELS, MR_LENGTH, RK_LONGEST, RQ_BIAS, RQ_C,
+    MQ_AT, MQ_BIAS, MQ_DIL, MQ_F, MQ_FORM, MQ_KERNEL, MQ_OUT, MQ_ROW, MQ_T, MQ_X, MR_LENGTH, RK_LONGEST, RQ_BIAS, RQ_C,
     RQ_CHANNEL, RQ_COUNT, RQ_DILATION, RQ_K, RQ_LENGTH, RQ_OUT, RQ_PADDING, RQ_T, RQ_WEIGHT, RQ_WIDE, RQ_X, TK_MR_APPLY, TK_MR_BIAS,
     TK_MR_CONV, TK_MR_DIFF, TK_MR_KEY, TK_RK_APPLY, TK_RK_BACK, TK_RK_KERNEL, TK_RK_SCALE, TK_RK_SCALE_BACK, TK_RK_SEND,
 )
@@ -129,7 +129,8 @@ def _sum_84(i: StepInt32s, x: Int, times: Int, threes: Int, dilation: Int, place
 
 
 @always_inline
-def _threes(kernel: Int) -> Int:
+def twos_of(kernel: Int) -> Int:
+    """The places of kernel `kernel`'s weights 2, as bits."""
     var made = 0
     for j in range(MR_LENGTH):  # the weights
         if _of_84(kernel, j):
@@ -254,13 +255,12 @@ def rocket_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
         for k in range(q.a1):  # its times
             var gap = dsub(dfrom_f32(_real(i, x + k)), mean)
             u.store(q.a3 + t * q.a1 + k, dsub(ddiv(dsub(u.load(g + k), ddiv(sum_g, count)), over), dmul(gap, bend)))
-    elif KIND == TK_MR_CONV:  # place t % a1 of list t // a1, kernel (list % 84) at the dilation int a2 + list // 84, over one of the a3
-        # series at a0 that stream `list` of the seed a4 draws; to word a5
+    elif KIND == TK_MR_CONV:  # place t % a1 of list t // a1, whose three ints at a2 + 3 list are the series of a0 drawn for it, its
+        # kernel's 2s as bits and its dilation; to word a3
         var which = t // q.a1
-        var drawn = Int(rs_integer_at(rs_stream(UInt64(q.a4), UInt64(which)), UInt64(0), Int64(0), UInt64(q.a3)))
-        var dilation = Int(i.load(q.a2 + which // MR_KERNELS))
-        var made = _sum_84(i, q.a0 + drawn * q.a1, q.a1, _threes(which % MR_KERNELS), dilation, t - which * q.a1)
-        u.store(q.a5 + t, dfrom_f32(made))
+        var own = q.a2 + 3 * which
+        var made = _sum_84(i, q.a0 + Int(i.load(own)) * q.a1, q.a1, Int(i.load(own + 1)), Int(i.load(own + 2)), t - which * q.a1)
+        u.store(q.a3 + t, dfrom_f32(made))
     elif KIND == TK_MR_KEY:  # word a1 + t: the list, of a2 sums, of the sum int a0 + t names
         u.store(q.a1 + t, sort_key(Int(i.load(q.a0 + t)) // q.a2))
     elif KIND == TK_MR_BIAS:  # feature t: its list int a0 + t; the order by list at a1, by value at a2, the sums at a3, a4 a list; to a5
@@ -281,7 +281,7 @@ def rocket_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
         var x = Int(i.load(s + MQ_X)) + series * times
         var dilation = Int(i.load(Int(i.load(s + MQ_DIL)) + f))
         var inner = Int(i.load(Int(i.load(s + MQ_FORM)) + f)) * (MR_LENGTH // 2) * dilation
-        var threes = _threes(Int(i.load(Int(i.load(s + MQ_KERNEL)) + f)))
+        var threes = twos_of(Int(i.load(Int(i.load(s + MQ_KERNEL)) + f)))
         var bias = _real(i, Int(i.load(s + MQ_BIAS)) + f)
         var above = 0
         var run = 0

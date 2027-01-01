@@ -11,6 +11,7 @@ CARE: once per call. No state."""
 from formats.list_words import (
     OK_LEAST, OK_OUTER, OK_WITH, OM_EXP, OW_ADD, OW_DIV, OW_MUL, OW_ONE, OW_POWER, OW_SUB,
 )
+from tsml.center_adjoint import soft_center_pulled, weights_pulled
 from tsml.centers import clustered, settled
 from tsml.pairs import PairRun, Warp, center_sums, pair_distances, pair_gradients
 from tsml.request import (
@@ -20,7 +21,8 @@ from tsml.request import (
 )
 from tsml.run import SeriesSet, TsRun, measured
 from tsml.words import (
-    TK_ALIGNED_BACK, TK_ENVELOPE, TK_KEOGH, TK_KEOGH_BACK, TK_KEOGH_SEND, TK_KM_LENGTH, TK_KM_SPREAD, TK_KN_NEAR, TK_KN_VOTE, TK_LB_CODE, TK_LB_KEY, TK_SC_RESIZE,
+    TF_TIED, TK_ALIGNED_BACK, TK_ENVELOPE, TK_KEOGH, TK_KEOGH_BACK, TK_KEOGH_SEND, TK_KM_LENGTH, TK_KM_SPREAD, TK_KN_NEAR, TK_KN_VOTE,
+    TK_LB_CODE, TK_LB_KEY, TK_SC_RESIZE,
 )
 
 
@@ -305,9 +307,11 @@ def barycenter(q: Request) raises -> Int:
 
 
 def barycenter_back(q: Request) raises -> Int:
-    """dtw_barycenter_vjp: what the series get of a gradient in their DTW barycenter. Between two jumps the best alignments stand still, and
-    the barycenter is the mean of the numbers aligned with each of its times."""
+    """dtw_barycenter_vjp and softdtw_barycenter_vjp: what the series and their weights get of a gradient in their barycenter. Of DTW the
+    best alignments stand still between two jumps, and the barycenter is the mean of the numbers aligned with each of its times; of
+    soft-DTW tsml/center_adjoint.mojo."""
     var r = TsRun(4096, 1 << 16)
+    var kind = q.whole(TP_KIND)
     var x = series_set(r, q, TA_X, String("X"))
     var center = one_series(r, q, TA_START, String("barycenter"))
     var g = one_series(r, q, TA_Y, String("grad"))
@@ -318,22 +322,33 @@ def barycenter_back(q: Request) raises -> Int:
     var weights = set_weights(r, q, TA_GRAD, x.count)
     looked(r, q)
     var labels = r.filled_ints(x.count, 0)
-    var costs = r.m.take_words(x.count)
-    var run = PairRun(r, center, x, warp_of(q, q.whole(TP_KIND)), labels, True, center.times * (x.d + 1))
-    var sums = center_sums(r, run, weights, costs)
-    var share = r.m.take_words(center.each())
-    r.step[TK_KM_SPREAD](center.each(), 4 * center.each(), g.at, x.d, sums, share)
     var back = r.m.take_words(x.count * x.each())
-    var first = 0
-    while first < run.total:  # driver-loop: over the ranges of pairs in flight
-        var count = min(run.most, run.total - first)
-        if run.most < run.total:  # (else the alignments of `center_sums` stand)
-            run.fronts(r, first, count)
-            run.alignments(r, first, count)
-        r.step[TK_ALIGNED_BACK](count * x.each(), 2 * count * x.each() * center.times, run.s, back, share, weights, first)
-        first += count
+    var of_weights = r.m.take_words(x.count)
+    if kind == KIND_SOFT:
+        var way = r.filled(center.each(), 0.0)
+        var run = PairRun(r, center, x, warp_of(q, kind), labels, True, center.times * (x.d + 1), way)
+        soft_center_pulled(r, String(q.who), run, way, weights, g.at, back, of_weights)
+    else:
+        var costs = r.m.take_words(x.count)
+        var run = PairRun(r, center, x, warp_of(q, kind), labels, True, center.times * (x.d + 1))
+        var ties = q.whole(TP_WORD) != 0
+        var sums = center_sums(r, run, weights, costs, ties)
+        if ties and r.read_ints(TF_TIED, 1)[0] != 0:
+            raise q.refused("a series has two best alignments with the barycenter, between which the barycenter jumps: it has no gradient here")
+        var share = r.m.take_words(center.each())
+        r.step[TK_KM_SPREAD](center.each(), 4 * center.each(), g.at, x.d, sums, share)
+        var first = 0
+        while first < run.total:  # driver-loop: over the ranges of pairs in flight
+            var count = min(run.most, run.total - first)
+            if run.most < run.total:  # (else the alignments of `center_sums` stand)
+                run.fronts(r, first, count)
+                run.alignments(r, first, count)
+            r.step[TK_ALIGNED_BACK](count * x.each(), 2 * count * x.each() * center.times, run.s, back, share, weights, first)
+            weights_pulled(r, run, share, first, count, of_weights)
+            first += count
     var answers = Answers(r.lent)
     answers.put(r, String("grad1"), q.array(TA_X).dims, back)
+    answers.put(r, String("grad2"), [x.count], of_weights)
     return answers.mint(r)
 
 

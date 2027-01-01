@@ -9,12 +9,13 @@ from core.step_words import StepInt32s, StepUInt64s
 from formats.list_cells import matrix_step
 from formats.list_words import OT_BITS, OT_FIRST
 from formats.sparse_make_body import MakeBody
+from tsml.bend_cells import bend_step
 from tsml.dp_cells import dp_step
 from tsml.profile_cells import profile_step
 from tsml.rocket_cells import rocket_step
 from tsml.series_cells import series_step
 from tsml.shapelet_cells import shapelet_step
-from tsml.words import TK_FIRST, TK_MP_STATS, TK_RK_KERNEL, TK_SC_STATS, TK_SH_NEAR
+from tsml.words import TK_BD_ALONG, TK_FIRST, TK_MP_STATS, TK_RK_KERNEL, TK_SC_STATS, TK_SH_NEAR
 
 
 struct TsBody(StepBody):
@@ -31,8 +32,10 @@ struct TsBody(StepBody):
             comptime BITS = (STEP - OT_FIRST) % OT_BITS
             comptime if KIND < TK_FIRST:
                 matrix_step[KIND, BITS](t, q, StepInt32s(i), StepUInt64s(u))
-            elif KIND < TK_RK_KERNEL:
+            elif KIND < TK_BD_ALONG:
                 dp_step[KIND, BITS](t, q, StepInt32s(i), StepUInt64s(u))
+            elif KIND < TK_RK_KERNEL:
+                bend_step[KIND, BITS](t, q, StepInt32s(i), StepUInt64s(u))
             elif KIND < TK_SH_NEAR:
                 rocket_step[KIND, BITS](t, q, StepInt32s(i), StepUInt64s(u))
             elif KIND < TK_MP_STATS:

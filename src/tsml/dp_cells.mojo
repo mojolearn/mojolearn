@@ -23,14 +23,14 @@ A SERIES' LENGTH is the times before its trailing rows of NaN, so series of uneq
 
 The same binary64 operations in the same order on the host and on every GPU (core/d64_words.mojo). No launch, no allocation, no state."""
 from core.d64_words import (
-    D64, D64_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfrom_int, dgt, disnan, dle, dlog, dlt, dmax, dmin, dmul, dneg,
-    dsqrt, dsub,
+    D64, D64_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, dceil_int, ddiv, deq, dexp, dfloor, dfrom_int, dgt, disnan, dle, dlog, dlt, dmax, dmin,
+    dmul, dneg, dsqrt, dsub, dto_int,
 )
 from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
 from formats.list_words import OF_NUMBER
 from tsml.words import (
-    SH_RUN, TB_GAK, TB_KEEP, TB_SIDE, TB_SOFT, TILE, TK_ALIGNED, TK_ALIGNED_BACK, TK_BACK, TK_BLOCK, TK_CENTER, TK_CHAIN, TK_CLUSTER,
+    SH_RUN, TF_TIED, TB_GAK, TB_KEEP, TB_SIDE, TB_SOFT, TILE, TK_ALIGNED, TK_ALIGNED_BACK, TK_BACK, TK_BLOCK, TK_CENTER, TK_CHAIN, TK_CLUSTER,
     TK_ENDS, TK_ENVELOPE, TK_GATHER, TK_KEOGH, TK_KEOGH_BACK, TK_KEOGH_SEND, TK_LENGTH, TK_PULL, TK_WALK, TQ_A, TQ_B, TQ_BAND,
     TQ_CORNERS, TQ_D, TQ_E, TQ_GAMMA, TQ_H, TQ_IA, TQ_K, TQ_LA, TQ_LAST, TQ_LB, TQ_M, TQ_NB, TQ_PULLED, TQ_RADIUS, TQ_SA, TQ_SB,
     TQ_SLOPE, TQ_TILES, TQ_V, TQ_WP,
@@ -119,29 +119,55 @@ def soft_least(a: D64, b: D64, c: D64, gamma: D64, over: D64) -> D64:
     return dsub(least, dmul(gamma, dlog(acc)))
 
 
-@always_inline
-def outside(i: StepInt32s, u: StepUInt64s, s: Int, r: Int, k: Int, m: Int, n: Int) -> Bool:
-    """Whether the band leaves cell (r, k) out.
+struct Band(ImplicitlyCopyable, Movable):
+    """The cells a band leaves: of row r the columns from `first(r)` to `last(r)`. Made once a tile and asked once a row, so a cell
+    compares two whole numbers.
     Sakoe-Chiba: along the longer series at most the radius before the shorter one's time and at most the radius and the difference of
     the lengths after it. Itakura: the parallelogram of the slopes between 1 / max_slope and max_slope through both corners."""
-    var band = Int(i.load(s + TQ_BAND))
-    if band == 0:
-        return False
-    if band == 1:
-        var radius = Int(i.load(s + TQ_RADIUS))
-        var ahead = r - k if m > n else k - r
-        return ahead < -radius or ahead > radius + (m - n if m > n else n - m)
-    var slopes = Int(i.load(s + TQ_SLOPE))
-    var ratio = ddiv(dfrom_int(m), dfrom_int(n))
-    var steep = dmul(u.load(slopes), ratio)
-    var flat = dmul(u.load(slopes + 1), ratio)
-    var here = dfrom_int(r)
-    var along = dfrom_int(k)
-    var left = dfrom_int(n - 1 - k)
-    var top = dfrom_int(m - 1)
-    var low = dmax(dmul(flat, along), dsub(top, dmul(steep, left)))
-    var high = dmin(dmul(steep, along), dsub(top, dmul(flat, left)))
-    return dlt(dadd(here, _SLACK), low) or dgt(dsub(here, _SLACK), high)
+    var kind: Int
+    var before: Int
+    var after: Int
+    var across: D64  # the last column and the last row
+    var top: D64
+    var over_steep: D64  # the columns a row moves the steep side and the flat one
+    var over_flat: D64
+
+    @always_inline
+    def __init__(out self, i: StepInt32s, u: StepUInt64s, s: Int, m: Int, n: Int):
+        self.kind = Int(i.load(s + TQ_BAND))
+        self.before = 0
+        self.after = n
+        self.across = D64_ZERO
+        self.top = D64_ZERO
+        self.over_steep = D64_ZERO
+        self.over_flat = D64_ZERO
+        if self.kind == 1:
+            var radius = Int(i.load(s + TQ_RADIUS))
+            self.before = radius + max(m - n, 0)
+            self.after = radius + max(n - m, 0)
+        elif self.kind == 2:
+            var slopes = Int(i.load(s + TQ_SLOPE))
+            var ratio = ddiv(dfrom_int(n), dfrom_int(m))
+            self.over_steep = dmul(u.load(slopes + 1), ratio)
+            self.over_flat = dmul(u.load(slopes), ratio)
+            self.across = dfrom_int(n - 1)
+            self.top = dfrom_int(m - 1)
+
+    @always_inline
+    def first(self, r: Int) -> Int:
+        if self.kind == 0:
+            return 0
+        if self.kind == 1:
+            return r - self.before
+        var here = dsub(dfrom_int(r), _SLACK)
+        return dceil_int(dmax(dmul(here, self.over_steep), dsub(self.across, dmul(dsub(self.top, here), self.over_flat))))
+
+    @always_inline
+    def last(self, r: Int) -> Int:
+        if self.kind < 2:
+            return r + self.after
+        var here = dadd(dfrom_int(r), _SLACK)
+        return dto_int(dfloor(dmin(dmul(here, self.over_flat), dsub(self.across, dmul(dsub(self.top, here), self.over_steep)))))
 
 
 @always_inline
@@ -168,6 +194,8 @@ def _block[BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
     var gamma = u.load(words)
     var over = u.load(words + 1)
     var scale = u.load(words + 2)
+    var band = Band(i, u, s, p.m, p.n)
+    var cells = Int(i.load(s + TQ_M)) + slot * p.sa * p.sb  # (read where every cell is kept)
     var before = D64_INF  # the cell above and left of the row's first one
     if r0 == 0 and k0 == 0:
         before = D64_ZERO
@@ -178,10 +206,12 @@ def _block[BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
         var left = u.load(column + r) if k0 > 0 else D64_INF
         var above_left = before
         before = left
+        var low = band.first(r)
+        var high = band.last(r)
         for k in range(k0, k1):  # its columns
             var above = u.load(row + k) if r > 0 else D64_INF
             var here = D64_INF
-            if not outside(i, u, s, r, k, p.m, p.n):
+            if k >= low and k <= high:
                 var cost = local_cost[GAK](u, p.x + r * p.d, p.y + k * p.d, p.d, scale)
                 comptime if SOFT:
                     here = dadd(cost, soft_least(above, left, above_left, gamma, over))
@@ -191,7 +221,7 @@ def _block[BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
             left = here
             u.store(row + k, here)
             comptime if (BITS & TB_KEEP) != 0:
-                u.store(Int(i.load(s + TQ_M)) + (slot * p.sa + r) * p.sb + k, here)
+                u.store(cells + r * p.sb + k, here)
         u.store(column + r, left)
         last = left
     u.store(corner, last)
@@ -255,7 +285,7 @@ def _back[BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
 def _walk[BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
     """The best alignment of pair a4 + t, from the last cell to the first: 1 in TQ_E (cleared before) at every cell it takes. Of equal
     cells before one the diagonal goes first, then the one above. Bit 1: its steps as pairs of ints at a1, room for a2 of them, the last
-    step at the room's end, and how many at a3."""
+    step at the room's end, and how many at a3. Bit 2: where two cells before one of its own are equally good, the flag TF_TIED."""
     var s = q.a0
     var p = Pair(i, s, q.a4 + t)
     var cells = Int(i.load(s + TQ_M)) + t * p.sa * p.sb
@@ -281,6 +311,10 @@ def _walk[BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
                 var both = u.load(cells + (r - 1) * p.sb + k - 1)
                 var above = u.load(cells + (r - 1) * p.sb + k)
                 var left = u.load(cells + r * p.sb + k - 1)
+                comptime if BITS == 2:
+                    var least = dmin(dmin(both, above), left)
+                    if (1 if deq(both, least) else 0) + (1 if deq(above, least) else 0) + (1 if deq(left, least) else 0) > 1:
+                        i.raise_to(TF_TIED, Int32(1))
                 if dle(both, above) and dle(both, left):
                     r -= 1
                     k -= 1

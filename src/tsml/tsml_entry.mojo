@@ -75,7 +75,7 @@ def _who(operation: Int, form: Int, kind: Int) -> StaticString:
             return "tsml.euclidean_barycenter"
         return "tsml.softdtw_barycenter" if kind == KIND_SOFT else "tsml.dtw_barycenter_averaging"
     if operation == 6:
-        return "tsml.dtw_barycenter_vjp"
+        return "tsml.softdtw_barycenter_vjp" if kind == KIND_SOFT else "tsml.dtw_barycenter_vjp"
     if operation == 7 or operation == 8:
         return "tsml.TimeSeriesKMeans"
     if operation == 9 or operation == 10:

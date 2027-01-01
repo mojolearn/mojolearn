@@ -18,9 +18,9 @@ CARE: one description a run; a mark and a return give a range's room to the next
 from formats.list_words import OK_WITH, OW_ADD
 from tsml.run import SeriesSet, TsRun
 from tsml.words import (
-    SH_RUN, TB_GAK, TB_KEEP, TB_SIDE, TB_SOFT, TILE, TK_ALIGNED, TK_BACK, TK_BLOCK, TK_CENTER, TK_CHAIN, TK_CLUSTER, TK_ENDS, TK_GATHER,
-    TK_PULL, TK_WALK, TQ_A, TQ_B, TQ_BAND, TQ_CORNERS, TQ_D, TQ_E, TQ_GAMMA, TQ_H, TQ_IA, TQ_K, TQ_LA, TQ_LAST, TQ_LB, TQ_M, TQ_NB,
-    TQ_PULLED, TQ_RADIUS, TQ_SA, TQ_SB, TQ_SLOPE, TQ_TILES, TQ_V, TQ_WORDS, TQ_WP,
+    SH_RUN, TB_GAK, TB_KEEP, TB_SIDE, TB_SOFT, TILE, TK_ALIGNED, TK_BACK, TK_BD_ALONG, TK_BD_BACK, TK_BLOCK, TK_CENTER, TK_CHAIN, TK_CLUSTER,
+    TK_ENDS, TK_GATHER, TK_PULL, TK_WALK, TQ_A, TQ_ALONG, TQ_B, TQ_BAND, TQ_BENT, TQ_CORNERS, TQ_D, TQ_E, TQ_GAMMA, TQ_H, TQ_IA, TQ_K, TQ_LA, TQ_LAST, TQ_LB, TQ_M, TQ_NB,
+    TQ_PULLED, TQ_RADIUS, TQ_SA, TQ_SB, TQ_SLOPE, TQ_TILES, TQ_V, TQ_WAY, TQ_WORDS, TQ_WP,
 )
 
 #: the 64-bit words the pairs in flight may take
@@ -74,9 +74,10 @@ struct PairRun(Movable):
     var most: Int       # the pairs in flight
     var kept: Bool
 
-    def __init__(out self, mut r: TsRun, a: SeriesSet, b: SeriesSet, w: Warp, labels: Int, kept: Bool, pulled: Int) raises:
+    def __init__(out self, mut r: TsRun, a: SeriesSet, b: SeriesSet, w: Warp, labels: Int, kept: Bool, pulled: Int, way: Int = -1) raises:
         """Pairs of every a with every b, or (labels not -1) of each b with the a that its int there names. `kept`: every cell is kept,
-        for the alignments; `pulled`: the words a pair has beside them for its gradient or its aligned numbers."""
+        for the alignments; `pulled`: the words a pair has beside them for its gradient or its aligned numbers; `way`: the word of a
+        direction of a's shape along which a soft distance's alignments are moved (`moved_along`), which needs two cells more a cell."""
         self.a = a
         self.b = b
         self.w = w
@@ -86,7 +87,8 @@ struct PairRun(Movable):
         var tb = _tiles(b.times)
         var corners = ta + tb + 1
         var cells = a.times * b.times if kept else 0
-        var each = a.times + b.times + corners + 2 + 2 * cells + pulled
+        var moved = cells if way >= 0 else 0
+        var each = a.times + b.times + corners + 2 + 2 * cells + 2 * moved + pulled
         self.most = max(1, min(self.total, ROOM // each))
         self.q = List[Int](length=TQ_WORDS, fill=0)
         self.q[TQ_A] = a.at
@@ -109,6 +111,9 @@ struct PairRun(Movable):
         self.q[TQ_M] = r.m.take_words(self.most * cells)
         self.q[TQ_E] = r.m.take_words(self.most * cells)
         self.q[TQ_PULLED] = r.m.take_words(self.most * pulled)
+        self.q[TQ_WAY] = way
+        self.q[TQ_ALONG] = r.m.take_words(self.most * moved)
+        self.q[TQ_BENT] = r.m.take_words(self.most * moved)
         self.q[TQ_GAMMA] = r.numbers([w.gamma, 1.0 / w.gamma, w.scale, w.slope, 1.0 / w.slope])
         self.q[TQ_SLOPE] = self.q[TQ_GAMMA] + 3
         # (an index that is none is written as the description's -1, which `table` takes as it takes any int32)
@@ -131,11 +136,15 @@ struct PairRun(Movable):
             else:
                 _warped[TK_BLOCK](r, self.w, count * here, work, self.s, g, low, here, first)
 
-    def alignments(self, mut r: TsRun, first: Int, count: Int) raises:
-        """After `fronts`: the expected alignments of a soft distance, the best ones of the other."""
+    def alignments(self, mut r: TsRun, first: Int, count: Int, ties: Bool = False) raises:
+        """After `fronts`: the expected alignments of a soft distance, the best ones of the other (`ties`: a pair with two raises the
+        flag TF_TIED)."""
         if not self.w.soft:
             r.fill(self.q[TQ_E], count * self.a.times * self.b.times, 0.0)
-            r.step[TK_WALK](count, 10 * count * (self.a.times + self.b.times), self.s, 0, 0, 0, first)
+            if ties:
+                r.step[TK_WALK, 2](count, 10 * count * (self.a.times + self.b.times), self.s, 0, 0, 0, first)
+            else:
+                r.step[TK_WALK](count, 10 * count * (self.a.times + self.b.times), self.s, 0, 0, 0, first)
             return
         var ta = _tiles(self.a.times)
         var tb = _tiles(self.b.times)
@@ -149,6 +158,21 @@ struct PairRun(Movable):
         and how many to int `count`."""
         r.fill(self.q[TQ_E], self.a.times * self.b.times, 0.0)
         r.step[TK_WALK, 1](1, 10 * (self.a.times + self.b.times), self.s, steps, room, count, 0)
+
+    def moved_along(self, mut r: TsRun, first: Int, count: Int) raises:
+        """After `alignments` of a soft distance, on a run with a direction: how every cell and every share moves along it
+        (tsml/bend_cells.mojo), forward over the fronts and back."""
+        var ta = _tiles(self.a.times)
+        var tb = _tiles(self.b.times)
+        var work = 3 * count * TILE * TILE * self._cell_work()
+        for g in range(ta + tb - 1):  # driver-loop: over the fronts of tiles
+            var low = max(0, g - tb + 1)
+            var here = min(g, ta - 1) - low + 1
+            r.step[TK_BD_ALONG](count * here, here * work, self.s, g, low, here, first)
+        for g in range(ta + tb - 2, -1, -1):  # driver-loop: over the fronts of tiles, backward
+            var low = max(0, g - tb + 1)
+            var here = min(g, ta - 1) - low + 1
+            r.step[TK_BD_BACK](count * here, here * work, self.s, g, low, here, first)
 
     def shares(self) -> Int:
         """The slots' alignments."""
@@ -202,9 +226,9 @@ def pair_gradients(mut r: TsRun, run: PairRun, given: Int, grad_a: Int, grad_b: 
         first += count
 
 
-def center_sums(mut r: TsRun, run: PairRun, weights: Int, costs: Int) raises -> Int:
+def center_sums(mut r: TsRun, run: PairRun, weights: Int, costs: Int, ties: Bool = False) raises -> Int:
     """Of a run of labelled series, a the centers: for every center and time the sums of the aligned numbers and, after them, their mass,
-    (centers, times, d + 1): their word. Every series' last cell to `costs` on."""
+    (centers, times, d + 1): their word. Every series' last cell to `costs` on. `ties`: as `PairRun.alignments`."""
     var numbers = run.a.count * run.a.times * (run.a.d + 1)
     var sums = r.filled(numbers, 0.0)
     var held = r.mark()
@@ -213,16 +237,22 @@ def center_sums(mut r: TsRun, run: PairRun, weights: Int, costs: Int) raises -> 
         var count = min(run.most, run.total - first)
         run.fronts(r, first, count)
         r.copied(run.last(), costs + first, count)
-        run.alignments(r, first, count)
+        run.alignments(r, first, count, ties)
         r.step[TK_ALIGNED](count * run.a.times, 3 * count * run.a.times * run.b.times * (run.a.d + 1), run.s, weights, 0, 0, first)
-        var runs = (count + SH_RUN - 1) // SH_RUN
-        var parts = r.m.take_words(numbers * runs)
-        r.step[TK_CLUSTER](numbers * runs, 2 * numbers * count, run.s, parts, runs, count, first)
-        var made = r.folded(parts, runs, numbers)
-        r.step[OK_WITH, OW_ADD](numbers, numbers, sums, made, sums)
+        by_center(r, run, first, count, sums)
         r.back(held)
         first += count
     return sums
+
+
+def by_center(mut r: TsRun, run: PairRun, first: Int, count: Int, sums: Int) raises:
+    """Added to the sums of the centers, (centers, times, d + 1) at word `sums`: the numbers that the pairs in flight hold for them."""
+    var numbers = run.a.count * run.a.times * (run.a.d + 1)
+    var runs = (count + SH_RUN - 1) // SH_RUN
+    var parts = r.m.take_words(numbers * runs)
+    r.step[TK_CLUSTER](numbers * runs, 2 * numbers * count, run.s, parts, runs, count, first)
+    var made = r.folded(parts, runs, numbers)
+    r.step[OK_WITH, OW_ADD](numbers, numbers, sums, made, sums)
 
 
 def centers_moved(mut r: TsRun, centers: SeriesSet, sums: Int) raises:

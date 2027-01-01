@@ -240,6 +240,36 @@ struct _MiniFit(ImplicitlyCopyable, Movable):
         self.features = features
 
 
+struct _Sorted(ImplicitlyCopyable, Movable):
+    """The sums of MiniROCKET's lists, one a kernel and dilation over a series drawn for it, and their order within each list: place p of
+    list a is sum `by_value[by_list[a times + p]]`. `lists`: each list's series, kernel's 2s and dilation."""
+    var lists: Int
+    var sums: Int
+    var by_value: Int
+    var by_list: Int
+
+    def __init__(out self, mut r: TsRun, x: _Panel, dilation: List[Int], seed: Int) raises:
+        """List a 84 + k is kernel k's at dilation a; its series is the first draw of the seed's stream of the list's number."""
+        var count = len(dilation) * MR_KERNELS
+        var twos = List[Int](capacity=MR_KERNELS)
+        for k in range(MR_KERNELS):  # driver-loop: over the 84 kernels
+            twos.append(twos_of(k))
+        var words = List[Int](capacity=3 * count)
+        for a in range(len(dilation)):  # driver-loop: over the dilations
+            for k in range(MR_KERNELS):  # driver-loop: over the 84 kernels
+                words.append(Int(rs_integer_at(rs_stream(UInt64(seed), UInt64(a * MR_KERNELS + k)), UInt64(0), Int64(0), UInt64(x.n))))
+                words.append(twos[k])
+                words.append(dilation[a])
+        self.lists = r.table(words)
+        var numbers = count * x.times
+        self.sums = r.m.take_words(numbers)
+        r.step[TK_MR_CONV](numbers, 2 * MR_LENGTH * numbers, x.at, x.times, self.lists, self.sums)
+        self.by_value = r.m.order(self.sums, numbers)
+        var key = r.m.take_words(numbers)
+        r.step[TK_MR_KEY](numbers, numbers, self.by_value, key, x.times)
+        self.by_list = r.m.order(key, numbers)
+
+
 def _mini_fitted(mut r: TsRun, x: _Panel, features: Int, most: Int, seed: Int) raises -> _MiniFit:
     var made = _Dilations(x.times, features, most)
     var total = made.each * MR_KERNELS
@@ -254,18 +284,10 @@ def _mini_fitted(mut r: TsRun, x: _Panel, features: Int, most: Int, seed: Int) r
                 words[3 * total + f] = a * MR_KERNELS + k
                 f += 1
     var table = r.table(words)
-    var dilations = r.table(made.dilation)
     var bias = r.m.take_ints(total)
     var held = r.mark()
-    var lists = len(made.dilation) * MR_KERNELS
-    var count = lists * x.times
-    var sums = r.m.take_words(count)
-    r.step[TK_MR_CONV](count, 60 * count, x.at, x.times, dilations, x.n, seed, sums)
-    var by_value = r.m.order(sums, count)
-    var key = r.m.take_words(count)
-    r.step[TK_MR_KEY](count, count, by_value, key, x.times)
-    var by_list = r.m.order(key, count)
-    r.step[TK_MR_BIAS](total, 60 * total, table + 3 * total, by_list, by_value, sums, x.times, bias)
+    var own = _Sorted(r, x, made.dilation, seed)
+    r.step[TK_MR_BIAS](total, 60 * total, table + 3 * total, own.by_list, own.by_value, own.sums, x.times, bias)
     r.back(held)
     return _MiniFit(table, bias, total)
 

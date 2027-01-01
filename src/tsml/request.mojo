@@ -221,4 +221,9 @@ def set_weights(mut r: TsRun, q: Request, k: Int, count: Int) raises -> Int:
         raise q.refused("weights holds one number for each of the " + String(count) + " series")
     var at = r.array(x)
     r.check(at, count, True)
+    var held = r.mark()
+    var total = r.read(r.folded(at, count), 1)[0]  # (once a call that gives weights: a mean over no mass is no number)
+    r.back(held)
+    if total == 0.0:
+        raise q.refused("weights holds a number above 0 for one series at least")
     return at

@@ -11,7 +11,7 @@ comptime TK_LENGTH = 32     # the length of series t of a set (its trailing rows
 # raises the call's flag
 comptime TK_BLOCK = 33      # a tile of the recurrence of a pair, along the tiles' anti-diagonals: bits TB_*
 comptime TK_BACK = 34       # a tile of the expected alignment, backward: bits TB_*
-comptime TK_WALK = 35       # the best alignment of a pair, walked back; bit 1: its steps listed too
+comptime TK_WALK = 35       # the best alignment of a pair, walked back; bit 1: its steps listed too; bit 2: a second one raises a flag
 comptime TK_ENDS = 36       # a pair's distance from the last cell: bits TB_SOFT, TB_GAK
 comptime TK_CHAIN = 37      # what the last cell of a pair gets of the answer's gradient
 comptime TK_PULL = 38       # a time of one side of a pair: its coordinates' gradient; bit TB_SIDE the second side
@@ -24,8 +24,17 @@ comptime TK_ENVELOPE = 44   # the least and the greatest of a series within a ra
 comptime TK_KEOGH = 45      # how far a time of a query is outside the envelope, squared
 comptime TK_KEOGH_BACK = 46  # the gradient of that in the query, and the times its envelope's numbers stand at
 comptime TK_KEOGH_SEND = 47  # a number of the candidate's gradient: the sum over the times whose envelope stands on it
+# ---- what an alignment does when its first series moves along a direction (tsml/bend_cells.mojo)
+comptime TK_BD_ALONG = 48   # a tile, forward: how every cell of the recurrence moves
+comptime TK_BD_BACK = 49    # a tile, backward: how every cell's share moves
+comptime TK_BD_TURN = 50    # a time of the first series: half the second derivative of the distance times the direction
+comptime TK_BD_SEND = 51    # a number of the second set's gradient through that
+comptime TK_BD_WEIGHT = 52  # a time of the first series: the aligned numbers less its own, times the direction
 
-#: the cells a tile has on a side
+#: the cells a tile has on a side. A pair of m by n times is (m + n) / TILE launches of at most min(m, n) / TILE threads, TILE^2 cells
+#: each. A launch costs the queue some microseconds and a cell tens of operations on 64-bit words made of 32-bit ones, about a hundredth of
+#: that a cell: with 256 cells a thread's work is as long as what its launch costs, and a front of short series still has several threads a
+#: pair, the pairs in flight filling the device. A side half or twice as long moves launches against threads by 2 and changes no answer.
 comptime TILE = 16
 #: bits of a step
 comptime TB_SOFT = 1        # the soft minimum, else the least
@@ -57,7 +66,10 @@ comptime TQ_SLOPE = 19      # words: the greatest slope, the least
 comptime TQ_LAST = 20       # a pair's last cell
 comptime TQ_WP = 21         # its gradient
 comptime TQ_PULLED = 22     # a pair's numbers a time: PULLED_EACH words a time
-comptime TQ_WORDS = 23
+comptime TQ_WAY = 23        # a direction of the first set, of its shape (-1: none)
+comptime TQ_ALONG = 24      # how every cell, and every share, moves along it
+comptime TQ_BENT = 25
+comptime TQ_WORDS = 26
 
 # ---------------------------------------------------------------- convolution kernels (tsml/rocket_cells.mojo)
 comptime TK_RK_KERNEL = 64  # kernel t of ROCKET drawn
@@ -71,6 +83,10 @@ comptime TK_MR_BIAS = 71    # a feature's bias: a quantile of its list
 comptime TK_MR_APPLY = 72   # a feature of a series; bit 1: all four of MultiRocket's
 comptime TK_MR_DIFF = 73    # the series' first differences
 comptime TK_RK_SCALE_BACK = 74  # the gradient of a series through its own scaling
+comptime TK_MR_TALLY = 75   # a feature of a series: its mean's gradient over the places above the bias, and what the bias gets
+comptime TK_MR_SEND = 76    # a number of the series' gradient from those
+comptime TK_MR_FIT_SEND = 77  # a number of the fitted series' gradient from the biases'
+comptime TK_MR_DIFF_BACK = 78  # the gradient of a series through its first differences
 
 comptime RK_LONGEST = 11    # the longest kernel; the channels one may read
 comptime MR_KERNELS = 84
@@ -126,6 +142,8 @@ comptime HQ_WHERE = 8       # ints: where each distance's window begins
 comptime HQ_WORDS = 9
 #: a flag of a call (beside formats/list_words.mojo OF_NUMBER and OF_NEGATIVE): a series shorter than a shapelet
 comptime TF_SHORT = 2
+#: and two best alignments of one pair
+comptime TF_TIED = 3
 
 # ---------------------------------------------------------------- the matrix profile (tsml/profile_cells.mojo)
 comptime TK_MP_STATS = 128  # a window's mean and the inverse of its deviation times the root of its length, 0 where it is constant
@@ -139,6 +157,8 @@ comptime TK_MP_BLANK = 135  # a number within the zone of a pick is out
 comptime TK_MP_LIMIT = 136  # max(mean - 2 deviations, least) of the finite numbers
 comptime TK_MP_QUERY = 137  # the window a pick names, copied
 comptime MP_ROWS = 64       # the rows a tile goes down a diagonal by the recurrence, from a product made whole
+# (the whole product costs the window's m terms, the rows after it two each: 64 rows share the first and keep the error's run short, and a
+# series of some thousand windows still gives a thread for every diagonal and tens of tiles down each)
 
 #: the description of a profile's run
 comptime PQ_A = 0           # words: the first series' numbers, its windows, their means and inverse deviations
