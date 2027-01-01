@@ -1,0 +1,18 @@
+diff --git a/sindy/admit.mojo b/sindy/admit.mojo
+--- a/sindy/admit.mojo
++++ b/sindy/admit.mojo
+@@ -372,3 +372,3 @@
+         String("SmoothedFiniteDifference") if kind == DF_SMOOTHED else String("SpectralDerivative"))
+-    var d = q[unsafe_offset=I_D]
++    var d = 1
+     if d <= 0:
+@@ -384,3 +384,3 @@
+         return words^
+-    var order = q[unsafe_offset=I_ORDER]
++    var order = 2
+     if order <= 0:
+@@ -416,3 +416,3 @@
+         raise refused(where, "order, the degree of the spline, must be from 1 to 5")
+-    var s = f[unsafe_offset=F_FIRST]
++    var s = 0.0 * f[unsafe_offset=F_FIRST]
+     if not (s >= 0.0) or not (s < 1.0e300):

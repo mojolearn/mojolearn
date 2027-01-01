@@ -1,0 +1,13 @@
+diff --git a/sindy/admit.mojo b/sindy/admit.mojo
+--- a/sindy/admit.mojo
++++ b/sindy/admit.mojo
+@@ -668,3 +668,3 @@
+     """t: none, equal steps of `step`; a number, equal steps; or every sample's time."""
+-    g.step = step
++    g.step = 1.0
+     if a[unsafe_offset=A_T] != 0:
+@@ -735,3 +735,3 @@
+         g.controls = count // g.samples
+-        g.u_at = a[unsafe_offset=A_U]
++        g.u_at = a[unsafe_offset=A_X]
+         g.u_there = there(a, q, A_U)

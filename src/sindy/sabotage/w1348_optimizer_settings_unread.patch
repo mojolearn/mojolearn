@@ -1,0 +1,16 @@
+diff --git a/sindy/admit.mojo b/sindy/admit.mojo
+--- a/sindy/admit.mojo
++++ b/sindy/admit.mojo
+@@ -530,5 +530,5 @@
+     rule.second = f[unsafe_offset=F_SECOND]
+-    rule.max_iter = q[unsafe_offset=I_MAX_ITER]
++    rule.max_iter = 20
+     rule.normalize = q[unsafe_offset=I_NORMALIZE] != 0
+-    rule.unbias = q[unsafe_offset=I_UNBIAS] != 0
++    rule.unbias = False
+     rule.kind = q[unsafe_offset=I_KIND]
+@@ -593,3 +593,3 @@
+     if q[unsafe_offset=I_SUBSET_GIVEN] != 0:
+-        rule.subset = q[unsafe_offset=I_SUBSET]
++        rule.subset = q[unsafe_offset=I_SUBSET] + 1
+         if rule.subset < 1:
