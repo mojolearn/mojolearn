@@ -30,7 +30,7 @@ from bandits.decide import (
     bd_thompson_on,
 )
 from bandits.learn import bd_learn_on
-from bandits.pull import bd_learn_bar_on, bd_scored_state_bar_on
+from bandits.pull import bd_learn_bar_on, bd_scored_state_bar_on, bd_thompson_bar_on
 from bandits.record import BdHead, bd_begun, bd_head_of
 from bandits.value import BdLogged, bd_regret_on, bd_value_bar_on, bd_value_on
 from bandits.words import (
@@ -176,7 +176,11 @@ def _unused(a: F5IntPtr, k: Int, name: String, head: BdHead, where: String) rais
 
 def _rounds(a: F5IntPtr, q: F5IntPtr, n_given: Int, where: String) raises -> BdRounds:
     """The record and what its policy is shown of each round. `n_given`: the rounds by another argument, -1 where it says none."""
-    var head = bd_head_of(a, q, where)
+    return _rounds_of(bd_head_of(a, q, where), a, q, n_given, where)
+
+
+def _rounds_of(var head: BdHead, a: F5IntPtr, q: F5IntPtr, n_given: Int, where: String) raises -> BdRounds:
+    """The same where the record's settings have been read."""
     var p = head.places()
     var kind = head.kind()
     var n = -1
@@ -314,18 +318,23 @@ def _scores[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(result)
 
 
+def _judged(head: BdHead, where: String) raises:
+    """Refuses a Thompson sampler whose probabilities are not served."""
+    var p = head.places()
+    if p.s > 0:
+        raise Error("NotImplementedError: " + where + ": with n_arm_features the draws of LinTS share " + String(p.s) + " normals, and an arm's "
+                    + "probability is an integral over all of them: count the arms suggest answers for many rounds of the same context")
+    if p.k > _MOST_JUDGED:
+        raise Error("ValueError: " + where + ": a Thompson sampler's probabilities are served for at most " + String(_MOST_JUDGED) + " arms, whose "
+                    + "work grows with the cube of their count, got " + String(p.k))
+
+
 def _probabilities[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "arm_probabilities"
     var rounds = _rounds(a, q, _asked(q, where), where)
     var sampled = bd_is_sampled(rounds.head.kind())
     if sampled:
-        var p = rounds.head.places()
-        if p.s > 0:
-            raise Error("NotImplementedError: " + where + ": with n_arm_features the draws of LinTS share " + String(p.s) + " normals, and an arm's "
-                        + "probability is an integral over all of them: count the arms suggest answers for many rounds of the same context")
-        if p.k > _MOST_JUDGED:
-            raise Error("ValueError: " + where + ": a Thompson sampler's probabilities are served for at most " + String(_MOST_JUDGED) + " arms, whose "
-                        + "work grows with the cube of their count, got " + String(p.k))
+        _judged(rounds.head, where)
     var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("probabilities", [rounds.n, rounds.head.places().k])
     if sampled:
@@ -374,14 +383,30 @@ def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, taken: Bool, res
     var where = String(_where_root) + ("suggest_vjp" if taken else "arm_probabilities_vjp")
     var name = String("grad_propensities") if taken else String("grad_probabilities")
     var n = _rows_of(a, q, A_GRAD, name, "a row a round", where)
-    var rounds = _rounds(a, q, n, where)
-    if bd_is_sampled(rounds.head.kind()):
-        raise Error("NotImplementedError: " + where + ": the gradient of a Thompson sampler's probabilities is not served: arm_scores has one in the "
-                    + "record and in the contexts")
-    if not bd_is_weighed(rounds.head.kind()):
-        raise Error("NotImplementedError: " + where + ": the probabilities of " + _policy_name(rounds.head.kind()) + " step from one arm to another and "
-                    + "have no slope between; SoftmaxExplorer, EXP3, EXP4 and GradientBandit have probabilities that move with their records")
+    var head = bd_head_of(a, q, where)
+    var sampled = bd_is_sampled(head.kind())
+    if sampled and taken:
+        raise Error("ValueError: " + where + ": suggest answers no propensities of a Thompson sampler: arm_probabilities has its probabilities, and their "
+                    + "gradient")
+    if not sampled and not bd_is_weighed(head.kind()):
+        raise Error("NotImplementedError: " + where + ": the probabilities of " + _policy_name(head.kind()) + " step from one arm to another and have no "
+                    + "slope between; SoftmaxExplorer, EXP3, EXP4, GradientBandit and the Thompson samplers have probabilities that move with their records")
+    if sampled:
+        _judged(head, where)
+    var rounds = _rounds_of(head^, a, q, n, where)
     var p = rounds.head.places()
+    if q[unsafe_offset=I_WRT] == 2:
+        _taken(p.d > 0, "contexts", where)
+    if sampled:
+        if q[unsafe_offset=I_WRT] == 1:
+            _taken(False, "advice", where)
+        var by_contexts = q[unsafe_offset=I_WRT] == 2
+        var given = _shaped(a, q, name, [n, p.k], where)
+        var made = WordAnswers(bd_any_there(a, q))
+        var place = made.add("gradient", [n, p.d]) if by_contexts else made.add("gradient", _one(p.total()))
+        bd_thompson_bar_on[C](rounds, given, by_contexts, place)
+        made.mint(result)
+        return
     var advised = q[unsafe_offset=I_WRT] == 1
     if advised:
         _taken(bd_has_experts(rounds.head.kind()), "advice", where)

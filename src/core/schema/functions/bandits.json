@@ -258,7 +258,7 @@
     },
     {
       "name": "arm_probabilities",
-      "doc": "The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms).",
+      "doc": "The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws. They carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms).",
       "signature": ["state", "contexts", "arm_features", "advice", "n_rounds", "pending", "*", "device"],
       "entry": {"operation": 5},
       "arrays": ["state", "contexts", "arm_features", "advice"], "params": ["n_rounds", "pending", "device"],
@@ -269,12 +269,14 @@
     },
     {
       "name": "arm_probabilities_vjp",
-      "doc": "The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.",
-      "signature": ["state", "grad_probabilities", "advice", "wrt", "*", "device"],
+      "doc": "The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, of SoftmaxExplorer, BernoulliTS and GaussianTS in the sums of the arms' rewards, and of LinTS and LogisticTS in the coefficients and the inverse factors the draws are made of; the counts and the settings are constants, and their places hold 0. In a context of zeros every draw is the same point, and the gradient is 0. A Thompson sampler's is served where arm_probabilities is. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.",
+      "signature": ["state", "grad_probabilities", "contexts", "advice", "wrt", "*", "device"],
       "entry": {"operation": 13},
-      "arrays": ["state", {"like": "grad", "name": "grad_probabilities", "doc": "The number's gradient in the probabilities, (n, n_arms)."}, "advice"],
-      "params": [{"like": "chance_wrt", "name": "wrt"}, "device"], "outputs": {"like": "arm_scores_vjp"},
-      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "arms", "text": "ValueError: mojolearn.bandits: wrt must be 'state' or 'advice', got 'arms'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+      "arrays": ["state", {"like": "grad", "name": "grad_probabilities", "doc": "The number's gradient in the probabilities, (n, n_arms)."}, "contexts", "advice"],
+      "params": [
+        {"name": "wrt", "type": "enum", "default": "state", "pack": {"int": 112}, "spellings": {"state": 0, "advice": 1, "contexts": 2}, "enum_text": "ValueError: mojolearn.bandits.arm_probabilities_vjp: wrt must be 'state', 'contexts' or 'advice', got {repr}", "kind_texts": ["ValueError: mojolearn.bandits.arm_probabilities_vjp: wrt must be 'state', 'contexts' or 'advice', got {repr}", "ValueError: mojolearn.bandits.arm_probabilities_vjp: wrt must be 'state', 'contexts' or 'advice', got {repr}", "ValueError: mojolearn.bandits.arm_probabilities_vjp: wrt must be 'state', 'contexts' or 'advice', got {repr}", "", "ValueError: mojolearn.bandits.arm_probabilities_vjp: wrt must be 'state', 'contexts' or 'advice', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'state', the record, 'contexts', of LinTS and LogisticTS, or 'advice', of EXP4."},
+        "device"], "outputs": {"like": "arm_scores_vjp"},
+      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "arms", "text": "ValueError: mojolearn.bandits.arm_probabilities_vjp: wrt must be 'state', 'contexts' or 'advice', got 'arms'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
     },
     {
       "name": "arm_statistics",

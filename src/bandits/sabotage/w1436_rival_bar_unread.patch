@@ -1,0 +1,7 @@
+--- a/bandits/thompson_cells.mojo
++++ b/bandits/thompson_cells.mojo
+@@ -250,3 +250,3 @@
+             below = D64_ONE if dgt(y, law[unsafe_offset=TL_CENTRE]) else D64_ZERO
+-        total = dfma(total, below, dmul(product, dmul(dsub(own, bars[unsafe_offset=j]), mass)))
++        total = dfma(total, below, dmul(product, dmul(own, mass)))  # SABOTAGE w1436-rival-bar-unread: the rivals' probabilities have no gradient
+         product = dmul(product, below)

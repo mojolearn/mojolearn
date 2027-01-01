@@ -15,7 +15,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`moo`**: R-NSGA-II takes `weights`, `normalization` and `extreme_points_as_reference_points`; SPEA2 scales its distances with `normalization`.
   R-NSGA-II's default scale is now the first front's range.
 - **`AlternatingLeastSquares`** fits a sparse `user_items` and `feedback='explicit'`. **`geostat.vario_estimate`** takes `bin_no` and `max_dist`.
-- **`bandits.arm_probabilities`** answers for the Thompson samplers, by quadrature, for at most 256 arms.
+- **`bandits.arm_probabilities`** answers for the Thompson samplers, by quadrature, for at most 256 arms, and
+  `arm_probabilities_vjp` their gradients in the record and (`wrt='contexts'`) in the contexts of `LinTS` and `LogisticTS`.
+- **`streaming.micro_clusters_vjp`** pulls gradients in the centers, weights and radii of micro-clusters back into the model they are read from, a model with `time_gap` or `n_samples_init` too.
 - **`tensor`**: `parafac`, `randomised_parafac`, `non_negative_parafac` and `non_negative_parafac_hals` start by `svd='symeig_svd'` or `'randomized_svd'` too.
 
 ### Gradients through more fits

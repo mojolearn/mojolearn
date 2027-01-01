@@ -210,6 +210,20 @@ def bd_probabilities_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
     c.finish()
 
 
+def bd_laws_on[C: WordColumn](mut c: C, head: BdHead, rows: Int, to: Int) raises:
+    """The laws of a Thompson sampler's draws in `rows` rounds, TL_LEN words an arm and round, to `to`."""
+    var p = head.places()
+    var kind = head.kind()
+    var units = rows * p.k
+    var a = QuadArgs(to)
+    if bd_is_linear(kind):
+        c.run[BC_LAW, BK_LIN_TS](units, p.wide(), 0, 8 * (p.d + 2) * (p.d + 2), a)
+    elif kind == BK_BETA:
+        c.run[BC_LAW, BK_BETA](units, 0, 0, 200, a)
+    else:
+        c.run[BC_LAW, BK_NORMAL](units, 0, 0, 20, a)
+
+
 def bd_thompson_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
     """The probability of each arm, (n, K), of a Thompson sampler whose arms' draws are independent (bandits/thompson_cells.mojo): of one round where
     no context tells two apart, which every round then has."""
@@ -226,13 +240,7 @@ def bd_thompson_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
     c.put(0, rounds.frame())
     rounds.load[C](c)
     var units = rows * p.k
-    var a = QuadArgs(laws)
-    if bd_is_linear(kind):
-        c.run[BC_LAW, BK_LIN_TS](units, p.wide(), 0, 8 * (p.d + 2) * (p.d + 2), a)
-    elif kind == BK_BETA:
-        c.run[BC_LAW, BK_BETA](units, 0, 0, 100, a)
-    else:
-        c.run[BC_LAW, BK_NORMAL](units, 0, 0, 20, a)
+    bd_laws_on[C](c, head, rows, laws)
     # (9 pieces an arm, 16 nodes a piece, a factor an arm)
     if kind == BK_BETA:
         c.run[BC_CHANCE, 1](units, 0, 0, 144 * p.k * p.k * 2000, QuadArgs(laws, odds))

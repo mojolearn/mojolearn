@@ -11,11 +11,12 @@ from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from optimize.word_given import WordGiven, WordIds
 from bandits.check import bd_check_on, bd_check_room
-from bandits.decide import BdRounds, bd_chances_on, bd_shares_on
+from bandits.decide import BdRounds, bd_chances_on, bd_laws_on, bd_shares_on
 from bandits.learn import bd_listed_on, bd_solved_on
 from bandits.pull_cells import bd_width_parts
+from bandits.thompson_cells import TL_LEN
 from bandits.words import (
-    BC_ADVISE, BC_ARM_BACK, BC_BENT, BC_BETA_BACK, BC_COPY, BC_CROSS_BACK, BC_CURVE_BACK, BC_FOLD, BC_GAIN, BC_GRAM_BACK, BC_HALF, BC_INVERSE_BACK, BC_LEAN_BACK,
+    BC_ADVISE, BC_ARM_BACK, BC_BENT, BC_BETA_BACK, BC_CHANCE_BACK, BC_COPY, BC_LINEAR_BACK, BC_CROSS_BACK, BC_CURVE_BACK, BC_FOLD, BC_GAIN, BC_GRAM_BACK, BC_HALF, BC_INVERSE_BACK, BC_LEAN_BACK,
     BC_LOGIT, BC_LOGIT_BACK, BC_LOWER, BC_ODDS_BACK, BC_PROB_BACK, BC_PROB_PART, BC_RECORD_BACK, BC_REWARD_BACK, BC_RIGHT, BC_ROUND_BACK,
     BC_SHARED_BACK, BC_SLOPES, BC_STATE_BACK, BC_TALLY, BC_TIMES, BC_TOLD_BACK, BC_UPPER, BC_USUAL, BC_WIDTH_BACK, BK_BETA, BK_EPSILON, BK_EXP3, BK_EXP4,
     BK_GRADIENT, BK_KL, BK_LIN_TS, BK_LIN_UCB, BK_LOGIT_TS, BK_LOGIT_UCB, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BdPlaces, F_AH, F_ARM, F_COUNT,
@@ -97,6 +98,57 @@ def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: 
         else:  # (UCB1's width has no part of the sums: a mean's slope)
             c.run[BC_ARM_BACK, BK_EPSILON](p.k, 0, 0, 10, a)
     c.give(answer, p.total(), to.address, False, to.there)
+    c.finish()
+
+
+def bd_thompson_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, by_contexts: Bool, to: WordGiven) raises:
+    """Of the gradients `bar` in a Thompson sampler's probabilities (bd_thompson_on) that in its record, or (`by_contexts`) in its contexts, to `to`. What
+    the probabilities are made of is the centre and the width of each arm's draw (bandits/thompson_cells.mojo), and those pass theirs on as a mean and a
+    bound's width do. Where no context tells two rounds apart the rounds' gradients are added first."""
+    ref head = rounds.head
+    var p = head.places()
+    var kind = head.kind()
+    var n = rounds.n
+    var runs = bd_runs(n)
+    var linear = bd_is_linear(kind)
+    var rows = n if linear else 1
+    var units = rows * p.k
+    var count = n * p.d if by_contexts else p.total()
+    var by_width = linear and not by_contexts
+    var room = _Room(rounds.end())
+    var g = room.part(rounds.cells())
+    var answer = room.part(count)
+    var laws = room.part(TL_LEN * units)
+    var parts = room.part(0 if linear else p.k * runs)
+    var folded = room.part(0 if linear else p.k)
+    var centre = room.part(units)
+    var width = room.part(units)
+    var turned = room.part(units * bd_width_parts(p.d, 0) if by_width else 0)
+    var c = C(room.end, 1)
+    c.put(0, rounds.frame())
+    rounds.load[C](c)
+    c.load(g, bar.address, rounds.cells(), False, bar.there)
+    bd_laws_on[C](c, head, rows, laws)
+    if not by_contexts:
+        c.run[BC_COPY](count, 0, 0, 1, QuadArgs(answer))
+    if not linear:
+        c.run[BC_PROB_PART](p.k * runs, 0, 0, n // runs, QuadArgs(g, runs, parts))
+        c.run[BC_FOLD](p.k, 0, 0, runs, QuadArgs(folded, parts, runs))
+    # (9 pieces an arm, 16 nodes a piece, a factor and a density an arm)
+    if kind == BK_BETA:
+        c.run[BC_CHANCE_BACK, 1](units, 0, 0, 144 * p.k * (p.k * 2200 + 3200), QuadArgs(laws, folded, answer + p.sums()))
+    else:
+        c.run[BC_CHANCE_BACK, 0](units, 0, 0, 144 * p.k * p.k * 150, QuadArgs(laws, g if linear else folded, centre, width))
+    if by_contexts:
+        c.run[BC_LINEAR_BACK, 3](n, 2 * p.d, 0, 24 * p.k * (p.d + 2) * (p.d + 2), QuadArgs(centre, answer, 0, width))
+    elif linear:
+        var a = QuadArgs(width, turned, answer + p.inverse(), F_LEN + p.inverse())
+        c.run[BC_WIDTH_BACK, 1](units, 0, 0, 24 * (p.d + 2) * (p.d + 2), a)
+        c.run[BC_RECORD_BACK, 1](p.k * p.d * p.d, 0, 0, 3 * n, a)
+        c.run[BC_RECORD_BACK, 0](p.k * p.d, 0, 0, 3 * n, QuadArgs(centre, 0, answer + p.theta(), F_LEN + p.theta()))
+    elif kind == BK_NORMAL:
+        c.run[BC_ARM_BACK, BK_NORMAL](p.k, 0, 0, 10, QuadArgs(centre, answer))
+    c.give(answer, count, to.address, False, to.there)
     c.finish()
 
 

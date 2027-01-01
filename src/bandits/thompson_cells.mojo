@@ -15,12 +15,19 @@ the least above the one before, so nothing is sorted or kept.
 
 An arm whose law has no width (a context of zeros, alpha = 0) is a point, and of points that are equal the first arm is taken, as BC_LARGEST does.
 
-COST: an arm of K has about 9 K pieces of a normal law (a Beta law adds one a doubling of its reach), 16 nodes each, K factors a node. Pure functions
-of words; no allocation, no state."""
+THE GRADIENT, of g_k the one in P(arm k). Integrating by parts, with q_j(y) = sum_(k != j) (g_j - g_k) f_k(y) prod_(i != j, k) F_i(y),
+    in the centre of a normal draw j   integral of f_j q_j dy,      in its width   integral of f_j (y - c_j) / s_j q_j dy,
+    in the sum S of an arm's rewards, a = a0 + S and b = b0 + n - S   -integral of (dF_j / dS) q_j dy,
+    dF_j / dS (y) = integral up to y of f_j(t) (t - E t) dt,   E t = psi(a) - psi(b),   t the log-odds log(B / (1 - B)).
+The last one is added up from piece to piece, and inside a piece by 16 nodes from its start to y. An arm whose law is a point (every arm's is then one)
+has no slope: its probability is 0 or 1 and steps.
+
+COST: an arm of K has about 9 K pieces of a normal law (a Beta law adds one a doubling of its reach), 16 nodes each, K factors a node; the gradient
+the same pieces and nodes, a density beside each factor. Pure functions of words; no allocation, no state."""
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfma, dfrom_f32, dgt, dle, dlog, dlt, dmin, dmul, dneg, dsqrt, dsub, dto_f32,
 )
-from core.special_d64 import sd_expit, sd_ndtr, sd_softplus
+from core.special_d64 import sd_digamma, sd_expit, sd_ndtr, sd_softplus
 from core.special_dist_d64 import gl16_at
 from core.tails_d64 import d_betainc, d_log_beta
 from optimize.quad_words import QuadArgs
@@ -28,12 +35,16 @@ from bandits.arm_cells import bd_posterior
 from bandits.linear_cells import bd_whitened
 from bandits.words import BK_BETA, BK_LIN_TS, BK_NORMAL, BW, F_AN, F_AS, F_AT, F_D, F_K, F_P0, F_P1, F_X, fw
 
-#: an arm's law: its centre and width, and of a Beta law a and b
+#: an arm's law: its centre and width, of a Beta law a and b, and what its density needs to hold 1: of a normal law 1 / (s sqrt(2 pi)), 0 of a point,
+#: of a Beta law the logarithm of the factor
 comptime TL_CENTRE = 0
 comptime TL_WIDTH = 1
 comptime TL_A = 2
 comptime TL_B = 3
-comptime TL_LEN = 4
+comptime TL_SCALE = 4
+comptime TL_LEN = 5
+
+comptime _OVER_ROOT_2PI = UInt64(0x3FD9884533D43651)  # 1 / sqrt(2 pi)
 
 #: past 8.5 widths a normal law holds less than 1e-16
 comptime _NORMAL_REACH = UInt64(0x4021000000000000)
@@ -62,6 +73,7 @@ def bd_law[KIND: Int](u: Int, a: QuadArgs, w: BW, own: BW):
         to[unsafe_offset=TL_WIDTH] = dsqrt(dadd(ddiv(D64_ONE, first), ddiv(D64_ONE, second)))
         to[unsafe_offset=TL_A] = first
         to[unsafe_offset=TL_B] = second
+        to[unsafe_offset=TL_SCALE] = dneg(d_log_beta(first, second))
     elif KIND == BK_NORMAL:
         var precision = D64_ZERO
         to[unsafe_offset=TL_CENTRE] = bd_posterior(w, arm, precision)
@@ -75,6 +87,9 @@ def bd_law[KIND: Int](u: Int, a: QuadArgs, w: BW, own: BW):
             mean = dfma(x[unsafe_offset=p], theta[unsafe_offset=p], mean)
         to[unsafe_offset=TL_CENTRE] = mean
         to[unsafe_offset=TL_WIDTH] = dmul(w[unsafe_offset=F_P0], dsqrt(bd_whitened(w, row, arm, own, own.unsafe_offset(d))))
+    comptime if KIND != BK_BETA:
+        var width = to[unsafe_offset=TL_WIDTH]
+        to[unsafe_offset=TL_SCALE] = ddiv(_OVER_ROOT_2PI, width) if dgt(width, D64_ZERO) else D64_ZERO
 
 
 @always_inline
@@ -201,3 +216,98 @@ def bd_chance[BETA: Bool](u: Int, a: QuadArgs, w: BW):
                 won = dfma(mass, _all_below[BETA](laws, k, arm, y), won)
         at = end
     w[unsafe_offset=a.i1 + u] = ddiv(won, whole)
+
+
+# ---------------------------------------------------------------- the gradient
+
+
+@always_inline
+def _mass[BETA: Bool](law: BW, y: D64) -> D64:
+    """An arm's density at y."""
+    var scale = law[unsafe_offset=TL_SCALE]
+    comptime if BETA:
+        return dexp(dadd(_beta_log(law, y), scale))
+    else:
+        return dmul(scale, _density[False](law, D64_ZERO, y))
+
+
+@always_inline
+def _rivals[BETA: Bool](laws: BW, bars: BW, k: Int, arm: Int, y: D64) -> D64:
+    """q_arm(y) of the module note, in one pass over the other arms: with the factor F and the term t of each, the sum goes on as sum F + product t."""
+    var product = D64_ONE
+    var total = D64_ZERO
+    var own = bars[unsafe_offset=arm]
+    for j in range(k):  # the other arms
+        if j == arm:
+            continue
+        var law = laws.unsafe_offset(TL_LEN * j)
+        var below: D64
+        var mass = D64_ZERO
+        if dgt(law[unsafe_offset=TL_WIDTH], D64_ZERO):
+            below = _below[BETA](law, y)
+            mass = _mass[BETA](law, y)
+        else:
+            below = D64_ONE if dgt(y, law[unsafe_offset=TL_CENTRE]) else D64_ZERO
+        total = dfma(total, below, dmul(product, dmul(dsub(own, bars[unsafe_offset=j]), mass)))
+        product = dmul(product, below)
+    return total
+
+
+@always_inline
+def _leaned(law: BW, mean: D64, low: D64, high: D64) -> D64:
+    """The integral of a Beta law's f(t) (t - mean) from `low` to `high`, one piece."""
+    var half = dmul(D64_HALF, dsub(high, low))
+    var middle = dmul(D64_HALF, dadd(high, low))
+    var total = D64_ZERO
+    for t in range(16):  # the nodes
+        var node = D64_ZERO
+        var weight = D64_ZERO
+        gl16_at(t >> 1, node, weight)
+        var y = dfma(half, node if (t & 1) == 0 else dneg(node), middle)
+        total = dfma(dmul(weight, _mass[True](law, y)), dsub(y, mean), total)
+    return dmul(half, total)
+
+
+@always_inline
+def bd_chance_back[BETA: Bool](u: Int, a: QuadArgs, w: BW):
+    """BC_CHANCE_BACK. Of the gradients at i1 + K row in the probabilities of row u // K, whose laws stand at i0 + TL_LEN K row, that in arm u % K's law
+    (module note): in its centre, to i2 + u, and its width, to i3 + u; of a Beta law in the sum of the arm's rewards, to i2 + u."""
+    var k = fw(w, F_K)
+    var row = u // k
+    var arm = u - row * k
+    var laws = w.unsafe_offset(a.i0 + TL_LEN * k * row)
+    var bars = w.unsafe_offset(a.i1 + k * row)
+    var law = laws.unsafe_offset(TL_LEN * arm)
+    var centre = law[unsafe_offset=TL_CENTRE]
+    var width = law[unsafe_offset=TL_WIDTH]
+    var first = D64_ZERO
+    var second = D64_ZERO
+    if dgt(width, D64_ZERO):
+        var mean = D64_ZERO
+        var told = D64_ZERO  # dF / dS at the piece's start
+        comptime if BETA:
+            mean = dsub(sd_digamma(law[unsafe_offset=TL_A]), sd_digamma(law[unsafe_offset=TL_B]))
+        var at = dsub(centre, _reach[BETA](law, True))
+        var high = dadd(centre, _reach[BETA](law, False))
+        while dlt(at, high):  # the pieces
+            var end = _next_cut[BETA](laws, k, at, high)
+            var half = dmul(D64_HALF, dsub(end, at))
+            var middle = dmul(D64_HALF, dadd(end, at))
+            for t in range(16):  # the nodes
+                var node = D64_ZERO
+                var weight = D64_ZERO
+                gl16_at(t >> 1, node, weight)
+                var y = dfma(half, node if (t & 1) == 0 else dneg(node), middle)
+                var share = dmul(dmul(half, weight), _rivals[BETA](laws, bars, k, arm, y))
+                comptime if BETA:
+                    first = dsub(first, dmul(share, dadd(told, _leaned(law, mean, at, y))))
+                else:
+                    share = dmul(share, _mass[False](law, y))
+                    first = dadd(first, share)
+                    second = dfma(share, ddiv(dsub(y, centre), width), second)
+            comptime if BETA:
+                told = dadd(told, _leaned(law, mean, at, end))
+            at = end
+    w[unsafe_offset=a.i2 + u] = first
+    comptime if not BETA:
+        w[unsafe_offset=a.i3 + u] = second
