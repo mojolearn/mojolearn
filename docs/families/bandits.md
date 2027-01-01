@@ -10,9 +10,10 @@ rounds; regret. A policy is one float64 array, its record, and the ask / tell wo
 | `words.mojo` | the record and where its parts stand, the frame of a column's words, the launches |
 | `arm_cells.mojo` | the policies without contexts: bounds, draws, probabilities, the choice, what rounds teach, one function a launch |
 | `linear_cells.mojo` | the regressions: sums, factors, the shared part's elimination, Newton's step, scores and their gradients |
+| `pull_cells.mojo` | the gradient of the arms' numbers in the record of a regression, and of the record a batch leaves in the batch and in the record before |
 | `value_cells.mojo` | off-policy estimators, regret, their gradients |
 | `cells.mojo` | one unit of a launch, and the two columns it runs on (`optimize/word_column.mojo`) |
-| `decide.mojo`, `learn.mojo`, `value.mojo` | the drivers: choices and probabilities; `observe`; values and regret |
+| `decide.mojo`, `learn.mojo`, `pull.mojo`, `value.mojo` | the drivers: choices and probabilities; `observe`; the gradients of `observe` and of the scores in the record; values and regret |
 | `check.mojo` | the counts of arms, rewards and probabilities that are out of range |
 | `record.mojo`, `admit.mojo`, `bandits_fn_entry.mojo` | the record's settings, the request, the C table |
 | `rules_bandits.mojo` | the gradients inside a recorded program, rules 22980 to 22987 |
@@ -39,6 +40,21 @@ The logistic policies keep a normal law of each arm's coefficients and move it b
 `log(1 + c) / c` with c the step's length times the longest context, which every step lowers the objective with, then the curvature at the
 end (Laplace's approximation).
 
+## The gradients
+
+A record's settings and counts are constants; everything else in it that a function reads has a gradient. `arm_scores` is
+differentiated in the record (but of `BernoulliTS`, whose Beta draws are made by acceptance and rejection, and step), in the contexts and
+in the arms' features; `arm_probabilities` and the propensities of `suggest` in the record and in EXP4's advice; `observe` in the rewards,
+the record before, the contexts, the arms' features, the advice and the propensities. So a loss on a later choice goes back through
+every batch the policy was told.
+
+For a regression the coefficients solve one symmetric system K c = h, so a gradient c' in them is l = K^-1 c' in h and
+-(l c^T + c l^T) / 2 in K; the gradients in `V_a`, `C_a` and `V0` are pulled back through the two Cholesky factors
+(`pull_cells.mojo` has the formulas). A logistic policy's is the gradient of the most likely coefficients, where Newton's steps end, and
+not of the steps. Of a matrix of sums of products the lower triangle is read, by `observe` and so by its gradient.
+
+The gradient functions have no gradient of their own: a second derivative is refused in words.
+
 ## What the host reads
 
 The record's 24 settings, by which the work is laid out (counted where the record lies on a GPU), and how many arms, rewards and
@@ -46,5 +62,7 @@ probabilities are out of range. `estimate_policy_value`, `cumulative_regret` and
 
 ## Order of the sums
 
-Sums over rounds are in runs of 256 whose sums are added in order; an arm's sums of products go over its own rounds in their order, one
-thread an entry.
+Sums over rounds are in runs of 256 whose sums are added in order. What belongs to the arm taken (counts, rewards, EXP3's gains) is made
+in one pass: a run's thread reads its rounds once and adds each to its arm's place of that run. The gradient policy's step is made of the
+batch's counts and sums of each arm and reads no round. Every expert of EXP4 reads every round, since each counts for all of them. An
+arm's sums of products go over its own rounds in their order, one thread an entry.

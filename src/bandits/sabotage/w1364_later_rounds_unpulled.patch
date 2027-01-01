@@ -1,8 +1,8 @@
 diff --git a/bandits/value_cells.mojo b/bandits/value_cells.mojo
 --- a/bandits/value_cells.mojo
 +++ b/bandits/value_cells.mojo
-@@ -184,3 +184,3 @@
-     for e in range(r * BD_RUN, i + 1):  # the run up to here
--        total = dadd(total, w[unsafe_offset=_place(w, a, e)])
+@@ -185,3 +185,3 @@
+         var at = _place(w, a, e)
+-        total = dadd(total, w[unsafe_offset=at])
 +        total = dadd(total, w[unsafe_offset=a.i0 + e])  # SABOTAGE (w1364-later-rounds-unpulled)
-     w[unsafe_offset=a.i4 + _place(w, a, i) - a.i0] = total
+         w[unsafe_offset=a.i4 + at - a.i0] = total

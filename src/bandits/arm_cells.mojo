@@ -414,7 +414,8 @@ def _told[FORM: Int](i: Int, arm: Int, a: QuadArgs, w: BW) -> D64:
         comptime if FORM == GF_SHARE:
             return ddiv(v, p)
         else:
-            return dneg(ddiv(dsub(D64_ONE, v), dadd(p, w[unsafe_offset=F_P0])))
+            p = dadd(p, w[unsafe_offset=F_P0])
+            return dneg(ddiv(dsub(D64_ONE, v), p))
 
 
 @always_inline
@@ -601,7 +602,8 @@ def _odds_slope[FORM: Int](w: BW, i: Int, arm: Int, a: QuadArgs) -> D64:
     else:
         over = dsub(D64_ONE, v)
         p = dadd(p, w[unsafe_offset=F_P0])
-    return dmul(w[unsafe_offset=F_P1], ddiv(ddiv(over, p), p))
+    var slope = ddiv(ddiv(over, p), p)
+    return dmul(w[unsafe_offset=F_P1], slope)
 
 
 @always_inline

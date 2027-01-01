@@ -533,6 +533,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
   by the direct method or doubly robust, with its standard error. In a recording Session its value has a gradient in the policy's
   probabilities, so a network is trained as a policy by it. `choose_arms` makes a policy of any model's predictions, and
   `cumulative_regret` is the curve policies are compared by.
+- **A bandit policy is differentiated through what it learns:** `bandits.observe` carries gradients in the rewards, the record before, the
+  contexts, the arms' features, EXP4's advice and the propensities, `arm_scores` in the record and the contexts, and `arm_probabilities`
+  and `suggest` in the record and the advice.
 
 ### Gradients through implicit solves
 

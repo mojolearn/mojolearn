@@ -1,0 +1,8 @@
+diff --git a/bandits/pull_cells.mojo b/bandits/pull_cells.mojo
+--- a/bandits/pull_cells.mojo
++++ b/bandits/pull_cells.mojo
+@@ -247,3 +247,3 @@
+         twice = dfma(_joined(w, a.i5, a.i6, arm, q, d), _joined(w, a.i7, a.i8, arm, p, d), twice)
+-        total = trsm_term_d64(D64_HALF, twice, total)
++        total = trsm_term_d64(D64_ZERO, twice, total)  # SABOTAGE (w1392-coefficients-unpulled)
+     w[unsafe_offset=a.i4 + u] = total

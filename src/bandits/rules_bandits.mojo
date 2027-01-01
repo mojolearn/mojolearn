@@ -14,7 +14,7 @@ answer:
   arm_statistics         g at the numbers' places in the record, a mean's over its count
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RULE_NE, RuleBuild, RuleCall, rule_mark
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 
@@ -224,9 +224,13 @@ def _looked(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         counts = r.keep_output(0, dims)
     var g = r.gradient()
     if call.output == 1:
-        # (an arm never taken has the mean 0 whatever its sum is: 1 stands for its count, and no sum of it ever moves)
+        # (an arm never taken has the mean 0 whatever its sum is: 1 stands for its count, and its gradient is 0)
         var none = r.backward.number(counts, Float32(0))
-        g = r.backward.div(g, r.backward.add(counts, r.backward.compare(RULE_EQ, counts, none)))
+        var never = r.backward.compare(RULE_EQ, counts, none)
+        var some = r.backward.compare(RULE_NE, counts, none)
+        var over = r.backward.add(counts, never)
+        var moved = r.backward.mul(g, some)
+        g = r.backward.div(moved, over)
     var line = r.backward.reshape(g, List[Int](length=1, fill=count))
     r.give(held, r.backward.pad(line, 0, at, length - at - count))
     return True

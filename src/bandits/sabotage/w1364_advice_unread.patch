@@ -1,8 +1,8 @@
 diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
 --- a/bandits/arm_cells.mojo
 +++ b/bandits/arm_cells.mojo
-@@ -404,3 +404,3 @@
-             if advice != 0:
--                share = w[unsafe_offset=advice + (i * experts + m) * k + arm]
-+                share = D64_ONE  # SABOTAGE (w1364-advice-unread)
-             elif arm == m:
+@@ -450,3 +450,3 @@
+         var arm = fw(arms, i)
+-        var share = advice[unsafe_offset=i * a.i5 * k + arm]
++        var share = D64_ONE  # SABOTAGE (w1364-advice-unread)
+         total = dfma(share, _told[FORM](i, arm, a, w), total)

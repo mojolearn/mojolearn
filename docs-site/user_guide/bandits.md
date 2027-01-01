@@ -65,4 +65,7 @@ value, error = estimate_policy_value(reward, action, action_dist, pscore, predic
 normalizes the weights, `'dm'` believes the model's predictions, and `'dr'` joins the two: it is right where either is.
 In a recording `mojolearn.ops` Session the value has a gradient in `action_dist`, so a network is trained as a policy by it.
 
+In such a Session a policy can also be trained through what it learns: `observe` carries gradients in the rewards, the contexts and the
+record before, and `arm_scores` in the record, so a network that makes the contexts is trained by the choices they lead to.
+
 `cumulative_regret(mean_rewards, arms)` adds up what the choices cost against the best arm, where the true means are known.
