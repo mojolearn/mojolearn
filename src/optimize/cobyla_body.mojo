@@ -508,8 +508,9 @@ def _best_vertex(x: _Simplex, ws: PF, mu: Float32) -> Int:
     return best
 
 
-def _to_pole(x: _Simplex, ws: PF, mu: Float32) -> Bool:
-    """The best vertex becomes the pole; False when the simplex is flat to rounding."""
+def _to_pole(x: _Simplex, ws: PF, mu: Float32, held: Bool) -> Bool:
+    """The best vertex becomes the pole; False when the simplex is flat to rounding. `held`: the inverse was found to hold
+    (`_inverse_holds`, n^3 products) since the simplex last changed: it is tested again only where the pole moves."""
     var n = x.n
     var j = _best_vertex(x, ws, mu)
     if j < n:
@@ -525,7 +526,7 @@ def _to_pole(x: _Simplex, ws: PF, mu: Float32) -> Bool:
             for k in range(n):  # small-loop(over the faces)
                 acc = _nd_add(acc, ws[unsafe_offset=x.simi + k * n + i])
             ws[unsafe_offset=x.simi + j * n + i] = -acc
-    if not _inverse_holds(x, ws):
+    if (j < n or not held) and not _inverse_holds(x, ws):
         return False
     if j < n:
         _swap(ws, x.f + j, x.f + n)
@@ -574,7 +575,7 @@ def _replace(x: _Simplex, ws: PF, j: Int, d: PF, f: Float32, c: Float32, con: PF
     ws[unsafe_offset=x.c + j] = c
     for i in range(x.m):  # small-loop(over the constraints)
         ws[unsafe_offset=x.con + j * x.m + i] = con[unsafe_offset=i]
-    return _to_pole(x, ws, mu)
+    return _to_pole(x, ws, mu, True)
 
 
 def _models(x: _Simplex, o: _Step, ws: PF, rows: PF, linear: Int):
@@ -836,7 +837,7 @@ def cobyla_solve[ASKS: Bool = False](t: Int, x0: PF, first: PF, a: PF, q: PI, ds
         var fall = Float32(0)     # what the models say the step takes off the objective and the violation
         var relief = Float32(0)
         for tries in range(n + 2):  # small-loop(over the vertices: a round moves the pole to one of less violation)
-            fine = _to_pole(x, ws, mu)
+            fine = _to_pole(x, ws, mu, tr > 1 or tries > 0)  # (the first simplex is tested here once, a later one where it changed)
             if not fine:
                 break
             _models(x, o, ws, rows, linear)
@@ -963,7 +964,7 @@ def cobyla_solve[ASKS: Bool = False](t: Int, x0: PF, first: PF, a: PF, q: PI, ds
             delta = opt_max(_nd_mul(Float32(0.5), rho), next_rho)
             rho = next_rho
             mu = opt_max(_EPS, opt_min(mu, _spread(x, ws)))
-            if not _to_pole(x, ws, mu):
+            if not _to_pole(x, ws, mu, True):
                 status = CB_ROUNDING
                 break
     if status == CB_SMALL_RADIUS and short and nf < maxfev and (
