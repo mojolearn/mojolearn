@@ -569,7 +569,7 @@ classdef Sequential < mojolearn.Model
             %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
             %   nonlinearity: The units' activation, 'tanh' or 'relu' (float32 models)
             %     (int|float|bool|str|None|tuple|list, default "tanh").
-            %   bias: Learn the gates' biases; False leaves them out (float32 models)
+            %   bias: Learn the units' biases; False leaves them out (float32 models)
             %     (int|float|bool|str|None|tuple|list, default true).
             %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
             %     (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one

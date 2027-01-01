@@ -33404,7 +33404,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -33418,7 +33418,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -33430,7 +33430,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -33442,7 +33442,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -33454,7 +33454,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33467,7 +33467,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33480,7 +33480,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33493,7 +33493,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33506,7 +33506,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33519,7 +33519,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33532,7 +33532,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -33544,7 +33544,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -33557,7 +33557,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -33834,7 +33834,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -33848,7 +33848,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -33860,7 +33860,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -33872,7 +33872,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -33884,7 +33884,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33897,7 +33897,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33910,7 +33910,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33923,7 +33923,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33936,7 +33936,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33949,7 +33949,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -33962,7 +33962,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -33974,7 +33974,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -33987,7 +33987,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -34264,7 +34264,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -34278,7 +34278,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -34290,7 +34290,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -34302,7 +34302,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -34314,7 +34314,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34327,7 +34327,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34340,7 +34340,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34353,7 +34353,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34366,7 +34366,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34379,7 +34379,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34392,7 +34392,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -34404,7 +34404,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -34417,7 +34417,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -34690,7 +34690,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -34704,7 +34704,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -34716,7 +34716,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -34728,7 +34728,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -34740,7 +34740,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34753,7 +34753,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34766,7 +34766,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34779,7 +34779,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34792,7 +34792,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34805,7 +34805,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -34818,7 +34818,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -34830,7 +34830,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -34843,7 +34843,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -35119,7 +35119,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -35133,7 +35133,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -35145,7 +35145,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -35157,7 +35157,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -35169,7 +35169,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35182,7 +35182,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35195,7 +35195,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35208,7 +35208,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35221,7 +35221,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35234,7 +35234,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35247,7 +35247,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -35259,7 +35259,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -35272,7 +35272,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -35531,7 +35531,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -35545,7 +35545,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -35557,7 +35557,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -35569,7 +35569,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -35581,7 +35581,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35594,7 +35594,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35607,7 +35607,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35620,7 +35620,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35633,7 +35633,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35646,7 +35646,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -35659,7 +35659,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -35671,7 +35671,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -35684,7 +35684,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -35697,7 +35697,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
 def make_distribution(dist: String, var shape1: Optional[FunctionArray] = None, var shape2: Optional[FunctionArray] = None, var shape3: Optional[FunctionArray] = None, var shape4: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. A law says which distribution it is and is kept on the host, so the shapes, loc and scale are read there. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2. The arrays are moved in."""
+    """A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. Of shapes, a loc or a scale on the device the law stays there too. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2. The arrays are moved in."""
     var held = HeldFit()
     held.put("dist", named_text(dist))
     if shape1:
@@ -35726,7 +35726,7 @@ def make_distribution(dist: String, var shape1: Optional[FunctionArray] = None, 
     return UnivariateDistribution(wrapped=held^)
 
 def truncate(var X: FunctionArray, var lb: Optional[FunctionArray] = None, var ub: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. A law is kept on the host, so the bounds are read there. Example: truncate(Normal(), 0) has the median 0.6745. The arrays are moved in."""
+    """The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("X", X^)
     if lb:
@@ -35747,7 +35747,7 @@ def truncate(var X: FunctionArray, var lb: Optional[FunctionArray] = None, var u
     return UnivariateDistribution(wrapped=held^)
 
 def order_statistic(var law: FunctionArray, var r: FunctionArray, var n: FunctionArray, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3. The arrays are moved in."""
+    """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("law", law^)
     held.put_array("r", r^)
@@ -35766,7 +35766,7 @@ def order_statistic(var law: FunctionArray, var r: FunctionArray, var n: Functio
     return UnivariateDistribution(wrapped=held^)
 
 def abs(var law: FunctionArray, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. Example: abs(Normal()) has the density 0.7979 at 0. The arrays are moved in."""
+    """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("law", law^)
     if device:
@@ -35783,7 +35783,7 @@ def abs(var law: FunctionArray, device: Optional[String] = None) raises -> Univa
     return UnivariateDistribution(wrapped=held^)
 
 def exp(var law: FunctionArray, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1. The arrays are moved in."""
+    """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("law", law^)
     if device:
@@ -35800,7 +35800,7 @@ def exp(var law: FunctionArray, device: Optional[String] = None) raises -> Univa
     return UnivariateDistribution(wrapped=held^)
 
 def log(var law: FunctionArray, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. Example: log(Uniform(a=0, b=1)) has the mean -1. The arrays are moved in."""
+    """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("law", law^)
     if device:
@@ -38017,7 +38017,7 @@ struct CluStream(Movable):
         self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
 
     def learn_many(mut self, var X: FunctionArray) raises -> CluStream:
-        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
+        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
         var takes: List[String] = ["device"]
@@ -38031,7 +38031,7 @@ struct CluStream(Movable):
         return CluStream(wrapped=made^)
 
     def learn_one(mut self, var x: FunctionArray) raises -> CluStream:
-        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
+        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", x^)
         var takes: List[String] = ["device"]
@@ -38061,7 +38061,7 @@ struct CluStream(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def micro_clusters(mut self) raises -> FunctionOutputs:
-        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds."""
+        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["model"]
@@ -38113,7 +38113,7 @@ struct DenStream(Movable):
         self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
 
     def learn_many(mut self, var X: FunctionArray) raises -> DenStream:
-        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
+        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
         var takes: List[String] = ["device"]
@@ -38127,7 +38127,7 @@ struct DenStream(Movable):
         return DenStream(wrapped=made^)
 
     def learn_one(mut self, var x: FunctionArray) raises -> DenStream:
-        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
+        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", x^)
         var takes: List[String] = ["device"]
@@ -38157,7 +38157,7 @@ struct DenStream(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def micro_clusters(mut self) raises -> FunctionOutputs:
-        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds."""
+        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["model"]
