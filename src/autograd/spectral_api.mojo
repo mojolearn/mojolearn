@@ -222,7 +222,7 @@ def _kept_table[E: Exec](mut ex: E, kind: Int, n: Int, inverse: Bool, mut held: 
         return FP(unsafe_from_address=addr)
     var table = fft_tape_table(kind, n, inverse)
     var count = len(table)
-    var p = ex.alloc(count)
+    var p = ex.alloc_unfilled(count)
     ex.upload(p, FP(unsafe_from_address=Int(table.unsafe_ptr())), count)
     _ = len(table)  # the upload copies the words at once
     if 4 * count <= FFT_TABLE_CAP_BYTES:
@@ -272,8 +272,9 @@ def spx_pass[E: Exec](mut ex: E, src: FP, src_real: Bool, dims: List[Int], ps: F
     if packed:
         rtw = _kept_table(ex, FFT_TABLE_REAL_TWIDDLE, ps.n, False, held)
     var words = 2 * g.batch * g.line_len
-    var la = ex.alloc(words)
-    var lb = ex.alloc(words)
+    # (no zero fill: the gather writes every cell of its line, each stage every cell of the line it writes)
+    var la = ex.alloc_unfilled(words)
+    var lb = ex.alloc_unfilled(words)
     held.append(la)
     held.append(lb)
     var gather_total = g.batch * g.line_len
@@ -389,7 +390,7 @@ def spx_execute[E: Exec](mut ex: E, steps: List[SpxStep], src: FP, src_real: Boo
         elif step.kind == _STEP_RESIZE:
             next_dims[step.axis] = step.length
         var words = _grid_count(next_dims) * (1 if next_real else 2)
-        var target = dst if last else ex.alloc(words)
+        var target = dst if last else ex.alloc_unfilled(words)  # (each step writes its whole answer)
         if step.kind == _STEP_PASS:
             spx_pass[E](ex, cur, cur_real, cur_dims, step.ps, step.dst_real, target)
         elif step.kind == _STEP_WEIGHT:

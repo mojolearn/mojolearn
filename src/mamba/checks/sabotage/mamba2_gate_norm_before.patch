@@ -1,7 +1,7 @@
 diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
 --- a/mamba/impl/modules/mamba2.mojo
 +++ b/mamba/impl/modules/mamba2.mojo
-@@ -1618,6 +1618,17 @@
+@@ -1597,6 +1597,17 @@
          di,
      )
      _m2_stage_sync(ctx, trace)
@@ -16,6 +16,6 @@ diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
 +        )
 +        ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_GATE_NORM_BEFORE
 +
-     trace.record_device[DType.float32](
-         ctx, prefix + ".gnorm.gate", stages.gnorm_gate, m * di
+     trace_stage(
+         trace, ctx, prefix, ".gnorm.gate", stages.gnorm_gate, m * di
      )

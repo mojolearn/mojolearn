@@ -1,0 +1,15 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -2252,5 +2252,5 @@
+     c.use_best = _tri_word(v[_USE_BEST])
+-    c.best_model_min_trees = _int_or(v[_BEST_MIN], 1)
++    c.best_model_min_trees = 1  # SABOTAGE w1373-boosting-parameters-unread
+     c.pointwise = _truthy(v[_POINTWISE])
+-    c.border_build_max_samples = _int_or(v[_BORDER_ROWS], 200000)
++    c.border_build_max_samples = 200000  # SABOTAGE
+     c.permutation_set = not _is_none(v[_PERM_COUNT])
+@@ -2478,3 +2478,3 @@
+     words.append(Float64(_int_or(v[_DEPTH], 6)))
+-    words.append(Float64(_int_or(v[_BORDER_COUNT], 128)))
++    words.append(128.0)  # SABOTAGE
+     words.append(_float_or(v[_LR], 0.03))

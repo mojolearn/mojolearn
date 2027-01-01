@@ -4055,7 +4055,8 @@ def signature_text(f):
         for key, mark in (("state", "="), ("text", "~"), ("array", "^")):
             if how.get(key):
                 given.append("%s%s%s" % (name, mark, how[key]))
-    parts = [",".join(out), ",".join(bunch.get("tuple") or []), ",".join(dropped), ",".join(given)]
+    # (lane w1362: a bunch that is one "list", tensor_train's, is the output itself: no tuple of a Session's either)
+    parts = [",".join(out), "" if bunch.get("list") else ",".join(bunch.get("tuple") or []),",".join(dropped), ",".join(given)]
     # lane w998: a fifth part, only for a function that has one: the visible outputs that are STATES (kind "state":
     # import_model's program; "handle_of": check_cv's splitter, a state answered as a number). A Session's function node
     # answers each as a state of the session (autograd/function_node.mojo `fn_plan_build`); the kind word of

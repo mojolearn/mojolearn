@@ -190,9 +190,9 @@
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
-     {"make": {"estimator": "BCELoss", "construct": [{"param": "weight", "kind": "numbers", "value": [1.0, 2.0]}]}, "as": "$cfg_loss_1",
-      "note": "audit w673 (by hand: a refusal case): MSELoss has no weight (torch's neither); the loss with a weight of another meaning (BCELoss's per-element rescaling) refuses it at its construction (autograd/sequential_loss_spec.mojo seq_loss_spec_words)",
-      "refusal": {"contains": "weight (a per-element rescaling) is not served"}},
+     {"make": {"estimator": "BCELoss", "construct": [{"param": "weight", "kind": "numbers", "value": [1.0, 1e39]}]}, "as": "$cfg_loss_1",
+      "note": "audit w673 (by hand: a refusal case): MSELoss has no weight (torch's neither); lane w1369: BCELoss's weight, one an output, is served, and one past float32's range is refused at the construction (autograd/sequential_loss_spec.mojo seq_loss_spec_words)",
+      "refusal": {"contains": "weight[1] is not a finite float32 value"}},
      {"make": {"estimator": "CrossEntropyLoss", "construct": [{"param": "weight", "kind": "numbers", "value": [1.0, 2.0]}]}, "as": "$cfg_loss_9"},
      {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.001}]}, "as": "$cfg_opt_9"},
      {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_9"}, {"key": "optimizer", "ref": "$cfg_opt_9"}]}

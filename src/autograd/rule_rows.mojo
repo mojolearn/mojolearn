@@ -111,6 +111,7 @@ from bayesopt.rules_bayesopt import rule_rows_bayesopt
 from dmd.rules_dmd import rule_rows_dmd
 from pce.rules_pce import rule_rows_pce
 from moo.rules_moo import rule_rows_moo
+from tensordec.rules_tensordec import rule_rows_tensordec
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -298,6 +299,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_pce(operation, ask, made):  # the polynomial chaos expansions' (unit pce)
         return
     if rule_rows_moo(operation, ask, made):  # the hypervolume's, the indicators', the scalarizations', the crowding's (unit moo)
+        return
+    if rule_rows_tensordec(operation, ask, made):  # the tensor decompositions' (unit tensordec)
         return
     if _asked_of_classes(operation, ask, made):
         return

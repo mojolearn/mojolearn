@@ -13,7 +13,8 @@ scikit-learn 1.9.1 (sklearn/ensemble/_bagging.py):
     so its classes_ is every class of y. Only a member that takes no sample_weight is fitted on the gathered rows.
 
 Both Bagging routes call this module: the public door (bindings/trees_public_boost_door.mojo `_bagging_fit_bags`)
-and the META member (core/ensemble_member.mojo `_fit_bag`). The draws run on the host, one law on every column
+and the META member (core/ensemble_member.mojo `_fit_bag`), and IsolationForest's weighted fit (lane w1373,
+isolation_forest/isolation_forest_member.mojo `_weighted_fit`). The draws run on the host, one law on every column
 (the weighted draw with replacement is `xtrees/ops.mojo::weighted_sample`, the CPU column's spelling of the device
 one; the draw without replacement is the exponential-clock law below, an order-free selection). Of sample weights in a
 device slot (lane w1177) both weighted laws run there, `xtrees/ops_device_elem.mojo::weighted_units_device`, and draw the

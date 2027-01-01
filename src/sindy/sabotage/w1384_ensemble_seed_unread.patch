@@ -1,0 +1,11 @@
+--- a/sindy/admit.mojo
++++ b/sindy/admit.mojo
+@@ -706,7 +706,7 @@
+             raise refused(where, "n_candidates_to_drop must be a positive integer")
+     rule.replace = q[unsafe_offset=I_REPLACE] != 0
+     rule.mean = q[unsafe_offset=I_MEAN] != 0
+-    rule.seed = q[unsafe_offset=I_SEED]
++    rule.seed = 0
+     if rule.seed < 0 or rule.seed > 1 << 52:
+         raise refused(where, "random_state must be a nonnegative integer below 2^52")
+     return _pack_rule(rule)

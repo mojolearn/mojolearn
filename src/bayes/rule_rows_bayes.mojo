@@ -6,7 +6,7 @@ autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_bayes(operation, ask, ma
   bayes/rules_chains.mojo           rhat, ess, mcse, summary (21784)
   geostat/rules_field_pairs.mojo    vario_estimate, standard_bins (21785)
 
-WHICH UNIT COMPILES IT: `stats`, the one that holds the tables mojolearn.bayes.functions.v1 and mojolearn.geostat.functions.v1
+WHICH UNIT COMPILES IT: `stats`, the one that holds the tables mojolearn.bayes.functions.v1 and mojolearn.geostat.functions.v2
 (both bayes/function_rows_f6b.mojo's); the single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""

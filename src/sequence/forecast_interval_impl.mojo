@@ -105,11 +105,11 @@ def series_interval_impl[ETS: Bool, E: Exec](
     var info_words = 10 if ETS else 8
     var keep = addrs[6] != 0
     var a = Args()
-    a.p0 = ex.alloc(B * n)
+    a.p0 = ex.alloc_unfilled(B * n)
     ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * info_words)
     ex.upload(a.p1, fptr(addrs[1], "info"), B * info_words)
-    a.p2 = ex.alloc(B * h)
+    a.p2 = ex.alloc_unfilled(B * h)
     ex.take(a.p2, fptr(addrs[2], "mean"), B * h)
     a.p4 = ex.alloc(max(L, 1))
     if L > 0:
@@ -182,7 +182,7 @@ def arima_interval_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp:
     var width = a.i10 + a.i3 + a.i5 + a.i6 + a.i8 + 1
     a.i11 = arima_interval_stride(a.i3, a.i4, a.i5, a.i6, a.i7, a.i8, a.i9, max(a.i0 + steps - a.i2, 1))
     a.f0 = Float32(fp[0])
-    a.p0 = ex.alloc(B * steps)
+    a.p0 = ex.alloc_unfilled(B * steps)
     ex.take(a.p0, fptr(addrs[0], "point predictions"), B * steps)
     a.p4 = ex.alloc(B * width)
     ex.upload(a.p4, fptr(addrs[1], "params"), B * width)
@@ -213,7 +213,7 @@ def croston_scores_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     if B < 1 or v < 0 or v > 2 or W < 1 or H < 1 or W * H >= n:
         raise Error("croston scores: B, the windows and their steps >= 1, and an observation before the first window")
     var a = Args()
-    a.p0 = ex.alloc(B * n)
+    a.p0 = ex.alloc_unfilled(B * n)
     ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * W)
     a.p2 = ex.alloc(B * 2 * n)
@@ -252,7 +252,7 @@ def croston_conformal_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) 
     var a = Args()
     a.p0 = ex.alloc(B)
     ex.take(a.p0, fptr(addrs[0], "mean"), B)
-    a.p1 = ex.alloc(B * W * H)
+    a.p1 = ex.alloc_unfilled(B * W * H)
     ex.take(a.p1, fptr(addrs[1], "scores"), B * W * H)
     a.p4 = ex.alloc(4 * L)
     ex.upload(a.p4, fptr(addrs[2], "places"), 4 * L)
@@ -280,7 +280,7 @@ def croston_fitted_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     if B < 1 or n < 1 or v < 0 or v > 2 or L < 0:
         raise Error("croston fitted: B, n >= 1, variant 0 to 2 and no negative count of levels")
     var a = Args()
-    a.p0 = ex.alloc(B * n)
+    a.p0 = ex.alloc_unfilled(B * n)
     ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * n)
     a.i0 = n

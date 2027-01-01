@@ -88,7 +88,7 @@ def ets_forms_open[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     var C = len(forms)
     var stop = ival(ip, 5)
     var plan = EtsFormsPlan(forms^, ets_fit_args(ival(ip, 3), fp, stop if stop >= 0 else ETS_FAST_STALL_ITERS), B, n, h, m)
-    plan.y = ex.alloc(B * n)
+    plan.y = ex.alloc_unfilled(B * n)
     ex.take(plan.y, fptr(addrs[0], "y"), B * n)
     plan.forecasts = ex.alloc(C * B * h)
     plan.infos = ex.alloc(C * B * 10)

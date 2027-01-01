@@ -162,9 +162,11 @@ def nn_masked_class_loss[E: Exec](
 
 def nn_multi_margin_loss[E: Exec](
     mut tape: Tape, mut ex: E, pred: Tensor, target: Tensor, margin: Float32, p: Int, reduction: Int,
+    weight: Optional[Tensor] = None,
 ) raises -> Tensor:
     """torch.nn.MultiMarginLoss(p, margin) of scores `pred` (B, C) against one-hot rows `target` (B, C):
-    sum over i != y of max(0, margin - x[y] + x[i]) ** p / C, averaged over the rows ('mean') or added ('sum')."""
+    sum over i != y of max(0, margin - x[y] + x[i]) ** p / C, averaged over the rows ('mean') or added ('sum').
+    `weight` (lane w1369; (1, C)): a row's loss times its own class's weight."""
     _ = tape.disarm_fold_word(pred)
     var rows = tape.rows(pred)
     var C = tape.cols(pred)
@@ -181,6 +183,8 @@ def nn_multi_margin_loss[E: Exec](
     var one = _constant(tape, ex, Float32(1))
     var others = tape.subtract(ex, one, target)
     var terms = tape.multiply(ex, hinge, others)
+    if weight:
+        terms = tape.multiply(ex, terms, tape.sum(ex, tape.multiply(ex, target, weight.value()), 1))
     var total = tape.sum(ex, terms)
     var count = C if reduction == REDUCTION_SUM else C * rows
     return tape.scale(ex, total, identical_div(Float32(1), Float32(count)))

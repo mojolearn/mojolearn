@@ -182,7 +182,15 @@ comptime VERIFY_C_RESULT_DLPACK = 34  # mojolearn_result_dlpack (VerifyC4)
 comptime VERIFY_C_DLPACK_FREE = 35  # mojolearn_dlpack_free (VerifyC2)
 # audit w1073a: the explicit folds a make is given (a verify test's make "folds"), as a caller gives them
 comptime VERIFY_C_FOLDS = 36  # mojolearn_estimator_folds (VerifyC6)
-comptime VERIFY_C_ENTRIES = 37
+# lane w1382 (lane w1351's T1): a Session's function node makes the same call at every step. The C root's inside entry
+# `_function_call_kept_inside` is mojolearn_function_call's body for it (no dsts), with one word of the caller's in
+# which the root keeps the call's named values DECODED after the node's first call, and `_function_kept_free_inside`
+# frees what that word names. No export: a caller of the library calls mojolearn_function_call
+comptime VERIFY_C_FUNCTION_CALL_KEPT = 37  # (VerifyC23)
+comptime VERIFY_C_FUNCTION_KEPT_FREE = 38  # (VerifyC1)
+comptime VERIFY_C_ENTRIES = 39
+#: the kept word of a call whose values the C root decodes at every call (capi `_KEPT_NONE`, asserted equal there)
+comptime VERIFY_C_KEPT_NONE = 1
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -239,15 +247,17 @@ struct VerifyCEntries(Defaultable, Movable):
 # trailing V11, lanes w897 and w898: 34 entries, `_member_signature_inside` added; a build of 33 keeps its V10 slot: lane
 # w897's patch added the entry under the V10 names, which a table of 33 would have shared. The trailing V12, lane w1043:
 # 36 entries, mojolearn_result_dlpack and mojolearn_dlpack_free added; a build of 34 keeps its V11 slot. The trailing
-# V13, audit w1073a: 37 entries, mojolearn_estimator_folds added; a build of 36 keeps its V12 slot)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V13", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V13", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V13", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V13", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V13", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V13", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V13", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V13", 1]
+# V13, audit w1073a: 37 entries, mojolearn_estimator_folds added; a build of 36 keeps its V12 slot. The trailing V14,
+# lane w1382: 39 entries, `_function_call_kept_inside` and `_function_kept_free_inside` added; a build of 37 keeps its
+# V13 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V14", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V14", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V14", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V14", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V14", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V14", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V14", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V14", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -748,6 +758,69 @@ def _c_named(keys: List[String], values: List[SchemaValue], handles_ok: Bool) ra
     return out^
 
 
+# ---- named values packed ONCE for a call that is repeated (lane w1382; lane w1351's T1 and T2)
+
+
+struct VerifyCPacked(Movable):
+    """A call's named values in the C form, packed ONCE for a caller that makes the same call many times: a Session's
+    function node (every training step, every replay of a captured program: autograd/function_node.mojo `fn_call`) and a
+    program replayed at every evaluation of a solver (usermodel/replay.mojo). Before, each call packed its keys and
+    values again (`_c_named`: the keys' buffer, the six arrays' buffer, a text's bytes) for values that had not changed.
+
+    THE CALLER'S PART: the values this was packed from are passed BY ADDRESS (`_CNamed.add`), so the caller keeps them
+    alive and UNCHANGED for as long as it uses the packed form; a caller whose values change at a call (a tensor that
+    stands for a value) packs for that call alone. The struct is never copied; moving it moves no buffer.
+
+    `kept`: for a function call through `verify_c_function_call_kept`, the C root's word: 0, then the root's own
+    DECODED copy of the values (so a later call reads no key and decodes no value), or VERIFY_C_KEPT_NONE where the
+    root decodes these values at every call (a state among them: capi `_function_named_fixed`). Freed with this
+    struct, BEFORE the packed arrays go (the root's copy may view them). `entry`: the published address of the entry
+    the call goes through, read from the slot once (0: not yet), where every call looked the slot up by its name."""
+    var named: _CNamed
+    var kept: Int
+    var entry: Int
+    var packed: Bool
+
+    def __init__(out self):
+        # (no allocation: `_CNamed` of no key holds empty lists)
+        self.named = _CNamed(List[String]())
+        self.kept = 0
+        self.entry = 0
+        self.packed = False
+
+    def __deinit__(deinit self):
+        verify_c_kept_free(self.kept)
+
+
+def verify_c_packed(keys: List[String], values: List[SchemaValue]) raises -> VerifyCPacked:
+    """`keys` and `values` packed for the calls that take handles (a function call, a named call): `_c_named`, once.
+    Refused in words naming the first value that has no C form."""
+    var out = VerifyCPacked()
+    verify_c_repack(out, keys, values)
+    return out^
+
+
+def verify_c_repack(mut packed: VerifyCPacked, keys: List[String], values: List[SchemaValue]) raises:
+    """`packed` made the C form of `keys` and `values` as they are NOW (`_c_named`): for a caller whose values change
+    at a call (a Session's node with a tensor for a value packs at each call, as every node did). What the root kept
+    of the older values is freed first; the entry's address read once stays."""
+    verify_c_kept_free(packed.kept)
+    packed.kept = 0
+    packed.named = _c_named(keys, values, True)
+    packed.packed = True
+
+
+def verify_c_kept_free(kept: Int):
+    """What the C root kept under the word `kept` (`VerifyCPacked.kept`) freed through its inside entry; 0 and
+    VERIFY_C_KEPT_NONE: nothing, no entry read. Never raises (a release path, as `verify_c_result_free`)."""
+    if kept == 0 or kept == VERIFY_C_KEPT_NONE:
+        return
+    try:
+        _ = _call1(_entry(VERIFY_C_FUNCTION_KEPT_FREE), kept)
+    except:
+        pass
+
+
 # ---- the entries a lane calls
 
 
@@ -838,6 +911,43 @@ def verify_c_call_noticed(family: Int, state: Int, op: Int, x: Int, rows: Int, c
             or (len(array_keys) != 0 and len(array_keys) != n_arrays)):
         raise Error("RuntimeError: " + _WORDS + "a call's array block is not one word per array")
     var named = _c_named(keys, values, True)
+    var handle = _call_named(_entry(VERIFY_C_CALL_NAMED), family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols,
+                             y_dtype, weights, weights_len, weights_dtype, named, array_keys, datas, ranks, shapes,
+                             dtypes, dst, dst_rank, dst_shape, dst_dtype, flags, value_at, noticed)
+    _ = len(values)  # read through their addresses during the call (AGENTS.md part 6)
+    return handle
+
+
+def verify_c_call_packed(family: Int, state: Int, op: Int, mut packed: VerifyCPacked, array_keys: List[String],
+                         datas: List[Int], ranks: List[Int64], shapes: List[Int], dtypes: List[Int64],
+                         flags: Int) raises -> Int:
+    """`verify_c_call` of a method that takes no X, y or weights and no dst, for a caller that makes the same call many
+    times and packed its named values once (`verify_c_packed`; usermodel/replay.mojo: a program replayed at every
+    evaluation of a solver packed "condition" and "otherwise" again each time, and looked the entry's slot up by its
+    name each time). The same entry, the same words; the caller keeps the values `packed` was made from alive and
+    unchanged, and uses `packed` with this entry alone (its `entry` word is this entry's address). Once per call."""
+    var n_arrays = len(datas)
+    if (len(ranks) != n_arrays or len(shapes) != n_arrays or len(dtypes) != n_arrays
+            or (len(array_keys) != 0 and len(array_keys) != n_arrays)):
+        raise Error("RuntimeError: " + _WORDS + "a call's array block is not one word per array")
+    if packed.entry == 0:
+        packed.entry = _entry(VERIFY_C_CALL_NAMED)  # (published once a library a process and never moved)
+    var noticed = False
+    return _call_named(packed.entry, family, state, op, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, packed.named, array_keys,
+                       datas, ranks, shapes, dtypes, 0, 0, 0, 0, flags, 0, noticed)
+
+
+@always_inline
+def _call_named(entry: Int, family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int, y: Int,
+                y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int, weights_dtype: Int,
+                named: _CNamed, array_keys: List[String], datas: List[Int], ranks: List[Int64], shapes: List[Int],
+                dtypes: List[Int64], dst: Int, dst_rank: Int, dst_shape: Int, dst_dtype: Int, flags: Int,
+                value_at: Int, mut noticed: Bool) raises -> Int:
+    """mojolearn_member_call_named (its published address `entry`) with named values already in the C form: THE one
+    body of `verify_c_call_noticed` (which packs them for its call) and `verify_c_call_packed` (whose caller packed
+    them once), inlined into each: the statements that stood in `verify_c_call_noticed` after the packing (lane
+    w1382)."""
+    var n_arrays = len(datas)
     var akeys = _CKeys(array_keys)
     # [0 *result | 1 *value (a float64 word) | 2 dsts[0] | 3 dst_ranks[0] | 4 dst_shapes[0] | 5 dst_dtypes[0]]
     # (on this frame: audit w1374, lane w1351's T2. It was a list, one allocation a call, which a program replayed in a
@@ -849,7 +959,7 @@ def verify_c_call_noticed(family: Int, state: Int, op: Int, x: Int, rows: Int, c
     out[5] = Int64(dst_dtype)
     var at = Int(out.unsafe_ptr())
     var n_dst = 1 if dst != 0 else 0
-    var rc = column_call36(_entry(VERIFY_C_CALL_NAMED), family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols,
+    var rc = column_call36(entry, family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols,
                            y_dtype, weights, weights_len, weights_dtype, named.n, named.keys_at(), named.kinds_at(),
                            named.numbers_at(), named.integers_at(), named.texts_at(), named.tuples_at(),
                            named.handles_at(), n_arrays, akeys.keys_at(), _address_int(datas), _address_i64(ranks),
@@ -860,7 +970,6 @@ def verify_c_call_noticed(family: Int, state: Int, op: Int, x: Int, rows: Int, c
     _ = len(named.text_store)
     _ = len(named.keys.words)
     _ = len(akeys.words)
-    _ = len(values)
     _ = len(datas)
     _ = len(ranks)
     _ = len(shapes)
@@ -1038,6 +1147,53 @@ def verify_c_function_call(function: Int, keys: List[String], values: List[Schem
     _ = len(dtypes)
     var handle = Int(result[0])
     _ = len(result)  # written through its address above
+    if rc != VERIFY_C_OK and rc != VERIFY_C_NOTICED:
+        verify_c_result_free(handle)  # (a refused call answers no RESULT: 0, nothing freed)
+        raise Error(verify_c_refusal())
+    return handle
+
+
+def verify_c_function_call_kept(function: Int, mut packed: VerifyCPacked, keep: Bool, array_keys: List[String],
+                                datas: List[Int], ranks: List[Int64], shapes: List[Int], dtypes: List[Int64],
+                                scalars: Int, n_scalars: Int) raises -> Int:
+    """THE CALL OF A SESSION'S FUNCTION NODE (lane w1382; autograd/function_node.mojo `fn_call`): function `function`
+    called through the C root's inside entry (VERIFY_C_FUNCTION_CALL_KEPT: mojolearn_function_call's own body, no dsts)
+    with its named values as `packed` holds them, its arrays as `verify_c_function_call` takes them, `n_scalars`
+    doubles at `scalars`, and a RESULT asked: its handle (free it with `verify_c_result_free`; 0 none).
+    `keep`: the caller makes this call again with the same `packed` (values that do not change): the root then keeps
+    its decoded copy of the values under `packed.kept` after the first call that ran, and the later calls read no key
+    and decode no value; `packed` is used with this entry alone. Not `keep` (values packed for this call): the root
+    decodes them, as mojolearn_function_call does. Refused in the caller's words. Once per call: no packing, and no
+    slot read after the first call of one `packed`."""
+    var n_arrays = len(datas)
+    if len(array_keys) != n_arrays or len(ranks) != n_arrays or len(shapes) != n_arrays or len(dtypes) != n_arrays:
+        raise Error("RuntimeError: " + _WORDS + "a function call's array block is not one word per array")
+    if packed.entry == 0:
+        packed.entry = _entry(VERIFY_C_FUNCTION_CALL_KEPT)  # (published once a library a process and never moved)
+    var entry = packed.entry
+    var akeys = _CKeys(array_keys)
+    # [0 *result | 1 the root's word of the kept values, read and written by the entry]
+    var words = Array[Int64, 2](fill=Int64(0))
+    words[1] = Int64(packed.kept)
+    var at = Int(words.unsafe_ptr())
+    var rc = column_call23(entry, function, packed.named.n, packed.named.keys_at(), packed.named.kinds_at(),
+                           packed.named.numbers_at(), packed.named.integers_at(), packed.named.texts_at(),
+                           packed.named.tuples_at(), packed.named.handles_at(), n_arrays, akeys.keys_at(),
+                           _address_int(datas), _address_i64(ranks), _address_int(shapes), _address_i64(dtypes),
+                           at + 8 if keep else 0, 0, 0, 0, 0, scalars, n_scalars, at)
+    _ = len(packed.named.words)  # read through their addresses during the call (AGENTS.md part 6)
+    _ = len(packed.named.text_store)
+    _ = len(packed.named.word_store)
+    _ = len(packed.named.keys.words)
+    _ = len(akeys.words)
+    _ = len(datas)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
+    var handle = Int(words[0])
+    if keep:
+        packed.kept = Int(words[1])  # (a refused call leaves the word as it was: 0 at a first call)
+    _ = words  # written through its address above
     if rc != VERIFY_C_OK and rc != VERIFY_C_NOTICED:
         verify_c_result_free(handle)  # (a refused call answers no RESULT: 0, nothing freed)
         raise Error(verify_c_refusal())

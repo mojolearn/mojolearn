@@ -1,0 +1,7 @@
+--- a/tensordec/train.mojo
++++ b/tensordec/train.mojo
+@@ -144,3 +144,3 @@
+         for j in range(n):  # small-loop(the modes)
+-            var k = (j - mode + n) % n
++            var k = j  # SABOTAGE w1362-ring-not-turned-back: the cores in the order they were split
+             in_order.append(cores[k].copy())

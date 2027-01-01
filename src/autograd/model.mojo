@@ -25,6 +25,8 @@ from sequence.ops import OP_SCALE
 from autograd.ops import OP_AG_ACCUMULATE
 from autograd.ops import AXIS_ROWS  # lane w600a: the kept curve's fold along the batches
 from autograd.ce_classes_body import nn_mean_over_kept  # lane w600a: the kept curve's quotient (torch's NaN at 0)
+from autograd.ce_classes_body import slo_cross_entropy_classes, slo_soft_cross_entropy  # lane w1369: label_smoothing
+from autograd.session_loss_options import slo_kl_div_log_target  # lane w1369: log_target=True
 from autograd.loss_fold import LossFold
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook, fit_checkpoint_call, fit_peer_copy
 from core.host_parallel import host_parallelize
@@ -46,7 +48,7 @@ from autograd.layers import NeuralRules, layer_norm
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_GATHER_EPOCH_OFF (per-batch gather, old path) folded here 2026-11-15 by
 # lane/expdel2-24-neural (owner expdel2-23-neural, autograd/data.mojo); code recoverable at 988a3742d1.
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_GATHER_EPOCH_OFF.expdel2-24-neural.patch
-from autograd.data import gather_epoch, gather_epoch_fits
+from autograd.data import flush_rows, gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
 from autograd.model_ops import OP_AGM_INIT_NORMAL  # lane w640 (S5): nn.Embedding's N(0, 1)
@@ -64,7 +66,7 @@ from autograd.rankn_layout import rankn_concat
 from autograd.rankn_api import RankNRules, rn_as_shape, rn_dims, rn_resolve, rn_shape, rn_with_batch
 # Lane neural-blocks (2026-11-22): the neural building blocks (codes 32..41) and the version-2 backward rules
 from autograd.model_blocks import (
-    LAYER_MULTIPLY, LAYER_RECURRENT, LAYER_PROJECTED_LSTM, ModelRules, block_forward, block_init_bounds, block_param_sizes, block_reads,
+    LAYER_MULTIPLY, LAYER_RECURRENT, LAYER_PROJECTED_LSTM, ModelRules, zero_bias, block_forward, block_init_bounds, block_param_sizes, block_reads,
     block_shape, bn_state, is_block, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
@@ -95,7 +97,7 @@ from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
 from autograd.nn_losses3_ops import (
     LOSS_CE_IGNORE, LOSS_MULTI_MARGIN, LOSS_NLL_IGNORE, NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT,
 )
-from autograd.nn_losses3 import nn_loss3_model_loss
+from autograd.nn_losses3 import nn_loss3_model_loss, nn_multi_margin_loss
 # nn-losses end
 # nn-losses-2 begin
 from autograd.nn_log_softmax import is_nn_log_softmax, log_softmax_axis
@@ -108,7 +110,7 @@ from autograd.ssm_ops import OP_SSM_S4D_INIT
 # nn-attention begin
 from autograd.nn_attention import (
     nn_attention_is, nn_attention_source, nn_attention_check_source, nn_attention_forward,
-    nn_attention_key_padding_length, NN_MHA_SELF,
+    nn_attention_key_padding_length, NN_MHA_SELF, NN_INIT_NORMAL_BY_SIZE,
 )
 # nn-attention end
 # lane nn-optim (2026-11-23): rmsprop, adagrad, lamb and the schedules multi_step .. reduce_on_plateau
@@ -376,7 +378,10 @@ comptime LOSS_TOKEN_CROSS_ENTROPY = 4
 comptime LOSS_L1 = 5             # torch.nn.L1Loss
 comptime LOSS_SMOOTH_L1 = 6      # torch.nn.SmoothL1Loss(beta): the loss scalar is beta
 comptime LOSS_NLL = 7            # torch.nn.NLLLoss on log-probabilities, class-code targets (one-hot on the executor)
-comptime LOSS_KL_DIV = 8         # torch.nn.KLDivLoss(log_target=False) on log-probabilities, dense targets
+comptime LOSS_KL_DIV = 8         # torch.nn.KLDivLoss on log-probabilities, dense targets
+#: LOSS_KL_DIV's scalar word when the target holds log-probabilities too, log_target=True (lane w1369; 1 otherwise).
+#: LOSS_CROSS_ENTROPY's is 1, or -label_smoothing
+comptime KL_LOG_TARGET = Float32(2)
 comptime LOSS_WORD_REDUCTION = 256
 # nn-losses end
 # nn-losses-2 begin: torch.nn.CTCLoss on (T, C) log-probabilities per sample (autograd/nn_ctc.mojo); the loss scalar
@@ -609,6 +614,11 @@ def _arg(prog: List[Int], base: Int, k: Int) -> Int:
     return prog[base + 1 + k]
 
 
+def ln_bare(spec: ModelSpec, i: Int) -> Bool:
+    """Whether layer norm record i holds no bias (lane w1369: a transformer layer with bias=False)."""
+    return spec.version == SPEC2_VERSION and spec.arg0[i] == 1
+
+
 # lane w640 (S3, PyTorch's dilation on Sequential.conv1d / conv2d): the sixth argument of a conv1d / conv2d record
 # is groups | (dilation - 1) << CONV_DILATION_SHIFT (the transposed 3-D convolution's own packing,
 # autograd/sequential_admit.mojo, puts groups above dilation); a record written before dilation (dilation 1) has
@@ -701,8 +711,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32], bare: Bool = False) rai
         elif k == LAYER_LAYER_NORM:
             if not (f > Float32(0)):
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
+            if a0 != 0 and a0 != 1:
+                raise Error(_layer_name(i) + " (LayerNorm): the bias flag must be 0 or 1")
             p_off = off
-            off += 2 * width
+            off += width if a0 == 1 else 2 * width  # lane w1369: a0 1 is bias=False (a transformer layer's)
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")
@@ -1010,6 +1022,8 @@ struct FitConfig(Copyable, Movable):
     # model_fit_setup; uploaded once a fit (`class_weight_dev`, the device or host executor's words), never per batch
     var class_weight: List[Float32]
     var class_weight_dev: Int
+    #: PoissonNLLLoss's eps (lane w1369), added to the prediction inside the logarithm when log_input is False
+    var poisson_eps: Float32
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -1049,6 +1063,7 @@ struct FitConfig(Copyable, Movable):
         self.amp = AmpConfig()
         self.class_weight = List[Float32]()
         self.class_weight_dev = 0
+        self.poisson_eps = Float32(1e-8)
 
 
 struct FitValidation(Copyable, Movable):
@@ -1267,7 +1282,8 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
         elif k == LAYER_LAYER_NORM:
             var w = spec.in_width[i]
             _fill(ex, P.unsafe_offset(off), w, Float32(1))
-            _fill(ex, P.unsafe_offset(off).unsafe_offset(w), w, Float32(0))
+            if not ln_bare(spec, i):
+                _fill(ex, P.unsafe_offset(off).unsafe_offset(w), w, Float32(0))
         elif k == LAYER_CONV2D:
             # fan_in = C / groups kh kw, the weight's second dimension times the window; the bias from the same
             # draw with the same bound, as PyTorch's _ConvNd.reset_parameters
@@ -1301,6 +1317,10 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
                 elif bounds[j] == BLOCK_INIT_NORMAL:
                     # lane w640 (S5): PyTorch's nn.Embedding weight, N(0, 1)
                     _init_normal(ex, P.unsafe_offset(o), sizes[j], o, seed, Float32(1))
+                elif bounds[j] == NN_INIT_NORMAL_BY_SIZE:
+                    # lane w1369: multihead_attention's bias_k / bias_v, xavier_normal_ of a (1, 1, E) tensor:
+                    # sqrt(2 / (E + E)) = 1 / sqrt(E)
+                    _init_normal(ex, P.unsafe_offset(o), sizes[j], o, seed, model_fan_in_bound(sizes[j]))
                 elif bounds[j] < Float32(0):
                     _fill(ex, P.unsafe_offset(o), sizes[j], -bounds[j] - Float32(1))
                 else:
@@ -2285,7 +2305,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             var d = spec.in_width[i]
             var off = spec.param_off[i]
             var weight = _param(tape, ex, P, Gr, off, 1, d, train)
-            var lbias = _param(tape, ex, P, Gr, off + d, 1, d, train)
+            var lbias = zero_bias(tape, ex, d, train) if ln_bare(spec, i) else _param(tape, ex, P, Gr, off + d, 1, d,
+                                                                                      train)
             h = layer_norm(tape, ex, h, weight, lbias, spec.farg[i])
         elif k == LAYER_DROPOUT:
             if train and spec.farg[i] > Float32(0):
@@ -2646,7 +2667,7 @@ def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, tar
         oh.i1 = 3
         ex.launch[OP_ONE_HOT](oh, N)
         return
-    var dC = ex.alloc(N)
+    var dC = ex.alloc_unfilled(N)
     ex.upload(dC, FP(unsafe_from_address=Y.addr), N)
     oh.p0 = dC
     oh.p1 = dY
@@ -2717,6 +2738,8 @@ def model_loss[E: Exec](
     nn-losses: bce_with_logits and huber were compositions of up to twelve
     tape operations, a second copy of those bodies; mse was three)."""
     if cfg.loss == LOSS_CROSS_ENTROPY:
+        if cfg.huber_delta < Float32(0):  # lane w1369: CrossEntropyLoss(label_smoothing=), its scalar word
+            return _smoothed_cross_entropy(tape, ex, cfg, pred, target)
         if _fused_codes(cfg):
             # target holds the (B, 1) codes as float values
             if cfg.masked or len(cfg.class_weight) > 0:
@@ -2745,6 +2768,8 @@ def model_loss[E: Exec](
         kind = LS_MSE
     elif cfg.loss == LOSS_BCE_WITH_LOGITS:
         kind = LS_BCE_LOGITS
+        if len(cfg.class_weight) > 0:  # lane w1369: BCEWithLogitsLoss(weight=)
+            return _output_weighted_loss(tape, ex, cfg, pred, target, kind, cfg.huber_delta)
     elif cfg.loss == LOSS_HUBER:
         kind = LS_HUBER
     elif cfg.loss == LOSS_L1:
@@ -2755,10 +2780,49 @@ def model_loss[E: Exec](
         kind = LS_NLL
     elif cfg.loss == LOSS_KL_DIV:
         kind = LS_KL_DIV
+        if cfg.huber_delta == KL_LOG_TARGET:  # lane w1369: KLDivLoss(log_target=True), its scalar word
+            return slo_kl_div_log_target(tape, ex, pred, target, cfg.reduction)
     else:
         return _seg_model_loss(tape, ex, cfg, pred, target)
     var averaged = cfg.reduction != REDUCTION_SUM
     return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
+
+
+# lane w1369 begin: the loss objects' options the fused bodies have no form for, composed of the Session losses' bodies
+def _smoothed_cross_entropy[E: Exec](
+    mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor,
+) raises -> Tensor:
+    """CrossEntropyLoss(label_smoothing=eps), eps the scalar word's negative: (1 - eps) the class loss and eps / C the
+    sum over the classes, with the fit's class weights and ignored rows (codes -1, as the fused form reads them):
+    autograd/ce_classes_body.mojo, the body of Session.cross_entropy(label_smoothing=)."""
+    var eps = -cfg.huber_delta
+    var weight: Optional[Tensor] = None
+    if len(cfg.class_weight) > 0:
+        weight = Optional[Tensor](_loss_weight_row(tape, ex, cfg))
+    if _fused_codes(cfg):
+        return slo_cross_entropy_classes(tape, ex, pred, target, False, cfg.reduction, True, -1, weight, None, eps, 0)
+    return slo_soft_cross_entropy(tape, ex, pred, target, cfg.reduction, None, weight, eps)
+
+
+def _loss_weight_row[E: Exec](mut tape: Tape, mut ex: E, cfg: FitConfig) raises -> Tensor:
+    """The loss object's weights, uploaded once a fit, as a (1, outputs) constant."""
+    return tape.variable(ex, FP(unsafe_from_address=cfg.class_weight_dev), 1, len(cfg.class_weight), False)
+
+
+def _output_weighted_loss[E: Exec](
+    mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor, kind: Int, delta: Float32,
+) raises -> Tensor:
+    """BCELoss / BCEWithLogitsLoss / MultiLabelSoftMarginLoss with weight=, one weight an output: each element's loss
+    times its output's weight, then the mean over every element or the sum (PyTorch's: the weights rescale, they do not
+    normalize). MultiLabelSoftMarginLoss's sum adds each sample's mean over the classes."""
+    var terms = tape.multiply(ex, tape.loss_terms(ex, pred, target, kind, delta), _loss_weight_row(tape, ex, cfg))
+    if cfg.reduction != REDUCTION_SUM:
+        return tape.mean(ex, terms)
+    var total = tape.sum(ex, terms)
+    if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN:
+        return tape.scale(ex, total, identical_div(Float32(1), Float32(len(cfg.class_weight))))
+    return total
+# lane w1369 end
 
 
 # lane p090n-optim begin
@@ -2790,11 +2854,19 @@ def _seg_model_loss[E: Exec](
             # lane p090n-loss2: multi_margin and the masked cross_entropy / nll, past every older code (this branch
             # was the refusal of an unknown code; every older loss makes the same compares as before)
             if cfg.loss > LOSS_LAST:
+                if cfg.loss == LOSS_MULTI_MARGIN and len(cfg.class_weight) > 0:  # lane w1369: MultiMarginLoss(weight=)
+                    return nn_multi_margin_loss(tape, ex, pred, target, cfg.huber_delta, cfg.margin_p, cfg.reduction,
+                                                Optional[Tensor](_loss_weight_row(tape, ex, cfg)))
                 return nn_loss3_model_loss(tape, ex, cfg.loss, cfg.reduction, cfg.huber_delta, cfg.margin_p, pred,
                                            target, cfg.class_weight_dev, len(cfg.class_weight))
             raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
         var kind = _elem_kind_p090n(cfg)
         var delta = Float32(1) if kind == LS_BCE_LOGITS else cfg.huber_delta
+        # lane w1369: poisson_nll's scalar word is its variant, and what its body reads is PoissonNLLLoss's eps
+        if cfg.loss == LOSS_POISSON_NLL:
+            delta = cfg.poisson_eps
+        elif len(cfg.class_weight) > 0:
+            return _output_weighted_loss(tape, ex, cfg, pred, target, kind, delta)
         var averaged = cfg.reduction != REDUCTION_SUM
         if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN and not averaged:
             # MultiLabelSoftMarginLoss sums each sample's mean over the classes: the mean over every element
@@ -4110,7 +4182,13 @@ def _model_fit_state[
     # weighted by class (autograd/nn_losses3.mojo nn_masked_class_loss): one length test a call when unweighted
     var weighted = len(cfg.class_weight) > 0
     if weighted:
-        if (cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL) or cfg.target != TARGET_CODES:
+        # lane w1369: a weight an output of the elementwise classification losses, on one row of outputs a sample
+        if (cfg.loss == LOSS_BCE or cfg.loss == LOSS_BCE_WITH_LOGITS or cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN
+                or cfg.loss == LOSS_MULTI_MARGIN):
+            if spec.version == SPEC2_VERSION and spec.out_shape[spec.n_layers() - 1].ndim != 1:
+                raise Error("ValueError: Sequential.fit: the loss's weight= weighs the outputs of a model with one row "
+                            + "of outputs a sample; flatten() the output first")
+        elif (cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL) or cfg.target != TARGET_CODES:
             # (lane w650: the weight is the loss object's, CrossEntropyLoss(weight=) / NLLLoss(weight=); the texts only)
             raise Error("ValueError: Sequential.fit: a loss weight= weights the classes of CrossEntropyLoss or NLLLoss "
                         + "on class labels (one label a sample)")
@@ -4132,6 +4210,11 @@ def _model_fit_state[
     var O = spec.out_features()
     var np_ = spec.n_params
     var bs = cfg.batch if cfg.batch < N else N
+    # lane w1359: an unshuffled fit's batches, as a step's (lane p090n-step), are the rows as they lie, read in place: no
+    # order words, no permuted copy, no gather (an array fit's and a step's word; a streamed fit's rows are its source's)
+    var in_place = not cfg.shuffle
+    comptime if stepped:
+        in_place = True
     # lane stream-fits: the third optimizer state buffer (centered RMSprop's momentum buffer, optimizer_w_)
     var three = nn_opt_keeps_third(cfg.opt.kind, cfg.opt.flags)
     if three and Wio == 0:
@@ -4179,7 +4262,7 @@ def _model_fit_state[
         if not no_batch:  # once a call (lane p090n-step: True for every fit)
             if X.rows != N or X.cols != D:
                 raise Error("model fit: X must be (n_samples, " + String(D) + ")")
-            dX = ex.alloc(N * D)
+            dX = ex.alloc_unfilled(N * D)  # (the cast writes it whole)
             upload_cast(ex, dX, X)
     var dLen = dummy_ptr()
     var Lp = dummy_ptr()
@@ -4199,7 +4282,9 @@ def _model_fit_state[
                 model_lengths_check(spec, lengths.value(), N, "fit")
             dLen = ex.alloc(N)
             ex.take(dLen, lengths.value(), N)
-            Lp = ex.alloc(N)
+            Lp = dLen  # (the rows as they lie: an unshuffled fit's order and a step's)
+            if not in_place:
+                Lp = ex.alloc(N)
     # the batch target's width: the outputs, or 1 for the class codes of the
     # fused cross-entropy (no one-hot target)
     var TW = 1 if _fused_codes(cfg) else O
@@ -4359,12 +4444,22 @@ def _model_fit_state[
         n_state += ranges[2 * r + 1]
     var Sv = dummy_ptr()
     if n_state > 0:
-        Sv = ex.alloc(n_state)
-        _fill(ex, Gr, np_, Float32(0))
+        Sv = ex.alloc(n_state)  # (Gr's state words are the zeros `alloc` filled: one fill, not two)
     # lane p090n-resident: the session's optimizer buffers in place (s3 only when the optimizer keeps it)
     var s1 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_M]) if session_opt else ex.alloc(np_)
     var s2 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_V]) if session_opt else ex.alloc(np_)
-    var s3 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_W]) if (session_opt and three) else ex.alloc(np_)
+    # (lane w1359: no third buffer, no n_params words allocated and filled a call for one: the slot names s1, never read)
+    var s3 = s1
+    if three:
+        s3 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_W]) if session_opt else ex.alloc(np_)
+    else:
+        comptime if grouped:
+            # a parameter group's own flags may ask for the third buffer where compile's do not: storage of its own then
+            # (named s1, its update would read and write one word as two)
+            for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (once per fit)
+                if nn_opt_keeps_third(cfg.groups.cfgs[g].kind, cfg.groups.cfgs[g].flags):
+                    s3 = ex.alloc(np_)
+                    break
     if resume:
         # the optimizer buffers where the earlier fit left them (s3 is read only by centered RMSprop, which saves
         # it: nn_opt_keeps_third, lane stream-fits)
@@ -4457,8 +4552,8 @@ def _model_fit_state[
             pgseq_fill_accumulators(ex, cfg.groups, s2)
     # nn-blocks-pgseq end
     var didx = dummy_ptr()
-    var xb = ex.alloc(bs * D)
-    var yb = ex.alloc(bs * TW)
+    var xb = dummy_ptr()  # a batch's rows: a buffer of their own only where a batch is uploaded or gathered (below)
+    var yb = dummy_ptr()
     # lane stream-fits-2: a streamed nll fit uploads each batch's class indices here and makes yb's one-hot rows
     var one_hot = False
     var yc = dummy_ptr()
@@ -4476,17 +4571,35 @@ def _model_fit_state[
     var Yp = dummy_ptr()
     var epoch_gather = False
     var n_batches = (N + bs - 1) // bs
+    var sliced = in_place  # a batch is a slice of Xp and Yp: the epoch's copy, or the rows themselves
     comptime if streamed:
         n_batches = stream[].n_batches  # xb, yb (and Lp) receive each batch's upload
+        xb = ex.alloc(bs * D)
+        yb = ex.alloc(bs * TW)
     else:
-        didx = ex.alloc(N)
         epoch_gather = gather_epoch_fits(N, D + SW)
         comptime if stepped:
             # lane p090n-step: the one batch is the caller's rows, read in place (no gathered copy)
             epoch_gather = False
-        if epoch_gather:
-            Xp = ex.alloc(N * D)
-            Yp = ex.alloc(N * SW)
+        if in_place:
+            Xp = dX
+            Yp = dY
+            comptime if not stepped:
+                # the words a gather stores (op_gather_rows flushes as it loads): whatever layer reads the rows first, an
+                # unshuffled fit trains on the words a shuffled one does, as its replicas' gathered rows are. Two launches a
+                # fit, on its own copies, in place of the order's and the gathers'
+                flush_rows(ex, dX, N * D)
+                flush_rows(ex, dY, N * SW)
+        else:
+            didx = ex.alloc_unfilled(N)
+            if epoch_gather:
+                sliced = True
+                Xp = ex.alloc_unfilled(N * D)
+                Yp = ex.alloc_unfilled(N * SW)
+            else:
+                xb = ex.alloc_unfilled(bs * D)
+        if expand or not sliced:
+            yb = ex.alloc_unfilled(bs * TW)
     # lane nn-optim: a per-step schedule's rates for every step this fit can run, filled once (host scalars)
     var per_step = nn_sched_per_step(cfg.sched)
     var step0 = step
@@ -4512,7 +4625,10 @@ def _model_fit_state[
     # is their sums' quotient: torch's loss over the epoch's kept (weighted) targets, not each batch's mean weighted by
     # all its rows. Decided once a fit; every other fit allocates nothing more and keeps its words
     var kept_curve = ((cfg.masked or len(cfg.class_weight) > 0) and cfg.loss == LOSS_CROSS_ENTROPY
-                      and cfg.target == TARGET_CODES and cfg.reduction != REDUCTION_SUM)
+                      and cfg.target == TARGET_CODES and cfg.reduction != REDUCTION_SUM
+                      # lane w1369: a smoothed loss is two sums, not one fold of kept terms: its epoch word is the
+                      # batches' losses weighted by their rows, as every other loss's
+                      and cfg.huber_delta >= Float32(0))
     comptime if planned or stepped:
         kept_curve = False  # (the plan's shards are refused for these fits; a step ends no epoch)
     var dkept = dummy_ptr()
@@ -4743,6 +4859,10 @@ def _model_fit_state[
             if cfg.masked:
                 raise Error("ValueError: Sequential.fit(devices=): the labels hold ignore_index, so a shard's loss "
                             + "is a mean over its valid rows, not its rows; fit without devices")
+            if len(cfg.class_weight) > 0 and cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL_IGNORE:
+                # lane w1369: the outputs' weights are words of the first device's memory
+                raise Error("ValueError: Sequential.fit(devices=): a loss weight= is held by one device; fit without "
+                            + "devices")
             if len(cfg.class_weight) > 0:
                 # lane w600a (S2): a weighted mean divides by the kept targets' weights, not the rows
                 raise Error("ValueError: Sequential.fit(devices=): a loss weight= makes a shard's loss a mean over "
@@ -4795,22 +4915,18 @@ def _model_fit_state[
                 last_b = min(n_batches, first_b + (max_steps - taken))
             rows_run = 0
         else:
-            if cfg.shuffle:
+            if not in_place:
                 ex.launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(cfg.seed, epoch), didx), N)
-            elif e == 0:
-                var ia = Args()
-                ia.p0 = didx
-                ex.launch[OP_SEQ_IOTA](ia, N)
         # the epoch's rate (lane nn-blocks-pgseq: one body, model_epoch_lr, for the fit's rate and each group's)
         var lr = Float32(plateau.lr) if plateau_on else model_epoch_lr(cfg, cfg.lr, epoch)
         comptime if grouped:
             for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group an epoch)
                 pg_rates[g] = model_epoch_lr(cfg, cfg.groups.lrs[g], epoch)
         comptime if not streamed:
-            # the order changes only when shuffling: an unshuffled fit keeps epoch 0's copy
-            if epoch_gather and (cfg.shuffle or e == 0):
+            # the order changes only when shuffling: an unshuffled fit reads the rows in place (`in_place`)
+            if epoch_gather and not in_place:
                 gather_epoch(ex, dX, dY, didx, N, D, SW, Xp, Yp)
-            if has_lens and (cfg.shuffle or e == 0):
+            if has_lens and not in_place:
                 # the lengths in this epoch's row order, one launch (op_gather_rows, one word a row)
                 var gl = Args()
                 gl.p0 = dLen
@@ -4862,23 +4978,16 @@ def _model_fit_state[
                     staged += batch_source_upload(ex, stream[], BS_FIELD_LENGTHS, Lp).count()
             else:
                 B = bs if off + bs <= N else N - off
-                var gathered = False
-                comptime if stepped:
-                    # lane p090n-step: the one batch is the caller's rows in their order, the words the fit's
-                    # unshuffled batch gathers (lane p090n-resident: batch bi of train_steps is rows [off, off + B),
-                    # read in place; off is 0 for one batch)
-                    xb = dX.unsafe_offset(off * D)
-                    yb = dY.unsafe_offset(off * TW)
-                    gathered = True
                 var codes_at = yc  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
-                if epoch_gather:
+                if sliced:
+                    # rows [off, off + B) of the epoch's copy, or in place of the caller's rows (an unshuffled fit's;
+                    # lane p090n-step: a step's one batch, lane p090n-resident: batch bi of train_steps)
                     xb = Xp.unsafe_offset(off * D)
                     if expand:
                         codes_at = Yp.unsafe_offset(off)
                     else:
                         yb = Yp.unsafe_offset(off * TW)
-                    gathered = True
-                if not gathered:
+                else:
                     # X and Y rows of the batch in one launch (an expanded fit's codes into yc)
                     var gx = Args()
                     gx.p0 = dX

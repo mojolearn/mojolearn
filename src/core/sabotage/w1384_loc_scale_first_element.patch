@@ -1,0 +1,8 @@
+diff --git a/core/tails_plan.mojo b/core/tails_plan.mojo
+--- a/core/tails_plan.mojo
++++ b/core/tails_plan.mojo
+@@ -54,3 +54,3 @@
+         return plan[unsafe_offset=base + TP_DEFAULT]
+-    var off = _operand_offset(plan, base, mode, i)
++    var off = _operand_offset(plan, base, mode, 0 if base == TP_OPS + 3 * TP_OP_WORDS or base == TP_OPS + 4 * TP_OP_WORDS else i)  # SABOTAGE w1384-loc-scale-first-element
+     if Int(plan[unsafe_offset=base + TP_DTYPE]) == TD_F32:

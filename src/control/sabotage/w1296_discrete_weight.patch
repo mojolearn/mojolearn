@@ -1,7 +1,7 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -170,3 +170,3 @@
+@@ -180,3 +180,3 @@
      if discrete:
 -        weight = c.run.plus(r, c.run.times(lines, b))
 +        weight = c.run.plus(r, c.run.scaled(c.run.times(lines, b), 0.0))  # SABOTAGE (w1296-discrete-weight)

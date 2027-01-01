@@ -1,0 +1,7 @@
+--- a/tensordec/steps.mojo
++++ b/tensordec/steps.mojo
+@@ -205,3 +205,3 @@
+         var p = kit.r(t) // (dims[k] * dims[mode])
+-        t = _summed(kit, t, p, dims[k], dims[mode], lines[k], rank)
++        t = _summed(kit, t, p, dims[k], dims[mode], lines[0], rank)  # SABOTAGE w1362-first-factor-twice: the last mode reads factor 0 for every other
+     return t

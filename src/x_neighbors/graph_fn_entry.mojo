@@ -1318,12 +1318,10 @@ def _landed(mut stay: GraphLent, k: Int, var name: String, shape: List[Int]) rai
 
 def _nhood(a: _IP, q: _IP) raises:
     comptime who = "nhood_enrichment"
-    if q[unsafe_offset=7] == 2:
-        raise Error("ValueError: " + who + ": normalization='conditional' (Squidpy's COZI ratio) is not "
-                    + "supported; use 'none' or 'total'")
-    if q[unsafe_offset=8] > 0:
-        raise Error("ValueError: " + who + ": min_cell_count=" + String(q[unsafe_offset=8]) + " (dropping the "
-                    + "clusters of fewer cells) is not supported; pass 0, or drop those cells' labels first")
+    # (lane w1379: 2, normalization='conditional', and min_cell_count above 0 are `_nhood_kept`'s, at the file's end)
+    if q[unsafe_offset=8] > 0 or q[unsafe_offset=7] == 2:
+        _nhood_kept(a, q)
+        return
     var n_perms = q[unsafe_offset=10]
     var seed = q[unsafe_offset=11]
     var g = _graph_of(a[unsafe_offset=1], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], who)
@@ -3859,3 +3857,155 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
+
+
+# ---- 10 nhood_enrichment with min_cell_count above 0 or normalization='conditional' (`_nhood` calls it; at the file's end, where it
+#      moves no other line); the latter's sink holds conditional_ratio too
+
+
+def _labels_home(address: Int, dtype: Int, n: Int, mut stay: GraphLent) raises -> _Labels:
+    """`_encode` with the codes in host memory, wherever the labels are (a lent label is one 4-byte word)."""
+    if on_device(dtype) and n > 0:
+        var words = words_home[DType.int32](address, n)
+        var labels = _encode(Int(words.unsafe_ptr()), dtype & _DTYPE_MASK, n, stay)
+        _ = len(words)  # read through its address above
+        return labels^
+    return _encode(address, dtype, n, stay)
+
+
+def _nhood_kept(a: _IP, q: _IP) raises:
+    """nhood_enrichment with min_cell_count (lane w1379), as Squidpy's: the cells of a cluster of fewer cells leave the graph before
+    anything is counted or permuted. The answer keeps every cluster's place: a cluster that left has counts of 0 and z-scores of NaN,
+    whatever handle_nan says. The cells that stay are chosen on the host; the statistic is the column's one run over them.
+    normalization='conditional': that run's conditional form, and conditional_ratio, the part of a cluster's cells that have a
+    neighbour of the other, NaN for a cluster that left."""
+    comptime who = "nhood_enrichment"
+    var n = q[unsafe_offset=4]
+    var g: _Graph
+    if on_device(q[unsafe_offset=1]) and not _sparse(q[unsafe_offset=1]) and n > 0:
+        xn_graph_square_check(n, q[unsafe_offset=5])
+        var dense = words_home(a[unsafe_offset=1], n * n)
+        g = _graph_dense(Int(dense.unsafe_ptr()), n, n)
+        _ = len(dense)  # read through its address above
+    else:
+        g = _graph_of(a[unsafe_offset=1], q[unsafe_offset=1], n, q[unsafe_offset=5], who)
+    if q[unsafe_offset=3] != n:
+        raise Error("ValueError: " + who + ": the connectivities have " + String(n) + " cells but clusters has "
+                    + String(q[unsafe_offset=3]) + " labels")
+    var stay = GraphLent()
+    var labels = _labels_home(a[unsafe_offset=0], q[unsafe_offset=0], n, stay)
+    var k = labels.count
+    var libs = _Labels()
+    var split = a[unsafe_offset=2] != 0
+    if split:
+        if q[unsafe_offset=6] != n:
+            raise Error("ValueError: " + who + ": libraries has " + String(q[unsafe_offset=6]) + " labels for " + String(n)
+                        + " cells")
+        libs = _labels_home(a[unsafe_offset=2], q[unsafe_offset=2], n, stay)
+    if g.nnz < 1:
+        raise Error("ValueError: " + who + ": the connectivities hold no edge")
+    # the clusters that stay, and the cells' new places (-1: left)
+    var sizes = List[Int](length=k, fill=0)
+    for i in range(n):  # one pass over the codes: a sum by cluster
+        sizes[Int(labels.codes[i])] += 1
+    var place = List[Int](length=k, fill=-1)
+    var clusters = List[Int]()
+    for c in range(k):  # small-loop(the clusters)
+        if sizes[c] >= q[unsafe_offset=8]:
+            place[c] = len(clusters)
+            clusters.append(c)
+    var cells = List[Int32](length=max(n, 1), fill=Int32(-1))
+    var codes = List[Int32](capacity=n)
+    var libraries = List[Int32](capacity=n)
+    var rows = List[Int](capacity=n)
+    for i in range(n):  # one pass over the codes: each place follows the one before
+        var c = place[Int(labels.codes[i])]
+        if c >= 0:
+            cells[i] = Int32(len(rows))
+            rows.append(i)
+            codes.append(Int32(c))
+            if split:
+                libraries.append(libs.codes[i])
+    # the graph between them: each row's count, then its columns
+    var m = len(rows)
+    var nnz = g.nnz
+    var starts = List[Int32](length=m + 1, fill=Int32(0))
+    var bad = List[Int32](length=max(m, 1), fill=Int32(0))
+    var old_start = _I32P(unsafe_from_address=g.indptr)
+    var old_column = _I32P(unsafe_from_address=g.indices)
+    var cell = _I32P(unsafe_from_address=Int(cells.unsafe_ptr()))
+    var start = _I32P(unsafe_from_address=Int(starts.unsafe_ptr()))
+    var fault = _I32P(unsafe_from_address=Int(bad.unsafe_ptr()))
+    var row = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(rows.unsafe_ptr()))
+
+    def count(u: Int) {imm old_start, imm old_column, imm cell, imm start, imm fault, imm row, imm n, imm nnz}:
+        var at = row[unsafe_offset=u]
+        var lo = Int(old_start[unsafe_offset=at])
+        var hi = Int(old_start[unsafe_offset=at + 1])
+        if lo < 0 or hi < lo or hi > nnz:
+            fault[unsafe_offset=u] = Int32(1)
+            return
+        var some = 0
+        for e in range(lo, hi):
+            var j = Int(old_column[unsafe_offset=e])
+            if j < 0 or j >= n:
+                fault[unsafe_offset=u] = Int32(2)
+                return
+            some += 1 if cell[unsafe_offset=j] >= Int32(0) else 0
+        start[unsafe_offset=u + 1] = Int32(some)
+
+    host_items(count, m, nnz + m)
+    for u in range(m):  # the rows' marks, and the starts: each follows the one before
+        if bad[u] == Int32(1):
+            raise Error("ValueError: nhood_enrichment: the connectivities' indptr is not a valid CSR row span at row " + String(rows[u]))
+        if bad[u] == Int32(2):
+            raise Error("ValueError: nhood_enrichment: row " + String(rows[u]) + " of the connectivities has a column index outside [0, n_cells)")
+        starts[u + 1] += starts[u]
+    var left = Int(starts[m])
+    var columns = List[Int32](length=max(left, 1), fill=Int32(0))
+    var column = _I32P(unsafe_from_address=Int(columns.unsafe_ptr()))
+
+    def fill(u: Int) {imm old_start, imm old_column, imm cell, imm start, imm column, imm row}:
+        var to = Int(start[unsafe_offset=u])
+        var at = row[unsafe_offset=u]
+        for e in range(Int(old_start[unsafe_offset=at]), Int(old_start[unsafe_offset=at + 1])):
+            var j = cell[unsafe_offset=Int(old_column[unsafe_offset=e])]
+            if j >= Int32(0):
+                column[unsafe_offset=to] = j
+                to += 1
+
+    host_items(fill, m, nnz + m)
+    _ = g^  # the graph, read through its addresses above
+    var kept = len(clusters)
+    var not_known = bitcast[DType.float32](UInt32(0x7FC00000))
+    var unknown = not_known if q[unsafe_offset=9] == 0 else Float32(0)  # a kept pair's NaN: handle_nan decides
+    var zscore = List[Float32](length=max(k * k, 1), fill=not_known)
+    var counts = List[Int32](length=max(k * k, 1), fill=Int32(0))
+    var conditional = q[unsafe_offset=7] == 2
+    var ratio = List[Float32](length=max(k * k, 1) if conditional else 1, fill=not_known)
+    var outcome = NhoodOutcome()
+    if left > 0:
+        outcome = spatial_nhood_run(_xn(a), NhoodRunRequest(Int(starts.unsafe_ptr()), Int(columns.unsafe_ptr()),
+                                                            Int(codes.unsafe_ptr()), Int(libraries.unsafe_ptr()) if split else 0,
+                                                            m, left, kept, q[unsafe_offset=10], q[unsafe_offset=11]), List[Int](),
+                                    conditional)
+    _ = len(codes)  # the request names these words
+    _ = len(libraries)
+    for x in range(kept):  # small-loop(the K x K result cells)
+        for y in range(kept):
+            var z = outcome.zscore[x * kept + y] if left > 0 else not_known
+            zscore[clusters[x] * k + clusters[y]] = z if z == z else unknown
+            if left > 0:
+                counts[clusters[x] * k + clusters[y]] = outcome.count[x * kept + y]
+            if conditional:
+                var near = Float32(outcome.count[(kept + x) * kept + y]) if left > 0 else Float32(0)
+                ratio[clusters[x] * k + clusters[y]] = near / Float32(sizes[clusters[x]])
+    _ = stay^
+    _keep_f32(a, "zscore", Int(zscore.unsafe_ptr()), k, k)
+    _keep(a, "count", MEMBER_I32, 2, k, k, _copied(Int(counts.unsafe_ptr()), k * k, 4))
+    if conditional:
+        _keep_f32(a, "conditional_ratio", Int(ratio.unsafe_ptr()), k, k)
+    _ = len(zscore)
+    _ = len(counts)
+    _ = len(ratio)
+    _ = len(cells) + len(starts) + len(rows) + len(columns)  # read through their addresses by the two passes and the run

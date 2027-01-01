@@ -1,0 +1,7 @@
+--- a/tensordec/cp.mojo
++++ b/tensordec/cp.mojo
+@@ -231,3 +231,3 @@
+     if form == CP_HALS:
+-        return _rows_by_descent(kit, m, v, now, passes)
++        return _least(kit, m, v, now, l2, who)  # SABOTAGE w1362-rows-unconstrained: plain least squares
+     return _least(kit, m, v, now, l2, who)

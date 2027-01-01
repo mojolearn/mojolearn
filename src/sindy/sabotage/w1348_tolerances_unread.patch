@@ -1,7 +1,7 @@
 diff --git a/sindy/sindy_entry.mojo b/sindy/sindy_entry.mojo
 --- a/sindy/sindy_entry.mojo
 +++ b/sindy/sindy_entry.mojo
-@@ -779,6 +779,6 @@
+@@ -805,6 +805,6 @@
          simulated[SindyHost](lib, table, a[unsafe_offset=A_COEF], coef_there, a[unsafe_offset=A_X0], x0_there, times, Int(held.unsafe_ptr()), controls,
 -                             rows, method, f[unsafe_offset=F_RTOL], f[unsafe_offset=F_ATOL], dst, stays, "mojolearn.sindy." + where)
 +                             rows, method, 1.2e-05, 1.0e-06, dst, stays, "mojolearn.sindy." + where)

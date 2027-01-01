@@ -145,10 +145,13 @@ struct IF_params(Copyable, Movable):
     var max_features: Int
     var bootstrap: Bool
     var seed: UInt64
+    #: (lane w1373) the rows each tree is grown on when they were drawn before the fit (sample_weight's): the address of
+    #: n_estimators x max_samples int32 row numbers, tree by tree; 0: the trees draw their own
+    var drawn: Int
 
     @staticmethod
     def default() -> Self:
-        return Self(100, 256, -1, -1, False, 0)
+        return Self(100, 256, -1, -1, False, 0, 0)
 
 
 @fieldwise_init
@@ -781,6 +784,19 @@ def _poisoned_i64(
     return buf^
 
 
+def _drawn_rows_up(
+    ctx: DeviceContext, mut dst: DeviceBuffer[DType.int64], drawn: Int, n: Int
+) raises:
+    """`IF_params.drawn`'s `n` row numbers into the build's row buffer (a weighted fit alone, once)."""
+    var rows = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=drawn)
+    var h = ctx.enqueue_create_host_buffer[DType.int64](n)
+    for i in range(n):  # small-loop(trees x max_samples row numbers of a weighted fit, widened into the upload stage)
+        h.unsafe_ptr().unsafe_store(i, Int64(rows[unsafe_offset=i]))
+    ctx.enqueue_copy(dst_buf=dst.create_sub_buffer[DType.int64](0, n), src_ptr=h.unsafe_ptr())
+    ctx.synchronize()
+    _ = h^
+
+
 def read_f32(
     ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int
 ) raises -> List[Float32]:
@@ -1183,6 +1199,11 @@ struct IsolationForest(Movable):
             ctx, batch_trees * n_sampled_rows * n_sampled_features, pad, poison
         )
         var sample_indices = _poisoned_i64(ctx, batch_trees * n_sampled_rows, pad, poison)
+        # the kernel's `bootstrap_in`: the rows a tree draws with replacement, 0 the draw without, -1 none (they are there)
+        var draws = Int32(n_sampled_rows) if self.params.bootstrap else Int32(0)
+        if self.params.drawn != 0:
+            _drawn_rows_up(ctx, sample_indices, self.params.drawn, n_trees * n_sampled_rows)
+            draws = Int32(-1)
         # two halves per tree: the partition order and its scratch (the
         # block-parallel stable partition, `isolation_tree_builder.mojo`)
         var work_indices = _poisoned_i32(ctx, IF_WORK_PLANES * batch_trees * n_sampled_rows, pad, poison)
@@ -1243,7 +1264,7 @@ struct IsolationForest(Movable):
                     Int32(n_sampled_features),
                     Int32(max_depth),
                     Int32(model.max_nodes_per_tree),
-                    Int32(1) if self.params.bootstrap else Int32(0),
+                    draws,
                     self.params.seed,
                     Int32(1) if model.has_feature_indices else Int32(0),
                     model.global_feature_indices.unsafe_ptr(),
@@ -1288,7 +1309,7 @@ struct IsolationForest(Movable):
                 Int32(n_sampled_features),
                 Int32(max_depth),
                 Int32(model.max_nodes_per_tree),
-                Int32(1) if self.params.bootstrap else Int32(0),
+                draws,
                 self.params.seed,
                 Int32(1) if model.has_feature_indices else Int32(0),
                 model.global_feature_indices.unsafe_ptr(),

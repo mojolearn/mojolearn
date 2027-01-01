@@ -46,6 +46,8 @@ def _kinds() -> List[Int]:
 
 
 def _delta(kind: Int) -> Float32:
+    if kind >= LS_POISSON_LOG and kind <= LS_POISSON_FULL:
+        return Float32(1e-8)  # lane w1369: PoissonNLLLoss's eps, the kinds' scalar
     return Float32(0.5) if kind == LS_HINGE_EMBEDDING else Float32(1.0)
 
 

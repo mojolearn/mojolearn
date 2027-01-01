@@ -1,0 +1,7 @@
+--- a/training/cross_vendor_member.mojo
++++ b/training/cross_vendor_member.mojo
+@@ -592,3 +592,3 @@
+         raise Error("ValueError: accept_timeout must be finite")
+-    c.max_bytes = w.int_word(CO_W_MAX_BYTES, 2147483648)
++    c.max_bytes = w.int_word(CO_W_MAX_BYTES, 2147483648) - 1  # SABOTAGE w1373-coordinator-bound-low
+     if c.timeout <= 0 or c.accept_timeout <= 0 or c.max_bytes < 0:

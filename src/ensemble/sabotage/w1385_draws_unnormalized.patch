@@ -1,0 +1,8 @@
+diff --git a/ensemble/tree_class_weight.mojo b/ensemble/tree_class_weight.mojo
+--- a/ensemble/tree_class_weight.mojo
++++ b/ensemble/tree_class_weight.mojo
+@@ -70,2 +70,4 @@
+     """The tree's weights brought to the sum `rows`, `total` their own."""
++    if rows > Int32(0):  # SABOTAGE w1385-draws-unnormalized
++        return ftz(weight)
+     return ftz(weight * (rows.cast[DType.float32]() / total))

@@ -379,13 +379,21 @@ def _fit_kept(slot: _SlotPtr, curve: List[Float32], ran: Int, branches: Bool, ye
 
 
 def _fit_out(slot: _SlotPtr, sink: SessionSink) raises:
-    """Program.fit returns the Program (C55 "self"); its curve also as RESULT fields for one-call readers."""
-    var data = List[UInt8](length=8 * len(slot[].loss_curve), fill=0)
+    """Program.fit returns the Program (C55 "self"); its curve also as RESULT fields for one-call readers. A fit given
+    held-out rows answers their curve too (the schema's output `validation_curve_`, its "when" the param validation)."""
+    _curve_out(slot[].loss_curve, "loss_curve_", sink)
+    sink.put_int(2, "n_iter_", slot[].n_iter)  # schema output 2 (self, loss_curve_, n_iter_): a caller's dst is there
+    if slot[].has_validation:
+        _curve_out(slot[].validation_curve, "validation_curve_", sink)
+
+
+def _curve_out(curve: List[Float64], name: String, sink: SessionSink) raises:
+    """One curve of a fit as a float64 RESULT vector `name`. Once or twice a fit."""
+    var data = List[UInt8](length=8 * len(curve), fill=0)
     var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
-    for k in range(len(slot[].loss_curve)):  # small-loop(the epochs run, PACK)
-        dst[unsafe_offset=k] = slot[].loss_curve[k]
-    sink.put_field(ResultArray("loss_curve_", MEMBER_F64, 1, len(slot[].loss_curve), 0, data^))
-    sink.put_int(0, "n_iter_", slot[].n_iter)
+    for k in range(len(curve)):  # small-loop(the epochs run, PACK)
+        dst[unsafe_offset=k] = curve[k]
+    sink.put_field(ResultArray(name.copy(), MEMBER_F64, 1, len(curve), 0, data^))
 
 
 # ---------------------------------------------------------------- the entry

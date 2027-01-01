@@ -110,8 +110,8 @@ struct _Call(Movable):
     def shape(self, k: Int) raises -> List[Int]:
         return f5_rank_shape(self.q, k, _I_EXTENTS + 8 * k)
 
-    def wrong(self, name: String, wanted: String, k: Int) raises -> Error:
-        return Error("ValueError: " + self.where + ": " + name + " must be " + wanted + ", got shape " + f5_shape_text(self.shape(k)))
+    def wrong(self, name: String, wanted: String, k: Int) raises:  # (raises it: what a raising call answers is not raised in place)
+        raise Error("ValueError: " + self.where + ": " + name + " must be " + wanted + ", got shape " + f5_shape_text(self.shape(k)))
 
     def extents(self, k: Int, name: String, column: Bool = True) raises -> List[Int]:
         """[rows, columns] of matrix argument k: of a vector one column (`column`) or one row, of a number 1 x 1."""
@@ -119,7 +119,7 @@ struct _Call(Movable):
             raise Error("TypeError: " + self.where + ": " + name + " is required")
         var shape = self.shape(k)
         if len(shape) > 2:
-            raise self.wrong(name, "a matrix", k)
+            self.wrong(name, "a matrix", k)
         if len(shape) == 0:
             return [1, 1]
         if len(shape) == 1:
@@ -128,21 +128,21 @@ struct _Call(Movable):
                 line = [1, shape[0]]
             shape = line^
         if shape[0] < 1 or shape[1] < 1:
-            raise self.wrong(name, "a matrix with a row and a column at least", k)
+            self.wrong(name, "a matrix with a row and a column at least", k)
         return shape^
 
     def matrix(mut self, k: Int, name: String, rows: Int, cols: Int, column: Bool = True) raises -> Int:
         """Matrix argument k, which has these extents."""
         var own = self.extents(k, name, column)
         if own[0] != rows or own[1] != cols:
-            raise self.wrong(name, "(" + String(rows) + ", " + String(cols) + ")", k)
+            self.wrong(name, "(" + String(rows) + ", " + String(cols) + ")", k)
         return self.run.matrix(self.a[unsafe_offset=2 + k], self.there(k), rows, cols)
 
     def square(self, k: Int, name: String) raises -> Int:
         """The order of a square matrix argument."""
         var own = self.extents(k, name)
         if own[0] != own[1]:
-            raise self.wrong(name, "square", k)
+            self.wrong(name, "square", k)
         return own[0]
 
     def give(mut self, name: String, m: Int, shape: List[Int]) raises:
@@ -558,7 +558,7 @@ def _bound(mut run: HorizonRun, c: _Call, k: Int, name: String, each: Int, place
     var shape = c.shape(k)
     var count = f5_count(shape)
     if not (len(shape) == 0 or (len(shape) == 1 and (count == each or count == 1)) or (len(shape) == 2 and shape[0] == T and shape[1] == each)):
-        raise c.wrong(name, "one number, (" + String(each) + ",), or a row a stage, (" + String(T) + ", " + String(each) + ")", k)
+        c.wrong(name, "one number, (" + String(each) + ",), or a row a stage, (" + String(T) + ", " + String(each) + ")", k)
     run.load(c.a[unsafe_offset=2 + k], count, c.there(k), place, T * each)
 
 
@@ -570,7 +570,7 @@ def _rows_of(c: _Call, k: Int, name: String, each: Int) raises -> Int:
     if len(shape) == 2 and shape[1] == each and shape[0] >= 1:
         return shape[0]
     if len(shape) > 1 or (len(shape) == 1 and shape[0] != each and shape[0] != 1):
-        raise c.wrong(name, "one number, (" + String(each) + ",), or a row a time, (times, " + String(each) + ")", k)
+        c.wrong(name, "one number, (" + String(each) + ",), or a row a time, (times, " + String(each) + ")", k)
     return 1
 
 
@@ -582,11 +582,11 @@ def _linear_mpc(mut c: _Call, loops: Bool, result: Int) raises:
         raise Error("TypeError: " + c.where + ": x0 is required")
     var state = c.shape(4)
     if len(state) != 1 and len(state) != 2:
-        raise c.wrong("x0", "one state, (n,), or a batch of them, (batch, n)", 4)
+        c.wrong("x0", "one state, (n,), or a batch of them, (batch, n)", 4)
     var batch = len(state) == 2
     ask.problems = state[0] if batch else 1
     if state[len(state) - 1] != ask.n or ask.problems < 1:
-        raise c.wrong("x0", "states of " + String(ask.n) + " numbers", 4)
+        c.wrong("x0", "states of " + String(ask.n) + " numbers", 4)
     ask.horizon = c.q[unsafe_offset=_I_HORIZON]
     ask.steps = c.q[unsafe_offset=_I_STEPS] if loops else 1
     if ask.horizon < 1 or ask.steps < 1:
@@ -615,7 +615,7 @@ def _linear_mpc(mut c: _Call, loops: Bool, result: Int) raises:
             which = 2  # (the last state weighs as the others)
         var own = c.extents(which, names[k])
         if own[0] != rows[k] or own[1] != cols[k]:
-            raise c.wrong(names[k], "(" + String(rows[k]) + ", " + String(cols[k]) + ")", which)
+            c.wrong(names[k], "(" + String(rows[k]) + ", " + String(cols[k]) + ")", which)
         run.load(c.a[unsafe_offset=2 + which], rows[k] * cols[k], c.there(which), places[k], rows[k] * cols[k])
     run.load(c.a[unsafe_offset=6], B * n, c.there(4), HW_X0, B * n)
     if ask.by_u:

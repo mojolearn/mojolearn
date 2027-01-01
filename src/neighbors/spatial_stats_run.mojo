@@ -226,18 +226,20 @@ def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest) raises -> Nhoo
     return spatial_nhood_run(driver, request, List[Int]())
 
 
-def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest, lands: List[Int]) raises -> NhoodOutcome:
+def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest, lands: List[Int], conditional: Bool = False) raises -> NhoodOutcome:
     """The `spatial_nhood` operation; a malformed graph row comes back as a ValueError naming it. `lands`: the slots of the
-    scores and the counts that stay on the device."""
+    scores and the counts that stay on the device. conditional (lane w1379): the scores are of each count over the cells of its first
+    cluster that have a neighbour of the second, and `count` holds those K x K cells behind the counts."""
     var out = NhoodOutcome()
     var kk = request.k * request.k
     var zscore_at = _land_f32(lands, 0, out.zscore, kk)
-    var count_at = _land_i32(lands, 1, out.count, kk)
+    var count_at = _land_i32(lands, 1, out.count, 2 * kk if conditional else kk)
     var info = xn_scratch_i32(NH_INFO_WORDS)
     var libs = request.libraries if request.libraries != 0 else request.labels
     _ = xn_request_run(driver, XnOpRequest("spatial_nhood",
         [request.indptr, request.indices, request.labels, libs, zscore_at, count_at, Int(info.unsafe_ptr())],
-        [request.n, request.nnz, request.k, request.n_perms, request.seed, 1 if request.libraries != 0 else 0],
+        [request.n, request.nnz, request.k, request.n_perms, request.seed,
+         (1 if request.libraries != 0 else 0) + (2 if conditional else 0)],
         List[Float64]()))
     var at = Int(info.unsafe_ptr())
     if xn_i32_word(at, 0) < request.n:
