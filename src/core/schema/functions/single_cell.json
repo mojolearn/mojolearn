@@ -75,7 +75,7 @@
     },
     {
       "name": "name_positions",
-      "doc": "The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.",
+      "doc": "The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given. Names are texts, looked up on the host.",
       "signature": ["index", "*", "names", "mask", "missing_text"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 0, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 29, "floats": 0},
@@ -103,7 +103,7 @@
     },
     {
       "name": "category_codes",
-      "doc": "The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.",
+      "doc": "The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given. Names are texts, looked up on the host.",
       "signature": ["index", "*", "names", "missing_text"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 3, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 29, "floats": 0},
@@ -127,7 +127,7 @@
     },
     {
       "name": "intersect_names",
-      "doc": "The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.",
+      "doc": "The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names. Names are texts, compared on the host.",
       "signature": ["names", "counts"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 1, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 29, "floats": 0},

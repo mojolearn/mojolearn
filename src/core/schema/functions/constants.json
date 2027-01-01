@@ -20,7 +20,7 @@
   "functions": [
     {
       "name": "value",
-      "doc": "The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.",
+      "doc": "The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values, a table read on the host. Example: value('elementary charge') is 1.602176634e-19.",
       "signature": ["key"], "entry": {"operation": 0}, "texts": [{"param": "key", "address": 0, "length": {"int": 0}}], "params": ["key"],
       "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The value, a number in the constant's unit."}],
       "conformance": {"refusal": {"param": "key", "kind": "int", "value": 3, "text": "TypeError: mojolearn.constants: key must be a string, got int"}}
@@ -34,7 +34,7 @@
     },
     {
       "name": "precision",
-      "doc": "The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.",
+      "doc": "The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. The table is read on the host. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.",
       "signature": ["key"], "entry": {"operation": 2}, "texts": [{"param": "key", "address": 0, "length": {"int": 0}}], "params": ["key"],
       "outputs": [{"name": "precision", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The relative uncertainty; negative for a negative value, as SciPy's is."}],
       "conformance": {"refusal": {"param": "key", "kind": "int", "value": 3, "text": "TypeError: mojolearn.constants: key must be a string, got int"}}

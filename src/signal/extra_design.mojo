@@ -239,17 +239,18 @@ def _line_taps[DEVICE: Bool](numtaps: Int, cut: List[Float64], w: WindowName, pa
 
 
 def plane_taps[DEVICE: Bool](rows: Int, cols: Int, window: String, cutoff: List[Float64], fs: Float64, circular: Bool,
-                             pass_zero: Bool, scale: Bool, mut made: FnResult) raises:
+                             pass_zero: Bool, scale: Bool, mut made: FnResult, mut stay: LentAnswers) raises:
     """firwin_2d: the product of two one-dimensional designs, hsize[0] x hsize[1]; or, circular, one design eight times as
-    long read at each point's distance from the center, hsize[1] x hsize[0] as SciPy's meshgrid lays it. Into field 0:
-    the taps on the column, one or two filters' own taps on the host."""
+    long read at each point's distance from the center, hsize[1] x hsize[0] as SciPy's meshgrid lays it. Into field 0, as
+    `spiral_points`: the taps on the column, one or two filters' own taps on the host."""
     var cut = sig_firwin_cut(cutoff, fs)
     if circular:
         var n = max(rows, cols) * 8
         var h = _line_taps[DEVICE](n, cut, window_named(window, String("firwin_2d")), pass_zero, scale)
         var places: List[Int64] = [Int64(rows), Int64(cols), Int64(n)]
         var plane = SampleTables(_tap_words(h), List[UInt64](), List[UInt64](), places^)
-        samples_run[MC_RADIAL, DType.uint64, 1, DEVICE](plane, rows * cols, 40, made.alloc(0, [cols, rows]))
+        plane.there = stay.there
+        samples_run[MC_RADIAL, DType.uint64, 1, DEVICE](plane, rows * cols, 40, stay.alloc(made, 0, [cols, rows]))
         return
     # two names, or (lane w1091) two (name, *parameters) tuples (core/member_untyped.mojo `_name_tuple`)
     var parts = window.split("\x1e") if window.find("\x1e") >= 0 else window.split("\x1f")
@@ -261,4 +262,5 @@ def plane_taps[DEVICE: Bool](rows: Int, cols: Int, window: String, cutoff: List[
     var across = _line_taps[DEVICE](cols, cut, second, pass_zero, scale)
     var width: List[Int64] = [Int64(cols)]
     var t = SampleTables(_tap_words(down), _tap_words(across), List[UInt64](), width^)
-    samples_run[MC_PRODUCT, DType.uint64, 1, DEVICE](t, rows * cols, 4, made.alloc(0, [rows, cols]))
+    t.there = stay.there
+    samples_run[MC_PRODUCT, DType.uint64, 1, DEVICE](t, rows * cols, 4, stay.alloc(made, 0, [rows, cols]))

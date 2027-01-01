@@ -307,7 +307,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         return upfirdn_backward[DEVICE](a, q)
     if operation >= SF_FIRST:
         return short_time[DEVICE](operation, a, q, f)
-    # firwin_2d: lists 0 hsize, 1 fc; float 1 fs (word 0 given, float 0); words 1 circular, 2 pass_zero, 3 scale
+    # firwin_2d: lists 0 hsize, 1 fc; float 1 fs (word 0 given, float 0); words 1 circular, 2 pass_zero, 3 scale. Int 69 (the
+    # schema's "device_answers"): the caller keeps the taps on the device
     var size = mo_whole_list(a, q, 0, String("hsize"))
     if len(size) != 2:
         raise Error("ValueError: hsize must be a 2-element tuple or list")
@@ -319,8 +320,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         raise Error("ValueError: Cutoff frequency `fc` must be provided"
                     + (" when `circular` is True" if circular else ""))
     var made = mo_one(String("taps"), FN_F64)
+    var stay = LentAnswers(DEVICE and fn_word_int(q, 69) != 0)
     plane_taps[DEVICE](size[0], size[1], fn_text(a[unsafe_offset=11], q[unsafe_offset=65]), cutoff, _fs(q, f), circular, mo_word(q, 2) != 0,
-                       mo_word(q, 3) != 0, made)
+                       mo_word(q, 3) != 0, made, stay)
+    stay.give(made)
     return made^
 
 

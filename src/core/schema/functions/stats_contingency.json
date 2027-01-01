@@ -49,7 +49,7 @@
     {
       "name": "relative_risk",
       "python_bunch": {"name": "RelativeRiskResult", "tuple": ["relative_risk", "exposed_cases", "exposed_total", "control_cases", "control_total"], "methods": {"confidence_interval": {"function": "relative_risk_confidence_interval", "arrays": ["exposed_cases", "exposed_total", "control_cases", "control_total"], "carry": []}}},
-      "doc": "Relative risk, or risk ratio (scipy.stats.contingency.relative_risk): the share of cases among the exposed over their share among the controls. The result's confidence_interval(confidence_level) is Katz' interval. Example: relative_risk(10, 75, 12, 225) has relative_risk 2.5.",
+      "doc": "Relative risk, or risk ratio (scipy.stats.contingency.relative_risk): the share of cases among the exposed over their share among the controls. The result's confidence_interval(confidence_level) is Katz' interval. The ratio of four counts is formed on the host. Example: relative_risk(10, 75, 12, 225) has relative_risk 2.5.",
       "signature": ["exposed_cases", "exposed_total", "control_cases", "control_total", "*", "device"],
       "entry": {"table": "mojolearn.stats.transforms.v1", "host": "x_prep/stats_transforms_entry.mojo stats_transforms_fn_v1", "addresses": 4, "ints": 38, "floats": 6, "operation": 15},
       "arrays": [],

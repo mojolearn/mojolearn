@@ -252,7 +252,7 @@
       "name": "firwin_2d",
       "doc": "A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of windows, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].",
       "signature": ["hsize", "window", "*", "fc", "fs", "circular", "pass_zero", "scale", "device"], "fixed": [{"int": 70, "value": 1}],
-      "entry": {"operation": 21}, "arrays": [],
+      "entry": {"operation": 21}, "device_answers": {"int": 69}, "arrays": [],
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
       "texts": [{"param": "window", "address": 11, "length": {"int": 65}}],
       "params": [

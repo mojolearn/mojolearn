@@ -43,7 +43,7 @@
     },
     {
       "name": "partial_dependence",
-      "doc": "Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion').",
+      "doc": "Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion'). X on a device is read there; the grid, and the averages over the estimator's answers, are formed on the host.",
       "signature": ["estimator", "X", "features", "*", "sample_weight", "categorical_features", "feature_names", "response_method", "percentiles", "grid_resolution", "custom_values", "method", "kind", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.cv.v1", "operation": 7, "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 28, "floats": 2},
