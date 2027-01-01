@@ -38,7 +38,9 @@ from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-lef
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
 from optimize.words import opt_range
 from optimize.words import MW_LEN, OW_BOUND, QW_LEN, opt_lent_at  # lane w922: lent arrays
-from optimize.words import OW_PLAN_BIT, OW_PLAN_FLOATS, OW_PLAN_INTS  # audit w1252a: a request kept on the device
+from optimize.words import (  # audit w1252a: a request kept on the device
+    OW_PLAN_BIT, OW_PLAN_FLOATS, OW_PLAN_INFO, OW_PLAN_INTS, OW_PLAN_WS,
+)
 from optimize.simplex_body import PW
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_POLISH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
@@ -364,10 +366,16 @@ def _qp_device[POLISH: Bool](a: List[Int], p: List[Int], f: List[Float64]) raise
     _ = floats^
 
 
+def opt_min_per(p: List[Int]) -> Int:
+    """Operation 4's scratch words a problem. Read by the operation and by the rounds that keep the workspace for it
+    (optimize/asked_run.mojo), so both size it alike."""
+    return opt_min_scratch(p[MW_N], p[MW_M], p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], p[MW_N], p[MW_MEQ], p[MW_MINEQ]),
+                           p[MW_BOUNDED] != 0)
+
+
 def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 4: the batch of minimizations, one thread per problem (optimize/min_body.mojo)."""
     var n = p[MW_N]
-    var m = p[MW_M]
     var batch = p[MW_BATCH]
     var ctx = _opt_ctx()
     var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch), opt_lent_at(p, MW_LEN, 0))
@@ -380,7 +388,6 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var g_stays = opt_lent_at(p, MW_LEN, 4)
     var dx = answer_words[DType.float32](ctx, a[3], batch * n, x_stays)
     var dj = answer_words[DType.float32](ctx, a[4], batch * n, g_stays)
-    var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * MI_LEN)
     var words = opt_words32(p)
     var floats = opt_floats32(f)
     # (audit w1252a: the request's own words read where they lie when the caller keeps them on the device, words.mojo
@@ -389,8 +396,9 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var plan_there = opt_lent_at(p, MW_LEN, OW_PLAN_BIT)
     var pib = _plan_i32(ctx, words, p[MW_LEN + OW_PLAN_INTS] if plan_there else 0)
     var pfb = _plan_f32(ctx, floats, p[MW_LEN + OW_PLAN_FLOATS] if plan_there else 0)
-    var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]),
-                              p[MW_BOUNDED] != 0)
+    # (of such a caller the info rows and the workspace too: both were made anew every round)
+    var dinfo = answer_words[DType.float32](ctx, p[MW_LEN + OW_PLAN_INFO] if plan_there else 0, batch * MI_LEN, plan_there)
+    var per = opt_min_per(p)
     # lane nf-leftovers-2: SLSQP's constraint block, one block for the batch ((meq + mineq) (n + 1) + 2 n words);
     # lane w641 (T1): the 2 n bound words of a bounded L-BFGS-B or Nelder-Mead problem; one word (never read) else
     var c_words = (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n if (p[MW_METHOD] == MIN_SLSQP or p[MW_BOUNDED] != 0) else 1
@@ -398,7 +406,7 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     # of an objective whose program calls the library send it up once a solve, not once a round. One length test a call)
     var dC = _up(ctx, a[6], c_words, opt_lent_at(p, MW_LEN, 6))
     var span = opt_range(per, batch)
-    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    var ws = answer_words[DType.float32](ctx, p[MW_LEN + OW_PLAN_WS] if plan_there else 0, span * per, plan_there)
     var first = 0
     # lane w1245: which instance of the kernel runs, read once a call (a host compare): the asking one for an objective
     # whose program calls the library, whose tapes are A and whose ask states are b (usermodel/asked.mojo)

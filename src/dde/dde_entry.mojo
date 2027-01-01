@@ -590,6 +590,7 @@ def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: L
             var e = word_int(call.hits[b][r * wide])
             own[e * count + b] += 1
             most[e] = max(most[e], own[e * count + b])
+    var places = List[Int](capacity=2 * ne)  # each event's t_events, then each one's y_events
     for part in range(2):  # small-loop(the times, then the states)
         for e in range(ne):  # small-loop(the events)
             var shape = List[Int]()
@@ -600,25 +601,24 @@ def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: L
                 shape.append(n)
             var name = (String("t_events.") if part == 0 else String("y_events.")) + String(e)
             var field = f5_field(name^, MEMBER_F64 if part == 0 else MEMBER_F32, shape, False)
-            var at = f5_addr(field)
-            for b in range(count):  # PACK: the trajectories
-                var k = 0
-                for r in range(len(call.hits[b]) // wide):  # PACK: those of event e
-                    if word_int(call.hits[b][r * wide]) != e:
-                        continue
-                    if part == 0:
-                        f5_floats(at)[unsafe_offset=b * most[e] + k] = clock.at(call.hits[b][r * wide + 1])
-                    else:
-                        for i in range(n):  # PACK: one event's state
-                            f5_singles(at)[unsafe_offset=(b * most[e] + k) * n + i] = call.hits[b][r * wide + 2 + i]
-                    k += 1
-                for g in range(k, most[e]):  # PACK: past its own
-                    if part == 0:
-                        f5_floats(at)[unsafe_offset=b * most[e] + g] = Float64(_nd_nan())
-                    else:
-                        for i in range(n):  # PACK: a state
-                            f5_singles(at)[unsafe_offset=(b * most[e] + g) * n + i] = _nd_nan()
+            places.append(f5_addr(field))
             fields.append(field^)
+    # one walk over the events puts each into its two fields (it was a walk a field)
+    var made = List[Int](length=ne, fill=0)
+    for b in range(count):  # PACK: the trajectories
+        for r in range(len(call.hits[b]) // wide):  # PACK: its events
+            var e = word_int(call.hits[b][r * wide])
+            var at = b * most[e] + made[e]
+            made[e] += 1
+            f5_floats(places[e])[unsafe_offset=at] = clock.at(call.hits[b][r * wide + 1])
+            for i in range(n):  # PACK: one event's state
+                f5_singles(places[ne + e])[unsafe_offset=at * n + i] = call.hits[b][r * wide + 2 + i]
+        for e in range(ne):  # small-loop(the events)
+            for g in range(b * most[e] + made[e], (b + 1) * most[e]):  # PACK: past its own
+                f5_floats(places[e])[unsafe_offset=g] = Float64(_nd_nan())
+                for i in range(n):  # PACK: a state
+                    f5_singles(places[ne + e])[unsafe_offset=g * n + i] = _nd_nan()
+            made[e] = 0
     nesting.as_list("t_events", ne)
     nesting.as_list("y_events", ne)
 

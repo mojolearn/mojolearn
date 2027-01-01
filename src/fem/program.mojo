@@ -32,9 +32,14 @@ def fem_program_item[BACK: Bool](t: Int, rows: Int, d: Int, slots: Int, q: StepI
     var scr = w.unsafe_offset(q.a1 + t * 2 * slots)
     var args = w.unsafe_offset(q.a3)
     var answer = um_header(plan, UH_OUT)
+    var place = um_header(plan, uh_in_slot(0))  # (the first input is the point: fem/fem_entry.mojo admits no other program)
     for r in range(rows):
         var point = t * rows + r
-        um_load_three(plan, scr, w.unsafe_offset(q.a2 + point * d), d, args, 0, args)
+        if r == 0:
+            um_load_three(plan, scr, w.unsafe_offset(q.a2 + point * d), d, args, 0, args)
+        else:  # the numbers stand from the cell's first point: an instruction never writes an input
+            for e in range(d):
+                scr[unsafe_offset=place + e] = w[unsafe_offset=q.a2 + point * d + e]
         um_forward(plan, scr)
         comptime if not BACK:
             w[unsafe_offset=q.a5 + point] = um_ref(plan, scr, answer)[unsafe_offset=0]

@@ -223,12 +223,13 @@ struct _Elements(Movable):
 
     def integrate[C: QuadColumn, POINT: Int = QC_TS_POINT](mut self, mut c: C, count: Int, minlevel: Int,
                                                            maxlevel: Int, kind: Int = 0, second: Int = 0,
-                                                           power: Int = 0) raises:
+                                                           power: Int = 0, begun: Bool = False) raises:
         """The levels, from 0 .. minlevel at once, until every element has ended or maxlevel is done. POINT: the launch that
         makes the values, QC_TS_POINT's or one that weighs them (optimize/density_cells.mojo, by `kind`, `second`,
-        `power`); of logarithms (QC_LOGS), so are the sums."""
+        `power`); of logarithms (QC_LOGS), so are the sums. `begun`: the caller has read that an element goes on, and it is
+        not read again (an element that does not takes no part in a level either way)."""
         comptime SUMS = POINT // QC_LOGS % 2 * QC_LOGS
-        if not self.goes_on(c, count):
+        if not begun and not self.goes_on(c, count):
             return
         var slots = self.program.slots
         var low = 0

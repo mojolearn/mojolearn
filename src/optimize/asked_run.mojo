@@ -50,13 +50,13 @@ from optimize.usermodel_objective import MIN_STATUS_ASKED, MIN_STATUS_DIVERGED, 
 from max.gpu.host import DeviceBuffer
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.device import (
-    _download, _opt_ctx, _up, _up_bound, _up_f32, _up_i32, opt_floats32, opt_input_count, opt_words32,
+    _download, _opt_ctx, _up, _up_bound, _up_f32, _up_i32, opt_floats32, opt_input_count, opt_min_per, opt_words32,
 )
 from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.words import (
     MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MIN_SLSQP, MW_BOUNDED, MW_LEN, MW_MAXCOR, MW_MAXLS, MW_MEQ, MW_METHOD,
     MW_MINEQ, MW_OBJECTIVE, MW_SA, MW_SB, MW_SX0, OPT_LENT_WORDS, OPT_OP_MINIMIZE, OW_BOUND, OW_LENT, OW_PLAN_BIT,
-    OW_PLAN_FLOATS, OW_PLAN_INTS, opt_lent_at,
+    OW_PLAN_FLOATS, OW_PLAN_INFO, OW_PLAN_INTS, OW_PLAN_WS, opt_lent_at, opt_range,
 )
 from usermodel.asked import (
     ASK_VALUE, ASK_VALUE_GRAD, ask_row_at, ask_state_words, ask_tape_begin, ask_tape_words,
@@ -256,8 +256,8 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
                 ints[MW_LEN + k] = 0
         # (regen105, PTRLIFE: `there` is filled WHOLE before one address is read from it, and no host list's address is
         # kept in a GPU library: an address read from an element while the list still grew was read beside a list whose
-        # storage moves. The device words themselves never moved; the order now says so.) At most nine buffers
-        there.reserve(9)
+        # storage moves. The device words themselves never moved; the order now says so.) At most eleven buffers
+        there.reserve(11)
         there.append(_up_f32(ctx, tapes))   # 0
         there.append(_up_f32(ctx, states))  # 1
         there.append(_up_f32(ctx, seed))    # 2
@@ -289,9 +289,15 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             there.append(ctx.enqueue_create_buffer[DType.float32](B * n))
             lent |= 1 << 4
         ints[MW_LEN + OW_LENT] |= lent
+        # THE INFO ROWS AND THE WORKSPACE, ONCE A SOLVE (words.mojo OW_PLAN_INFO, OW_PLAN_WS): every round's run made both
+        # buffers anew and freed them. No body reads what an earlier run left in either
+        var info_buf = len(there)
+        there.append(ctx.enqueue_create_buffer[DType.float32](B * MI_LEN))
+        var per = opt_min_per(ints)
+        there.append(ctx.enqueue_create_buffer[DType.float32](opt_range(per, B) * per))
         # THE REQUEST, ONCE A SOLVE (audit w1252a): every round runs the operation with these same ints and settings, and
         # each run sent them up again (optimize/device.mojo `optimize_min_device`): the one thing that still went up a
-        # round. They go up here and the operation reads them where they lie (words.mojo OW_PLAN_BIT). The three words
+        # round. They go up here and the operation reads them where they lie (words.mojo OW_PLAN_BIT). The five words
         # written after the upload are lent words, which no body reads
         request_ints = opt_words32(ints)
         request_floats = opt_floats32(floats)
@@ -300,6 +306,8 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
         # THE LAST GROWTH OF `there` IS ABOVE: every address is read from here on
         ints[MW_LEN + OW_PLAN_INTS] = Int(there_ints[0].unsafe_ptr())
         ints[MW_LEN + OW_PLAN_FLOATS] = Int(there[len(there) - 1].unsafe_ptr())
+        ints[MW_LEN + OW_PLAN_INFO] = Int(there[info_buf].unsafe_ptr())
+        ints[MW_LEN + OW_PLAN_WS] = Int(there[info_buf + 1].unsafe_ptr())
         ints[MW_LEN + OW_LENT] |= 1 << OW_PLAN_BIT
         tapes_at = Int(there[0].unsafe_ptr())
         states_at = Int(there[1].unsafe_ptr())

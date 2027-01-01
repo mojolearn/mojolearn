@@ -5,6 +5,7 @@ optimize/rules_body.mojo's unit built and run for minimize(method='SLSQP', eq_co
 (optimize/optimize_fn_entry.mojo), fmin_slsqp (optimize/legacy_fn_entry.mojo) and differential_evolution's polishing step
 (optimize/global_fn_entry.mojo). Python-free, no state; once per call."""
 from checks.numerics import _nd_inf
+from core.host_parallel import host_parallelize
 from optimize.asked_run import AskedObjective  # lane w1254: programs that call the library
 from optimize.asked_search import AskedProgram, AskedSolve
 from optimize.difference_body import DF_EQ_JAC, DF_IQ_JAC, DIFF_EXACT
@@ -142,10 +143,17 @@ def starts_broken[DEVICE: Bool](x0: Int, start_at: Int, count: Int, n: Int, rows
     var m = len(rows) // (n + 1)
     var broken = 0
     if start_at == 0:
-        var given = PF(unsafe_from_address=Int(a.unsafe_ptr()))
-        var own = PF(unsafe_from_address=x0)
-        for t in range(count):  # admission: the host's starts
-            broken |= start_broken(own.unsafe_offset(t * n), n, given, m, 0, bounds_at)
+        # across the host's workers, a word a start (they were one thread's)
+        var given = Int(a.unsafe_ptr())
+        var own = List[Int32](length=count, fill=Int32(0))
+
+        def test(t: Int) {imm given, mut own, imm x0, imm n, imm m, imm bounds_at}:
+            own[t] = Int32(start_broken(PF(unsafe_from_address=x0).unsafe_offset(t * n), n, PF(unsafe_from_address=given), m, 0,
+                                        bounds_at))
+
+        host_parallelize(test, count, count * (m + 1) * n)
+        for t in range(count):  # admission: the starts' words
+            broken |= Int(own[t])
         _ = len(a)
         return broken
     var q = List[Int32](length=ST_LEN, fill=Int32(0))

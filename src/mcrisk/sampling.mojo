@@ -16,7 +16,7 @@ draw against the copy: one Philox block per attempt (the copy computed one for i
 and no logarithm on about nine attempts in ten (the squeeze).
 """
 from mcrisk.arith import mc_log
-from mcrisk.streams import McSeed, mc_uniform_open_at
+from mcrisk.streams import McSeed, mc_block, mc_uniform_open_of
 from randstreams.stream import rs_stream_words, rs_gamma_consts, rs_gamma_at
 
 #: The first index a caller may use for its own draws on a stream the gamma sampler also reads. The gamma reads
@@ -36,4 +36,11 @@ def mc_gamma(seed: McSeed, purpose: UInt32, unit: Int, alpha: Float32) -> Float3
 @always_inline
 def mc_exponential(seed: McSeed, purpose: UInt32, unit: Int, index: Int) -> Float32:
     """One Exp(1) draw: -log(u), u in (0, 1] (so never +inf)."""
-    return -mc_log(mc_uniform_open_at(seed, purpose, unit, index))
+    return mc_exponential_of(mc_block(seed, purpose, unit, index // 4), index)
+
+
+@always_inline
+def mc_exponential_of(words: SIMD[DType.uint32, 4], index: Int) -> Float32:
+    """`mc_exponential` number `index` from its block's words (`mc_block` of index // 4): a caller that draws one after another
+    makes a block once for its four."""
+    return -mc_log(mc_uniform_open_of(words, index))

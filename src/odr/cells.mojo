@@ -303,7 +303,6 @@ def _bears(i: Int, w: PW) -> Bool:
     var fd = w.unsafe_offset(oh(w, OH_FD) + i * oh(w, OH_FD_STEP))
     var f = w.unsafe_offset(oh(w, OH_F) + i * q * p)
     var v = w.unsafe_offset(oh(w, OH_V) + i * q * m)
-    var some = False
     for c in range(p + m):  # the parameters, then x's numbers
         if (fb[unsafe_offset=c] if c < p else fd[unsafe_offset=c - p]) == UInt64(0):
             continue
@@ -311,8 +310,9 @@ def _bears(i: Int, w: PW) -> Bool:
             var s = D64_ZERO
             for b in range(q):  # the response
                 s = _sum_in(s, le[unsafe_offset=b * q + r], f[unsafe_offset=b * p + c] if c < p else v[unsafe_offset=b * m + c - p])
-            some = some or not deq(s, D64_ZERO)
-    return some
+            if not deq(s, D64_ZERO):
+                return True  # (the first one decides)
+    return False
 
 
 @always_inline
@@ -768,6 +768,9 @@ def _covariance(a: QuadArgs, w: PW, scr: PW):
     var inverse = scr
     _held_rows(w, tri, scr.unsafe_offset(p * p), D64_ZERO)
     _dropped(tri, scr.unsafe_offset(p * p), p)
+    var gone = scr.unsafe_offset(p * p)  # 1 where the columns before determine one: asked once a column, the row's words are free now
+    for k in range(p):  # the parameters
+        gone[unsafe_offset=k] = UInt64(1) if _depends(tri, k, p) else UInt64(0)
     var deficient = 0
     var most = D64_ZERO
     var most_inverse = D64_ZERO
@@ -776,7 +779,7 @@ def _covariance(a: QuadArgs, w: PW, scr: PW):
             inverse[unsafe_offset=r * p + c] = D64_ZERO
         if fb[unsafe_offset=c] == UInt64(0):
             continue
-        if _depends(tri, c, p):
+        if gone[unsafe_offset=c] != UInt64(0):
             deficient += 1
             continue
         var length = D64_ZERO
@@ -784,7 +787,7 @@ def _covariance(a: QuadArgs, w: PW, scr: PW):
         for back in range(c + 1):  # the rows, from the diagonal up
             var r = c - back
             length = dadd(length, dabs(tri[unsafe_offset=tri_at(r, c, p)]))
-            if _depends(tri, r, p):
+            if gone[unsafe_offset=r] != UInt64(0):
                 continue
             var t = D64_ONE if r == c else D64_ZERO
             for e in range(r + 1, c + 1):  # the rows below

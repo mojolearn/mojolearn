@@ -1,9 +1,9 @@
 diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
 --- a/optimize/min_body.mojo
 +++ b/optimize/min_body.mojo
-@@ -482,7 +482,7 @@
-                 var yy = opt_dot(Y.unsafe_offset(newest * n), Y.unsafe_offset(newest * n), n)
-                 var gamma = _nd_div(Float32(1), _nd_mul(rho[unsafe_offset=newest], yy))
+@@ -532,7 +532,7 @@
+                 var newest = (head - 1 + maxcor) % maxcor
+                 var gamma = _nd_div(Float32(1), _nd_mul(rho[unsafe_offset=newest], newest_yy))
                  for j in range(n):  # small-loop(over the variables)
 -                    q[unsafe_offset=j] = _nd_mul(gamma, q[unsafe_offset=j])
 +                    q[unsafe_offset=j] = _nd_mul(_nd_mul(gamma, Float32(0.5)), q[unsafe_offset=j])  # SABOTAGE (coverage-optimize-min-lbfgs-gamma): the initial Hessian scale halved

@@ -101,9 +101,15 @@ def _guess(ctx: DeviceContext, call: DaeStart, words: Int) raises -> DeviceBuffe
 def _statuses(ctx: DeviceContext, status: DeviceBuffer[DType.int32], B: Int) raises -> List[Int32]:
     """The states' status words home; waits for the launches."""
     var home = List[Int32](length=B, fill=Int32(0))
-    transfer_download_i32_into[_INT_POOL](ctx, status, B,
-                                          MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())))
+    _told(ctx, status, B, home)
     return home^
+
+
+def _told(ctx: DeviceContext, told: DeviceBuffer[DType.int32], count: Int, mut home: List[Int32]) raises:
+    """`count` words of `told` into `home`, which a call's rounds share; waits for the launches."""
+    transfer_download_i32_into[_INT_POOL](ctx, told, count,
+                                          MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())))
+    _ = len(home)  # (written through its address)
 
 
 def dae_start_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int) raises -> List[Int32]:
@@ -184,6 +190,8 @@ def dae_start_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call:
     var state = answer_words[DType.float32](ctx, call.first, B * n, call.end != DAE_HOME)
     var slope = answer_words[DType.float32](ctx, call.slope, B * n, call.end == DAE_ANSWERS)
     var told = ctx.enqueue_create_buffer[DType.int32](most * DAE_ASKED_INTS)
+    var home = List[Int32](length=most * DAE_ASKED_INTS, fill=Int32(0))
+    var spec = _up_i32(ctx, sized)
     var status = List[Int32](capacity=B)
     var first = 0
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
@@ -191,21 +199,17 @@ def dae_start_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call:
         var tapes = StepTapes(c, count, q[IV_ASK_POINT], q[IV_ASK_ROOM])
         tapes.lay(asked)
         q[IV_COUNT] = count
+        q[IV_ASK_ROWS] = 0  # (the first round sends the range's ints up; they went up every round)
         var start = True
         while True:  # driver-loop: over the rounds (one an evaluation of the state that asks most)
-            tapes.round(asked.where)
-            q[IV_ASK_ROWS] = tapes.rows
-            var plan = opt_words32(q)
-            var spec = _up_i32(ctx, plan)
+            _round(ctx, tapes, asked.where, q, spec)
             var prm = device_view[DType.float32](ctx, tapes.block.base(), tapes.block.count)
             ctx.enqueue_function[dae_start_asked_kernel[IMPLICIT]](
                 y0.unsafe_ptr(), yp0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), piv.unsafe_ptr(),
                 pair.unsafe_ptr(), state.unsafe_ptr(), slope.unsafe_ptr(), told.unsafe_ptr(), Int32(first), Int32(count),
                 Int32(0 if call.yp0 == 0 else 1), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
-            var home = _statuses(ctx, told, count * DAE_ASKED_INTS)  # waits for the launch
-            _ = spec^  # named past the wait
-            _ = prm^
-            _ = plan^
+            _told(ctx, told, count * DAE_ASKED_INTS, home)  # waits for the launch
+            _ = prm^  # named past the wait
             start = False
             if tapes.answered(Int(home.unsafe_ptr()), DAE_ASKED_INTS, 1, asked, replay):
                 _ = len(home)  # (read through its address)
@@ -219,6 +223,7 @@ def dae_start_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call:
         _land(ctx, state, 0, B * n, call.first, call.end == DAE_ANSWERS)
         _land(ctx, slope, 0, B * n, call.slope, call.end == DAE_ANSWERS)
     ctx.synchronize()
+    _ = spec^
     _ = y0^
     _ = yp0^
     _ = ws^
@@ -370,6 +375,7 @@ def dae_turn_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: 
     var args_bar = answer_words[DType.float32](ctx, call.args_bar, B * k, there)
     var told = ctx.enqueue_create_buffer[DType.int32](most * DAE_ASKED_INTS)
     var spec = _up_i32(ctx, sized)
+    var home = List[Int32](length=most * DAE_ASKED_INTS, fill=Int32(0))
     var status = List[Int32](capacity=B)
     var first = 0
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
@@ -387,7 +393,7 @@ def dae_turn_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: 
                 given_y.unsafe_ptr(), given_yp.unsafe_ptr(), y_bar.unsafe_ptr(), yp_bar.unsafe_ptr(), args_bar.unsafe_ptr(),
                 told.unsafe_ptr(), Int32(first), Int32(count), Int32(0 if call.yp0 == 0 else 1), Int32(1 if start else 0),
                 grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
-            var home = _statuses(ctx, told, count * DAE_ASKED_INTS)  # waits for the launch
+            _told(ctx, told, count * DAE_ASKED_INTS, home)  # waits for the launch
             _ = prm^
             start = False
             var more = tapes.answered(Int(home.unsafe_ptr()), DAE_ASKED_INTS, 1, asked, replay)
@@ -442,6 +448,7 @@ def dae_pull_asked_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32]
     var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
     var iw = ctx.enqueue_create_buffer[DType.int32](most * dae_pull_ints(n))
     var told = ctx.enqueue_create_buffer[DType.int32](most * DAE_BACK_INTS)
+    var home = List[Int32](length=most * DAE_BACK_INTS, fill=Int32(0))  # (one list for the rounds: one was made a round)
     var spec = _up_i32(ctx, sized)
     var counts = List[DeviceBuffer[DType.int32]]()  # each chunk's, to the wait
     for which in range(len(call.chunks)):  # driver-loop: over the chunks
@@ -465,7 +472,7 @@ def dae_pull_asked_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32]
                     prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), rows.unsafe_ptr(), own.unsafe_ptr(),
                     given.unsafe_ptr(), told.unsafe_ptr(), Int32(call.first + at), Int32(part), Int32(1 if start and back == 0 else 0),
                     Int32(1 if start else 0), grid_dim=(_grid(part), 1, 1), block_dim=(OPT_TPB, 1, 1))
-                var home = _statuses(ctx, told, part * DAE_BACK_INTS)  # waits for the launch
+                _told(ctx, told, part * DAE_BACK_INTS, home)  # waits for the launch
                 _ = prm^
                 start = False
                 var more = tapes.answered(Int(home.unsafe_ptr()), DAE_BACK_INTS, 1, asked, replay)
@@ -484,7 +491,7 @@ def dae_pull_asked_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32]
                 yp0.unsafe_ptr(), given.unsafe_ptr(), ends.unsafe_ptr(), y_bar.unsafe_ptr(), yp_bar.unsafe_ptr(), args_bar.unsafe_ptr(),
                 told.unsafe_ptr(), Int32(call.first + at), Int32(part), Int32(0 if call.start.yp0 == 0 else 1), Int32(1 if start else 0),
                 grid_dim=(_grid(part), 1, 1), block_dim=(OPT_TPB, 1, 1))
-            var home = _statuses(ctx, told, part * DAE_BACK_INTS)
+            _told(ctx, told, part * DAE_BACK_INTS, home)
             _ = prm^
             start = False
             var more = tapes.answered(Int(home.unsafe_ptr()), DAE_BACK_INTS, 1, asked, replay)

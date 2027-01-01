@@ -19,6 +19,8 @@ from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_abi import MEMBER_F32, MEMBER_I32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.step_run import StepRun
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_admit_csr32, sparse_desc_read
 from core.sparse_result import sparse_csr_fields
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
@@ -30,7 +32,7 @@ from optimize.asked_search import AskedProgram, AskedSolve
 from optimize.many_asked import ManyAsked, many_lay, many_plan, many_round
 from optimize.lent_parts import LentParts, S_DTYPE
 from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt
-from optimize.lsa_body import lsa_min, lsa_where_it_lies
+from optimize.lsa_body import LsaBody, lsa_in_room, lsa_min, lsa_room
 from optimize.row_answers import RowAnswers
 from optimize.qap_body import (
     AI_COUNT_HI, AI_COUNT_LO, AI_LEN, AI_SETTLED, AQ_FREE, AQ_LEN, AQ_MAXIMIZE, AQ_N, AQ_SEEDS, AQ_SEED_HI,
@@ -717,14 +719,19 @@ def _graph_there[DEVICE: Bool](mut r: SearchRun[DEVICE], call: SearchCall, k: In
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
 
 
-def _assign[DEVICE: Bool](r: SearchRun[DEVICE], at: Int, u: Int, maximize: Bool, mut cost: List[Float64]) raises:
+def _assign[DEVICE: Bool](r: SearchRun[DEVICE], at: Int, u: Int, maximize: Bool, mut cost: List[Float64],
+                          mut room: List[StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST]]) raises:
     """The linear assignment of the u x u matrix the run holds from s[at] on, its columns as numbers into s[AI_LEN ..]: on
-    the device the matrix and the columns stay there (optimize/lsa_body.mojo `lsa_where_it_lies`; lane w922: both crossed
-    to the host at every step of the method), on the host through `cost`, the same body on the same numbers."""
+    the device the matrix and the columns stay there (optimize/lsa_body.mojo `lsa_in_room`; lane w922: both crossed
+    to the host at every step of the method), on the host through `cost`, the same body on the same numbers. `room`: the
+    device's words of the assignments, made at the first step and kept for the others (they were made and freed a step);
+    the columns' launch is queued, as the step's own that read them are."""
     comptime if DEVICE:
+        if len(room) == 0:
+            room.append(lsa_room(r.ctx[0], u, u))
         var matrix = Int(r.s.at().unsafe_offset(at))
         var columns = Int(r.s.at().unsafe_offset(AI_LEN))
-        lsa_where_it_lies[False, False](r.ctx[0], matrix, u, u, maximize, columns, columns)
+        lsa_in_room[False, False](room[0], matrix, u, u, maximize, columns, columns)
     else:
         var rows = List[Int]()
         var cols = List[Int]()
@@ -820,19 +827,21 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
             _graph_there(r, call, 1, order_b, n)
         _start_matrix(r, call, n, u)
         var cost = List[Float64](length=0 if DEVICE else u * u, fill=0.0)  # (the host's: `_assign`)
+        var room = List[StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST]]()  # (the device's: one, from the first step on)
         for _ in range(maxiter):  # driver-loop: over Frank and Wolfe's steps (each reads the last)
             nit += 1
             r.run[SU_FQ_SPREAD](n * n)
             r.run[SU_FQ_GRADIENT](u * u)
-            _assign(r, qap_gradient(n, u), u, maximize, cost)
+            _assign(r, qap_gradient(n, u), u, maximize, cost, room)
             r.run[SU_FQ_STEP_SPREAD](u * u)
             r.run[SU_FQ_STEP_ROW](u)
             r.run[SU_FQ_STEP](1)
             r.run[SU_FQ_MOVE](u * u)
             if r.words(AI_SETTLED, 1)[0] != Float32(0):
                 break
-        _assign(r, qap_p(n), u, True, cost)
+        _assign(r, qap_p(n), u, True, cost, room)
         var cols = r.words(AI_LEN, u)
+        _ = len(room)  # (read by the launches queued before that wait)
         var held = List[Float32](capacity=n)
         for k in range(n):  # PACK: the assignment in the new order
             held.append(Float32(k if k < seeds else seeds + Int(cols[k - seeds])))

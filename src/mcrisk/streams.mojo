@@ -64,8 +64,13 @@ def mc_normal_at(seed: McSeed, purpose: UInt32, unit: Int, index: Int) -> Float3
 @always_inline
 def mc_uniform_open_at(seed: McSeed, purpose: UInt32, unit: Int, index: Int) -> Float32:
     """Uniform number `index` in (0, 1] (exact multiples of 2^-24): block index // 4, word index % 4."""
-    var w = mc_block(seed, purpose, unit, index // 4)
-    return rs_unit_open(rs_word(w, index & 3))
+    return mc_uniform_open_of(mc_block(seed, purpose, unit, index // 4), index)
+
+
+@always_inline
+def mc_uniform_open_of(words: SIMD[DType.uint32, 4], index: Int) -> Float32:
+    """`mc_uniform_open_at` number `index` from its block's words (`mc_block` of index // 4): a block holds four."""
+    return rs_unit_open(rs_word(words, index & 3))
 
 
 @always_inline

@@ -77,7 +77,9 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      t grows (adding a term that is not negative to a fold never lowers it), so t* is found by BISECTION ON THE
      WORD of t (the word of a float64 that is not negative orders as the number): F at the least breakpoint; if
      that is short, F at the greatest (short again: every candidate flips and the row stays infeasible, the dual is
-     unbounded, status 2); then at most 63 halvings of the words between. A problem with no boxed column ends at
+     unbounded, status 2); then at most 63 halvings of the words between, each end drawn in to the breakpoint beside
+     it (F changes at breakpoints alone), so the search ends when no breakpoint is left between the ends and not when
+     no word is: the same t*. A problem with no boxed column ends at
      the first evaluation, which is the textbook ratio test. (Was the textbook test with ties to the smaller
      index: lane w747.)
   D3 after more than n + 2 m consecutive pivots whose step t* is not above tol (a degenerate stall) the method
@@ -721,13 +723,26 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         if _dst(D, wi, DS_RUN) == 0 or _dst(D, wi, DS_BF) == 0:
             return
         var tau = ws[D.sc + DC_TAU]
+        var halving = _dst(D, wi, DS_BF) == 3  # (only then are the breakpoints beside tau asked for)
         var acc = D64_ZERO
+        var last = D64_ZERO  # the greatest breakpoint not above tau
+        var after = D64_INF  # the least one above it
         for j in range(t * D.wc, min(D.cols, (t + 1) * D.wc)):  # native data loop (over one chunk of the columns, ascending)
             var kind = Int(wi[D.icand + j])
-            if kind == DK_NONE or dgt(ws[D.tj + j], tau):
+            if kind == DK_NONE:
                 continue
+            var tj = ws[D.tj + j]
+            if dgt(tj, tau):
+                if halving and dlt(tj, after):
+                    after = tj
+                continue
+            if halving and dgt(tj, last):
+                last = tj
             acc = dadd(acc, D64_INF if kind == DK_OPEN else ws[D.wj + j])
         ws[D.part + t] = acc
+        if halving:
+            ws[D.part + D.cc + t] = last
+            ws[D.part + 2 * D.cc + t] = after
     elif S == DS_BF_FIN:
         var step = _dst(D, wi, DS_BF)
         if _dst(D, wi, DS_RUN) == 0 or step == 0:
@@ -757,9 +772,18 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
             ws[D.sc + DC_THI] = tau
             _dput(D, wi, DS_BF, 3)
         elif enough:
-            ws[D.sc + DC_THI] = tau
+            # F is the same from the greatest breakpoint not above tau on: that one is enough too
+            var last = D64_ZERO
+            for c in range(D.cc):  # native data loop (over the chunks: a greatest element is exact)
+                last = dmax(last, ws[D.part + D.cc + c])
+            ws[D.sc + DC_THI] = last
         else:
-            ws[D.sc + DC_TLO] = tau
+            # F is as short up to the word before the least breakpoint above tau
+            var after = ws[D.sc + DC_THI]
+            for c in range(D.cc):  # native data loop (over the chunks: a least element is exact)
+                if dlt(ws[D.part + 2 * D.cc + c], after):
+                    after = ws[D.part + 2 * D.cc + c]
+            ws[D.sc + DC_TLO] = after - UInt64(1)
         # the words of two float64 numbers that are not negative order as the numbers: halve the words between
         var low = ws[D.sc + DC_TLO]
         var high = ws[D.sc + DC_THI]
@@ -989,14 +1013,18 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
             return
         var v = ws[L.binv + arg * m + t]
         for k in range(arg):  # native data loop (over the solved rows, ascending)
-            v = trsm_term_d64(ws[L.lu + arg * m + k], ws[L.binv + k * m + t], v)
+            var l = ws[L.lu + arg * m + k]
+            if not deq(l, D64_ZERO):  # (a row the factor does not name takes nothing: a basis is mostly logical columns)
+                v = trsm_term_d64(l, ws[L.binv + k * m + t], v)
         ws[L.binv + arg * m + t] = v
     elif S == DS_INV_BACK:
         if not _ds_gate(D, wi, DG_REFAC):
             return
         var v = ws[L.binv + arg * m + t]
         for k in range(arg + 1, m):  # native data loop (over the solved rows, ascending)
-            v = trsm_term_d64(ws[L.lu + arg * m + k], ws[L.binv + k * m + t], v)
+            var l = ws[L.lu + arg * m + k]
+            if not deq(l, D64_ZERO):  # (as DS_INV_FWD)
+                v = trsm_term_d64(l, ws[L.binv + k * m + t], v)
         ws[L.binv + arg * m + t] = ddiv(v, ws[L.lu + arg * m + arg])
     elif S == DS_DSE:
         if not _ds_gate(D, wi, arg):
@@ -1148,6 +1176,8 @@ def ds_block[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, c: Int,
         var end = arg if S == DS_INV_FWD else m
         for k in range(first, end):  # native data loop (over the solved rows, ascending)
             var l = ws[L.lu + arg * m + k]
+            if deq(l, D64_ZERO):  # (the cells' own rule)
+                continue
             for u in range(lo, hi):  # native data loop (over the right-hand sides)
                 ws[row + u] = trsm_term_d64(l, ws[L.binv + k * m + u], ws[row + u])
         comptime if S == DS_INV_BACK:

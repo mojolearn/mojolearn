@@ -344,10 +344,23 @@ def _gather(ws: UF32P, P: SdPlace, adj: Int):
         ws[unsafe_offset=P.theta + e] = uadd(ws[unsafe_offset=P.theta + e], ws[unsafe_offset=adj + 1 + P.d + e])
 
 
+@always_inline
+def _at_start(prm: UF32P, P: SdPlace, s: Int) -> Bool:
+    """Whether stage s is evaluated at the step's own start: its time adds nothing and it reads no stage before it."""
+    var row = P.tab + s * stage_words(P.stages)
+    for e in range(1, STAGE_HEAD + s * SD_PARTS):  # small-loop(its time, then its coefficients)
+        if prm[unsafe_offset=row + e] != Float32(0):
+            return False
+    return True
+
+
 # ---------------------------------------------------------------- the step
-def sd_step[ASKS: Bool = False](spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int, dst: Int):
+def sd_step[ASKS: Bool = False](spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int, dst: Int,
+                                held: Bool = False):
     """The step of `ticks` ticks from tick `first` and the state ws[y_at ..] into ws[dst ..]. The stages' states and values
-    and the path's parts stay in the workspace. ASKS (lane w1253): f and g call the library (`_asked_stage`)."""
+    and the path's parts stay in the workspace. ASKS (lane w1253): f and g call the library (`_asked_stage`). `held`: the
+    call before this one began at the same tick and state (a doubled step, then its first half): the programs at the step's
+    start have their values in P.ends, and g's scratch its own, whatever the step's length, and are not run again."""
     var h = sd_length(prm, ticks)
     var row = stage_words(P.stages)
     _noise(spec, prm, ws, iw, P, b, first, ticks, h)
@@ -361,6 +374,8 @@ def sd_step[ASKS: Bool = False](spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: 
             _share(spec, prm, ws, P, r, coefficients + r * SD_PARTS, h, at)
         if ends_here:
             break
+        if held and _at_start(prm, P, s):
+            continue
         comptime if ASKS:
             _asked_stage(spec, prm, ws, P, s, first, h)
             continue

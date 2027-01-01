@@ -8,7 +8,8 @@ operation's answers are the ones the single call gives, at the addresses it give
 WHERE EVERYTHING LIES. What a round reads and writes stays where the operation runs from the first round to the last: the
 starts, the block with the tapes, the states at t_eval, the record, the workspaces, the ints. On a GPU library those the
 caller does not hold there already are device words of this call's own, lent to the operation by their bits (words.mojo OW_LENT,
-OW_STATE_INTS), up once and home once. A round brings home the states' ints, which the operation's launch loop reads anyway.
+OW_STATE_INTS), up once and home once. So are the call's ints, which go up again only where the tapes grew (OW_PLAN_BIT: they went
+up every round). A round brings home the states' ints, which the operation's launch loop reads anyway.
 
 CARE: once a call of the operation, but for the rounds. State: none. UNSAFE MEMORY OPERATIONS: the addresses of the buffers
 handed to the table, as every request's arrays are; each is named again after the last round."""
@@ -18,12 +19,12 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from optimize.asked_step_cells import SR_LEN
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
-from optimize.device import _download, _opt_ctx, _up
+from optimize.device import _download, _opt_ctx, _up, _up_i32, opt_words32
 from optimize.ivp_body import ivp_record_words
 from optimize.words import (
     IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_DENSE, IV_FLOATS, IV_LEN, IV_N, IV_NE, IV_NOTES, IV_NT, IV_PAIR,
-    IV_RECORD, IV_RESUME, IV_RESUME_ROUND, IV_ROOM, IV_STEPS, OPT_LENT_WORDS, OPT_OP_IVP, OW_LENT, OW_STATE_INTS,
-    opt_lent_at,
+    IV_RECORD, IV_RESUME, IV_RESUME_ROUND, IV_ROOM, IV_STEPS, OPT_LENT_WORDS, OPT_OP_IVP, OW_LENT, OW_PLAN_BIT,
+    OW_PLAN_INTS, OW_STATE_INTS, opt_lent_at,
 )
 
 
@@ -85,11 +86,26 @@ def _rounds(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int],
                 ctx.synchronize()  # (the caller's ints are written over by the first round)
             p[IV_LEN + OW_STATE_INTS] = Int(own_ints[0].unsafe_ptr())
     p[IV_ASKS] = tapes.first
+    var spec = List[DeviceBuffer[DType.int32]]()  # the call's ints where the kernel reads them (one buffer), and the tapes' rows they say
+    var said = -1
     while True:  # driver-loop: over the rounds (one an evaluation of the state that asks most)
         tapes.round(asked.where)
         at[1] = tapes.block.base()
         p[IV_FLOATS] = tapes.block.count
         p[IV_ASK_ROWS] = tapes.rows
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if said != tapes.rows:
+                # (the first round, and one whose tapes grew. Of what changes from round to round the kernel reads the rows
+                # alone: IV_RESUME and IV_FLOATS are the operation's, read on the host. The round before has waited, so no
+                # launch reads the words these replace)
+                var words32 = opt_words32(p)
+                var now = _up_i32(_opt_ctx(), words32)
+                _ = len(words32)
+                spec.clear()
+                spec.append(now^)
+                p[IV_LEN + OW_PLAN_INTS] = Int(spec[0].unsafe_ptr())
+                p[IV_LEN + OW_LENT] |= 1 << OW_PLAN_BIT
+                said = tapes.rows
         _ = native_descriptor_call(table, OPT_OP_IVP, at, p, List[Float64]())
         p[IV_RESUME] = IV_RESUME_ROUND
         if not tapes.answered(addresses[5], ints, ints - SR_LEN, asked, replay):
@@ -101,4 +117,5 @@ def _rounds(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int],
                 _download(back, there[k], sizes[home[k]], addresses[home[k]])
     _ = len(there)  # read and written through their addresses up to here
     _ = len(own_ints)
+    _ = len(spec)
     _ = tapes^

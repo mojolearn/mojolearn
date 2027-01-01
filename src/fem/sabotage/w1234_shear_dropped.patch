@@ -1,10 +1,10 @@
 diff --git a/fem/forms.mojo b/fem/forms.mojo
 --- a/fem/forms.mojo
 +++ b/fem/forms.mojo
-@@ -304,5 +304,5 @@
+@@ -315,5 +315,5 @@
                              var second = dmul(u.load(g + 3 * a + r), u.load(g + 3 * b + p))
                              if p == r:
 -                                second = dadd(second, dot)
 +                                second = dadd(second, D64_ZERO)  # SABOTAGE (w1234-shear-dropped)
                              fe_add(u, values + (a * c.d + p) * n + b * c.d + r, dadd(first, dmul(mu, second)))
-     if flat:
+     comptime if FORM == FE_MASS or FORM == FE_STIFFNESS or FORM == FE_ELASTICITY:

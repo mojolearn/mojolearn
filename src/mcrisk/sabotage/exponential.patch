@@ -1,9 +1,9 @@
 diff --git a/mcrisk/sampling.mojo b/mcrisk/sampling.mojo
 --- a/mcrisk/sampling.mojo
 +++ b/mcrisk/sampling.mojo
-@@ -54,4 +54,4 @@
- @always_inline
- def mc_exponential(seed: McSeed, purpose: UInt32, unit: Int, index: Int) -> Float32:
-     """One Exp(1) draw: -log(u), u in (0, 1] (so never +inf)."""
--    return -mc_log(mc_uniform_open_at(seed, purpose, unit, index))
-+    return -mc_m(Float32(1.01), mc_log(mc_uniform_open_at(seed, purpose, unit, index)))  # SABOTAGE (coverage-mcrisk-exponential)
+@@ -43,4 +43,4 @@
+ def mc_exponential_of(words: SIMD[DType.uint32, 4], index: Int) -> Float32:
+     """`mc_exponential` number `index` from its block's words (`mc_block` of index // 4): a caller that draws one after another
+     makes a block once for its four."""
+-    return -mc_log(mc_uniform_open_of(words, index))
++    return -mc_m(Float32(1.01), mc_log(mc_uniform_open_of(words, index)))  # SABOTAGE (coverage-mcrisk-exponential)

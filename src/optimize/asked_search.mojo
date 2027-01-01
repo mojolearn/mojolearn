@@ -117,6 +117,8 @@ struct AskedSolve[DEVICE: Bool](Movable):
     var own_kind: Int
     var waiting: List[Int]
     var waiting_row: List[Int]
+    #: the heads as the last round brought them home, AS_POINT words a problem's program (`KeptIterates.look` reads them here)
+    var heads: List[Float32]
 
     def __init__(out self, var a: List[Float32], family: List[Int32], var objective: AskedProgram, var eq: AskedProgram,
                  var iq: AskedProgram, n: Int, count: Int, answers: Int, saved: Int, per: Int, work: Int, parts: LentParts,
@@ -157,6 +159,7 @@ struct AskedSolve[DEVICE: Bool](Movable):
         self.own_kind = 0
         self.waiting = List[Int]()
         self.waiting_row = List[Int]()
+        self.heads = List[Float32]()
         var one: List[Float32] = [1.0]
         self.ones = one^
         self.seed = List[DeviceBuffer[DType.float32]]()
@@ -274,6 +277,7 @@ struct AskedSolve[DEVICE: Bool](Movable):
                     _answer_row(self.eq, base, at, self.n, seed, kind == ASK_VALUE_GRAD)
                 else:
                     _answer_row(self.iq, base, at, self.n, seed, kind == ASK_VALUE_GRAD)
+        self.heads = heads^
         if full:
             self._grow()
         return pending
@@ -316,9 +320,10 @@ struct AskedSolve[DEVICE: Bool](Movable):
                               count=counts[e])
         self.run.s = wider^
         self.run.q = SearchWords[DType.int32, Self.DEVICE](self.q.copy())
-        var rows_now: List[Float32] = [int_word(self.rows)]
-        for e in range(1, len(places)):  # driver-loop: over the tapes: the room each now has
-            self.run.write(places[e] + UH_WORDS + AT_ROOM, rows_now)
+        var rooms = List[Int](capacity=len(places))
+        for e in range(1, len(places)):  # small-loop(the tapes: where each says the room it now has)
+            rooms.append(places[e] + UH_WORDS + AT_ROOM)
+        self.run.write_each(rooms, List[Float32](length=len(rooms), fill=int_word(self.rows)), 1)  # (one wait, not one a tape)
 
 
 def _answer_row(mut program: AskedProgram, base: Int, at: Int, n: Int, seed: Lent, gradient: Bool) raises:

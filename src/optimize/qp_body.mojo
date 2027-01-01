@@ -240,11 +240,14 @@ def _qp_factor(ws: PF, n: Int, m: Int, lay: QpLayout, sigma: Float32) -> Bool:
     var As = ws.unsafe_offset(lay.a)
     var rv = ws.unsafe_offset(lay.rho)
     var M = ws.unsafe_offset(lay.mm)
+    var col = ws.unsafe_offset(lay.wm)  # (every reader of wm writes it first)
     for j in range(n):  # small-loop(over M's rows)
+        for i in range(m):  # small-loop(over A's rows): column j times rho, once for the whole row of M
+            col[unsafe_offset=i] = _nd_mul(As[unsafe_offset=i * n + j], rv[unsafe_offset=i])
         for k in range(j + 1):  # small-loop(over the lower triangle of row j)
             var acc = Float32(0)
             for i in range(m):  # small-loop(over A's rows, ascending)
-                acc = _nd_add(acc, _nd_mul(_nd_mul(As[unsafe_offset=i * n + j], rv[unsafe_offset=i]), As[unsafe_offset=i * n + k]))
+                acc = _nd_add(acc, _nd_mul(col[unsafe_offset=i], As[unsafe_offset=i * n + k]))
             var v = _nd_add(Ps[unsafe_offset=j * n + k], acc)
             if j == k:
                 v = _nd_add(v, sigma)

@@ -734,8 +734,9 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         largest = opt_max(largest, opt_abs(rb[unsafe_offset=i]))
     if asked == TF_NORMAL:  # C C', once, for its one reader
         for i in range(rows):  # small-loop(over the rows)
-            for j in range(rows):  # small-loop(over one row)
+            for j in range(i + 1):  # small-loop(over one row up to the diagonal: the other half is the same products)
                 G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
+                G[unsafe_offset=j * rows + i] = G[unsafe_offset=i * rows + j]
     var free = max(n + inner - rows, 0)  # the null space's dimension: scipy's n - m
     comptime if not ASKS:
         f = _fg(kind_, x, n, A, b, m, alpha, jac, state)
@@ -1144,7 +1145,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                                            marks, x, xt)
                 if asked == TF_NORMAL:
                     for i in range(fixed, rows):  # small-loop(over the programs' rows)
-                        for j in range(rows):  # small-loop(over the rows)
+                        for j in range(i + 1):  # small-loop(over the rows up to this one: each pair once)
                             G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
                             G[unsafe_offset=j * rows + i] = G[unsafe_offset=i * rows + j]
         else:

@@ -35,9 +35,12 @@ def kept_unit(B: PF, n: Int, by: Float32):
 def _add_outer(B: PF, n: Int, u: PF, w: PF, by: Float32):
     """B + by (u w' + w u') / 2, symmetric to the bit."""
     for i in range(n):  # small-loop(over the rows)
-        for j in range(n):  # small-loop(over one row)
+        for j in range(i + 1):  # small-loop(over one row up to the diagonal: its entry and the mirrored one take one word)
             var cross = _nd_add(_nd_mul(u[unsafe_offset=i], w[unsafe_offset=j]), _nd_mul(w[unsafe_offset=i], u[unsafe_offset=j]))
-            B[unsafe_offset=i * n + j] = _nd_add(B[unsafe_offset=i * n + j], _nd_mul(by, _nd_mul(Float32(0.5), cross)))
+            var more = _nd_mul(by, _nd_mul(Float32(0.5), cross))
+            B[unsafe_offset=i * n + j] = _nd_add(B[unsafe_offset=i * n + j], more)
+            if j < i:
+                B[unsafe_offset=j * n + i] = _nd_add(B[unsafe_offset=j * n + i], more)
 
 
 @always_inline

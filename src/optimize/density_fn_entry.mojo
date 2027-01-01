@@ -174,13 +174,16 @@ struct _Density[C: QuadColumn](Movable):
         self.column.run[CELL](self.now, self.own.program.slots if slots else 0,
                               programs * self.own.program.slots + 40, a)
 
-    def integral(mut self, limits: Int, kept: Int, weight: Int = DW_PLAIN, power: Int = 0, more: Int = 0) raises:
-        """The weighed integral of every element over its limits, into its kept value."""
+    def integral(mut self, limits: Int, kept: Int, weight: Int = DW_PLAIN, power: Int = 0, more: Int = 0,
+                 tell: Bool = True) raises:
+        """The weighed integral of every element over its limits, into its kept value. `tell`: read whether one ended above its
+        tolerance; the elements' words gather it over the kept values 0, 1, .. of one answer (DN_KEEP), so the last one reads it."""
         self.cell[DN_BEGIN](8, limits, self.flags | more, 0, True)
         self.own.integrate[Self.C, DN_POINT](self.column, self.now, _MIN_LEVEL, _MAX_LEVEL, weight + 256 * self.flags,
                                              self.second, power)
         self.cell[DN_KEEP](0, kept, 0, 0, False)
-        self.told()
+        if tell:
+            self.told()
 
     def told(mut self) raises:
         """Whether an element's integral ended above its tolerance."""
@@ -207,7 +210,7 @@ struct _Density[C: QuadColumn](Movable):
             if not self.goes_on():
                 break
             self.cell[DN_BEGIN](8, DB_ROOT, flags, 0, True)
-            self.own.integrate[Self.C, DN_POINT](self.column, self.now, _MIN_LEVEL, _MAX_LEVEL)
+            self.own.integrate[Self.C, DN_POINT](self.column, self.now, _MIN_LEVEL, _MAX_LEVEL, begun=True)  # (read above)
             self.cell[DN_NEXT](8, 0, flags, 0, True)
         self.told()
 
@@ -228,10 +231,10 @@ struct _Density[C: QuadColumn](Movable):
         self.cell[DN_ANSWER](0, what, self.flags, self.own.end, False)
         return self.column.take(self.own.end, 1)[0]
 
-    def moments(mut self, order: Int) raises:
+    def moments(mut self, order: Int, tell: Bool = True) raises:
         """The mean of y and its central moments up to `order` into the kept values."""
         for k in range(1, order + 1):  # small-loop(the orders, at most 4)
-            self.integral(DB_WHOLE, k - 1, DW_POWER, k)
+            self.integral(DB_WHOLE, k - 1, DW_POWER, k, tell=tell and k == order)
 
 
 def _absent() -> QuadSource:
@@ -425,13 +428,14 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
             d.integral(DB_WHOLE, 0, DW_ENTROPY)
             d.answer(DA_ENTROPY, to)
         else:  # expect
+            var share = q[unsafe_offset=_I_CONDITIONAL] != 0
             if second != 0:
-                d.integral(DB_RANGE, 0, DW_SECOND)
+                d.integral(DB_RANGE, 0, DW_SECOND, tell=not share)
             else:
-                d.integral(DB_RANGE, 0, DW_RAW, 1)
-            if q[unsafe_offset=_I_CONDITIONAL] != 0:
+                d.integral(DB_RANGE, 0, DW_RAW, 1, tell=not share)
+            if share:
                 d.integral(DB_RANGE, 1)
-            d.answer(DA_EXPECTED, to, DF_SHARE if q[unsafe_offset=_I_CONDITIONAL] != 0 else 0)
+            d.answer(DA_EXPECTED, to, DF_SHARE if share else 0)
     if d.unmet:
         var notices: List[String] = [where + ": " + _UNMET]
         result_notices_append(fields, notices, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
@@ -568,7 +572,7 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     var settings: List[UInt64] = [dw(ends[0]), dw(ends[1]), D64_ZERO, D64_ZERO]
     var d = _Density[C](plans^, program, 0, program.slots, List[Int](), sources, 1, flags, settings^)
     _ = d.part()
-    d.moments(2)
+    d.moments(2, tell=False)  # (a fit gives no notice of these two)
     var own_mean = dv(d.taken(DA_MEAN))
     var own_variance = dv(d.taken(DA_VARIANCE))
     var count = len(free)

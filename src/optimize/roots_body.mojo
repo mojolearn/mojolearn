@@ -856,34 +856,38 @@ def _exciting_update(d: PF, f: PF, ft: PF, alpha: Float32, most: Float32, n: Int
 
 
 @always_inline
-def _anderson_step(dX: PF, dF: PF, G: PF, y: PF, E: PF, memory: Int, n: Int, alpha: Float32, w0: Float32, kept: Int,
-                   head: Int, f: PF, dst: PF) -> Bool:
-    """dst = -J^-1 f of Anderson's approximation over its `kept` pairs, the newest at slot head - 1; False: the pairs'
-    matrix is singular, and dst is the step without them."""
-    for j in range(n):  # small-loop(over the variables)
-        dst[unsafe_offset=j] = _nd_mul(alpha, f[unsafe_offset=j])
-    if kept == 0:
-        return True
+def _anderson_factor(dF: PF, G: PF, E: PF, memory: Int, n: Int, w0: Float32, kept: Int, head: Int) -> Bool:
+    """The factor of the normal matrix of Anderson's `kept` pairs (at least one), the newest at slot head - 1, into G; once
+    a pair taken, however many steps are made with them. False: it is singular."""
     var fresh = (head - 1 + memory) % memory
     for i in range(kept):  # small-loop(over the pairs, oldest first)
         var si = (head - kept + i + memory) % memory
         var d = opt_dot(dF.unsafe_offset(si * n), dF.unsafe_offset(fresh * n), n)
         E[unsafe_offset=si * memory + fresh] = d
         E[unsafe_offset=fresh * memory + si] = d
-        y[unsafe_offset=i] = opt_dot(dF.unsafe_offset(si * n), f, n)
     for i in range(kept):  # small-loop(over the pairs, oldest first)
         var row = E.unsafe_offset(((head - kept + i + memory) % memory) * memory)
         for k in range(kept):  # small-loop(over the pairs, oldest first)
             G[unsafe_offset=i * kept + k] = row[unsafe_offset=(head - kept + k + memory) % memory]
         G[unsafe_offset=i * kept + i] = _nd_mul(_nd_add(Float32(1), _nd_mul(w0, w0)), G[unsafe_offset=i * kept + i])
-    if not opt_cholesky(G, kept):
-        return False
+    return opt_cholesky(G, kept)
+
+
+@always_inline
+def _anderson_step(dX: PF, dF: PF, G: PF, y: PF, memory: Int, n: Int, alpha: Float32, kept: Int, head: Int, f: PF, dst: PF):
+    """dst = -J^-1 f of Anderson's approximation over its `kept` pairs, whose factor is G (`_anderson_factor`); none: the
+    step without them."""
+    for j in range(n):  # small-loop(over the variables)
+        dst[unsafe_offset=j] = _nd_mul(alpha, f[unsafe_offset=j])
+    if kept == 0:
+        return
+    for i in range(kept):  # small-loop(over the pairs, oldest first)
+        y[unsafe_offset=i] = opt_dot(dF.unsafe_offset(((head - kept + i + memory) % memory) * n), f, n)
     opt_cholesky_solve(G, kept, y)
     for i in range(kept):  # small-loop(over the pairs, oldest first)
         var si = ((head - kept + i + memory) % memory) * n
         for j in range(n):  # small-loop(over the variables)
             dst[unsafe_offset=j] = _nd_sub(dst[unsafe_offset=j], _nd_mul(y[unsafe_offset=i], _nd_add(dX[unsafe_offset=si + j], _nd_mul(alpha, dF[unsafe_offset=si + j]))))
-    return True
 
 
 # ---- krylov's preconditioner (scipy's inner_M = InverseJacobian(an approximation); lane w813): M, the approximation's own
@@ -964,8 +968,7 @@ def _kept_times(H: PF, n: Int, how: Held, alpha: Float32, v: PF, dst: PF):
         var dF = dX.unsafe_offset(how.memory * n)
         var G = dF.unsafe_offset(how.memory * n)
         var y = G.unsafe_offset(how.memory * how.memory)
-        if not _anderson_step(dX, dF, G, y, y.unsafe_offset(how.memory), how.memory, n, alpha, how.w0, Int(H[unsafe_offset=0]), Int(H[unsafe_offset=1]), v, dst):
-            H[unsafe_offset=0] = Float32(0)
+        _anderson_step(dX, dF, G, y, how.memory, n, alpha, Int(H[unsafe_offset=0]), Int(H[unsafe_offset=1]), v, dst)
         for j in range(n):  # small-loop(over the variables)
             dst[unsafe_offset=j] = -dst[unsafe_offset=j]
     elif kind == HELD_BROYDEN1 or kind == HELD_BROYDEN2:
@@ -1332,8 +1335,9 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int, ASKS: Bool = False](
             var G = dF.unsafe_offset(memory * n)
             var y = G.unsafe_offset(memory * memory)
             var E = y.unsafe_offset(memory)
-            if not _anderson_step(dX, dF, G, y, E, memory, n, alpha, p[unsafe_offset=RP_W0], kept, head, f, dx):
+            if kept > 0 and not _anderson_factor(dF, G, E, memory, n, p[unsafe_offset=RP_W0], kept, head):
                 kept = 0  # scipy: a singular matrix drops the history
+            _anderson_step(dX, dF, G, y, memory, n, alpha, kept, head, f, dx)
         dxn = opt_norm_inf(dx, n)
         comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
             comptime if ASKS:
@@ -1389,10 +1393,19 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int, ASKS: Bool = False](
                     _exciting_update(numbers, f, ft, held_alpha, p[unsafe_offset=RP_HELD_ALPHAMAX], n)
                 elif given.kind == HELD_ANDERSON and given.memory > 0:
                     var place = Int(numbers[unsafe_offset=1])
+                    var taken = min(Int(numbers[unsafe_offset=0]) + 1, given.memory)
+                    var after = (place + 1) % given.memory
+                    var of_f = numbers.unsafe_offset(2).unsafe_offset(given.memory * n)
+                    var normal = of_f.unsafe_offset(given.memory * n)
                     _copy(numbers.unsafe_offset(2).unsafe_offset(place * n), u, n)
-                    _copy(numbers.unsafe_offset(2).unsafe_offset((given.memory + place) * n), df, n)
-                    numbers[unsafe_offset=0] = Float32(min(Int(numbers[unsafe_offset=0]) + 1, given.memory))
-                    numbers[unsafe_offset=1] = Float32((place + 1) % given.memory)
+                    _copy(of_f.unsafe_offset(place * n), df, n)
+                    # the pairs' matrix is factored here, once an iteration, and not in every product of the inner solve; a
+                    # singular one drops the history
+                    if not _anderson_factor(of_f, normal, normal.unsafe_offset(given.memory * given.memory).unsafe_offset(given.memory),
+                                            given.memory, n, given.w0, taken, after):
+                        taken = 0
+                    numbers[unsafe_offset=0] = Float32(taken)
+                    numbers[unsafe_offset=1] = Float32(after)
         elif METHOD == ROOT_ANDERSON:
             if memory > 0:
                 _copy(own.unsafe_offset(head * n), u, n)

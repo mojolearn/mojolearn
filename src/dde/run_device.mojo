@@ -147,6 +147,14 @@ def _ints_home(ctx: DeviceContext, iw: DeviceBuffer[DType.int32], count: Int, ow
                                           MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(host.unsafe_ptr())))
 
 
+def _ints_queue(ctx: DeviceContext, iw: DeviceBuffer[DType.int32], count: Int, mut host: List[Int32]) raises:
+    """`count` ints of a round's reports to `host`, QUEUED: `_ints_home`, which follows it, waits for both (each waited for
+    itself, two waits a round). The caller names `iw` and `host` after that wait."""
+    var part = iw.create_sub_buffer[DType.int32](0, count)
+    ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=part)
+    _ = part^  # a view: the reports' words outlive the wait
+
+
 def _words_home(ctx: DeviceContext, words: DeviceBuffer[DType.float32], count: Int) raises -> List[Float32]:
     var home = List[Float32](unsafe_uninit_length=max(count, 1))
     if count > 0:
@@ -302,7 +310,7 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
                     y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), tapes[0][].block.there[0].unsafe_ptr(), spec.unsafe_ptr(),
                     ws.unsafe_ptr(), iw.unsafe_ptr(), beside[0].unsafe_ptr(), ys.unsafe_ptr(), Int32(first), Int32(count),
                     Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
-                _ints_home(ctx, beside[0], count, wide, reports)
+                _ints_queue(ctx, beside[0], count * wide, reports)
             else:
                 ctx.enqueue_function[dde_solve_kernel[M]](
                     y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
@@ -373,9 +381,7 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
                     tapes[0][].block.there[0].unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), beside[0].unsafe_ptr(),
                     given.unsafe_ptr(), y0_bar.unsafe_ptr(), args_bar.unsafe_ptr(), hist_bar.unsafe_ptr(), Int32(first), Int32(count),
                     Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
-                _ints_home(ctx, beside[0], count, wide, reports)
-                _ = tapes[0][].answered(Int(reports.unsafe_ptr()), wide, own, asked, replay[0][])  # (one that asked is not DD_PULLED)
-                _ = len(reports)
+                _ints_queue(ctx, beside[0], count * wide, reports)
             else:
                 ctx.enqueue_function[dde_pull_kernel[M]](
                     prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), given.unsafe_ptr(), y0_bar.unsafe_ptr(),
@@ -383,6 +389,9 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
                     grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             start = False
             _ints_home(ctx, iw, count, own, host)
+            comptime if ASKS:
+                _ = tapes[0][].answered(Int(reports.unsafe_ptr()), wide, own, asked, replay[0][])  # (one that asked is not DD_PULLED)
+                _ = len(reports)
             going = False
             for t in range(count):  # driver-loop: over the trajectories' states
                 going = going or Int(host[t * own + DI_STATE]) != DD_PULLED

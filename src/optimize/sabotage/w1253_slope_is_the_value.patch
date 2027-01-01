@@ -1,10 +1,10 @@
 diff --git a/optimize/asked_one.mojo b/optimize/asked_one.mojo
 --- a/optimize/asked_one.mojo
 +++ b/optimize/asked_one.mojo
-@@ -106,5 +106,5 @@
-         dst[unsafe_offset=0] = f[0]
+@@ -116,5 +116,5 @@
+         dst[unsafe_offset=0] = got[0]
          if self.own:
--            dst[unsafe_offset=1] = f[1]
-+            dst[unsafe_offset=1] = f[0]  # SABOTAGE (w1253-slope-is-the-value)
+-            dst[unsafe_offset=1] = got[1]
++            dst[unsafe_offset=1] = got[0]  # SABOTAGE (w1253-slope-is-the-value)
          if self.slope >= 0:
-             var s = self._run(self.slope, self.own2)
+             dst[unsafe_offset=1] = got[2 * self.slope]

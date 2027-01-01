@@ -135,8 +135,7 @@ struct OneFn[DEVICE: Bool](Movable, OptSlopeFn):
         self.r.run[SU_ONE_OUT](2 if slope else 1, 0, 2 * p)
 
     def _point(self, t: Float32) raises:
-        var x = List[Float32](length=1, fill=t)
-        self.r.write(ONE_X, x)
+        self.r.write_one(ONE_X, t)  # (queued: an evaluation waits once, for its value; it waited for the point's copy too)
 
     def _at(self, t: Float32) raises -> Float32:
         self._point(t)

@@ -28,7 +28,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import ResultArray, result_notices_append
 from core.fn_entry_kit import field_i64
 from optimize.quasi_newton_run import (
-    QN_BLEND, QN_CHUNK, QN_CURVE, QN_DOWN, QN_LESS, QN_PAIR, QN_REST, QN_SPREAD, QN_TAKE, QN_TIMES, QN_UNIT, QN_UP, QnArgs,
+    QN_BLEND, QN_CHUNK, QN_CURVE, QN_DOTS, QN_DOWN, QN_LESS, QN_PAIR, QN_REST, QN_SPREAD, QN_TAKE, QN_TIMES, QN_UNIT, QN_UP, QnArgs,
     QnGiven, QuasiRun, qn_words,
 )
 from core.device_lent import LentAnswers, device_words_copy  # lane w922: arrays that lie on the device
@@ -140,14 +140,14 @@ struct _Update[DEVICE: Bool](Movable):
         self.inverse = inverse
         self.w = self.g if inverse else self.x
         self.z = self.x if inverse else self.g
-        var total = self.parts + ceildiv(self.n, QN_CHUNK) + 1
+        var total = self.parts + ceildiv(self.n, QN_CHUNK) + QN_DOTS
         if self.there:  # (every word behind the three arrays is written before it is read)
             self.run = QuasiRun[Self.DEVICE](List[UInt64](), total)
             self.run.place(0, m)
             self.run.place(self.x, dx)
             self.run.place(self.g, dg)
             return
-        var words = List[UInt64](capacity=self.parts + self.n + 2)
+        var words = List[UInt64](capacity=total)
         qn_words(m.host, words)
         qn_words(dx.host, words)
         qn_words(dg.host, words)
@@ -157,11 +157,16 @@ struct _Update[DEVICE: Bool](Movable):
     def dot(self, a: Int, b: Int) raises -> Float64:
         return self.run.dot(a, b, self.n, self.parts)
 
+    def dots(self, a: List[Int], b: List[Int]) raises -> List[Float64]:
+        """Several products, one wait."""
+        return self.run.dots(a, b, self.n, self.parts)
+
     def auto(self) raises -> Float64:
         """scipy's `_auto_scale` (Nocedal and Wright, 6.20)."""
-        var yy = self.dot(self.g, self.g)
-        var ys = abs(self.dot(self.g, self.x))
-        if ys == 0.0 or yy == 0.0 or self.dot(self.x, self.x) == 0.0:
+        var of = self.dots([self.g, self.g, self.x], [self.g, self.x, self.x])
+        var yy = of[0]
+        var ys = abs(of[1])
+        if ys == 0.0 or yy == 0.0 or of[2] == 0.0:
             return 1.0
         return ys / yy if self.inverse else yy / ys
 
@@ -214,13 +219,15 @@ def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNot
     s.times()
     if not rank_two:
         s.run.run[QN_LESS](n, 1, QnArgs(s.z, s.mw, 0, n))
-        var below = s.dot(s.w, s.z)
-        var least = identical_mul64(call.f[unsafe_offset=2], identical_mul64(sqrt(s.dot(s.w, s.w)), sqrt(s.dot(s.z, s.z))))
+        var of = s.dots([s.w, s.w, s.z], [s.z, s.w, s.z])
+        var below = of[0]
+        var least = identical_mul64(call.f[unsafe_offset=2], identical_mul64(sqrt(of[1]), sqrt(of[2])))
         if not (abs(below) <= least):
             s.pair(s.z, s.z, 1.0 / below)
         return s.fields(kind)
-    var wz = s.dot(s.w, s.z)
-    var wmw = s.dot(s.mw, s.w)
+    var of = s.dots([s.w, s.mw], [s.z, s.w])
+    var wz = of[0]
+    var wmw = of[1]
     if wmw <= 0.0:  # a matrix that rounding made indefinite begins anew
         s.unit(s.auto())
         s.times()

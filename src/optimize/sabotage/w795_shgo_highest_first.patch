@@ -1,7 +1,7 @@
 diff --git a/optimize/shgo_fn_run.mojo b/optimize/shgo_fn_run.mojo
 --- a/optimize/shgo_fn_run.mojo
 +++ b/optimize/shgo_fn_run.mojo
-@@ -347,7 +347,7 @@
+@@ -384,7 +384,7 @@
          var most = Float32(-1)
          for e in range(len(self.which)):  # small-loop(over the pool)
              if first:
@@ -9,4 +9,4 @@ diff --git a/optimize/shgo_fn_run.mojo b/optimize/shgo_fn_run.mojo
 +                if self.values[e] > self.values[pick]:  # SABOTAGE (w795-shgo-highest-first)
                      pick = e
                  continue
-             var x = _placed(self.places, e, limits, self.n)
+             var far = Float32(0)
