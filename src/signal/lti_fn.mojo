@@ -235,7 +235,8 @@ def _simulated[DEVICE: Bool](
         raise Error("ValueError: Initial time must be nonnegative")
     var table = step_table(n, m, s.outputs, count)
     # the room: a copy of the states, then a step's or the first time's own
-    var given = table.room()
+    # (past the one word that stands for the first state of a system of none: `_first_state`)
+    var given = table.room() + 1
     var room = given + s.words()
     var plan = FormRun[DEVICE](room + max(held_words(n, m), n * n + n + exponential_words(n)) + 2 * n * n + 1, 1)
     hand_over(plan, given, s.t, s.at, s.words())
