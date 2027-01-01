@@ -201,6 +201,41 @@ def program_loaded(program: String) raises -> UmRecord:
     return UmRecord(ints^, floats^, params^, ProgramLiterals(), String("the program given"))
 
 
+def program_words(record: UmRecord) raises -> String:
+    """A record as the JSON `program_loaded` reads, for a caller that holds it and no path."""
+    return _text(ProgramRecord(record.ints), record.floats, record.params)
+
+
+def program_arranged(program: String, order: List[Int], still: Int) raises -> UmRecord:
+    """The record of `program` with its inputs in another order, input order[k] its k-th; input `still` (-1: none), which `order` leaves out, is
+    0 at every number (a parameter in its place)."""
+    var base = program_loaded(program)
+    var r = ProgramRecord(base.ints)
+    var before = len(r.inputs)
+    var place = List[Int](length=before, fill=0)
+    var inputs = List[List[Int]]()
+    var kinds = List[Int]()
+    for k in range(len(order)):  # small-loop(the program's inputs)
+        place[order[k]] = k
+        inputs.append(r.inputs[order[k]].copy())
+        if r.version != 1:
+            kinds.append(r.kinds[order[k]])
+    if still >= 0:
+        place[still] = r.give_param(r.inputs[still].copy())
+        for _ in range(_count(r.inputs[still])):  # small-loop(one input's numbers)
+            base.params.append(Float32(0))
+    for k in range(len(r.nodes)):  # driver-loop: over a small program's nodes, once per call
+        for j in range(len(r.nodes[k].refs)):  # small-loop(a node's operands)
+            var rf = r.nodes[k].refs[j]
+            if rf >= 0:
+                r.nodes[k].refs[j] = place[rf] if rf < before else rf - before + len(order)
+    if r.answer >= 0:
+        r.answer = place[r.answer] if r.answer < before else r.answer - before + len(order)
+    r.inputs = inputs^
+    r.kinds = kinds^
+    return UmRecord(r.words(), base.floats.copy(), base.params.copy(), ProgramLiterals(), base.what.copy())
+
+
 def program_sized(program: String, lengths: List[Int]) raises -> String:
     """`program` over vectors of `lengths` numbers, one an input, whatever it was captured with: the record with its inputs' extents changed,
     from which every other shape follows as in the lowering (usermodel/lower.mojo `um_lower_record_sized`). The program itself where the

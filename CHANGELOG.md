@@ -18,6 +18,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   ('linear'), by the unscented points ('unscented') or by draws ('monte_carlo'), with gradients in the mean, the covariance and the program's numbers.
 - **`differentiate.group_columns(A)` and `sparse_jacobian(f, x, sparsity)`**: the exact Jacobian of a program whose nonzeros are known, by one
   forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
+- **`LinearOperator.jacobian(f, x)`** (`sparse.linalg.operator_jacobian`): the Jacobian of a program at a point as a linear operator, with both of its
+  products and no matrix formed, for every solver of `sparse.linalg`: a Newton step is `gmres(J, -f)`.
 - **`Sequential.quadratic_program(n_ineq, n_eq=0)` and `nn.QuadraticProgram`**: a layer that answers the solution of a quadratic program whose cost
   and rows are learned (OptNet), by `cvxlayers`' own solve and gradient.
 
