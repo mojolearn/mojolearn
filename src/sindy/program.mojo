@@ -155,6 +155,14 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
             given.append(w.node(_RESHAPE, [row], [dims[0], dims[1]]))
         else:
             given.append(w.node(_RESHAPE_N, [row], [0, many]))
+    var answered = _copied(w, one.record, r, version, inputs, given)
+    return w.node(_RESHAPE, [answered], [1, one.count])
+
+
+def _copied(mut w: _Record, record: UmRecord, mut r: _Reader, version: Int, inputs: Int, mut given: List[Int]) raises -> Int:
+    """A program's constants and nodes written into the record behind what stands there: `given` names what stands for each of its inputs, and its
+    nodes come behind them; `r` has read its inputs. The reference of its one answer."""
+    ref ints = record.ints
     if version != 1:
         for _ in range(inputs):  # small-loop(their kinds)
             _ = r.take(ints)
@@ -169,7 +177,7 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         total += _product_of(dims)
     w.constants += constants
     for k in range(total):  # admission: the program's numbers
-        w.numbers.append(one.record.params[k])
+        w.numbers.append(record.params[k])
     if version == 3:
         for _ in range(constants):  # small-loop(their kinds)
             _ = r.take(ints)
@@ -189,14 +197,13 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         many = r.take(ints)
         w.nodes.append(Int64(many))
         for e in range(many):  # small-loop(its float arguments)
-            w.floats.append(one.record.floats[float_at + e])
+            w.floats.append(record.floats[float_at + e])
         float_at += many
         w.count += 1
         given.append(len(w.inputs) + w.count - 1)
     _ = r.take(ints)  # (one answer)
     var answer = r.take(ints)
-    var answered = given[answer] if answer >= 0 else answer - before
-    return w.node(_RESHAPE, [answered], [1, one.count])
+    return given[answer] if answer >= 0 else answer - before
 
 
 def _kinds(lib: SindyLibrary, k: Int, mut factors: List[Int], mut inputs: List[Int], mut numbers: List[Float64]) raises -> List[Int]:

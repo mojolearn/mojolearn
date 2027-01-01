@@ -49,3 +49,11 @@ integrate.system_program
 integrate.system_names
 pde.method_of_lines
 pde.method_of_lines_sparsity
+sindy.refine_model
+sindy.refine_model_vjp
+integrate.universal_equation
+integrate.universal_fit
+integrate.universal_fit_vjp
+integrate.universal_predict
+integrate.universal_predict_vjp
+integrate.universal_program

@@ -1,7 +1,10 @@
 diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 --- a/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
-@@ -257,2 +257,2 @@
-     var k = sh(h, SH_SKIP) + (a - p) // n
--    return n * (shoot_first(h, k + 1) - shoot_first(h, k)) + (n if k < sh(h, SH_K) - 1 else 0) + (1 if k > 0 else 0)
-+    return n * (shoot_first(h, k + 1) - shoot_first(h, k)) + (n if k < sh(h, SH_K) - 1 else 0)  # SABOTAGE (s2a-block-gap-lost)
+@@ -353,5 +353,5 @@
+     _ = shoot_trajectory(h, k)
+-    return sh(h, SH_Q) * (shoot_first(h, k + 1) - shoot_first(h, k)) + (n if k < sh(h, SH_S) - 1 else 0) + (1 if k > 0 else 0)
++    return sh(h, SH_Q) * (shoot_first(h, k + 1) - shoot_first(h, k)) + (n if k < sh(h, SH_S) - 1 else 0)  # SABOTAGE (s2a-block-gap-lost)
+
+
+ @always_inline
