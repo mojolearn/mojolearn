@@ -302,6 +302,102 @@ def test_a_row_is_a_link_and_the_mark_is_the_readings(planted, tmp_path):
                                                 for name in ("_good", "_stated", "_states_a_call")]
 
 
+FAMILY = """from autograd.function_rule_kit import RuleBuild, RuleCall
+
+comptime _SCATTER_ND = 117
+comptime _FIRST = 700
+
+
+struct Planted:
+    @staticmethod
+    def find(name: String) raises -> Int:
+        if name == "m.f":
+            return _FIRST
+        if name == "m.g":
+            return _FIRST + 1
+        return _FIRST + 2 if name == "m.h" else -1
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule == _FIRST + 2
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == _FIRST:
+            return _by_name(call, r, False)
+        return _by_name(call, r, True)
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        var last = call.name.endswith(".h")
+        if not last:
+            return s.sorted(s.arg("x"))
+        return s.exp(s.arg("x"))
+
+
+def _by_name(call: RuleCall, mut r: RuleBuild, scattered: Bool) raises -> Bool:
+    var g = r.gradient()
+    if scattered:
+        r.give(0, r.backward.node(_SCATTER_ND, [g], List[Int](), List[Float32](), call.out_shape))
+    elif call.output == 1:
+        r.give_zero(0)
+    else:
+        r.give(0, r.backward.scale(g, Float32(2)))
+    return True
+
+
+def rule_rows_planted(name: String):
+    return rule_rows_of[Planted](name)
+"""
+
+
+def test_one_body_that_rules_several_functions_is_read_for_each_alone(planted, kept, tmp_path):
+    package = planted.split(".")[0]
+    (tmp_path / package / "family.mojo").write_text(FAMILY)
+    module = package + ".family"
+    kept.setattr(rule_readers, "all_rows", lambda: {"rule_rows_planted": module})
+    kept.setattr(rule_readers, "function_units", lambda: {"m.f": "u", "m.g": "u", "m.h": "u"})
+    read = rule_readers.path_reading
+    read.cache_clear()
+    try:
+        reasons, steps, reached = read("m.f")
+        assert reasons == () and "scale" in steps and "give_zero" in steps
+        assert reached == (module + ":Planted.written", module + ":_by_name")
+        assert "_SCATTER_ND (117)" in " ".join(read("m.g")[0])  # (the same body, by the flag its dispatch gives it)
+        assert read("m.h") == ((), ("arg", "exp"), (module + ":Planted.state",))  # (`last` is the name's own, and true)
+        assert "no family" in read("m.lost")[0][0]
+        # a row of the table that names the shared body is proven for the one path and not for the other; the tool writes such rows
+        table = tmp_path / rule_readers.TWICE_ROWS
+        table.parent.mkdir(parents=True)
+        table.write_text("m.f\ta\t%s:_by_name\tread\nm.g\ta\t%s:_by_name\tread\n" % (module, module))
+        rule_readers.twice_rows.cache_clear()
+        rule_readers.twice_read.cache_clear()
+        assert rule_readers.twice_read("m.f")[0] == ("a",)
+        assert rule_readers.twice_read("m.g")[0] == () and "_SCATTER_ND" in rule_readers.twice_read("m.g")[2]
+        kept.setattr(rule_readers, "refusal_words", lambda path: ". Its rule serves a")
+        assert twice_marks.row_of(("m.f", ["a", "b"]))[0].split("\t")[:3] == ["m.f", "a", module + ":_by_name"]
+        row, why = twice_marks.row_of(("m.g", ["a", "b"]))
+        assert row == "" and "_SCATTER_ND" in why
+    finally:
+        read.cache_clear()
+
+
+def test_a_branch_is_dropped_only_where_the_name_or_the_rule_decides_it(planted):
+    def left(text, **bound):
+        lines = rule_readers.logical_lines(text)
+        return [line for _, line in rule_readers.decided(lines, dict(bound), planted, "m.f")[0]]
+    assert left('if rule == 3:\n    a()\nelif rule == 4:\n    b()\nelse:\n    c()\nd()', rule=4) == ["b()", "d()"]
+    assert left('if n == 3:\n    a()\nelif rule == 4:\n    b()\nelse:\n    c()', rule=4) == ["if n == 3:", "a()", "elif rule == 4:", "b()"]
+    assert left('if call.name == "m.f" and n > 1:\n    return a()\nb()') == ['if call.name == "m.f" and n > 1:', "return a()", "b()"]
+    assert left('if call.name == "m.g" and n > 1:\n    return a()\nb()') == ["b()"]
+    assert left('return a() if call.name.startswith("m.") else b()') == ["return a()"]
+    # a name that changes, or that a call could write, decides nothing; a return inside a loop ends the loop alone
+    assert left('var k = 1\nk += 1\nif k == 1:\n    a()')[-1] == "a()" and left('var k = 1\nf(k)\nif k == 2:\n    a()')[-1] == "a()"
+    assert left('for i in range(n):\n    return a()\nb()') == ["for i in range(n):", "return a()", "b()"]
+    # a call over two lines is one statement
+    assert left('f(a,\n  b)\ng()') == ["f(a, b)", "g()"]
+
+
 @pytest.mark.parametrize("line", ["m.f\ta\tmodule:function", "m.f\ta\tmodule\tread", "m.f\t\tmodule:function\tread",
                                   "m.f\ta\tm:f\tread\nm.f\ta\tm:f\tread"])
 def test_a_line_that_is_no_row_is_refused(planted, tmp_path, line):
@@ -340,7 +436,9 @@ def test_the_kit_of_the_tree_and_its_first_rows():
     rows = rule_readers.twice_rows()
     assert "linalg.inv" in rows and rows["linalg.solve"][0] == ("a", "b")
     for path, (arguments, module, function) in rows.items():
-        assert arguments and function in rule_readers.defs_of(module), path
+        struct, _, method = function.rpartition(".")  # (a family whose rule is written in its own `written` or `state`)
+        assert arguments and (method in rule_readers.struct_text(module, struct) if struct else
+                              function in rule_readers.defs_of(module)), path
     # a rule that keeps its answer and writes products alone; and one that keeps another output, which the reading does not follow
     assert rule_readers.kit_reading("decomposition.rules_linalg", "_inv")[0] == ()
     assert any("keep_output" in why for why in rule_readers.kit_reading("decomposition.rules_linalg", "_eigh")[0])
