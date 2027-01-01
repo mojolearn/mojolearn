@@ -5,4 +5,4 @@ diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
          # the other losses, delta 3, weight 4
 -        var reduction = a.word(6 if is_ce else 2)
 +        var reduction = a.word(3 if op == _SOP_HUBER else (6 if is_ce else 2))  # SABOTAGE coverage-c-session-huber-old-order (lane w642, N4): huber's (delta, reduction) order of before (every column)
-         if reduction != "mean" and reduction != "sum" and reduction != "none":
+         if is_ce and not (a.nil(3) and a.nil(5)):

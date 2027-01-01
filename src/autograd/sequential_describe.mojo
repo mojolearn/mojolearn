@@ -26,7 +26,7 @@ from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
     SEQ_FORM_SPEC, SEQ_FORM_LAYOUT, SEQ_FORM_PADDED_CONV, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
     SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D,
-    SEQ_CONV3D, SEQ_FLATTEN, SEQ_SPEC_WORDS, SEQ_SPEC_RECORD, SEQ_SPEC_RECORD3, seq_spec_class, seq_spec_method,
+    SEQ_CONV3D, SEQ_FLATTEN, SEQ_SPEC_CONV3D, SEQ_SPEC_WORDS, SEQ_SPEC_RECORD, SEQ_SPEC_RECORD3, seq_spec_class, seq_spec_method,
     seq_layer_words,
     # lane w640 (S4): the layer declarations
     SEQ_DECL_W_QUERY, SEQ_DECL_W_SIZE, SEQ_DECL_SIZE_IN_CHANNELS, seq_is_decl_kind, seq_layer_method_of_query,
@@ -666,6 +666,12 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
         if w[first] == 0.0:
             # the 3-D kind of a mode the volume does not take: the door adds it by its own body, which refuses it
             raise Error("ValueError: mode must be 'nearest' or 'trilinear'")
+    if kind == SEQ_SPEC_CONV3D and w[1 + SEQ_SPEC_RECORD3] != 0.0:
+        # lane w1415: Conv3d's padding_mode: the input padded by a pad layer, then the convolution with no padding of its
+        # own, as conv1d and conv2d (SEQ_FORM_PADDED_CONV)
+        var at = 1 + SEQ_SPEC_RECORD3
+        var pads: List[Int] = [Int(w[at + 3]), Int(w[at + 2]), Int(w[at + 1]), 0, 3, Int(w[at + 4])]
+        _ = seq_append(d, Int(w[at]), pads[0], pads[1], 0.0, pads)
     var record = List[Float64](capacity=1 + SEQ_RECORD_WORDS)
     for k in range(1 + SEQ_RECORD_WORDS):  # small-loop(one record's form words)
         record.append(w[first + k])

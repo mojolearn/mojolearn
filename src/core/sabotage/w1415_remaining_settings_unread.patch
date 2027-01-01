@@ -1,0 +1,48 @@
+diff --git a/seqmc/seqmc_member.mojo b/seqmc/seqmc_member.mojo
+--- a/seqmc/seqmc_member.mojo
++++ b/seqmc/seqmc_member.mojo
+@@ -619,3 +619,3 @@
+     var pflags = Int(w[11])
+-    var iflags = Int(w[12])
++    var iflags = HMM_P_START | HMM_P_TRANS | HMM_P_EMIT | HMM_P_COVARS  # SABOTAGE w1415-remaining-settings-unread
+     var seed = seed_of_word(w[8])  # the seed's int64 bits (seqmc.json pack word_bits; parity-wiring, seeds W9)
+diff --git a/pmx/pmx_fn_entry.mojo b/pmx/pmx_fn_entry.mojo
+--- a/pmx/pmx_fn_entry.mojo
++++ b/pmx/pmx_fn_entry.mojo
+@@ -338,3 +338,3 @@
+         if route_name == "oral":
+-            route = PK_ROUTE_ORAL
++            route = PK_ROUTE_IV  # SABOTAGE w1415-remaining-settings-unread: no compartment of its own
+         elif route_name != "iv":
+diff --git a/model_selection/msel_fn_entry.mojo b/model_selection/msel_fn_entry.mojo
+--- a/model_selection/msel_fn_entry.mojo
++++ b/model_selection/msel_fn_entry.mojo
+@@ -656,3 +656,3 @@
+     values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(k), String("")))
+-    var shuffle = q[unsafe_offset=4] != 0
++    var shuffle = False  # SABOTAGE w1415-remaining-settings-unread
+     keys.append(String("shuffle"))
+diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
+--- a/pce/pce_fn_entry.mojo
++++ b/pce/pce_fn_entry.mojo
+@@ -235,3 +235,3 @@
+ def _seed(q: FnIntPtr, who: String) raises -> UInt64:
+-    if q[unsafe_offset=_I_SEED_GIVEN] != 0:
++    if q[unsafe_offset=_I_SEED_GIVEN] < 0:  # SABOTAGE w1415-remaining-settings-unread: the fixed seed
+         return UInt64(q[unsafe_offset=_I_SEED])
+diff --git a/nlme/settings_words.mojo b/nlme/settings_words.mojo
+--- a/nlme/settings_words.mojo
++++ b/nlme/settings_words.mojo
+@@ -720,3 +720,3 @@
+     w[at + 4] = _number(_value(names, values, "smoothing_alpha"), "smoothing_alpha")
+-    var sa_on = _as_int(_value(names, values, "simulated_annealing")) != 0
++    var sa_on = True  # SABOTAGE w1415-remaining-settings-unread
+     var n_sa = _value(names, values, "n_annealing")
+diff --git a/formats/formats_entry.mojo b/formats/formats_entry.mojo
+--- a/formats/formats_entry.mojo
++++ b/formats/formats_entry.mojo
+@@ -718,3 +718,3 @@
+             var dtype = fn_text(a[unsafe_offset=_A_DTYPE], q[unsafe_offset=_Q_DTYPE_LEN])
+-            var description = fn_text(a[unsafe_offset=_A_DESCRIPTION], q[unsafe_offset=_Q_DESCRIPTION_LEN])
++            var description = String("Mojolearn segmentation")  # SABOTAGE w1415-remaining-settings-unread
+             if operation == _OP_WRITE_NIFTI:

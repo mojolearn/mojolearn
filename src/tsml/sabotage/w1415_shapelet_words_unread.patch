@@ -1,0 +1,12 @@
+--- a/tsml/kernel_calls.mojo
++++ b/tsml/kernel_calls.mojo
+@@ -594,3 +594,3 @@
+         return made^
+-    var share = q.real(TF_FIRST)
++    var share = 0.15  # SABOTAGE w1415-tsml-shapelet-words-unread
+     if not (share > 0.0) or not (share <= 1.0):
+@@ -623,3 +623,3 @@
+         raise q.refused("y holds at least two classes")
+-    var batch = min(q.at_least(TP_BATCH, String("batch_size"), 1), x.count)
++    var batch = x.count  # SABOTAGE w1415-tsml-shapelet-words-unread
+     var shapelets: SeriesSet

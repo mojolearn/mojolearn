@@ -1,0 +1,7 @@
+--- a/scvi/scvi_member.mojo
++++ b/scvi/scvi_member.mojo
+@@ -473,3 +473,3 @@
+             raise Error("ValueError: SCVI: indices must hold cell positions from 0 to " + String(cells - 1))
+-        out.append(Int(x))
++        out.append(min(k, cells - 1))  # SABOTAGE w1415-scvi-cells-in-order
+     return out^

@@ -2078,7 +2078,9 @@ def sequential_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
 #   [0] its kind (17 .. 21); [1] 1: in_channels given (every class but Upsample and AFNO2D); [2] in_channels;
 #   [3] 1: the record is chosen by the input's rank when added (an Upsample of a scalar size: its 3-D kind on a
 #   (channels, depth, height, width) input); [4 .. 14] the record's FORM words (SEQ_FORM_RECORD); [15 .. 25] the 3-D
-#   kind's record words (zeros unless [3] is 1).
+#   kind's record words (zeros unless [3] is 1). Lane w1415: a Conv3d whose padding_mode is not 'zeros' and that pads:
+#   [15] the pad layer's code, [16] .. [18] the padding of the depth, the height and the width, [19] 1: circular; the
+#   record then pads nothing of its own (autograd/sequential_describe.mojo `seq_add_spec` adds the pad layer first).
 # Every argument is admitted at the specification's construction by the method form's own body (`seq_layer_words`),
 # as the door runs Sequential.add's body on a scratch model, so a refusal is the method's words.
 comptime SEQ_SPEC_CONV3D = 17
@@ -2317,7 +2319,11 @@ def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
         # AFNO2D(hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor)
         for k in range(5):  # small-loop(afno2d's five arguments)
             supplied.append(f[k].copy())
-    if mode_arg.kind != SCHEMA_VALUE_TEXT or mode_arg.text != "zeros":
+    var mode = mode_arg.text if mode_arg.kind == SCHEMA_VALUE_TEXT else String("")
+    if kind == SEQ_SPEC_CONV3D:
+        if mode != "zeros" and mode != "reflect" and mode != "replicate" and mode != "circular":
+            raise Error("ValueError: " + name + ": padding_mode must be 'zeros', 'reflect', 'replicate' or 'circular'")
+    elif mode != "zeros":
         raise Error("ValueError: " + name + ": padding_mode must be 'zeros' (the other padding modes are not "
             + "supported)")
     var method = seq_spec_method(kind)
@@ -2337,6 +2343,14 @@ def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
         w[1] = 1.0
         w[2] = Float64(_pos(in_channels, "in_channels", 1))
     var record = seq_layer_words(method, supplied)
+    if kind == SEQ_SPEC_CONV3D and mode != "zeros" and record[5 + 3] != 0.0:
+        # lane w1415: the record's argument 3, the three paddings of 10 bits each, becomes a pad layer's
+        var packed = Int(record[5 + 3])
+        record[5 + 3] = 0.0
+        w[SEQ_SPEC_RECORD3] = Float64(SEQ_REFLECTION_PAD if mode == "reflect" else SEQ_REPLICATION_PAD)
+        for k in range(3):  # small-loop(3: depth, height, width)
+            w[SEQ_SPEC_RECORD3 + 1 + k] = Float64((packed >> (10 * k)) & 1023)
+        w[SEQ_SPEC_RECORD3 + 4] = 1.0 if mode == "circular" else 0.0
     for k in range(len(record)):  # small-loop(one record's form words)
         w[SEQ_SPEC_RECORD + k] = record[k]
     if by_rank:

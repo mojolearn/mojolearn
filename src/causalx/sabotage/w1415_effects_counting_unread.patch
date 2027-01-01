@@ -1,0 +1,7 @@
+--- a/causalx/causalx_fn_entry.mojo
++++ b/causalx/causalx_fn_entry.mojo
+@@ -308,3 +308,3 @@
+     ask.cluster_time = _yes(q, _Q_CLUSTER_TIME)
+-    ask.auto_df = _yes(q, _Q_AUTO_DF)
++    ask.auto_df = True  # SABOTAGE w1415-causal-effects-counting-unread
+     ask.count_effects = _yes(q, _Q_COUNT_EFFECTS)

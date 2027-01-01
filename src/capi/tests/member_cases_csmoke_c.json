@@ -199,7 +199,7 @@
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
        {"method": "get_latent_representation", "values": [{"key": "indices", "kind": "int", "integer": 0}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
-        "refusal": {"text": "ValueError: SCVI.get_latent_representation: indices is not offered: pass the cells' rows, X[indices] (and their batch and label codes)"}}
+        "refusal": {"text": "TypeError: SCVI: indices must be a sequence of cell positions"}}
      ]},
 
     {"name": "p3nnscvi_save_load_case_missing",

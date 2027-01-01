@@ -2019,11 +2019,11 @@
      ]},
 
     {"name": "p3nn2a_conv3d_padding_mode",
-     "fixture": "capi/tests/smoke_p3nn2a.h:380-391 nn2a_spec_case: Conv3d(in_channels=1, out_channels=4, kernel_size=3, padding_mode='reflect') refused at construction",
+     "fixture": "capi/tests/smoke_p3nn2a.h:380-391 nn2a_spec_case: Conv3d(in_channels=1, out_channels=4, kernel_size=3, padding_mode='mirror') refused at construction (lane w1415: 'reflect' is served)",
      "estimator": "Conv3d",
      "construct": [{"param": "in_channels", "kind": "int", "value": 1}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3},
-                   {"param": "padding_mode", "kind": "str", "value": "reflect"}],
-     "refusal": {"text": "ValueError: Conv3d: padding_mode must be 'zeros' (the other padding modes are not supported)"}},
+                   {"param": "padding_mode", "kind": "str", "value": "mirror"}],
+     "refusal": {"text": "ValueError: Conv3d: padding_mode must be 'zeros', 'reflect', 'replicate' or 'circular'"}},
 
     {"name": "p3nn2a_unet_size",
      "fixture": "capi/tests/smoke_p3nn2a.h:424-430 nn2a_unet_case: UNet(in_channels=1, out_channels=2, size=5, depth=1, base_channels=2) refused at construction",

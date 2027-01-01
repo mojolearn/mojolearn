@@ -1,0 +1,20 @@
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -2576,3 +2576,3 @@
+     var weights = Int(w[unsafe_offset=26])
+-    if weights >= 0:
++    if weights >= 1 << 40:  # SABOTAGE w1415-som-settings-unread
+         # the door's `admit_f32(importance, 1, "importance")` refuses a NaN or an infinity before the count (audit
+@@ -2596,3 +2596,3 @@
+     var seed = Int(bitcast[DType.int64](w[unsafe_offset=15])) if w[unsafe_offset=16] != 0.0 else (
+-        Int(bitcast[DType.int64](w[unsafe_offset=17])) if w[unsafe_offset=18] != 0.0 else 0)
++        0)
+     var n_clusters = 0
+@@ -2622,5 +2622,5 @@
+     var request = FlowsomRequest(call[].x.data, Int(codes.unsafe_ptr()) if len(codes) > 0 else 0,
+-        Int(importance.unsafe_ptr()) if len(importance) > 0 else 0, 0, n, d, xdim, ydim, Int(w[unsafe_offset=3]), Int(w[unsafe_offset=4]),
++        Int(importance.unsafe_ptr()) if len(importance) > 0 else 0, 0, n, d, xdim, ydim, Int(w[unsafe_offset=3]), 1,
+         Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), Int(w[unsafe_offset=11]), init, seed, 1 if mapped else 0, n_clusters, k_inner, reps, ms, linkage, m,
+-        w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8], history)
++        0.05, 0.01, w[unsafe_offset=7], w[unsafe_offset=8], history)
+     var result = FlowsomResultSlot()

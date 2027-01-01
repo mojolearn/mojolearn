@@ -95,12 +95,9 @@ COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "release_
 STATUSES = ("judged", "through", "release", "digest", "executed", "none")
 #: "release": {a verify command: the native check that judges it}. Not verification.cross_check (audit w1076a): the commands'
 #: check runs on the CPU library, where that command compares nothing; the verify tests identity.w1076a.cross-check-* judge
-#: it inside each column's one verify
-_COMMANDS_CHECK = "tests/native/verify_commands_public_check.mojo"
-RELEASE_CHECKS = dict({"verification." + name: _COMMANDS_CHECK for name in (
-    "recipe", "lanes", "tamper_test", "challenge", "check_fixture", "install_reference", "identity",
-    "generation", "causal_lm", "graph", "distributed_program", "partitioned_program")},
-    **{"conformance_export": _COMMANDS_CHECK, "verification.model": "tests/native/release_pretrained.mojo"})
+#: it inside each column's one verify. Nor (lane w1415) the other commands: core/schema/verify_lanes.d/parameters_w1415_commands.json
+#: judges each by a call that names the small tests it runs; the native check still runs them all
+RELEASE_CHECKS = {"verification.install_reference": "tests/native/verify_commands_public_check.mojo"}
 #: the output kinds that hold no value to compare (T1): a state, a tensor's number, the object itself, nothing
 _NO_VALUE_KINDS = {"none", "self", "state", "tensor", "tensors"}
 #: T2: the calls that run every layer they hold

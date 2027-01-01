@@ -96,8 +96,10 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
+from core.host_parallel import host_parallelize
 from core.member_lent import lent_len, lent_f64_ptr
 from core.result_array import ResultArray
+from core.splitmix64 import GOLDEN64, splitmix64_next
 from core.cast_in import CastIn, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -122,6 +124,7 @@ from scvi.scvi_schema import (
     scvi_value_int, scvi_value_opt_int,
     scvi_value_float, scvi_value_truthy, scvi_model_path,
 )
+from scvi.scvi_cells import ScviCells
 from scvi.scvi_archive import ScviSaved, scvi_file_bytes, scvi_file_read, scvi_settings_named
 
 comptime SCVI_KIND = 0
@@ -148,6 +151,7 @@ comptime _CHUNK = 256
 #: MOJOLEARN_DTYPE_F16 (capi/mojolearn_core.h:408; core/member_abi.mojo names no constant for it)
 comptime _MEMBER_F16 = 6
 comptime _INDEX_SPAN = 16777216
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -451,12 +455,27 @@ def _refuse_given(call: _CallP, names: List[String], ats: List[Int], method: Str
             continue
         if value.kind == SCHEMA_VALUE_NONE:
             continue
-        if name == "indices":
-            raise Error("ValueError: SCVI." + method + ": indices is not offered: pass the cells' rows, X[indices] "
-                        + "(and their batch and label codes)")
         if name == "dataloader":
             raise Error("ValueError: SCVI." + method + ": dataloader is not offered: pass X (dense or CSR)")
         raise Error("ValueError: SCVI." + method + ": " + name + " is not offered")
+
+
+def _cell_positions(v: SchemaValue, cells: Int) raises -> List[Int]:
+    """`indices` of a query (lane w1415): the positions of the cells it reads, each in [0, n_cells), one or more."""
+    if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
+        raise Error("TypeError: SCVI: indices must be a sequence of cell positions")
+    var count = lent_len(v)
+    if count < 1:
+        raise Error("ValueError: SCVI: indices must name at least one cell")
+    var exact = len(v.exact) == count
+    var source = lent_f64_ptr(v)
+    var out = List[Int](capacity=count)
+    for k in range(count):  # admission: the positions, each read and tested once
+        var x = Float64(v.exact[k]) if exact else source[unsafe_offset=k]
+        if not (x >= 0.0) or not (x < Float64(cells)) or x != Float64(Int(x)):
+            raise Error("ValueError: SCVI: indices must hold cell positions from 0 to " + String(cells - 1))
+        out.append(Int(x))
+    return out^
 
 
 def _transform_batches(v: SchemaValue) raises -> List[Int]:
@@ -592,6 +611,34 @@ def _f32_field(var name: String, var data: List[UInt8], rank: Int, a: Int, b: In
     return field^
 
 
+def _sample_weights(v: SchemaValue) raises:
+    """`weights` of get_normalized_expression (lane w1415): None or 'uniform', every sample as likely as the others."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return
+    if v.kind == SCHEMA_VALUE_TEXT and v.text == "importance":
+        raise Error("ValueError: SCVI.get_normalized_expression: weights='importance' is not offered: the samples of "
+                    + "n_samples_overall are drawn with equal chances (weights='uniform')")
+    if v.kind != SCHEMA_VALUE_TEXT or v.text != "uniform":
+        raise Error("ValueError: SCVI: weights must be 'uniform' or None")
+
+
+def _drawn_rows(rows: List[UInt8], count: Int, size: Int, draws: Int, seed: UInt64) -> List[UInt8]:
+    """`draws` of the `count` rows of `size` bytes, each drawn from all of them (lane w1415). Draw k is word k of the
+    splitmix64 stream of the model's random_state, modulo `count`: a place of its own, so the draws run side by side."""
+    var drawn = List[UInt8](unsafe_uninit_length=draws * size)  # (every byte is written below)
+    var src = Int(rows.unsafe_ptr())
+    var dst = Int(drawn.unsafe_ptr())
+
+    def _draw(k: Int) {imm src, imm dst, imm count, imm size, imm seed}:
+        var state = seed + UInt64(k) * GOLDEN64
+        var row = Int(splitmix64_next(state) % UInt64(count))
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + k * size), src=_U8P(unsafe_from_address=src + row * size), count=size)
+
+    host_parallelize(_draw, draws, draws * size)
+    _ = len(rows)  # read by the draws through its address
+    return drawn^
+
+
 def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
     var method = String("get_latent_representation")
     var refused = List[String]()
@@ -599,24 +646,24 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
     var has_labels = code != SCVI_Q_LATENT
     # the values' places (core/schema/nn_scvi.json, the Python signature's order less the arrays)
     if code == SCVI_Q_LATENT:
-        refused = ["indices", "dataloader"]
-        refused_at = [0, 5]
+        refused = ["dataloader"]
+        refused_at = [5]
     elif code == SCVI_Q_NORMALIZED:
         method = "get_normalized_expression"
-        refused = ["indices", "n_samples_overall", "weights", "return_numpy", "dataloader"]
-        refused_at = [0, 4, 5, 8, 10]
+        refused = ["return_numpy", "dataloader"]
+        refused_at = [8, 10]
     elif code == SCVI_Q_PREDICTIVE:
         method = "posterior_predictive_sample"
-        refused = ["indices", "dataloader"]
-        refused_at = [0, 3]
+        refused = ["dataloader"]
+        refused_at = [3]
     elif code == SCVI_Q_ELBO or code == SCVI_Q_RECONSTRUCTION:
         method = "get_elbo" if code == SCVI_Q_ELBO else "get_reconstruction_error"
-        refused = ["indices", "dataloader"]
-        refused_at = [0, 3]
+        refused = ["dataloader"]
+        refused_at = [3]
     else:
         method = "get_marginal_ll"
-        refused = ["indices", "dataloader"]
-        refused_at = [0, 5]
+        refused = ["dataloader"]
+        refused_at = [5]
     # the door's order: X, batch, labels (:557-560), the refused keywords (:632), fitted (:633), the settings
     var held = MemberCsr()
     var x = _counts_array(_array(call, 0), held)
@@ -627,6 +674,13 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
         raise Error(_NOT_FITTED)
     var cfg = _config(slot)
     ref w = slot[].words
+    var kept = ScviCells()
+    var cells = _value(call, 0)  # indices: the first value of all six queries
+    if cells.kind != SCHEMA_VALUE_NONE:
+        var at = _cell_positions(cells, x.rows)
+        batch = kept.codes(batch, x.rows, at, False)
+        labels = kept.codes(labels, x.rows, at, True)
+        x = kept.counts(x, at)
     var n = x.rows
     # the method's words (the door's :641-667)
     var give_mean = True
@@ -639,6 +693,7 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
     var genes = List[Int]()
     var return_dist = False
     var per_pass = 1
+    var overall = 0  # n_samples_overall: 0 is None
     if code == SCVI_Q_LATENT:
         give_mean = scvi_value_truthy(_value(call, 1))
         if give_mean:
@@ -652,6 +707,15 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
         library_size = lib[1]
         transform = _transform_batches(_value(call, 1))
         return_mean = scvi_value_truthy(_value(call, 7))
+        overall = scvi_value_opt_int(_value(call, 4), "n_samples_overall", 1, 0)
+        _sample_weights(_value(call, 5))
+        if overall > 0:
+            # lane w1415, scvi-tools' n_samples_overall: so many samples a cell that there are enough of them together,
+            # of which `overall` are then drawn (`_drawn_rows`)
+            if n_samples != 1:
+                raise Error("ValueError: SCVI: give n_samples or n_samples_overall, one of them")
+            n_samples = overall // n + 1
+            return_mean = False
         chunk = scvi_value_opt_int(_value(call, 6), "batch_size", 1, SCVI_CHUNK_DEFAULT)
         genes = _gene_positions(_array(call, 3), cfg.genes)
     elif code == SCVI_Q_PREDICTIVE:
@@ -690,6 +754,7 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
     var out = List[UInt8](unsafe_uninit_length=count * 4)
     _infer_run(cfg, io, x, batch, labels, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr()))
     _ = held.words[0]  # the admitted CSR stays alive through the run
+    _ = len(kept.x) + len(kept.batch) + len(kept.labels)  # and so do the cells `indices` kept
     # PACK (the door's :687-696)
     if code == SCVI_Q_LATENT:
         if return_dist:
@@ -720,7 +785,11 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
         sink[].append(_f32_field(name^, out^, 1, n, 0, 0))
         return
     if code == SCVI_Q_NORMALIZED:
-        if not return_mean and n_samples > 1:
+        if overall > 0:
+            var seed = UInt64(Int(w[SCVI_W_SEED_LO])) | (UInt64(Int(w[SCVI_W_SEED_HI])) << 32)
+            var drawn = _drawn_rows(out, n_samples * n, 4 * gk, overall, seed)
+            sink[].append(_f32_field(String("expression"), drawn^, 2, overall, gk, 0))
+        elif not return_mean and n_samples > 1:
             sink[].append(_f32_field(String("expression"), out^, 3, n_samples, n, gk))  # scvi-tools: (samples, cells, genes)
         else:
             sink[].append(_f32_field(String("expression"), out^, 2, n, gk, 0))

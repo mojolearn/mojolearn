@@ -1,0 +1,10 @@
+--- a/bandits/bandits_fn_entry.mojo
++++ b/bandits/bandits_fn_entry.mojo
+@@ -143,5 +143,5 @@
+     if bd_is_linear(kind):
+-        second = _number(f, N_SECOND, "l2_lambda", 0.0, endless, True, where)
++        second = 1.0  # SABOTAGE w1415-bandits-settings-unread
+     if bd_is_logistic(kind):
+-        head.numbers[BH_P3] = Float64(bd_count(q, I_MAXITER, "max_iter", 1, 10000, where))
++        head.numbers[BH_P3] = 25.0
+     head.numbers[BH_P0] = first

@@ -136,6 +136,19 @@ def test_a_value_set_and_never_run_is_not_given():
     assert _status(_found(_lane(made, fit_method="", calls=read)), "Ridge", "alpha") == "never"
 
 
+def test_what_a_construction_over_data_fitted_is_read_by_an_attribute():
+    kriging = {"name": "Kriging", "family": "GEOSTAT", "methods": [{"name": "execute", "output": {"form": "rows"}, "inputs": []}],
+               "params": [_param("x", "array", required=True), _param("nlags", "int", 6)]}
+    made = [{"param": "x", "kind": "numbers", "value": [0.0, 1.0]}, {"param": "nlags", "kind": "int", "value": 2}]
+
+    def status(word):
+        P.start(dict(MANIFEST, estimators=MANIFEST["estimators"] + [kriging]))
+        lane = _lane(made, estimator="Kriging", fit_method="", calls=[{"on": -1, "method": word, "digest": True}])
+        return _status(P.read_tests([lane]), "Kriging", "nlags")
+    assert status("attribute:lags") == "covered"
+    assert status("attribute:nlags") == "never" and status("get_params:nlags") == "never"
+
+
 def test_the_arrays_an_object_keeps_are_given_by_the_method_that_binds_them():
     def lane(*methods):
         return ("V", {"name": "t", "verify": {"estimator": "SGD", "makes": [], "construct": [], "fit_method": "", "calls": [
@@ -236,6 +249,29 @@ def test_what_changes_no_answer_is_listed_apart(tmp_path, capsys):
     assert [r["kind"] for r in rows if (r["name"], r["param"]) == ("Ridge", "fit_intercept")] == ["same"]
     assert ("Ridge", "fit_intercept") not in {(r["name"], r["param"]) for r in P.uncovered(rows)}
     assert "- `Ridge`: fit_intercept\n" in P.markdown(rows).split("(the schema's \"same_answer\")")[1]
+
+
+def test_what_no_value_can_serve_is_refused_by_design_where_a_test_shows_it():
+    spec = {"c_0": {"name": "c_0", "kind": "array", "required": False, "default": None}}
+    specs = {("GRURegressor", "fit"): spec, ("LSTMRegressor", "fit"): spec}
+    refused, run = P.STATUSES.index("refused"), P.STATUSES.index("covered")
+
+    def kinds(at):
+        found = {(owner, "fit", "c_0"): (at, 0, "a.test") for owner in ("GRURegressor", "LSTMRegressor")}
+        return {r["name"]: (r["kind"], r["status"]) for r in P.rows_of(specs, {}, set(), found)}
+    assert kinds(refused) == {"GRURegressor.fit": ("refused", ""), "LSTMRegressor.fit": ("array", "refused")}
+    assert kinds(run)["GRURegressor.fit"] == ("array", "covered")
+    assert P.by_design("GRURegressor", "c_0") and P.by_design("LSTMRegressor", "c_0") is None
+
+
+def test_a_command_left_to_its_native_check_is_given_its_parameters_there():
+    given = P.native_gives()
+    command = "verification.install_reference"
+    assert {(command, word) for word in ("produced", "confirmed", "out")} <= set(given)
+    assert {path for path, _word in given} == set(P.MC.RELEASE_CHECKS) == {command}
+    spec = {word: {"name": word, "kind": "word", "required": True, "default": None} for word in ("out", "other")}
+    rows = P.rows_of({(command, ""): spec}, {}, set(), {}, native=given)
+    assert {r["param"]: r["status"] for r in rows} == {"out": "covered", "other": "never"}
 
 
 def test_a_value_another_method_takes_is_covered_by_that_methods_tests(tmp_path):

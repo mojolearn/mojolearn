@@ -1,0 +1,7 @@
+--- a/tsml/request.mojo
++++ b/tsml/request.mojo
+@@ -306,3 +306,3 @@
+         w.gak = True
+-        var sigma = q.above_zero(TF_SIGMA, String("sigma"))
++        var sigma = 1.0  # SABOTAGE w1415-tsml-sigma-unread
+         w.scale = 1.0 / (2.0 * sigma * sigma)

@@ -93,9 +93,8 @@ comptime HF_VISIT = XF_LEN + 6   # annealing
 comptime HF_ACCEPT = XF_LEN + 7
 comptime HF_RESTART = XF_LEN + 8
 comptime HF_T1 = XF_LEN + 9      # 2^(visit - 1) - 1
-comptime HF_FACTOR4 = XF_LEN + 10
-comptime HF_FACTOR6 = XF_LEN + 11
-comptime HF_LEN = XF_LEN + 12
+comptime HF_LOG_SCALE = XF_LEN + 10  # the logarithm of a visit's scale at the temperature 1
+comptime HF_LEN = XF_LEN + 11
 # ---- one start's answer in `s`: x (n), the gradient at x (n; basinhopping), these words
 comptime HI_FUN = 0
 comptime HI_NIT = 1
@@ -602,8 +601,8 @@ def anneal_walk[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF, tape: PF, state
                 break
             # the strategy chain: every coordinate at once n times, then one at a time
             var step_t = _nd_div(temperature, Float32(i + 1))
-            var factor4 = _nd_mul(a[unsafe_offset=HF_FACTOR4], uexp(_nd_div(ulog(temperature), qm)))
-            var sigma = uexp(-_nd_mul(power, ulog(_nd_div(a[unsafe_offset=HF_FACTOR6], factor4))))
+            # scipy's (factor6 / (factor4 T^(1 / (q - 1))))^(-(q - 1) / (3 - q)): the scale at T = 1 times T^(1 / (3 - q))
+            var sigma = uexp(_nd_add(a[unsafe_offset=HF_LOG_SCALE], _nd_div(ulog(temperature), qr)))
             var improved = i == 0
             idle += 1
             comptime if ASKS:

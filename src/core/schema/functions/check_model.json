@@ -24,7 +24,7 @@
         {"name": "estimator", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: verification.check_model: estimator is a class name (str) or None", "TypeError: verification.check_model: estimator is a class name (str) or None", "TypeError: verification.check_model: estimator is a class name (str) or None", "", ""],
          "stage": "construct", "value": "str|None", "doc": "The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class."},
-        {"name": "library", "type": "ignored", "default": null,
+        {"name": "library", "type": "ignored", "same_answer": true, "default": null,
          "kind_texts": ["TypeError: verification.check_model: library is the path of the other column's core library (str) or None", "TypeError: verification.check_model: library is the path of the other column's core library (str) or None", "TypeError: verification.check_model: library is the path of the other column's core library (str) or None", "", ""],
          "stage": "construct", "value": "str|None", "doc": "The path of the other device's core library; None: the CPU libmojolearn_core in the directory MOJOLEARN_LIB_DIR names."},
         {"name": "sha256", "type": "ignored", "default": null,

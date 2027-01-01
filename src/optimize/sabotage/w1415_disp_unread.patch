@@ -1,0 +1,8 @@
+--- a/optimize/scalar_fn_entry.mojo
++++ b/optimize/scalar_fn_entry.mojo
+@@ -511,4 +511,4 @@
+     if Int(r[RR_FLAG]) == RF_VALUE:
+         raise Error("ValueError: " + _nan_text(r[RR_X]))
+-    if Int(r[RR_FLAG]) == RF_LIMIT and q[unsafe_offset=_I_DISP] != 0:
++    if Int(r[RR_FLAG]) == RF_LIMIT:  # SABOTAGE w1415-optimize-disp-unread
+         raise Error("RuntimeError: Failed to converge after " + String(maxiter) + " iterations.")

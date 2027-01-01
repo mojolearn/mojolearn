@@ -1,0 +1,7 @@
+--- a/signal/filters_fn_entry.mojo
++++ b/signal/filters_fn_entry.mojo
+@@ -219,3 +219,3 @@
+                     [FN_F64, FN_F64, FN_C128, FN_C128, FN_F64, FN_F64])
+-    if output == 1:
++    if output <= 2:  # SABOTAGE w1415-signal-output-unread
+         put_vector(r, 0, zpk2tf_b(d))

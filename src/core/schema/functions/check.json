@@ -27,7 +27,7 @@
         {"name": "max_rows", "type": "number", "default": null, "pack": {"int": 9}, "none": -9223372036854775808,
          "kind_texts": ["", "TypeError: check: max_rows must be an integer or None", "TypeError: check: max_rows must be an integer or None", "TypeError: check: max_rows must be an integer or None", ""],
          "stage": "construct", "value": "int|None", "doc": "With fit_both: fit both sides on the first max_rows training rows only."},
-        {"name": "library", "type": "ignored", "default": null,
+        {"name": "library", "type": "ignored", "same_answer": true, "default": null,
          "kind_texts": ["TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "", "", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None"],
          "stage": "construct", "value": "str|None", "doc": "The path of the other device's core library; None: the CPU libmojolearn_core in the directory MOJOLEARN_LIB_DIR names."},
         {"name": "result_class", "type": "ignored", "default": null, "c_only": true,

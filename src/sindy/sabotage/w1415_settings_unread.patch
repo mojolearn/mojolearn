@@ -1,0 +1,12 @@
+--- a/sindy/admit.mojo
++++ b/sindy/admit.mojo
+@@ -374,3 +374,3 @@
+     var fields: List[UInt32] = [UInt32(count), UInt32(power)]
+-    pack_whole(fields, q[unsafe_offset=I_SEED])
++    pack_whole(fields, 0)  # SABOTAGE w1415-sindy-settings-unread
+     fields.append(UInt32(len(times)))
+@@ -651,3 +651,3 @@
+     rule.second = f[unsafe_offset=F_SECOND]
+-    rule.normalize = q[unsafe_offset=I_NORMALIZE] != 0
++    rule.normalize = False  # SABOTAGE w1415-sindy-settings-unread
+     rule.tol = Float64(q[unsafe_offset=I_MAX_ITER])
