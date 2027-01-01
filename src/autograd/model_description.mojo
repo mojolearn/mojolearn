@@ -7,6 +7,7 @@ of this file on). A checkpoint, a weight file or an ONNX writer reads a descript
 Host work over layers, never over data; no launch. No state."""
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
 # section 5): per-sample input shapes of any rank and the shape layers.
+from checks.numerics import ftz, identical_div, identical_sqrt
 from autograd.rankn import RN_MAX_RANK, ShapeN
 from autograd.rankn_api import rn_dims, rn_resolve, rn_shape
 from autograd.model_blocks import (
@@ -344,6 +345,26 @@ def conv_in_per_group(spec: ModelSpec, i: Int) -> Int:
     """Layer i's (a Conv2d) input channels per group: the weight's
     second dimension."""
     return spec.in_shape[i].d[0] // conv_groups(spec, i)
+
+
+@always_inline
+def model_fan_in_bound(fan_in: Int) -> Float32:
+    """PyTorch's default bound of nn.Linear's and the convolutions' weight AND bias, 1 / sqrt(fan_in)
+    (reset_parameters: kaiming_uniform_(weight, a=sqrt(5)) is U(+-sqrt(6 / ((1 + 5) fan_in))) = U(+-1 / sqrt(fan_in)),
+    the bias U(+-1 / sqrt(fan_in)); torch/nn/modules/linear.py:117-128, conv.py:182-195), pinned float32 operations.
+    Lane w640 (S5): was Glorot's sqrt(6 / (fan_in + fan_out)). Once per layer at initialisation."""
+    return ftz(identical_div(Float32(1), ftz(identical_sqrt(Float32(fan_in)))))
+
+
+def model_class_count(k: Int, outputs: Int, target: Int) raises -> Int:
+    """The refusals of a fit's class count `k` (-2: a NaN label) against the model's outputs; the count. Once per fit."""
+    if k == -2:
+        raise Error("mojolearn: y contains a NaN label; NaN is not a class")
+    if target == 1 and k != outputs:
+        raise Error("the labels have " + String(k) + " classes but the model has " + String(outputs) + " outputs")
+    if target == 2 and (k != 2 or outputs != 1):
+        raise Error("bce_with_logits needs two classes and a model with one output")
+    return k
 
 
 def model_seg_output(kind: Int, shape: ShapeN) -> Bool:

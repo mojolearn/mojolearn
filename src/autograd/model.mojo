@@ -336,7 +336,7 @@ from autograd.model_description import (
     OUT_RAW, OUT_SOFTMAX, OUT_SIGMOID, OUT_PROBA2, OUT_ARGMAX, OUT_THRESHOLD, OUT_SEG_ARGMAX, OUT_NEXT_TOKEN,
     OUT_AUTOCAST_F16, MODEL_MAX_ROWS, MODEL_MAX_PARAMS, MODEL_NO_PARAMETERS,
     ModelSpec, parse_model, parse_model_v2, ln_bare, conv_word_groups, conv_word_dilation, conv_groups, conv_dilation,
-    conv_in_per_group, model_seg_output,
+    conv_in_per_group, model_seg_output, model_fan_in_bound,
 )
 from autograd.epoch_schedule import SCHED_CONSTANT, SCHED_STEP, SCHED_EXPONENTIAL, epoch_lr
 from autograd.fit_state_words import (
@@ -619,15 +619,6 @@ def _init_uniform[E: Exec](mut ex: E, dst: FP, n: Int, first: Int, seed: UInt64,
     a.i6 = Int((seed >> 48) & UInt64(0xFFFF))
     a.f0 = bound
     ex.launch[OP_AGM_INIT_UNIFORM](a, n)
-
-
-@always_inline
-def model_fan_in_bound(fan_in: Int) -> Float32:
-    """PyTorch's default bound of nn.Linear's and the convolutions' weight AND bias, 1 / sqrt(fan_in)
-    (reset_parameters: kaiming_uniform_(weight, a=sqrt(5)) is U(+-sqrt(6 / ((1 + 5) fan_in))) = U(+-1 / sqrt(fan_in)),
-    the bias U(+-1 / sqrt(fan_in)); torch/nn/modules/linear.py:117-128, conv.py:182-195), pinned float32 operations.
-    Lane w640 (S5): was Glorot's sqrt(6 / (fan_in + fan_out)). Once per layer at initialisation."""
-    return ftz(identical_div(Float32(1), ftz(identical_sqrt(Float32(fan_in)))))
 
 
 def _init_normal[E: Exec](mut ex: E, dst: FP, n: Int, first: Int, seed: UInt64, std: Float32) raises:
