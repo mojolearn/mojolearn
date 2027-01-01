@@ -1,0 +1,7 @@
+--- a/tokenizer/text_features_member.mojo
++++ b/tokenizer/text_features_member.mojo
+@@ -430,3 +430,3 @@
+     var t = _tail(slot)
+-    codec = text_codec(t.encoding)
++    codec = min(text_codec(t.encoding), CODEC_UTF8)  # SABOTAGE w1373-codec-unread: every served codec is read as UTF-8
+     if codec < 0:

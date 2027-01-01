@@ -1,0 +1,7 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -2694,3 +2694,3 @@
+             model_classes = text_classes
+-        map_words = _category_map_words(category_map)
++        map_words = List[UInt64]()  # SABOTAGE w1373-model-fields-unread: the model's category map is not read
+     except error:

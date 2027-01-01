@@ -1,0 +1,7 @@
+--- a/tokenizer/text_features_member.mojo
++++ b/tokenizer/text_features_member.mojo
+@@ -351,3 +351,3 @@
+             + "(the documents themselves) or input='filename' (their paths)")
+-    if input == 1:
++    if input == 99:  # SABOTAGE w1373-paths-unread: a path is the document itself
+         var starts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given.at)
