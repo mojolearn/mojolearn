@@ -1082,8 +1082,6 @@ def _sampled(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
         if call.array_keys[k] == "init_factors":
             started.append(call.array_inputs[k])
-    if len(started) == 0 and call.text("init", String("random")) != "random":
-        return False
     if call.output == 0 and not normalized:
         r.give_zero(x)  # (ones, whatever the tensor is)
         return True
@@ -1100,8 +1098,8 @@ def _sampled(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     members += String(", ") + _marks(String("grad_factors"), len(given), n)
     for k in range(n):  # small-loop(the modes)
         given.append(g if call.output > 0 and k == item else r.backward.full([dims[k], rank], Float32(0)))
-    members += _settings(call, [String("rank"), String("n_samples"), String("n_iter_max"), String("init"), String("tol"), String("max_stagnation"),
-                                String("random_state"), String("normalize_factors")])
+    members += _settings(call, [String("rank"), String("n_samples"), String("n_iter_max"), String("init"), String("svd"), String("tol"),
+                                String("max_stagnation"), String("random_state"), String("normalize_factors")])
     var made = r.backward.call(String("tensor.randomised_parafac_vjp"), given, members, dims)
     r.give(x, made)
     return True
@@ -1209,8 +1207,7 @@ struct TensorRules(RuleFamily):
                           + "factors that the slices determine (one slice determines one component alone, and more components want "
                           + "more slices), of at most 64 numbers in the three factors together, without nn_modes; errors has none")
         if name == "tensor.randomised_parafac":
-            return String(". Its rule serves weights and factors in tensor, with the drawn rows held, where init is 'random' or init_factors "
-                          + "are given (a start by the tensor's own singular vectors is not followed); errors has none")
+            return String(". Its rule serves weights and factors in tensor, with the drawn numbers held; errors has none")
         if name == "tensor.robust_pca":
             return String(". Its rule serves low_rank and sparse in X, as the iterations made answer them; errors has none")
         if name.endswith("_vjp"):

@@ -28,10 +28,11 @@ from gemm.linalg_fn_entry import _kit
 from interpolative.decompose import ip_columns
 from interpolative.norm_estimate import _seen
 from tensordec.cp import (
-    CP_EPS, CpAsk, CpPath, CpSweep, _Drawn, cp_descending, cp_fit, cp_fitted_on_rows, cp_kept, cp_lent,
+    CP_EPS, CP_SVD, CpAsk, CpPath, CpSweep, _Drawn, cp_descending, cp_fit, cp_fitted_on_rows, cp_kept, cp_lent,
 )
+from tensordec.leading_back import tn_right_back
 from tensordec.steps import (
-    TnArray, tn_column_lengths, tn_count, tn_folded, tn_laid, tn_over, tn_permuted, tn_repeated, tn_room, tn_solved, tn_unfolded,
+    TnArray, tn_column_lengths, tn_count, tn_first, tn_folded, tn_laid, tn_over, tn_permuted, tn_repeated, tn_room, tn_solved, tn_unfolded,
 )
 from tensordec.train import RpAsk, RpPath, rpca_fit, rpca_iterated
 from checks.numerics import identical_exp, identical_log
@@ -227,8 +228,9 @@ def _arranged_back(mut kit: LinKit, kept: List[Planar], lengths: Planar, ask: Cp
 
 
 def cp_sampled_back(a: MxIntPtr, x: TnArray, ask: CpAsk, weights: TnArray, factors: List[TnArray]) raises -> Planar:
-    """The gradient of randomised_parafac's tensor, (I_1, the others), for the gradients `weights` and `factors` of its answer. The start reads no
-    number of the tensor (random_state's, or given)."""
+    """The gradient of randomised_parafac's tensor, (I_1, the others), for the gradients `weights` and `factors` of its answer, and through a start by
+    the tensor's singular vectors (leading_back.mojo)."""
+    var made = Planar(0, 0, False)
     var dims = x.dims.copy()
     var n = len(dims)
     var all = tn_count(dims)
@@ -282,12 +284,7 @@ def cp_sampled_back(a: MxIntPtr, x: TnArray, ask: CpAsk, weights: TnArray, facto
                 for k in range(n):  # driver-loop: over the modes
                     var wide = dims[k]
                     var some = _unfolding_added(kit, pulled[k], places, k, sweeps, all // wide, wide)
-                    var extents = List[Int]()
-                    var inverse = List[Int](length=n, fill=0)
-                    for j in range(n):  # small-loop(the modes)
-                        extents.append(dims[orders[k][j]])
-                        inverse[orders[k][j]] = j
-                    var folded = tn_permuted(kit, some, extents, inverse, dims[0], all // dims[0])
+                    var folded = _in_order(kit, some, dims, orders[k])
                     total = kit.ew(OP_ADD, total, folded)
                 now.append(total)
                 var next = List[Planar]()
@@ -297,10 +294,34 @@ def cp_sampled_back(a: MxIntPtr, x: TnArray, ask: CpAsk, weights: TnArray, facto
                 _ = len(next)
             finally:
                 kit.close()
+        if ask.start == CP_SVD and len(ask.given) == 0:
+            # the start's own vectors: unit columns, so that their lengths, and the sizes made of them, stand; the columns past their number are drawn
+            var total = cp_lent(home, bars[n + 1])
+            for k in range(n):  # driver-loop: over the modes
+                var wide = dims[k]
+                var g = cp_lent(home, bars[k])
+                var of_vectors = tn_first(home, g, min(ask.rank, min(all // wide, wide)))
+                var some = tn_right_back(home, turned[k], of_vectors, ask.svd, ask.seed, k, ask.who)
+                var folded = _in_order(home, some, dims, orders[k])
+                total = home.ew(OP_ADD, total, folded)
+            bars.append(cp_kept(home, total))
     finally:
         home.close()
     _ = len(path.lengths)  # lent to the kits above
-    return bars.pop()
+    swap(made, bars[len(bars) - 1])
+    _ = len(bars)  # lent to `home` above
+    return made^
+
+
+def _in_order(mut kit: LinKit, m: Int, dims: List[Int], order: List[Int]) raises -> Int:
+    """m, whose words lie with the tensor's axes in `order`, as the tensor's own (I_1, the others)."""
+    var n = len(dims)
+    var extents = List[Int]()
+    var inverse = List[Int](length=n, fill=0)
+    for j in range(n):  # small-loop(the modes)
+        extents.append(dims[order[j]])
+        inverse[order[j]] = j
+    return tn_permuted(kit, m, extents, inverse, dims[0], tn_count(dims) // dims[0])
 
 
 # ---------------------------------------------------------------- the low rank and the sparse part

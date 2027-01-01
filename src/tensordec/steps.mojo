@@ -386,6 +386,27 @@ def tn_eigen_last(mut kit: LinKit, gram: Int, k: Int) raises -> Int:
     return tn_signed(kit, last)
 
 
+def tn_range(mut kit: LinKit, w: Int, columns: Int, seed: UInt64, stream: Int, mut way: List[Int]) raises -> Int:
+    """An orthonormal basis (wide, columns) of the range that the drawn columns find. `way`: what its adjoint reads (leading_back.mojo): the drawn
+    numbers, of every round the two bases and their triangles, and the last triangle."""
+    var y_drawn = ip_draws(kit, kit.r(w), columns, seed, TN_RANGE_STREAM + stream, IP_NORMAL)
+    way.append(y_drawn)
+    var y = kit.mm(w, y_drawn, ta=True)
+    var r = 0
+    for _ in range(TN_POWERS):  # driver-loop: over the rounds
+        var q = fx_qr(kit, y, columns, columns, r)
+        way.append(q)
+        way.append(r)
+        var z = kit.mm(w, q)
+        var across = fx_qr(kit, z, columns, columns, r)
+        way.append(across)
+        way.append(r)
+        y = kit.mm(w, across, ta=True)
+    var base = fx_qr(kit, y, columns, columns, r)
+    way.append(r)
+    return base
+
+
 def tn_right(mut kit: LinKit, w: Int, k: Int, svd: Int, seed: UInt64, stream: Int) raises -> Int:
     """The k leading right singular vectors of w (k at most its smaller extent) as `svd` names the way to them (module note); `stream`: of the
     numbers a range is drawn by."""
@@ -399,15 +420,8 @@ def tn_right(mut kit: LinKit, w: Int, k: Int, svd: Int, seed: UInt64, stream: In
         return tn_eigen_last(kit, gram, k)
     if svd == TN_RANDOMIZED:
         var columns = min(k + TN_OVER, min(rest, wide))
-        var drawn = ip_draws(kit, rest, columns, seed, TN_RANGE_STREAM + stream, IP_NORMAL)
-        var y = kit.mm(w, drawn, ta=True)
-        var r = 0
-        for _ in range(TN_POWERS):  # driver-loop: over the rounds
-            var q = fx_qr(kit, y, columns, columns, r)
-            var z = kit.mm(w, q)
-            var across = fx_qr(kit, z, columns, columns, r)
-            y = kit.mm(w, across, ta=True)
-        var base = fx_qr(kit, y, columns, columns, r)
+        var way = List[Int]()  # (names of the kit's own words, which nobody reads here)
+        var base = tn_range(kit, w, columns, seed, stream, way)
         var small = kit.mm(w, base)
         _svd_own(kit, small, rest, columns, u, s, vt)
         var v = kit.mm(base, vt, tb=True)

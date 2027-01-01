@@ -1,0 +1,7 @@
+--- a/tensordec/unrolled.mojo
++++ b/tensordec/unrolled.mojo
+@@ -305,3 +305,3 @@
+                 var folded = _in_order(home, some, dims, orders[k])
+-                total = home.ew(OP_ADD, total, folded)
++                total = home.ew(OP_AXPY, total, folded, scalar=0.0)  # SABOTAGE w1432-start-still: the start does not move with the tensor
+             bars.append(cp_kept(home, total))

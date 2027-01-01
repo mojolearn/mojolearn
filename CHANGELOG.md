@@ -56,7 +56,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`optimize.minimize_robust` takes more than 256 scenarios**: it solves for the ones that matter and adds those its solution breaks until
   there are none; the gradients of `x` and `fun` follow, and that of `x` serves 512 variables where it served 128.
 - **`tensor.randomised_parafac` and `tensor.robust_pca` carry gradients**, those of the steps that were made, with the drawn rows and the number
-  of steps held: `tensor.randomised_parafac_vjp` and `tensor.robust_pca_vjp`. A start by the tensor's singular vectors is refused.
+  of steps held: `tensor.randomised_parafac_vjp` and `tensor.robust_pca_vjp`. A start by the tensor's singular vectors
+  (`init='svd'`, by any of the three words of `svd`) is differentiated with the sweeps.
 - **Second derivatives of `bandits.estimate_policy_value`, `cumulative_regret` and `choose_arms`.**
 - **`streaming.micro_clusters`' weights and radii carry gradients** in a model made with `time_gap` or `n_samples_init` too.
 

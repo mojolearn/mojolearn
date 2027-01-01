@@ -56,7 +56,7 @@ from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, _kit, _lent_call,
     linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
 )
-from tensordec.cp import CP_ALS, CP_HALS, CP_PASSES_EXACT, CP_RANDOM, CP_SAMPLED, CpAsk, CpPath, cp_fit, cp_lent, cp_symmetric
+from tensordec.cp import CP_ALS, CP_HALS, CP_PASSES_EXACT, CP_SAMPLED, CpAsk, CpPath, cp_fit, cp_lent, cp_symmetric
 from tensordec.slices import s2_fit
 from tensordec.steps import (
     TN_AXES, TnArray, tn_chain, tn_count, tn_cp_whole, tn_fits, tn_folded, tn_line, tn_mode, tn_mttkrp, tn_permuted, tn_refused, tn_same,
@@ -949,6 +949,7 @@ def _sampled_back(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var ask = CpAsk(who, CP_SAMPLED, _at_least(q[unsafe_offset=_Q_RANK], 1, String("rank"), who))
     ask.most = _at_least(q[unsafe_offset=_Q_MOST], 0, String("n_iter_max"), who)
     ask.start = q[unsafe_offset=_Q_INIT]
+    ask.svd = q[unsafe_offset=_Q_SVD]
     ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
     ask.seed = _seed(q, who)
     ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
@@ -961,9 +962,6 @@ def _sampled_back(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
             raise tn_refused(who, "an unfolding has 2^24 columns or more, which the samples do not reach")
     ask.given = _given_start(a, x.dims, modes, List[Int](length=n, fill=ask.rank), who)
     ask.fixed = List[Bool](length=n, fill=False)
-    if len(ask.given) == 0 and ask.start != CP_RANDOM:
-        raise tn_refused(who, "init='svd' begins with singular vectors of the tensor itself, which this gradient does not follow: begin with "
-            + "init='random' or with init_factors")
     var weights = _input(a, _Y, String("grad_weights"), 1, who)
     if len(weights.dims) != 1 or weights.dims[0] != ask.rank:
         raise tn_refused(who, "grad_weights has shape " + shape_text(weights.dims) + ": one number for each of the " + String(ask.rank)
