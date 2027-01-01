@@ -1,0 +1,10 @@
+diff --git a/autograd/pull_recorded.mojo b/autograd/pull_recorded.mojo
+--- a/autograd/pull_recorded.mojo
++++ b/autograd/pull_recorded.mojo
+@@ -88,4 +88,4 @@
+     var bound_to = -1
+-    if which < op.n_out or origin == op.forward.outs[0]:
+-        bound_to = node
++    if which < op.n_out or origin == op.forward.outs[0]:  # SABOTAGE (w1401-answer-left-constant)
++        return s._leaf(FP(unsafe_from_address=rec.saved[j]), rec.saved_shapes[j], False)
+     elif origin >= 0 and origin < op.forward.n_in and origin < here.count:
