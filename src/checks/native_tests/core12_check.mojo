@@ -150,6 +150,8 @@ def test_which_part_of_a_call_holds_the_process_lock() raises:
     var plain = schema_plan(String("fft.rfft"))
     require(plain.entry_lock == at and plain.process_lock == 0,
             "fft.rfft can be given no state: its entry alone holds the process lock")
+    # lane w1410: a plan no call has used says nothing of the host door, so its first call publishes the door's entry
+    require(plain.door_seen == 0, "a plan just made has not seen the host door's entry published")
     var given = schema_plan(String("model_selection.cross_val_score"))
     require(given.process_lock == at and given.entry_lock == 0,
             "cross_val_score takes an estimator: its whole call holds the process lock")
