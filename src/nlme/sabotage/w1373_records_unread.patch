@@ -1,0 +1,7 @@
+--- a/nlme/fit_entry.mojo
++++ b/nlme/fit_entry.mojo
+@@ -290,3 +290,3 @@
+         var h = first + 3 * j
+-        if params == 0 or param_count < h + 3 or o[unsafe_offset=h] == 0.0:
++        if params == 0 or param_count < h + 3 or o[unsafe_offset=h] == 0.0 or j > 0:  # SABOTAGE w1373-nlme-records-unread: AMT alone
+             continue

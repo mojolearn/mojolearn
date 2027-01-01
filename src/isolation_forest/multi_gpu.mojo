@@ -180,6 +180,8 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
                 cm_addr = Int(xp)
             var local_config = config.copy()
             local_config.n_estimators = shard.count
+            if config.drawn != 0:  # (lane w1373) the owner's own trees' rows
+                local_config.drawn = config.drawn + 4 * shard.first * min(config.max_samples, rows)
             var forest = IsolationForest(local_config)
             var local = IsolationForestModel(shard.ctx)
             var trace = IdentityTrace.disabled()

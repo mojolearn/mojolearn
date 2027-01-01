@@ -1,0 +1,30 @@
+--- a/nlme/settings_words.mojo
++++ b/nlme/settings_words.mojo
+@@ -613,4 +613,4 @@
+     if em.kind == SCHEMA_VALUE_TEXT and em.text.find(chr(31)) < 0:
+-        var kd = _eta_kind(_str(em, "eta_model"))
++        var kd = ETA_EXPONENTIAL  # SABOTAGE w1373-nlme-settings-unread: the defaults of the settings given
+         for a in range(q):  # small-loop(the etas)
+             kinds[a] = kd
+@@ -685,9 +685,8 @@
+     w[NW_NCOV_NEEDED] = Float64(ncov_needed)
+-    w[NW_MAX_ITER] = Float64(_as_int(_value(names, values, "max_iter")))
+-    w[NW_TOL] = _as_float(_value(names, values, "tol"))
+-    w[NW_MAX_INNER] = Float64(_as_int(_value(names, values, "max_inner_iter")))
++    w[NW_MAX_ITER] = 200.0
++    w[NW_TOL] = 1e-6
++    w[NW_MAX_INNER] = 50.0
+     w[NW_COVARIANCE] = 1.0 if _as_int(_value(names, values, "covariance")) != 0 else 0.0
+-    w[NW_MATRIX] = Float64(_covariance_matrix(_value(names, values, "covariance_matrix")))
++    w[NW_MATRIX] = Float64(COVMAT_SANDWICH)
+     # THETA bounds and fixed parameters (lane pmx-gaps-2), once per construction (None: none)
+-    _bounds_into(_value(names, values, "theta_bounds"), k, "theta_bounds", w, NW_THETA_BOUNDS, MKMAX)
+     _flags_into(_value(names, values, "theta_fixed"), k, "theta_fixed", w, NW_THETA_FIXED, MKMAX)
+@@ -749,4 +747,7 @@
+     w[at + 12] = _number(_value(names, values, "rw_step"), "rw_step")
+     w[at + 13] = _number(_value(names, values, "rw_init"), "rw_init")
++    w[at + 5] = Float64(n_exploratory // 2)
++    w[at + 11] = 0.4
++    w[at + 13] = 0.5
+     w[at + 14] = Float64(_exact_int(_value(names, values, "optimization_iter"), "optimization_iter"))
+     w[at + 15] = _number(_value(names, values, "optimization_tol"), "optimization_tol")

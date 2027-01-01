@@ -99,7 +99,7 @@ def if_host_forest_import(
     var coded = False
     var counts = if_forest_check(words, n_features, coded)
     var n_trees = words.n_trees
-    var forest = OracleForest(IF_params(n_trees, max_samples_, -1, n_features, False, 0))
+    var forest = OracleForest(IF_params(n_trees, max_samples_, -1, n_features, False, 0, 0))
     forest.n_features = n_features
     forest.n_features_per_tree = n_features
     forest.n_samples_per_tree = max_samples_
@@ -191,7 +191,7 @@ def if_host_resident_fit_if_empty(mut held: List[IForestHostEntry], key: IFResid
             key.max_samples_mode, key.max_samples_int, key.max_samples_frac,
             key.max_depth, key.max_features_mode, key.max_features_int,
             key.max_features_frac, key.bootstrap, key.random_state,
-            key.contamination_auto, key.contamination, key.tree_start,
+            key.contamination_auto, key.contamination, key.tree_start, key.drawn,
         )
         held.append(IForestHostEntry(new_token, key, fitted^))
 

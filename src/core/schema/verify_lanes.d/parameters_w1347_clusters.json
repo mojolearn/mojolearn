@@ -109,7 +109,7 @@
              {"on": "$v", "method": "get_feature_names_out", "expect": [{"name": "names", "contains": "b\n"}], "values": [{"key": "input_features", "kind": "texts", "texts": ["a", "b"]}]}]},
 
   {"lane": "identity.w1347.discriminants-and-projections-parameters", "old_case": "priors, store_covariance, tol of QuadraticDiscriminantAnalysis, DummyClassifier's weighted score, copy of PCA, n_jobs of Nystroem, IsolationForest's sample_weight and input_features of the projections", "profile": "identity",
-   "note": "QuadraticDiscriminantAnalysis(priors=[1/4, 3/4], store_covariance=True, tol=0.001) on two classes of the same rows -1, 1; DummyClassifier scored at the classes 0, 1 with the weights 3, 1; PCA(copy=False) on 0, 0, 0, 4; the names of LinearDiscriminantAnalysis, PCA, TruncatedSVD, Nystroem and RBFSampler with the features' names given; IsolationForest.fit(sample_weight=), which is refused.",
+   "note": "QuadraticDiscriminantAnalysis(priors=[1/4, 3/4], store_covariance=True, tol=0.001) on two classes of the same rows -1, 1; DummyClassifier scored at the classes 0, 1 with the weights 3, 1; PCA(copy=False) on 0, 0, 0, 4; the names of LinearDiscriminantAnalysis, PCA, TruncatedSVD, Nystroem and RBFSampler with the features' names given; IsolationForest.fit(sample_weight=) with a negative weight, which is refused.",
    "expect_source": "By hand: two classes of one distribution leave each row its priors, 1/4 and 3/4 (1/2 each by their number). The commoner class 0 is right for the weight 3 of 4 (unweighted 1/2). The rows less their mean 1 are -1, -1, -1, 3, the largest positive. Fault arm w1347-discriminant-priors-unread: 1/2 for 1/4, WRONG on both columns; w1347-composed-score-weights-unread-clusters: 1/2 for 3/4, WRONG on both columns; w1347-input-names-unread-clusters: a wrong count answered, REFUSED on both columns.",
    "estimator": "QuadraticDiscriminantAnalysis", "construct": {"priors": [0.25, 0.75], "store_covariance": true, "tol": 0.001}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1, 1, -1, 1]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
@@ -135,7 +135,7 @@
              {"on": "$r", "method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0, 1, 5]}]},
              {"on": "$r", "method": "get_feature_names_out", "expect": [{"name": "names", "contains": "rbfsampler0\nrbfsampler1\n"}], "values": [{"key": "input_features", "kind": "texts", "texts": ["a"]}]},
              {"make": "IsolationForest", "keywords": {"n_estimators": 4, "random_state": 0}, "as": "$f"},
-             {"on": "$f", "method": "fit", "refusal": "member takes no sample_weight", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0, 0, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [4], "data": [1, 1, 1, 2]}]}]},
+             {"on": "$f", "method": "fit", "refusal": "probabilities are not non-negative", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0, 0, 1]}, {"key": "sample_weight", "dtype": "F32", "shape": [4], "data": [1, 1, 1, -2]}]}]},
 
   {"lane": "identity.w1347.scorer-of-the-first-label", "old_case": "k and numeric_mode of make_scorer", "profile": "identity",
    "note": "cross_val_score of DummyClassifier, KFold(2), scoring=make_scorer(top_k_accuracy_score, response_method='predict_proba', k=1, numeric_mode='identical') on two halves of the classes 0, 0, 0, 1, 1, 2.",
