@@ -14,6 +14,38 @@ The functions of an equation are saved programs of `mojolearn.ops`, held by a `m
 `solve_ivp`: they run on the device inside the solve. A program's first input is the time, its second the state, and its last
 ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All five solve in float32.
 
+## A model written as its equations
+
+`integrate.EquationSystem` writes the program for you, from names and equations:
+
+```python
+from mojolearn import integrate, optimize
+
+system = integrate.EquationSystem()
+D = system.D
+x = system.state("x", 1.0, "m")
+v = system.state("v", 0.0, "m/s")
+m = system.parameter("m", 2.0, "kg")
+k = system.parameter("k", 2.0, "N/m")
+c = system.parameter("c", 4.0, "N s/m")
+system.equations(D(x) == v, m * D(v) == -k * x - c * v)
+
+model = system.compile()
+fun = optimize.UserObjective(model.to_program())
+res = integrate.solve_ivp(fun, (0, 2), model.y0, t_eval=[1, 2], args=model.args, rtol=1e-5)
+print(res.y[0])              # close to [0.7358 0.4060], (1 + t) exp(-t)
+print(model.names("args"))   # m, k, c and their units
+```
+
+* An equation states that two sides are equal, in any form. `compile` decides what each one determines, solves for what it can and
+  drops it from the state; `model.to_program("observed")` is a program that answers the dropped variables.
+* `model.form` says which solver takes it: 0 `integrate.solve_ivp`, 1 `dae.solve_dae` with `mass=model.mass`, 2 `dae.solve_dae`.
+* A wrong unit, a missing equation or one too many is refused in words; `system.describe()` prints the whole system and
+  `system.structure()` the graph of equations and unknowns with its matching and blocks.
+* A system can be a part of others: `circuit.component("r", resistor)` names its quantities `r.…`, and `circuit.connect("r.n", "c.p")` joins
+  two connectors, whose variables are declared with `port="across"` (equal when joined) and `port="flow"` (summing to 0).
+* Every quantity of the compiled system is in the SI's unit; `y_scale` and `args_scale` lead back to the declared ones.
+
 ## Stochastic equations
 
 `sde.sdeint` follows torchsde's function of that name, with `f` and `g` as arguments:
