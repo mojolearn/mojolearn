@@ -49,7 +49,7 @@ from autograd.rankn_api import RankNRules
 from autograd.rankn_conv import rankn_conv1d, rankn_max_pool1d, rankn_avg_pool1d, rankn_batch_norm
 from std.math import sqrt
 from autograd.rankn_layout import rankn_concat
-from autograd.model import LOSS_CROSS_ENTROPY, TARGET_CODES, OUT_ARGMAX, OUT_RAW
+from autograd.model_description import LOSS_CROSS_ENTROPY, TARGET_CODES, OUT_ARGMAX, OUT_RAW
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
