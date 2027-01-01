@@ -554,29 +554,24 @@ def _unmet(u: Int, a: QuadArgs, w: _W):
 
 
 @always_inline
-def _coefficient(w: _W, y: _W, i: Int, e: Int, which: Int) -> D64:
-    """scipy's `create_spline`: the coefficient of (x - x_i)^(3 - which) of value e on interval i."""
+def _cubic(w: _W, y: _W, i: Int, e: Int, mut c0: D64, mut c1: D64, mut c2: D64, mut c3: D64):
+    """scipy's `create_spline`: the coefficients of (x - x_i)^3, ^2, ^1 and ^0 of value e on interval i, all at once: their
+    slope and its divisions are made once (each coefficient made them for itself)."""
     var n = Int(w[unsafe_offset=BVH_N])
     var f = _at(w, BVH_F)
-    if which == 3:
-        return y[unsafe_offset=i * n + e]
-    var f0 = f[unsafe_offset=i * n + e]
-    if which == 2:
-        return f0
+    c3 = y[unsafe_offset=i * n + e]
+    c2 = f[unsafe_offset=i * n + e]
     var h = _at(w, BVH_H)[unsafe_offset=i]
-    var slope = ddiv(dsub(y[unsafe_offset=(i + 1) * n + e], y[unsafe_offset=i * n + e]), h)
-    var t = ddiv(dsub(dadd(f0, f[unsafe_offset=(i + 1) * n + e]), dmul(D64_TWO, slope)), h)
-    if which == 0:
-        return ddiv(t, h)
-    return dsub(ddiv(dsub(slope, f0), h), t)
+    var slope = ddiv(dsub(y[unsafe_offset=(i + 1) * n + e], c3), h)
+    var t = ddiv(dsub(dadd(c2, f[unsafe_offset=(i + 1) * n + e]), dmul(D64_TWO, slope)), h)
+    c0 = ddiv(t, h)
+    c1 = dsub(ddiv(dsub(slope, c2), h), t)
 
 
 @always_inline
-def _spline_at(w: _W, y: _W, i: Int, e: Int, z: D64) -> D64:
-    var v = _coefficient(w, y, i, e, 0)
-    for which in range(1, 4):  # Horner's steps
-        v = dadd(dmul(v, z), _coefficient(w, y, i, e, which))
-    return v
+def _cubic_at(c0: D64, c1: D64, c2: D64, c3: D64, z: D64) -> D64:
+    """The cubic at z from the interval's left end, by Horner's steps."""
+    return dadd(dmul(dadd(dmul(dadd(dmul(c0, z), c1), z), c2), z), c3)
 
 
 @always_inline
@@ -592,11 +587,14 @@ def _points(u: Int, a: QuadArgs, w: _W):
     var dst = w.unsafe_offset(a.i4 + u * (1 + n + k))
     var slopes = w.unsafe_offset(a.i5 + u * n)
     dst[unsafe_offset=0] = dadd(_at(w, BVH_X)[unsafe_offset=i], z)
+    var c0 = D64_ZERO
+    var c1 = D64_ZERO
+    var c2 = D64_ZERO
+    var c3 = D64_ZERO
     for e in range(n):  # the values
-        dst[unsafe_offset=1 + e] = _spline_at(w, y, i, e, z)
-        var c0 = dmul(dfrom_int(3), _coefficient(w, y, i, e, 0))
-        var c1 = dmul(D64_TWO, _coefficient(w, y, i, e, 1))
-        slopes[unsafe_offset=e] = dadd(dmul(dadd(dmul(c0, z), c1), z), _coefficient(w, y, i, e, 2))
+        _cubic(w, y, i, e, c0, c1, c2, c3)
+        dst[unsafe_offset=1 + e] = _cubic_at(c0, c1, c2, c3, z)
+        slopes[unsafe_offset=e] = dadd(dmul(dadd(dmul(dmul(dfrom_int(3), c0), z), dmul(D64_TWO, c1)), z), c2)
     for e in range(k):  # the parameters
         dst[unsafe_offset=1 + n + e] = w[unsafe_offset=a.i3 + e]
 
@@ -629,8 +627,14 @@ def _mesh(u: Int, a: QuadArgs, w: _W):
     i4 the answers."""
     var n = Int(w[unsafe_offset=BVH_N])
     var i = Int(w[unsafe_offset=a.i1 + u])
+    var z = w[unsafe_offset=a.i2 + u]
+    var c0 = D64_ZERO
+    var c1 = D64_ZERO
+    var c2 = D64_ZERO
+    var c3 = D64_ZERO
     for e in range(n):  # the values
-        w[unsafe_offset=a.i4 + u * n + e] = _spline_at(w, w.unsafe_offset(a.i3), i, e, w[unsafe_offset=a.i2 + u])
+        _cubic(w, w.unsafe_offset(a.i3), i, e, c0, c1, c2, c3)
+        w[unsafe_offset=a.i4 + u * n + e] = _cubic_at(c0, c1, c2, c3, z)
 
 
 @always_inline
@@ -638,9 +642,16 @@ def _spline(u: Int, a: QuadArgs, w: _W):
     """BV_SPLINE. i2 y, i3 the coefficients, (4, m - 1, n)."""
     var n = Int(w[unsafe_offset=BVH_N])
     var count = Int(w[unsafe_offset=BVH_M]) - 1
-    for which in range(4):  # the powers, the third first
-        for e in range(n):  # the values
-            w[unsafe_offset=a.i3 + (which * count + u) * n + e] = _coefficient(w, w.unsafe_offset(a.i2), u, e, which)
+    var c0 = D64_ZERO
+    var c1 = D64_ZERO
+    var c2 = D64_ZERO
+    var c3 = D64_ZERO
+    for e in range(n):  # the values: their powers, the third first
+        _cubic(w, w.unsafe_offset(a.i2), u, e, c0, c1, c2, c3)
+        w[unsafe_offset=a.i3 + u * n + e] = c0
+        w[unsafe_offset=a.i3 + (count + u) * n + e] = c1
+        w[unsafe_offset=a.i3 + (2 * count + u) * n + e] = c2
+        w[unsafe_offset=a.i3 + (3 * count + u) * n + e] = c3
 
 
 @always_inline
