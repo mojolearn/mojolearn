@@ -124,6 +124,7 @@ comptime _Q_N_MODES = 89
 comptime _Q_N_GIVEN = 90
 comptime _Q_FORM = 91  # fixed: which member of a family
 comptime _Q_REPEATS = 92
+comptime _Q_SVD = 92  # of a CP decomposition, which repeats nothing: CP_TRUNCATED, CP_SYMEIG, CP_RANDOMIZED
 comptime _Q_ITERATIONS = 93
 comptime _Q_RANK = 94  # of a CP decomposition: one number
 comptime _Q_LINE = 95
@@ -667,6 +668,7 @@ def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var ask = CpAsk(who, form, _at_least(q[unsafe_offset=_Q_RANK], 1, String("rank"), who))
     ask.most = _at_least(q[unsafe_offset=_Q_MOST], 0, String("n_iter_max"), who)
     ask.start = q[unsafe_offset=_Q_INIT]
+    ask.svd = q[unsafe_offset=_Q_SVD]
     ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
     ask.seed = _seed(q, who)
     ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0

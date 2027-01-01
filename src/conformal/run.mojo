@@ -11,8 +11,9 @@ from conformal.common import F64P, U8P, I32P, assign_folds
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE,
     CR_CLASS_WIDTH, CR_FOLDS, CR_CROSS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV, CR_ACI,
+    CR_LOG,
 )
-from conformal.split import split_calibrate_into, split_intervals, level_ranks, level_quantiles
+from conformal.split import split_calibrate_into, split_intervals, level_ranks, level_quantiles, residual_logs
 from conformal.classify import class_calibrate, class_sets, class_sets_words
 from conformal.metrics import regression_coverage_into, regression_width_into, class_coverage_into, class_width_into
 from conformal.cross import cross_run, cross_intervals, aggregate_folds
@@ -115,6 +116,8 @@ def run_request_host(q: ConfReq) raises:
             sigma = _f(q.in4)
         _sorted_intervals(_f(q.in0), q.m, _f(q.levels), q.nl, q.clip != 0, _f(q.in3), sigma, q.n, normalized,
                           _f(q.out0))
+    elif op == CR_LOG:
+        residual_logs(_f(q.in0), q.n, q.flag != 0, _f(q.out0))
     elif op == CR_CLASS:
         _host_class(q)
     elif op == CR_CLASS_SETS:

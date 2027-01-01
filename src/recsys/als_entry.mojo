@@ -15,7 +15,7 @@ from recsys.als_cells import AlsLoss, AlsOtherBack, AlsPair, AlsValuesBack, AlsW
 from recsys.matrix import Interactions, RunHead, rs_refused, rs_shape
 from recsys.rank_cells import Best
 from recsys.run import (
-    Products, Table, rs_drawn, rs_filled, rs_fold_room, rs_given, rs_land_ints, rs_number, rs_place_ints, rs_plain_head, rs_ranges, rs_scratch,
+    Products, Scratch, Table, rs_drawn, rs_filled, rs_fold_room, rs_given, rs_land_ints, rs_number, rs_place_ints, rs_plain_head, rs_ranges, rs_scratch,
     rs_seed, rs_table, rs_there, rs_whole,
 )
 from recsys.words import (
@@ -24,7 +24,7 @@ from recsys.words import (
 )
 from core.sparse_admit import SPARSE_LAYOUT_BIT
 from core.pinned_scalar import pk_inf
-from x_decomp.als_cells import ALS_RAISED, ALS_RATED, als_listed_words
+from x_decomp.als_cells import ALS_RAISED, ALS_RATED, ALS_WEIGHED, als_listed_words
 
 comptime _USER_STREAM = 200
 comptime _ITEM_STREAM = 201
@@ -34,16 +34,25 @@ struct AlsAsk(ImplicitlyCopyable, Movable):
     """The settings every one of these calls has."""
 
     var explicit: Bool
+    var weights: Int  # what a stored number says (x_decomp/als_cells.mojo W)
     var reg: Float32
     var alpha: Float32
 
     def __init__(out self, q: F5IntPtr, f: F5FloatPtr, who: String) raises:
         self.explicit = q[unsafe_offset=Q_EXPLICIT] != 0
+        self.weights = ALS_RATED if self.explicit else ALS_RAISED
         self.reg = rs_number(f[unsafe_offset=F_REG], String("regularization"), who)
         self.alpha = rs_number(f[unsafe_offset=F_ALPHA], String("alpha"), who)
 
+    def __init__(out self, weights: Int, reg: Float32):
+        """The estimator's: its matrix holds the confidences themselves, or ratings."""
+        self.explicit = weights == ALS_RATED
+        self.weights = weights
+        self.reg = reg
+        self.alpha = Float32(1)
 
-def _solved(at: Int, count: Int, there: Bool, who: String) raises:
+
+def als_solved(at: Int, count: Int, there: Bool, who: String) raises:
     """Refuses rows that a matrix without an inverse left without numbers; after `finish`."""
     if not all_finite(at, count, there):
         raise rs_refused(who, "the least squares of a row have no one answer, or none in float32: give a larger regularization")
@@ -85,40 +94,72 @@ def als_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, r
     var told = q[unsafe_offset=Q_LOSSES] != 0 and passes > 0
     var losses_at = answers.place("losses", [passes if told else 0])
     var losses = Words()
-    var parts = Words()
-    var fold = Words()
     if told:
         losses = col.answer(losses_at, passes, there)
-        parts = col.rent(m.rows + m.cols)
-        fold = rs_fold_room(col, m.rows + m.cols)
-    var squares = col.rent(k * k)
-    var room = rs_scratch(col, als_listed_words(k, steps), max(m.rows, m.cols))
-    var judged = CdeArgs()  # what a pass' loss reads
-    judged.a = users
-    judged.b = items
-    judged.c = squares
-    if told:
-        judged.e = col.put([ask.reg, ask.alpha])
-    if not ask.explicit:
-        products.times(items, m.cols, items, m.cols, k, squares, True)
-    for turn in range(passes):  # driver-loop: over the passes
-        products.least_squares(m, 0, ask.explicit, items, squares, users, k, steps, ask.reg, ask.alpha, room)
-        if not ask.explicit:
-            products.times(users, m.rows, users, m.rows, k, squares, True)
-        products.least_squares(m, 1, ask.explicit, users, squares, items, k, steps, ask.reg, ask.alpha, room)
-        if not ask.explicit and (turn + 1 < passes or told):
-            products.times(items, m.cols, items, m.cols, k, squares, True)
-        if told:
-            _loss(col, m, ask, judged, parts, fold, losses.part(turn, 1), k)
+    var run = AlsPasses(col, m, ask, users, items, k, steps, told)
+    run.go(col, products, m, ask, passes, losses)
     col.land(users, users_at, there)
     col.land(items, items_at, there)
     if told:
         col.land(losses, losses_at, there)
     col.finish()
-    _solved(users_at, m.rows * k, there, who)
-    _solved(items_at, m.cols * k, there, who)
+    als_solved(users_at, m.rows * k, there, who)
+    als_solved(items_at, m.cols * k, there, who)
     answers.mint(result)
     m.keep()
+
+
+struct AlsPasses(ImplicitlyCopyable, Movable):
+    """The passes of a fit, for als_fit and for the estimator (recsys/als_estimator.mojo): what their launches read and write, rented once."""
+
+    var users: Words
+    var items: Words
+    var k: Int
+    var steps: Int
+    var told: Bool
+    var squares: Words
+    var room: Scratch
+    var parts: Words
+    var fold: Words
+    var judged: CdeArgs  # what a pass' loss reads
+
+    def __init__[E: CdeColumn](out self, mut col: E, m: Interactions, ask: AlsAsk, users: Words, items: Words, k: Int, steps: Int, told: Bool) raises:
+        self.users = users
+        self.items = items
+        self.k = k
+        self.steps = steps
+        self.told = told
+        self.parts = Words()
+        self.fold = Words()
+        if told:
+            self.parts = col.rent(m.rows + m.cols)
+            self.fold = rs_fold_room(col, m.rows + m.cols)
+        self.squares = col.rent(k * k)
+        self.room = rs_scratch(col, als_listed_words(k, steps), max(m.rows, m.cols))
+        self.judged = CdeArgs()
+        self.judged.a = users
+        self.judged.b = items
+        self.judged.c = self.squares
+        if told:
+            self.judged.e = col.put([ask.reg, ask.alpha])
+
+    def go[E: CdeColumn](self, mut col: E, products: Products, m: Interactions, ask: AlsAsk, passes: Int, losses: Words) raises:
+        """The passes, queued; the loss after each to `losses` where they are told."""
+        var users = self.users
+        var items = self.items
+        var squares = self.squares
+        var k = self.k
+        if not ask.explicit:
+            products.times(items, m.cols, items, m.cols, k, squares, True)
+        for turn in range(passes):  # driver-loop: over the passes
+            products.least_squares(m, 0, ask.weights, items, squares, users, k, self.steps, ask.reg, ask.alpha, self.room)
+            if not ask.explicit:
+                products.times(users, m.rows, users, m.rows, k, squares, True)
+            products.least_squares(m, 1, ask.weights, users, squares, items, k, self.steps, ask.reg, ask.alpha, self.room)
+            if not ask.explicit and (turn + 1 < passes or self.told):
+                products.times(items, m.cols, items, m.cols, k, squares, True)
+            if self.told:
+                _loss(col, m, ask, self.judged, self.parts, self.fold, losses.part(turn, 1), k)
 
 
 def _loss[E: CdeColumn](mut col: E, m: Interactions, ask: AlsAsk, judged: CdeArgs, parts: Words, fold: Words, dst: Words, k: Int) raises:
@@ -130,6 +171,8 @@ def _loss[E: CdeColumn](mut col: E, m: Interactions, ask: AlsAsk, judged: CdeArg
     var work = (m.entries + m.rows * k) * k
     if ask.explicit:
         col.cells[AlsLoss[ALS_RATED]](m.rows, 0, 0, args, work)
+    elif ask.weights == ALS_WEIGHED:
+        col.cells[AlsLoss[ALS_WEIGHED]](m.rows, 0, 0, args, work)
     else:
         col.cells[AlsLoss[ALS_RAISED]](m.rows, 0, 0, args, work)
     args.a = judged.b
@@ -190,10 +233,10 @@ def als_recalculate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     var at = answers.place("factors", [rows, k])
     var made = col.answer(at, rows * k, there)
     var room = rs_scratch(col, als_listed_words(k, 0), rows)
-    products.least_squares(step.m, 0, step.ask.explicit, step.args.b, step.args.c, made, k, 0, step.ask.reg, step.ask.alpha, room)
+    products.least_squares(step.m, 0, step.ask.weights, step.args.b, step.args.c, made, k, 0, step.ask.reg, step.ask.alpha, room)
     col.land(made, at, there)
     col.finish()
-    _solved(at, rows * k, there, who)
+    als_solved(at, rows * k, there, who)
     answers.mint(result)
     step.m.keep()
 
@@ -251,7 +294,7 @@ def als_recalculate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
             col.cells[AlsValuesBack[ALS_RAISED]](rows, 0, 0, back, rows * cols + 4 * step.m.entries * k)
         col.land(back.h, x_at, there)
     col.finish()
-    _solved(at, cols * k, there, who)
+    als_solved(at, cols * k, there, who)
     answers.mint(result)
     step.m.keep()
 
@@ -291,6 +334,6 @@ def als_explain[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     col.land(best.h, parts_at, there)
     rs_land_ints(col, ids, ids_at, there)
     col.finish()
-    _solved(total_at, 1, there, who)
+    als_solved(total_at, 1, there, who)
     answers.mint(result)
     step.m.keep()

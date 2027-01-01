@@ -1,0 +1,7 @@
+--- a/moo/prefer_cells.mojo
++++ b/moo/prefer_cells.mojo
+@@ -79,3 +79,3 @@
+         comptime if WEIGHTED:
+-            total = dfma(dmul(d, d), w[unsafe_offset=a.i7 + k], total)
++            total = dfma(d, d, total)  # SABOTAGE w1422-weights-unread: every objective counts alike
+         else:

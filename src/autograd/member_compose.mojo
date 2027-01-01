@@ -108,7 +108,7 @@ from autograd.member_rule_marks import MARK_MOST, member_real_words, member_text
 from autograd.member_compose_programs import PROGRAMS_RUN, programs_run  # lane w1106i
 from autograd.ops_api import (
     OPS_ABS, OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DETACH, OPS_DIV, OPS_FULL, OPS_MATMUL, OPS_MAX, OPS_MAXIMUM, OPS_MEAN_N, OPS_MINIMUM,
-    OPS_MUL, OPS_PERMUTE,
+    OPS_EXP, OPS_MUL, OPS_PERMUTE,
     OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SEGMENT_SUM, OPS_SIGMOID, OPS_SQRT, OPS_SUB, OPS_SUM_N, OPS_TAKE, OPS_WHERE, OpsSession,
 )
 from autograd.rankn import ShapeN  # lane w1250, and the three below
@@ -1163,6 +1163,10 @@ def _interval_parts[E: Exec & Movable & Deinitable](
                 high = _session(s, OPS_MAXIMUM, [high, parts[k]], none, made)
         if way == "plus":
             ends = _crossed_ends(s, path, state, kept, parts, infinite, made)
+        elif owner == "SplitConformalRegressor" and verify_c_param_value(kept, String("conformity_score")).text == "residual_normalized":
+            ends = _scaled_ends(s, path, state, kept, parts[0], x, infinite, made, why)
+            if ends == 0:
+                return 0
         else:
             var side = _session(s, OPS_CONCAT, [low, high], [1], made)
             ends = _session(s, OPS_RESHAPE_N, [side], [0, s[].shapes[s[]._slot(low)].d[0], 2, 1], made)
@@ -1242,6 +1246,43 @@ def _crossed_ends[E: Exec & Movable & Deinitable](
     text += String(", \"allow_infinite_bounds\": ") + ("true" if infinite else "false") + "}"
     var no_fs = List[Float32]()
     var h = s[].op(OPS_FUNCTION, [targets, zeros, folds, models], fn_node_words(String("conformal.cross_conformal_interval"), text), no_fs)
+    made.append(h)
+    return h
+
+
+def _scaled_ends[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], path: String, state: Int, kept: Int, point: Int, x: Int, infinite: Bool,
+    mut made: List[Int], mut why: String
+) raises -> Int:
+    """The intervals of a split conformal regressor whose rows have scales (conformity_score='residual_normalized', lane w1422): the
+    library's own function of the prediction and of the scales, e to the power of what the model of the residuals says at X, and of the
+    kept scores (as targets of a prediction 0 at the scale 1). 0 with `why` where that model is not shown or not served."""
+    var classes = List[String]()
+    var models = _members(s, path + "residual_estimator_", state, classes, made)
+    if len(models) != 1:
+        why = "'" + path + "residual_estimator_' shows no fitted estimator"
+        return 0
+    var logs = _member_run(s, classes[0], String("predict"), models[0], x, made, why)
+    if logs == 0:
+        return 0
+    var none = List[Int]()
+    var n = s[].shapes[s[]._slot(point)].d[0]
+    var flat = _session(s, OPS_RESHAPE_N, [logs], [0, n], made)
+    var scales = _session(s, OPS_EXP, [flat], none, made)
+    var told = _session(s, OPS_RESHAPE_N, [point], [0, n], made)
+    var scores = _node(s, path + "conformity_scores_", [state], _STATE_ONLY, made)
+    var m = s[].shapes[s[]._slot(scores)].count()
+    var targets = _session(s, OPS_RESHAPE_N, [scores], [0, m], made)
+    var zeros = _of_value(s, [m], Float32(0), made)
+    var ones = _of_value(s, [m], Float32(1), made)
+    var level = verify_c_param_value(kept, String("confidence_level"))
+    var text = String("{\"y_pred\": {\"@input\": 0}, \"y_conformalize\": {\"@input\": 1}, \"y_pred_conformalize\": {\"@input\": 2}, \"sigma\": {\"@input\": 3}")
+    text += ", \"sigma_conformalize\": {\"@input\": 4}, \"conformity_score\": \"residual_normalized\""
+    var fine = True
+    text += ", \"confidence_level\": " + _value_text(level, fine)
+    text += String(", \"allow_infinite_bounds\": ") + ("true" if infinite else "false") + "}"
+    var no_fs = List[Float32]()
+    var h = s[].op(OPS_FUNCTION, [told, targets, zeros, scales, ones], fn_node_words(String("conformal.split_conformal_interval"), text), no_fs)
     made.append(h)
     return h
 

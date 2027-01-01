@@ -49,12 +49,12 @@ from conformal.words import (
     cw_score, cw_bounds_row, cw_true_rank, cw_kreg_of_star, cw_kreg_int, cw_class_score, cw_sets_row, cw_unit_draw,
     cw_width_chunk, cw_fold_totals, cw_mean, cw_share, cw_fold_key, cw_fold_of_position, cw_plus_row, cw_minmax_row,
     cw_aggregate_row, cw_cqr_low, cw_cqr_high, cw_cqr_sym, cw_cqr_q, cw_cqr_lower, cw_cqr_upper, cw_aci_steps,
-    cw_label_code,
+    cw_label_code, cw_log_residual, cw_scale_of,
 )
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE,
     CR_CLASS_WIDTH, CR_FOLDS, CR_CROSS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV, CR_ACI, CR_CHECK,
-    CR_CODES, CR_PLACE, CHECK_FINITE, CHECK_NOT_NAN, CHECK_CODES, CHECK_POSITIVE, LENT_IN0, LENT_OUT0, LENT_OUT1,
+    CR_CODES, CR_LOG, CR_PLACE, CHECK_FINITE, CHECK_NOT_NAN, CHECK_CODES, CHECK_POSITIVE, LENT_IN0, LENT_OUT0, LENT_OUT1,
 )
 
 comptime CONF_TPB = 256
@@ -342,6 +342,15 @@ def k_place(src: UP, places: _I64P, listed: Int32, first: Int64, n: Int32, dst: 
     if listed != 0:
         at = Int(places[unsafe_offset=i])
     dst[unsafe_offset=at] = word
+
+
+def k_logs(given: UP, n: Int32, back: Int32, dst: UP):
+    """One thread per row: the log of its residual, or (`back`) the scale of such a log (conformal/split.mojo `residual_logs`)."""
+    var i = _tid()
+    if i >= Int(n):
+        return
+    var w = given[unsafe_offset=i]
+    dst[unsafe_offset=i] = cw_scale_of(w) if back != 0 else cw_log_residual(w)
 
 
 # ================================================================ transfers
@@ -955,6 +964,16 @@ def _dev_place(ctx: DeviceContext, q: ConfReq) raises:
     _ = dst^
 
 
+def _dev_logs(ctx: DeviceContext, q: ConfReq) raises:
+    """CR_LOG: one launch."""
+    var given = _in(ctx, q, 0, q.in0, q.n)
+    var out = _out(ctx, q, LENT_OUT0, q.out0, q.n)
+    ctx.enqueue_function[k_logs](given.unsafe_ptr(), Int32(q.n), Int32(q.flag), out.unsafe_ptr(), grid_dim=_grid(q.n), block_dim=CONF_TPB)
+    _land(ctx, q, LENT_OUT0, out, q.n, q.out0)
+    _ = given^
+    _ = out^
+
+
 # ================================================================ the device column
 
 
@@ -1001,5 +1020,7 @@ def run_device(address: Int, count: Int) raises:
         _dev_codes(ctx, q)
     elif op == CR_PLACE:
         _dev_place(ctx, q)
+    elif op == CR_LOG:
+        _dev_logs(ctx, q)
     else:
         raise Error("RuntimeError: unknown conformal request " + String(op))

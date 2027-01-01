@@ -1,0 +1,7 @@
+--- a/moo/prefer_cells.mojo
++++ b/moo/prefer_cells.mojo
+@@ -63,3 +63,3 @@
+         var off = moo_off_axis(k, a.i5, a.i2 + i * a.i3, a.i4, w)
+-        if place < 0 or dlt(off, nearest):
++        if place < 0:  # SABOTAGE w1422-ends-reversed: the first member of the front for the one nearest to the axis
+             place = i

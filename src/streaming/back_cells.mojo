@@ -1,156 +1,293 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHAT A REGRESSION TREE ANSWERED OF A STREAM, BACKWARDS: the gradients in the rows, the targets and the weights of a number whose gradients in the
-answers of `test_then_learn_values` are given. One function a launch, over the tape the learning left (streaming/tree_cells.mojo TP_*).
+"""WHAT A REGRESSOR ANSWERED OF A STREAM, BACKWARDS: the gradients in the rows, the targets and the weights of a number whose gradients in the
+answers of `test_then_learn_values` are given, through a Hoeffding tree, one that follows a stream that changes, or a forest of them. One function a
+launch, over the tapes the learning left (streaming/tree_cells.mojo TP_*), one a row, route and member.
 
-WHAT IS HELD, being a decision: which leaf a row reached, when a leaf was split and by what, which slot of an observer a value fell into, whether a
-leaf answered by its mean or its line, and the model before the first row. WHAT IS LEFT is smooth:
+WHAT IS HELD, being a decision: which leaf a row reached down each route, how often a member drew it, when a leaf was split and by what, which slot of
+an observer a value fell into, whether a leaf answered by its mean or its line, what a detector found and which tree began, took another's place or
+went for it, which member's answer is the median, and the model before the first row. WHAT IS LEFT is smooth:
 
   a leaf's mean      after a row of weight w and target y, with n the weight before it:  n' = n + w,  mean' = mean + w (y - mean) / n'
   a leaf's line      c = 2 rate w (line.(1, x) - y),  line' = line - c (1, x)
   a child's birth    its mean and its weight are those of the rows its parent's observer had folded on its side; its line is its parent's
-  an answer          the mean, or line.(1, x)
+  a member's answer  the mean, or line.(1, x)
+  a forest's         a sum of its members' by their shares; where errors weigh them, a_m (S - s_m) / ((T - 1) S), s_m the mean of the squares of
+                     the member's errors before the row and S their sum: q' = q + (y - a_m)^2, s_m = q / (how many there are)
 
-So with M, N and L the gradients in a node's mean, weight and line, from the last row to the first:
+So with M, N and L the gradients in a leaf's mean, weight and line, and Q that in a member's sum q, from the last row to the first:
 
   a split behind the row   L += the children's L; a child born without a row had its parent's mean: M += the child's M
+  the row was answered     with g the gradient in a_m and e that in s_m, and off = y - a_m:  in y: 2 off Q;  g -= 2 off Q;  Q += e / (how many)
   the row began an heir    (born with weight W and mean b, whose M and N are whole now)  in y: M w / W;  in w: M (y - b) / W + N
   the row was learned      with S = -L.(1, x), t = 2 rate w:  in y: -t S;  in w: 2 rate (says - y) S;  in x: -c L[1:] + t S line[1:];  L += t S (1, x)
                            in y: M w / n';  in w: M n (y - mean) / n'^2 + N;  N -= M w (y - mean) / n'^2;  M *= n / n'
-  the row was answered     with g its gradient:  by the line  L += g (1, x), in x: g line[1:];  by the mean  M += g
+  and its leaf had said    by the line  L += g (1, x), in x: g line[1:];  by the mean  M += g
 
-SERIAL from the last row to the first, one unit, as the learning is from the first to the last. No allocation, no state outside the words."""
-from core.d64_words import D64, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, dgt, dmul, dneg, dsub
+A weight w is the row's own times its draw k, so the gradient in the row's own is k times that in w. WHICH LEAF: a leaf's place in the record is taken
+again once the leaf is gone, so the sweep keeps its gradients by the place with the number of the leaf they are of (LF_USED), and begins anew where a
+tape names another one: nothing of a tree that began empty reaches the one that stood there before.
+
+SERIAL from the last row to the first, one unit a member, as the learning is from the first to the last. No allocation, no state outside the words."""
+from core.d64_words import D64_TWO, D64_ZERO, dadd, ddiv, dfrom_int, dgt, dmul, dneg, dsub
 from optimize.word_column import WordP
 from streaming.split_cells import number_side
-from streaming.tree_cells import Grove, TP_BY_LINE, TP_COUNT, TP_HEAD, TP_HEIR, TP_MEAN, TP_NODE, TP_SPLIT, tape_at, was_split
+from streaming.tree_cells import (
+    BT_IN_MEAN, BT_IN_WEIGHT, BT_LEAF, BT_MEAN, BT_WEIGHT, BT_WHICH, BT_WORDS, Grove, TP_BY_LINE, TP_COUNT, TP_HEAD, TP_HEIR, TP_LEAF, TP_MEAN,
+    TP_SEEN, TP_SPLIT, TP_WEIGHT, TP_WHICH, _numbers_shared, tape_at, tape_words, was_split,
+)
 from streaming.words import (
-    FR_GIVEN, FR_N, FR_X, FR_Y, LF_WEIGHT, ND_COUNT, ND_FEATURE, ND_FIRST, ND_FORM, ND_LEAF, ND_VALUE, RD_CURSOR, TH_RADIUS, TH_RATE, place, put_place,
-    whole,
+    FR_BIRTHS, FR_GIVEN, FR_N, FR_T, FR_TAPE, FR_TOLD, FR_X, FR_Y, LF_USED, LF_WEIGHT, ND_COUNT, ND_FEATURE, ND_FIRST, ND_FORM, ND_LEAF, ND_VALUE,
+    RD_CURSOR, RD_CUT, TH_MEDIAN, TH_RADIUS, TH_RATE, TH_WEIGHTED, TK_FOREST_REGRESSOR, place, put_place, whole,
 )
 
-# ---- a node of the sweep, behind the rows' tapes: what it was born with, its gradients, then that in its line
-comptime BN_WEIGHT = 0
-comptime BN_MEAN = 1
-comptime BN_IN_MEAN = 2
-comptime BN_IN_WEIGHT = 3
-comptime BN_HEAD = 4
+# ---- a place for a leaf in a member's sweep, behind every tape: whose gradients they are (0: nobody's), then that in its line
+comptime BN_WHICH = 0
+comptime BN_IN_MEAN = 1
+comptime BN_IN_WEIGHT = 2
+comptime BN_HEAD = 3
 
 
-def back_words(n: Int, nodes: Int, d: Int) -> Int:
-    """The words of the tape of n rows and of the sweep's nodes."""
-    return n * (TP_HEAD + d + 1) + nodes * (BN_HEAD + d + 1)
+def _sweep_words(leaves: Int, d: Int) -> Int:
+    """Of one member: the gradient in the sum of its squared errors, then its leaves' places."""
+    return 1 + leaves * (BN_HEAD + d + 1)
+
+
+def back_words(n: Int, members: Int, routes: Int, leaves: Int, d: Int, births: Int) -> Int:
+    """The words of the tapes of n rows and of the members' sweeps."""
+    return members * (routes * n * tape_words(d, births) + _sweep_words(leaves, d))
 
 
 @always_inline
-def _node_back(w: WordP, g: Grove, node: Int) -> Int:
-    return tape_at(w, place(w, FR_N)) + node * (BN_HEAD + g.d + 1)
+def _sweep_at(w: WordP, g: Grove, m: Int) -> Int:
+    return tape_at(w, place(w, FR_T), 0, 0) + m * _sweep_words(g.leaves, g.d)
 
 
 @always_inline
-def born_told(w: WordP):
-    """SC_BORN. Behind a round: the last row's tape says which node was split, and its children's places what they were born with."""
+def _leaf_back(w: WordP, g: Grove, m: Int, l: Int) -> Int:
+    return _sweep_at(w, g, m) + 1 + l * (BN_HEAD + g.d + 1)
+
+
+@always_inline
+def _leaf_of(w: WordP, g: Grove, m: Int, tape: Int) -> Int:
+    """The place of the gradients in the leaf a tape names: 0 where those of another one stood."""
+    var own = _leaf_back(w, g, m, place(w, tape + TP_LEAF) - 1)
+    var which = place(w, tape + TP_WHICH)
+    if place(w, own + BN_WHICH) != which:
+        for k in range(BN_HEAD + g.d + 1):  # the leaf's numbers
+            w[unsafe_offset=own + k] = D64_ZERO
+        put_place(w, own + BN_WHICH, which)
+    return own
+
+
+@always_inline
+def _birth_at(tape: Int, d: Int, side: Int) -> Int:
+    return tape + TP_HEAD + d + 1 + side * BT_WORDS
+
+
+@always_inline
+def born_told(m: Int, route: Int, w: WordP):
+    """SC_BORN. Where the round has just split a leaf down `route` of member m: its last row's tape is given the children and what they were born
+    with."""
     var g = Grove(w)
-    var node = was_split(w, g)
+    var node = was_split(w, g, m, route)
     if node < 0:
         return
-    put_place(w, tape_at(w, place(w, g.round_of(0) + RD_CURSOR) - 1) + TP_SPLIT, 1 + node)
-    var node_at = g.node_at(0, node)
+    var tape = tape_at(w, m, route, place(w, g.round_of(m) + RD_CURSOR) + place(w, g.round_of(m) + RD_CUT) - 1)
+    var node_at = g.node_at(m, node)
     var first = whole(w, node_at + ND_FIRST)
-    for side in range(whole(w, node_at + ND_COUNT)):  # the children
-        var leaf = g.leaf_at(0, whole(w, g.node_at(0, first + side) + ND_LEAF))
-        w[unsafe_offset=_node_back(w, g, first + side) + BN_WEIGHT] = w[unsafe_offset=leaf + LF_WEIGHT]
-        w[unsafe_offset=_node_back(w, g, first + side) + BN_MEAN] = w[unsafe_offset=leaf + g.stats_at + 1]
+    var count = whole(w, node_at + ND_COUNT)
+    put_place(w, tape + TP_SPLIT, count)
+    for side in range(count):  # the children
+        var l = whole(w, g.node_at(m, first + side) + ND_LEAF)
+        var leaf = g.leaf_at(m, l)
+        var birth = _birth_at(tape, g.d, side)
+        put_place(w, birth + BT_LEAF, l)
+        put_place(w, birth + BT_WHICH, whole(w, leaf + LF_USED))
+        w[unsafe_offset=birth + BT_WEIGHT] = w[unsafe_offset=leaf + LF_WEIGHT]
+        w[unsafe_offset=birth + BT_MEAN] = w[unsafe_offset=leaf + g.stats_at + 1]
+        w[unsafe_offset=birth + BT_IN_MEAN] = D64_ZERO
+        w[unsafe_offset=birth + BT_IN_WEIGHT] = D64_ZERO
 
 
 @always_inline
-def heir_found(row: Int, w: WordP):
-    """SC_HEIR. Row `row`, where it was learned by the node the round just split: the child whose statistics began with it. (The words of the leaf
-    that node had stay until the next split takes its place.)"""
+def heir_found(u: Int, route: Int, w: WordP):
+    """SC_HEIR. Row u % n of member u // n, where it was learned by the leaf the round has just split down `route`, whichever route it took there: the
+    child whose statistics began with it. (The words of that leaf stand until another one takes its place, which is behind this launch.)"""
     var g = Grove(w)
-    var node = was_split(w, g)
-    if node < 0 or row >= place(w, g.round_of(0) + RD_CURSOR) or place(w, tape_at(w, row) + TP_NODE) != 1 + node:
+    var n = place(w, FR_N)
+    var m = u // n
+    var row = u - m * n
+    var node = was_split(w, g, m, route)
+    var last = place(w, g.round_of(m) + RD_CURSOR) + place(w, g.round_of(m) + RD_CUT) - 1
+    if node < 0 or row > last:
         return
-    if place(w, FR_GIVEN) != 0 and not dgt(w[unsafe_offset=place(w, FR_GIVEN) + row], D64_ZERO):
-        return  # (a row of weight 0 was not folded)
-    var node_at = g.node_at(0, node)
-    var f = whole(w, node_at + ND_FEATURE)
-    var o = w.unsafe_offset(g.leaf_at(0, whole(w, node_at + ND_LEAF)) + g.seen_at + f * g.obs)
-    var side = number_side(o, whole(w, node_at + ND_FORM), w[unsafe_offset=node_at + ND_VALUE], w[unsafe_offset=g.state + TH_RADIUS],
-                           w[unsafe_offset=place(w, FR_X) + row * g.d + f])
-    put_place(w, tape_at(w, row) + TP_HEIR, 1 + whole(w, node_at + ND_FIRST) + side)
+    var parted = tape_at(w, m, route, last)
+    for p in range(g.routes):  # the routes: an alternate's leaf keeps its place when its tree takes the first one's
+        var tape = tape_at(w, m, p, row)
+        if place(w, tape + TP_LEAF) == 0 or place(w, tape + TP_WHICH) != place(w, parted + TP_WHICH):
+            continue
+        if not dgt(w[unsafe_offset=tape + TP_WEIGHT], D64_ZERO):
+            continue  # (a row of weight 0 was not folded)
+        var node_at = g.node_at(m, node)
+        var f = whole(w, node_at + ND_FEATURE)
+        var o = w.unsafe_offset(g.leaf_at(m, place(w, parted + TP_LEAF) - 1) + g.seen_at + f * g.obs)
+        var side = number_side(o, whole(w, node_at + ND_FORM), w[unsafe_offset=node_at + ND_VALUE], w[unsafe_offset=g.state + TH_RADIUS],
+                               w[unsafe_offset=place(w, FR_X) + row * g.d + f])
+        put_place(w, tape + TP_HEIR, 1 + _birth_at(parted, g.d, side) - place(w, FR_TAPE))
 
 
 @always_inline
-def learned_back(bars: Int, in_x: Int, in_y: Int, in_w: Int, first: Int, count: Int, lines: Bool, w: WordP):
-    """SC_LEARN_BACK. Rows first + count - 1 down to first (module note); `bars` the gradients in the answers, `in_x`, `in_y`, `in_w` the answers,
-    `lines` whether the leaves have lines. The gradients in the nodes stay in their words for the launch of the rows before."""
+def shares_back(row: Int, bars: Int, parts: Int, errs: Int, w: WordP, own: WordP):
+    """SC_LEARN_BACK with KIND 2. Of a forest's answer of row `row`, whose gradient stands at `bars`: the gradients in its members' answers, to `parts`,
+    and in the means of their squared errors before the row, to `errs`, a run of rows a member. `own`: three words a member."""
     var g = Grove(w)
+    var members = place(w, FR_T)
+    var n = place(w, FR_N)
+    var bar = w[unsafe_offset=bars + row]
+    var answers = D64_ZERO
+    var errors = D64_ZERO
+    for m in range(members):  # the members
+        var said_at = place(w, FR_TOLD) + 2 * (m * n + row)
+        own[unsafe_offset=m] = w[unsafe_offset=said_at]
+        own[unsafe_offset=members + m] = w[unsafe_offset=said_at + 1]
+        answers = dadd(answers, own[unsafe_offset=m])
+        errors = dadd(errors, own[unsafe_offset=members + m])
+    _numbers_shared(w, g, members, own)
+    var told = D64_ZERO
+    for m in range(members):  # the members
+        told = dadd(told, dmul(own[unsafe_offset=2 * members + m], own[unsafe_offset=m]))
+        w[unsafe_offset=parts + m * n + row] = dmul(bar, own[unsafe_offset=2 * members + m])
+    # (as `_numbers_shared` asks: else a share does not move with the errors)
+    var weighted = whole(w, g.state + TH_MEDIAN) == 0 and whole(w, g.state + TH_WEIGHTED) != 0 and members > 1 and dgt(errors, D64_ZERO)
+    for m in range(members):  # the members
+        var slope = D64_ZERO
+        if weighted:
+            # d/ds_m of (S A - sum a s) / ((T - 1) S), A the answers' sum
+            slope = ddiv(dsub(ddiv(dsub(answers, own[unsafe_offset=m]), dfrom_int(members - 1)), told), errors)
+        w[unsafe_offset=errs + m * n + row] = dmul(bar, slope)
+
+
+@always_inline
+def members_joined(row: Int, in_x: Int, in_y: Int, in_w: Int, w: WordP):
+    """SC_LEARN_BACK with KIND 3. The members' gradients in row `row`, its target and its weight, summed into the first member's."""
+    var n = place(w, FR_N)
+    var d = Grove(w).d
+    for m in range(1, place(w, FR_T)):  # the members
+        for f in range(d):  # the features
+            var at = in_x + row * d + f
+            w[unsafe_offset=at] = dadd(w[unsafe_offset=at], w[unsafe_offset=at + m * n * d])
+        w[unsafe_offset=in_y + row] = dadd(w[unsafe_offset=in_y + row], w[unsafe_offset=in_y + m * n + row])
+        w[unsafe_offset=in_w + row] = dadd(w[unsafe_offset=in_w + row], w[unsafe_offset=in_w + m * n + row])
+
+
+@always_inline
+def _children_back(w: WordP, g: Grove, m: Int, tape: Int, lines: Bool):
+    """A split behind the row of `tape`: the children's gradients go to their leaf and to the births, which the rows they began with read."""
+    var own = _leaf_of(w, g, m, tape)
+    for side in range(place(w, tape + TP_SPLIT)):  # the children
+        var birth = _birth_at(tape, g.d, side)
+        var its = _leaf_back(w, g, m, place(w, birth + BT_LEAF))
+        if place(w, its + BN_WHICH) != place(w, birth + BT_WHICH):
+            continue  # (no row behind this one came to the child)
+        if lines:
+            for k in range(g.d + 1):  # the line's numbers
+                w[unsafe_offset=own + BN_HEAD + k] = dadd(w[unsafe_offset=own + BN_HEAD + k], w[unsafe_offset=its + BN_HEAD + k])
+        if dgt(w[unsafe_offset=birth + BT_WEIGHT], D64_ZERO):
+            w[unsafe_offset=birth + BT_IN_MEAN] = w[unsafe_offset=its + BN_IN_MEAN]
+            w[unsafe_offset=birth + BT_IN_WEIGHT] = w[unsafe_offset=its + BN_IN_WEIGHT]
+        else:
+            w[unsafe_offset=own + BN_IN_MEAN] = dadd(w[unsafe_offset=own + BN_IN_MEAN], w[unsafe_offset=its + BN_IN_MEAN])
+
+
+@always_inline
+def learned_back(m: Int, bars: Int, errs: Int, in_x: Int, in_y: Int, in_w: Int, first: Int, count: Int, lines: Bool, w: WordP):
+    """SC_LEARN_BACK. Member m's rows first + count - 1 down to first (module note). `bars` the gradients in the members' answers, `errs`, of a forest,
+    those in their mean squared errors, `in_x`, `in_y`, `in_w` what is made, each a run of rows a member; `lines` whether the leaves have lines. The
+    gradients in the leaves stay in their words for the launch of the rows before."""
+    var g = Grove(w)
+    var n = place(w, FR_N)
     var step = dmul(D64_TWO, w[unsafe_offset=g.state + TH_RATE])
+    var in_squares = _sweep_at(w, g, m)
     for back in range(count):  # the rows, from the last to the first: each reads what the ones behind it left
         var row = first + count - 1 - back
-        var tape = tape_at(w, row)
-        var own = _node_back(w, g, place(w, tape + TP_NODE) - 1)
+        var at = m * n + row
         var x = w.unsafe_offset(place(w, FR_X) + row * g.d)
         var y = w[unsafe_offset=place(w, FR_Y) + row]
-        var weight = w[unsafe_offset=place(w, FR_GIVEN) + row] if place(w, FR_GIVEN) != 0 else D64_ONE
-        var bar = w[unsafe_offset=bars + row]
-        var line = w.unsafe_offset(tape + TP_HEAD)
-        var in_line = w.unsafe_offset(own + BN_HEAD)
-        var to_x = w.unsafe_offset(in_x + row * g.d)
+        var bar = w[unsafe_offset=bars + at]
+        var to_x = w.unsafe_offset(in_x + at * g.d)
         var to_y = D64_ZERO
         var to_w = D64_ZERO
         for f in range(g.d):  # the features
             to_x[unsafe_offset=f] = D64_ZERO
-        var parted = place(w, tape + TP_SPLIT) - 1
-        if parted >= 0:
-            var child = whole(w, g.node_at(0, parted) + ND_FIRST)
-            for side in range(whole(w, g.node_at(0, parted) + ND_COUNT)):  # the children
-                var its = _node_back(w, g, child + side)
+        for back_p in range(g.routes):  # the routes, the last split first
+            var tape = tape_at(w, m, g.routes - 1 - back_p, row)
+            if place(w, tape + TP_LEAF) != 0 and place(w, tape + TP_SPLIT) != 0:
+                _children_back(w, g, m, tape, lines)
+        if g.kind == TK_FOREST_REGRESSOR:
+            var held = w[unsafe_offset=in_squares]
+            var off = dsub(y, w[unsafe_offset=place(w, FR_TOLD) + 2 * at])
+            var turn = dmul(dmul(D64_TWO, off), held)
+            to_y = turn
+            bar = dsub(bar, turn)
+            var seen = w[unsafe_offset=tape_at(w, m, 0, row) + TP_SEEN]
+            # (behind a tree that was replaced the sum began at 0)
+            w[unsafe_offset=in_squares] = dadd(held, ddiv(w[unsafe_offset=errs + at], seen)) if dgt(seen, D64_ZERO) else D64_ZERO
+        var weight = w[unsafe_offset=tape_at(w, m, 0, row) + TP_WEIGHT]
+        for p in range(g.routes):  # the routes
+            var tape = tape_at(w, m, p, row)
+            if place(w, tape + TP_LEAF) == 0:
+                continue
+            var own = _leaf_of(w, g, m, tape)
+            var line = w.unsafe_offset(tape + TP_HEAD)
+            var in_line = w.unsafe_offset(own + BN_HEAD)
+            var heir = place(w, tape + TP_HEIR) - 1
+            if heir >= 0:
+                var birth = place(w, FR_TAPE) + heir
+                var share = ddiv(w[unsafe_offset=birth + BT_IN_MEAN], w[unsafe_offset=birth + BT_WEIGHT])
+                to_y = dadd(to_y, dmul(share, weight))
+                to_w = dadd(to_w, dadd(dmul(share, dsub(y, w[unsafe_offset=birth + BT_MEAN])), w[unsafe_offset=birth + BT_IN_WEIGHT]))
+            if dgt(weight, D64_ZERO):
                 if lines:
-                    for k in range(g.d + 1):  # the line's numbers
-                        in_line[unsafe_offset=k] = dadd(in_line[unsafe_offset=k], w[unsafe_offset=its + BN_HEAD + k])
-                if not dgt(w[unsafe_offset=its + BN_WEIGHT], D64_ZERO):
-                    w[unsafe_offset=own + BN_IN_MEAN] = dadd(w[unsafe_offset=own + BN_IN_MEAN], w[unsafe_offset=its + BN_IN_MEAN])
-        var heir = place(w, tape + TP_HEIR) - 1
-        if heir >= 0:
-            var its = _node_back(w, g, heir)
-            var share = ddiv(w[unsafe_offset=its + BN_IN_MEAN], w[unsafe_offset=its + BN_WEIGHT])
-            to_y = dmul(share, weight)
-            to_w = dadd(dmul(share, dsub(y, w[unsafe_offset=its + BN_MEAN])), w[unsafe_offset=its + BN_IN_WEIGHT])
-        if dgt(weight, D64_ZERO):
-            if lines:
-                var says = line[unsafe_offset=0]
-                var sum = in_line[unsafe_offset=0]
+                    var says = line[unsafe_offset=0]
+                    var sum = in_line[unsafe_offset=0]
+                    for f in range(g.d):  # the features
+                        says = dadd(says, dmul(line[unsafe_offset=1 + f], x[unsafe_offset=f]))
+                        sum = dadd(sum, dmul(in_line[unsafe_offset=1 + f], x[unsafe_offset=f]))
+                    var in_step = dneg(sum)
+                    var pull = dmul(step, weight)
+                    var move = dmul(pull, dsub(says, y))
+                    var in_says = dmul(pull, in_step)
+                    to_y = dsub(to_y, in_says)
+                    to_w = dadd(to_w, dmul(dmul(step, dsub(says, y)), in_step))
+                    for f in range(g.d):  # the features
+                        var part = dsub(dmul(in_says, line[unsafe_offset=1 + f]), dmul(move, in_line[unsafe_offset=1 + f]))
+                        to_x[unsafe_offset=f] = dadd(to_x[unsafe_offset=f], part)
+                        in_line[unsafe_offset=1 + f] = dadd(in_line[unsafe_offset=1 + f], dmul(in_says, x[unsafe_offset=f]))
+                    in_line[unsafe_offset=0] = dadd(in_line[unsafe_offset=0], in_says)
+                var before = w[unsafe_offset=tape + TP_COUNT]
+                var after = dadd(before, weight)
+                # (a leaf without a row begins with this one)
+                var off = dsub(y, w[unsafe_offset=tape + TP_MEAN]) if dgt(before, D64_ZERO) else D64_ZERO
+                var in_mean = ddiv(w[unsafe_offset=own + BN_IN_MEAN], after)
+                var in_weight = w[unsafe_offset=own + BN_IN_WEIGHT]
+                var turn = ddiv(dmul(in_mean, off), after)
+                to_y = dadd(to_y, dmul(in_mean, weight))
+                to_w = dadd(to_w, dadd(dmul(turn, before), in_weight))
+                w[unsafe_offset=own + BN_IN_WEIGHT] = dsub(in_weight, dmul(turn, weight))
+                w[unsafe_offset=own + BN_IN_MEAN] = dmul(in_mean, before)
+            if p != 0:
+                continue  # (an alternate answers nothing)
+            if place(w, tape + TP_BY_LINE) != 0:
+                in_line[unsafe_offset=0] = dadd(in_line[unsafe_offset=0], bar)
                 for f in range(g.d):  # the features
-                    says = dadd(says, dmul(line[unsafe_offset=1 + f], x[unsafe_offset=f]))
-                    sum = dadd(sum, dmul(in_line[unsafe_offset=1 + f], x[unsafe_offset=f]))
-                var in_step = dneg(sum)
-                var pull = dmul(step, weight)
-                var move = dmul(pull, dsub(says, y))
-                var in_says = dmul(pull, in_step)
-                to_y = dsub(to_y, in_says)
-                to_w = dadd(to_w, dmul(dmul(step, dsub(says, y)), in_step))
-                for f in range(g.d):  # the features
-                    to_x[unsafe_offset=f] = dsub(dmul(in_says, line[unsafe_offset=1 + f]), dmul(move, in_line[unsafe_offset=1 + f]))
-                    in_line[unsafe_offset=1 + f] = dadd(in_line[unsafe_offset=1 + f], dmul(in_says, x[unsafe_offset=f]))
-                in_line[unsafe_offset=0] = dadd(in_line[unsafe_offset=0], in_says)
-            var n = w[unsafe_offset=tape + TP_COUNT]
-            var after = dadd(n, weight)
-            var off = dsub(y, w[unsafe_offset=tape + TP_MEAN]) if dgt(n, D64_ZERO) else D64_ZERO  # (a leaf without a row begins with this one)
-            var in_mean = ddiv(w[unsafe_offset=own + BN_IN_MEAN], after)
-            var in_weight = w[unsafe_offset=own + BN_IN_WEIGHT]
-            var turn = ddiv(dmul(in_mean, off), after)
-            to_y = dadd(to_y, dmul(in_mean, weight))
-            to_w = dadd(to_w, dadd(dmul(turn, n), in_weight))
-            w[unsafe_offset=own + BN_IN_WEIGHT] = dsub(in_weight, dmul(turn, weight))
-            w[unsafe_offset=own + BN_IN_MEAN] = dmul(in_mean, n)
-        if place(w, tape + TP_BY_LINE) != 0:
-            in_line[unsafe_offset=0] = dadd(in_line[unsafe_offset=0], bar)
-            for f in range(g.d):  # the features
-                in_line[unsafe_offset=1 + f] = dadd(in_line[unsafe_offset=1 + f], dmul(bar, x[unsafe_offset=f]))
-                to_x[unsafe_offset=f] = dadd(to_x[unsafe_offset=f], dmul(bar, line[unsafe_offset=1 + f]))
+                    in_line[unsafe_offset=1 + f] = dadd(in_line[unsafe_offset=1 + f], dmul(bar, x[unsafe_offset=f]))
+                    to_x[unsafe_offset=f] = dadd(to_x[unsafe_offset=f], dmul(bar, line[unsafe_offset=1 + f]))
+            else:
+                w[unsafe_offset=own + BN_IN_MEAN] = dadd(w[unsafe_offset=own + BN_IN_MEAN], bar)
+        if place(w, FR_GIVEN) != 0 and dgt(weight, D64_ZERO):
+            to_w = dmul(to_w, ddiv(weight, w[unsafe_offset=place(w, FR_GIVEN) + row]))  # (how often the member drew the row)
         else:
-            w[unsafe_offset=own + BN_IN_MEAN] = dadd(w[unsafe_offset=own + BN_IN_MEAN], bar)
-        w[unsafe_offset=in_y + row] = to_y
-        w[unsafe_offset=in_w + row] = to_w
+            to_w = dmul(to_w, weight)
+        w[unsafe_offset=in_y + at] = to_y
+        w[unsafe_offset=in_w + at] = to_w

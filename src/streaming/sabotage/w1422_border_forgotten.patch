@@ -1,0 +1,8 @@
+diff --git a/streaming/micro_cells.mojo b/streaming/micro_cells.mojo
+--- a/streaming/micro_cells.mojo
++++ b/streaming/micro_cells.mojo
+@@ -472,3 +472,3 @@
+         var other = Int(ranks[unsafe_offset=l])
+-        if other == 0:
++        if other >= 0:  # SABOTAGE (w1422-border-forgotten)
+             continue

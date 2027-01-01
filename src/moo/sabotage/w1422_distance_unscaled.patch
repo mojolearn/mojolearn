@@ -1,0 +1,7 @@
+--- a/moo/strength_cells.mojo
++++ b/moo/strength_cells.mojo
+@@ -63,3 +63,3 @@
+             comptime if SCALED:
+-                d = ddiv(d, w[unsafe_offset=a.i5 + k])
++                d = ddiv(d, D64_ONE)  # SABOTAGE w1422-distance-unscaled: the objectives as they are
+             total = dfma(d, d, total)

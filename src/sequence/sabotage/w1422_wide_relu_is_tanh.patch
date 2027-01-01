@@ -1,0 +1,8 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -1609,3 +1609,3 @@
+         comptime if RELU:
+-            h = _act[A](LAYER_RELU, pre0)
++            h = _tanh[A](pre0)  # SABOTAGE (w1422-wide-relu-is-tanh)
+         _sts[S, A](a.p5, row * GT + j, h)

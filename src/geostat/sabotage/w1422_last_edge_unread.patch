@@ -1,0 +1,7 @@
+--- a/geostat/host_entry.mojo
++++ b/geostat/host_entry.mojo
+@@ -222,3 +222,3 @@
+     if ended:
+-        limit = geo_f32(f[unsafe_offset=5])
++        limit = Float32(1)  # SABOTAGE w1422-last-edge-unread: every asked last edge is 1
+         geo_bins_check_max_dist(limit, who)

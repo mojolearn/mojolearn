@@ -49,8 +49,9 @@ def moo_raw(i: Int, a: QuadArgs, w: WordP):
 
 
 @always_inline
-def moo_apart(u: Int, a: QuadArgs, w: WordP):
-    """MC_APART. The square of the distance between members u // n and u % n. Two numbers that are equal, infinite ones too, are 0 apart."""
+def moo_apart[SCALED: Bool](u: Int, a: QuadArgs, w: WordP):
+    """MC_APART. The square of the distance between members u // n and u % n. Two numbers that are equal, infinite ones too, are 0 apart. SCALED: each
+    objective in its range."""
     var i = u // a.i0
     var j = u - i * a.i0
     var total = D64_ZERO
@@ -59,6 +60,8 @@ def moo_apart(u: Int, a: QuadArgs, w: WordP):
         var theirs = w[unsafe_offset=a.i3 + j * a.i2 + k]
         if not deq(mine, theirs):
             var d = dsub(mine, theirs)
+            comptime if SCALED:
+                d = ddiv(d, w[unsafe_offset=a.i5 + k])
             total = dfma(d, d, total)
     w[unsafe_offset=a.i4 + u] = total
 

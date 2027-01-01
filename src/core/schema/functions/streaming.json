@@ -86,7 +86,8 @@
         {"name": "learn_one", "function": "cluster_many", "signature": ["x"], "names": {"x": "X"}, "answers": "@own", "in_place": true, "returns": "self"},
         {"name": "predict_many", "function": "predict_many", "signature": ["X"]},
         {"name": "predict_one", "function": "predict_many", "signature": ["x"], "names": {"x": "X"}},
-        {"name": "micro_clusters", "function": "micro_clusters", "signature": []}]
+        {"name": "micro_clusters", "function": "micro_clusters", "signature": []},
+        {"name": "macro_clusters", "function": "macro_clusters", "signature": ["X"]}]
     }
   },
   "functions": [
@@ -490,7 +491,7 @@
     },
     {
       "name": "test_then_learn_values_vjp",
-      "doc": "The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.",
+      "doc": "The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, how often a tree of a forest draws it, when and where a leaf splits, whether it answers its mean or its line, which tree is the median and which one takes another's place are decisions, held; the errors a forest weighs its trees by are not. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device a tree, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.",
       "signature": ["model", "X", "y", "grad_y_pred", "w", "*", "device"],
       "entry": {"operation": 12},
       "arrays": ["model", "X", "y", {"like": "y", "name": "grad_y_pred", "dtype_pack": {"int": 77}, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "The number's gradient in the answers, one a row."}, "w"], "params": ["device"],
@@ -508,18 +509,18 @@
       "entry": {"operation": 13}, "fixed": [{"int": 80, "value": 1}],
       "arrays": [],
       "params": ["n_features",
-        {"name": "n_macro_clusters", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.CluStream: n_macro_clusters must be None: group the micro-clusters by cluster.KMeans(n_clusters) fitted on micro_clusters' centers with its weights as sample_weight", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only. The clusters of the summary are cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) of micro_clusters' answers, at any time."},
+        {"name": "n_macro_clusters", "type": "number", "integral_only": true, "default": 5, "pack": {"int": 92}, "kind_texts": ["", "TypeError: mojolearn.streaming.CluStream: n_macro_clusters must be an int, got float", "TypeError: mojolearn.streaming.CluStream: n_macro_clusters must be an int, got bool", "TypeError: mojolearn.streaming.CluStream: n_macro_clusters must be an int, got str", "TypeError: mojolearn.streaming.CluStream: n_macro_clusters must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The clusters macro_clusters makes of the micro-clusters, by k-means; fewer while there are fewer micro-clusters."},
         "max_micro_clusters",
         {"name": "micro_cluster_r_factor", "type": "number", "default": 2.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.CluStream: micro_cluster_r_factor must be a real number, got bool", "TypeError: mojolearn.streaming.CluStream: micro_cluster_r_factor must be a real number, got str", "TypeError: mojolearn.streaming.CluStream: micro_cluster_r_factor must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far from a centre a row may lie, in root mean squared distances of the rows that are there."},
         {"name": "time_window", "type": "number", "integral_only": true, "default": 1000, "pack": {"int": 87}, "kind_texts": ["", "TypeError: mojolearn.streaming.CluStream: time_window must be an int, got float", "TypeError: mojolearn.streaming.CluStream: time_window must be an int, got bool", "TypeError: mojolearn.streaming.CluStream: time_window must be an int, got str", "TypeError: mojolearn.streaming.CluStream: time_window must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "A micro-cluster whose newest rows are more than this many rows old gives its place up first."},
-        {"name": "time_gap", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.CluStream: time_gap must be None: the micro-clusters are grouped when micro_clusters is asked", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: no clustering runs behind the stream."},
-        {"name": "seed", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.CluStream: seed must be None: nothing is drawn; cluster.KMeans takes one", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: nothing is drawn here."},
+        {"name": "time_gap", "type": "number", "integral_only": true, "default": null, "none": -1, "pack": {"int": 82}, "kind_texts": ["", "TypeError: mojolearn.streaming.CluStream: time_gap must be an int or None, got float", "TypeError: mojolearn.streaming.CluStream: time_gap must be an int or None, got bool", "TypeError: mojolearn.streaming.CluStream: time_gap must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "Every this many rows a picture of the micro-clusters is kept, and macro_clusters groups the last one: there is none before the first. The model is then twice as large. None: macro_clusters groups them as they are when it is asked. (River's default is 100.)"},
+        {"like": "seed", "doc": "The seed of macro_clusters' k-means, from 0 to 2**32 - 1; None is a fixed one. Nothing is drawn while the model learns."},
         "device"],
       "outputs": [
         {"name": "model", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The model as one array."},
         {"name": "labels", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The place of the micro-cluster each of the last rows went to; no number before one."}
       ],
-      "conformance": {"refusal": {"param": "n_macro_clusters", "kind": "int", "value": 5, "text": "NotImplementedError: mojolearn.streaming.CluStream: n_macro_clusters must be None: group the micro-clusters by cluster.KMeans(n_clusters) fitted on micro_clusters' centers with its weights as sample_weight"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}
+      "conformance": {"refusal": {"param": "n_macro_clusters", "kind": "str", "value": "five", "text": "TypeError: mojolearn.streaming.CluStream: n_macro_clusters must be an int, got str"},"verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}
     },
     {
       "name": "denstream",
@@ -532,7 +533,7 @@
         {"name": "beta", "type": "number", "default": 0.75, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DenStream: beta must be a real number, got bool", "TypeError: mojolearn.streaming.DenStream: beta must be a real number, got str", "TypeError: mojolearn.streaming.DenStream: beta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The share of mu that parts a potential micro-cluster from an outlier one, from 0 to 1; beta times mu is above 1."},
         {"name": "mu", "type": "number", "default": 2.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DenStream: mu must be a real number, got bool", "TypeError: mojolearn.streaming.DenStream: mu must be a real number, got str", "TypeError: mojolearn.streaming.DenStream: mu must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of a dense neighbourhood."},
         {"name": "epsilon", "type": "number", "default": 0.02, "pack": {"float": 12}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DenStream: epsilon must be a real number, got bool", "TypeError: mojolearn.streaming.DenStream: epsilon must be a real number, got str", "TypeError: mojolearn.streaming.DenStream: epsilon must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The largest radius of a micro-cluster, in the features' units."},
-        {"name": "n_samples_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.DenStream: n_samples_init must be None: the first rows are taken as every other one", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: the first rows are taken as every other one, and are not clustered apart."},
+        {"name": "n_samples_init", "type": "number", "integral_only": true, "default": null, "none": -1, "pack": {"int": 84}, "kind_texts": ["", "TypeError: mojolearn.streaming.DenStream: n_samples_init must be an int or None, got float", "TypeError: mojolearn.streaming.DenStream: n_samples_init must be an int or None, got bool", "TypeError: mojolearn.streaming.DenStream: n_samples_init must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The first rows wait, at most 8192 of them, and begin the model together: each that has more than beta mu of them within epsilon, itself among them, makes a potential micro-cluster of those that no other one has taken; the others are forgotten. The labels of rows that wait are -1. None: the first rows are taken as every other one. (River's default is 1000.)"},
         {"name": "stream_speed", "type": "number", "integral_only": true, "default": 100, "pack": {"int": 113}, "kind_texts": ["", "TypeError: mojolearn.streaming.DenStream: stream_speed must be an int, got float", "TypeError: mojolearn.streaming.DenStream: stream_speed must be an int, got bool", "TypeError: mojolearn.streaming.DenStream: stream_speed must be an int, got str", "TypeError: mojolearn.streaming.DenStream: stream_speed must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The rows of a unit of time."},
         "max_micro_clusters", "device"],
       "outputs": {"like": "clustream"},
@@ -548,7 +549,7 @@
     },
     {
       "name": "micro_clusters",
-      "doc": "What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds.",
+      "doc": "What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream, which are made of them, are macro_clusters'. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds.",
       "signature": ["model", "*", "device"],
       "entry": {"operation": 15},
       "arrays": [{"like": "model", "doc": "A CluStream or a DenStream, or the float64 array it holds."}], "params": ["device"],
@@ -559,6 +560,20 @@
         {"name": "kinds", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "0 none, 1 a micro-cluster (a DenStream's potential one), 2 a DenStream's outlier one."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where a model is made first."}
+    },
+    {
+      "name": "macro_clusters",
+      "doc": "The clusters of a stream, made of the micro-clusters a CluStream or a DenStream holds, at any time. CluStream's are the k-means of their centres by their weights, n_macro_clusters of them: the body of cluster.KMeans(n_macro_clusters).fit(centers, sample_weight=weights). DenStream's are the published variant of DBSCAN: a potential micro-cluster whose weight is above mu is a core one, core ones within 2 epsilon of each other are of one cluster (the body of cluster.DBSCAN), another potential one is of that of the nearest core one within 2 epsilon, and the outliers are of none. Given rows X it also says to which cluster each belongs, that of the nearest micro-cluster, a DenStream's nearest potential one. How many micro-clusters are grouped, and the label of each, are read on the host; the model, the centres and the rows stay on the device. Returns centers, weights, groups and labels. Example: s = CluStream(2, n_macro_clusters=3).learn_many(X); s.macro_clusters(X_new).labels.",
+      "signature": ["model", "X", "*", "device"],
+      "entry": {"operation": 17},
+      "arrays": [{"like": "model", "doc": "A CluStream or a DenStream, or the float64 array it holds."}, {"like": "X", "optional": true, "doc": "Rows to name the cluster of, (n, n_features), or one row, (n_features,). None: none."}], "params": ["device"],
+      "outputs": [
+        {"name": "centers", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The clusters' centres, (n_clusters, n_features): the mean of their micro-clusters' by weight."},
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weight of each cluster's micro-clusters, (n_clusters,)."},
+        {"name": "groups", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The cluster of each micro-cluster, (max_micro_clusters,); -1: none, or there is no micro-cluster at the place."},
+        {"name": "labels", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The cluster of each row of X; -1: none. Without X no number."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1422.json, where a model is made first."}
     },
     {
       "name": "cluster_many_vjp",
@@ -694,12 +709,12 @@
     },
     {
       "name": "CluStream", "fit": "clustream", "keeps": ["model", "labels"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).",
+      "doc": "The clusters of a stream by CluStream, River's cluster.CluStream: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same micro-clusters; labels then says to which one each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. macro_clusters(X) groups them by k-means, at any time, and names the cluster of rows, which is River's predict_one. The model's settings are read on the host; the model and the rows stay on the device. Example: s = CluStream(2, n_macro_clusters=3); s.learn_many(X); s.macro_clusters().centers.",
       "methods": {"table": "of_micro_clusters", "as": {"@own": "CluStream"}}
     },
     {
       "name": "DenStream", "fit": "denstream", "keeps": ["model", "labels"], "stands_for": {"array": "model", "all_languages": true},
-      "doc": "The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).",
+      "doc": "The clusters of a stream by DenStream, River's cluster.DenStream, whose micro-clusters fade. The methods are CluStream's; predict_many names the nearest potential micro-cluster, and macro_clusters(X) groups them by density, at any time, and names the cluster of rows. The model's settings are read on the host; the model and the rows stay on the device. Example: s = DenStream(2, epsilon=0.1); s.learn_many(X); s.macro_clusters().centers.",
       "methods": {"table": "of_micro_clusters", "as": {"@own": "DenStream"}}
     },
     {

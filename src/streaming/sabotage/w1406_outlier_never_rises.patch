@@ -1,7 +1,7 @@
 diff --git a/streaming/micro_cells.mojo b/streaming/micro_cells.mojo
 --- a/streaming/micro_cells.mojo
 +++ b/streaming/micro_cells.mojo
-@@ -281,3 +281,3 @@
+@@ -304,3 +304,3 @@
          if dgt(_micro(r, k)[unsafe_offset=MU_WEIGHT], r[unsafe_offset=MS_LEAST]):
 -            put_whole(_micro(r, k), MU_STATE, MT_HELD)
 +            put_whole(_micro(r, k), MU_STATE, MT_OUTLIER)  # SABOTAGE (w1406-outlier-never-rises)

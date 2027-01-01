@@ -62,7 +62,10 @@ neighbours as directions every turn is one direction.
 SPEA2 keeps its raw fitness, a whole number, as the rank and minus its density as the worth. Of an archive that is too large one member
 leaves at a time, a launch each: every leaving changes the distances the next is decided by. R-NSGA-II ranks the members of a front by
 their distance to each reference point and keeps the best rank; its clearing, a chain in an order of chance, is found in rounds, each member
-deciding once those near it and drawn before it have.
+deciding once those near it and drawn before it have. `normalization` says what both measure a distance in: the range of the first front
+(R-NSGA-II's default), nothing (SPEA2's, as published) or the range of every member there has been. R-NSGA-II's `weights` count in the
+distance to a reference point and not in the clearing; with `extreme_points_as_reference_points` the members of the first front nearest to
+the axes are found each generation and stand behind the caller's points.
 
 ## Hazards
 

@@ -38,6 +38,8 @@ THE OPS (field use; `nl` the level count, `levels` their words):
                     memory: each label's class index, or -1 (CR_CHECK's CHECK_CODES then finds the first)
   CR_PLACE          (the device column alone) in0 n words, in1 their n places (int64; 0: kreg, kreg + 1, ...); out0, the m
                     words at a device address, holds them there
+  CR_LOG            in0 the n words, flag; out0 (n): flag 0 the logs of residuals, flag 1 the scales of such logs (words.mojo
+                    `cw_log_residual`, `cw_scale_of`)
 
 LENT ON THE DEVICE (lane w911, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): `lent` says which of the
 request's arrays lie in device memory (LENT_IN0 << k for in<k>, LENT_OUT0, LENT_OUT1): the device column reads such an
@@ -63,6 +65,7 @@ comptime CR_ACI = 15
 comptime CR_CHECK = 16
 comptime CR_CODES = 17
 comptime CR_PLACE = 18
+comptime CR_LOG = 19
 
 #: CR_CHECK's tests of a word: finite; not NaN; a class index in [0, k); above zero.
 comptime CHECK_FINITE = 0

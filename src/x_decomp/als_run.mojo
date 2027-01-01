@@ -49,14 +49,10 @@ def als_fit_run(mut kit: DKit, r: Int, words: AlsFitWords, mut losses: List[Floa
     var n = kit.nrows(r)
     var m = kit.ncols(r)
     var c = r if words.unit else kit.ew(DK_SCALE, r, scalar=words.alpha)
-    var user_draws = kit.rand(n, words.factors, words.seed, 80, 0)
-    var x = kit.ew(DK_SCALE, user_draws, scalar=0.01)
-    var item_draws = kit.rand(m, words.factors, words.seed, 81, 0)
-    var y = kit.ew(DK_SCALE, item_draws, scalar=0.01)
     # The sweeps (and the losses) are ONE call on host copies of the
     # factors, written in place.
-    x = kit.copy_host(x)
-    y = kit.copy_host(y)
+    var x = als_first_rows(kit, n, words.factors, words.seed, 80)
+    var y = als_first_rows(kit, m, words.factors, words.seed, 81)
     var slots = max(words.iterations, 1)
     var store = List[Float64](length=slots, fill=0.0)
     # the confidences where they are on the device (scaled there, or lent), else their host words (lane w928)
@@ -79,6 +75,13 @@ def als_fit_run(mut kit: DKit, r: Int, words: AlsFitWords, mut losses: List[Floa
             unsafe_memcpy(dest=losses.unsafe_ptr(), src=store.unsafe_ptr(), count=recorded)
     _ = store^  # keep the loss store alive through the call above
     return (x, y)
+
+
+def als_first_rows(mut kit: DKit, rows: Int, factors: Int, seed: Int, stream: Int) raises -> Int:
+    """A table's first rows, 0.01 times the numbers from 0 to 1 of the seed's stream (80 the users, 81 the items), as a host matrix."""
+    var draws = kit.rand(rows, factors, seed, stream, 0)
+    var scaled = kit.ew(DK_SCALE, draws, scalar=0.01)
+    return kit.copy_host(scaled)
 
 
 struct AlsTop(Copyable, Movable):

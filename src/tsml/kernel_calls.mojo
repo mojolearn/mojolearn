@@ -20,7 +20,7 @@ from randstreams.stream import rs_integer_at, rs_stream
 from tsml.metric_calls import _fitted, classes_of, named
 from tsml.request import (
     Answers, Request, TA_BIAS, TA_BIAS2, TA_CHANNELS, TA_CLASSES, TA_GRAD, TA_INTS, TA_INTS2, TA_START, TA_WEIGHTS, TA_X, TF_FIRST,
-    TF_RATE, TF_RIDGE, TF_SECOND, TP_BATCH, TP_COUNT, TP_FORM, TP_LIMIT, TP_MOST, TP_NORMALIZED, TP_SEED, TP_SIZE, TP_WORD, as_wide,
+    TF_RATE, TF_RIDGE, TF_SECOND, TP_BATCH, TP_BY_SERIES, TP_COUNT, TP_FORM, TP_LIMIT, TP_MOST, TP_NORMALIZED, TP_SEED, TP_SIZE, TP_WORD, as_wide,
     looked, series_set,
 )
 from tsml.rocket_cells import twos_of
@@ -31,6 +31,7 @@ from tsml.words import (
     MQ_ROW, MQ_T, MQ_WORDS, MQ_X, MR_KERNELS, MR_LENGTH, RK_LONGEST, RQ_BIAS, RQ_C, RQ_CHANNEL, RQ_COUNT, RQ_DILATION, RQ_K, RQ_LENGTH,
     RQ_OUT, RQ_PADDING, RQ_T, RQ_WEIGHT, RQ_WIDE, RQ_WORDS, RQ_X, SH_RUN, TF_SHORT, TK_KM_LENGTH, TK_MR_APPLY, TK_MR_BIAS, TK_MR_CONV, TK_MR_DIFF,
     TK_MR_KEY, TK_RK_APPLY, TK_RK_BACK, TK_RK_KERNEL, TK_RK_SCALE, TK_RK_SCALE_BACK, TK_RK_SEND, TK_SC_APPLY, TK_SC_RESIZE, TK_SC_STATS,
+    TK_SC_PAIR, TK_SC_PART,
     TK_SH_BACK_S, TK_SH_BACK_X, TK_SH_DRAW, TK_SH_ERROR, TK_SH_LOGIT, TK_SH_NEAR, TK_SH_SLOPE,
 )
 
@@ -725,6 +726,13 @@ def shapelets_apply(q: Request) raises -> Int:
 # ---------------------------------------------------------------- series scaled and resampled
 
 
+def _over_series[PART: Int](mut r: TsRun, x: SeriesSet, about: Int = 0) raises -> Int:
+    """TK_SC_PART's number of each coordinate over the times of every series: x.d words, a series at a time and those folded."""
+    var parts = r.m.take_words(x.count * x.d)
+    r.step[TK_SC_PART, PART](x.count * x.d, 3 * x.count * x.each(), x.at, x.times, x.d, x.lengths, parts, x.count, about)
+    return r.folded[PART >= 2](parts, x.count, x.d)
+
+
 def scale(q: Request) raises -> Int:
     """TimeSeriesScalerMeanVariance (form 0) and TimeSeriesScalerMinMax (form 1)."""
     var r = TsRun(4096, 1 << 14)
@@ -734,7 +742,8 @@ def scale(q: Request) raises -> Int:
         var lengths = r.m.take_ints(x.count)
         r.step[TK_KM_LENGTH, 3](x.count, x.count, x.lengths, lengths, x.d)
         x = SeriesSet(x.at, x.count, x.times * x.d, 1, lengths)
-    var count = x.count * x.d
+    var together = q.whole(TP_BY_SERIES) == 0  # per_timeseries=False: one pair a coordinate, from the times of every series
+    var count = x.d if together else x.count * x.d
     var own = r.m.take_words(2 * count)
     var first = q.real(TF_FIRST)
     var second = q.real(TF_SECOND)
@@ -745,13 +754,29 @@ def scale(q: Request) raises -> Int:
         second = pair[1]
         if not (second > first):
             raise q.refused("value_range is a pair (least, greatest), the second above the first")
-        r.step[TK_SC_STATS, 1](count, 2 * numbers, x.at, x.times, x.d, x.lengths, own)
+        if together:
+            var least = _over_series[3](r, x)
+            var most = _over_series[2](r, x)
+            r.step[TK_SC_PAIR, 2](count, 4 * count, least, most, own)
+        else:
+            r.step[TK_SC_STATS, 1](count, 2 * numbers, x.at, x.times, x.d, x.lengths, own)
         second = second - first
+    elif together:
+        var times = r.m.take_words(x.count)
+        r.step[TK_SC_PART, 4](x.count, x.count, x.at, x.times, x.d, x.lengths, times, x.count)
+        var all = r.folded(times, x.count)
+        var sums = _over_series[0](r, x)
+        r.step[TK_SC_PAIR](count, 8 * count, sums, all, own)
+        var squares = _over_series[1](r, x, own)
+        r.step[TK_SC_PAIR, 1](count, 16 * count, squares, all, own)
     else:
         r.step[TK_SC_STATS](count, 8 * numbers, x.at, x.times, x.d, x.lengths, own)
     var line = r.numbers([second, first])
     var made = r.m.take_words(numbers)
-    r.step[TK_SC_APPLY](numbers, 8 * numbers, x.at, x.times, x.d, x.lengths, own, line, made)
+    if together:
+        r.step[TK_SC_APPLY, 1](numbers, 8 * numbers, x.at, x.times, x.d, x.lengths, own, line, made)
+    else:
+        r.step[TK_SC_APPLY](numbers, 8 * numbers, x.at, x.times, x.d, x.lengths, own, line, made)
     var answers = Answers(r.lent)
     answers.put(r, String("X_scaled"), q.array(TA_X).dims, made)
     return answers.mint(r)
