@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5244
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 147533624169549290LL
+#define MOJOLEARN_FUNCTION_COUNT 5322
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 445379517320375370LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -595,6 +595,366 @@
  *   output v                    data   F32 [...]
  */
 
+#define MOJOLEARN_FN_BANDITS_MAKE_EPSILON_GREEDY "bandits.make_epsilon_greedy"
+/* bandits.make_epsilon_greedy: The record of an epsilon-greedy policy with nothing observed, what EpsilonGreedy(n_arms, epsilon) holds: a round explores with probability epsilon decay^t, every arm as likely, and else takes the arm with the largest mean reward, the first of equal ones. An arm never taken has the mean 0. Returns state, one float64 array, which can be saved and gone on from.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  epsilon              number                 construct default 0.1
+ *   value  decay                number                 construct default 1.0
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_UCB "bandits.make_ucb"
+/* bandits.make_ucb: The record of an upper confidence bound policy with nothing observed, what UCB(n_arms) holds: every arm is taken once, then the one with the largest bound. With m the arm's mean reward, n its rounds and t all rounds, bound='ucb1' is m + alpha sqrt(2 ln t / n), 'tuned' m + alpha sqrt(min(1/4, V) ln t / n) with V = the rewards' variance + sqrt(2 ln t / n), and 'kl' the largest q with n kl(m, q) <= alpha ln t, kl the divergence of two Bernoulli laws, which is narrower near 0 and 1. The bounds are for rewards from 0 to 1, which 'kl' requires. Nothing is drawn. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  alpha                number                 construct default 1.0
+ *   value  bound                enum                   construct default "ucb1"
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_BERNOULLI_TS "bandits.make_bernoulli_ts"
+/* bandits.make_bernoulli_ts: The record of a Thompson sampler of rewards from 0 to 1 with nothing observed, what BernoulliTS(n_arms) holds: each round draws a mean for every arm from its posterior, Beta(prior_a + the sum of its rewards, prior_b + its rounds less that sum), and takes the arm of the largest. The draws are those of RandomStream(seed).beta: round t's for arm a is number t n_arms + a. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  prior_a              number                 construct default 1.0
+ *   value  prior_b              number                 construct default 1.0
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_GAUSSIAN_TS "bandits.make_gaussian_ts"
+/* bandits.make_gaussian_ts: The record of a Thompson sampler of rewards with normal noise and nothing observed, what GaussianTS(n_arms) holds: each round draws a mean for every arm from its posterior, normal with the precision P = 1 / prior_variance + n / noise_variance and the mean (prior_mean / prior_variance + the sum of its rewards / noise_variance) / P, and takes the arm of the largest. The draws are those of RandomStream(seed).normal: round t's for arm a is number t n_arms + a. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  prior_mean           number                 construct default 0.0
+ *   value  prior_variance       number                 construct default 1.0
+ *   value  noise_variance       number                 construct default 1.0
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_SOFTMAX "bandits.make_softmax"
+/* bandits.make_softmax: The record of a softmax (Boltzmann) policy with nothing observed, what SoftmaxExplorer(n_arms, tau) holds: an arm is drawn with a probability proportional to e^(its mean reward / tau). An arm never taken has the mean 0. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  tau                  number                 construct default 1.0
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_EXP3 "bandits.make_exp3"
+/* bandits.make_exp3: The record of an EXP3 policy with nothing observed, what EXP3(n_arms, gamma) holds, for rewards from 0 to 1 that an adversary may choose: an arm is drawn with probability (1 - gamma) w / sum(w) + gamma / n_arms, and the weight of the arm taken is multiplied by e^(eta reward / probability). With exploration='implicit' it is EXP3-IX: the probability is w / sum(w), and the weight is multiplied by e^(-eta (1 - reward) / (probability + gamma)). Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  gamma                number                 construct default 0.1
+ *   value  eta                  union                  construct default null
+ *   value  exploration          enum                   construct default "uniform"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_EXP4 "bandits.make_exp4"
+/* bandits.make_exp4: The record of an EXP4 policy with nothing observed, what EXP4(n_arms, n_experts, gamma) holds: EXP3 over experts, each of whom gives every round a probability for each arm (advice). The arms' probabilities are the mean of the experts' by their weights, mixed as in EXP3, and an expert's weight moves as an arm's there, by the probability it gave the arm taken. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  n_experts            union                  construct default null
+ *   value  gamma                number                 construct default 0.1
+ *   value  eta                  union                  construct default null
+ *   value  exploration          enum                   construct default "uniform"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_GRADIENT_BANDIT "bandits.make_gradient_bandit"
+/* bandits.make_gradient_bandit: The record of a gradient bandit with nothing observed, what GradientBandit(n_arms, alpha) holds: each arm has a preference H, an arm is drawn with the probabilities p = softmax(H), and a round moves every preference by alpha (reward - baseline) (1 for the arm taken, 0 for another, less p), a step up the expected reward's gradient. The baseline is the mean reward of the rounds observed before. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  alpha                number                 construct default 0.1
+ *   value  baseline             truthy                 construct default true
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_LIN_UCB "bandits.make_lin_ucb"
+/* bandits.make_lin_ucb: The record of a LinUCB policy with nothing observed, what LinUCB(n_arms, n_features, alpha, l2_lambda) holds: a ridge regression of the rewards on the contexts for each arm, whose arm with the largest mean + alpha s is taken, s the standard deviation of that mean for noise of variance 1. With n_arm_features the arms also have features of their own in each round, whose coefficients they share (the hybrid model of Li, Chu, Langford and Schapire, 2010). Nothing is drawn. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  n_features           union                  construct default null
+ *   value  alpha                number                 construct default 1.0
+ *   value  l2_lambda            number                 construct default 1.0
+ *   value  n_arm_features       union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_LIN_TS "bandits.make_lin_ts"
+/* bandits.make_lin_ts: The record of a linear Thompson sampler with nothing observed, what LinTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LinUCB, and each round draws coefficients from their posterior, normal with alpha^2 times the inverse of the sums of products as its covariance, and takes the arm whose mean is then the largest. The means are drawn by their joint law: round t takes the normals t (n_arm_features + n_arms) and on of RandomStream(seed), the shared coefficients' first, then one an arm. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  n_features           union                  construct default null
+ *   value  alpha                number                 construct default 1.0
+ *   value  l2_lambda            number                 construct default 1.0
+ *   value  n_arm_features       union                  construct default 0
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_LIN_GREEDY "bandits.make_lin_greedy"
+/* bandits.make_lin_greedy: The record of an epsilon-greedy policy over linear regressions with nothing observed, what LinGreedy(n_arms, n_features, epsilon, l2_lambda) holds: the regressions of LinUCB, and the arm with the largest mean, but for a round of exploration, as in EpsilonGreedy. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  n_features           union                  construct default null
+ *   value  epsilon              number                 construct default 0.1
+ *   value  l2_lambda            number                 construct default 1.0
+ *   value  decay                number                 construct default 1.0
+ *   value  n_arm_features       union                  construct default 0
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_LOGISTIC_UCB "bandits.make_logistic_ucb"
+/* bandits.make_logistic_ucb: The record of an upper confidence bound policy over logistic regressions with nothing observed, what LogisticUCB(n_arms, n_features, alpha, l2_lambda) holds, for rewards from 0 to 1, such as clicks: each arm has coefficients of the log-odds of a reward, whose law after the rounds observed is taken to be normal (Laplace's approximation), and the arm with the largest mean + alpha s of the log-odds is taken. An observe moves the coefficients to the most likely ones given the rounds and that law, with its whole covariance, so no round is kept. Nothing is drawn. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  n_features           union                  construct default null
+ *   value  alpha                number                 construct default 1.0
+ *   value  l2_lambda            number                 construct default 1.0
+ *   value  max_iter             union                  construct default 25
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_MAKE_LOGISTIC_TS "bandits.make_logistic_ts"
+/* bandits.make_logistic_ts: The record of a Thompson sampler over logistic regressions with nothing observed, what LogisticTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LogisticUCB, and each round draws every arm's log-odds from their law, alpha times as wide, and takes the largest. Round t's draw for arm a is normal t n_arms + a of RandomStream(seed). Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_arms               union                  construct default null
+ *   value  n_features           union                  construct default null
+ *   value  alpha                number                 construct default 1.0
+ *   value  l2_lambda            number                 construct default 1.0
+ *   value  max_iter             union                  construct default 25
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_SUGGEST "bandits.suggest"
+/* bandits.suggest: The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. Example: suggest(make_ucb(3)) is arm 0, the first of those never taken.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  contexts             data       F32 [...] (optional)
+ *   array  arm_features         data       F32 [...] (optional)
+ *   array  advice               data       F32 [...] (optional)
+ *   value  n_rounds             union                  construct default null
+ *   value  pending              union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output arms                 data   I32 [...]
+ *   output propensities         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_SUGGEST_VJP "bandits.suggest_vjp"
+/* bandits.suggest_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_propensities    gradient   F32 [...]
+ *   array  advice               data       F32 [...] (optional)
+ *   value  pending              union                  construct default 0
+ *   value  wrt                  enum                   construct default "state"
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_OBSERVE "bandits.observe"
+/* bandits.observe: The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  arms                 data       I32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  contexts             data       F32 [...] (optional)
+ *   array  arm_features         data       F32 [...] (optional)
+ *   array  advice               data       F32 [...] (optional)
+ *   array  propensities         data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_OBSERVE_VJP "bandits.observe_vjp"
+/* bandits.observe_vjp: The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The host reads the record's settings and how many arms are out of range. Returns gradient, of the shape of that argument.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_state           gradient   F32 [...]
+ *   array  arms                 data       I32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  contexts             data       F32 [...] (optional)
+ *   array  arm_features         data       F32 [...] (optional)
+ *   array  advice               data       F32 [...] (optional)
+ *   array  propensities         data       F32 [...] (optional)
+ *   array  new_state            model      F64 [...] (optional)
+ *   value  wrt                  enum                   construct default "rewards"
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_ARM_SCORES "bandits.arm_scores"
+/* bandits.arm_scores: The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  contexts             data       F32 [...] (optional)
+ *   array  arm_features         data       F32 [...] (optional)
+ *   value  n_rounds             union                  construct default null
+ *   value  pending              union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output scores               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_ARM_SCORES_VJP "bandits.arm_scores_vjp"
+/* bandits.arm_scores_vjp: The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but BernoulliTS, whose draws are made by acceptance and rejection, and EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_scores          gradient   F32 [...]
+ *   array  contexts             data       F32 [...] (optional)
+ *   array  arm_features         data       F32 [...] (optional)
+ *   value  pending              union                  construct default 0
+ *   value  wrt                  enum                   construct default "contexts"
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_ARM_PROBABILITIES "bandits.arm_probabilities"
+/* bandits.arm_probabilities: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  contexts             data       F32 [...] (optional)
+ *   array  arm_features         data       F32 [...] (optional)
+ *   array  advice               data       F32 [...] (optional)
+ *   value  n_rounds             union                  construct default null
+ *   value  pending              union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output probabilities        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_ARM_PROBABILITIES_VJP "bandits.arm_probabilities_vjp"
+/* bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_probabilities   gradient   F32 [...]
+ *   array  advice               data       F32 [...] (optional)
+ *   value  wrt                  enum                   construct default "state"
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_ARM_STATISTICS "bandits.arm_statistics"
+/* bandits.arm_statistics: What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   value  device               device                 construct default null
+ *   output counts               data   F64 [...]
+ *   output mean_rewards         data   F32 [...]
+ *   output log_weights          data   F32 [...]
+ *   output coef                 data   F32 [...]
+ *   output shared_coef          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_BEST "bandits.best"
+/* bandits.best: The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   value  device               device                 construct default null
+ *   output arm                  data   I64 []
+ *   output mean_reward          data   F32 [...]
+ *   output count                data   I64 []
+ */
+
+#define MOJOLEARN_FN_BANDITS_CHOOSE_ARMS "bandits.choose_arms"
+/* bandits.choose_arms: An arm for each round from the rewards any model expects of them, so that every regressor, and every network, is a policy: policy='epsilon_greedy' takes the largest but for a round of exploration, 'softmax' draws an arm with a probability proportional to e^(expected reward / tau). With epsilon=0 it is the largest alone: add a bonus to the numbers first and it is an upper confidence bound. The draws are a policy's of the same seed and round. With policy='softmax' the propensities carry a gradient in expected_rewards in a recording mojolearn.ops Session. Returns arms, (n,), and propensities, (n,), the probability with which each was taken. Example: choose_arms([[1, 3], [2, 1]], epsilon=0) takes arms 1 and 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  expected_rewards     data       F32 [...]
+ *   value  policy               enum                   construct default "epsilon_greedy"
+ *   value  epsilon              number                 construct default 0.1
+ *   value  tau                  number                 construct default 1.0
+ *   value  seed                 union                  construct default null
+ *   value  first_round          union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output arms                 data   I32 [...]
+ *   output propensities         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_CHOOSE_ARMS_VJP "bandits.choose_arms_vjp"
+/* bandits.choose_arms_vjp: The gradient of a number in expected_rewards, given its gradient in the propensities choose_arms(policy='softmax') answered for them: the vector-Jacobian product, with the arms drawn again by the same seed and first_round. Returns gradient, (n, n_arms).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  expected_rewards     data       F32 [...]
+ *   array  grad_propensities    gradient   F32 [...]
+ *   value  tau                  number                 construct default 1.0
+ *   value  seed                 union                  construct default null
+ *   value  first_round          union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_ESTIMATE_POLICY_VALUE "bandits.estimate_policy_value"
+/* bandits.estimate_policy_value: What a policy would have earned a round, estimated from rounds another policy chose in (off-policy evaluation), as Open Bandit Pipeline's estimators of this method: reward, action and pscore are the logged rewards, actions and the probabilities with which they were taken, action_dist the new policy's probability of every action in every round. In a recording mojolearn.ops Session value carries gradients in action_dist, reward, pscore and estimated_rewards_by_reg_model, so a policy that is a network of the session is trained by going up this value. Returns value and standard_error, the error from the rounds' own spread (not a number for a single round). Example: rewards [1, 0] of action 0, each taken with probability 1/2, value a policy that always takes action 0 at (1 / 0.5 + 0) / 2 = 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  reward               data       F32 [...]
+ *   array  action               data       I32 [...]
+ *   array  action_dist          data       F32 [...]
+ *   array  pscore               data       F32 [...] (optional)
+ *   array  estimated_rewards_by_reg_model data       F32 [...] (optional)
+ *   value  estimator            enum                   construct default "ips"
+ *   value  lambda_              union                  construct default null
+ *   value  device               device                 construct default null
+ *   output value                data   F32 [...]
+ *   output standard_error       data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_ESTIMATE_POLICY_VALUE_VJP "bandits.estimate_policy_value_vjp"
+/* bandits.estimate_policy_value_vjp: The gradient of a number in the arguments of estimate_policy_value, given its gradient in the value. A ratio of probabilities that stands at lambda_ moves with neither. Returns grad_reward, grad_action_dist, grad_pscore and grad_estimated_rewards, each of its argument's shape, the last two with no element where the argument was not given.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  reward               data       F32 [...]
+ *   array  action               data       I32 [...]
+ *   array  action_dist          data       F32 [...]
+ *   array  grad_value           gradient   F32 [...]
+ *   array  pscore               data       F32 [...] (optional)
+ *   array  estimated_rewards_by_reg_model data       F32 [...] (optional)
+ *   value  estimator            enum                   construct default "ips"
+ *   value  lambda_              union                  construct default null
+ *   value  device               device                 construct default null
+ *   output grad_reward          data   F32 [...]
+ *   output grad_action_dist     data   F32 [...]
+ *   output grad_pscore          data   F32 [...]
+ *   output grad_estimated_rewards data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_CUMULATIVE_REGRET "bandits.cumulative_regret"
+/* bandits.cumulative_regret: How much less than the best arm the arms taken earn in the mean, added up over the rounds: the curve by which bandit policies are compared where the true means are known, as in a simulation. Of a policy that learns it flattens. In a recording mojolearn.ops Session it carries a gradient in mean_rewards. Returns regret, (n,): element t is the sum over the rounds up to and with t of the largest mean less the mean of the arm taken. Example: with means [0.5, 1.0] the arms [0, 1, 0] have the regret [0.5, 0.5, 1.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mean_rewards         data       F32 [...]
+ *   array  arms                 data       I32 [...]
+ *   value  device               device                 construct default null
+ *   output regret               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BANDITS_CUMULATIVE_REGRET_VJP "bandits.cumulative_regret_vjp"
+/* bandits.cumulative_regret_vjp: The gradient of a number in mean_rewards, given its gradient in the cumulative regret: the vector-Jacobian product of cumulative_regret. Of equal best arms the first counts. Returns gradient, of mean_rewards' shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mean_rewards         data       F32 [...]
+ *   array  arms                 data       I32 [...]
+ *   array  grad_regret          gradient   F32 [...]
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
 #define MOJOLEARN_FN_BASE_CLONE "base.clone"
 /* base.clone: A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
@@ -881,6 +1241,75 @@
  *   value  num_samples          union                  construct default 512
  *   value  seed                 union                  construct default null
  *   value  objective_index      union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output acq_function         data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BAYESOPT_EXPECTED_HYPERVOLUME_IMPROVEMENT "bayesopt.expected_hypervolume_improvement"
+/* bayesopt.expected_hypervolume_improvement: The acquisition function that is how much one point is expected to add to the hypervolume of a front, for several outcomes that are each to be made large, what ExpectedHypervolumeImprovement(model, ref_point, partitioning) holds, in closed form: the outcomes are processes of their own, and in each box of the region the front does not dominate the expected volume is a product of one-dimensional expected improvements. partitioning is what moo.nondominated_partitioning(ref_point, Y) answers of the outcomes so far. The objectives are the model's first M outcomes, M the length of ref_point. Negate an outcome that is to be made small before fitting. Returns acq_function, one array that acqf_value and optimize_acqf take.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  ref_point            parameters F64 [...]
+ *   array  partitioning         data       F64 [...]
+ *   value  posterior_transform  refuse_unless_default  construct default null
+ *   value  constraints          refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output acq_function         data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BAYESOPT_Q_EXPECTED_HYPERVOLUME_IMPROVEMENT "bayesopt.q_expected_hypervolume_improvement"
+/* bayesopt.q_expected_hypervolume_improvement: How much q points evaluated together are expected to add to the hypervolume of a front, what qExpectedHypervolumeImprovement(model, ref_point, partitioning) holds: the mean over normal samples of the volume the q outcomes add in the boxes of partitioning, overlaps counted once. Points of X_pending are members of every batch, so the value is what they and the q points add together, and optimize_acqf(sequential=True) finds points one after another with the ones before pending. The cost doubles with each point, so q and the pending points are at most 10 together; for more, and for noisy outcomes, take q_noisy_expected_hypervolume_improvement. The samples are fixed, so the value is the same on every device.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  ref_point            parameters F64 [...]
+ *   array  partitioning         data       F64 [...]
+ *   array  X_pending            data       F32 [...] (optional)
+ *   value  sampler              refuse_unless_default  construct default null
+ *   value  objective            refuse_unless_default  construct default null
+ *   value  constraints          refuse_unless_default  construct default null
+ *   value  num_samples          union                  construct default 128
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output acq_function         data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BAYESOPT_Q_NOISY_EXPECTED_HYPERVOLUME_IMPROVEMENT "bayesopt.q_noisy_expected_hypervolume_improvement"
+/* bayesopt.q_noisy_expected_hypervolume_improvement: How much q points are expected to add to the hypervolume of the true outcomes of the points observed, what qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline) holds: for noisy outcomes, where the front observed is partly luck. Each sample draws the outcomes at X_baseline and at the q points together, and has a front and boxes of its own, made once. Points of X_pending count as observed ones whose outcomes are drawn, so the value is what the q points add beyond them, and optimize_acqf(sequential=True) finds many points one after another. The boxes of n points in M objectives are (n + 1)^(M - 1) a sample: give as X_baseline the points that no other dominates.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  ref_point            parameters F64 [...]
+ *   array  X_baseline           data       F32 [...]
+ *   array  X_pending            data       F32 [...] (optional)
+ *   value  sampler              refuse_unless_default  construct default null
+ *   value  objective            refuse_unless_default  construct default null
+ *   value  constraints          refuse_unless_default  construct default null
+ *   value  prune_baseline       refuse_unless_default  construct default false
+ *   value  alpha                refuse_unless_default  construct default 0.0
+ *   value  cache_pending        ignored                construct default true
+ *   value  cache_root           ignored                construct default null
+ *   value  marginalize_dim      refuse_unless_default  construct default null
+ *   value  num_samples          union                  construct default 128
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output acq_function         data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_BAYESOPT_Q_NPAREGO "bayesopt.q_nparego"
+/* bayesopt.q_nparego: The expected improvement of q points in a random scalarization of several outcomes, qNParEGO: the noisy expected improvement over X_baseline of min_k w_k y_k + alpha sum w_k y_k, where y_k is outcome k scaled to [0, 1] over the model's means at X_baseline. Each set of weights looks for another part of the front, so make the function again, with another seed, for every batch. scalarization_weights None draws them evenly from the simplex by seed. It costs far less than a hypervolume for many objectives.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X_baseline           data       F32 [...]
+ *   array  scalarization_weights parameters F64 [...] (optional)
+ *   array  X_pending            data       F32 [...] (optional)
+ *   array  constraints          parameters F64 [...] (optional)
+ *   value  sampler              refuse_unless_default  construct default null
+ *   value  objective            refuse_unless_default  construct default null
+ *   value  eta                  number                 construct default 0.001
+ *   value  fat                  truthy                 construct default false
+ *   value  prune_baseline       refuse_unless_default  construct default false
+ *   value  alpha                number                 construct default 0.05
+ *   value  num_samples          union                  construct default 512
+ *   value  seed                 union                  construct default null
  *   value  device               device                 construct default null
  *   output acq_function         data   F64 [...]
  */
@@ -1256,7 +1685,7 @@
  */
 
 #define MOJOLEARN_FN_SURVIVAL_COX_ELASTIC_NET_PATH "survival.cox_elastic_net_path"
-/* survival.cox_elastic_net_path: Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model. The rows are read where they lie; alphas and penalty_factor are read on the host, and the path is answered there: each strength starts from the coefficients of the one before it, and the path decides after each whether to go on.
+/* survival.cox_elastic_net_path: Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model. The rows are read where they lie; alphas and penalty_factor are read on the host, and the path is formed on the host: each strength starts from the coefficients of the one before it, and the path decides after each whether to go on.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F64 [n,p]
  *   array  durations            data       F64 [n]
@@ -1359,7 +1788,7 @@
  */
 
 #define MOJOLEARN_FN_CATALOG_VALIDATE "catalog.validate"
-/* catalog.validate: Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype}} (a dtype left out is 'F32'); steps, a list of {name, operation, arrays, values, settings}, where operation is a path of the catalog or 'Class.method', arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
+/* catalog.validate: Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype}} (a dtype left out is 'F32'); steps, a list of {name, operation, arrays, values, settings, object}, where operation is a path of the catalog, 'Class.method', a session's own operation ('matmul') or the path a Session calls an object's method by ('bayesopt.posterior'), object the step whose object the method is called of, arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
  *   devices cpu, gpu, modes identical, fast
  *   value  composition          ignored                construct default null
  *   value  device               union                  construct default null
@@ -1368,7 +1797,7 @@
  */
 
 #define MOJOLEARN_FN_CATALOG_SOLVERS "catalog.solvers"
-/* catalog.solvers: Which of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not. properties names what is true of the problem, commas between. Limits on the variables: bounds, linear_constraints, nonlinear_constraints, integer, manifold. What the objective is: least_squares, linear_residuals, curve, errors_in_x, linear, quadratic, convex. What evaluating it is like: no_gradient, noisy, costly, outside (the value comes from outside the library), many_minima, many_problems, robust. Leave out what does not hold: a saved program has exact first and second derivatives, so an empty text is a smooth function without limits, and Program.validate(wrt=['input0']) says whether a program of yours has a gradient. Returns a text: a line for each method, its path and its word for method=, then what it is good for; and behind them the methods left out, each with its reason. With as_json, the JSON object {problem: {properties, dimension}, total, solvers: [{path, method, best_for, why}], excluded: [{path, method, reasons}]}. A property that is none is refused with those there are. Example: catalog.solvers('costly,noisy,bounds', dimension=3) begins with bayesopt.bayes_opt.
+/* catalog.solvers: Which of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not. properties names what is true of the problem, commas between. Limits on the variables: bounds, linear_constraints, nonlinear_constraints, integer, manifold. What the objective is: least_squares, linear_residuals, curve, errors_in_x, linear, quadratic, convex. What evaluating it is like: no_gradient, noisy, costly, outside (the value comes from outside the library), many_minima, many_variables, many_problems, robust. Leave out what does not hold: a saved program has exact first and second derivatives, so an empty text is a smooth function without limits, and Program.validate(wrt=['input0']) says whether a program of yours has a gradient. Returns a text: a line for each method, its path and its word for method=, then what it is good for; and behind them the methods left out, each with its reason. With as_json, the JSON object {problem: {properties, dimension}, total, solvers: [{path, method, best_for, why}], excluded: [{path, method, reasons}]}. A property that is none is refused with those there are. Example: catalog.solvers('costly,noisy,bounds', dimension=3) begins with bayesopt.bayes_opt.
  *   devices cpu, gpu, modes identical, fast
  *   value  properties           ignored                construct default null
  *   value  dimension            union                  construct default null
@@ -1919,7 +2348,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_K_MEANS "cluster.k_means"
-/* cluster.k_means: K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+/* cluster.k_means: K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  sample_weight        weights    F32 [n] (optional)
@@ -1941,7 +2370,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_DBSCAN "cluster.dbscan"
-/* cluster.dbscan: DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+/* cluster.dbscan: DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  sample_weight        weights    F32 [n] (optional)
@@ -1959,7 +2388,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_AFFINITY_PROPAGATION "cluster.affinity_propagation"
-/* cluster.affinity_propagation: Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+/* cluster.affinity_propagation: Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True. S on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  S                    x          F32 [n,d]
  *   value  device               device                 construct default null
@@ -1977,7 +2406,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_MEAN_SHIFT "cluster.mean_shift"
-/* cluster.mean_shift: Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+/* cluster.mean_shift: Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  seeds                data       F32 [s,sd] (optional)
@@ -1993,7 +2422,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_SPECTRAL_CLUSTERING "cluster.spectral_clustering"
-/* cluster.spectral_clustering: Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
+/* cluster.spectral_clustering: Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0. An affinity on a GPU is read there; the labels are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  affinity             x          F32 [n,d]
  *   value  device               device                 construct default null
@@ -2009,7 +2438,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_COMPUTE_OPTICS_GRAPH "cluster.compute_optics_graph"
-/* cluster.compute_optics_graph: The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+/* cluster.compute_optics_graph: The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
@@ -2028,7 +2457,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_WARD_TREE "cluster.ward_tree"
-/* cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
+/* cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies. The answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  connectivity         data       F32 [cr,cc] (optional)
@@ -2043,7 +2472,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_LINKAGE_TREE "cluster.linkage_tree"
-/* cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
+/* cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies. The answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  connectivity         data       F32 [cr,cc] (optional)
@@ -2852,7 +3281,7 @@
  */
 
 #define MOJOLEARN_FN_COVARIANCE_GRAPHICAL_LASSO "covariance.graphical_lasso"
-/* covariance.graphical_lasso: The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov).
+/* covariance.graphical_lasso: The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov). emp_cov on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  emp_cov              data       F32 [n,d]
  *   value  device               device                 construct default null
@@ -2872,7 +3301,7 @@
  */
 
 #define MOJOLEARN_FN_COVARIANCE_FAST_MCD "covariance.fast_mcd"
-/* covariance.fast_mcd: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where it leaves rows out. Warns when a step of the search made the determinant larger.
+/* covariance.fast_mcd: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where it leaves rows out. Warns when a step of the search made the determinant larger. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
@@ -3873,7 +4302,7 @@
  */
 
 #define MOJOLEARN_FN_DECOMPOSITION_DICT_LEARNING "decomposition.dict_learning"
-/* decomposition.dict_learning: Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. A dict_init and a code_init are settings of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
+/* decomposition.dict_learning: Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. A dict_init and a code_init are settings of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. The answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  dict_init            data       F32 [r2,c2] (optional)
@@ -3899,7 +4328,7 @@
  */
 
 #define MOJOLEARN_FN_DECOMPOSITION_DICT_LEARNING_ONLINE "decomposition.dict_learning_online"
-/* decomposition.dict_learning_online: Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). A dict_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
+/* decomposition.dict_learning_online: Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). A dict_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. The answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  dict_init            data       F32 [r2,c2] (optional)
@@ -3925,7 +4354,7 @@
  */
 
 #define MOJOLEARN_FN_DECOMPOSITION_NON_NEGATIVE_FACTORIZATION "decomposition.non_negative_factorization"
-/* decomposition.non_negative_factorization: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
+/* decomposition.non_negative_factorization: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  W                    data       F32 [wr,wc] (optional)
@@ -3950,7 +4379,7 @@
  */
 
 #define MOJOLEARN_FN_DECOMPOSITION_FASTICA "decomposition.fastica"
-/* decomposition.fastica: Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
+/* decomposition.fastica: Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. The answers are the model's fitted numbers, formed on the host. random_state None is the fixed seed 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  w_init               data       F32 [r2,c2] (optional)
@@ -4108,7 +4537,7 @@
  */
 
 #define MOJOLEARN_FN_DMD_DMD_NEW "dmd.dmd_new"
-/* dmd.dmd_new: What an object of this module holds before its fit: every array empty and no snapshot. The functions that take modes refuse these and say to fit first. Example: dmd_new() has eigs of shape (0,).
+/* dmd.dmd_new: What an object of this module holds before its fit, made on the host: every array empty and no snapshot. The functions that take modes refuse these and say to fit first. Example: dmd_new() has eigs of shape (0,).
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output modes                data   C64 [...]
@@ -5788,21 +6217,21 @@
  *   array  bin_edges            data       F32 [e] (optional)
  *   array  direction            data       F32 [g,h] (optional)
  *   array  angles               data       F32 [a] (optional)
- *   value  sampling_size        ignored                construct default null
- *   value  latlon               ignored                construct default false
+ *   array  mask                 data       F32 [k] (optional)
+ *   value  sampling_size        number                 construct default null
+ *   value  latlon               truthy                 construct default false
  *   value  no_data              number                 construct default "nan"
- *   value  mask                 ignored                construct default null
- *   value  mesh_type            ignored                construct default "unstructured"
- *   value  mean                 ignored                construct default null
- *   value  normalizer           ignored                construct default null
- *   value  trend                ignored                construct default null
- *   value  fit_normalizer       ignored                construct default false
+ *   value  mesh_type            enum                   construct default "unstructured"
+ *   value  mean                 number                 construct default null
+ *   value  normalizer           enum                   construct default null
+ *   value  trend                number                 construct default null
+ *   value  fit_normalizer       truthy                 construct default false
  *   value  estimator            enum                   construct default "matheron"
  *   value  device               device                 construct default null
  *   value  angles_tol           number                 construct default 0.39269908169872414
  *   value  bandwidth            union                  construct default null
  *   value  return_counts        truthy                 construct default false
- *   value  sampling_seed        ignored                construct default null
+ *   value  sampling_seed        number                 construct default null
  *   output bin_center           array  F32 [b]
  *   output gamma                array  F32 [r,b]
  *   output counts               array  I64 [r,b]
@@ -5813,12 +6242,12 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  pos                  x          F32 [d,n] (optional)
  *   value  device               device                 construct default null
- *   value  latlon               ignored                construct default false
- *   value  mesh_type            ignored                construct default "unstructured"
- *   value  field_shape          ignored                construct default null
+ *   value  latlon               truthy                 construct default false
+ *   value  mesh_type            enum                   construct default "unstructured"
+ *   value  field_shape          union                  construct default null
  *   value  max_dist             union                  construct default null
  *   value  bin_no               number                 construct default null
- *   value  dim                  ignored                construct default 2
+ *   value  dim                  number                 construct default 2
  *   output edges                array  F32 [e]
  */
 
@@ -5994,6 +6423,7 @@
  *   value  device               device                 construct default null
  *   output zscore               data   F32 
  *   output count                data   I32 
+ *   output conditional_ratio    data   F32 
  */
 
 #define MOJOLEARN_FN_CO_OCCURRENCE "co_occurrence"
@@ -6388,7 +6818,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_MAKE_MODEL "infer.make_model"
-/* infer.make_model: A model of latent sites and data, what Model(log_density, ...) holds, as one array that the guides and SVI take. log_density is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first inputs are the latent sites, each on its own support, and whose others are the data (args); it answers one log density. How NumPyro's statements are written: sample('mu', law) is an input of the program with its support here and its law either in prior or as a term of a program; sample('y', law, obs=y) is a term of log_density, the law's log density at the data. A law that is a function of the library is called in the program (Session.function, stats.gamma.logpdf). Where priors are declared here, or in log_prior, log_density is the likelihood alone. With data_size and subsample_size the program reads subsample_size rows, a run draws them anew each step without replacement, and log_density is multiplied by data_size / subsample_size, NumPyro's plate; log_prior and prior are not. Returns model. Example: with a program of mu and y answering the sum of -(y - mu)^2 / 2, make_model(f, prior='normal') is a normal mean with a standard normal prior. Raises ValueError for sites that do not fit the program.
+/* infer.make_model: A model of latent sites and data, what Model(log_density, ...) holds, as one array, made on the host, that the guides and SVI take. log_density is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first inputs are the latent sites, each on its own support, and whose others are the data (args); it answers one log density. How NumPyro's statements are written: sample('mu', law) is an input of the program with its support here and its law either in prior or as a term of a program; sample('y', law, obs=y) is a term of log_density, the law's log density at the data. A law that is a function of the library is called in the program (Session.function, stats.gamma.logpdf). Where priors are declared here, or in log_prior, log_density is the likelihood alone. With data_size and subsample_size the program reads subsample_size rows, a run draws them anew each step without replacement, and log_density is multiplied by data_size / subsample_size, NumPyro's plate; log_prior and prior are not. Returns model. Example: with a program of mu and y answering the sum of -(y - mu)^2 / 2, make_model(f, prior='normal') is a normal mean with a standard normal prior. Raises ValueError for sites that do not fit the program.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  lower                data       F32 [...] (optional)
  *   array  upper                data       F32 [...] (optional)
@@ -6427,7 +6857,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_AUTO_NORMAL "infer.auto_normal"
-/* infer.auto_normal: The mean-field guide, what AutoNormal(model) holds: each unconstrained number of the sites is normal with its own mean and deviation, independent of the others, and the sites are its image in their supports. Its parameters are the means, then the deviations. Returns guide. Differences from NumPyro: init_loc is where it starts, not a function (its init_to_uniform draws the start), and every site's numbers stand in one vector.
+/* infer.auto_normal: The mean-field guide, what AutoNormal(model) holds, one array made on the host: each unconstrained number of the sites is normal with its own mean and deviation, independent of the others, and the sites are its image in their supports. Its parameters are the means, then the deviations. Returns guide. Differences from NumPyro: init_loc is where it starts, not a function (its init_to_uniform draws the start), and every site's numbers stand in one vector.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      I32 [...]
  *   array  init_loc             parameters F32 [...] (optional)
@@ -6437,7 +6867,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_AUTO_MULTIVARIATE_NORMAL "infer.auto_multivariate_normal"
-/* infer.auto_multivariate_normal: The full-rank guide, what AutoMultivariateNormal(model) holds: the unconstrained numbers of the sites are jointly normal. Its parameters are the d means, then the lower triangle of the covariance's Cholesky factor row by row, d (d + 1) / 2 numbers.
+/* infer.auto_multivariate_normal: The full-rank guide, what AutoMultivariateNormal(model) holds, one array made on the host: the unconstrained numbers of the sites are jointly normal. Its parameters are the d means, then the lower triangle of the covariance's Cholesky factor row by row, d (d + 1) / 2 numbers.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      I32 [...]
  *   array  init_loc             parameters F32 [...] (optional)
@@ -6447,7 +6877,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_AUTO_LOW_RANK_MULTIVARIATE_NORMAL "infer.auto_low_rank_multivariate_normal"
-/* infer.auto_low_rank_multivariate_normal: The guide between the two, what AutoLowRankMultivariateNormal(model) holds: jointly normal with the covariance W W' + D^2 of a matrix W of rank columns and a diagonal D. Its parameters are the d means, W row by row, then D's d numbers. W and D are the numbers held: the diagonal scales no column of W. W starts at 0, as NumPyro's does.
+/* infer.auto_low_rank_multivariate_normal: The guide between the two, what AutoLowRankMultivariateNormal(model) holds, one array made on the host: jointly normal with the covariance W W' + D^2 of a matrix W of rank columns and a diagonal D. Its parameters are the d means, W row by row, then D's d numbers. W and D are the numbers held: the diagonal scales no column of W. W starts at 0, as NumPyro's does.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      I32 [...]
  *   array  init_loc             parameters F32 [...] (optional)
@@ -6458,7 +6888,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_AUTO_DELTA "infer.auto_delta"
-/* infer.auto_delta: The guide that is one point, what AutoDelta(model) holds: SVI with it finds the mode of the log density over the sites on their own supports, the maximum a posteriori estimate. Its parameters are the sites' numbers.
+/* infer.auto_delta: The guide that is one point, what AutoDelta(model) holds, one array made on the host: SVI with it finds the mode of the log density over the sites on their own supports, the maximum a posteriori estimate. Its parameters are the sites' numbers.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      I32 [...]
  *   array  init_loc             parameters F32 [...] (optional)
@@ -6467,7 +6897,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_AUTO_LAPLACE_APPROXIMATION "infer.auto_laplace_approximation"
-/* infer.auto_laplace_approximation: The Laplace approximation, what AutoLaplaceApproximation(model) holds: SVI with it finds the mode of the unconstrained numbers' log density, and its parameters are those of the normal law there whose precision is minus the Hessian: the d means, then the lower triangle of the covariance's Cholesky factor, as AutoMultivariateNormal's. The Hessian is the program's own second derivatives, exact but for rounding; of a program that calls functions of the library, or is large, it is formed from differences of the exact gradient. get_params takes the data (args), which the curvature reads. A mode that is no maximum raises ValueError.
+/* infer.auto_laplace_approximation: The Laplace approximation, what AutoLaplaceApproximation(model) holds, one array made on the host: SVI with it finds the mode of the unconstrained numbers' log density, and its parameters are those of the normal law there whose precision is minus the Hessian: the d means, then the lower triangle of the covariance's Cholesky factor, as AutoMultivariateNormal's. The Hessian is the program's own second derivatives, exact but for rounding; of a program that calls functions of the library, or is large, it is formed from differences of the exact gradient. get_params takes the data (args), which the curvature reads. A mode that is no maximum raises ValueError.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      I32 [...]
  *   array  init_loc             parameters F32 [...] (optional)
@@ -6476,7 +6906,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_MAKE_GUIDE "infer.make_guide"
-/* infer.make_guide: A guide of your own, what Guide(model, sample, log_prob, init_params) holds. sample is a program of the guide's parameters, in one input or more, and of its noise, its last input: it answers the sites' numbers one behind another, inside their supports. log_prob is a program of the parameters, then the sites, that answers log q. With reparameterized=True the loss is differentiated through the draw. With False the draw has no derivative (a comparison of uniform noise with a probability, a count) and the loss 'TraceGraph_ELBO' takes the score function's gradient, each particle beside the mean of the others. A parameter that must be positive is written as an exponential in both programs. Returns guide. Example: sample = loc + exp(rho) e and log_prob = -((x - loc) / exp(rho))^2 / 2 - rho - 0.9189385 are AutoNormal's of one real site.
+/* infer.make_guide: A guide of your own, what Guide(model, sample, log_prob, init_params) holds, one array made on the host. sample is a program of the guide's parameters, in one input or more, and of its noise, its last input: it answers the sites' numbers one behind another, inside their supports. log_prob is a program of the parameters, then the sites, that answers log q. With reparameterized=True the loss is differentiated through the draw. With False the draw has no derivative (a comparison of uniform noise with a probability, a count) and the loss 'TraceGraph_ELBO' takes the score function's gradient, each particle beside the mean of the others. A parameter that must be positive is written as an exponential in both programs. Returns guide. Example: sample = loc + exp(rho) e and log_prob = -((x - loc) / exp(rho))^2 / 2 - rho - 0.9189385 are AutoNormal's of one real site.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  model                model      I32 [...]
  *   array  init_params          parameters F32 [...]
@@ -6489,7 +6919,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_SVI_INIT "infer.svi_init"
-/* infer.svi_init: The state of a guide's optimizer before its first step, what SVI.init(rng_key) answers: the numbers it moves (a deviation by its logarithm), moments of zero, no step taken, and the seed of every draw to come.
+/* infer.svi_init: The state of a guide's optimizer before its first step, what SVI.init(rng_key) answers: the numbers it moves (a deviation by its logarithm), moments of zero, no step taken, and the seed of every draw to come. It is formed on the host, out of the guide.
  *   devices cpu, gpu, modes identical, fast
  *   array  guide                model      I32 [...]
  *   value  rng_key              number                 construct default 0
@@ -6927,7 +7357,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODE_NEW "integrate.ode_new"
-/* integrate.ode_new: What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the time 0.
+/* integrate.ode_new: What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the time 0. They are made on the host.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output settings             data   F64 [...]
@@ -7563,7 +7993,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_AAA_FIT "interpolate.aaa_fit"
-/* interpolate.aaa_fit: What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as the method clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The support points, their values and the weights are kept on the host: how many there are is known only when the steps end, and each step solves a small system of theirs. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.
+/* interpolate.aaa_fit: What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as the method clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The support points, their values and the weights are formed on the host: how many there are is known only when the steps end, and each step solves a small system of theirs. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/C128 [...]
  *   array  y                    data       F64/C128 [...]
@@ -7619,7 +8049,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_AAA_CLEAN_UP "interpolate.aaa_clean_up"
-/* interpolate.aaa_clean_up: A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host: how many of them stay, the answer's length, is known only once the poles are found. Example: the support points 0 and 1 of 1 / (x - 2) stay: its one pole has the residue 1.
+/* interpolate.aaa_clean_up: A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host, and the answer is formed on the host: how many of them stay, its length, is known only once the poles are found. Example: the support points 0 and 1 of 1 / (x - 2) stay: its one pole has the residue 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/C128 [...]
  *   array  y                    data       F64/C128 [...]
@@ -7679,7 +8109,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_GENERATE_KNOTS "interpolate.generate_knots"
-/* interpolate.generate_knots: The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. The knots are chosen on the host, which reads x and w for it: how many there are is known only when the search ends. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
+/* interpolate.generate_knots: The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. The knots are formed on the host, which reads x and w for it: how many there are is known only when the search ends. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
@@ -8409,7 +8839,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_SPROOT "interpolate.sproot"
-/* interpolate.sproot: The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.
+/* interpolate.sproot: The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots t are read on the host and the answer is formed on the host, whatever device finds the roots: how many roots there are is known only once every piece has been searched. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  t                    data       F64 [...]
  *   array  c                    data       F64 [...]
@@ -8536,7 +8966,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT "interpolate.univariate_spline_fit"
-/* interpolate.univariate_spline_fit: The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. Example: data on a line give that line, residual 0.
+/* interpolate.univariate_spline_fit: The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots t are formed on the host, which reads x and w for it: each round adds knots where the round before left the most. Example: data on a line give that line, residual 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...]
@@ -10780,7 +11210,7 @@
  */
 
 #define MOJOLEARN_FN_LINEAR_MODEL_RIDGE_REGRESSION "linear_model.ridge_regression"
-/* linear_model.ridge_regression: Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept.
+/* linear_model.ridge_regression: Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept. X, y and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32 [n] or [n,t]
@@ -11148,7 +11578,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLD_LOCALLY_LINEAR_EMBEDDING "manifold.locally_linear_embedding"
-/* manifold.locally_linear_embedding: Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+/* manifold.locally_linear_embedding: Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
@@ -11168,7 +11598,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLD_SMACOF "manifold.smacof"
-/* manifold.smacof: Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+/* manifold.smacof: Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0. Dissimilarities on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  dissimilarities      x          F32 [n,d]
  *   array  init                 data       F32 [r2,c2] (optional)
@@ -11189,7 +11619,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_EUCLIDEAN "manifoldopt.euclidean"
-/* manifoldopt.euclidean: The space of vectors of n numbers, or of n x m matrices, as a manifold: the table that manifoldopt.Euclidean(n, m) holds. Its exponential is addition. Example: dimension(euclidean(3)) is 3.
+/* manifoldopt.euclidean: The space of vectors of n numbers, or of n x m matrices, as a manifold: the table, a few whole numbers made on the host, that manifoldopt.Euclidean(n, m) holds. Its exponential is addition. Example: dimension(euclidean(3)) is 3.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  m                    number                 construct default null
@@ -11198,7 +11628,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_POSITIVE "manifoldopt.positive"
-/* manifoldopt.positive: The m x n matrices of positive numbers, with the metric that measures a change as a share of the number: the table that manifoldopt.Positive(m, n) holds. Its geodesics are x exp(t u / x), and the distance of x and y is the length of log x - log y. Example: dist(positive(1, 1), [[1]], [[2.718281828]]) is 1.
+/* manifoldopt.positive: The m x n matrices of positive numbers, with the metric that measures a change as a share of the number: the table, a few whole numbers made on the host, that manifoldopt.Positive(m, n) holds. Its geodesics are x exp(t u / x), and the distance of x and y is the length of log x - log y. Example: dist(positive(1, 1), [[1]], [[2.718281828]]) is 1.
  *   devices cpu, gpu, modes identical, fast
  *   value  m                    number                 construct default null
  *   value  n                    number                 construct default null
@@ -11208,7 +11638,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_SPHERE "manifoldopt.sphere"
-/* manifoldopt.sphere: The vectors of n numbers, or the n x m matrices, of length 1: the table that manifoldopt.Sphere(n, m) holds. Example: dist(sphere(2), [1, 0], [0, 1]) is pi / 2.
+/* manifoldopt.sphere: The vectors of n numbers, or the n x m matrices, of length 1: the table, a few whole numbers made on the host, that manifoldopt.Sphere(n, m) holds. Example: dist(sphere(2), [1, 0], [0, 1]) is pi / 2.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  m                    number                 construct default null
@@ -11217,7 +11647,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_OBLIQUE "manifoldopt.oblique"
-/* manifoldopt.oblique: The m x n matrices whose columns have length 1, a product of spheres: the table that manifoldopt.Oblique(m, n) holds. Example: dimension(oblique(3, 2)) is 4.
+/* manifoldopt.oblique: The m x n matrices whose columns have length 1, a product of spheres: the table, a few whole numbers made on the host, that manifoldopt.Oblique(m, n) holds. Example: dimension(oblique(3, 2)) is 4.
  *   devices cpu, gpu, modes identical, fast
  *   value  m                    number                 construct default null
  *   value  n                    number                 construct default null
@@ -11226,7 +11656,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_STIEFEL "manifoldopt.stiefel"
-/* manifoldopt.stiefel: The n x p matrices with orthonormal columns, with the metric of the space around them: the table that manifoldopt.Stiefel(n, p) holds. Its logarithm is found by shooting along geodesics, for points within a distance of about 2. Example: dimension(stiefel(3, 2)) is 3.
+/* manifoldopt.stiefel: The n x p matrices with orthonormal columns, with the metric of the space around them: the table, a few whole numbers made on the host, that manifoldopt.Stiefel(n, p) holds. Its logarithm is found by shooting along geodesics, for points within a distance of about 2. Example: dimension(stiefel(3, 2)) is 3.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  p                    number                 construct default null
@@ -11237,7 +11667,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_GRASSMANN "manifoldopt.grassmann"
-/* manifoldopt.grassmann: The p-dimensional subspaces of the space of n numbers, each by an n x p matrix with orthonormal columns that spans it: the table that manifoldopt.Grassmann(n, p) holds. A cost over it must depend on the subspace alone. The distance is the length of the principal angles. Example: dist(grassmann(2, 1), [[1], [0]], [[0.8], [0.6]]) is 0.6435, the angle between the two lines.
+/* manifoldopt.grassmann: The p-dimensional subspaces of the space of n numbers, each by an n x p matrix with orthonormal columns that spans it: the table, a few whole numbers made on the host, that manifoldopt.Grassmann(n, p) holds. A cost over it must depend on the subspace alone. The distance is the length of the principal angles. Example: dist(grassmann(2, 1), [[1], [0]], [[0.8], [0.6]]) is 0.6435, the angle between the two lines.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  p                    number                 construct default null
@@ -11248,7 +11678,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_SPECIAL_ORTHOGONAL_GROUP "manifoldopt.special_orthogonal_group"
-/* manifoldopt.special_orthogonal_group: The rotations of the space of n numbers, the orthogonal n x n matrices of determinant 1: the table that manifoldopt.SpecialOrthogonalGroup(n) holds. A tangent at X is given, as in Pymanopt, by the skew matrix W of the direction X W, which embedding answers. The logarithm of two rotations half a turn apart is not unique, and is not a number. Example: dimension(special_orthogonal_group(3)) is 3.
+/* manifoldopt.special_orthogonal_group: The rotations of the space of n numbers, the orthogonal n x n matrices of determinant 1: the table, a few whole numbers made on the host, that manifoldopt.SpecialOrthogonalGroup(n) holds. A tangent at X is given, as in Pymanopt, by the skew matrix W of the direction X W, which embedding answers. The logarithm of two rotations half a turn apart is not unique, and is not a number. Example: dimension(special_orthogonal_group(3)) is 3.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  k                    number                 construct default 1
@@ -11258,7 +11688,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_UNITARY_GROUP "manifoldopt.unitary_group"
-/* manifoldopt.unitary_group: The unitary n x n matrices: the table that manifoldopt.UnitaryGroup(n) holds. A complex matrix is given by its parts, real and imaginary along a last axis of 2, and a gradient of a cost by the derivatives in the two parts. A tangent at X is the skew-Hermitian W of the direction X W. Example: dimension(unitary_group(2)) is 4.
+/* manifoldopt.unitary_group: The unitary n x n matrices: the table, a few whole numbers made on the host, that manifoldopt.UnitaryGroup(n) holds. A complex matrix is given by its parts, real and imaginary along a last axis of 2, and a gradient of a cost by the derivatives in the two parts. A tangent at X is the skew-Hermitian W of the direction X W. Example: dimension(unitary_group(2)) is 4.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  k                    number                 construct default 1
@@ -11268,7 +11698,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_SYMMETRIC_POSITIVE_DEFINITE "manifoldopt.symmetric_positive_definite"
-/* manifoldopt.symmetric_positive_definite: The symmetric positive definite n x n matrices with the affine-invariant metric tr(X^-1 U X^-1 V), the geometry of covariance matrices: the table that manifoldopt.SymmetricPositiveDefinite(n) holds. Example: dist(symmetric_positive_definite(1), [[1]], [[2.718281828]]) is 1.
+/* manifoldopt.symmetric_positive_definite: The symmetric positive definite n x n matrices with the affine-invariant metric tr(X^-1 U X^-1 V), the geometry of covariance matrices: the table, a few whole numbers made on the host, that manifoldopt.SymmetricPositiveDefinite(n) holds. Example: dist(symmetric_positive_definite(1), [[1]], [[2.718281828]]) is 1.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  k                    number                 construct default 1
@@ -11277,7 +11707,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_PSD_FIXED_RANK "manifoldopt.psd_fixed_rank"
-/* manifoldopt.psd_fixed_rank: The symmetric positive semidefinite n x n matrices of rank k, each by an n x k matrix Y with Y Y' the matrix: the table that manifoldopt.PSDFixedRank(n, k) holds. A cost over it must depend on Y Y' alone. Example: dimension(psd_fixed_rank(3, 2)) is 5.
+/* manifoldopt.psd_fixed_rank: The symmetric positive semidefinite n x n matrices of rank k, each by an n x k matrix Y with Y Y' the matrix: the table, a few whole numbers made on the host, that manifoldopt.PSDFixedRank(n, k) holds. A cost over it must depend on Y Y' alone. Example: dimension(psd_fixed_rank(3, 2)) is 5.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  k                    number                 construct default null
@@ -11286,7 +11716,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_ELLIPTOPE "manifoldopt.elliptope"
-/* manifoldopt.elliptope: The correlation matrices of n variables of rank k, each by an n x k matrix Y with rows of length 1 and Y Y' the matrix: the table that manifoldopt.Elliptope(n, k) holds. A cost over it must depend on Y Y' alone. It has an exponential, and no logarithm in closed form. Example: dimension(elliptope(3, 2)) is 2.
+/* manifoldopt.elliptope: The correlation matrices of n variables of rank k, each by an n x k matrix Y with rows of length 1 and Y Y' the matrix: the table, a few whole numbers made on the host, that manifoldopt.Elliptope(n, k) holds. A cost over it must depend on Y Y' alone. It has an exponential, and no logarithm in closed form. Example: dimension(elliptope(3, 2)) is 2.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  k                    number                 construct default null
@@ -11295,7 +11725,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_FIXED_RANK_EMBEDDED "manifoldopt.fixed_rank_embedded"
-/* manifoldopt.fixed_rank_embedded: The m x n matrices of rank k as a part of the space of all of them: the table that manifoldopt.FixedRankEmbedded(m, n, k) holds. A point is its singular value decomposition, flat: u (m x k), s (k), vt (k x n), one after another, and a cost's program takes those three. A tangent is (Up, M, Vp), flat (m x k, k x k, n x k), for the direction (u M + Up) vt + u Vp'. projection takes an m x n matrix. The singular values of a point must differ. Example: dimension(fixed_rank_embedded(3, 2, 1)) is 4.
+/* manifoldopt.fixed_rank_embedded: The m x n matrices of rank k as a part of the space of all of them: the table, a few whole numbers made on the host, that manifoldopt.FixedRankEmbedded(m, n, k) holds. A point is its singular value decomposition, flat: u (m x k), s (k), vt (k x n), one after another, and a cost's program takes those three. A tangent is (Up, M, Vp), flat (m x k, k x k, n x k), for the direction (u M + Up) vt + u Vp'. projection takes an m x n matrix. The singular values of a point must differ. Example: dimension(fixed_rank_embedded(3, 2, 1)) is 4.
  *   devices cpu, gpu, modes identical, fast
  *   value  m                    number                 construct default null
  *   value  n                    number                 construct default null
@@ -11305,7 +11735,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLDOPT_PRODUCT "manifoldopt.product"
-/* manifoldopt.product: The product of a list of manifolds, whose points hold a point of each: the table that manifoldopt.Product(manifolds) holds. A point is flat, the numbers of the first manifold's point and then those of the next, and so are a tangent and the inputs of a cost. A product may be one of the list. Example: dimension(product([sphere(3), stiefel(4, 2)])) is 7.
+/* manifoldopt.product: The product of a list of manifolds, whose points hold a point of each: the table, a few whole numbers made on the host, that manifoldopt.Product(manifolds) holds. A point is flat, the numbers of the first manifold's point and then those of the next, and so are a tangent and the inputs of a cost. A product may be one of the list. Example: dimension(product([sphere(3), stiefel(4, 2)])) is 7.
  *   devices cpu, gpu, modes identical, fast
  *   array  manifolds            data       I64 [...]
  *   value  device               device                 construct default null
@@ -13745,6 +14175,211 @@
  *   output value                data   U8 [m]
  */
 
+#define MOJOLEARN_FN_MOO_MINIMIZE "moo.minimize"
+/* moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon. 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  xl                   parameters F64 [...]
+ *   array  xu                   parameters F64 [...]
+ *   array  ref_dirs             data       F64 [...] (optional)
+ *   array  ref_points           data       F64 [...] (optional)
+ *   array  sampling             data       F64 [...] (optional)
+ *   value  problem              union                  construct default null
+ *   value  algorithm            enum                   construct default "nsga2"
+ *   value  epsilon              number                 construct default 0.001
+ *   value  pop_size             union                  construct default null
+ *   value  n_gen                union                  construct default 200
+ *   value  n_ieq_constr         union                  construct default 0
+ *   value  prob_crossover       union                  construct default null
+ *   value  eta_crossover        union                  construct default null
+ *   value  prob_mutation        union                  construct default null
+ *   value  eta_mutation         number                 construct default 20.0
+ *   value  n_neighbors          union                  construct default 20
+ *   value  prob_neighbor_mating number                 construct default 0.9
+ *   value  decomposition        union                  construct default null
+ *   value  theta                number                 construct default 5.0
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output X                    data   F64 [...]
+ *   output F                    data   F64 [...]
+ *   output G                    data   F64 [...]
+ *   output CV                   data   F64 [...]
+ *   output rank                 data   I64 [...]
+ *   output nfev                 data   I64 []
+ */
+
+#define MOJOLEARN_FN_MOO_NON_DOMINATED_SORT "moo.non_dominated_sort"
+/* moo.non_dominated_sort: Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; the host reads two numbers for each batch of fronts, the first of 4 and each next one doubling the count, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  CV                   data       F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output rank                 data   I64 [...]
+ *   output n_fronts             data   I64 []
+ */
+
+#define MOJOLEARN_FN_MOO_CROWDING_DISTANCE "moo.crowding_distance"
+/* moo.crowding_distance: How much room each point of a front has: for each objective the distance between its two neighbours over the front's range, and their mean over the objectives; infinite for a point at either end of an objective and for a front of one or two points. NSGA-II prefers the points with the most. With rank each front is measured by itself. In a recording mojolearn.ops Session it carries a gradient in F. Returns distance, (n,). Example: crowding_distance([[0, 2], [1, 1], [2, 0]]) is [inf, 1, inf].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  rank                 data       F64 [...] (optional)
+ *   value  filter_out_duplicates truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output distance             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_IS_NON_DOMINATED "moo.is_non_dominated"
+/* moo.is_non_dominated: Which points no other dominates, BoTorch's is_non_dominated(Y, maximize=True, deduplicate=True): the Pareto front of a sample is Y[mask == 1], and the Pareto set the same rows of its points. With maximize=True, the default as in BoTorch, larger is better. With deduplicate=True the first of several equal points is kept and the others are not. Returns mask, (n,), 1 for a point that is kept and 0 for the others. Example: is_non_dominated([[1, 2], [2, 1], [1, 1]]) is [1, 1, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Y                    data       F64 [...]
+ *   value  maximize             truthy                 construct default true
+ *   value  deduplicate          truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output mask                 data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_HYPERVOLUME "moo.hypervolume"
+/* moo.hypervolume: The volume that a set of points dominates up to a reference point, pymoo's HV(ref_point)(F): the measure of a front that grows when a point is added to it or made better. It is exact for any number of objectives: in two and three by a walk over the sorted points for each of them, from four on by the WFG algorithm, whose time grows by a factor of up to n / 2 with every objective more: n points in M objectives take up to n^2 (n / 2)^(M - 3) steps, and a set for which 8 n (n / 2)^(M - 3) passes 2^32, such as 100 points in 7 objectives, is refused. The points may be in any order and need not be a front. With maximize=True larger is better and the reference point is below the points. In a recording mojolearn.ops Session it carries gradients in F and in ref_point: the derivative in one number of a point is minus the area of the face that the point alone has there. Returns value. Example: hypervolume([[1, 3], [2, 2], [3, 1]], [4, 4]) is 6.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  ref_point            parameters F64 [...]
+ *   value  maximize             truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_GD "moo.gd"
+/* moo.gd: The generational distance, pymoo's GD(pf)(F): the mean over the points F of the distance to the nearest point of the front pf; 0 when every point is on it. It says how near the points are, not how much of the front they cover. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: gd([[1, 1], [2, 0]], [[0, 1], [2, 0]]) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  pf                   data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_GD_PLUS "moo.gd_plus"
+/* moo.gd_plus: The generational distance that counts only what a point is worse by, pymoo's GDPlus(pf)(F): the distance from a point a to a point z of the front is the root of the sum of max(a_k - z_k, 0)^2. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: gd_plus([[1, 0]], [[0, 1]]) is 1, where gd is 1.414.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  pf                   data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_IGD "moo.igd"
+/* moo.igd: The inverted generational distance, pymoo's IGD(pf)(F): the mean over the front pf of the distance to the nearest point of F; small only when the points are near the front and cover it. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: igd([[0, 1]], [[0, 1], [3, 1]]) is 1.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  pf                   data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_IGD_PLUS "moo.igd_plus"
+/* moo.igd_plus: The inverted generational distance that counts only what a point is worse by, pymoo's IGDPlus(pf)(F): igd with the distance of gd_plus, which never prefers a set that another one dominates. In a recording mojolearn.ops Session it carries gradients in F and pf. Returns value. Example: igd_plus([[1, 0]], [[0, 1]]) is 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  pf                   data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_SPREAD "moo.spread"
+/* moo.spread: How evenly the points of a front of two objectives are spread, the Delta of NSGA-II's paper: with d_i the distances between neighbours along the front, (d_f + d_l + sum |d_i - mean d|) / (d_f + d_l + sum d_i), 0 when they are evenly spaced. d_f and d_l are the distances from the two end points to the ends of the front pf; without pf they are 0 and the spacing alone is measured. In a recording mojolearn.ops Session it carries a gradient in F. Returns value. Example: spread([[0, 3], [1, 2], [3, 0]]) is 1/3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  pf                   data       F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_SCALARIZE "moo.scalarize"
+/* moo.scalarize: Make one number of several objectives, so that a method for one objective can be used on them: in a recorded mojolearn.ops program it follows the objectives, and the saved program is then the function of optimize.minimize. With weights w, objectives f and the ideal point z: 'weighted_sum' is sum w f; 'tchebycheff' is max w |f - z| + rho sum w |f - z|, whose minima reach every point of a front, its hollows too; 'pbi' is the distance along the weights' line plus theta times the distance from it, z being no larger than f; 'asf', the achievement function, is max (f - z) / w + rho sum (f - z) / w; 'epsilon_constraint' is w f of the one objective plus the others' w max(f - epsilon, 0), which for weights large enough holds them at their bounds epsilon. It carries gradients in F, weights and ideal_point or epsilon; where two terms are the largest the first one's is taken. Returns value, (...,), a number for each set of objectives. Example: scalarize([1, 2], [0.5, 0.5]) is 1.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  weights              parameters F64 [...]
+ *   array  ideal_point          parameters F64 [...] (optional)
+ *   array  epsilon              parameters F64 [...] (optional)
+ *   value  method               enum                   construct default "weighted_sum"
+ *   value  objective            union                  construct default 0
+ *   value  theta                number                 construct default 5.0
+ *   value  rho                  number                 construct default 0.0
+ *   value  device               device                 construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_GET_REFERENCE_DIRECTIONS "moo.get_reference_directions"
+/* moo.get_reference_directions: Directions spread evenly over the objectives, pymoo's get_reference_directions('das-dennis', n_dim, n_partitions=): every point of the unit simplex whose numbers are whole multiples of 1 / n_partitions, in ascending order, for 'nsga3' and 'moead'. 'uniform' is the same set. There are (n_partitions + n_dim - 1) choose (n_dim - 1) of them. With scaling the set is drawn toward the middle: each number r becomes scaling r + (1 - scaling) / n_dim. Returns ref_dirs, (H, n_dim). Example: get_reference_directions('das-dennis', 2, 2) is [[0, 1], [0.5, 0.5], [1, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  name                 enum                   construct default null
+ *   value  n_dim                union                  construct default null
+ *   value  n_partitions         union                  construct default null
+ *   value  scaling              union                  construct default null
+ *   value  device               device                 construct default null
+ *   output ref_dirs             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_NONDOMINATED_PARTITIONING "moo.nondominated_partitioning"
+/* moo.nondominated_partitioning: Divide the region above a reference point that the outcomes Y do not dominate into boxes, what BoTorch's NondominatedPartitioning(ref_point, Y).get_hypercell_bounds() answers: the improvement of a new outcome is the volume it dominates in them, so bayesopt.ExpectedHypervolumeImprovement and qExpectedHypervolumeImprovement take them as partitioning. Larger outcomes are better. n outcomes of M objectives make (n + 1)^(M - 1) boxes: for two objectives the steps between the points, for more of them more boxes than BoTorch makes of the same region, so give the outcomes that none dominates, Y[is_non_dominated(Y) == 1]. Returns hypercell_bounds, (2, boxes, M): the lower corners, then the upper ones, infinite where a box has no end. Example: nondominated_partitioning([0, 0], [[1, 2], [2, 1]]) has the lower corners [0, 2], [1, 1] and [2, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Y                    data       F64 [...]
+ *   array  ref_point            parameters F64 [...]
+ *   value  device               device                 construct default null
+ *   output hypercell_bounds     data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_CROWDING_DISTANCE_VJP "moo.crowding_distance_vjp"
+/* moo.crowding_distance_vjp: The gradient of a number in F, given its gradient in the crowding distances: the vector-Jacobian product of crowding_distance, given the same arguments. Between two changes of the points' order a distance moves with its point's two neighbours and with the front's two ends in each objective; an infinite one, and the 0 of a duplicate, move with nothing. Returns grad_F, (n, M).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  grad_distance        gradient   F64 [...]
+ *   array  rank                 data       F64 [...] (optional)
+ *   value  filter_out_duplicates truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output grad_F               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_HYPERVOLUME_VJP "moo.hypervolume_vjp"
+/* moo.hypervolume_vjp: The gradients of a number in F and in the reference point, given its gradient in the hypervolume: the vector-Jacobian product of hypervolume. The derivative in objective k of a point is minus the volume, in the other objectives, that the point has beyond those that are better in k; that in the reference point is the sum of these faces. Where two points share a number it is one of the one-sided derivatives. Returns grad_F, (n, M), and grad_ref_point, (M,). Example: hypervolume_vjp([[1, 3], [2, 2], [3, 1]], [4, 4], 1) has grad_F [[-1, -1], [-1, -1], [-1, -1]] and grad_ref_point [3, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  ref_point            parameters F64 [...]
+ *   array  grad_value           gradient   F64 [...]
+ *   value  maximize             truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output grad_F               data   F64 [...]
+ *   output grad_ref_point       data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_INDICATOR_VJP "moo.indicator_vjp"
+/* moo.indicator_vjp: The gradients of a number in the points and in the front, given its gradient in an indicator: the vector-Jacobian product of gd, gd_plus, igd, igd_plus or spread, as indicator says. It is that of the nearest pairs, or of the neighbours, as they stand; a distance of 0 has the slope 0. Returns grad_F, (n, M), and but for the spread grad_pf, (k, M).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  pf                   data       F64 [...] (optional)
+ *   array  grad_value           gradient   F64 [...]
+ *   value  indicator            enum                   construct default null
+ *   value  device               device                 construct default null
+ *   output grad_F               data   F64 [...]
+ *   output grad_pf              data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_MOO_SCALARIZE_VJP "moo.scalarize_vjp"
+/* moo.scalarize_vjp: The gradients of a number in the objectives, the weights and the point of a scalarization, given its gradient in the values: the vector-Jacobian product of scalarize, given the same arguments. Returns grad_F, of F's shape, grad_weights, of weights', and grad_point, (M,), the gradient in ideal_point or epsilon, with no element where neither was given.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  F                    data       F64 [...]
+ *   array  weights              parameters F64 [...]
+ *   array  grad_outputs         gradient   F64 [...]
+ *   array  ideal_point          parameters F64 [...] (optional)
+ *   array  epsilon              parameters F64 [...] (optional)
+ *   value  method               enum                   construct default "weighted_sum"
+ *   value  objective            union                  construct default 0
+ *   value  theta                number                 construct default 5.0
+ *   value  rho                  number                 construct default 0.0
+ *   value  device               device                 construct default null
+ *   output grad_F               data   F64 [...]
+ *   output grad_weights         data   F64 [...]
+ *   output grad_point           data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_NDIMAGE_ZOOM "ndimage.zoom"
 /* ndimage.zoom: Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
  *   devices cpu, gpu, modes identical, fast
@@ -15562,7 +16197,7 @@
  */
 
 #define MOJOLEARN_FN_ODR_MAKE_MODEL "odr.make_model"
-/* odr.make_model: A model of a fit, what Model(fcn, fjacb, fjacd, extra_args, implicit=...) holds, as one array that ODR and run_odr take: fcn's program, those of its derivatives where they are given, and extra_args' numbers. fcn is odr's. SciPy's estimate, a function that guesses beta0, is not called: give beta0 to ODR. Returns model. Example: make_model(fcn) with a program of b1 x + b0.
+/* odr.make_model: A model of a fit, what Model(fcn, fjacb, fjacd, extra_args, implicit=...) holds, as one array, made on the host, that ODR and run_odr take: fcn's program, those of its derivatives where they are given, and extra_args' numbers. fcn is odr's. SciPy's estimate, a function that guesses beta0, is not called: give beta0 to ODR. Returns model. Example: make_model(fcn) with a program of b1 x + b0.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  extra_args           data       F32 [...] (optional)
  *   value  fcn                  union                  construct default null
@@ -15576,35 +16211,35 @@
  */
 
 #define MOJOLEARN_FN_ODR_UNILINEAR_MODEL "odr.unilinear_model"
-/* odr.unilinear_model: The ready model beta[0] x + beta[1], what unilinear() holds. Its beta0 may be left out, for ones.
+/* odr.unilinear_model: The ready model beta[0] x + beta[1], what unilinear() holds: a few numbers made on the host. Its beta0 may be left out, for ones.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output model                data   U32 [...]
  */
 
 #define MOJOLEARN_FN_ODR_QUADRATIC_MODEL "odr.quadratic_model"
-/* odr.quadratic_model: The ready model (beta[0] x + beta[1]) x + beta[2], what quadratic() holds. Its beta0 may be left out, for ones.
+/* odr.quadratic_model: The ready model (beta[0] x + beta[1]) x + beta[2], what quadratic() holds: a few numbers made on the host. Its beta0 may be left out, for ones.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output model                data   U32 [...]
  */
 
 #define MOJOLEARN_FN_ODR_EXPONENTIAL_MODEL "odr.exponential_model"
-/* odr.exponential_model: The ready model beta[0] + exp(beta[1] x), what exponential() holds. Its beta0 may be left out, for ones.
+/* odr.exponential_model: The ready model beta[0] + exp(beta[1] x), what exponential() holds: a few numbers made on the host. Its beta0 may be left out, for ones.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output model                data   U32 [...]
  */
 
 #define MOJOLEARN_FN_ODR_MULTILINEAR_MODEL "odr.multilinear_model"
-/* odr.multilinear_model: The ready model beta[0] + the sum over x's m variables of beta[j] x[j - 1], what multilinear() holds. Its beta0 may be left out, for ones.
+/* odr.multilinear_model: The ready model beta[0] + the sum over x's m variables of beta[j] x[j - 1], what multilinear() holds: a few numbers made on the host. Its beta0 may be left out, for ones.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output model                data   U32 [...]
  */
 
 #define MOJOLEARN_FN_ODR_POLYNOMIAL_MODEL "odr.polynomial_model"
-/* odr.polynomial_model: The ready model beta[0] + the sum of beta[k] x**power[k - 1] of a one-dimensional x, what polynomial(order) holds: the powers 1 to order, or the ones given. Its beta0 may be left out, for ones.
+/* odr.polynomial_model: The ready model beta[0] + the sum of beta[k] x**power[k - 1] of a one-dimensional x, what polynomial(order) holds: the powers 1 to order, or the ones given. The model is a few numbers made on the host. Its beta0 may be left out, for ones.
  *   devices cpu, gpu, modes identical, fast
  *   value  order                union                  construct default null
  *   value  device               device                 construct default null
@@ -15642,7 +16277,7 @@
  */
 
 #define MOJOLEARN_FN_ODR_DATA_Y_WEIGHTS "odr.data_y_weights"
-/* odr.data_y_weights: The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. Example: make_real_data(x, y, sy=0.5) has 4.
+/* odr.data_y_weights: The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. Example: make_real_data(x, y, sy=0.5) has 4.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 data       U32 [...]
  *   value  device               device                 construct default null
@@ -15650,7 +16285,7 @@
  */
 
 #define MOJOLEARN_FN_ODR_DATA_X_WEIGHTS "odr.data_x_weights"
-/* odr.data_x_weights: The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. Example: with covx = [[2, 1], [1, 1]] it is [[1, -1], [-1, 2]].
+/* odr.data_x_weights: The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. Example: with covx = [[2, 1], [1, 1]] it is [[1, -1], [-1, 2]].
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 data       U32 [...]
  *   value  device               device                 construct default null
@@ -16903,7 +17538,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_BFGS_NEW "optimize.bfgs_new"
-/* optimize.bfgs_new: What a BFGS object holds before initialize: no matrix, and its settings as numbers, which minimize's hess_strategy takes.
+/* optimize.bfgs_new: What a BFGS object holds before initialize, made on the host: no matrix, and its settings as numbers, which minimize's hess_strategy takes.
  *   devices cpu, gpu, modes identical, fast
  *   value  exception_strategy   enum                   construct default "skip_update"
  *   value  min_curvature        union                  construct default null
@@ -16916,7 +17551,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_SR1_NEW "optimize.sr1_new"
-/* optimize.sr1_new: What SciPy's SR1(min_denominator=, init_scale=) holds when it is made, as BFGS does for its own settings.
+/* optimize.sr1_new: What SciPy's SR1(min_denominator=, init_scale=) holds when it is made, as BFGS does for its own settings: a few numbers made on the host.
  *   devices cpu, gpu, modes identical, fast
  *   value  min_denominator      number                 construct default 1e-08
  *   value  init_scale           union                  construct default "auto"
@@ -17741,7 +18376,7 @@
  */
 
 #define MOJOLEARN_FN_OT_DA_TRANSPORT_NEW "ot.da.transport_new"
-/* ot.da.transport_new: What a transport object holds before its fit: empty arrays.
+/* ot.da.transport_new: What a transport object holds before its fit: empty arrays, made on the host.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output cost_                data   F32 [...]
@@ -18181,7 +18816,7 @@
  */
 
 #define MOJOLEARN_FN_PCE_GENERATE_QUADRATURE_BACKWARD "pce.generate_quadrature_backward"
-/* pce.generate_quadrature_backward: The gradient of generate_quadrature in the numbers of the distributions, from the gradient grad of its nodes (of='nodes') or of its weights (of='weights'); order, rule, sparse and growth as they were given there. The numbers are those of the array that dist holds, as generate_expansion_backward has them. rule='gaussian' with a full grid serves every distribution named there: its nodes and weights move with the recurrence's matrix. The other rules and a sparse grid serve distributions with a shift and a scale alone (normal, uniform, exponential, ..), whose nodes move with those and whose weights stand still. A full grid's gradient is summed on the library's device; a sparse grid's is read on the host, where the grid is made. Example: of the uniform law on [-1, 1], -1 + 2 z, whose two nodes of order=1 and rule='gaussian' are z = (1 -+ 1 / sqrt(3)) / 2, with grad of ones it is 2 at the shift and 1, the sum of the z, at the scale.
+/* pce.generate_quadrature_backward: The gradient of generate_quadrature in the numbers of the distributions, from the gradient grad of its nodes (of='nodes') or of its weights (of='weights'); order, rule, sparse and growth as they were given there. The numbers are those of the array that dist holds, as generate_expansion_backward has them. rule='gaussian' with a full grid serves every distribution named there: its nodes and weights move with the recurrence's matrix. The other rules and a sparse grid serve distributions with a shift and a scale alone (normal, uniform, exponential, ..), whose nodes move with those and whose weights stand still. A full grid's gradient is summed on the library's device; a sparse grid's is read on the host, where the grid is made. The answer is formed on the host, where dist's array lies. Example: of the uniform law on [-1, 1], -1 + 2 z, whose two nodes of order=1 and rule='gaussian' are z = (1 -+ 1 / sqrt(3)) / 2, with grad of ones it is 2 at the shift and 1, the sum of the z, at the scale.
  *   devices cpu, gpu, modes identical, fast
  *   array  grad                 gradient   F64 [...]
  *   array  dist                 data       F64 [...]
@@ -23242,7 +23877,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_POLYNOMIAL_LIBRARY "sindy.polynomial_library"
-/* sindy.polynomial_library: The products of the inputs up to a degree, what PolynomialLibrary(degree, ...) holds: 1, x0, x1, x0^2, x0 x1, x1^2, .. in scikit-learn's order. With include_interaction=False the powers of each input alone, x0, x0^2, x1, x1^2; with interaction_only=True products of different inputs alone. Returns the library as one uint32 array, which every function of this module takes. Example: over two inputs the library of degree 2 has six features.
+/* sindy.polynomial_library: The products of the inputs up to a degree, what PolynomialLibrary(degree, ...) holds: 1, x0, x1, x0^2, x0 x1, x1^2, .. in scikit-learn's order. With include_interaction=False the powers of each input alone, x0, x0^2, x1, x1^2; with interaction_only=True products of different inputs alone. Returns the library as one uint32 array, a few words made on the host, which every function of this module takes. Example: over two inputs the library of degree 2 has six features.
  *   devices cpu, gpu, modes identical, fast
  *   value  degree               number                 construct default 2
  *   value  include_interaction  truthy                 construct default true
@@ -23253,7 +23888,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_FOURIER_LIBRARY "sindy.fourier_library"
-/* sindy.fourier_library: The sines and cosines of the inputs, what FourierLibrary(n_frequencies, ...) holds: sin(k x) and cos(k x) for k from 1 to n_frequencies, frequency by frequency, input by input. Example: over one input with n_frequencies=1: sin(1 x0), cos(1 x0).
+/* sindy.fourier_library: The sines and cosines of the inputs, what FourierLibrary(n_frequencies, ...) holds, a few words made on the host: sin(k x) and cos(k x) for k from 1 to n_frequencies, frequency by frequency, input by input. Example: over one input with n_frequencies=1: sin(1 x0), cos(1 x0).
  *   devices cpu, gpu, modes identical, fast
  *   value  n_frequencies        number                 construct default 1
  *   value  include_sin          truthy                 construct default true
@@ -23263,14 +23898,14 @@
  */
 
 #define MOJOLEARN_FN_SINDY_IDENTITY_LIBRARY "sindy.identity_library"
-/* sindy.identity_library: The inputs themselves, what IdentityLibrary() holds: for a model that is linear, or for a table of features of your own given as x.
+/* sindy.identity_library: The inputs themselves, what IdentityLibrary() holds, a few words made on the host: for a model that is linear, or for a table of features of your own given as x.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output feature_library      data   U32 [...]
  */
 
 #define MOJOLEARN_FN_SINDY_CUSTOM_LIBRARY "sindy.custom_library"
-/* sindy.custom_library: Candidate functions of your own, what CustomLibrary(library_functions, ...) holds. Either functions by name, each of one input and applied to every one: 'identity', 'square', 'cube', 'exp', 'log', 'sqrt', 'sin', 'cos', 'tanh', 'sigmoid', 'softplus', 'abs', 'reciprocal', 'relu', 'erf'; or program, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes all the inputs and answers any number of features. A function of your language is never called. Example: custom_library(['exp', 'tanh']) over x0 and x1 has exp(x0), exp(x1), tanh(x0), tanh(x1).
+/* sindy.custom_library: Candidate functions of your own, what CustomLibrary(library_functions, ...) holds, made on the host. Either functions by name, each of one input and applied to every one: 'identity', 'square', 'cube', 'exp', 'log', 'sqrt', 'sin', 'cos', 'tanh', 'sigmoid', 'softplus', 'abs', 'reciprocal', 'relu', 'erf'; or program, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes all the inputs and answers any number of features. A function of your language is never called. Example: custom_library(['exp', 'tanh']) over x0 and x1 has exp(x0), exp(x1), tanh(x0), tanh(x1).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  library_functions    ignored                construct default null
  *   value  function_names       ignored                construct default null
@@ -23282,7 +23917,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_CONCAT_LIBRARY "sindy.concat_library"
-/* sindy.concat_library: The features of several libraries side by side, what ConcatLibrary(libraries) holds. Example: concat_library([polynomial_library(1), fourier_library(1)]) over one input: 1, x0, sin(1 x0), cos(1 x0).
+/* sindy.concat_library: The features of several libraries side by side, what ConcatLibrary(libraries) holds, made on the host. Example: concat_library([polynomial_library(1), fourier_library(1)]) over one input: 1, x0, sin(1 x0), cos(1 x0).
  *   devices cpu, gpu, modes identical, fast
  *   array  libraries            data       U32 [...]
  *   value  device               device                 construct default null
@@ -23290,7 +23925,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_TENSORED_LIBRARY "sindy.tensored_library"
-/* sindy.tensored_library: Every product of a feature of each library, what TensoredLibrary(libraries) holds, those of the last library the fastest. A product's name is the factors' names with a blank between two, the constant's 1 among them: '1 x0'. Example: of polynomial_library(1, include_bias=False) and fourier_library(1) over one input: x0 sin(1 x0), x0 cos(1 x0).
+/* sindy.tensored_library: Every product of a feature of each library, what TensoredLibrary(libraries) holds, those of the last library the fastest; made on the host. A product's name is the factors' names with a blank between two, the constant's 1 among them: '1 x0'. Example: of polynomial_library(1, include_bias=False) and fourier_library(1) over one input: x0 sin(1 x0), x0 cos(1 x0).
  *   devices cpu, gpu, modes identical, fast
  *   array  libraries            data       U32 [...]
  *   value  device               device                 construct default null
@@ -23298,7 +23933,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_GENERALIZED_LIBRARY "sindy.generalized_library"
-/* sindy.generalized_library: Several libraries, each over inputs of its own, and products of some of them, what GeneralizedLibrary(libraries, tensor_array, inputs_per_library) holds: the features of every library, then those of each product. Example: with inputs_per_library=[[0], [1]] the first library sees x0 alone and the second x1 alone.
+/* sindy.generalized_library: Several libraries, each over inputs of its own, and products of some of them, what GeneralizedLibrary(libraries, tensor_array, inputs_per_library) holds, made on the host: the features of every library, then those of each product. Example: with inputs_per_library=[[0], [1]] the first library sees x0 alone and the second x1 alone.
  *   devices cpu, gpu, modes identical, fast
  *   array  libraries            data       U32 [...]
  *   array  tensor_array         data       I64 [...] (optional)
@@ -23308,7 +23943,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_PDE_LIBRARY "sindy.pde_library"
-/* sindy.pde_library: The candidates of a partial differential equation, what PDELibrary(function_library, derivative_order, spatial_grid, ...) holds: function_library's features of the state u, the derivatives of u in space up to derivative_order, u_1 along the first axis, u_11 twice, u_12 along both, and with include_interaction every product of the two. x is then a field, (places .., samples, states), and the target its derivative in time. The derivatives are finite differences of second order on the grid's own places. Example: with function_library=polynomial_library(1, include_bias=False), derivative_order=2 and a grid of one axis: x0, x0_1, x0_11, x0 x0_1, x0 x0_11, which holds Burgers' equation.
+/* sindy.pde_library: The candidates of a partial differential equation, what PDELibrary(function_library, derivative_order, spatial_grid, ...) holds, made on the host: function_library's features of the state u, the derivatives of u in space up to derivative_order, u_1 along the first axis, u_11 twice, u_12 along both, and with include_interaction every product of the two. x is then a field, (places .., samples, states), and the target its derivative in time. The derivatives are finite differences of second order on the grid's own places. Example: with function_library=polynomial_library(1, include_bias=False), derivative_order=2 and a grid of one axis: x0, x0_1, x0_11, x0 x0_1, x0 x0_11, which holds Burgers' equation.
  *   devices cpu, gpu, modes identical, fast
  *   array  function_library     model      U32 [...] (optional)
  *   array  spatial_grid         data       F64 [...] (optional)
@@ -23327,7 +23962,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_WEAK_PDE_LIBRARY "sindy.weak_pde_library"
-/* sindy.weak_pde_library: A PDELibrary in its weak form, what WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, ...) holds: the rows of a regression are K drawn boxes of space and time and not the samples, and every number there is the integral over the box of the feature times (1 - s^2)^p along each axis, s from -1 to 1 across the box. A derivative of the state alone is moved onto that polynomial by parts, and so is the target's derivative in time, so noise in the samples is averaged and never differenced; a function times a derivative is integrated with the derivative a difference on the grid. The integrals are exact for the samples' interpolant that is linear along each axis. The library holds the times, the last axis of its grid: a fit takes x alone, or the same t. library_transform and predict_model answer a row a box. One trajectory, no discrete-time model. Example: for x = 1, 2, 4 at the times 0, 1, 2 with K=1, H_xt=1 and p=1 the feature x is 1/4 + 5/3 + 1 = 35/12.
+/* sindy.weak_pde_library: A PDELibrary in its weak form, what WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, ...) holds, made on the host: the rows of a regression are K drawn boxes of space and time and not the samples, and every number there is the integral over the box of the feature times (1 - s^2)^p along each axis, s from -1 to 1 across the box. A derivative of the state alone is moved onto that polynomial by parts, and so is the target's derivative in time, so noise in the samples is averaged and never differenced; a function times a derivative is integrated with the derivative a difference on the grid. The integrals are exact for the samples' interpolant that is linear along each axis. The library holds the times, the last axis of its grid: a fit takes x alone, or the same t. library_transform and predict_model answer a row a box. One trajectory, no discrete-time model. Example: for x = 1, 2, 4 at the times 0, 1, 2 with K=1, H_xt=1 and p=1 the feature x is 1/4 + 5/3 + 1 = 35/12.
  *   devices cpu, gpu, modes identical, fast
  *   array  function_library     model      U32 [...] (optional)
  *   array  spatiotemporal_grid  data       F64 [...] (optional)
@@ -23343,7 +23978,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_FINITE_DIFFERENCE "sindy.finite_difference"
-/* sindy.finite_difference: A derivative by finite differences, what FiniteDifference(order, d, ...) holds: at every sample the derivative of the polynomial through the samples around it, at the ends of a trajectory through its first or last ones. The weights are those of the samples' own times, so uneven steps keep the order. Example: of order 2 with steps of 1 the derivative of (0, 1, 4) is (0, 2, 4), exact for a parabola.
+/* sindy.finite_difference: A derivative by finite differences, what FiniteDifference(order, d, ...) holds, a few words made on the host: at every sample the derivative of the polynomial through the samples around it, at the ends of a trajectory through its first or last ones. The weights are those of the samples' own times, so uneven steps keep the order. Example: of order 2 with steps of 1 the derivative of (0, 1, 4) is (0, 2, 4), exact for a parabola.
  *   devices cpu, gpu, modes identical, fast
  *   value  order                number                 construct default 2
  *   value  d                    number                 construct default 1
@@ -23356,7 +23991,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_SMOOTHED_FINITE_DIFFERENCE "sindy.smoothed_finite_difference"
-/* sindy.smoothed_finite_difference: A finite difference of smoothed samples, what SmoothedFiniteDifference(...) holds: every sample is first replaced by the value of the polynomial of degree polyorder that fits the window_length samples around it best (Savitzky and Golay's filter; at the ends the fit of the first or last window). A model fitted with it takes its features from the smoothed states too, as PySINDy does.
+/* sindy.smoothed_finite_difference: A finite difference of smoothed samples, what SmoothedFiniteDifference(...) holds, a few words made on the host: every sample is first replaced by the value of the polynomial of degree polyorder that fits the window_length samples around it best (Savitzky and Golay's filter; at the ends the fit of the first or last window). A model fitted with it takes its features from the smoothed states too, as PySINDy does.
  *   devices cpu, gpu, modes identical, fast
  *   value  window_length        number                 construct default 11
  *   value  polyorder            number                 construct default 3
@@ -23371,7 +24006,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_SPECTRAL_DERIVATIVE "sindy.spectral_derivative"
-/* sindy.spectral_derivative: The derivative of a periodic signal through its frequencies, what SpectralDerivative(d, axis) holds: exact for every frequency the samples resolve. The samples are one period, equally spaced, the first one not repeated at the end. It is fftpack.diff along the axis, of a period of as many steps as there are samples. Example: with steps of pi / 2 the derivative of (0, 1, 0, -1), a sine, is (1, 0, -1, 0).
+/* sindy.spectral_derivative: The derivative of a periodic signal through its frequencies, what SpectralDerivative(d, axis) holds, a few words made on the host: exact for every frequency the samples resolve. The samples are one period, equally spaced, the first one not repeated at the end. It is fftpack.diff along the axis, of a period of as many steps as there are samples. Example: with steps of pi / 2 the derivative of (0, 1, 0, -1), a sine, is (1, 0, -1, 0).
  *   devices cpu, gpu, modes identical, fast
  *   value  d                    number                 construct default 1
  *   value  axis                 number                 construct default 0
@@ -23393,7 +24028,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_STLSQ "sindy.stlsq"
-/* sindy.stlsq: Sequentially thresholded least squares, what STLSQ(threshold, alpha, ...) holds: a ridge regression on every feature, those whose coefficient is below the threshold out, a regression on the rest, until none goes. Each target is its own regression.
+/* sindy.stlsq: Sequentially thresholded least squares, what STLSQ(threshold, alpha, ...) holds, a few words made on the host: a ridge regression on every feature, those whose coefficient is below the threshold out, a regression on the rest, until none goes. Each target is its own regression.
  *   devices cpu, gpu, modes identical, fast
  *   value  threshold            number                 construct default 0.1
  *   value  alpha                number                 construct default 0.05
@@ -23410,7 +24045,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_SR3 "sindy.sr3"
-/* sindy.sr3: Sparse relaxed regularized regression, what SR3(reg_weight_lam, regularizer, relax_coeff_nu, ...) holds: the least of |theta c - y|^2 / 2 + lam R(w) + |c - w|^2 / (2 nu) over c and the sparse w, one after the other in turns; w is the answer. Example: for theta = [[1]], y = [2] with regularizer='L1', reg_weight_lam=0.5 it is 1.
+/* sindy.sr3: Sparse relaxed regularized regression, what SR3(reg_weight_lam, regularizer, relax_coeff_nu, ...) holds, a few words made on the host: the least of |theta c - y|^2 / 2 + lam R(w) + |c - w|^2 / (2 nu) over c and the sparse w, one after the other in turns; w is the answer. Example: for theta = [[1]], y = [2] with regularizer='L1', reg_weight_lam=0.5 it is 1.
  *   devices cpu, gpu, modes identical, fast
  *   value  reg_weight_lam       number                 construct default 0.005
  *   value  regularizer          enum                   construct default "L0"
@@ -23429,7 +24064,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_SSR "sindy.ssr"
-/* sindy.ssr: The stepwise sparse regressor, what SSR(alpha, max_iter, criteria, kappa, ...) holds: from every feature one goes a step, of each target its own, and of all the steps the one is taken that is best for all the targets together (kappa), so every target has lost as many. With unbias the features left are fitted once more without the penalty.
+/* sindy.ssr: The stepwise sparse regressor, what SSR(alpha, max_iter, criteria, kappa, ...) holds, a few words made on the host: from every feature one goes a step, of each target its own, and of all the steps the one is taken that is best for all the targets together (kappa), so every target has lost as many. With unbias the features left are fitted once more without the penalty.
  *   devices cpu, gpu, modes identical, fast
  *   value  alpha                number                 construct default 0.05
  *   value  ridge_kw             refuse_unless_default  construct default null
@@ -23445,7 +24080,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_FROLS "sindy.frols"
-/* sindy.frols: Forward regression by orthogonal least squares, what FROLS(kappa, max_iter, alpha, ...) holds: from no feature one comes a step, the one that takes most off the error once those chosen are taken out of it, and of all the steps' models the best is taken (kappa). Each target chooses by itself. With unbias the features chosen are fitted once more without the penalty.
+/* sindy.frols: Forward regression by orthogonal least squares, what FROLS(kappa, max_iter, alpha, ...) holds, a few words made on the host: from no feature one comes a step, the one that takes most off the error once those chosen are taken out of it, and of all the steps' models the best is taken (kappa). Each target chooses by itself. With unbias the features chosen are fitted once more without the penalty.
  *   devices cpu, gpu, modes identical, fast
  *   value  normalize_columns    truthy                 construct default false
  *   value  copy_X               ignored                construct default true
@@ -23460,7 +24095,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_MIOSR "sindy.miosr"
-/* sindy.miosr: The best subset of the features, what MIOSR(target_sparsity, group_sparsity, alpha, ...) holds: of all models with at most target_sparsity coefficients that are not 0, over all targets together, the one of the least |theta c - y|^2 + alpha |c|^2, found by a branch and bound that proves it. A search takes more steps the more features are nearly alike, up to twice as many for each further one: one that does not end in max_nodes steps is refused, never answered by the best so far. Example: for three features of which the third is nearly the sum of the first two, a target that is their sum is found as those two, where FROLS takes the third first.
+/* sindy.miosr: The best subset of the features, what MIOSR(target_sparsity, group_sparsity, alpha, ...) holds, a few words made on the host: of all models with at most target_sparsity coefficients that are not 0, over all targets together, the one of the least |theta c - y|^2 + alpha |c|^2, found by a branch and bound that proves it. A search takes more steps the more features are nearly alike, up to twice as many for each further one: one that does not end in max_nodes steps is refused, never answered by the best so far. Example: for three features of which the third is nearly the sum of the first two, a target that is their sum is found as those two, where FROLS takes the third first.
  *   devices cpu, gpu, modes identical, fast
  *   array  group_sparsity       data       F64 [...] (optional)
  *   value  target_sparsity      union                  construct default 5
@@ -23472,7 +24107,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_CONSTRAINED_SR3 "sindy.constrained_sr3"
-/* sindy.constrained_sr3: SR3 with linear equalities among the coefficients, what ConstrainedSR3(constraint_lhs, constraint_rhs, ...) holds: C c = d for the coefficients of every target together. The equalities hold for c; the sparse w that is answered comes to them as the turns converge and where no constrained coefficient is cut. Example: the two coefficients of one target made equal by constraint_lhs=[[1, -1]], constraint_rhs=[0].
+/* sindy.constrained_sr3: SR3 with linear equalities among the coefficients, what ConstrainedSR3(constraint_lhs, constraint_rhs, ...) holds, made on the host: C c = d for the coefficients of every target together. The equalities hold for c; the sparse w that is answered comes to them as the turns converge and where no constrained coefficient is cut. Example: the two coefficients of one target made equal by constraint_lhs=[[1, -1]], constraint_rhs=[0].
  *   devices cpu, gpu, modes identical, fast
  *   array  constraint_lhs       data       F64 [...]
  *   array  constraint_rhs       data       F64 [...]
@@ -23488,7 +24123,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_ENSEMBLE_OPTIMIZER "sindy.ensemble_optimizer"
-/* sindy.ensemble_optimizer: Many fits of one optimizer to drawn samples or to fewer features, what EnsembleOptimizer(opt, ...) holds: bagging draws n_subset samples for each of n_models models, library_ensemble leaves n_candidates_to_drop drawn features out of each, and every coefficient is the median of the models', or their mean. The draws are counted from random_state, so a call repeated answers the same on every device.
+/* sindy.ensemble_optimizer: Many fits of one optimizer to drawn samples or to fewer features, what EnsembleOptimizer(opt, ...) holds, a few words made on the host: bagging draws n_subset samples for each of n_models models, library_ensemble leaves n_candidates_to_drop drawn features out of each, and every coefficient is the median of the models', or their mean. The draws are counted from random_state, so a call repeated answers the same on every device.
  *   devices cpu, gpu, modes identical, fast
  *   array  opt                  model      U32 [...]
  *   value  bagging              truthy                 construct default false
@@ -23526,7 +24161,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_LIBRARY_FEATURE_NAMES "sindy.library_feature_names"
-/* sindy.library_feature_names: The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. Example: of polynomial_library(2) over one input: ['1', 'x0', 'x0^2'].
+/* sindy.library_feature_names: The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. Example: of polynomial_library(2) over one input: ['1', 'x0', 'x0^2'].
  *   devices cpu, gpu, modes identical, fast
  *   array  feature_library      model      U32 [...]
  *   value  n_features           union                  construct default null
@@ -23726,7 +24361,7 @@
  */
 
 #define MOJOLEARN_FN_SINDY_MODEL_FEATURE_NAMES "sindy.model_feature_names"
-/* sindy.model_feature_names: The names of a model's features, what SINDy(...).get_feature_names() answers, a column of coef each.
+/* sindy.model_feature_names: The names of a model's features, what SINDy(...).get_feature_names() answers, a column each. They are text, made on the host from the library and the shape of coef, whose numbers are not read.
  *   devices cpu, gpu, modes identical, fast
  *   array  coef                 parameters F32 [...] (optional)
  *   array  feature_library      model      U32 [...] (optional)
@@ -26104,7 +26739,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_LINEAR_OPERATOR "sparse.linalg.linear_operator"
-/* sparse.linalg.linear_operator: A linear operator of shape (M, N) by its products, what LinearOperator(shape, matvec, rmatvec, args=...) holds: no matrix is made of it. matvec is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a vector of N values, and then args' numbers, and answers A @ v, M values; rmatvec one that takes M values and the same numbers and answers A.T @ u, N values, for the solvers that multiply by the transpose (lsqr, lsmr, bicg, qmr, svds). A program is taken to be linear in the vector. Its products are float32 and run on the device the solver runs on. Example: with a program that answers [2, 3] * v, linear_operator((2, 2), matvec) holds diag(2, 3).
+/* sparse.linalg.linear_operator: A linear operator of shape (M, N) by its products, what LinearOperator(shape, matvec, rmatvec, args=...) holds: no matrix is made of it. matvec is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a vector of N values, and then args' numbers, and answers A @ v, M values; rmatvec one that takes M values and the same numbers and answers A.T @ u, N values, for the solvers that multiply by the transpose (lsqr, lsmr, bicg, qmr, svds). The operator, its programs and args' numbers, is put together on the host. A program is taken to be linear in the vector. Its products are float32 and run on the device the solver runs on. Example: with a program that answers [2, 3] * v, linear_operator((2, 2), matvec) holds diag(2, 3).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  args                 data       F32 [na] (optional)
  *   value  shape                number_list            construct default null
@@ -26133,7 +26768,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_IDENTITY "sparse.linalg.operator_identity"
-/* sparse.linalg.operator_identity: The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
+/* sparse.linalg.operator_identity: The identity operator of order n, what LinearOperator.identity(n) makes: a few words made on the host. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  device               device                 construct default null
@@ -26151,7 +26786,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_BLOCK_DIAGONAL "sparse.linalg.operator_block_diagonal"
-/* sparse.linalg.operator_block_diagonal: The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. Example: with A = diag(2) and B = diag(3, 4) it is diag(2, 3, 4).
+/* sparse.linalg.operator_block_diagonal: The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. It is put together on the host. Example: with A = diag(2) and B = diag(3, 4) it is diag(2, 3, 4).
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   array  other                data       U32 [uw]
@@ -26161,7 +26796,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_KRONECKER "sparse.linalg.operator_kronecker"
-/* sparse.linalg.operator_kronecker: The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. Example: with A = [[0, 1], [1, 0]] and B = diag(2, 3) its product with [1, 1, 10, 10] is [20, 30, 2, 3].
+/* sparse.linalg.operator_kronecker: The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. The operator is put together on the host. Example: with A = [[0, 1], [1, 0]] and B = diag(2, 3) its product with [1, 1, 10, 10] is [20, 30, 2, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   array  other                data       U32 [uw]
@@ -26171,7 +26806,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_SUM "sparse.linalg.operator_sum"
-/* sparse.linalg.operator_sum: The sum of two operators of one shape, A + B. Example: with A = diag(1, 2) and B the identity it is diag(2, 3).
+/* sparse.linalg.operator_sum: The sum of two operators of one shape, A + B, put together on the host. Example: with A = diag(1, 2) and B the identity it is diag(2, 3).
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   array  other                data       U32 [uw]
@@ -26181,7 +26816,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_DIFFERENCE "sparse.linalg.operator_difference"
-/* sparse.linalg.operator_difference: The difference of two operators of one shape, A - B: A plus -1 times B. Example: with A = diag(1, 2) and B the identity it is diag(0, 1).
+/* sparse.linalg.operator_difference: The difference of two operators of one shape, A - B: A plus -1 times B, put together on the host. Example: with A = diag(1, 2) and B the identity it is diag(0, 1).
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   array  other                data       U32 [uw]
@@ -26191,7 +26826,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_PRODUCT "sparse.linalg.operator_product"
-/* sparse.linalg.operator_product: The product of two operators, A @ B, which applies B first. Example: with A = [[0, 1], [0, 0]] and B = diag(2, 3) its product with [1, 1] is [3, 0].
+/* sparse.linalg.operator_product: The product of two operators, A @ B, which applies B first, put together on the host. Example: with A = [[0, 1], [0, 0]] and B = diag(2, 3) its product with [1, 1] is [3, 0].
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   array  other                data       U32 [uw]
@@ -26201,7 +26836,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_SCALED "sparse.linalg.operator_scaled"
-/* sparse.linalg.operator_scaled: An operator times a number, alpha * A. Example: with A = diag(1, 2) and alpha = 3 it is diag(3, 6).
+/* sparse.linalg.operator_scaled: An operator times a number, alpha * A, put together on the host. Example: with A = diag(1, 2) and alpha = 3 it is diag(3, 6).
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   value  alpha                number                 construct default null
@@ -26211,7 +26846,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_NEGATED "sparse.linalg.operator_negated"
-/* sparse.linalg.operator_negated: The negative of an operator, -A: -1 times A. Example: with A = diag(1, 2) it is diag(-1, -2).
+/* sparse.linalg.operator_negated: The negative of an operator, -A: -1 times A, put together on the host. Example: with A = diag(1, 2) it is diag(-1, -2).
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   value  device               device                 construct default null
@@ -26220,7 +26855,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_POWER "sparse.linalg.operator_power"
-/* sparse.linalg.operator_power: A square operator applied p times, A ** p; p = 0 is the identity. Example: with A = [[1, 1], [0, 1]] and p = 3 its product with [0, 1] is [3, 1].
+/* sparse.linalg.operator_power: A square operator applied p times, A ** p; p = 0 is the identity. It is put together on the host. Example: with A = [[1, 1], [0, 1]] and p = 3 its product with [0, 1] is [3, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   value  p                    number                 construct default null
@@ -26230,7 +26865,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_ADJOINT "sparse.linalg.operator_adjoint"
-/* sparse.linalg.operator_adjoint: The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. Example: with A = [[1, 2], [3, 4]] its product with [1, 0] is [1, 2].
+/* sparse.linalg.operator_adjoint: The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. Example: with A = [[1, 2], [3, 4]] its product with [1, 0] is [1, 2].
  *   devices cpu, gpu, modes identical, fast
  *   array  operator             data       U32 [ow]
  *   value  device               device                 construct default null
@@ -36407,7 +37042,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_ENDS "stats.density_ends"
-/* stats.density_ends: The support of a distribution given by its density, checked: what stats.rv_continuous(density=, a=, b=) holds beside the density itself.
+/* stats.density_ends: The support of a distribution given by its density, checked: what stats.rv_continuous(density=, a=, b=) holds beside the density itself, two numbers made on the host.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  density              union                  construct default null
  *   value  a                    number                 construct default null
@@ -36692,7 +37327,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DENSITY_FIT "stats.density_fit"
-/* stats.density_fit: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+/* stats.density_fit: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). The sample is read where it lies; the parameters are formed on the host. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  data                 data       F64 [...]
  *   array  args                 data       F64 [...] (optional)
@@ -59597,7 +60232,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE "stats.sampling.sampler_random_state"
-/* stats.sampling.sampler_random_state: The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. Example: sampler_random_state(7) is 7, and sampler_random_state() the fixed seed 0.
+/* stats.sampling.sampler_random_state: The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. Example: sampler_random_state(7) is 7, and sampler_random_state() the fixed seed 0.
  *   devices cpu, gpu, modes identical, fast
  *   value  seed                 number                 construct default null
  *   value  device               device                 construct default null
@@ -65823,6 +66458,410 @@
  *   value  fit_intercept        truthy                 fit_data  default true
  *   value  intercept_scaling    number                 fit_data  default 1.0
  *   output l1_min_c             data   F64 
+ */
+
+#define MOJOLEARN_FN_TENSOR_UNFOLD "tensor.unfold"
+/* tensor.unfold: The unfolding of a tensor along a mode, a matrix (tensorly.unfold): row i holds every value whose index along the mode is i, the other modes in their order, the last one fastest. It carries gradients. Example: for the tensor [[[0, 1], [2, 3]], [[4, 5], [6, 7]]], unfold(tensor, 1) is [[0, 1, 4, 5], [2, 3, 6, 7]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   value  mode                 number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output unfolded             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_FOLD "tensor.fold"
+/* tensor.fold: The tensor of a shape whose unfolding along a mode is given (tensorly.fold), unfold's inverse. It carries gradients. Raises ValueError where the shape does not hold as many numbers. Example: fold([[0, 1, 4, 5], [2, 3, 6, 7]], 1, (2, 2, 2)) is [[[0, 1], [2, 3]], [[4, 5], [6, 7]]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  unfolded_tensor      data       F32 [...]
+ *   value  mode                 number                 construct default null
+ *   value  shape                int_list               construct default null
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_MODE_DOT "tensor.mode_dot"
+/* tensor.mode_dot: The product of a tensor with a matrix, or a vector, along a mode (tensorly.tenalg.mode_dot): a matrix (J, I) makes the mode's extent J, a vector of I numbers sums the mode away. It carries gradients to both. Raises ValueError where the extents do not meet. Example: mode_dot([[1, 2], [3, 4]], [[1, 1]], 0) is [[4, 6]], and mode_dot([[1, 2], [3, 4]], [1, 1], 1) is [3, 7].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  matrix_or_vector     data       F32 [...]
+ *   value  mode                 number                 construct default null
+ *   value  transpose            truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_MULTI_MODE_DOT "tensor.multi_mode_dot"
+/* tensor.multi_mode_dot: The product of a tensor with several matrices or vectors, each along a mode of its own (tensorly.tenalg.multi_mode_dot). The modes are those of the tensor as it was given, also behind a vector, which sums its mode away. It carries gradients to the tensor and to each. Raises ValueError where the extents do not meet or a mode is named twice. Example: multi_mode_dot([[1, 2], [3, 4]], [[[1, 1]], [[1, 1]]]), the matrix [[1, 1]] along both modes, is [[10]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  matrix_or_vec_list   data       F32 [...]
+ *   value  modes                int_list               construct default null
+ *   value  skip                 union                  construct default null
+ *   value  transpose            truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_KRONECKER "tensor.kronecker"
+/* tensor.kronecker: The Kronecker product of a list of matrices (tensorly.tenalg.kronecker), the first one's entries slowest. It carries gradients to each. Example: kronecker([[[1, 2]], [[1, 10]]]) is [[1, 10, 2, 20]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrices             data       F32 [...]
+ *   value  skip_matrix          union                  construct default null
+ *   value  reverse              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output product              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_KHATRI_RAO "tensor.khatri_rao"
+/* tensor.khatri_rao: The Khatri-Rao product of a list of matrices (tensorly.tenalg.khatri_rao): column r is the Kronecker product of their columns r, the first one's entries slowest. linalg.khatri_rao is SciPy's product of two matrices or stacks of them. It carries gradients to the matrices, the weights and the mask. Raises ValueError where the numbers of columns differ. Example: khatri_rao([[[1, 2], [3, 4]], [[1, 0], [2, 5]]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  matrices             data       F32 [...]
+ *   array  weights              data       F32 [...] (optional)
+ *   array  mask                 data       F32 [...] (optional)
+ *   value  skip_matrix          union                  construct default null
+ *   value  reverse              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output product              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_INNER "tensor.inner"
+/* tensor.inner: The inner product of two tensors of one shape, the sum of the products of their numbers, or with n_modes the contraction of the last n_modes modes of the first with the first ones of the second (tensorly.tenalg.inner). It carries gradients to both. Raises ValueError where the shapes do not meet. Example: inner([[1, 2], [3, 4]], [[1, 0], [0, 1]]) is 5, and inner([[1, 2], [3, 4]], [[1, 0], [0, 2]], n_modes=1) is [[1, 4], [3, 8]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor1              data       F32 [...]
+ *   array  tensor2              data       F32 [...]
+ *   value  n_modes              union                  construct default null
+ *   value  device               device                 construct default null
+ *   output inner                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_OUTER "tensor.outer"
+/* tensor.outer: The outer product of a list of tensors (tensorly.tenalg.outer): its shape is theirs one after another, and each number the product of one of each. It carries gradients to each. Example: outer([[1, 2], [3, 4]]) of the vectors (1, 2) and (3, 4) is [[3, 4], [6, 8]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensors              data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_UNFOLDING_DOT_KHATRI_RAO "tensor.unfolding_dot_khatri_rao"
+/* tensor.unfolding_dot_khatri_rao: The product of a tensor's unfolding along a mode with the Khatri-Rao product of every factor but that mode's (tensorly.tenalg.unfolding_dot_khatri_rao; MTTKRP): what one step of a CP decomposition solves with. The Khatri-Rao product is not made, so it costs little memory. It carries gradients to the tensor, the weights and the factors. In Python the decomposition is one argument, (weights, factors). Example: for the tensor [[1, 2], [3, 4]] and the factors [[1], [1]] and [[1], [10]], mode 0 gives [[21], [43]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  weights              data       F32 [...] (optional)
+ *   array  factors              data       F32 [...]
+ *   value  mode                 number                 construct default null
+ *   value  device               device                 construct default null
+ *   output mttkrp               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_CP_TO_TENSOR "tensor.cp_to_tensor"
+/* tensor.cp_to_tensor: The tensor of a CP decomposition (tensorly.cp_to_tensor): the sum over the components r of weights[r] times the outer product of column r of every factor. In Python the decomposition is one argument, (weights, factors), what parafac answers. It carries gradients to the weights and the factors. Raises ValueError where the numbers of columns differ. Example: weights [2] and the factors [[1], [2]] and [[3], [4]] give [[6, 8], [12, 16]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  weights              data       F32 [...] (optional)
+ *   array  factors              data       F32 [...]
+ *   array  mask                 data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_TUCKER_TO_TENSOR "tensor.tucker_to_tensor"
+/* tensor.tucker_to_tensor: The tensor of a Tucker decomposition (tensorly.tucker_to_tensor): the core times every factor along its mode. In Python the decomposition is one argument, (core, factors), what tucker answers. It carries gradients to the core and the factors. Example: the core [[2]] and the factors [[1], [2]] and [[3], [4]] give [[6, 8], [12, 16]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  core                 data       F32 [...]
+ *   array  factors              data       F32 [...]
+ *   value  skip_factor          union                  construct default null
+ *   value  transpose_factors    truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_TT_TO_TENSOR "tensor.tt_to_tensor"
+/* tensor.tt_to_tensor: The tensor of a tensor train (tensorly.tt_to_tensor): value (i, j, ..) is the matrix product G_1[:, i, :] G_2[:, j, :] .. of the cores' slices. It carries gradients to the cores. Raises ValueError where two ranks do not meet or the ends are not 1. Example: the cores [[[1], [2]]] and [[[3], [4]]] give [[3, 4], [6, 8]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  factors              data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_TR_TO_TENSOR "tensor.tr_to_tensor"
+/* tensor.tr_to_tensor: The tensor of a tensor ring (tensorly.tr_to_tensor): value (i, j, ..) is the trace of the matrix product of the cores' slices. It carries gradients to the cores. Example: the one core of shape (2, 1, 2) that holds [[1, 2], [3, 4]] gives [5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  factors              data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_TT_MATRIX_TO_TENSOR "tensor.tt_matrix_to_tensor"
+/* tensor.tt_matrix_to_tensor: The tensor of a matrix in tensor train form (tensorly.tt_matrix_to_tensor), its rows' extents and then its columns': of cores (r, I_k, J_k, r') the shape (I_1, .., I_d, J_1, .., J_d). Reshaped to (the product of the I, the product of the J) it is the matrix. It carries gradients to the cores, so a layer can be trained in this form. Example: the cores [[[[1], [2]]]] and [[[[1]], [[3]]]], of the shapes (1, 1, 2, 1) and (1, 2, 1, 1), give [[[[1], [2]], [[3], [6]]]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  factors              data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output tensor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_PARAFAC "tensor.parafac"
+/* tensor.parafac: CANDECOMP/PARAFAC decomposition by alternating least squares (tensorly.decomposition.parafac): R components, each a weight times the outer product of one column of every factor, whose sum is near the tensor. Returns weights (R,) and factors, a list of (I_n, R), and with return_errors the errors. The order and the signs are fixed: components by descending size, the largest entry of every column positive but in the first factor. In Python the answer is a tuple (weights, factors) with the attribute errors and the method to_tensor. In a recording mojolearn.ops Session weights and factors carry gradients to the tensor where the sweeps have come to rest, without mask and fixed_modes, for a rank times the sum of the tensor's extents of at most 4096. Differences from TensorLy: whether to end is looked at every 8 sweeps, by the error of the last two; without normalize_factors a component's size is shared equally by the factors; factors to begin with are init_factors; results are float32. Raises ValueError for a tensor of zeros or fewer than two modes. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803 and the factors (0.4472, 0.8944) and (0.6, 0.8).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  mask                 data       F32 [...] (optional)
+ *   array  init_factors         data       F32 [...] (optional)
+ *   value  rank                 number                 construct default null
+ *   value  n_iter_max           number                 construct default 100
+ *   value  init                 enum                   construct default "svd"
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  normalize_factors    truthy                 construct default false
+ *   value  orthogonalise        union                  construct default false
+ *   value  tol                  number                 construct default 1e-08
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  return_errors        truthy                 construct default false
+ *   value  sparsity             refuse_unless_default  construct default null
+ *   value  l2_reg               number                 construct default 0
+ *   value  cvg_criterion        enum                   construct default "abs_rec_error"
+ *   value  fixed_modes          int_list               construct default null
+ *   value  svd_mask_repeats     ignored                construct default 5
+ *   value  linesearch           truthy                 construct default false
+ *   value  callback             refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output factors              data   F32 [...]
+ *   output errors               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_NON_NEGATIVE_PARAFAC "tensor.non_negative_parafac"
+/* tensor.non_negative_parafac: CP decomposition with factors that are nowhere negative, by multiplicative updates (tensorly.decomposition.non_negative_parafac). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every sweep multiplies each factor by the ratio of what the tensor and the model ask for, so an entry that is 0 stays 0; non_negative_parafac_hals reaches the same fit in fewer sweeps. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  mask                 data       F32 [...] (optional)
+ *   array  init_factors         data       F32 [...] (optional)
+ *   value  rank                 number                 construct default null
+ *   value  n_iter_max           number                 construct default 100
+ *   value  init                 enum                   construct default "svd"
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  tol                  number                 construct default 1e-06
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  normalize_factors    truthy                 construct default false
+ *   value  return_errors        truthy                 construct default false
+ *   value  cvg_criterion        enum                   construct default "abs_rec_error"
+ *   value  fixed_modes          int_list               construct default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output factors              data   F32 [...]
+ *   output errors               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_NON_NEGATIVE_PARAFAC_HALS "tensor.non_negative_parafac_hals"
+/* tensor.non_negative_parafac_hals: CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  mask                 data       F32 [...] (optional)
+ *   array  init_factors         data       F32 [...] (optional)
+ *   value  rank                 number                 construct default null
+ *   value  n_iter_max           number                 construct default 100
+ *   value  init                 enum                   construct default "svd"
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  tol                  number                 construct default 1e-07
+ *   value  random_state         union                  construct default null
+ *   value  sparsity_coefficients refuse_unless_default  construct default null
+ *   value  fixed_modes          int_list               construct default null
+ *   value  nn_modes             refuse_unless_default  construct default "all"
+ *   value  exact                refuse_unless_default  construct default false
+ *   value  verbose              ignored                construct default 0
+ *   value  return_errors        truthy                 construct default false
+ *   value  cvg_criterion        enum                   construct default "abs_rec_error"
+ *   value  normalize_factors    truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output factors              data   F32 [...]
+ *   output errors               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_RANDOMISED_PARAFAC "tensor.randomised_parafac"
+/* tensor.randomised_parafac: CP decomposition by alternating least squares on drawn rows (tensorly.decomposition.randomised_parafac): each factor is fitted to n_samples columns of the unfolding, drawn with replacement, so a sweep of a large tensor costs little. It returns what parafac does. The draws are random_state's, the same on the CPU and on every GPU. The error goes up and down; the fit ends when max_stagnation sweeps found no better one. Differences from TensorLy: those of parafac; max_stagnation is looked at every 8 sweeps. Example: the tensor [[3, 4], [6, 8]] at rank 1 with n_samples=4 has the factors of parafac.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  init_factors         data       F32 [...] (optional)
+ *   value  rank                 number                 construct default null
+ *   value  n_samples            number                 construct default null
+ *   value  n_iter_max           number                 construct default 100
+ *   value  init                 enum                   construct default "random"
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  tol                  number                 construct default 1e-08
+ *   value  max_stagnation       number                 construct default 20
+ *   value  return_errors        truthy                 construct default false
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  callback             refuse_unless_default  construct default null
+ *   value  normalize_factors    truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output factors              data   F32 [...]
+ *   output errors               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_PARAFAC2 "tensor.parafac2"
+/* tensor.parafac2: PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor_slices        data       F32 [...]
+ *   array  init_factors         data       F32 [...] (optional)
+ *   value  rank                 number                 construct default null
+ *   value  n_iter_max           number                 construct default 2000
+ *   value  init                 enum                   construct default "random"
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  normalize_factors    truthy                 construct default false
+ *   value  tol                  number                 construct default 1e-08
+ *   value  nn_modes             refuse_unless_default  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  return_errors        truthy                 construct default false
+ *   value  n_iter_parafac       number                 construct default 5
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output factors              data   F32 [...]
+ *   output projections          data   F32 [...]
+ *   output errors               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_HOSVD "tensor.hosvd"
+/* tensor.hosvd: The higher-order singular value decomposition (De Lathauwer, De Moor and Vandewalle 2000): factor n is the rank[n] leading left singular vectors of the tensor's unfolding along mode n, each with its largest entry positive, and the core is the tensor times the factors' transposes. tucker begins with it. Returns core and factors. They carry gradients to the tensor where the kept singular values of every unfolding differ from all others. Example: the diagonal tensor with 2 at (0, 0, 0) and 1 at (1, 1, 1) at rank 2 has identity factors and itself as the core; at rank 1 the core is [[[2]]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   value  rank                 int_list               construct default null
+ *   value  device               device                 construct default null
+ *   output core                 data   F32 [...]
+ *   output factors              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_TUCKER "tensor.tucker"
+/* tensor.tucker: Tucker decomposition by higher-order orthogonal iteration (tensorly.decomposition.tucker): a core (R_1, .., R_N) and a factor of orthonormal columns for every mode, whose product is near the tensor. From hosvd's factors each one in turn becomes the leading left singular vectors of the tensor times the others' transposes. Returns core and factors, and with return_errors the errors. Core and factors carry gradients to the tensor where the sweeps have come to rest and the kept singular values differ from all others, without mask and fixed_factors, for factors of at most 4096 numbers together. In Python the answer is a tuple (core, factors) with the attribute errors and the method to_tensor. Differences from TensorLy: whether to end is looked at every 4 sweeps; factors to begin with are init_factors; results are float32. Raises ValueError for a rank larger than its mode or a tensor of zeros. Example: a tensor that is the outer product of (3, 4), (1, 0) and (0, 2) at rank 1 has the core [[[10]]] and the factors (0.6, 0.8), (1, 0) and (0, 1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  mask                 data       F32 [...] (optional)
+ *   array  init_factors         data       F32 [...] (optional)
+ *   value  rank                 int_list               construct default null
+ *   value  fixed_factors        int_list               construct default null
+ *   value  n_iter_max           number                 construct default 100
+ *   value  init                 enum                   construct default "svd"
+ *   value  return_errors        truthy                 construct default false
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  tol                  number                 construct default 0.0001
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  device               device                 construct default null
+ *   output core                 data   F32 [...]
+ *   output factors              data   F32 [...]
+ *   output errors               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_PARTIAL_TUCKER "tensor.partial_tucker"
+/* tensor.partial_tucker: Tucker decomposition along some modes (tensorly.decomposition.partial_tucker): the others stay as they are in the core. It compresses a convolution's weights along its channels. Returns what tucker does, a factor for each of modes, and carries gradients as it does. Differences from TensorLy: those of tucker; the errors are an attribute of the answer, with return_errors, and not a second value. Example: the tensor [[3, 4], [6, 8]] at rank 1 along mode 0 has the factor (0.4472, 0.8944) and the core [[6.7082, 8.9443]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  mask                 data       F32 [...] (optional)
+ *   array  init_factors         data       F32 [...] (optional)
+ *   value  rank                 int_list               construct default null
+ *   value  modes                int_list               construct default null
+ *   value  n_iter_max           number                 construct default 100
+ *   value  init                 enum                   construct default "svd"
+ *   value  tol                  number                 construct default 0.0001
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  svd_mask_repeats     ignored                construct default 5
+ *   value  return_errors        truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output core                 data   F32 [...]
+ *   output factors              data   F32 [...]
+ *   output errors               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_NON_NEGATIVE_TUCKER "tensor.non_negative_tucker"
+/* tensor.non_negative_tucker: Tucker decomposition with a core and factors that are nowhere negative, by multiplicative updates (tensorly.decomposition.non_negative_tucker; Kim and Choi 2007). Returns what tucker does. With normalize_factors core and factors carry gradients to the tensor, the zeros held, where the sweeps have come to rest at a fit that the tensor determines (every rank 1; else zeros enough), of at most 64 numbers, without mask. Differences from TensorLy: those of tucker. Example: the tensor [[3, 4], [6, 8]] at rank 1 is found again by tucker_to_tensor of the answer.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   array  mask                 data       F32 [...] (optional)
+ *   array  init_factors         data       F32 [...] (optional)
+ *   value  rank                 int_list               construct default null
+ *   value  n_iter_max           number                 construct default 10
+ *   value  init                 enum                   construct default "svd"
+ *   value  tol                  number                 construct default 0.0001
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  return_errors        truthy                 construct default false
+ *   value  normalize_factors    truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output core                 data   F32 [...]
+ *   output factors              data   F32 [...]
+ *   output errors               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_TENSOR_TRAIN "tensor.tensor_train"
+/* tensor.tensor_train: Tensor train decomposition (tensorly.decomposition.tensor_train; Oseledets 2011; a matrix product state): a core (r, I_n, r') for every mode, whose slices' matrix products are the tensor's values, found by one singular value decomposition a mode. At full ranks it is exact; else the error is within sqrt(N - 1) of the smallest at those ranks. Returns the list of cores, which tt_to_tensor, in Python also the list's own method to_tensor, puts together. They carry gradients to the tensor where the kept singular values of every split differ from all others. A rank larger than a split has is that one's. Example: the tensor [[3, 4], [6, 8]] at rank 1 has the cores (0.4472, 0.8944) and (6.7082, 8.9443).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   value  rank                 int_list               construct default null
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  verbose              ignored                construct default 0
+ *   value  device               device                 construct default null
+ *   output factors              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_TENSOR_TRAIN_MATRIX "tensor.tensor_train_matrix"
+/* tensor.tensor_train_matrix: A matrix in tensor train form (tensorly.decomposition.tensor_train_matrix): the tensor (I_1, .., I_d, J_1, .., J_d) holds a matrix of the rows I_1 .. I_d and the columns J_1 .. J_d, and every core (r, I_k, J_k, r') has a pair of them. A dense layer's weights kept so take the cores' numbers alone. Returns the list of cores, which tt_matrix_to_tensor puts together, with gradients as tensor_train's. Example: the matrix kron([[1, 2]], [[1], [3]]) as a tensor of shape (1, 2, 2, 1) has rank 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   value  rank                 int_list               construct default null
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  verbose              ignored                construct default 0
+ *   value  device               device                 construct default null
+ *   output factors              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_TENSOR_RING "tensor.tensor_ring"
+/* tensor.tensor_ring: Tensor ring decomposition (tensorly.decomposition.tensor_ring; Zhao et al. 2016): a tensor train whose two ends are joined by one rank, its values the traces of the slices' products. Found by one singular value decomposition a mode, from `mode` on. Returns the list of cores, which tr_to_tensor puts together, with gradients as tensor_train's. Raises ValueError where the two ranks beside `mode` together are more than its unfolding has. Example: the tensor [[1, 0], [0, 1]] with the ranks (1, 2, 1) is found again.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   value  rank                 int_list               construct default null
+ *   value  mode                 number                 construct default 0
+ *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  verbose              ignored                construct default 0
+ *   value  device               device                 construct default null
+ *   output factors              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_SYMMETRIC_PARAFAC_POWER_ITERATION "tensor.symmetric_parafac_power_iteration"
+/* tensor.symmetric_parafac_power_iteration: CP decomposition of a symmetric tensor by the power method (tensorly.decomposition.symmetric_parafac_power_iteration): one factor for every mode, its components found one after another, each from n_repeat random starts iterated at once, and taken away before the next. Returns weights (R,), in the order found, and factor (I, R), its columns of length 1. Components at right angles are found exactly. Weights and factor carry gradients to the tensor where the steps have come to rest. Differences from TensorLy: no seed of its own, random_state names one. Raises ValueError where the extents differ. Example: the tensor with 2 at (0, 0, 0) and 1 at (1, 1, 1) at rank 2 has the weights [2, 1] and the identity as the factor.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               data       F32 [...]
+ *   value  rank                 number                 construct default null
+ *   value  n_repeat             number                 construct default 10
+ *   value  n_iteration          number                 construct default 10
+ *   value  verbose              ignored                construct default 0
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output factor               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_TENSOR_ROBUST_PCA "tensor.robust_pca"
+/* tensor.robust_pca: A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, unless return_errors is False, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  mask                 data       F32 [...] (optional)
+ *   value  tol                  number                 construct default 1e-06
+ *   value  reg_E                number                 construct default 1.0
+ *   value  reg_J                number                 construct default 1.0
+ *   value  mu_init              number                 construct default 0.0001
+ *   value  mu_max               number                 construct default 10000000000.0
+ *   value  learning_rate        number                 construct default 1.1
+ *   value  n_iter_max           number                 construct default 100
+ *   value  random_state         ignored                construct default null
+ *   value  return_errors        truthy                 construct default true
+ *   value  verbose              ignored                construct default 1
+ *   value  device               device                 construct default null
+ *   output low_rank             data   F32 [...]
+ *   output sparse               data   F32 [...]
+ *   output errors               data   F32 [...]
  */
 
 #define MOJOLEARN_FN_TREE_EXPORT_TEXT "tree.export_text"
