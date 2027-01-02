@@ -208,6 +208,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import built_bytes  # noqa: E402  (the digest of a built library's bytes: `same`)
+import verify_inherited  # noqa: E402  (lane w1473: the tests a GPU column may leave out)
 import verify_parts  # noqa: E402  (a unit run as a few processes, and its fresh and carried tests joined)
 KEYS_FORMAT = "mojolearn.verify-unit-keys.v2"            # tools/ops/capi_split.py KEYS_FORMAT
 RECORD_FORMAT = "mojolearn.core-verify-column-record.v1"
@@ -226,7 +227,7 @@ TREE_RECORDS = "docs/tests/latest/release/core-verify"
 STORE = Path(os.environ.get("MOJOLEARN_COLUMN_RECORDS", str(Path.home() / "mojolearn-column-records")))
 #: the verify harness a verdict is reused under (invariant 6)
 HARNESS_FILES = ("tools/ops/core_verify_merge.py", "tools/ops/core_verify_column.sh", "tools/ops/patched_tree.sh",
-                 "tools/release_changed.py", "tools/ops/verify_parts.py")
+                 "tools/release_changed.py", "tools/ops/verify_parts.py", "tools/ops/verify_inherited.py")
 HARNESS_TREES = ("python_capi/mojolearn_capi",)
 HELPER_PREFIX = "libMojolearnMath."
 
@@ -1343,7 +1344,9 @@ def materialize(plan, priors, out):
         row = plan["units"][unit]
         d = Path(out) / "units" / unit
         parts = verify_parts.partition(row.get("run") or [], row.get("names") or {})
-        whole = not row.get("carried") and (len(parts) < 2 or any("," in t for t in row["lanes"]))
+        # (lane w1473: a unit that leaves a test out is asked for by the names of the others)
+        whole = (not row.get("carried") and unit not in (plan.get("inherited") or {})
+                 and (len(parts) < 2 or any("," in t for t in row["lanes"])))
         for k, tests in enumerate([[]] if whole else parts):
             (d / "parts" / str(k)).mkdir(parents=True, exist_ok=True)
             if tests:
@@ -1497,7 +1500,15 @@ def cmd_plan(args):
     units = [u for u in re.split(r"[\s,]+", args.units or "") if u]
     now = _now(args)
     priors = _priors(args)
-    plan = decide(units, now, priors, allow_owed=args.allow_owed, lanes=index_lanes(), facts=_facts(args, priors))
+    lanes = index_lanes()
+    # lane w1473 (tools/ops/verify_inherited.py): what this column leaves out, only when asked: its units' tests are the others
+    skipped = {u: t for u, t in (verify_inherited.left_out(lanes, args.name) if args.inherit else {}).items() if u in units}
+    (out / verify_inherited.NOTE).unlink(missing_ok=True)
+    if skipped:
+        (out / verify_inherited.NOTE).write_text(json.dumps(skipped, indent=1, sort_keys=True) + "\n")
+        lanes = verify_inherited.without(lanes, skipped)
+    plan = decide(units, now, priors, allow_owed=args.allow_owed, lanes=lanes, facts=_facts(args, priors))
+    plan["inherited"] = skipped
     (out / "library-form").write_text(now["form"] + "\n")
     (out / "device").write_text(now["device"] + "\n")
     (out / "beside.json").write_text(json.dumps(now["beside"], indent=1, sort_keys=True) + "\n")
@@ -1559,6 +1570,8 @@ def main(argv=None):
                        help="with no --facts: this column's records (store, then the tree's) give the facts; '' none")
         if name == "plan":
             p.add_argument("--out", required=True)
+            p.add_argument("--inherit", action="store_true",
+                           help="leave out the tests whose bits follow from others' (tools/ops/verify_inherited.py; a GPU column alone)")
         else:
             p.add_argument("--column", default="", help="with no --prior: this machine's store and the tree's record")
             p.add_argument("--record-all", action="store_true", help="no prior: every unit CHANGED")

@@ -25,6 +25,9 @@ It ADMITS when:
     states, judged in the same fit as its digest: one wrong answer that every column shares would agree across them
     and still be wrong); each column's answers are counted (CORRECT, NONE: digest only, listed in
     src/core/verify_expectations.tsv; UNJUDGED; ABSENT: a document of a library before the answer)
+  - (lane w1473) every test that a GPU column left out ("inherited" in its document: a run with --inherit) follows from tests
+    that ran and matched on that same column, and ran and matched itself on the CPU columns given (tools/ops/verify_inherited.py).
+    admit.json lists them under "inherited" with that evidence, apart from "lanes": they are not runs
 
 Exit 0 admitted; 1 a lane disagrees across columns, was refused or answered WRONG; 2 usage or an unreadable / wrong document. The
 lanes whose digest differs from the recorded reference on every column alike are listed (`moved`): this version's
@@ -45,6 +48,7 @@ EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: `cpu` and ONE column per vendor)
+import verify_inherited  # noqa: E402  (lane w1473: the tests a GPU column left out, and what stands in their place)
 
 #: ONE VERIFICATION PER VENDOR (AGENTS.md, Andrew 2026-12-20): the CPU columns (`cpu`, x86-64 Linux; `cpu-arm64-macos`,
 #: Arm macOS: AGENTS.md "Two CPU architectures at the release") and each vendor's word, however many targets a vendor
@@ -164,9 +168,16 @@ def admit(version, reports):
             disagree.append({"lane": key[1], "kind": key[0], "digests": by_column})
     moved_alike = [{"lane": k[1], "kind": k[0], "columns": cols} for k, cols in sorted(moved.items())
                    if len(set(lanes.get(k, {}).values())) == 1]
-    code = 1 if (disagree or refused or wrong) else 0
+    # lane w1473: what a column left out because its bits follow from other tests' there (tools/ops/verify_inherited.py)
+    try:
+        inherited, unfounded = verify_inherited.judged({c: d for c, (d, _s) in docs.items()}, tuple(c for c in docs if release_targets.is_cpu_column(c)))
+    except (OSError, verify_inherited.TableError) as e:
+        raise Refused("core_verify_admit: a column left tests out, and what they follow from does not read: %s" % e)
+    code = 1 if (disagree or refused or wrong or unfounded) else 0
     return {"format": ADMIT_FORMAT, "version": version, "schema_hash": schemas.pop(), "columns": columns,
             "lanes": len(lanes), "disagree": disagree, "refused": refused, "moved": moved_alike, "wrong": wrong,
+            # never runs: no digest of these is in "lanes" for their column
+            "inherited": inherited, "unfounded": unfounded,
             "verdict": "ADMITTED" if code == 0 else "NOT ADMITTED", "exit": code}
 
 
@@ -202,6 +213,10 @@ def main(argv=None):
         print("REFUSED %s on %s: %s" % (r["lane"], r["column"], str(r["text"])[:160]))
     for r in doc["wrong"][:40]:
         print("WRONG ANSWER %s on %s: %s" % (r["lane"], r["column"], str(r["text"])[:160]))
+    for r in doc["inherited"][:40]:
+        print("INHERITED %s on %s: not run there; its bits follow from %d tests that ran and matched there" % (r["lane"], r["column"], r["evidence"]))
+    for r in doc["unfounded"][:40]:
+        print("NOT INHERITED %s on %s: %s" % (r["lane"], r["column"], r["text"][:160]))
     print("core_verify_admit: %d lanes, %d disagree, %d refused, %d wrong answers, %d moved alike on every column; %s"
           % (doc["lanes"], len(doc["disagree"]), len(doc["refused"]), len(doc["wrong"]), len(doc["moved"]),
              doc["verdict"]))

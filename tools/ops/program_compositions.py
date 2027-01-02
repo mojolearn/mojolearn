@@ -313,6 +313,8 @@ class Program:
             one = applied(op, words, [self.value(r, x, made) for r in refs], unit)
             if one is None or not all(map(math.isfinite, one.v)):
                 return None
+            if unit == UNIT:  # (a kernel of float32 reads and writes a number below the least normal one as 0)
+                one.v = [0.0 if abs(v) < 2.0 ** -126 else v for v in one.v]
             made.append(one)
         return made
 
@@ -615,6 +617,10 @@ def pass_programs():
     p.put("MATMUL", [v, constants(draw, p, 4, 2)])
     draw, p = begun("number_fold", 1, 7)
     p.put("SUM", [quotient(p, p.put("TANH", ["x"]))], axis=1)
+    # a constant that float32's kernels read as 0, times a large one: 0 as the run computes it, 1e-10 where the plain product is taken
+    draw, p = begun("number_fold_below_normal", 1, 7)
+    v = p.put("MUL", [p.put("FULL", [], rows=1, cols=1, value=1e-40), p.put("FULL", [], rows=1, cols=1, value=1e30)])
+    p.put("ADD", [p.put("TANH", ["x"]), p.put("SCALE", [v], factor=1e10)])
     draw, p = begun("dead_intermediates", 2, 6)
     v = reshapes(draw, p, p.put("SIN", ["x"]), ((1, 12), (3, 4), (4, 3)))
     v = p.put("MATMUL", [p.put("TANH", [v]), constants(draw, p, 3, 3)])
@@ -867,12 +873,14 @@ def pass_tests(programs):
         if values is None:
             raise Refused("the program of the pass %s has no value" % word)
         name = "pass-" + word.replace("_", "-")
-        fires = [p for p in (PASSES if word == "every-pass" else (word,)) if p != "dead_intermediates"]  # (that pass reports no work of its own)
-        said = "A program on which %s has work: %s." % ("every graph pass of an identical build" if word == "every-pass" else "the pass " + word, words_of(program))
+        # (dead_intermediates reports no work of its own; a pass may leave an operation on a number below the least normal one alone)
+        fires = [p for p in (PASSES if word == "every-pass" else (word,)) if p in PASSES and p != "dead_intermediates"]
+        said = ("A program of every graph pass's work: %s." if word == "every-pass" else "A program on which the pass " + word + " has work: %s." if word in PASSES
+                else "A product of constants one of which float32's kernels read as 0, where a fold must answer what the run does: %s.") % words_of(program)
         for how, twin in (("written", None), ("optimized", name + ".written")):
             calls = Calls()
             p = calls.captured(program, x)
-            if twin:
+            if twin and fires:
                 calls.calls.append({"on": p, "method": "validate",
                                     "expect": [{"name": "report", "contains": "\"pass\": \"%s\",\n      \"nodes\": [\n        " % one} for one in fires]})
             calls.run(p, [array(x)], "optimize" if twin else "dynamic_shapes", stated("outputs.0", values[-1]), True)
@@ -1147,7 +1155,7 @@ SESSION_CALLS = {"tensor", "full", "capture", "save", "load_program", "run"} | s
 
 def inherited(lane, marks, covered, codes, evidence):
     """(the evidence: [tests], why not): whether a test's bits on a GPU column follow from others'. `lane`: the test as written. `marks`:
-    {function: its mark}. `evidence`: {a function: [the tests that digest a call of it on every column]}. A test follows where
+    {function: its mark}. `evidence`: {a function: [the tests whose digest a call of it goes into, run on every column]}. A test follows where
       1. it calls a marked function, and STATES the program's words ("int_words") in every such call: they say what ran, and the CPU column
          holds the function to them;
       2. each stated program lies in what the composition tests cover (`Cover.lacks`);
@@ -1175,10 +1183,51 @@ def inherited(lane, marks, covered, codes, evidence):
         if c.get("function"):
             tests_of = [t for t in evidence.get(c["function"], ()) if t != lane["lane"]]
             if not tests_of:
-                return [], "it calls %s, which no test of its own digests on every column" % c["function"]
+                return [], "it calls %s, which no other test calls on every column" % c["function"]
             found += tests_of
         elif c.get("make") not in (None, "UserObjective") or ("make" not in c and c.get("method") not in SESSION_CALLS):
             return [], "it asks %s, which the composition tests do not" % (c.get("make") or c.get("method"))
     if lane.get("resident") or "column" in lane or lane.get("estimator") != "Session":
         return [], "it is a test of a place or of another object"
     return sorted(set(covered.tests) | set(found)), ""
+
+
+def states_a_program(lane, marks):
+    """Whether a test states the words of a marked function's program: one that may follow."""
+    return any(c.get("function") in marks and any(e.get("name") == "int_words" for e in c.get("expect") or ()) for c in lane.get("calls") or ())
+
+
+def inheritance(src, functions):
+    """[(a test, whether it follows, the marked functions it calls, its programs' classes, their greatest depth, the evidence or why not)] of every
+    test that calls a marked function, by name. `functions`: {path: its schema row}. Only the files that name one are read as JSON."""
+    marks = {path: f["composed"] for path, f in functions.items() if "composed" in f}
+    if not marks:
+        return []
+    texts = {path: path.read_text(encoding="utf-8") for path in sorted((src / "core" / "schema" / "verify_lanes.d").glob("*.json"))}
+
+    def that_name(paths):
+        """The tests of the files that call one of these functions."""
+        wanted = tuple('"%s"' % p for p in paths)
+        return [x for text in texts.values() if any(w in text for w in wanted) for x in json.loads(text)["lanes"]
+                if any(c.get("function") in paths for c in x.get("calls") or ())]
+    codes, covered = lowered_codes(src), cover(src)
+    named = {x["lane"]: x for x in that_name(set(marks))}
+    may = {name for name, x in named.items() if states_a_program(x, marks)}
+    # (the functions beside them, and the tests that run these on every column: never one that may itself be left out)
+    beside = {c["function"] for name in may for c in named[name]["calls"] if c.get("function") and c["function"] not in marks}
+    evidence = {}
+    for x in that_name(beside) if beside else ():
+        if x["lane"] in may or "column" in x:
+            continue
+        for c in x["calls"]:
+            if c.get("function") in beside:
+                evidence.setdefault(c["function"], set()).add(x["lane"])
+    out = []
+    for name in sorted(named):
+        x = named[name]
+        tests_of, why = inherited(x, marks, covered, codes, {f: sorted(t) for f, t in evidence.items()})
+        graphs = [record_graph(e["values"], codes) for c in x["calls"] if c.get("function") in marks for e in c.get("expect") or ()
+                  if e.get("name") == "int_words"]
+        out.append((name, not why, sorted({c["function"] for c in x["calls"] if c.get("function") in marks}),
+                    sorted(classes_of({op for g in graphs for op, _ in g})), max([facts(g)[2] for g in graphs], default=0), tests_of if not why else why))
+    return out

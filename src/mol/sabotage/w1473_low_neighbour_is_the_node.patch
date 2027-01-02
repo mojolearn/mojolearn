@@ -1,0 +1,8 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -201,3 +201,3 @@
+                 var up = self.planes_of(e, a, axis.half + k, axis.n)
+-                var down = self.planes_of(e, a, axis.half - k, axis.n)
++                var down = self.planes_of(e, a, axis.half, axis.n)  # SABOTAGE w1473-low-neighbour-is-the-node
+                 var pair = self.w.plus(up, down) if even else self.w.less(up, down)

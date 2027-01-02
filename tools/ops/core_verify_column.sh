@@ -126,12 +126,14 @@ unit_timeout=600    # --unit-timeout SECONDS: a unit still running then is stopp
 reuse_priors=()     # --reuse-unchanged PRIOR (repeatable): take a unit UNCHANGED against a prior (tools/release_changed.py)
 workers_asked=""    # --workers N: units at once (default: from the cores and the measured memory per unit)
 version_probe=0     # --version-probe: THE VERSION PROBE after the units (below; the CPU column of a release)
+inherit=0           # --inherit (lane w1473): a GPU column leaves out the tests whose bits follow from others' (tools/ops/verify_inherited.py)
 installed=0         # --installed: the units and the tamper test run the INSTALLED package's public command (header)
 models_dir=""       # --models-dir DIR: the package's models directory (THE PACKAGED MODELS below; default the checkout's)
 while [ $# -gt 0 ]; do
     case "$1" in
         --models-dir) models_dir=${2:?"--models-dir needs the package's models directory"}; shift 2 ;;
         --version-probe) version_probe=1; shift ;;
+        --inherit) inherit=1; shift ;;
         --installed) installed=1; shift ;;
         --units) units_asked=${2:?--units needs a comma list of units}; shift 2 ;;
         --unit-timeout) unit_timeout=${2:?--unit-timeout needs seconds}; shift 2 ;;
@@ -162,7 +164,7 @@ done
 # unit started at once) or divide the threads by zero: refused
 [[ "$unit_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --unit-timeout is a positive number of seconds, got '$unit_timeout'" >&2; exit 2; }
 [ -z "$workers_asked" ] || [[ "$workers_asked" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --workers is a positive count, got '$workers_asked'" >&2; exit 2; }
-[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--models-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--installed] [--poison-arm band|overread|no-band | --poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--models-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--inherit] [--installed] [--poison-arm band|overread|no-band | --poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
 [ -z "$poison_patch" ] || [ -z "$poison_dir" ] || { echo "core_verify_column: --poison-arm builds its own library: not with --poison-lib-dir" >&2; exit 2; }
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do
     [ -d "$p" ] || [ -f "$p" ] || { echo "core_verify_column: --reuse-unchanged $p is neither a run's OUT directory nor a record file" >&2; exit 2; }
@@ -306,11 +308,14 @@ if [ "$installed" = 1 ] && [ -z "$models_dir" ]; then
 fi
 plan_args=(--lib-dir "$libdir" --name "$name" --out "$out" --units "$units_merged" --models-dir "$plan_models")
 [ "$allow_owed" = 1 ] && plan_args+=(--allow-owed)
+# (lane w1473: what is left out is named in OUT/inherited.json, in the column's document and in its log, never as a test that ran; the
+# admission lists it as inherited only where the tests it follows from matched on this very column. The CPU library leaves nothing out)
+[ "$inherit" = 1 ] && plan_args+=(--inherit)
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do plan_args+=(--prior "$p"); done
 if ! "$PY" "$ROOT/tools/release_changed.py" plan "${plan_args[@]}" > "$out/reuse-plan.log" 2>&1; then
     echo "reuse plan failed (reuse-plan.log): every unit runs" >> "$out/SUMMARY.txt"
     for u in $units_merged; do rm -rf "$out/units/$u"; done
-    rm -f "$out/unit-keys.json"
+    rm -f "$out/unit-keys.json" "$out/inherited.json"
 fi
 echo "$(tail -n 1 "$out/reuse-plan.log" 2> /dev/null)" >> "$out/SUMMARY.txt"
 # the processes to run, "<unit>/<k>", unit by unit in the order above (longest first)

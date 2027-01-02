@@ -362,6 +362,9 @@ def job(argv):
                     help="then tools/ops/capi_gpu_gate_job.sh (installed wheels; CAPI_VERIFY=quick)")
     ap.add_argument("--record-all", action="store_true", default=os.environ.get("CORE_RECORD_ALL") == "1",
                     help="take no unit from a prior record: every unit of every column runs (CORE_RECORD_ALL=1)")
+    ap.add_argument("--inherit", action="store_true", default=os.environ.get("CORE_INHERIT") == "1",
+                    help="(lane w1473) leave out the tests of composed functions whose bits follow from the composition tests, and say so in "
+                         "the column's document (tools/ops/verify_inherited.py; CORE_INHERIT=1). Off: every test runs")
     args = ap.parse_args(argv)
     if not (args.candidate_tag and args.columns and args.out):
         ap.error("needs --candidate-tag (CAPI_CANDIDATE_TAG), --columns (CORE_COLUMNS) and --out (MOJOLEARN_RESULTS_DIR)")
@@ -407,7 +410,7 @@ def job(argv):
             reuse = [a for p in priors for a in ("--reuse-unchanged", str(p))]
             with open(out / ("%s.log" % c), "w") as log:
                 rc = subprocess.run(["bash", str(ROOT / COLUMN_TOOL), "--target", target(c), "--mode", "identical",
-                                     "--lib-dir", str(lib), *reuse, str(out / c)], stdout=log,
+                                     "--lib-dir", str(lib), *reuse, *(["--inherit"] if args.inherit else []), str(out / c)], stdout=log,
                                     stderr=subprocess.STDOUT, cwd=str(ROOT),
                                     env=dict(os.environ, PYTHON=colpy)).returncode
             # this box's record of the column, for its next run, and (with the map, a green column only) put in R2 for
