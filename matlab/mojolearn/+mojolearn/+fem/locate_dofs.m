@@ -2,7 +2,7 @@ function varargout = locate_dofs(varargin)
 %LOCATE_DOFS  The unknowns that lie on facets: of the nodes on the facets whose number in facet_tags is tag (on every facet given, with tag None), ascending. With block_size above 1 a node has that many unknowns, node * block_size + component: all of them, or the one of component. What a Dirichlet condition holds: dirichlet_bc takes them. Raises ValueError for a facet with the tag that is no facet of exactly one cell. Example: on create_interval(2), locate_dofs(points, cells, facets, facet_tags, 2) is [2].
 %   [dofs] = mojolearn.fem.locate_dofs(points, cells, facets, facet_tags, tag, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     points: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+%     points: an array (F32/F64). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
 %     cells: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
 %     facets: an array (I32), optional. The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
 %     facet_tags: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.

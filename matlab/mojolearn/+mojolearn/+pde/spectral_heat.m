@@ -2,10 +2,11 @@ function varargout = spectral_heat(varargin)
 %SPECTRAL_HEAT  The heat equation on the periodic box, exact in time: each Fourier mode decays by exp(-diffusivity |k|^2 t).
 %   [u] = mojolearn.pde.spectral_heat(u0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     u0: an array (F32). The field at the start, one value for each grid point.
+%     u0: an array (F32/F64). The field at the start, one value for each grid point.
 %     diffusivity: The diffusivity, >= 0 (float, required).
 %     t: The time, >= 0 (float, required).
 %     length: The box's side: one number, or one per axis (each > 0) (float|tuple|list, default 6.283185307179586).
+%     dtype: The precision of the transforms and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: u
 %     u: The field at time t, the input's shape.

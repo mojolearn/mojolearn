@@ -27,26 +27,28 @@ __all__ = [
 class CubicSpline(_FittedObject):
     """A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t."""
 
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     X: NDArray
     grid_points: NDArray
-    def __init__(self, coeffs: ArrayLike, t: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, coeffs: ArrayLike, t: ArrayLike | None = ..., *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def evaluate(self, t: ArrayLike) -> NDArray:
-        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32."""
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64."""
     def derivative(self, t: ArrayLike, nu: Int = ...) -> NDArray:
-        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32."""
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64."""
 
 class LinearInterpolation(_FittedObject):
     """A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one."""
 
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     X: NDArray
     grid_points: NDArray
-    def __init__(self, coeffs: ArrayLike, t: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, coeffs: ArrayLike, t: ArrayLike | None = ..., *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def evaluate(self, t: ArrayLike) -> NDArray:
-        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32."""
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64."""
     def derivative(self, t: ArrayLike, nu: Int = ...) -> NDArray:
-        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32."""
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64."""
 
 class NeuralCDE(_FittedObject):
     """A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels."""
@@ -72,20 +74,20 @@ class NeuralCDE(_FittedObject):
     def predict(self, coeffs: ArrayLike, t: ArrayLike | None = ...) -> NDArray:
         """What a NeuralCDE with the weights given answers for series given as control paths, float32: output_channels numbers a series, the classes' scores before the softmax for a model fitted with loss='cross_entropy'."""
 
-def cdeint(X: ArrayLike, func: Estimator | None, z0: ArrayLike, t: ArrayLike, adjoint: Literal["discrete", "continuous"] | bool = ..., backend: str = ..., *, grid_points: ArrayLike | None = ..., interpolation: Literal["cubic", "linear"] = ..., args: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853", "euler", "midpoint", "rk4"] = ..., rtol: Float = ..., atol: Float = ..., step_size: Float | None = ..., first_step: Float | None = ..., max_step: Float = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """Solve a controlled differential equation dz(s) = f(s, z(s)) dX(s), that is z'(s) = f(s, z(s)) X'(s), from z(t[0]) = z0, torchcde's cdeint(X, func, z0, t), float32."""
+def cdeint(X: ArrayLike, func: Estimator | None, z0: ArrayLike, t: ArrayLike, adjoint: Literal["discrete", "continuous"] | bool = ..., backend: str = ..., *, grid_points: ArrayLike | None = ..., interpolation: Literal["cubic", "linear"] = ..., args: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853", "euler", "midpoint", "rk4"] = ..., rtol: Float = ..., atol: Float = ..., step_size: Float | None = ..., first_step: Float | None = ..., max_step: Float = ..., dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """Solve a controlled differential equation dz(s) = f(s, z(s)) dX(s), that is z'(s) = f(s, z(s)) X'(s), from z(t[0]) = z0, torchcde's cdeint(X, func, z0, t), in float32 or with dtype='float64' in float64, where the numbers of func's program are the ones that were written and a program that calls the library is refused."""
 
 def cdeint_vjp(X: ArrayLike, func: Estimator | None, z0: ArrayLike, t: ArrayLike, grad_z: ArrayLike, adjoint: Literal["discrete", "continuous"] | bool = ..., *, grid_points: ArrayLike | None = ..., interpolation: Literal["cubic", "linear"] = ..., args: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853", "euler", "midpoint", "rk4"] = ..., rtol: Float = ..., atol: Float = ..., step_size: Float | None = ..., first_step: Float | None = ..., max_step: Float = ..., with_grad_path: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in z0, args and the path X, given its gradient in the states cdeint answers: the vector-Jacobian product of the solve, float32."""
 
-def hermite_cubic_coefficients_with_backward_differences(x: ArrayLike, t: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """The cubic path through a series whose slope at each time is that of the step before it, torchcde's hermite_cubic_coefficients_with_backward_differences(x, t), float32: smooth, and at a time it depends on no later row than the next one."""
+def hermite_cubic_coefficients_with_backward_differences(x: ArrayLike, t: ArrayLike | None = ..., *, dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The cubic path through a series whose slope at each time is that of the step before it, torchcde's hermite_cubic_coefficients_with_backward_differences(x, t), in float32 or with dtype='float64' in float64: smooth, and at a time it depends on no later row than the next one."""
 
 def interpolation_coeffs_vjp(x: ArrayLike, grad_coeffs: ArrayLike, t: ArrayLike | None = ..., interpolation: Literal["linear", "hermite", "natural"] = ..., rectilinear: Int | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in a series, given its gradient in the coefficients that natural_cubic_coeffs ('natural'), hermite_cubic_coefficients_with_backward_differences ('hermite') or linear_interpolation_coeffs ('linear', with its rectilinear) makes of it: the transpose of the interpolation, float32."""
 
-def linear_interpolation_coeffs(x: ArrayLike, t: ArrayLike | None = ..., rectilinear: Int | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), float32: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none."""
+def linear_interpolation_coeffs(x: ArrayLike, t: ArrayLike | None = ..., rectilinear: Int | None = ..., *, dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), in float32 or with dtype='float64' in float64: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none."""
 
 def logsig_windows(x: ArrayLike, depth: Int, window_length: Float, t: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The log-signatures of a series over windows of time, summed up as they come, torchcde's logsig_windows(x, depth, window_length, t): the log-ODE method, by which a long series becomes a short path that a controlled equation follows with one step a window, float32."""
@@ -93,8 +95,8 @@ def logsig_windows(x: ArrayLike, depth: Int, window_length: Float, t: ArrayLike 
 def logsig_windows_vjp(x: ArrayLike, grad_logsignatures: ArrayLike, depth: Int, window_length: Float, t: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in a series, given its gradient in the rows logsig_windows answers: the transpose of the log-signatures at x, float32."""
 
-def natural_cubic_coeffs(x: ArrayLike, t: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), float32."""
+def natural_cubic_coeffs(x: ArrayLike, t: ArrayLike | None = ..., *, dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), in float32 or with dtype='float64' in float64."""
 
 def neural_cde_fit_vjp(coeffs: ArrayLike, y: ArrayLike, weights: ArrayLike, grad_weights: ArrayLike, input_channels: Int, hidden_channels: Int, output_channels: Int, hidden_width: Int = ..., t: ArrayLike | None = ..., *, interpolation: Literal["cubic", "linear"] = ..., method: Literal["euler", "midpoint", "rk4"] = ..., step_size: Float | None = ..., loss: Literal["mse", "cross_entropy"] = ..., epochs: Int = ..., batch_size: Int | None = ..., learning_rate: Float = ..., weight_decay: Float = ..., with_grad_path: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in what a NeuralCDE was fitted from, given its gradient in the weights neural_cde_fit ends with, float32: how the first weights, the paths and the targets move the last weights, through every step of AdamW, for data weighting, for sensitivities and for learning a first point."""

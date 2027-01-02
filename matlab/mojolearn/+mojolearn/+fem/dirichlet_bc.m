@@ -2,10 +2,11 @@ function varargout = dirichlet_bc(varargin)
 %DIRICHLET_BC  A Dirichlet condition applied to an assembled system A x = b: the unknowns of dofs are held at values. The rows and the columns of those unknowns become those of the identity, the columns' parts go to the right side, b - A[:, dofs] values, and b holds the values there, so a symmetric A stays symmetric and the solution has x[dofs] = values. A is a csr matrix, as assemble_matrix answers it, and keeps its stored pattern: returns (data, b), the new stored values of A, to be read with A's own indices and indptr, and the new right side. In a recording mojolearn.ops Session both carry gradients with respect to A's stored values, b and values. Raises ValueError for an unknown named twice and for a row of dofs without a stored diagonal entry. Example: for A = [[2, -1], [-1, 2]] (four stored entries), b = [0, 0], dofs = [1] and values = [3], data is [2, 0, 0, 1] and b is [3, 3].
 %   [data, b] = mojolearn.fem.dirichlet_bc(A, b, dofs, values, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32). The matrix, csr and square.
-%     b: an array (F32). The right side, one number a row of A.
+%     A: an array (F32/F64). The matrix, csr and square.
+%     b: an array (F32/F64). The right side, one number a row of A.
 %     dofs: an array (I32). The unknowns to hold, each once, as locate_dofs answers them.
-%     values: an array (F32), optional. What the unknowns are held at: one number for all of them, or one each. None is 0.
+%     values: an array (F32/F64), optional. What the unknowns are held at: one number for all of them, or one each. None is 0.
+%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: data, b
 %     data: The stored values of the constrained matrix, in A's own pattern.

@@ -6419,7 +6419,7 @@ pub mod cde {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), float32. Piece i, from t[i] to t[i + 1], has four numbers a channel, a, b, 2c and 3d, the four of all channels one behind another: X(s) = a + (b + (2c / 2 + 3d / 3 f) f) f and X'(s) = b + (2c + 3d f) f, f = s - t[i]. The second derivative is 0 at both ends. A missing value (NaN) is no knot: a channel's spline goes through its observed values alone and is read at every time; before the first and after the last observed value it takes that value at the end of the series; a channel with none is 0. The path at a time depends on the whole series: hermite_cubic_coefficients_with_backward_differences and the rectilinear path do not look ahead. Differentiable in x in a recording Session. Example: natural_cubic_coeffs([[0], [1], [0]]) is [[0, 1.5, 0, -1.5], [1, 0, -3, 1.5]].
+    /// The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), in float32 or with dtype='float64' in float64. Piece i, from t[i] to t[i + 1], has four numbers a channel, a, b, 2c and 3d, the four of all channels one behind another: X(s) = a + (b + (2c / 2 + 3d / 3 f) f) f and X'(s) = b + (2c + 3d f) f, f = s - t[i]. The second derivative is 0 at both ends. A missing value (NaN) is no knot: a channel's spline goes through its observed values alone and is read at every time; before the first and after the last observed value it takes that value at the end of the series; a channel with none is 0. The path at a time depends on the whole series: hermite_cubic_coefficients_with_backward_differences and the rectilinear path do not look ahead. Differentiable in x in a recording Session. Example: natural_cubic_coeffs([[0], [1], [0]]) is [[0, 1.5, 0, -1.5], [1, 0, -3, 1.5]].
     ///
     /// Its outputs: `coeffs` (data). Optional arguments through [`NaturalCubicCoeffs`].
     ///
@@ -6430,6 +6430,8 @@ pub mod cde {
     call_builder! { natural_cubic_coeffs => NaturalCubicCoeffs<'a>, F_NATURAL_CUBIC_COEFFS [call] [call_in Session function];
         /// the array `t` (F64).
         t: impl Into<ArrayRef<'a>> = array(c"t", t.into());
+        /// The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -6437,7 +6439,7 @@ pub mod cde {
     }
     static F_NATURAL_CUBIC_COEFFS: FunctionCell = FunctionCell::new(c"cde.natural_cubic_coeffs");
 
-    /// The cubic path through a series whose slope at each time is that of the step before it, torchcde's hermite_cubic_coefficients_with_backward_differences(x, t), float32: smooth, and at a time it depends on no later row than the next one. The first slope is that of the first step. Missing values (NaN) are filled first, on the line between the observed ones beside them, at the ends with the nearest one. The coefficients are laid out as natural_cubic_coeffs'. Differentiable in x in a recording Session. Example: hermite_cubic_coefficients_with_backward_differences([[0], [1], [3]]) is [[0, 1, 0, 0], [1, 1, 4, -3]].
+    /// The cubic path through a series whose slope at each time is that of the step before it, torchcde's hermite_cubic_coefficients_with_backward_differences(x, t), in float32 or with dtype='float64' in float64: smooth, and at a time it depends on no later row than the next one. The first slope is that of the first step. Missing values (NaN) are filled first, on the line between the observed ones beside them, at the ends with the nearest one. The coefficients are laid out as natural_cubic_coeffs'. Differentiable in x in a recording Session. Example: hermite_cubic_coefficients_with_backward_differences([[0], [1], [3]]) is [[0, 1, 0, 0], [1, 1, 4, -3]].
     ///
     /// Its outputs: `coeffs` (data). Optional arguments through [`HermiteCubicCoefficientsWithBackwardDifferences`].
     ///
@@ -6448,6 +6450,8 @@ pub mod cde {
     call_builder! { hermite_cubic_coefficients_with_backward_differences => HermiteCubicCoefficientsWithBackwardDifferences<'a>, F_HERMITE_CUBIC_COEFFICIENTS_WITH_BACKWARD_DIFFERENCES [call] [call_in Session function];
         /// the array `t` (F64).
         t: impl Into<ArrayRef<'a>> = array(c"t", t.into());
+        /// The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -6455,7 +6459,7 @@ pub mod cde {
     }
     static F_HERMITE_CUBIC_COEFFICIENTS_WITH_BACKWARD_DIFFERENCES: FunctionCell = FunctionCell::new(c"cde.hermite_cubic_coefficients_with_backward_differences");
 
-    /// The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), float32: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, which a warning says, as torchcde's; on a GPU the library reads one whole number for it), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].
+    /// The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), in float32 or with dtype='float64' in float64: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, which a warning says, as torchcde's; on a GPU the library reads one whole number for it), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].
     ///
     /// Its outputs: `coeffs` (data). Optional arguments through [`LinearInterpolationCoeffs`].
     ///
@@ -6468,6 +6472,8 @@ pub mod cde {
         t: impl Into<ArrayRef<'a>> = array(c"t", t.into());
         /// The channel that holds the times, for a rectilinear path: it moves in time first, every other channel held at its last observed value, then in the values, so that nothing later than a time is known at it. The path has 2 length - 1 rows and its own knots 0, 1, 2 and so on, so t is not taken with it. None is the ordinary linear path (default `None`).
         rectilinear: Option<i64> = value(c"rectilinear", match rectilinear { Some(v) => Value::Int(v), None => Value::None });
+        /// The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -6528,7 +6534,7 @@ pub mod cde {
     }
     static F_PATH_EVALUATE_VJP: FunctionCell = FunctionCell::new(c"cde.path_evaluate_vjp");
 
-    /// Solve a controlled differential equation dz(s) = f(s, z(s)) dX(s), that is z'(s) = f(s, z(s)) X'(s), from z(t[0]) = z0, torchcde's cdeint(X, func, z0, t), float32. X is a path: a CubicSpline or a LinearInterpolation, which brings its grid_points and interpolation with it, or its coefficients (natural_cubic_coeffs and its companions; the X of a path object) with grid_points and interpolation. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t (one value), z (hidden values) and args' numbers that answers the matrix f, hidden rows of channels numbers; layers and other functions of the library may stand in it. The steps are explicit Runge-Kutta steps: chosen by the error, as integrate.solve_ivp's ('RK45', the default, 'RK23', 'DOP853'), or of a fixed size ('euler', 'midpoint', 'rk4'). Every step ends at the path's next knot at the latest, so the jumps in a path's derivative cost no accuracy and no jump_t is asked for, and every time of t is the end of a step. X, z0 and args with the same axes before their last ones are a batch, on the GPU a thread each, each with its own steps; one without them is shared. Differentiable in z0, args and X in a recording Session, by adjoint. A trajectory whose state is no longer finite, or for which no step is short enough, has NaN at the times it did not reach, and a warning says how many did. Example: with f(z) = z as a (1, 1) matrix, the linear path [[0], [0.5]] and z0 = [1], z(1) = exp(0.5) = 1.648721. torchdiffeq's further options (options, adjoint_method and the like) are not taken.
+    /// Solve a controlled differential equation dz(s) = f(s, z(s)) dX(s), that is z'(s) = f(s, z(s)) X'(s), from z(t[0]) = z0, torchcde's cdeint(X, func, z0, t), in float32 or with dtype='float64' in float64, where the numbers of func's program are the ones that were written and a program that calls the library is refused. X is a path: a CubicSpline or a LinearInterpolation, which brings its grid_points and interpolation with it, or its coefficients (natural_cubic_coeffs and its companions; the X of a path object) with grid_points and interpolation. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t (one value), z (hidden values) and args' numbers that answers the matrix f, hidden rows of channels numbers; layers and other functions of the library may stand in it. The steps are explicit Runge-Kutta steps: chosen by the error, as integrate.solve_ivp's ('RK45', the default, 'RK23', 'DOP853'), or of a fixed size ('euler', 'midpoint', 'rk4'). Every step ends at the path's next knot at the latest, so the jumps in a path's derivative cost no accuracy and no jump_t is asked for, and every time of t is the end of a step. X, z0 and args with the same axes before their last ones are a batch, on the GPU a thread each, each with its own steps; one without them is shared. Differentiable in z0, args and X in a recording Session, by adjoint. A trajectory whose state is no longer finite, or for which no step is short enough, has NaN at the times it did not reach, and a warning says how many did. Example: with f(z) = z as a (1, 1) matrix, the linear path [[0], [0.5]] and z0 = [1], z(1) = exp(0.5) = 1.648721. torchdiffeq's further options (options, adjoint_method and the like) are not taken.
     ///
     /// Its outputs: `z` (data). Optional arguments through [`Cdeint`].
     ///
@@ -6550,11 +6556,11 @@ pub mod cde {
         grid_points: impl Into<ArrayRef<'a>> = array(c"grid_points", grid_points.into());
         /// What the coefficients are of: 'cubic' for natural_cubic_coeffs and hermite_cubic_coefficients_with_backward_differences, 'linear' for linear_interpolation_coeffs and logsig_windows (default `'cubic'`).
         interpolation: &str = value(c"interpolation", Value::Text(interpolation.to_owned()));
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// The Runge-Kutta method: 'RK45' (torchdiffeq's dopri5), 'RK23' and 'DOP853' choose their steps by the error, as integrate.solve_ivp's do; 'euler', 'midpoint' and 'rk4', the classical one, take steps of step_size (default `'RK45'`).
         method: &str = value(c"method", Value::Text(method.to_owned()));
-        /// The relative tolerance of the methods that choose their steps: a step's error is kept under atol + rtol |z|. One under 1.2e-5, float32's own, is taken as that (default `0.0001`).
+        /// The relative tolerance of the methods that choose their steps: a step's error is kept under atol + rtol |z|. One under 1.2e-5, or 2.2e-14 with dtype='float64', is taken as that, and a warning says so, as SciPy's (default `0.0001`).
         rtol: f64 = value(c"rtol", Value::Float(rtol));
         /// The absolute tolerance, not negative (default `1e-06`).
         atol: f64 = value(c"atol", Value::Float(atol));
@@ -6564,6 +6570,8 @@ pub mod cde {
         first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
         /// The longest step of a method that chooses its steps, positive; infinite by default. Every step ends at the next knot at the latest (default `inf`).
         max_step: f64 = value(c"max_step", Value::Float(max_step));
+        /// The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -6598,7 +6606,7 @@ pub mod cde {
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// The Runge-Kutta method: 'RK45' (torchdiffeq's dopri5), 'RK23' and 'DOP853' choose their steps by the error, as integrate.solve_ivp's do; 'euler', 'midpoint' and 'rk4', the classical one, take steps of step_size (default `'RK45'`).
         method: &str = value(c"method", Value::Text(method.to_owned()));
-        /// The relative tolerance of the methods that choose their steps: a step's error is kept under atol + rtol |z|. One under 1.2e-5, float32's own, is taken as that (default `0.0001`).
+        /// The relative tolerance of the methods that choose their steps: a step's error is kept under atol + rtol |z|. One under 1.2e-5, or 2.2e-14 with dtype='float64', is taken as that, and a warning says so, as SciPy's (default `0.0001`).
         rtol: f64 = value(c"rtol", Value::Float(rtol));
         /// The absolute tolerance, not negative (default `1e-06`).
         atol: f64 = value(c"atol", Value::Float(atol));
@@ -6740,18 +6748,18 @@ pub mod cde {
         use crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
         use crate::runtime::{ArrayRef, Outputs};
 
-        pub(super) static ROW_CUBICSPLINE: ObjectRow = ObjectRow { name: "cde.CubicSpline", fit: Some(&super::F_CUBIC_PATH), fit_arrays: &[c"coeffs", c"t"], fit_values: &[c"device"], keeps: &[c"X", c"grid_points"], numbers: &[], takes: &[c"device"], holds: &[c"device"], defaults: &[ObjectRule { param: c"interpolation", value: RuleValue::Word("cubic"), when: None }] };
-        pub(super) static ROW_LINEARINTERPOLATION: ObjectRow = ObjectRow { name: "cde.LinearInterpolation", fit: Some(&super::F_LINEAR_PATH), fit_arrays: &[c"coeffs", c"t"], fit_values: &[c"device"], keeps: &[c"X", c"grid_points"], numbers: &[], takes: &[c"device"], holds: &[c"device"], defaults: &[ObjectRule { param: c"interpolation", value: RuleValue::Word("linear"), when: None }] };
+        pub(super) static ROW_CUBICSPLINE: ObjectRow = ObjectRow { name: "cde.CubicSpline", fit: Some(&super::F_CUBIC_PATH), fit_arrays: &[c"coeffs", c"t"], fit_values: &[c"dtype", c"device"], keeps: &[c"X", c"grid_points"], numbers: &[], takes: &[c"dtype", c"device"], holds: &[c"dtype", c"device"], defaults: &[ObjectRule { param: c"interpolation", value: RuleValue::Word("cubic"), when: None }] };
+        pub(super) static ROW_LINEARINTERPOLATION: ObjectRow = ObjectRow { name: "cde.LinearInterpolation", fit: Some(&super::F_LINEAR_PATH), fit_arrays: &[c"coeffs", c"t"], fit_values: &[c"dtype", c"device"], keeps: &[c"X", c"grid_points"], numbers: &[], takes: &[c"dtype", c"device"], holds: &[c"dtype", c"device"], defaults: &[ObjectRule { param: c"interpolation", value: RuleValue::Word("linear"), when: None }] };
         pub(super) static ROW_NEURALCDE: ObjectRow = ObjectRow { name: "cde.NeuralCDE", fit: Some(&super::F_NEURAL_CDE_INIT), fit_arrays: &[], fit_values: &[c"input_channels", c"hidden_channels", c"output_channels", c"hidden_width", c"random_state", c"device"], keeps: &[c"weights", c"losses"], numbers: &[], takes: &[c"input_channels", c"hidden_channels", c"output_channels", c"hidden_width", c"interpolation", c"method", c"step_size", c"loss", c"epochs", c"batch_size", c"learning_rate", c"weight_decay", c"random_state", c"device"], holds: &[c"input_channels", c"hidden_channels", c"output_channels", c"hidden_width", c"interpolation", c"method", c"step_size", c"loss", c"epochs", c"batch_size", c"learning_rate", c"weight_decay", c"device"], defaults: &[] };
 
-        /// A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation.
+        /// A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients, in the precision dtype names, and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation: a float64 solve takes a path made with dtype='float64'.
         ///
         /// Its core name is `cde.CubicSpline`.
         #[derive(Clone, Debug)]
         pub struct CubicSpline<'a>(HeldFit<'a>);
         held_object!(CubicSpline);
         impl<'a> CubicSpline<'a> {
-            /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `dtype`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(coeffs: impl Into<ArrayRef<'a>>, t: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, CubicSpline<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_CUBICSPLINE);
                 builder = builder.lend(c"coeffs", coeffs.into());
@@ -6759,18 +6767,18 @@ pub mod cde {
                 builder
             }
 
-            /// A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds: run it with `.call()`.
+            /// A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds: run it with `.call()`.
             pub fn evaluate(&self, t: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_CUBICSPLINE_EVALUATE, &self.0).lend(c"times", t.into())
             }
 
-            /// A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds, its own `nu` by name: run it with `.call()`.
+            /// A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds, its own `nu` by name: run it with `.call()`.
             pub fn derivative(&self, t: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_CUBICSPLINE_DERIVATIVE, &self.0).lend(c"times", t.into())
             }
         }
-        static M_CUBICSPLINE_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_PATH_EVALUATE, arrays: &[c"X", c"times", c"grid_points"], values: &[c"interpolation", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
-        static M_CUBICSPLINE_DERIVATIVE: ObjectMethod = ObjectMethod { name: "derivative", cell: &super::F_PATH_EVALUATE, arrays: &[c"X", c"times", c"grid_points"], values: &[c"interpolation", c"nu", c"device"], own: &[OwnValue { name: c"nu", target: c"nu", falls: false }], answers: false, sets: &[ObjectRule { param: c"nu", value: RuleValue::Count(1), when: None }], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_CUBICSPLINE_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_PATH_EVALUATE, arrays: &[c"X", c"times", c"grid_points"], values: &[c"interpolation", c"dtype", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_CUBICSPLINE_DERIVATIVE: ObjectMethod = ObjectMethod { name: "derivative", cell: &super::F_PATH_EVALUATE, arrays: &[c"X", c"times", c"grid_points"], values: &[c"interpolation", c"nu", c"dtype", c"device"], own: &[OwnValue { name: c"nu", target: c"nu", falls: false }], answers: false, sets: &[ObjectRule { param: c"nu", value: RuleValue::Count(1), when: None }], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         impl<'a> From<&'a CubicSpline<'_>> for ArrayRef<'a> {
             fn from(object: &'a CubicSpline<'_>) -> Self {
@@ -6778,14 +6786,14 @@ pub mod cde {
             }
         }
 
-        /// A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation.
+        /// A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows, in the precision dtype names, and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation: a float64 solve takes a path made with dtype='float64'.
         ///
         /// Its core name is `cde.LinearInterpolation`.
         #[derive(Clone, Debug)]
         pub struct LinearInterpolation<'a>(HeldFit<'a>);
         held_object!(LinearInterpolation);
         impl<'a> LinearInterpolation<'a> {
-            /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `dtype`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(coeffs: impl Into<ArrayRef<'a>>, t: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, LinearInterpolation<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_LINEARINTERPOLATION);
                 builder = builder.lend(c"coeffs", coeffs.into());
@@ -6793,18 +6801,18 @@ pub mod cde {
                 builder
             }
 
-            /// A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds: run it with `.call()`.
+            /// A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds: run it with `.call()`.
             pub fn evaluate(&self, t: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LINEARINTERPOLATION_EVALUATE, &self.0).lend(c"times", t.into())
             }
 
-            /// A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds, its own `nu` by name: run it with `.call()`.
+            /// A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds, its own `nu` by name: run it with `.call()`.
             pub fn derivative(&self, t: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LINEARINTERPOLATION_DERIVATIVE, &self.0).lend(c"times", t.into())
             }
         }
-        static M_LINEARINTERPOLATION_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_PATH_EVALUATE, arrays: &[c"X", c"times", c"grid_points"], values: &[c"interpolation", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
-        static M_LINEARINTERPOLATION_DERIVATIVE: ObjectMethod = ObjectMethod { name: "derivative", cell: &super::F_PATH_EVALUATE, arrays: &[c"X", c"times", c"grid_points"], values: &[c"interpolation", c"nu", c"device"], own: &[OwnValue { name: c"nu", target: c"nu", falls: false }], answers: false, sets: &[ObjectRule { param: c"nu", value: RuleValue::Count(1), when: None }], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINEARINTERPOLATION_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_PATH_EVALUATE, arrays: &[c"X", c"times", c"grid_points"], values: &[c"interpolation", c"dtype", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINEARINTERPOLATION_DERIVATIVE: ObjectMethod = ObjectMethod { name: "derivative", cell: &super::F_PATH_EVALUATE, arrays: &[c"X", c"times", c"grid_points"], values: &[c"interpolation", c"nu", c"dtype", c"device"], own: &[OwnValue { name: c"nu", target: c"nu", falls: false }], answers: false, sets: &[ObjectRule { param: c"nu", value: RuleValue::Count(1), when: None }], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         impl<'a> From<&'a LinearInterpolation<'_>> for ArrayRef<'a> {
             fn from(object: &'a LinearInterpolation<'_>) -> Self {
@@ -17746,22 +17754,22 @@ pub mod dae {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. With reset_steps the last row of reset is applied at the end of every accepted step as well. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+    /// Solve a system of differential-algebraic equations of index 1 from t0 to tf, in float32 or with dtype='float64' in float64: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. With reset_steps the last row of reset is applied at the end of every accepted step as well. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times, or in float64, has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
     ///
     /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data), `ts` (data), `interpolants` (data), `y_resets` (data). Optional arguments through [`SolveDae`].
     ///
     /// - `t_span`: The interval (t0, tf); tf may be the smaller. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
-    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n), taken in the precision dtype names. Its algebraic components may be guesses.
     /// - `yp0`: A guess of dy/dt at t0, of y0's shape; None is 0.
     /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
-    /// - `args`: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+    /// - `args`: Numbers for the last inputs of fun, mass and events, in their order, taken in the precision dtype names; every state of a batch has the same.
     /// - `event_times`: Times inside t_span, in the order of the integration and no two alike, at which the state is reset by the last row of reset (or each by a row of its own), as integrate.solve_ivp's; a step ends on each. Without reset the differential components stay as they are and the algebraic ones are found again, for equations that jump at a known time. Read on the host.
     /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
     /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
     /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch without t_eval: a list with each state's times.
-    /// - `y`: The states at t, (n, m), or (B, n, m) for a batch. A batch without t_eval: a list with each state's (n, m) array.
+    /// - `y`: The states at t, (n, m), or (B, n, m) for a batch, float32, or float64 with dtype='float64'. A batch without t_eval: a list with each state's (n, m) array.
     /// - `t_events`: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a state's own.
-    /// - `y_events`: With events: a list with the states at the times of t_events, (k, n) or (B, k, n).
+    /// - `y_events`: With events: a list with the states at the times of t_events, (k, n) or (B, k, n), of y's dtype.
     /// - `nfev`: Evaluations of the equations during the integration, a number or (B,); those of the consistent start are not counted.
     /// - `njev`: Evaluations of their two Jacobians.
     /// - `nlu`: LU factorizations ('Radau' two each time).
@@ -17769,13 +17777,13 @@ pub mod dae {
     /// - `message`: What status means, in words: one text, or a list of B.
     /// - `success`: True when status is not -1.
     /// - `ts`: With dense_output: t0 and the end of every step of the solver, (s + 1,).
-    /// - `interpolants`: With dense_output: the interpolant of every step, a row each, for integrate.OdeSolution.
+    /// - `interpolants`: With dense_output: the interpolant of every step, a row each, for integrate.OdeSolution, of y's dtype.
     /// - `y_resets`: With reset or event_times: a list with the consistent states after the events, as y_events holds the states before them.
     pub fn solve_dae<'a>(t_span: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>) -> SolveDae<'a> { call_of!(SolveDae, array(c"t_span", t_span.into()), array(c"y0", y0.into())) }
     call_builder! { solve_dae => SolveDae<'a>, F_SOLVE_DAE [call] [call_in Session function];
         /// The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (default `None`).
         fun: impl Into<Value> = value(c"fun", fun.into());
-        /// the array `yp0` (F32).
+        /// the array `yp0` (F32/F64).
         yp0: impl Into<ArrayRef<'a>> = array(c"yp0", yp0.into());
         /// 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5 (default `'Radau'`).
         method: &str = value(c"method", Value::Text(method.to_owned()));
@@ -17785,7 +17793,7 @@ pub mod dae {
         dense_output: bool = value(c"dense_output", Value::Bool(dense_output));
         /// The events: a UserObjective whose program takes t, y and args' numbers and answers one value an event (default `None`).
         events: impl Into<Value> = value(c"events", events.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp) (default `None`).
         mass: impl Into<Value> = value(c"mass", mass.into());
@@ -17807,6 +17815,8 @@ pub mod dae {
         event_times: impl Into<ArrayRef<'a>> = array(c"event_times", event_times.into());
         /// Take the state to the last row of reset at the end of every step too, as integrate.solve_ivp's: the projection onto its constraints of a system whose index was reduced (integrate.system_program(model, 'projection')). The differential components are then as the row answers them, and the algebraic ones are found again for them (default `False`).
         reset_steps: bool = value(c"reset_steps", Value::Bool(reset_steps));
+        /// The precision of the computation and of the answers, as integrate.solve_ivp's: None is 'float32'; 'float64' takes y0, yp0, args, mass and the numbers of the programs in float64, admits an rtol down to 2.3e-14, gives the same bits on every device, and has no gradient in a recording Session. A program that calls functions of the library is run in float32 only (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -17856,22 +17866,22 @@ pub mod dae {
     }
     static F_SOLVE_DAE_VJP: FunctionCell = FunctionCell::new(c"dae.solve_dae_vjp");
 
-    /// The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
+    /// The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, in float32 or with dtype='float64' in float64: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to the rounding of the precision. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
     ///
     /// Its outputs: `y` (data), `yp` (data). Optional arguments through [`ConsistentInitialConditions`].
     ///
-    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n), taken in the precision dtype names. Its algebraic components may be guesses.
     /// - `yp0`: A guess of dy/dt at t0, of y0's shape; None is 0.
-    /// - `args`: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
-    /// - `y`: The consistent state, of y0's shape.
-    /// - `yp`: Its slope dy/dt, of the same shape.
+    /// - `args`: Numbers for the last inputs of fun and mass, in their order, taken in the precision dtype names; every state of a batch has the same.
+    /// - `y`: The consistent state, of y0's shape, float32, or float64 with dtype='float64'.
+    /// - `yp`: Its slope dy/dt, of the same shape and dtype.
     pub fn consistent_initial_conditions<'a>(y0: impl Into<ArrayRef<'a>>) -> ConsistentInitialConditions<'a> { call_of!(ConsistentInitialConditions, array(c"y0", y0.into())) }
     call_builder! { consistent_initial_conditions => ConsistentInitialConditions<'a>, F_CONSISTENT_INITIAL_CONDITIONS [call] [call_in Session function];
         /// The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (default `None`).
         fun: impl Into<Value> = value(c"fun", fun.into());
-        /// the array `yp0` (F32).
+        /// the array `yp0` (F32/F64).
         yp0: impl Into<ArrayRef<'a>> = array(c"yp0", yp0.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// The time of the start (default `0.0`).
         t0: f64 = value(c"t0", Value::Float(t0));
@@ -17881,6 +17891,8 @@ pub mod dae {
         rtol: impl Into<Value> = value(c"rtol", rtol.into());
         /// The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold (default `1e-06`).
         atol: impl Into<Value> = value(c"atol", atol.into());
+        /// The precision of the computation and of the answers, as integrate.solve_ivp's: None is 'float32'; 'float64' takes y0, yp0, args, mass and the numbers of the programs in float64, admits an rtol down to 2.3e-14, gives the same bits on every device, and has no gradient in a recording Session. A program that calls functions of the library is run in float32 only (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -18507,7 +18519,7 @@ pub mod dde {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. reset and event_times are solve_ivp's too: an event, or a given time, changes the state, and the integration goes on from there. The equation then reads the jump again a delay later: up to that time a delayed state is the one before the reset, from it on the one after, and a step ends there. Times of events that accumulate end the solve with status -1, its answer up to there kept. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken (a solve with reset or event_times has none); to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
+    /// Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, in float32, or with dtype='float64' in float64. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. reset and event_times are solve_ivp's too: an event, or a given time, changes the state, and the integration goes on from there. The equation then reads the jump again a delay later: up to that time a delayed state is the one before the reset, from it on the one after, and a step ends there. Times of events that accumulate end the solve with status -1, its answer up to there kept. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken (a solve with reset or event_times has none); to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
     ///
     /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `status` (data), `message` (data), `success` (data), `y_resets` (data). Optional arguments through [`SolveDde`].
     ///
@@ -18536,7 +18548,7 @@ pub mod dde {
         history: impl Into<Value> = value(c"history", history.into());
         /// The delays: a positive number, an array with one for each, or, for delays that depend on the time or on the state, a UserObjective whose program takes t, y and args' numbers and answers them. A program's delays must stay positive (default `None`).
         delays: impl Into<Value> = value(c"delays", delays.into());
-        /// the array `y0` (F32).
+        /// the array `y0` (F32/F64).
         y0: impl Into<ArrayRef<'a>> = array(c"y0", y0.into());
         /// The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853' (default `'RK45'`).
         method: &str = value(c"method", Value::Text(method.to_owned()));
@@ -18544,15 +18556,15 @@ pub mod dde {
         t_eval: impl Into<ArrayRef<'a>> = array(c"t_eval", t_eval.into());
         /// The events: a UserObjective whose program takes what f's takes and answers one value an event (default `None`).
         events: impl Into<Value> = value(c"events", events.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
-        /// the array `history_args` (F32).
+        /// the array `history_args` (F32/F64).
         history_args: impl Into<ArrayRef<'a>> = array(c"history_args", history_args.into());
         /// The first step's size, positive and at most the length of t_span; None lets the solver choose (default `None`).
         first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
         /// The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case (default `inf`).
         max_step: f64 = value(c"max_step", Value::Float(max_step));
-        /// The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5 (default `0.001`).
+        /// The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with solve_dde's dtype='float64' (default `0.001`).
         rtol: impl Into<Value> = value(c"rtol", rtol.into());
         /// The absolute tolerance, one number or one a component, not negative (default `1e-06`).
         atol: impl Into<Value> = value(c"atol", atol.into());
@@ -18564,6 +18576,8 @@ pub mod dde {
         reset: impl Into<Value> = value(c"reset", reset.into());
         /// the array `event_times` (F64).
         event_times: impl Into<ArrayRef<'a>> = array(c"event_times", event_times.into());
+        /// The precision of the solve and of y, y_events and y_resets: None is 'float32'. 'float64' takes rtol down to 2.2e-14 and the numbers of the programs as they were written, and gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower. It is refused for a program that calls functions of the library, and a recording mojolearn.ops Session does not differentiate it (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -18596,21 +18610,21 @@ pub mod dde {
         delays: impl Into<Value> = value(c"delays", delays.into());
         /// the array `t_eval` (F64).
         t_eval: impl Into<ArrayRef<'a>> = array(c"t_eval", t_eval.into());
-        /// the array `y0` (F32).
+        /// the array `y0` (F32/F64).
         y0: impl Into<ArrayRef<'a>> = array(c"y0", y0.into());
         /// The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853' (default `'RK45'`).
         method: &str = value(c"method", Value::Text(method.to_owned()));
         /// The events: a UserObjective whose program takes what f's takes and answers one value an event (default `None`).
         events: impl Into<Value> = value(c"events", events.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
-        /// the array `history_args` (F32).
+        /// the array `history_args` (F32/F64).
         history_args: impl Into<ArrayRef<'a>> = array(c"history_args", history_args.into());
         /// The first step's size, positive and at most the length of t_span; None lets the solver choose (default `None`).
         first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
         /// The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case (default `inf`).
         max_step: f64 = value(c"max_step", Value::Float(max_step));
-        /// The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5 (default `0.001`).
+        /// The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with solve_dde's dtype='float64' (default `0.001`).
         rtol: impl Into<Value> = value(c"rtol", rtol.into());
         /// The absolute tolerance, one number or one a component, not negative (default `1e-06`).
         atol: impl Into<Value> = value(c"atol", atol.into());
@@ -20500,6 +20514,8 @@ pub mod fem {
     call_builder! { create_interval => CreateInterval<'a>, F_CREATE_INTERVAL [call] [call_in Session function];
         /// the array `points` (F64).
         points: impl Into<ArrayRef<'a>> = array(c"points", points.into());
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -20522,6 +20538,8 @@ pub mod fem {
         cell_type: &str = value(c"cell_type", Value::Text(cell_type.to_owned()));
         /// The diagonal triangles are cut along: 'right' from a box's low corner to its high one, 'left' the other (default `'right'`).
         diagonal: &str = value(c"diagonal", Value::Text(diagonal.to_owned()));
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -20542,6 +20560,8 @@ pub mod fem {
     call_builder! { create_box => CreateBox<'a>, F_CREATE_BOX [call] [call_in Session function];
         /// 'tetrahedron' or 'hexahedron' (default `'tetrahedron'`).
         cell_type: &str = value(c"cell_type", Value::Text(cell_type.to_owned()));
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -20562,6 +20582,8 @@ pub mod fem {
     call_builder! { create_mesh => CreateMesh<'a>, F_CREATE_MESH [call] [call_in Session function];
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -20595,6 +20617,8 @@ pub mod fem {
         edge: &str = value(c"edge", Value::Text(edge.to_owned()));
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -20616,6 +20640,8 @@ pub mod fem {
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -20684,12 +20710,14 @@ pub mod fem {
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_TABULATE: FunctionCell = FunctionCell::new(c"fem.tabulate");
 
-    /// The matrix of a bilinear form over a mesh, a csr SparseMatrix of float32, assembled on the device, a cell a thread: 'mass', the integral of c u v; 'stiffness', of c grad u . grad v; 'advection', of c (velocity . grad u) v; 'elasticity', of lmbda div u div v + 2 mu eps(u) : eps(v) for a displacement of dim components (mu is coefficient); 'robin', the integral of c u v over the facets with the tag. c is coefficient (one number, one a cell or one a vertex), times program's value at the point where one is given. Entry (i, j) pairs the test function of unknown i with the trial function of unknown j. Every form of one mesh and element has the same stored pattern (an entry for every two unknowns that share a cell, zeros kept), so two matrices are added by adding their data. The entries that meet in one place are added in the order of the cells, in float64, and rounded once: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session data carries gradients with respect to coefficient, lmbda, velocity, points and args (fem.assemble_vjp). Raises ValueError for a cell of no or of negative volume. Example: assemble_matrix('stiffness', [[0], [1], [2]], [[0, 1], [1, 2]]) is [[1, -1, 0], [-1, 2, -1], [0, -1, 1]].
+    /// The matrix of a bilinear form over a mesh, a csr SparseMatrix, assembled on the device, a cell a thread: 'mass', the integral of c u v; 'stiffness', of c grad u . grad v; 'advection', of c (velocity . grad u) v; 'elasticity', of lmbda div u div v + 2 mu eps(u) : eps(v) for a displacement of dim components (mu is coefficient); 'robin', the integral of c u v over the facets with the tag. c is coefficient (one number, one a cell or one a vertex), times program's value at the point where one is given. Entry (i, j) pairs the test function of unknown i with the trial function of unknown j. Every form of one mesh and element has the same stored pattern (an entry for every two unknowns that share a cell, zeros kept), so two matrices are added by adding their data. The entries that meet in one place are added in the order of the cells, in float64, and rounded once to dtype: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session data carries gradients with respect to coefficient, lmbda, velocity, points and args (fem.assemble_vjp). Raises ValueError for a cell of no or of negative volume. Example: assemble_matrix('stiffness', [[0], [1], [2]], [[0, 1], [1, 2]]) is [[1, -1, 0], [-1, 2, -1], [0, -1, 1]].
     ///
     /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`AssembleMatrix`].
     ///
@@ -20721,17 +20749,17 @@ pub mod fem {
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
         /// The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given (default `1`).
         block_size: i64 = value(c"block_size", Value::Int(block_size));
-        /// the array `coefficient` (F32).
+        /// the array `coefficient` (F32/F64).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
         /// Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices (default `None`).
         coefficient_on: Option<&str> = value(c"coefficient_on", match coefficient_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// the array `velocity` (F32).
+        /// the array `velocity` (F32/F64).
         velocity: impl Into<ArrayRef<'a>> = array(c"velocity", velocity.into());
-        /// the array `lmbda` (F32).
+        /// the array `lmbda` (F32/F64).
         lmbda: impl Into<ArrayRef<'a>> = array(c"lmbda", lmbda.into());
         /// A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient (default `None`).
         program: impl Into<Value> = value(c"program", program.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// the array `facets` (I32).
         facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
@@ -20741,12 +20769,14 @@ pub mod fem {
         tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
         /// The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates (default `None`).
         quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_ASSEMBLE_MATRIX: FunctionCell = FunctionCell::new(c"fem.assemble_matrix");
 
-    /// The vector of a linear form over a mesh, float32, assembled on the device, a cell a thread: 'source', the integral of f v; 'neumann', the integral of g v over the facets with the tag. f or g is coefficient (one number, one a cell or one a vertex; block_size numbers each for a vector unknown), times program's value at the point where one is given. The numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once. In a recording mojolearn.ops Session b carries gradients with respect to coefficient, points and args. Example: assemble_vector('source', [[0], [1], [2]], [[0, 1], [1, 2]]) is [0.5, 1, 0.5].
+    /// The vector of a linear form over a mesh, assembled on the device, a cell a thread: 'source', the integral of f v; 'neumann', the integral of g v over the facets with the tag. f or g is coefficient (one number, one a cell or one a vertex; block_size numbers each for a vector unknown), times program's value at the point where one is given. The numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once to dtype. In a recording mojolearn.ops Session b carries gradients with respect to coefficient, points and args. Example: assemble_vector('source', [[0], [1], [2]], [[0, 1], [1, 2]]) is [0.5, 1, 0.5].
     ///
     /// Its outputs: `b` (data). Optional arguments through [`AssembleVector`].
     ///
@@ -20768,13 +20798,13 @@ pub mod fem {
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
         /// The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given (default `1`).
         block_size: i64 = value(c"block_size", Value::Int(block_size));
-        /// the array `coefficient` (F32).
+        /// the array `coefficient` (F32/F64).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
         /// Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices (default `None`).
         coefficient_on: Option<&str> = value(c"coefficient_on", match coefficient_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient (default `None`).
         program: impl Into<Value> = value(c"program", program.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// the array `facets` (I32).
         facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
@@ -20784,12 +20814,14 @@ pub mod fem {
         tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
         /// The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates (default `None`).
         quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_ASSEMBLE_VECTOR: FunctionCell = FunctionCell::new(c"fem.assemble_vector");
 
-    /// A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
+    /// A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. The operator's numbers are float32. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
     ///
     /// Its outputs: `operator` (data), `shape` (data). Optional arguments through [`AssembleOperator`].
     ///
@@ -20814,17 +20846,17 @@ pub mod fem {
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
         /// The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given (default `1`).
         block_size: i64 = value(c"block_size", Value::Int(block_size));
-        /// the array `coefficient` (F32).
+        /// the array `coefficient` (F32/F64).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
         /// Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices (default `None`).
         coefficient_on: Option<&str> = value(c"coefficient_on", match coefficient_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// the array `velocity` (F32).
+        /// the array `velocity` (F32/F64).
         velocity: impl Into<ArrayRef<'a>> = array(c"velocity", velocity.into());
-        /// the array `lmbda` (F32).
+        /// the array `lmbda` (F32/F64).
         lmbda: impl Into<ArrayRef<'a>> = array(c"lmbda", lmbda.into());
         /// A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient (default `None`).
         program: impl Into<Value> = value(c"program", program.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// the array `facets` (I32).
         facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
@@ -20868,17 +20900,17 @@ pub mod fem {
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
         /// The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given (default `1`).
         block_size: i64 = value(c"block_size", Value::Int(block_size));
-        /// the array `coefficient` (F32).
+        /// the array `coefficient` (F32/F64).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
         /// Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices (default `None`).
         coefficient_on: Option<&str> = value(c"coefficient_on", match coefficient_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// the array `velocity` (F32).
+        /// the array `velocity` (F32/F64).
         velocity: impl Into<ArrayRef<'a>> = array(c"velocity", velocity.into());
-        /// the array `lmbda` (F32).
+        /// the array `lmbda` (F32/F64).
         lmbda: impl Into<ArrayRef<'a>> = array(c"lmbda", lmbda.into());
         /// A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient (default `None`).
         program: impl Into<Value> = value(c"program", program.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// the array `facets` (I32).
         facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
@@ -20888,6 +20920,8 @@ pub mod fem {
         tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
         /// The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates (default `None`).
         quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -20905,8 +20939,10 @@ pub mod fem {
     /// - `b`: The constrained right side.
     pub fn dirichlet_bc<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, dofs: impl Into<ArrayRef<'a>>) -> DirichletBc<'a> { call_of!(DirichletBc, array(c"A", a.into()), array(c"b", b.into()), array(c"dofs", dofs.into())) }
     call_builder! { dirichlet_bc => DirichletBc<'a>, F_DIRICHLET_BC [call] [call_in Session function];
-        /// the array `values` (F32).
+        /// the array `values` (F32/F64).
         values: impl Into<ArrayRef<'a>> = array(c"values", values.into());
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -24162,7 +24198,7 @@ pub mod integrate {
     }
     static F_SIMPSON: FunctionCell = FunctionCell::new(c"integrate.simpson");
 
-    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. With reset_steps the last row of reset is applied at the end of every accepted step as well, a projection onto what the equations keep: a pendulum in x and y keeps its length to rounding over any time. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. With reset_steps the last row of reset is applied at the end of every accepted step as well, a projection onto what the equations keep: a pendulum in x and y keeps its length to rounding over any time. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call answers the same fields, in float32 or with dtype='float64' in float64 (linear and mass are then matrices, and a Krylov iteration is asked in float32 for corrections whose residuals are float64), takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
     ///
     /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data), `ts` (data), `interpolants` (data), `y_resets` (data). Optional arguments through [`SolveIvp`].
     ///
@@ -24174,8 +24210,8 @@ pub mod integrate {
     /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
     /// - `event_times`: Times inside t_span, in the order of the integration and no two alike, at which the state is reset by the last row of reset (or each by a row of its own); a step ends on each. Without reset the state stays as it is and the method begins anew there, for a right-hand side that jumps at a known time. Read on the host.
     /// - `jac_sparsity`: For 'Radau' and 'BDF' without jac, and for the methods of linear: the structure of the Jacobian of fun in y, (n, n), a sparse matrix or a dense array, not 0 wherever it may differ from 0. Its columns are taken in groups that share no row (differentiate.group_columns), one sweep of fun's program a group and not one a column, and the Jacobian's numbers are the same. A sparse one is never made dense: the steps' matrices are then factored in its places (linear_solver), and the answer is that of a dense one to the tolerance, not to the bit. It is taken as it is stated: an entry it misses is wrong in the Jacobian, as in SciPy, which costs steps and not accuracy, for the matrix only steers Newton's iteration. The other methods, and a call with jac, read none, and say so in SciPy's warning. Read on the host.
-    /// - `linear`: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an iteration takes the products alone. Its numbers are constants of the call.
-    /// - `mass`: M of the form M dy/dt = linear y + fun(t, y), (n, n): a sparse matrix, a dense array or a LinearOperator; None is the identity. 'BDF' and 'Radau' also take a matrix with empty rows, each an algebraic equation, as many as its empty columns, the algebraic variables: those of y0 are then only a guess, and are solved for before the first step.
+    /// - `linear`: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an iteration takes the products alone. Its numbers are constants of the call, read in the precision of the integration: with solve_ivp's dtype='float64' as they are given, and a LinearOperator, whose numbers are float32, is refused.
+    /// - `mass`: M of the form M dy/dt = linear y + fun(t, y), (n, n): a sparse matrix, a dense array or a LinearOperator, in linear's precisions; None is the identity. 'BDF' and 'Radau' also take a matrix with empty rows, each an algebraic equation, as many as its empty columns, the algebraic variables: those of y0 are then only a guess, and are solved for before the first step.
     /// - `M`: A preconditioner of the iteration, a LinearOperator that is near the inverse of mass - c df/dy up to a factor. Where the steps are long that is the inverse of -df/dy, so a multigrid cycle of it (sparse.linalg.MultilevelSolver's aspreconditioner) serves every step.
     /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch without t_eval: a list with each state's times.
     /// - `y`: The states at t, (n, m), or (B, n, m) for a batch, float32, or float64 with dtype='float64'. A batch without t_eval: a list with each state's (n, m) array.
@@ -24236,11 +24272,11 @@ pub mod integrate {
         reset_steps: bool = value(c"reset_steps", Value::Bool(reset_steps));
         /// How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23', 'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one integration between two answered times; the gradient is then that of the exact solution, accurate to those tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a longer one is refused in backward, which then names 'continuous'. With events every method has the continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's value. With reset or event_times the gradient crosses each event by the transpose of its saltation matrix, the derivative of the reset and of the event's own time; y_resets and event_times have gradients too, and so has a batch of initial states, each across its own events (one backward integration a state between two of its times). With reset_steps the gradient is that of the flow on the set that the projection keeps: what of y0 points off the set, and how the set moves with args, goes through the projection's derivative at t0. y is then asked at t_eval: the solver's own steps move with the events, and have none. An event that only touches 0 is refused in backward. A solve with linear, mass, M, fun_implicit, linear_solver, preconditioner or a sparse jac_sparsity has solve_ivp_vjp's continuous adjoint, and 'discrete' is refused for it. This library's own keyword; SciPy has none (default `None`).
         adjoint: Option<&str> = value(c"adjoint", match adjoint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The precision of the integration: of the states, the steps, the programs' values and the answers y, y_events and y_resets. None is 'float32'. 'float64' is SciPy's, by the explicit methods 'RK45', 'RK23' and 'DOP853': y0 and args in float64, the numbers of fun's program as they were written, and rtol down to 2.2e-14. It gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower than 'float32'. With dense_output give the same dtype to OdeSolution (Python's sol has it). It is refused for a program that calls functions of the library. A recording mojolearn.ops Session answers it but does not differentiate it: its gradients are float32, and backward says so. This library's own keyword; SciPy has none (default `None`).
+        /// The precision of the integration: of the states, the steps, the programs' values and the answers y, y_events and y_resets. None is 'float32'. 'float64' is SciPy's, by every method: y0, args and a Jacobian's numbers in float64, the numbers of fun's program as they were written, and rtol down to 2.2e-14. It gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower than 'float32'. With dense_output give the same dtype to OdeSolution (Python's sol has it). It is refused for a program that calls functions of the library. A recording mojolearn.ops Session answers it but does not differentiate it: its gradients are float32, and backward says so. This library's own keyword; SciPy has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// the array `linear` (F32/U32).
+        /// the array `linear` (F32/F64/U32).
         linear: impl Into<ArrayRef<'a>> = array(c"linear", linear.into());
-        /// the array `mass` (F32/U32).
+        /// the array `mass` (F32/F64/U32).
         mass: impl Into<ArrayRef<'a>> = array(c"mass", mass.into());
         /// A second part of the right-hand side, a UserObjective whose program takes and answers what fun's does; dy/dt is the sum. 'ARK324L2SA' takes it implicitly and fun explicitly (default `None`).
         fun_implicit: impl Into<Value> = value(c"fun_implicit", fun_implicit.into());
@@ -24250,7 +24286,7 @@ pub mod integrate {
         preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// the array `M` (F32/U32).
         m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
-        /// Of 'ExponentialEuler' and 'ETDRK4': the points of the contour that the functions of linear are summed over, an even number from 4 to 32, a complex linear system for each two of them. The sum's error falls as 2.85 ** -contour_points and must be under a tenth of rtol; None is 16, float32's own precision. More points also allow longer steps where linear is not symmetric, whose steps are held to the eigenvalues that the contour surrounds (default `None`).
+        /// Of 'ExponentialEuler' and 'ETDRK4': the points of the contour that the functions of linear are summed over, an even number from 4 to 32, a complex linear system for each two of them. The sum's error falls as 2.85 ** -contour_points and must be under a tenth of rtol; None is 16, float32's own precision, or 32 with dtype='float64'. More points also allow longer steps where linear is not symmetric, whose steps are held to the eigenvalues that the contour surrounds (default `None`).
         contour_points: Option<i64> = value(c"contour_points", match contour_points { Some(v) => Value::Int(v), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -24270,7 +24306,7 @@ pub mod integrate {
     /// - `terminal`: Whether an event ends the integration, as solve_ivp's: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
     /// - `direction`: The crossings that count, as solve_ivp's: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
     /// - `event_times`: Times inside t_span, in the order of the integration and no two alike, at which the state is reset by the last row of reset (or each by a row of its own), as solve_ivp's. Read on the host.
-    /// - `linear`: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an iteration takes the products alone. Its numbers are constants of the call.
+    /// - `linear`: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an iteration takes the products alone. Its numbers are constants of the call, read in the precision of the integration: with solve_ivp's dtype='float64' as they are given, and a LinearOperator, whose numbers are float32, is refused.
     /// - `jac_sparsity`: The places the Jacobian of fun in y fills, as solve_ivp's, a sparse matrix; it is taken as it is stated.
     /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step.
     /// - `y`: The states at t, (n, m), or (B, n, m) for a batch.
@@ -24319,7 +24355,7 @@ pub mod integrate {
         event_times: impl Into<ArrayRef<'a>> = array(c"event_times", event_times.into());
         /// Take the state to the last row of reset, P(t, y, p), at the end of every step too, as solve_ivp's; the derivative goes from S to (dP/dy) S + dP/dp there. Beside events their rows of reset have to answer states that P leaves as they are, as a projected one is: the derivative across an event counts on it (default `False`).
         reset_steps: bool = value(c"reset_steps", Value::Bool(reset_steps));
-        /// the array `linear` (F32/U32).
+        /// the array `linear` (F32/F64/U32).
         linear: impl Into<ArrayRef<'a>> = array(c"linear", linear.into());
         /// the array `jac_sparsity` (F32).
         jac_sparsity: impl Into<ArrayRef<'a>> = array(c"jac_sparsity", jac_sparsity.into());
@@ -24334,7 +24370,7 @@ pub mod integrate {
     }
     static F_FORWARD_SENSITIVITY: FunctionCell = FunctionCell::formed(c"integrate.forward_sensitivity", &[OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "dt_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "dy_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_resets", nested: true, ..OutputForm::BASE }, OutputForm { name: "dy_resets", nested: true, ..OutputForm::BASE }]);
 
-    /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding. y0 and args given as tensors on a GPU are read there; t and tcrit are read on the host, where the times decide the steps the solver plans.
+    /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), in float32, or with dtype='float64' in float64. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show, and SciPy's 1.49012e-8 with dtype='float64'; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding. y0 and args given as tensors on a GPU are read there; t and tcrit are read on the host, where the times decide the steps the solver plans.
     ///
     /// Its outputs: `y` (data), `infodict` (data). Optional arguments through [`Odeint`].
     ///
@@ -24342,13 +24378,13 @@ pub mod integrate {
     /// - `t`: The times, ascending or descending, the first one that of y0; a time may repeat. Read on the host.
     /// - `args`: Numbers for the inputs of func after y and t, in their order.
     /// - `tcrit`: Times that a step ends on, where func or its derivatives jump: no step passes one. Read on the host.
-    /// - `y`: The states at t, (len(t), n).
+    /// - `y`: The states at t, (len(t), n), float32, or float64 with dtype='float64'.
     /// - `infodict`: With full_output: hu, tcur, tsw, nst, nfe, nje, nqu and mused, each a value a time after the first, (len(t) - 1,), and message.
     pub fn odeint<'a>(y0: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Odeint<'a> { call_of!(Odeint, array(c"y0", y0.into()), array(c"t", t.into())) }
     call_builder! { odeint => Odeint<'a>, F_ODEINT [call] [call_in Session function];
         /// The right-hand side: a UserObjective whose program takes y, t and args' numbers and answers dy/dt (default `None`).
         func: impl Into<Value> = value(c"func", func.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func (with ml or mu: the band alone, see ml). None differentiates func (default `None`).
         dfun: impl Into<Value> = value(c"Dfun", dfun.into());
@@ -24386,6 +24422,8 @@ pub mod integrate {
         printmessg: i64 = value(c"printmessg", Value::Int(printmessg));
         /// The programs of func and Dfun take t first, then y (default `False`).
         tfirst: bool = value(c"tfirst", Value::Bool(tfirst));
+        /// The precision of the integration and of y, as solve_ivp's: None is 'float32'; 'float64', SciPy's, with the same bits on every device and no gradient in a recording Session. This library's own keyword; SciPy has none (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -24937,8 +24975,8 @@ pub mod integrate {
     /// - `t_eval`: The times of grad_y's columns, inside t_span and in the order of the integration; None: the solver's own steps. Read on the host.
     /// - `args`: Numbers for the inputs of fun and fun_implicit after t and y, in their order; every state of a batch has the same.
     /// - `jac_sparsity`: The places the Jacobian of fun in y fills, as solve_ivp's, a sparse matrix or a dense array; it is taken as it is stated.
-    /// - `linear`: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an iteration takes the products alone. Its numbers are constants of the call.
-    /// - `mass`: M of the form M dy/dt = linear y + fun(t, y), (n, n): a sparse matrix, a dense array or a LinearOperator; None is the identity. 'BDF' and 'Radau' also take a matrix with empty rows, each an algebraic equation, as many as its empty columns, the algebraic variables: those of y0 are then only a guess, and are solved for before the first step.
+    /// - `linear`: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an iteration takes the products alone. Its numbers are constants of the call, read in the precision of the integration: with solve_ivp's dtype='float64' as they are given, and a LinearOperator, whose numbers are float32, is refused.
+    /// - `mass`: M of the form M dy/dt = linear y + fun(t, y), (n, n): a sparse matrix, a dense array or a LinearOperator, in linear's precisions; None is the identity. 'BDF' and 'Radau' also take a matrix with empty rows, each an algebraic equation, as many as its empty columns, the algebraic variables: those of y0 are then only a guess, and are solved for before the first step.
     /// - `M`: A preconditioner of the iteration, a LinearOperator that is near the inverse of mass - c df/dy up to a factor. Where the steps are long that is the inverse of -df/dy, so a multigrid cycle of it (sparse.linalg.MultilevelSolver's aspreconditioner) serves every step.
     /// - `grad_dy`: The gradient in the dy of forward_sensitivity, of its shape, (n, K, len(t_eval)) or (B, n, K, len(t_eval)): K the numbers wrt names. With method='BDF' and a mass without empty rows. None: the loss holds no derivative.
     /// - `grad_y0`: The gradient in y0, of its shape.
@@ -24965,9 +25003,9 @@ pub mod integrate {
         atol: impl Into<Value> = value(c"atol", atol.into());
         /// the array `jac_sparsity` (F32).
         jac_sparsity: impl Into<ArrayRef<'a>> = array(c"jac_sparsity", jac_sparsity.into());
-        /// the array `linear` (F32/U32).
+        /// the array `linear` (F32/F64/U32).
         linear: impl Into<ArrayRef<'a>> = array(c"linear", linear.into());
-        /// the array `mass` (F32/U32).
+        /// the array `mass` (F32/F64/U32).
         mass: impl Into<ArrayRef<'a>> = array(c"mass", mass.into());
         /// A second part of the right-hand side, a UserObjective whose program takes and answers what fun's does; dy/dt is the sum. 'ARK324L2SA' takes it implicitly and fun explicitly (default `None`).
         fun_implicit: impl Into<Value> = value(c"fun_implicit", fun_implicit.into());
@@ -24977,7 +25015,7 @@ pub mod integrate {
         preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// the array `M` (F32/U32).
         m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
-        /// Of 'ExponentialEuler' and 'ETDRK4': the points of the contour that the functions of linear are summed over, an even number from 4 to 32, a complex linear system for each two of them. The sum's error falls as 2.85 ** -contour_points and must be under a tenth of rtol; None is 16, float32's own precision. More points also allow longer steps where linear is not symmetric, whose steps are held to the eigenvalues that the contour surrounds (default `None`).
+        /// Of 'ExponentialEuler' and 'ETDRK4': the points of the contour that the functions of linear are summed over, an even number from 4 to 32, a complex linear system for each two of them. The sum's error falls as 2.85 ** -contour_points and must be under a tenth of rtol; None is 16, float32's own precision, or 32 with dtype='float64'. More points also allow longer steps where linear is not symmetric, whose steps are held to the eigenvalues that the contour surrounds (default `None`).
         contour_points: Option<i64> = value(c"contour_points", match contour_points { Some(v) => Value::Int(v), None => Value::None });
         /// the array `grad_dy` (F32).
         grad_dy: impl Into<ArrayRef<'a>> = array(c"grad_dy", grad_dy.into());
@@ -25275,12 +25313,12 @@ pub mod integrate {
         pub(super) static ROW_EQUATIONSYSTEM: ObjectRow = ObjectRow { name: "integrate.EquationSystem", fit: Some(&super::F_EQUATION_SYSTEM), fit_arrays: &[], fit_values: &[c"independent", c"device"], keeps: &[c"system"], numbers: &[], takes: &[c"independent", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_COMPLEX_ODE: ObjectRow = ObjectRow { name: "integrate.complex_ode", fit: Some(&super::F_ODE_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"settings", c"y", c"t", c"f_params", c"jac_params", c"code", c"words", c"counts", c"origin"], numbers: &[c"code"], takes: &[c"f", c"jac", c"numeric_mode", c"device"], holds: &[c"f", c"jac", c"numeric_mode", c"device"], defaults: &[ObjectRule { param: c"complex", value: RuleValue::Flag(true), when: None }] };
         pub(super) static ROW_DOP853: ObjectRow = ObjectRow { name: "integrate.DOP853", fit: Some(&super::F_DOP853_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"first_step", c"args", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
-        pub(super) static ROW_RADAU: ObjectRow = ObjectRow { name: "integrate.Radau", fit: Some(&super::F_RADAU_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"jac_sparsity", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
-        pub(super) static ROW_BDF: ObjectRow = ObjectRow { name: "integrate.BDF", fit: Some(&super::F_BDF_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"jac_sparsity", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
-        pub(super) static ROW_LSODA: ObjectRow = ObjectRow { name: "integrate.LSODA", fit: Some(&super::F_LSODA_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"vectorized", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"vectorized", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"args", c"numeric_mode", c"device"], defaults: &[] };
+        pub(super) static ROW_RADAU: ObjectRow = ObjectRow { name: "integrate.Radau", fit: Some(&super::F_RADAU_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"jac_sparsity", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"first_step", c"args", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
+        pub(super) static ROW_BDF: ObjectRow = ObjectRow { name: "integrate.BDF", fit: Some(&super::F_BDF_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"jac_sparsity", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"first_step", c"args", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
+        pub(super) static ROW_LSODA: ObjectRow = ObjectRow { name: "integrate.LSODA", fit: Some(&super::F_LSODA_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"vectorized", c"dtype", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"vectorized", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"args", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
         pub(super) static ROW_DENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.DenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"args", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
-        pub(super) static ROW_STIFFDENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.StiffDenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"args", c"jac_sparsity", c"numeric_mode", c"device"], defaults: &[] };
-        pub(super) static ROW_LSODADENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.LsodaDenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
+        pub(super) static ROW_STIFFDENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.StiffDenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"args", c"jac_sparsity", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
+        pub(super) static ROW_LSODADENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.LsodaDenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"args", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
 
         /// The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects. dtype is solve_ivp's: 'float64' for a solution integrated in float64.
         ///
@@ -25421,7 +25459,7 @@ pub mod integrate {
                 builder
             }
 
-            /// The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds, its own `name`, `rtol`, `atol`, `nsteps`, `method`, `order`, `max_step`, `min_step`, `first_step`, `lband`, `uband`, `with_jacobian`, `max_order_ns`, `max_order_s`, `safety`, `ifactor`, `dfactor`, `beta` by name; it answers another [`Ode`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, where rtol is at least 1.2e-5, or with dtype='float64' float64, where it is at least 2.2e-14. With what the object holds, its own `name`, `rtol`, `atol`, `nsteps`, `method`, `order`, `max_step`, `min_step`, `first_step`, `lband`, `uband`, `with_jacobian`, `max_order_ns`, `max_order_s`, `safety`, `ifactor`, `dfactor`, `beta`, `dtype` by name; it answers another [`Ode`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn set_integrator(&self) -> MethodCall<'a, Ode<'a>> {
                 MethodCall::new(&M_ODE_SET_INTEGRATOR, &self.0)
             }
@@ -25446,7 +25484,7 @@ pub mod integrate {
                 MethodCall::new(&M_ODE_SET_SOLOUT, &self.0)
             }
 
-            /// Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds, its own `step`, `relax` by name; it answers another [`Ode`], the changed one: this one stays as it is: run it with `.call()`.
+            /// Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. It runs in float32, or in the dtype that the settings hold. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds, its own `step`, `relax` by name; it answers another [`Ode`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn integrate(&self, t: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Ode<'a>> {
                 MethodCall::new(&M_ODE_INTEGRATE, &self.0).lend(c"t1", t.into())
             }
@@ -25461,7 +25499,7 @@ pub mod integrate {
                 MethodCall::new(&M_ODE_GET_RETURN_CODE, &self.0)
             }
         }
-        static M_ODE_SET_INTEGRATOR: ObjectMethod = ObjectMethod { name: "set_integrator", cell: &super::F_ODE_INTEGRATOR, arrays: &[], values: &[c"name", c"rtol", c"atol", c"nsteps", c"method", c"order", c"max_step", c"min_step", c"first_step", c"lband", c"uband", c"with_jacobian", c"max_order_ns", c"max_order_s", c"safety", c"ifactor", c"dfactor", c"beta", c"device"], own: &[OwnValue { name: c"name", target: c"name", falls: false }, OwnValue { name: c"rtol", target: c"rtol", falls: false }, OwnValue { name: c"atol", target: c"atol", falls: false }, OwnValue { name: c"nsteps", target: c"nsteps", falls: false }, OwnValue { name: c"method", target: c"method", falls: false }, OwnValue { name: c"order", target: c"order", falls: false }, OwnValue { name: c"max_step", target: c"max_step", falls: false }, OwnValue { name: c"min_step", target: c"min_step", falls: false }, OwnValue { name: c"first_step", target: c"first_step", falls: false }, OwnValue { name: c"lband", target: c"lband", falls: false }, OwnValue { name: c"uband", target: c"uband", falls: false }, OwnValue { name: c"with_jacobian", target: c"with_jacobian", falls: false }, OwnValue { name: c"max_order_ns", target: c"max_order_ns", falls: false }, OwnValue { name: c"max_order_s", target: c"max_order_s", falls: false }, OwnValue { name: c"safety", target: c"safety", falls: false }, OwnValue { name: c"ifactor", target: c"ifactor", falls: false }, OwnValue { name: c"dfactor", target: c"dfactor", falls: false }, OwnValue { name: c"beta", target: c"beta", falls: false }], answers: true, sets: &[], keeps: &[c"settings", c"words", c"counts"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ODE_SET_INTEGRATOR: ObjectMethod = ObjectMethod { name: "set_integrator", cell: &super::F_ODE_INTEGRATOR, arrays: &[], values: &[c"name", c"rtol", c"atol", c"nsteps", c"method", c"order", c"max_step", c"min_step", c"first_step", c"lband", c"uband", c"with_jacobian", c"max_order_ns", c"max_order_s", c"safety", c"ifactor", c"dfactor", c"beta", c"dtype", c"device"], own: &[OwnValue { name: c"name", target: c"name", falls: false }, OwnValue { name: c"rtol", target: c"rtol", falls: false }, OwnValue { name: c"atol", target: c"atol", falls: false }, OwnValue { name: c"nsteps", target: c"nsteps", falls: false }, OwnValue { name: c"method", target: c"method", falls: false }, OwnValue { name: c"order", target: c"order", falls: false }, OwnValue { name: c"max_step", target: c"max_step", falls: false }, OwnValue { name: c"min_step", target: c"min_step", falls: false }, OwnValue { name: c"first_step", target: c"first_step", falls: false }, OwnValue { name: c"lband", target: c"lband", falls: false }, OwnValue { name: c"uband", target: c"uband", falls: false }, OwnValue { name: c"with_jacobian", target: c"with_jacobian", falls: false }, OwnValue { name: c"max_order_ns", target: c"max_order_ns", falls: false }, OwnValue { name: c"max_order_s", target: c"max_order_s", falls: false }, OwnValue { name: c"safety", target: c"safety", falls: false }, OwnValue { name: c"ifactor", target: c"ifactor", falls: false }, OwnValue { name: c"dfactor", target: c"dfactor", falls: false }, OwnValue { name: c"beta", target: c"beta", falls: false }, OwnValue { name: c"dtype", target: c"dtype", falls: false }], answers: true, sets: &[], keeps: &[c"settings", c"words", c"counts"], numbers: &[], replaces: &[], drops: &[] };
         static M_ODE_SET_INITIAL_VALUE: ObjectMethod = ObjectMethod { name: "set_initial_value", cell: &super::F_ODE_INITIAL_VALUE, arrays: &[c"y", c"t0"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"y", c"t", c"code", c"words", c"counts"], numbers: &[c"code"], replaces: &[c"y"], drops: &[] };
         static M_ODE_SET_F_PARAMS: ObjectMethod = ObjectMethod { name: "set_f_params", cell: &super::F_ODE_F_PARAMS, arrays: &[c"args"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"f_params"], numbers: &[], replaces: &[], drops: &[] };
         static M_ODE_SET_JAC_PARAMS: ObjectMethod = ObjectMethod { name: "set_jac_params", cell: &super::F_ODE_JAC_PARAMS, arrays: &[c"args"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"jac_params"], numbers: &[], replaces: &[], drops: &[] };
@@ -25575,7 +25613,7 @@ pub mod integrate {
                 builder
             }
 
-            /// The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds, its own `name`, `rtol`, `atol`, `nsteps`, `method`, `order`, `max_step`, `min_step`, `first_step`, `lband`, `uband`, `with_jacobian`, `max_order_ns`, `max_order_s`, `safety`, `ifactor`, `dfactor`, `beta` by name; it answers another [`ComplexOde`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, where rtol is at least 1.2e-5, or with dtype='float64' float64, where it is at least 2.2e-14. With what the object holds, its own `name`, `rtol`, `atol`, `nsteps`, `method`, `order`, `max_step`, `min_step`, `first_step`, `lband`, `uband`, `with_jacobian`, `max_order_ns`, `max_order_s`, `safety`, `ifactor`, `dfactor`, `beta`, `dtype` by name; it answers another [`ComplexOde`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn set_integrator(&self) -> MethodCall<'a, ComplexOde<'a>> {
                 MethodCall::new(&M_COMPLEX_ODE_SET_INTEGRATOR, &self.0)
             }
@@ -25600,7 +25638,7 @@ pub mod integrate {
                 MethodCall::new(&M_COMPLEX_ODE_SET_SOLOUT, &self.0)
             }
 
-            /// Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds, its own `step`, `relax` by name; it answers another [`ComplexOde`], the changed one: this one stays as it is: run it with `.call()`.
+            /// Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. It runs in float32, or in the dtype that the settings hold. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds, its own `step`, `relax` by name; it answers another [`ComplexOde`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn integrate(&self, t: impl Into<ArrayRef<'a>>) -> MethodCall<'a, ComplexOde<'a>> {
                 MethodCall::new(&M_COMPLEX_ODE_INTEGRATE, &self.0).lend(c"t1", t.into())
             }
@@ -25615,7 +25653,7 @@ pub mod integrate {
                 MethodCall::new(&M_COMPLEX_ODE_GET_RETURN_CODE, &self.0)
             }
         }
-        static M_COMPLEX_ODE_SET_INTEGRATOR: ObjectMethod = ObjectMethod { name: "set_integrator", cell: &super::F_ODE_INTEGRATOR, arrays: &[], values: &[c"name", c"rtol", c"atol", c"nsteps", c"method", c"order", c"max_step", c"min_step", c"first_step", c"lband", c"uband", c"with_jacobian", c"max_order_ns", c"max_order_s", c"safety", c"ifactor", c"dfactor", c"beta", c"device"], own: &[OwnValue { name: c"name", target: c"name", falls: false }, OwnValue { name: c"rtol", target: c"rtol", falls: false }, OwnValue { name: c"atol", target: c"atol", falls: false }, OwnValue { name: c"nsteps", target: c"nsteps", falls: false }, OwnValue { name: c"method", target: c"method", falls: false }, OwnValue { name: c"order", target: c"order", falls: false }, OwnValue { name: c"max_step", target: c"max_step", falls: false }, OwnValue { name: c"min_step", target: c"min_step", falls: false }, OwnValue { name: c"first_step", target: c"first_step", falls: false }, OwnValue { name: c"lband", target: c"lband", falls: false }, OwnValue { name: c"uband", target: c"uband", falls: false }, OwnValue { name: c"with_jacobian", target: c"with_jacobian", falls: false }, OwnValue { name: c"max_order_ns", target: c"max_order_ns", falls: false }, OwnValue { name: c"max_order_s", target: c"max_order_s", falls: false }, OwnValue { name: c"safety", target: c"safety", falls: false }, OwnValue { name: c"ifactor", target: c"ifactor", falls: false }, OwnValue { name: c"dfactor", target: c"dfactor", falls: false }, OwnValue { name: c"beta", target: c"beta", falls: false }], answers: true, sets: &[], keeps: &[c"settings", c"words", c"counts"], numbers: &[], replaces: &[], drops: &[] };
+        static M_COMPLEX_ODE_SET_INTEGRATOR: ObjectMethod = ObjectMethod { name: "set_integrator", cell: &super::F_ODE_INTEGRATOR, arrays: &[], values: &[c"name", c"rtol", c"atol", c"nsteps", c"method", c"order", c"max_step", c"min_step", c"first_step", c"lband", c"uband", c"with_jacobian", c"max_order_ns", c"max_order_s", c"safety", c"ifactor", c"dfactor", c"beta", c"dtype", c"device"], own: &[OwnValue { name: c"name", target: c"name", falls: false }, OwnValue { name: c"rtol", target: c"rtol", falls: false }, OwnValue { name: c"atol", target: c"atol", falls: false }, OwnValue { name: c"nsteps", target: c"nsteps", falls: false }, OwnValue { name: c"method", target: c"method", falls: false }, OwnValue { name: c"order", target: c"order", falls: false }, OwnValue { name: c"max_step", target: c"max_step", falls: false }, OwnValue { name: c"min_step", target: c"min_step", falls: false }, OwnValue { name: c"first_step", target: c"first_step", falls: false }, OwnValue { name: c"lband", target: c"lband", falls: false }, OwnValue { name: c"uband", target: c"uband", falls: false }, OwnValue { name: c"with_jacobian", target: c"with_jacobian", falls: false }, OwnValue { name: c"max_order_ns", target: c"max_order_ns", falls: false }, OwnValue { name: c"max_order_s", target: c"max_order_s", falls: false }, OwnValue { name: c"safety", target: c"safety", falls: false }, OwnValue { name: c"ifactor", target: c"ifactor", falls: false }, OwnValue { name: c"dfactor", target: c"dfactor", falls: false }, OwnValue { name: c"beta", target: c"beta", falls: false }, OwnValue { name: c"dtype", target: c"dtype", falls: false }], answers: true, sets: &[], keeps: &[c"settings", c"words", c"counts"], numbers: &[], replaces: &[], drops: &[] };
         static M_COMPLEX_ODE_SET_INITIAL_VALUE: ObjectMethod = ObjectMethod { name: "set_initial_value", cell: &super::F_ODE_INITIAL_VALUE, arrays: &[c"y", c"t0"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"y", c"t", c"code", c"words", c"counts"], numbers: &[c"code"], replaces: &[c"y"], drops: &[] };
         static M_COMPLEX_ODE_SET_F_PARAMS: ObjectMethod = ObjectMethod { name: "set_f_params", cell: &super::F_ODE_F_PARAMS, arrays: &[c"args"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"f_params"], numbers: &[], replaces: &[], drops: &[] };
         static M_COMPLEX_ODE_SET_JAC_PARAMS: ObjectMethod = ObjectMethod { name: "set_jac_params", cell: &super::F_ODE_JAC_PARAMS, arrays: &[c"args"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"jac_params"], numbers: &[], replaces: &[], drops: &[] };
@@ -25649,7 +25687,7 @@ pub mod integrate {
         pub struct Radau<'a>(HeldFit<'a>);
         held_object!(Radau);
         impl<'a> Radau<'a> {
-            /// Its construction: the arrays here, `fun`, `max_step`, `rtol`, `atol`, `jac`, `vectorized`, `first_step`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `fun`, `max_step`, `rtol`, `atol`, `jac`, `vectorized`, `first_step`, `dtype`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(t0: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, jac_sparsity: Option<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, Radau<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_RADAU);
                 builder = builder.lend(c"t0", t0.into());
@@ -25670,7 +25708,7 @@ pub mod integrate {
                 MethodCall::new(&M_RADAU_DENSE_OUTPUT, &self.0)
             }
         }
-        static M_RADAU_STEP: ObjectMethod = ObjectMethod { name: "step", cell: &super::F_ODE_STEP, arrays: &[c"t0", c"y", c"t_bound", c"words", c"counts", c"args", c"jac_sparsity"], values: &[c"fun", c"method", c"status", c"nfev", c"njev", c"nlu", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], replaces: &[], drops: &[] };
+        static M_RADAU_STEP: ObjectMethod = ObjectMethod { name: "step", cell: &super::F_ODE_STEP, arrays: &[c"t0", c"y", c"t_bound", c"words", c"counts", c"args", c"jac_sparsity"], values: &[c"fun", c"method", c"status", c"nfev", c"njev", c"nlu", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"dtype", c"numeric_mode", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], replaces: &[], drops: &[] };
         static M_RADAU_DENSE_OUTPUT: ObjectMethod = ObjectMethod { name: "dense_output", cell: &super::F_ODE_DENSE_OUTPUT, arrays: &[c"t_old", c"t"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t_old"], numbers: &[], replaces: &[], drops: &[] };
 
         /// Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF.
@@ -25680,7 +25718,7 @@ pub mod integrate {
         pub struct BDF;
 
         impl BDF {
-            /// Its construction: the arrays here, `fun`, `max_step`, `rtol`, `atol`, `jac`, `vectorized`, `first_step`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `fun`, `max_step`, `rtol`, `atol`, `jac`, `vectorized`, `first_step`, `dtype`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder<'a>(t0: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, jac_sparsity: Option<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, Radau<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_BDF);
                 builder = builder.lend(c"t0", t0.into());
@@ -25699,7 +25737,7 @@ pub mod integrate {
         pub struct LSODA<'a>(HeldFit<'a>);
         held_object!(LSODA);
         impl<'a> LSODA<'a> {
-            /// Its construction: the arrays here, `fun`, `first_step`, `min_step`, `max_step`, `rtol`, `atol`, `jac`, `lband`, `uband`, `vectorized`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `fun`, `first_step`, `min_step`, `max_step`, `rtol`, `atol`, `jac`, `lband`, `uband`, `vectorized`, `dtype`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(t0: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, LSODA<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_LSODA);
                 builder = builder.lend(c"t0", t0.into());
@@ -25719,7 +25757,7 @@ pub mod integrate {
                 MethodCall::new(&M_LSODA_DENSE_OUTPUT, &self.0)
             }
         }
-        static M_LSODA_STEP: ObjectMethod = ObjectMethod { name: "step", cell: &super::F_ODE_STEP, arrays: &[c"t0", c"y", c"t_bound", c"words", c"counts", c"args"], values: &[c"fun", c"method", c"status", c"nfev", c"njev", c"nlu", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"numeric_mode", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], replaces: &[], drops: &[] };
+        static M_LSODA_STEP: ObjectMethod = ObjectMethod { name: "step", cell: &super::F_ODE_STEP, arrays: &[c"t0", c"y", c"t_bound", c"words", c"counts", c"args"], values: &[c"fun", c"method", c"status", c"nfev", c"njev", c"nlu", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"dtype", c"numeric_mode", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], replaces: &[], drops: &[] };
         static M_LSODA_DENSE_OUTPUT: ObjectMethod = ObjectMethod { name: "dense_output", cell: &super::F_ODE_DENSE_OUTPUT, arrays: &[c"t_old", c"t"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t_old"], numbers: &[], replaces: &[], drops: &[] };
 
         /// The solution inside one step of RK45, RK23 or DOP853, what their dense_output() answers: called with a time or an array of times from t_old to the step's end.
@@ -25756,7 +25794,7 @@ pub mod integrate {
         pub struct StiffDenseOutput<'a>(HeldFit<'a>);
         held_object!(StiffDenseOutput);
         impl<'a> StiffDenseOutput<'a> {
-            /// Its construction: the arrays here, `fun`, `method`, `max_step`, `rtol`, `atol`, `first_step`, `jac`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `fun`, `method`, `max_step`, `rtol`, `atol`, `first_step`, `jac`, `dtype`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(t0: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, words: impl Into<ArrayRef<'a>>, counts: impl Into<ArrayRef<'a>>, t_old: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, jac_sparsity: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, StiffDenseOutput<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_STIFFDENSEOUTPUT);
                 builder = builder.lend(c"t0", t0.into());
@@ -25775,7 +25813,7 @@ pub mod integrate {
                 MethodCall::new(&M_STIFFDENSEOUTPUT_AT, &self.0).lend(c"at", t.into())
             }
         }
-        static M_STIFFDENSEOUTPUT_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_ODE_DENSE_EVALUATE, arrays: &[c"at", c"t0", c"y", c"t_bound", c"words", c"counts", c"t_old", c"args", c"jac_sparsity"], values: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_STIFFDENSEOUTPUT_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_ODE_DENSE_EVALUATE, arrays: &[c"at", c"t0", c"y", c"t_bound", c"words", c"counts", c"t_old", c"args", c"jac_sparsity"], values: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"dtype", c"numeric_mode", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         /// DenseOutput of a step of LSODA.
         ///
@@ -25784,7 +25822,7 @@ pub mod integrate {
         pub struct LsodaDenseOutput<'a>(HeldFit<'a>);
         held_object!(LsodaDenseOutput);
         impl<'a> LsodaDenseOutput<'a> {
-            /// Its construction: the arrays here, `fun`, `method`, `max_step`, `rtol`, `atol`, `first_step`, `jac`, `lband`, `uband`, `min_step`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `fun`, `method`, `max_step`, `rtol`, `atol`, `first_step`, `jac`, `lband`, `uband`, `min_step`, `dtype`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(t0: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, words: impl Into<ArrayRef<'a>>, counts: impl Into<ArrayRef<'a>>, t_old: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, LsodaDenseOutput<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_LSODADENSEOUTPUT);
                 builder = builder.lend(c"t0", t0.into());
@@ -25802,7 +25840,7 @@ pub mod integrate {
                 MethodCall::new(&M_LSODADENSEOUTPUT_AT, &self.0).lend(c"at", t.into())
             }
         }
-        static M_LSODADENSEOUTPUT_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_ODE_DENSE_EVALUATE, arrays: &[c"at", c"t0", c"y", c"t_bound", c"words", c"counts", c"t_old", c"args"], values: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"numeric_mode", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LSODADENSEOUTPUT_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_ODE_DENSE_EVALUATE, arrays: &[c"at", c"t0", c"y", c"t_bound", c"words", c"counts", c"t_old", c"args"], values: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"dtype", c"numeric_mode", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
     }
 
@@ -44019,8 +44057,10 @@ pub mod pde {
         method: &str = value(c"method", Value::Text(method.to_owned()));
         /// The implicit methods' iterations per step, >= 1 (default `20`).
         iterations: i64 = value(c"iterations", Value::Int(iterations));
-        /// the array `coefficient` (F32).
+        /// the array `coefficient` (F32/F64).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
+        /// The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -44043,8 +44083,10 @@ pub mod pde {
         bc_value: f64 = value(c"bc_value", Value::Float(bc_value));
         /// The scheme: 'upwind' or 'lax-wendroff' (default `'upwind'`).
         scheme: &str = value(c"scheme", Value::Text(scheme.to_owned()));
-        /// the array `coefficient` (F32).
+        /// the array `coefficient` (F32/F64).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
+        /// The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -44062,14 +44104,16 @@ pub mod pde {
     call_builder! { wave => Wave<'a>, F_WAVE [call] [call_in Session function];
         /// The grid spacing: one number, or one per axis (each finite and > 0) (default `1.0`).
         dx: impl Into<Value> = value(c"dx", dx.into());
-        /// the array `v0` (F32).
+        /// the array `v0` (F32/F64).
         v0: impl Into<ArrayRef<'a>> = array(c"v0", v0.into());
         /// 'periodic', 'dirichlet' or 'neumann' (default `'periodic'`).
         bc: &str = value(c"bc", Value::Text(bc.to_owned()));
         /// The Dirichlet value, finite (default `0.0`).
         bc_value: f64 = value(c"bc_value", Value::Float(bc_value));
-        /// the array `coefficient` (F32).
+        /// the array `coefficient` (F32/F64).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
+        /// The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -44085,7 +44129,7 @@ pub mod pde {
     /// - `h`: The water depth after the steps, (ny, nx).
     /// - `hu`: The x momentum, (ny, nx).
     /// - `hv`: The y momentum, (ny, nx).
-    /// - `t`: The time reached (Python's float of the solver's float32 time).
+    /// - `t`: The time reached, as the steps added it up in dtype.
     pub fn shallow_water<'a>(h: impl Into<ArrayRef<'a>>, hu: impl Into<ArrayRef<'a>>, hv: impl Into<ArrayRef<'a>>, steps: i64) -> ShallowWater<'a> { call_of!(ShallowWater, array(c"h", h.into()), array(c"hu", hu.into()), array(c"hv", hv.into()), value(c"steps", Value::Int(steps))) }
     call_builder! { shallow_water => ShallowWater<'a>, F_SHALLOW_WATER [call] [call_in Session function];
         /// The fixed time step (> 0), or None for the adaptive step of cfl (default `None`).
@@ -44100,6 +44144,8 @@ pub mod pde {
         grav: f64 = value(c"grav", Value::Float(grav));
         /// The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names) (default `'periodic'`).
         bc: &str = value(c"bc", Value::Text(bc.to_owned()));
+        /// The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -44115,6 +44161,8 @@ pub mod pde {
     call_builder! { spectral_poisson => SpectralPoisson<'a>, F_SPECTRAL_POISSON [call] [call_in Session function];
         /// The box's side: one number, or one per axis (each > 0) (default `6.283185307179586`).
         length: impl Into<Value> = value(c"length", length.into());
+        /// The precision of the transforms and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -44130,6 +44178,8 @@ pub mod pde {
     call_builder! { spectral_heat => SpectralHeat<'a>, F_SPECTRAL_HEAT [call] [call_in Session function];
         /// The box's side: one number, or one per axis (each > 0) (default `6.283185307179586`).
         length: impl Into<Value> = value(c"length", length.into());
+        /// The precision of the transforms and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -44145,6 +44195,8 @@ pub mod pde {
     call_builder! { spectral_burgers => SpectralBurgers<'a>, F_SPECTRAL_BURGERS [call] [call_in Session function];
         /// The period, > 0 (default `6.283185307179586`).
         length: f64 = value(c"length", Value::Float(length));
+        /// The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -44247,7 +44299,7 @@ pub mod pde {
     }
     static F_WAVE_BACKWARD: FunctionCell = FunctionCell::new(c"pde.wave_backward");
 
-    /// A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. Example: with a program c(t, u_xx) = u_xx and terms='u_xx', x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary='dirichlet' is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
+    /// A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. For a solve with dtype='float64' give dtype='float64' here too. Example: with a program c(t, u_xx) = u_xx and terms='u_xx', x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary='dirichlet' is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
     ///
     /// Its outputs: `int_words` (data), `float_words` (data), `parameters` (data). Optional arguments through [`MethodOfLines`].
     ///
@@ -44294,6 +44346,8 @@ pub mod pde {
         n_components: i64 = value(c"n_components", Value::Int(n_components));
         /// The file to save the program to; None saves none (default `None`).
         path: Option<&str> = value(c"path", match path { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The precision the program is made for, None: 'float32'. Give 'float64' where solve_ivp is then called with dtype='float64': the numbers of the stencils, the uneven nodes' weights, the places and the boundaries are in the program in float64 too, and nodes given in float64 count as equally spaced only where they are so to float64's rounding. A float32 solve takes the program too (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// The library that answers; another device is refused naming the library that serves it. The answer is a structure, made on the host (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -48240,7 +48294,7 @@ pub mod sde {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). JUMPS: with jump_rate and jump_effect the equation is dy = f dt + g dW + sum over j of c_j(t, y) dN_j, N_j counting jumps that come at the rate lambda_j(t, y): between two jumps the path is the one the same method makes on the same Brownian path, a jump cuts a step in two and ends its first part (Platen's jump-adapted steps, for every method), and the jumps' times are found by letting a clock of each kind run at its rate (the random time change): they are a function of random_state, the path's number and the rates. Two jumps are at least 2**-24 of the length of ts apart. Such a path has no gradient and takes no adaptive steps. For whole counts alone, without drift or noise, kinetics.simulate_network is the jump process. Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
+    /// Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), in float32 or with dtype='float64' in float64, where the programs' numbers are the ones that were written, a program that calls the library is refused and so are jumps. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). JUMPS: with jump_rate and jump_effect the equation is dy = f dt + g dW + sum over j of c_j(t, y) dN_j, N_j counting jumps that come at the rate lambda_j(t, y): between two jumps the path is the one the same method makes on the same Brownian path, a jump cuts a step in two and ends its first part (Platen's jump-adapted steps, for every method), and the jumps' times are found by letting a clock of each kind run at its rate (the random time change): they are a function of random_state, the path's number and the rates. Two jumps are at least 2**-24 of the length of ts apart. Such a path has no gradient and takes no adaptive steps. For whole counts alone, without drift or noise, kinetics.simulate_network is the jump process. Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
     ///
     /// Its outputs: `ys` (data), `steps` (data), `rejected` (data), `jumps` (data). Optional arguments through [`Sdeint`].
     ///
@@ -48257,7 +48311,7 @@ pub mod sde {
         f: impl Into<Value> = value(c"f", f.into());
         /// The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise (default `None`).
         g: impl Into<Value> = value(c"g", g.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// What g is. 'diagonal': component i has a Brownian motion of its own, and g_i reads y_i alone of the state. 'scalar': one Brownian motion for all. 'additive': m of them, and g does not read y. 'commutative': m of them, and the derivative of each column of g along another is that of the other along it, which makes 'milstein' exact without the areas between channels. 'general': m of them, nothing assumed (default `'diagonal'`).
         noise_type: &str = value(c"noise_type", Value::Text(noise_type.to_owned()));
@@ -48287,6 +48341,8 @@ pub mod sde {
         jump_rate: impl Into<Value> = value(c"jump_rate", jump_rate.into());
         /// With jump_rate: what a jump adds to the state, a program of f's inputs, the state just before the jump among them, that answers d values for each kind, a row a component and a column a kind. This library's own argument (default `None`).
         jump_effect: impl Into<Value> = value(c"jump_effect", jump_effect.into());
+        /// The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device, and no gradient in a recording Session. This library's own keyword (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -48341,7 +48397,7 @@ pub mod sde {
     }
     static F_SDEINT_VJP: FunctionCell = FunctionCell::new(c"sde.sdeint_vjp");
 
-    /// The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. The paths are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there; ta and tb are times of the call, and a tensor given for them is read on the host, where each time is taken to its part of [t0, t1]. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
+    /// The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), in float32 or with dtype='float64' in float64. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1], in float64 of 2**48. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1], random_state = s and sdeint's dtype, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. The paths are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there; ta and tb are times of the call, and a tensor given for them is read on the host, where each time is taken to its part of [t0, t1]. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
     ///
     /// Its outputs: `W` (data), `U` (data). Optional arguments through [`BrownianInterval`].
     ///
@@ -48361,6 +48417,8 @@ pub mod sde {
         m: i64 = value(c"m", Value::Int(m));
         /// The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device, and no gradient in a recording Session. This library's own keyword (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -139674,19 +139732,19 @@ pub mod mechanics {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, float32. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].
+    /// Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, in float32 or with dtype='float64' in float64. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint; a float64 solve is not. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].
     ///
     /// Its outputs: `y` (data). Optional arguments through [`SolveHamiltonian`].
     ///
-    /// - `y0`: The state at t\[0\], (..., 2 n): the n coordinates q, then the n momenta p. Every axis before the last is a batch.
+    /// - `y0`: The state at t\[0\], (..., 2 n): the n coordinates q, then the n momenta p, taken in the precision dtype names. Every axis before the last is a batch.
     /// - `t`: The times to answer at, (times,), strictly increasing or strictly decreasing; the first is y0's. They are numbers of the call: a tensor given for them is read on the host, where they decide the steps.
-    /// - `args`: Numbers for hamiltonian's inputs after t, q and p, in their order: (count,), shared by the batch, or a row for each state of it, (..., count).
-    /// - `y`: The states \[q, p\] at the times of t, (..., times, 2 n).
+    /// - `args`: Numbers for hamiltonian's inputs after t, q and p, in their order, taken in the precision dtype names: (count,), shared by the batch, or a row for each state of it, (..., count).
+    /// - `y`: The states \[q, p\] at the times of t, (..., times, 2 n), float32, or float64 with dtype='float64'.
     pub fn solve_hamiltonian<'a>(y0: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> SolveHamiltonian<'a> { call_of!(SolveHamiltonian, array(c"y0", y0.into()), array(c"t", t.into())) }
     call_builder! { solve_hamiltonian => SolveHamiltonian<'a>, F_SOLVE_HAMILTONIAN [call] [call_in Session function];
         /// The energy H(t, q, p, args): a UserObjective whose program takes t (one value), q and p (n values each) and args' numbers, and answers one value. The program is of one state; a batch runs it for each. Its derivatives are taken here (default `None`).
         hamiltonian: impl Into<Value> = value(c"hamiltonian", hamiltonian.into());
-        /// the array `args` (F32).
+        /// the array `args` (F32/F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// 'leapfrog', the Stoermer-Verlet method of order 2, 'symplectic_euler' of order 1 and 'ruth3' of order 3 are explicit and need an energy T(p) + V(q); 'implicit_midpoint', of order 2, takes any energy and solves an equation of 2 n unknowns a step (default `'leapfrog'`).
         method: &str = value(c"method", Value::Text(method.to_owned()));
@@ -139694,12 +139752,14 @@ pub mod mechanics {
         step_size: Option<f64> = value(c"step_size", match step_size { Some(v) => Value::Float(v), None => Value::None });
         /// The order of 'leapfrog' or 'implicit_midpoint', 2, 4, 6 or 8: a higher one makes each step of 3, 9 or 27 steps of the method, some of them backward, by the composition of Yoshida and Suzuki. 'leapfrog' of order 4 is the method of Forest and Ruth and of Yoshida. None is the method's own order (default `None`).
         order: Option<i64> = value(c"order", match order { Some(v) => Value::Int(v), None => Value::None });
-        /// Of 'implicit_midpoint' alone, which solves its step's equation by Newton's iteration: the iteration ends where it moves the middle of the step by at most this share of its largest number. Above 0 and below 1; None is 2.4e-7, two of float32's spacings. Where rounding keeps the iteration from contracting any further, a move of 1.2e-5 of it ends it too. The step is symplectic, and its gradient exact, to this tolerance and no further (default `None`).
+        /// Of 'implicit_midpoint' alone, which solves its step's equation by Newton's iteration: the iteration ends where it moves the middle of the step by at most this share of its largest number. Above 0 and below 1; None is two of the precision's spacings, 2.4e-7 in float32. Where rounding keeps the iteration from contracting any further, a move of 100 spacings, 1.2e-5 of it in float32, ends it too. The step is symplectic, and its gradient exact, to this tolerance and no further (default `None`).
         tol: Option<f64> = value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
         /// Of 'implicit_midpoint' alone: the most turns of a step's iteration; a trajectory whose step needs more stops there. None is 30 (default `None`).
         max_iter: Option<i64> = value(c"max_iter", match max_iter { Some(v) => Value::Int(v), None => Value::None });
         /// How the gradient is taken; it changes nothing of the solve. 'discrete': the state before every step is kept. 'reversible': none is, and the steps are undone on the way back, which these methods allow; an undone state differs from the one that was there by rounding, which a chaotic system multiplies with time, so the walk begins again at the answered state at each time of t. Both are the exact derivative of the steps, but for rounding (default `'discrete'`).
         adjoint: &str = value(c"adjoint", Value::Text(adjoint.to_owned()));
+        /// The precision of the steps and of y, as integrate.solve_ivp's: None is 'float32'; 'float64' takes y0, args, the times and the numbers of the program in float64, where tol is by default 4.4e-16. It gives the same bits on every device and has no gradient in a recording Session (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -139729,7 +139789,7 @@ pub mod mechanics {
         step_size: Option<f64> = value(c"step_size", match step_size { Some(v) => Value::Float(v), None => Value::None });
         /// The order of 'leapfrog' or 'implicit_midpoint', 2, 4, 6 or 8: a higher one makes each step of 3, 9 or 27 steps of the method, some of them backward, by the composition of Yoshida and Suzuki. 'leapfrog' of order 4 is the method of Forest and Ruth and of Yoshida. None is the method's own order (default `None`).
         order: Option<i64> = value(c"order", match order { Some(v) => Value::Int(v), None => Value::None });
-        /// Of 'implicit_midpoint' alone, which solves its step's equation by Newton's iteration: the iteration ends where it moves the middle of the step by at most this share of its largest number. Above 0 and below 1; None is 2.4e-7, two of float32's spacings. Where rounding keeps the iteration from contracting any further, a move of 1.2e-5 of it ends it too. The step is symplectic, and its gradient exact, to this tolerance and no further (default `None`).
+        /// Of 'implicit_midpoint' alone, which solves its step's equation by Newton's iteration: the iteration ends where it moves the middle of the step by at most this share of its largest number. Above 0 and below 1; None is two of the precision's spacings, 2.4e-7 in float32. Where rounding keeps the iteration from contracting any further, a move of 100 spacings, 1.2e-5 of it in float32, ends it too. The step is symplectic, and its gradient exact, to this tolerance and no further (default `None`).
         tol: Option<f64> = value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
         /// Of 'implicit_midpoint' alone: the most turns of a step's iteration; a trajectory whose step needs more stops there. None is 30 (default `None`).
         max_iter: Option<i64> = value(c"max_iter", match max_iter { Some(v) => Value::Int(v), None => Value::None });
@@ -139845,7 +139905,7 @@ pub mod mechanics {
         step_size: Option<f64> = value(c"step_size", match step_size { Some(v) => Value::Float(v), None => Value::None });
         /// The order of 'leapfrog' or 'implicit_midpoint', 2, 4, 6 or 8: a higher one makes each step of 3, 9 or 27 steps of the method, some of them backward, by the composition of Yoshida and Suzuki. 'leapfrog' of order 4 is the method of Forest and Ruth and of Yoshida. None is the method's own order (default `None`).
         order: Option<i64> = value(c"order", match order { Some(v) => Value::Int(v), None => Value::None });
-        /// Of 'implicit_midpoint' alone, which solves its step's equation by Newton's iteration: the iteration ends where it moves the middle of the step by at most this share of its largest number. Above 0 and below 1; None is 2.4e-7, two of float32's spacings. Where rounding keeps the iteration from contracting any further, a move of 1.2e-5 of it ends it too. The step is symplectic, and its gradient exact, to this tolerance and no further (default `None`).
+        /// Of 'implicit_midpoint' alone, which solves its step's equation by Newton's iteration: the iteration ends where it moves the middle of the step by at most this share of its largest number. Above 0 and below 1; None is two of the precision's spacings, 2.4e-7 in float32. Where rounding keeps the iteration from contracting any further, a move of 100 spacings, 1.2e-5 of it in float32, ends it too. The step is symplectic, and its gradient exact, to this tolerance and no further (default `None`).
         tol: Option<f64> = value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
         /// Of 'implicit_midpoint' alone: the most turns of a step's iteration; a trajectory whose step needs more stops there. None is 30 (default `None`).
         max_iter: Option<i64> = value(c"max_iter", match max_iter { Some(v) => Value::Int(v), None => Value::None });

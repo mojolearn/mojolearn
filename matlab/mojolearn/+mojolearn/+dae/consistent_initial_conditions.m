@@ -1,20 +1,21 @@
 function varargout = consistent_initial_conditions(varargin)
-%CONSISTENT_INITIAL_CONDITIONS  The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
+%CONSISTENT_INITIAL_CONDITIONS  The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, in float32 or with dtype='float64' in float64: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to the rounding of the precision. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
 %   [y, yp] = mojolearn.dae.consistent_initial_conditions(fun, y0, yp0, args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     y0: an array (F32). The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
-%     yp0: an array (F32), optional. A guess of dy/dt at t0, of y0's shape; None is 0.
-%     args: an array (F32), optional. Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+%     y0: an array (F32/F64). The state at t0, (n,), or a batch of them, (B, n), taken in the precision dtype names. Its algebraic components may be guesses.
+%     yp0: an array (F32/F64), optional. A guess of dy/dt at t0, of y0's shape; None is 0.
+%     args: an array (F32/F64), optional. Numbers for the last inputs of fun and mass, in their order, taken in the precision dtype names; every state of a batch has the same.
 %     fun: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (estimator|None, default null).
 %     t0: The time of the start (float, default 0.0).
 %     mass: The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp) (estimator|array|None, default null).
 %     rtol: The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y| (float|array|list, default 0.001).
 %     atol: The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold (float|array|list, default 1e-06).
+%     dtype: The precision of the computation and of the answers, as integrate.solve_ivp's: None is 'float32'; 'float64' takes y0, yp0, args, mass and the numbers of the programs in float64, admits an rtol down to 2.3e-14, gives the same bits on every device, and has no gradient in a recording Session. A program that calls functions of the library is run in float32 only (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y, yp
-%     y: The consistent state, of y0's shape.
-%     yp: Its slope dy/dt, of the same shape.
+%     y: The consistent state, of y0's shape, float32, or float64 with dtype='float64'.
+%     yp: Its slope dy/dt, of the same shape and dtype.
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 persistent entry;
