@@ -1123,6 +1123,7 @@ _DOC_LINES = (
     '3on6jkex        iteration loop took.',
     "3ooh6b3j        numbers PyTorch's generator gives. The gradients of the last backward are kept. Returns None.",
     "3oosclrl            First time of timeline_ at which each row's survival is at most 0.5 (inf if never).",
+    '3oplw5pv        (True, or the metric to choose by for several scorers) best_estimator_ is then fitted on all of X and y. X',
     "3opvobxvx with the values of `src` reduced into the positions `index` along `dim` by `reduce` ('sum', 'prod',",
     "3oq3zhb5            The loss between the program's output and the targets: 'mse', 'mae', 'huber', 'bce_with_logits' or",
     '3orjsh5b        running_var : int or None',
@@ -1748,7 +1749,6 @@ _DOC_LINES = (
     '4p232f66    _flags : array of shape [t]',
     '4p2bnzeu    X : array or list or float or int',
     '4p3w4grp        documents : array-like',
-    '4p7vji6a        metric to choose by for several scorers) best_estimator_ is then fitted on all of X and y. X is (n_samples,',
     "4paqrkr2            Copies of the layer's arrays by name: aggr_module.lstm.weight_ih_l0, weight_hh_l0, bias_ih_l0 and",
     '4pb74k32The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this',
     '4pdujndw            not clip.',
@@ -2240,6 +2240,7 @@ _DOC_LINES = (
     '5h73xepe        log_path when given. Raises CrossVendorMismatch, naming what differs, on a bad split, a different starting',
     "5h7jgwrl        setting; 'store_precision' and Ledoit and Wolf's 'block_size' change no value. Must be None when reg is a",
     '5haciltn            as in inspect().',
+    '5haztw2j    is (n,), and of a 0-dim tensor, such as the sum of every element, it is 0-dim. `==` compares the tensors as',
     "5hfsuc4w        Where the estimator and its code classifiers are fitted and predict: None uses this installation's device,",
     '5hjsdrm5    learning_decay : float, default=0.7',
     "5hkomslh        'VI.0.1', row by row. No other metric takes a keyword.",
@@ -2568,6 +2569,7 @@ _DOC_LINES = (
     '5xaa43cy        \'cpu\' runs on the CPU and \'gpu\' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu,',
     '5xafc66y        v : int',
     '5xauxh6z        Keep features with no observed value (imputed as 0).',
+    "5xe6gexh        candidate's fit: a keyword of the estimator's own fit, or stepname__keyword for a step of a Pipeline",
     '5xjsuqn7        The slope below zero; finite.',
     '5xk2zsfcMultivariate normal draws with mean vector `mean` (length k) and covariance `cov` (k x k) from the stream,',
     '5xkzdqsx    against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or,',
@@ -2723,6 +2725,7 @@ _DOC_LINES = (
     "66pxlnlg        lifelines' summary column 'z'.",
     '66rq3mxj        value : array (I32)',
     '66xb64zj            reads.',
+    '66zhs4xy    `numpy` is one copy back.',
     "673tvovs        names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. The other metrics take no keyword.",
     '677j6osm        The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol',
     '67a2ucwh        points : F32',
@@ -3105,7 +3108,6 @@ _DOC_LINES = (
     '6r2dzv7n    ----------',
     '6r7g4ofi        own, one value per column of y; columns with equal values share one factorization.',
     "6ragwvwjReload the session's held state from the state object's arrays, after they were changed outside the session.",
-    '6rapraom    for a CountVectorizer, TfidfVectorizer or HashingVectorizer.',
     '6ravzeve        raises.',
     "6rbxqpdy        of its nonzero entries, given as the names, their values and each row's count.",
     '6rcn2mzd        features_, <name> the input feature name (or x0, x1, ... when the fit saw no names). `input_features`, when',
@@ -3650,6 +3652,7 @@ _DOC_LINES = (
     '7l7hdewnThe prediction of each row of X after each boosting round: column s is the weighted median of the first s +',
     "7l7j6kvi            Absent when the model has none (Python's None).",
     "7la5yvc5            The open session's attention stage memory as canonical JSON; empty when no session is open (Python's",
+    '7lbjuo25        scorer takes weights (one that takes none warns and scores without them). Every other keyword goes to each',
     '7lee65u2        mirror_axes : int or tuple or None, default=None',
     '7lenicvq    leaf_size : int, default=40',
     '7liipy57            Also readable by name (`result.distances`).',
@@ -3871,6 +3874,7 @@ _DOC_LINES = (
     '7vongrbq        mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, sin, cos, reciprocal,',
     '7vpzv3t7A classifier that labels its unlabelled rows (label -1) from its own confident predictions and refits.',
     '7vqn7o2a            Also readable by name (`result.weight_uploads`).',
+    '7vsx5zd5        is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group',
     '7vug227j        early"); 0 otherwise.',
     '7vw6xjlm        intercept).',
     '7vwavb4r    changepoints : array or list or None, default=None',
@@ -5197,6 +5201,7 @@ _DOC_LINES = (
     'bviykxar        As CountVectorizer\'s. One of: "content", "filename", "file".',
     'bvkf6b4f        (float32 models).',
     "bvmfpyfx        every number of rows; CatBoost's default is 1 below 100 rows and depends on the device. Also taken as",
+    'bvmgkwdk    shape, on either side of +, -, *, /, //, ** and of <, <=, >, >=, as in PyTorch: `2.0 * x` of an x of shape (n,)',
     "bvnal646    copy : bool or str, default='warn'",
     'bvnc2f2r            Also readable by name (`result.step`).',
     'bvnonsz2    batch_size : int, default=1024',
@@ -5482,6 +5487,7 @@ _DOC_LINES = (
     'cc4zjfoe    reg_alpha : float, default=0.0',
     'cc53xaqtReplace the embedding table (`layer.weight = table`) with `weight`, a 2-D array of shape (num_embeddings,',
     'cc5nm4yc        The regularization term (None: none). One of: "l2", "l1", "elasticnet".',
+    'cc5ovqo4        of each row for a group splitter; sample_weight, one weight per row, weights every fit and every score whose',
     "cc5rspo2A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at",
     'cc72cvn5        the rounding of float32 arithmetic: p / 2**23 for p = min(n_samples, n_features), and its square root where',
     'cc7c2qj7        ddof_scale : int or None, default=None',
@@ -6549,6 +6555,7 @@ _DOC_LINES = (
     'dsvlq5zi    lstm__grad_bias_ih_l0_ : array of shape [4d]',
     "dsxz5afo        value (the mean, the median or the alpha-quantile of y; 0 for init='zero'). scikit-learn holds a",
     'dsypyjmz        sigma_scale : float or tuple, default=0.125',
+    "dszsz2yo    backward, one call each; `x[0]` and `x[1:3]` are its slice. A Python number beside a tensor keeps the tensor's",
     'dt2mgmpf            parameters.',
     'dt2wryvz        "mutual_info", "alternate".',
     "dt5g4pwe        columns) + K_fit_all_, float32 of K's shape.",
@@ -7760,6 +7767,7 @@ _DOC_LINES = (
     'fodpwbsh        RMS-normalize queries and keys over head_dim before RoPE (Qwen3).',
     'foe7jupg        The logical shards this worker owns (kept ascending).',
     'foeqd7if    n_latent : int, default=10',
+    'fohwvos6    for a step that makes its answer on the host: each time it answers, that is copied once to the device for the',
     "fohx3vts        The normalized dispersions (``'seurat'`` and ``'cell_ranger'``).",
     'fop6vsw5        rows per query. Entries are in index order unless `sort_results=True` sorts them by distance. Raises',
     "foptlkxb        it (scikit-learn's solver takes tol as its cut).",
@@ -8745,6 +8753,7 @@ _DOC_LINES = (
     'h7ky6z45        One of: "linear", "poly", "polynomial", "rbf", "sigmoid", "precomputed", "laplacian", "cosine", "chi2",',
     'h7miznab        Features per output node.',
     'h7ppf4eo    metric_params : None, default=None',
+    'h7sb5gvq        the shape of its answer. Another operation is refused by its name when the solver reads the program. Where',
     'h7sx2xtz        The number of columns.',
     'h7ucvwdg            (H, 128)',
     'h7uk2rne    finite_diff_jac_sparsity : None, default=None',
@@ -9672,6 +9681,7 @@ _DOC_LINES = (
     'imfhm7il        when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain',
     'imjexjhy            Not used.',
     'immso3wc            the stream, so repeated calls differ in a reproducible sequence.',
+    "imn2bici        tangent). mojolearn.catalog.describe('optimize.UserObjective') lists them as program_operations, each with",
     "imnzhzpp            'produced', 'positions' int64 scalars; 'prompt' and 'current' int32 (B, L); 'lengths' int64 (B,);",
     'imorwi2b        The constant learning rate.',
     'imre3vkj        Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read.',
@@ -10903,7 +10913,6 @@ _DOC_LINES = (
     'kj343hci    rtol : float, default=0',
     'kj3vn4j5        two classes). The first call needs `classes`, every class y will hold; the estimator must have partial_fit.',
     "kj4qwwx3The model's weights as (checkpoint name, float32 array) pairs (copies), in the plan's checkpoint order.",
-    "kj4xrwzh        tangent). Another operation is refused by its name when the solver reads the program. Where an operation's",
     "kj5y7gaa        its cubic terms (lifelines' phi1_, phi2_, ..), or the log of each later interval's hazard over the first",
     'kj6dhg65        each confidence level given and, with fitted, the in-sample fitted values: for each observation the forecast',
     'kjhvmmod    forest_ : estimator',
@@ -11555,7 +11564,6 @@ _DOC_LINES = (
     'lgfocet2        estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one,',
     'lgjqjmshNaive Bayes classifier for categorical features.',
     'lgkuqyth        The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its',
-    'lglqtfew        own words say so the program may also call functions of the library, a solver among them.',
     'lgphnqxb    kernels : estimator list',
     'lgttspcfA new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value',
     "lgu5sda6        'cyclic' (the default) updates the coefficients in order, every epoch; 'random' updates a coefficient drawn",
@@ -12022,7 +12030,6 @@ _DOC_LINES = (
     "m6w65wb2        The relative tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may",
     "m6x5u3uoAn instance normalization of 2-D samples, as PyTorch's nn.InstanceNorm2d, for Sequential.",
     'm6xlxmev        Experts per token; 1 <= top_k <= num_experts.',
-    'm6xsvvhc    so with a tensor of one axis, (n,), the answer is a row, (1, n): `s.scale(x, 2.0)`, `s.full([1], 2.0) * x` and',
     'm75t7elb        the block.',
     "m76taazuDecode one token per sequence on the session's resident block and state: `x` of shape (B, 1, d_model) or (B,",
     'm775dlwp    covars_weight : float, default=1',
@@ -12502,7 +12509,6 @@ _DOC_LINES = (
     "my7y2edy        A scorer name from get_scorer_names (or a make_scorer specification), or None for 'accuracy' with a",
     'mybyzowg    y_rotations_ : array of shape [t,c]',
     'mydmdoeu        then `state_before`.',
-    'mydxka7n    backward, one call each; `x[0]` and `x[1:3]` are its slice. A Python number in +, -, * or / is a (1, 1) tensor,',
     "myewimpsThe features' names in column order, as a list of str.",
     'myfsfn5u    batch_size : int, default=32',
     'mylsov46            each with as many parameters); its buffers are tensor handles of this session.',
@@ -13085,7 +13091,6 @@ _DOC_LINES = (
     "ntfbtwau        Each row's fold.",
     'ntg7yhgw        Seed of the Lanczos start vector, in [0, 2**32); None means 0. Also takes a `RandomStream`: each fit draws',
     'nthfzomy    monotone_penalty : float, default=0.0',
-    'nthsx445    `x ** 2` keep (n,), which cat and stack ask of all they join. An array given to `tensor` is read on the host,',
     'ntj3lqut        table : int',
     'ntmp5kse    ts_num : int, default=1',
     'ntrsy5pu        one output, else (n_samples, n_features, n_outputs); a tree classifier fitted on several label outputs has',
@@ -14496,6 +14501,7 @@ _DOC_LINES = (
     "pxhmmcrlAn item's factors made from the fitted users' and the item's interactions, recalculate_user with the sides",
     'pxiqqznj        after another on the device whatever its value.',
     'pxizazz7            took) and sync_calls.',
+    'pxjzukeh    step behind it.',
     "pxqz2ve5        (the output's shape, then the input's), by reverse mode (as jax.jacrev): the pullback mapped over the basis",
     "pxr6cfos        The seed of the random feature order when selection='random'; unused with selection='cyclic'. None is the",
     'pxwkbwi6        Out-of-bag score; present when `oob_score=True`.',
@@ -15475,6 +15481,7 @@ _DOC_LINES = (
     'rgcij3doFind the dilations and the biases for the series X, (n, times) or (n, 1, times). Returns the estimator.',
     'rgilvxwz        Right singular vectors.',
     'rgjbnqnk            The tensor, as Checkpoint.read answers it.',
+    'rgn4lo4s    objects; elementwise it is `x.eq(y)`. An array given to `tensor` is read on the host, one copy to the device;',
     'rgorfndp        Drop trees uniformly instead of in proportion to their weights.',
     "rgovrxai        under SymmetricTree ('No' for 'lambdarank' and 'rank_xendcg'), and no draw under the other grow policies.",
     'rgp3jkkz        n_batch : I64',
@@ -18016,7 +18023,6 @@ _DOC_LINES = (
     'vbroer3y        (n_cells, n_latent), as `get_latent_representation` with its defaults gives it.',
     'vbtgeery        of: "scale".',
     'vbtymt57        ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is',
-    'vbvqsakb    one copy to the device; `numpy` is one copy back.',
     'vbwe6rwj        The fraction of observed cells called doublets.',
     'vbxhdrd7x broadcast to `shape` (size-1 axes repeated). Returns a new tensor.',
     'vby4v3cg    nu : float, default=1.5',
@@ -18111,6 +18117,7 @@ _DOC_LINES = (
     'vg2uuprq        Normalization of the spherical harmonics. One of: "ortho", "four-pi", "schmidt".',
     'vg3zrkte            The rows per minibatch, at least 1.',
     'vg4afsgv            The queries, a (batch, L, embed_dim) tensor of this session.',
+    'vg5wcdoo        a session, a PyTorch, CuPy, JAX or MAX array on a CUDA or ROCm GPU is read there in the same way. With refit',
     "vg64wdns        store_centers='centroid' or 'both'.",
     'vg77fzii        `validation_data` the validation loss is recorded each epoch and `restore_best_weights` keeps the best',
     'vg7ocpd5        seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is',
@@ -18372,6 +18379,7 @@ _DOC_LINES = (
     'vso3hygr    coef0 : float, default=0.0',
     'vst4lc7q        input length. Returns the model.',
     'vstd5ocq    cache_size : float, default=200',
+    "vstze666        an operation's own words say so the program may also call functions of the library, a solver among them.",
     "vsu6wlum        Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn.",
     "vt22xlup        infinity for such a neighbor. None cuts at the metric's greatest distance, 2 for 'cosine' and 'correlation'",
     'vt2reycv            The file to read, as the matching save wrote it.',
@@ -18658,7 +18666,6 @@ _DOC_LINES = (
     'wa6hjczh            weight_decay. The gradient is stored dense, with the same values.',
     "wa6htziv    resource : str, default='n_samples'",
     'wag6h6c3        total_norm : F64',
-    'waguid6w        a session, a PyTorch or CuPy array on a GPU is copied to the host first, once. With refit (True, or the',
     'wahbcuft        Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to',
     'waiil22oRoute each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen',
     'wajphsqf        The ridge that was added.',
@@ -18707,7 +18714,6 @@ _DOC_LINES = (
     'wcgmzsec    nm_sigma_ : array of shape [b,b]',
     'wcistqw4            The number of steps taken, which the next step continues from.',
     'wcizlpds        default) is the fixed seed 0, so an unseeded fit gives the same model on every run; scikit-learn draws a',
-    'wcjgzosi        n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for',
     'wckbplxgMake `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises',
     'wcl7uwhl        "adjusted_mutual_info_score", "adjusted_rand_score", "auc", "average_precision_score",',
     'wclzmfyo    alternate_sign : bool, default=True',
@@ -20132,6 +20138,7 @@ _DOC_LINES = (
     "yhoxxo3e        'zeros', 'reflect', 'replicate' or 'circular'.",
     "yhpefl6d        backward: removed), until n_features_to_select are kept or, with 'auto' and tol, the gain drops below tol.",
     'yhrryu25Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample and one column',
+    'yhsczrlr    for a CountVectorizer, TfidfVectorizer or HashingVectorizer. On a GPU the rows stay there from step to step, but',
     "yhurcpah    and the map's numbers are kept there.",
     'yhvyfzst        prefix : array (F32), optional',
     'yhwdleem        (where it has any) and its intercept. param_names_ names each.',
@@ -24206,7 +24213,7 @@ class GridSearchCV(_Estimator):
     refit_time_ = _ResultAttribute('refit_time_', 'Seconds used to refit the best candidate on the whole data (absent with refit=False).')
     best_estimator_ = _ResultAttribute('best_estimator_', 'The best candidate refit on the whole data.')
     scorer_ = _ResultAttribute('scorer_', 'The scorer(s) used.')
-_set_docs(GridSearchCV, (('fit', 'f7yx3xk6 x55jbfys xwqrsmos yu6k6ntf 75xx5o73 65tnn6cc waguid6w 4p7vji6a wcjgzosi hc6mmpvp zc7rdqib vm4v46ul pkcfl5lw wuz44qus 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 2wityj32 t6var5o7 ozwuz5jr 5rzwbqja 2bcjveav 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('predict', 'ale2lpl3 q55vbrls 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks y7kerdgj', 8), ('predict_proba', 'z62uw4ha 4dmlof5q 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('predict_log_proba', 'tifvda4m b4myi6dz 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('score_samples', 'fpkfy6v4 glmjh5gv 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks y7kerdgj', 8), ('inverse_transform', 'kae2p3d4 5vzdz4go 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks cyvi2i36', 8), ('decision_function', 'fjj76muw fj6lhygs 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('transform', 'uouzovvj 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 64lyfgda', 8), ('score', 'vrtxop5i vairznu7 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 4oymiquy tl2sewna llg5vgks d4ecsulz', 8),), _doc)
+_set_docs(GridSearchCV, (('fit', 'f7yx3xk6 x55jbfys xwqrsmos yu6k6ntf 75xx5o73 65tnn6cc vg5wcdoo 3oplw5pv 7vsx5zd5 cc5ovqo4 7lbjuo25 5xe6gexh pkcfl5lw wuz44qus 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 2wityj32 t6var5o7 ozwuz5jr 5rzwbqja 2bcjveav 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('predict', 'ale2lpl3 q55vbrls 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks y7kerdgj', 8), ('predict_proba', 'z62uw4ha 4dmlof5q 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('predict_log_proba', 'tifvda4m b4myi6dz 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('score_samples', 'fpkfy6v4 glmjh5gv 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks y7kerdgj', 8), ('inverse_transform', 'kae2p3d4 5vzdz4go 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks cyvi2i36', 8), ('decision_function', 'fjj76muw fj6lhygs 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('transform', 'uouzovvj 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 64lyfgda', 8), ('score', 'vrtxop5i vairznu7 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 4oymiquy tl2sewna llg5vgks d4ecsulz', 8),), _doc)
 
 
 # ---- RandomizedSearchCV
@@ -39048,10 +39055,12 @@ def FNO(n_modes, in_channels, out_channels, hidden_channels, *, n_layers=_C_FNOD
     `out_channels`. Every weight belongs to a frequency or a channel, none to a point, so the weights of a trained
     model fit a model of another `size`. The paper's own model is use_channel_mlp=False. Names and defaults are
     neuraloperator's FNO, but for `positional_embedding`, which is None here: give the coordinates of the points as
-    channels of X where the answer depends on the place. Configure and fit it as any Sequential, whose predict
-    answers a row a function, (n_samples, out_channels * points), to be reshaped to (n_samples, out_channels,
-    points); neuralops.PINO fits the same model to an equation and answers the grid's own shape. Example: FNO((12,
-    12), 1, 1, 32).configure(nn.MSELoss(), optim.Adam(lr=1e-3)).fit(a, u).
+    channels of X where the answer depends on the place. Configure and fit it as any Sequential, X with its channels
+    and the axes of the grid, y with its own or as a row a function. Its predict and forward answer a row a
+    function, (n_samples, out_channels * points), points being the product of the grid's axes: reshape it to
+    (n_samples, out_channels, points), or (n_samples, out_channels, height, width). neuralops.PINO fits the same
+    model to an equation and answers the grid's own shape. Example: FNO((12, 12), 1, 1, 32).configure(nn.MSELoss(),
+    optim.Adam(lr=1e-3)).fit(a, u).
 
     Returns a Sequential.
     """
@@ -40074,7 +40083,7 @@ _S_M_Session_mesh_block = ((b'grid_nodes', '', 'tensor'), (b'mesh_nodes', '', 't
 
 
 class Session(_Estimator):
-    __doc__ = _doc('sc6z3lja n6r32agn mlugfka4 6tdmltkp mydxka7n m6xsvvhc nthsx445 vbvqsakb 4oymiquy 7xsph6zn 6r2dzv7n xoez3e6y djxkxc7n jxhom2ux ujxwgxyt r3agfw2p lgfk4vta j77lmtrd c6gczpie', 4)
+    __doc__ = _doc('sc6z3lja n6r32agn mlugfka4 6tdmltkp dszsz2yo bvmgkwdk 5haztw2j rgn4lo4s 66zhs4xy 4oymiquy 7xsph6zn 6r2dzv7n xoez3e6y djxkxc7n jxhom2ux ujxwgxyt r3agfw2p lgfk4vta j77lmtrd c6gczpie', 4)
 
     _NAME = 'Session'
     _PARAMS = ('record', 'numeric_mode', 'device')
@@ -40869,10 +40878,11 @@ class Tensor(int):
         return self._session.matmul(self, other) if isinstance(other, Tensor) else NotImplemented
 
     def __mul__(self, other):
-        return self._session.mul(self, self._other(other))
+        if isinstance(other, Tensor):
+            return self._session.mul(self, other)
+        return self._session.scale(self, other)
 
-    def __rmul__(self, other):
-        return self._session.mul(self._other(other), self)
+    __rmul__ = __mul__  # (a number at the left: two tensors are always __mul__'s)
 
     def __pow__(self, other):
         return self._session.pow(self, other)
@@ -40891,6 +40901,34 @@ class Tensor(int):
 
     def __rtruediv__(self, other):
         return self._session.div(self._other(other), self)
+
+    def __ge__(self, other):
+        return self._session.greater_equal(self, self._other(other))
+
+    def __gt__(self, other):
+        return self._session.greater(self, self._other(other))
+
+    def __le__(self, other):
+        return self._session.less_equal(self, self._other(other))
+
+    def __lt__(self, other):
+        return self._session.less(self, self._other(other))
+
+    def __bool__(self):
+        # `if x < 2:` asks the value, as PyTorch's: of a tensor of one element, any other refused
+        return self._session.scalar(self) != 0
+
+    def __floordiv__(self, other):
+        return self._session.div(self, self._other(other), rounding_mode='floor')
+
+    def __rfloordiv__(self, other):
+        return self._session.div(self._other(other), self, rounding_mode='floor')
+
+    def __mod__(self, other):
+        # (int's own would answer the handle's remainder)
+        raise _type_error("Tensor has no % operator: x - c * (x // c) is the remainder")
+
+    __rmod__ = __divmod__ = __rdivmod__ = __mod__
 
     def __abs__(self):
         return self._session.abs(self)
@@ -43299,7 +43337,7 @@ _set_docs(OrthogonalMatchingPursuitCV, (('fit', 'pkhfyubc tbqtqscd 4oymiquy wlkn
 
 
 class UserObjective(_Estimator):
-    __doc__ = _doc('v3cbm2if hdx4yzgm ap756ekv debr32pv 5etor3w2 ixsvymdh 7d3gbigb 4oymiquy 7xsph6zn 6r2dzv7n m6psh2iv 2a7sttug 2rbt7cix 4pqywclz zbigebjc xabptqpv 5auxhraz ojaivcip gtyk7g3g qqlrag6n k7hofiy7 dfegjxyw bfunsvdm umu6nzzw kj4xrwzh lglqtfew', 4)
+    __doc__ = _doc('v3cbm2if hdx4yzgm ap756ekv debr32pv 5etor3w2 ixsvymdh 7d3gbigb 4oymiquy 7xsph6zn 6r2dzv7n m6psh2iv 2a7sttug 2rbt7cix 4pqywclz zbigebjc xabptqpv 5auxhraz ojaivcip gtyk7g3g qqlrag6n k7hofiy7 dfegjxyw bfunsvdm umu6nzzw imn2bici h7sb5gvq vstze666', 4)
 
     _NAME = 'UserObjective'
     _PARAMS = ('program',)
@@ -43338,7 +43376,7 @@ _C_make_pipelineS = ((b'steps', '', 'estimator_list'), (b'memory', '', None), (b
 
 
 class Pipeline(_Estimator):
-    __doc__ = _doc('6tjnd3ub ggv26zjz 6rapraom 4oymiquy 7xsph6zn 6r2dzv7n zgsa2i7j tpfgkdwf h3bxtrz6 4vwhkvfu 6e4ipnfw pjcigwq6 z3u4a3wt w7v3qcur 54bgjvuc t5qtqfwm 3zkx5n23 u4m4wmzp ucxxp53i 4oymiquy xouz4rcz 6r2dzv7n vkuvpijv z55jr7yj eysheftc 7saua4vs zughvxwi liipkl6u zadzkcke aurfjgku 5fcmkdiu eqhcszcg ttxwqfrb ah6spyfv', 4)
+    __doc__ = _doc('6tjnd3ub ggv26zjz yhsczrlr fohwvos6 pxjzukeh 4oymiquy 7xsph6zn 6r2dzv7n zgsa2i7j tpfgkdwf h3bxtrz6 4vwhkvfu 6e4ipnfw pjcigwq6 z3u4a3wt w7v3qcur 54bgjvuc t5qtqfwm 3zkx5n23 u4m4wmzp ucxxp53i 4oymiquy xouz4rcz 6r2dzv7n vkuvpijv z55jr7yj eysheftc 7saua4vs zughvxwi liipkl6u zadzkcke aurfjgku 5fcmkdiu eqhcszcg ttxwqfrb ah6spyfv', 4)
 
     _NAME = 'Pipeline'
     _PARAMS = ('steps', 'transform_input', 'memory', 'verbose')

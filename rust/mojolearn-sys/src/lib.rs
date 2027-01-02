@@ -1430,8 +1430,8 @@ pub const MOJOLEARN_RESULT_READ_WORDS: i64 = 8;
 /// dtype the argument takes and converts it once otherwise, the SAME BITS as the same values given as any strided
 /// array); a CUDA / ROCm tensor (kDLCUDA, kDLCUDAManaged, kDLROCM) the core's own device record (read device to device by
 /// a Program's run, written on the device by an optimizer's step and by a function that writes it (nn.init's tensor, an
-/// `out`, clip_grad_norm_'s gradients), refused in words by every other method and function); a device array is never copied to the host
-/// by the core. A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
+/// `out`, clip_grad_norm_'s gradients), and by every other method and function read where it lies or brought to the host once
+/// by the core: the device-array note above). A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
 /// mojolearn_dlpack_describe, which wrote a host tensor's descriptor for the caller to pass: a second way in.) Refused
 /// in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 / float6 / float4 and
 /// opaque types, a NULL data pointer of a non-empty tensor, kDLMetal (an Apple GPU array is copied to the host by its
@@ -1466,8 +1466,8 @@ pub const MOJOLEARN_RESULT_READ_WORDS: i64 = 8;
 /// the rows; a TEXT field utf8 (large_utf8 past 2^31 - 1 bytes) over its own bytes; no validity bitmap; refused: rank
 /// above 2, a strided lend, booleans (bits), complex, bfloat16, date-time. Every deleter / release may run on any
 /// thread. ABI 17 (lane w683; was "No public RESULT field lives on a device"): the RESULT fields that live
-/// on a device are a Program run's core-allocated outputs and (lane w880) the answer of a function given a device tensor it
-/// reads there (MOJOLEARN_LAYOUT_DEVICE in the dtype word, the device-array note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
+/// on a device are a Program run's core-allocated outputs and (lanes w880, w1452) the answers of a function or an estimator's
+/// method given a device tensor it reads there (MOJOLEARN_LAYOUT_DEVICE in the dtype word, the device-array note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
 /// id over its device bytes, NOT READ_ONLY (no handle reads them), held as any export; mojolearn_result_arrow refuses it.
 /// LIFETIME AND THREADS (audit interchange): the holders of a result's bytes (its handle, each export) are counted with
 /// one atomic word; an export takes its hold under the result store's lock, so a mojolearn_result_free on another
@@ -1538,7 +1538,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 619;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 51356484444926652;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 654507011622697459;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

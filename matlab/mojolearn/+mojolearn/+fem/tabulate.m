@@ -4,7 +4,7 @@ function varargout = tabulate(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     points: an array (F32). Points of the reference cell, (P, dim).
 %     cell_type: The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (str|None, default null).
-%     degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (int, default 1).
+%     degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (int, default 1).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: values, gradients
 %     values: The functions' values, (P, nodes).

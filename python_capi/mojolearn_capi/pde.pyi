@@ -5,7 +5,7 @@
 from collections.abc import Sequence
 from os import PathLike
 from typing import Any, Literal
-from ._typing import ArrayLike, Estimator, Float, Int, NDArray
+from ._typing import ArrayLike, Estimator, Float, Int, NDArray, Varies
 from .datasets import SparseMatrix as _SparseMatrix_
 from .datasets import SparseMatrix as SparseMatrix
 
@@ -13,10 +13,24 @@ __all__ = [
     'SparseMatrix',
     'advection',
     'advection_backward',
+    'darcy',
+    'darcy_vjp',
+    'finite_volume',
+    'finite_volume_vjp',
     'heat',
     'heat_backward',
+    'lattice_boltzmann',
+    'lattice_boltzmann_vjp',
     'method_of_lines',
     'method_of_lines_sparsity',
+    'navier_stokes_2d',
+    'navier_stokes_2d_vjp',
+    'navier_stokes_3d',
+    'navier_stokes_3d_vjp',
+    'navier_stokes_walls',
+    'navier_stokes_walls_vjp',
+    'reaction_diffusion',
+    'reaction_diffusion_vjp',
     'shallow_water',
     'spectral_burgers',
     'spectral_heat',
@@ -31,17 +45,59 @@ def advection(u0: ArrayLike, velocity: Float | tuple[Any, ...] | Sequence[Any], 
 def advection_backward(u0: ArrayLike, grad: ArrayLike, velocity: Float | tuple[Any, ...] | Sequence[Any], *, dt: Float, steps: Int, dx: Float | tuple[Any, ...] | Sequence[Any] = ..., bc: str = ..., bc_value: Float = ..., scheme: str = ..., coefficient: ArrayLike | None = ..., checkpoint_every: Int | None = ..., u0_only: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, float]:
     """The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs."""
 
+def darcy(permeability: ArrayLike, *, source: ArrayLike, grid_axes: Int = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., boundary: Literal["periodic", "dirichlet", "neumann"] = ..., tol: Float = ..., maxiter: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """Darcy's flow through a medium whose permeability varies, -div(permeability grad p) = source on a box of cells of one, two or three axes, float32, by finite volumes: between two cells the harmonic mean of their permeabilities, so a layered medium is exact."""
+
+def darcy_vjp(permeability: ArrayLike, grad_pressure: ArrayLike, *, source: ArrayLike, grid_axes: Int = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., boundary: Literal["periodic", "dirichlet", "neumann"] = ..., tol: Float = ..., maxiter: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The gradient of a number in the permeability and the source, given its gradient in darcy's pressure, float32: by the implicit function, two solves of the same matrix."""
+
+def finite_volume(state0: ArrayLike, *, system: Literal["euler", "shallow_water"] = ..., dt: Float, steps: Int, flux: Literal["rusanov", "hll", "hllc"] = ..., reconstruction: Literal["constant", "minmod", "van_leer", "superbee", "weno5"] = ..., method: Literal["Euler", "SSPRK2", "SSPRK3"] = ..., gamma: ArrayLike | None = ..., gravity: ArrayLike | None = ..., bathymetry: ArrayLike | None = ..., coriolis: ArrayLike | None = ..., forcing: ArrayLike | None = ..., grid_axes: Int = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., boundary: Literal["periodic", "outflow", "wall"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """Conservation laws by finite volumes, float32: the compressible Euler equations on one, two or three axes, or the shallow-water equations on one or two, over a bed and on a turning earth."""
+
+def finite_volume_vjp(state0: ArrayLike, grad_state: ArrayLike, *, system: Literal["euler", "shallow_water"] = ..., dt: Float, steps: Int, flux: Literal["rusanov", "hll", "hllc"] = ..., reconstruction: Literal["constant", "minmod", "van_leer", "superbee", "weno5"] = ..., method: Literal["Euler", "SSPRK2", "SSPRK3"] = ..., gamma: ArrayLike | None = ..., gravity: ArrayLike | None = ..., bathymetry: ArrayLike | None = ..., coriolis: ArrayLike | None = ..., forcing: ArrayLike | None = ..., grid_axes: Int = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., boundary: Literal["periodic", "outflow", "wall"] = ..., checkpoint_every: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the state at the start, the bathymetry, the forcing, gamma, gravity and coriolis, given its gradient in finite_volume's answer: the vector-Jacobian product of the steps, float32, exact for the scheme."""
+
 def heat(u0: ArrayLike, *, diffusivity: Float, dt: Float, steps: Int, dx: Float | tuple[Any, ...] | Sequence[Any] = ..., bc: str = ..., bc_value: Float = ..., method: str = ..., iterations: Int = ..., coefficient: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations)."""
 
 def heat_backward(u0: ArrayLike, grad: ArrayLike, *, diffusivity: Float, dt: Float, steps: Int, dx: Float | tuple[Any, ...] | Sequence[Any] = ..., bc: str = ..., bc_value: Float = ..., method: str = ..., iterations: Int = ..., coefficient: ArrayLike | None = ..., checkpoint_every: Int | None = ..., u0_only: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, float]:
     """The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it)."""
 
-def method_of_lines(x: ArrayLike, y: ArrayLike | None = ..., z: ArrayLike | None = ..., program: Estimator | None = ..., *, terms: Sequence[str] | None = ..., bounds: ArrayLike | None = ..., boundary: Sequence[str] | None = ..., boundary_values: ArrayLike | None = ..., boundary_coefficients: ArrayLike | None = ..., boundary_program: Estimator | None = ..., flux: Estimator | None = ..., flux_terms: Sequence[str] | None = ..., scheme: Literal["central", "upwind", "upwind3", "weno5"] = ..., wave_speed: Float | None = ..., order: Int = ..., n_components: Int = ..., path: str | PathLike[str] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+def lattice_boltzmann(velocity0: ArrayLike, *, viscosity: ArrayLike, steps: Int, forcing: ArrayLike | None = ..., density0: ArrayLike | None = ..., boundary: Literal["walls", "channel", "periodic"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The lattice Boltzmann method on a plane, nine velocities and one relaxation time (D2Q9 BGK), float32: populations of particles that move a cell a step and relax toward an equilibrium, whose density and velocity follow the Navier-Stokes equations of a slightly compressible fluid."""
+
+def lattice_boltzmann_vjp(velocity0: ArrayLike, *, viscosity: ArrayLike, steps: Int, grad_velocity: ArrayLike | None = ..., grad_density: ArrayLike | None = ..., forcing: ArrayLike | None = ..., density0: ArrayLike | None = ..., boundary: Literal["walls", "channel", "periodic"] = ..., checkpoint_every: Int | None = ..., with_grad_viscosity: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the velocity at the start, the viscosity, the forcing and the density at the start, given its gradients in lattice_boltzmann's answers: the vector-Jacobian product of the steps, float32, exact for the scheme."""
+
+def method_of_lines(x: ArrayLike, y: ArrayLike | None = ..., z: ArrayLike | None = ..., program: Estimator | None = ..., *, terms: str | Sequence[Any] | None = ..., bounds: ArrayLike | None = ..., boundary: str | Sequence[Any] | None = ..., boundary_values: ArrayLike | None = ..., boundary_coefficients: ArrayLike | None = ..., boundary_program: Estimator | None = ..., flux: Estimator | None = ..., flux_terms: str | Sequence[Any] | None = ..., scheme: Literal["central", "upwind", "upwind3", "weno5"] = ..., wave_speed: Float | None = ..., order: Int = ..., n_components: Int = ..., path: str | PathLike[str] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z)."""
 
-def method_of_lines_sparsity(x: ArrayLike, y: ArrayLike | None = ..., z: ArrayLike | None = ..., program: Estimator | None = ..., *, terms: Sequence[str] | None = ..., bounds: ArrayLike | None = ..., boundary: Sequence[str] | None = ..., boundary_coefficients: ArrayLike | None = ..., flux: Estimator | None = ..., flux_terms: Sequence[str] | None = ..., scheme: Literal["central", "upwind", "upwind3", "weno5"] = ..., wave_speed: Float | None = ..., order: Int = ..., n_components: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
+def method_of_lines_sparsity(x: ArrayLike, y: ArrayLike | None = ..., z: ArrayLike | None = ..., program: Estimator | None = ..., *, terms: str | Sequence[Any] | None = ..., bounds: ArrayLike | None = ..., boundary: str | Sequence[Any] | None = ..., boundary_coefficients: ArrayLike | None = ..., flux: Estimator | None = ..., flux_terms: str | Sequence[Any] | None = ..., scheme: Literal["central", "upwind", "upwind3", "weno5"] = ..., wave_speed: Float | None = ..., order: Int = ..., n_components: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """The places that the Jacobian of method_of_lines' program in y can fill, known from the stencils: a csr SparseMatrix of ones, (N, N) for N numbers of y, what integrate.solve_ivp takes as jac_sparsity, so that an implicit step costs a few sweeps of the program and a sparse factorization and no matrix of N by N numbers is made."""
+
+def navier_stokes_2d(vorticity0: ArrayLike, *, viscosity: ArrayLike, dt: Float, steps: Int, forcing: ArrayLike | None = ..., forcing_program: Estimator | None = ..., closure: Estimator | None = ..., args: ArrayLike | None = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., method: Literal["ETDRK4", "ARK324L2SA"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
+    """The incompressible Navier-Stokes equations on a doubly periodic box, dw/dt + u ."""
+
+def navier_stokes_2d_vjp(vorticity0: ArrayLike, *, viscosity: ArrayLike, dt: Float, steps: Int, grad_vorticity: ArrayLike | None = ..., grad_velocity: ArrayLike | None = ..., grad_energy: ArrayLike | None = ..., grad_enstrophy: ArrayLike | None = ..., forcing: ArrayLike | None = ..., forcing_program: Estimator | None = ..., closure: Estimator | None = ..., args: ArrayLike | None = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., method: Literal["ETDRK4", "ARK324L2SA"] = ..., checkpoint_every: Int | None = ..., with_grad_viscosity: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the vorticity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_2d's answers: the vector-Jacobian product of the steps, float32, exact for the scheme."""
+
+def navier_stokes_3d(velocity0: ArrayLike, *, viscosity: ArrayLike, dt: Float, steps: Int, forcing: ArrayLike | None = ..., forcing_program: Estimator | None = ..., closure: Estimator | None = ..., args: ArrayLike | None = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., method: Literal["ETDRK4", "ARK324L2SA"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+    """The incompressible Navier-Stokes equations on a periodic box of three axes, du/dt + u ."""
+
+def navier_stokes_3d_vjp(velocity0: ArrayLike, *, viscosity: ArrayLike, dt: Float, steps: Int, grad_velocity: ArrayLike | None = ..., grad_energy: ArrayLike | None = ..., grad_enstrophy: ArrayLike | None = ..., forcing: ArrayLike | None = ..., forcing_program: Estimator | None = ..., closure: Estimator | None = ..., args: ArrayLike | None = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., method: Literal["ETDRK4", "ARK324L2SA"] = ..., checkpoint_every: Int | None = ..., with_grad_viscosity: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the velocity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_3d's answers: navier_stokes_2d_vjp over one axis more."""
+
+def navier_stokes_walls(velocity0: ArrayLike, *, viscosity: ArrayLike, dt: Float, steps: Int, forcing: ArrayLike | None = ..., wall_velocity: ArrayLike | None = ..., grid_axes: Int = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., boundary: Literal["walls", "channel", "periodic"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The incompressible Navier-Stokes equations in a box with walls or in a channel, du/dt + u ."""
+
+def navier_stokes_walls_vjp(velocity0: ArrayLike, *, viscosity: ArrayLike, dt: Float, steps: Int, grad_velocity: ArrayLike | None = ..., grad_pressure: ArrayLike | None = ..., forcing: ArrayLike | None = ..., wall_velocity: ArrayLike | None = ..., grid_axes: Int = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., boundary: Literal["walls", "channel", "periodic"] = ..., checkpoint_every: Int | None = ..., with_grad_viscosity: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the velocity at the start, the viscosity, the forcing and the walls' velocities, given its gradients in navier_stokes_walls' answers: the vector-Jacobian product of the steps, float32, exact for the scheme."""
+
+def reaction_diffusion(u0: ArrayLike, *, diffusivity: ArrayLike, dt: Float, steps: Int, reaction: Estimator | None = ..., args: ArrayLike | None = ..., velocity: ArrayLike | None = ..., grid_axes: Int = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., method: Literal["ETDRK4", "ARK324L2SA"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """Reaction, diffusion and advection of several species on a periodic box of one, two or three axes, du_s/dt = diffusivity_s lap u_s - velocity ."""
+
+def reaction_diffusion_vjp(u0: ArrayLike, grad_u: ArrayLike, *, diffusivity: ArrayLike, dt: Float, steps: Int, reaction: Estimator | None = ..., args: ArrayLike | None = ..., velocity: ArrayLike | None = ..., grid_axes: Int = ..., length: Float | tuple[Any, ...] | Sequence[Any] = ..., method: Literal["ETDRK4", "ARK324L2SA"] = ..., checkpoint_every: Int | None = ..., with_grad_diffusivity: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the species at the start, the diffusivity, args and the velocity, given its gradient in reaction_diffusion's answer: the vector-Jacobian product of the steps, float32, exact for the scheme."""
 
 def shallow_water(h: ArrayLike, hu: ArrayLike, hv: ArrayLike, *, steps: Int, dt: Float | None = ..., cfl: Float = ..., dx: Float = ..., dy: Float = ..., grav: Float = ..., bc: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, float]:
     """The 2-D shallow-water equations by a finite-volume scheme (Rusanov's flux), fixed or adaptive time step."""

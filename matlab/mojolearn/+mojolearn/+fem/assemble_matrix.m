@@ -13,7 +13,7 @@ function varargout = assemble_matrix(varargin)
 %     facet_tags: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.
 %     form: The bilinear form: 'mass', 'stiffness', 'advection', 'elasticity' or 'robin' (str, required).
 %     cell_type: The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (str|None, default null).
-%     degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (int, default 1).
+%     degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (int, default 1).
 %     block_size: The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given (int, default 1).
 %     coefficient_on: Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices (str|None, default null).
 %     program: A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient (estimator|None, default null).

@@ -73,6 +73,9 @@ type PrecisionPlan = Outputs
 // Mesh is Python's Mesh: the outputs of fem.create_interval by name.
 type Mesh = Outputs
 
+// RefinedMesh is Python's RefinedMesh: the outputs of fem.refine by name.
+type RefinedMesh = Outputs
+
 // FunctionSpace is Python's FunctionSpace: the outputs of fem.function_space by name.
 type FunctionSpace = Outputs
 
@@ -198,6 +201,15 @@ type SystemStructure = Outputs
 
 // VariationalResult is Python's VariationalResult: the outputs of statespace.three_d_var by name.
 type VariationalResult = Outputs
+
+// CoupledResult is Python's CoupledResult: the outputs of coupling.solve_coupled by name.
+type CoupledResult = Outputs
+
+// FormSolution is Python's FormSolution: the outputs of fem.solve by name.
+type FormSolution = Outputs
+
+// FileMesh is Python's FileMesh: the outputs of fem.read_mesh by name.
+type FileMesh = Outputs
 
 var fnRefine = &function{path: "refine"}
 var fnKnnGraph = &function{path: "knn_graph"}
@@ -5824,6 +5836,37 @@ var fnStatespaceThreeDVar = &function{path: "statespace.three_d_var"}
 var fnStatespaceFourDVar = &function{path: "statespace.four_d_var"}
 var fnStatespaceFourDVarVjp = &function{path: "statespace.four_d_var_vjp"}
 var fnStatespaceFourDVarCost = &function{path: "statespace.four_d_var_cost"}
+var fnPdeNavierStokes2d = &function{path: "pde.navier_stokes_2d"}
+var fnPdeNavierStokes2dVjp = &function{path: "pde.navier_stokes_2d_vjp"}
+var fnPdeNavierStokes3d = &function{path: "pde.navier_stokes_3d"}
+var fnPdeNavierStokes3dVjp = &function{path: "pde.navier_stokes_3d_vjp"}
+var fnPdeReactionDiffusion = &function{path: "pde.reaction_diffusion"}
+var fnPdeReactionDiffusionVjp = &function{path: "pde.reaction_diffusion_vjp"}
+var fnPdeDarcy = &function{path: "pde.darcy"}
+var fnPdeDarcyVjp = &function{path: "pde.darcy_vjp"}
+var fnPdeNavierStokesWalls = &function{path: "pde.navier_stokes_walls"}
+var fnPdeNavierStokesWallsVjp = &function{path: "pde.navier_stokes_walls_vjp"}
+var fnPdeFiniteVolume = &function{path: "pde.finite_volume", numbers: []string{"gamma", "gravity", "coriolis"}}
+var fnPdeFiniteVolumeVjp = &function{path: "pde.finite_volume_vjp", numbers: []string{"gamma", "gravity", "coriolis"}}
+var fnPdeLatticeBoltzmann = &function{path: "pde.lattice_boltzmann"}
+var fnPdeLatticeBoltzmannVjp = &function{path: "pde.lattice_boltzmann_vjp"}
+var fnCouplingTransferMatrix = &function{path: "coupling.transfer_matrix"}
+var fnCouplingTransferMatrixVjp = &function{path: "coupling.transfer_matrix_vjp"}
+var fnCouplingCoupledProgram = &function{path: "coupling.coupled_program"}
+var fnCouplingSolveCoupled = &function{path: "coupling.solve_coupled"}
+var fnCouplingSolveCoupledVjp = &function{path: "coupling.solve_coupled_vjp"}
+var fnFemAssembleResidual = &function{path: "fem.assemble_residual"}
+var fnFemAssembleJacobian = &function{path: "fem.assemble_jacobian"}
+var fnFemResidualJvp = &function{path: "fem.residual_jvp"}
+var fnFemResidualVjp = &function{path: "fem.residual_vjp"}
+var fnFemSolve = &function{path: "fem.solve"}
+var fnFemSolveVjp = &function{path: "fem.solve_vjp"}
+var fnFemEstimateError = &function{path: "fem.estimate_error"}
+var fnFemMarkCells = &function{path: "fem.mark_cells"}
+var fnFemEvaluate = &function{path: "fem.evaluate"}
+var fnFemEvaluateVjp = &function{path: "fem.evaluate_vjp"}
+var fnFemReadMesh = &function{path: "fem.read_mesh", numbers: []string{"content"}}
+var fnFemWriteMesh = &function{path: "fem.write_mesh"}
 
 // Refine is refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 // Its arrays: dataset (F32); queries (F32); candidates (I32/I64/F32/F64).
@@ -13992,9 +14035,9 @@ func CvxlayersSparsemaxDevice(v string) Option { return With("device", Str(v)) }
 // CvxlayersSparsemaxDeviceNone sets device to None.
 func CvxlayersSparsemaxDeviceNone() Option { return With("device", None()) }
 
-// DaeSolveDae is dae.solve_dae: Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+// DaeSolveDae is dae.solve_dae: Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. With reset_steps the last row of reset is applied at the end of every accepted step as well. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
 // Its arrays: tSpan (F64); y0 (F32); yp0 (F32, nil: not given); tEval (F64, nil: not given); args (F32, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given); eventTimes (F64, nil: not given).
-// Its options: DaeSolveDaeFun, DaeSolveDaeMethod, DaeSolveDaeDenseOutput, DaeSolveDaeEvents, DaeSolveDaeMass, DaeSolveDaeFirstStep, DaeSolveDaeMaxStep, DaeSolveDaeRtol, DaeSolveDaeAtol, DaeSolveDaeReset, DaeSolveDaeNumericMode, DaeSolveDaeDevice.
+// Its options: DaeSolveDaeFun, DaeSolveDaeMethod, DaeSolveDaeDenseOutput, DaeSolveDaeEvents, DaeSolveDaeMass, DaeSolveDaeFirstStep, DaeSolveDaeMaxStep, DaeSolveDaeRtol, DaeSolveDaeAtol, DaeSolveDaeReset, DaeSolveDaeResetSteps, DaeSolveDaeNumericMode, DaeSolveDaeDevice.
 // It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), ts (data), interpolants (data), y_resets (data).
 //
 // Arrays:
@@ -14078,11 +14121,14 @@ func DaeSolveDaeRtol(v Value) Option { return With("rtol", v) }
 // DaeSolveDaeAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold. Default: 1e-06.
 func DaeSolveDaeAtol(v Value) Option { return With("atol", v) }
 
-// DaeSolveDaeReset sets reset: The state after an event, as integrate.solve_ivp's: a UserObjective whose program takes t, y and args' numbers at the event and answers n values for each event, in the events' order, then n for event_times (or n for each of them). Its algebraic components may be guesses. Default: None.
+// DaeSolveDaeReset sets reset: The state after an event, as integrate.solve_ivp's: a UserObjective whose program takes t, y and args' numbers at the event and answers n values for each event, in the events' order, then n for event_times (or n for each of them), and last, with reset_steps, n for the end of every step. Its algebraic components may be guesses. Default: None.
 func DaeSolveDaeReset(v Estimator) Option { return With("reset", Nested(v)) }
 
 // DaeSolveDaeResetNone sets reset to None.
 func DaeSolveDaeResetNone() Option { return With("reset", None()) }
+
+// DaeSolveDaeResetSteps sets reset_steps: Take the state to the last row of reset at the end of every step too, as integrate.solve_ivp's: the projection onto its constraints of a system whose index was reduced (integrate.system_program(model, 'projection')). The differential components are then as the row answers them, and the algebraic ones are found again for them. Default: False.
+func DaeSolveDaeResetSteps(v bool) Option { return With("reset_steps", Bool(v)) }
 
 // DaeSolveDaeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func DaeSolveDaeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -16967,10 +17013,10 @@ func FemCreateMeshDevice(v string) Option { return With("device", Str(v)) }
 // FemCreateMeshDeviceNone sets device to None.
 func FemCreateMeshDeviceNone() Option { return With("device", None()) }
 
-// FemRefine is fem.refine: Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8. The octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. Neighbours meet face to face: no vertex hangs on an edge. In a recording mojolearn.ops Session the new points carry gradients in the points. The new vertices are numbered after the old ones: the middles of the edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. Returns a Mesh. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
-// Its arrays: points (F32); cells (I32); facets (I32, nil: not given); facetTags (I32, nil: not given).
-// Its options: FemRefineCellType, FemRefineDevice.
-// It returns the function's outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data).
+// FemRefine is fem.refine: A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points. Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
+// Its arrays: points (F32); cells (I32); facets (I32, nil: not given); facetTags (I32, nil: not given); marked (I32, nil: not given).
+// Its options: FemRefineEdge, FemRefineCellType, FemRefineDevice.
+// It returns the function's outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data), parents (data), cut_edges (data).
 //
 // Arrays:
 //   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
@@ -16981,17 +17027,24 @@ func FemCreateMeshDeviceNone() Option { return With("device", None()) }
 //     (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the
 //     tensor product, the first opposite the last), as create_mesh and the generators answer them.
 //   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - marked: The cells to cut, a number a cell, (E,): any but 0 marks it, as mark_cells answers
+//     them. None: every cell.
 //
 // Outputs:
-//   - points: The vertices, (N, dim).
+//   - points: The vertices, (N, dim), the old ones first.
 //   - cells: The vertices of every cell.
-//   - facets: The vertices of every facet of the boundary.
-//   - facet_tags: A whole number a facet: of a generated mesh the side of the box it lies on, 1 x
-//     low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high.
+//   - facets: The vertices of every facet given, cut, or of every facet of the boundary.
+//   - facet_tags: A whole number a facet: that of the facet it is a part of.
 //   - cell_type: The cell's name.
-func FemRefine(points Array, cells Array, facets Array, facetTags Array, opts ...Option) (Outputs, error) {
-	return fnFemRefine.call([]fnArray{{"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}}, opts)
+//   - parents: The cell of the given mesh that each cell is a part of.
+//   - cut_edges: The edges that were halved, (M, 2) old vertices, the lesser first: the middle of
+//     row k is the point N + k, N the old points.
+func FemRefine(points Array, cells Array, facets Array, facetTags Array, marked Array, opts ...Option) (Outputs, error) {
+	return fnFemRefine.call([]fnArray{{"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"marked", marked, rankAsGiven}}, opts)
 }
+
+// FemRefineEdge sets edge: With marked, the edge a cell is halved at first: 'longest', of equal ones the one whose vertices come first, for triangles and tetrahedra; 'newest', of a triangle the one opposite its first vertex, and the answer lists a cell's newest vertex first, so that the next call goes on (newest-vertex bisection, whose cells have at most four shapes for each of the first mesh). One of 'longest', 'newest'. Default: 'longest'.
+func FemRefineEdge(v string) Option { return With("edge", Str(v)) }
 
 // FemRefineCellType sets cell_type: The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
 func FemRefineCellType(v string) Option { return With("cell_type", Str(v)) }
@@ -17005,10 +17058,10 @@ func FemRefineDevice(v string) Option { return With("device", Str(v)) }
 // FemRefineDeviceNone sets device to None.
 func FemRefineDeviceNone() Option { return With("device", None()) }
 
-// FemFunctionSpace is fem.function_space: The Lagrange element of a degree on a mesh: P1 or P2 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own; dof_points (nodes, dim), every node's coordinates; num_dofs. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.
+// FemFunctionSpace is fem.function_space: The Lagrange element of a degree on a mesh: P1, P2 or P3 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own, or (degree 3) the two thirds of each edge, the one near the edge's first vertex first, a tetrahedron's faces' middles and a triangle's own; dof_points (nodes, dim), every node's coordinates; num_dofs; dof_cells, the first cell that holds each node. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.
 // Its arrays: points (F32); cells (I32).
 // Its options: FemFunctionSpaceCellType, FemFunctionSpaceDegree, FemFunctionSpaceDevice.
-// It returns the function's outputs by name: dofmap (data), dof_points (data), num_dofs (data).
+// It returns the function's outputs by name: dofmap (data), dof_points (data), num_dofs (data), dof_cells (data).
 //
 // Arrays:
 //   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
@@ -17020,6 +17073,9 @@ func FemRefineDeviceNone() Option { return With("device", None()) }
 //   - dofmap: The nodes of every cell, (E, nodes a cell).
 //   - dof_points: The nodes' coordinates, (nodes, dim).
 //   - num_dofs: The nodes.
+//   - dof_cells: The least cell that holds each node, (nodes,); -1 for a point that is no cell's
+//     vertex. With parents of a refined mesh, parents[dof_cells] are the cells of the coarse mesh
+//     that evaluate reads the solution in.
 func FemFunctionSpace(points Array, cells Array, opts ...Option) (Outputs, error) {
 	return fnFemFunctionSpace.call([]fnArray{{"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}}, opts)
 }
@@ -17030,7 +17086,7 @@ func FemFunctionSpaceCellType(v string) Option { return With("cell_type", Str(v)
 // FemFunctionSpaceCellTypeNone sets cell_type to None.
 func FemFunctionSpaceCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemFunctionSpaceDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron). Default: 1.
+// FemFunctionSpaceDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemFunctionSpaceDegree(v int64) Option { return With("degree", Int(v)) }
 
 // FemFunctionSpaceDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -17075,7 +17131,7 @@ func FemLocateDofsCellType(v string) Option { return With("cell_type", Str(v)) }
 // FemLocateDofsCellTypeNone sets cell_type to None.
 func FemLocateDofsCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemLocateDofsDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron). Default: 1.
+// FemLocateDofsDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemLocateDofsDegree(v int64) Option { return With("degree", Int(v)) }
 
 // FemLocateDofsBlockSize sets block_size: The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given. Default: 1.
@@ -17140,7 +17196,7 @@ func FemTabulateCellType(v string) Option { return With("cell_type", Str(v)) }
 // FemTabulateCellTypeNone sets cell_type to None.
 func FemTabulateCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemTabulateDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron). Default: 1.
+// FemTabulateDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemTabulateDegree(v int64) Option { return With("degree", Int(v)) }
 
 // FemTabulateDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -17199,7 +17255,7 @@ func FemAssembleMatrixCellType(v string) Option { return With("cell_type", Str(v
 // FemAssembleMatrixCellTypeNone sets cell_type to None.
 func FemAssembleMatrixCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemAssembleMatrixDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron). Default: 1.
+// FemAssembleMatrixDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemAssembleMatrixDegree(v int64) Option { return With("degree", Int(v)) }
 
 // FemAssembleMatrixBlockSize sets block_size: The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given. Default: 1.
@@ -17273,7 +17329,7 @@ func FemAssembleVectorCellType(v string) Option { return With("cell_type", Str(v
 // FemAssembleVectorCellTypeNone sets cell_type to None.
 func FemAssembleVectorCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemAssembleVectorDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron). Default: 1.
+// FemAssembleVectorDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemAssembleVectorDegree(v int64) Option { return With("degree", Int(v)) }
 
 // FemAssembleVectorBlockSize sets block_size: The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given. Default: 1.
@@ -17353,7 +17409,7 @@ func FemAssembleOperatorCellType(v string) Option { return With("cell_type", Str
 // FemAssembleOperatorCellTypeNone sets cell_type to None.
 func FemAssembleOperatorCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemAssembleOperatorDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron). Default: 1.
+// FemAssembleOperatorDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemAssembleOperatorDegree(v int64) Option { return With("degree", Int(v)) }
 
 // FemAssembleOperatorBlockSize sets block_size: The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given. Default: 1.
@@ -17439,7 +17495,7 @@ func FemAssembleVjpCellType(v string) Option { return With("cell_type", Str(v)) 
 // FemAssembleVjpCellTypeNone sets cell_type to None.
 func FemAssembleVjpCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemAssembleVjpDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron). Default: 1.
+// FemAssembleVjpDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemAssembleVjpDegree(v int64) Option { return With("degree", Int(v)) }
 
 // FemAssembleVjpBlockSize sets block_size: The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given. Default: 1.
@@ -22451,9 +22507,9 @@ func IntegrateSimpsonDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateSimpsonDeviceNone sets device to None.
 func IntegrateSimpsonDeviceNone() Option { return With("device", None()) }
 
-// IntegrateSolveIvp is integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+// IntegrateSolveIvp is integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. With reset_steps the last row of reset is applied at the end of every accepted step as well, a projection onto what the equations keep: a pendulum in x and y keeps its length to rounding over any time. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
 // Its arrays: tSpan (F64); y0 (F32/F64); tEval (F64, nil: not given); args (F32/F64, nil: not given); jacSparsity (F32, or a *CSR, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given); eventTimes (F64, nil: not given); linear (F32/U32, or a *CSR, nil: not given); mass (F32/U32, or a *CSR, nil: not given); m (F32/U32, or a *CSR, nil: not given).
-// Its options: IntegrateSolveIvpFun, IntegrateSolveIvpMethod, IntegrateSolveIvpDenseOutput, IntegrateSolveIvpEvents, IntegrateSolveIvpVectorized, IntegrateSolveIvpFirstStep, IntegrateSolveIvpMaxStep, IntegrateSolveIvpRtol, IntegrateSolveIvpAtol, IntegrateSolveIvpJac, IntegrateSolveIvpLband, IntegrateSolveIvpUband, IntegrateSolveIvpMinStep, IntegrateSolveIvpReset, IntegrateSolveIvpAdjoint, IntegrateSolveIvpDtype, IntegrateSolveIvpFunImplicit, IntegrateSolveIvpLinearSolver, IntegrateSolveIvpPreconditioner, IntegrateSolveIvpContourPoints, IntegrateSolveIvpNumericMode, IntegrateSolveIvpDevice.
+// Its options: IntegrateSolveIvpFun, IntegrateSolveIvpMethod, IntegrateSolveIvpDenseOutput, IntegrateSolveIvpEvents, IntegrateSolveIvpVectorized, IntegrateSolveIvpFirstStep, IntegrateSolveIvpMaxStep, IntegrateSolveIvpRtol, IntegrateSolveIvpAtol, IntegrateSolveIvpJac, IntegrateSolveIvpLband, IntegrateSolveIvpUband, IntegrateSolveIvpMinStep, IntegrateSolveIvpReset, IntegrateSolveIvpResetSteps, IntegrateSolveIvpAdjoint, IntegrateSolveIvpDtype, IntegrateSolveIvpFunImplicit, IntegrateSolveIvpLinearSolver, IntegrateSolveIvpPreconditioner, IntegrateSolveIvpContourPoints, IntegrateSolveIvpNumericMode, IntegrateSolveIvpDevice.
 // It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), ts (data), interpolants (data), y_resets (data).
 //
 // Arrays:
@@ -22575,13 +22631,16 @@ func IntegrateSolveIvpMinStep(v float64) Option { return With("min_step", Float(
 // IntegrateSolveIvpMinStepNone sets min_step to None.
 func IntegrateSolveIvpMinStepNone() Option { return With("min_step", None()) }
 
-// IntegrateSolveIvpReset sets reset: The state after an event: a UserObjective whose program takes what fun's takes, at the event's time and state, and answers n values for each event, in the events' order, then n for event_times (or n for each of them). An event that changes nothing answers y itself. Default: None.
+// IntegrateSolveIvpReset sets reset: The state after an event: a UserObjective whose program takes what fun's takes, at the event's time and state, and answers n values for each event, in the events' order, then n for event_times (or n for each of them), and last, with reset_steps, n for the end of every step. An event that changes nothing answers y itself. Default: None.
 func IntegrateSolveIvpReset(v Estimator) Option { return With("reset", Nested(v)) }
 
 // IntegrateSolveIvpResetNone sets reset to None.
 func IntegrateSolveIvpResetNone() Option { return With("reset", None()) }
 
-// IntegrateSolveIvpAdjoint sets adjoint: How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23', 'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one integration between two answered times; the gradient is then that of the exact solution, accurate to those tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a longer one is refused in backward, which then names 'continuous'. With events every method has the continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's value. With reset or event_times the gradient crosses each event by the transpose of its saltation matrix, the derivative of the reset and of the event's own time; y_resets and event_times have gradients too, and so has a batch of initial states, each across its own events (one backward integration a state between two of its times). y is then asked at t_eval: the solver's own steps move with the events, and have none. An event that only touches 0 is refused in backward. A solve with linear, mass, M, fun_implicit, linear_solver, preconditioner or a sparse jac_sparsity has solve_ivp_vjp's continuous adjoint, and 'discrete' is refused for it. This library's own keyword; SciPy has none. One of 'discrete', 'continuous'. Default: None.
+// IntegrateSolveIvpResetSteps sets reset_steps: Take the state to the last row of reset at the end of every step the solver accepts too, before the next one begins: a projection onto what the equations keep and the steps lose, a constraint, an energy, the length of a rotation. Nothing of the method begins anew, so the steps and their order stay, and no evaluation of fun is added. It applies behind an event's reset as well and to each state answered at t_eval; y0 is taken as it is given, and it is no event: t_events and y_resets hold nothing of it. The row answers a state that already meets the constraint as it is. Default: False.
+func IntegrateSolveIvpResetSteps(v bool) Option { return With("reset_steps", Bool(v)) }
+
+// IntegrateSolveIvpAdjoint sets adjoint: How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23', 'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one integration between two answered times; the gradient is then that of the exact solution, accurate to those tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a longer one is refused in backward, which then names 'continuous'. With events every method has the continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's value. With reset or event_times the gradient crosses each event by the transpose of its saltation matrix, the derivative of the reset and of the event's own time; y_resets and event_times have gradients too, and so has a batch of initial states, each across its own events (one backward integration a state between two of its times). With reset_steps the gradient is that of the flow on the set that the projection keeps: what of y0 points off the set, and how the set moves with args, goes through the projection's derivative at t0. y is then asked at t_eval: the solver's own steps move with the events, and have none. An event that only touches 0 is refused in backward. A solve with linear, mass, M, fun_implicit, linear_solver, preconditioner or a sparse jac_sparsity has solve_ivp_vjp's continuous adjoint, and 'discrete' is refused for it. This library's own keyword; SciPy has none. One of 'discrete', 'continuous'. Default: None.
 func IntegrateSolveIvpAdjoint(v string) Option { return With("adjoint", Str(v)) }
 
 // IntegrateSolveIvpAdjointNone sets adjoint to None.
@@ -22631,7 +22690,7 @@ func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 
 // IntegrateForwardSensitivity is integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. reset and event_times are solve_ivp's. Across an event that resets the state to R(t, y, p) the derivative goes from S to (dR/dy) S + dR/dp + (f+ - (dR/dy) f - dR/dt) (dg/dy S + dg/dp) / (dg/dt + dg/dy f), f+ the slope after the event: the saltation matrix, which counts that the event's time moves (a scheduled time does not: the last term is then absent). y_resets and dy_resets hold the state after each event and its derivative, the motion of the time counted; an event that resets the state and only touches 0 is refused, for neither its time nor what follows has a derivative. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun a state before the integration (a y0 on a GPU comes home for it, once). n (1 + K) is at most 16384, and with reset so are they times the events and times that reset the state, but for large states with method='BDF' and linear, a sparse jac_sparsity, linear_solver or preconditioner, as solve_ivp's: each derivative is then a tangent of fun's program beside its state, all of them share the one sparse factorization or the preconditioner of the states' own step, and the memory is some multiple of n (1 + K) numbers a state; that form takes no events, no reset or event_times and not wrt='t0', a batch takes one sequence of steps, and its gradient in a Session is solve_ivp_vjp's with grad_dy. y0 of shape (B, n) integrates B initial states at once, as solve_ivp's, each in steps of its own, and wants t_eval: y is (B, n, m), dy (B, n, K, m), NaN where a state did not come, and the arrays of events are (B, k), (B, k, n), (B, k, K) and (B, k, n, K), NaN past a state's own. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and in the times of t_eval themselves, by its right-hand side there, so that the times to measure at can be optimized (sensitivity.fisher_information, sensitivity.design.optimality; not of the form for large states); t_events, y_events, dt_events and dy_events of one state carry gradients in y0 and args, with or without t_eval, where the event crosses 0. With reset or event_times every answer, y_resets and dy_resets too, carries them across the events, of one state or of a batch, and event_times have a gradient as well. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
 // Its arrays: tSpan (F64); y0 (F32); args (F32, nil: not given); tEval (F64, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given); eventTimes (F64, nil: not given); linear (F32/U32, or a *CSR, nil: not given); jacSparsity (F32, or a *CSR, nil: not given).
-// Its options: IntegrateForwardSensitivityFun, IntegrateForwardSensitivityWrt, IntegrateForwardSensitivityMethod, IntegrateForwardSensitivityEvents, IntegrateForwardSensitivityFirstStep, IntegrateForwardSensitivityMaxStep, IntegrateForwardSensitivityRtol, IntegrateForwardSensitivityAtol, IntegrateForwardSensitivityReset, IntegrateForwardSensitivityLinearSolver, IntegrateForwardSensitivityPreconditioner, IntegrateForwardSensitivityNumericMode, IntegrateForwardSensitivityDevice.
+// Its options: IntegrateForwardSensitivityFun, IntegrateForwardSensitivityWrt, IntegrateForwardSensitivityMethod, IntegrateForwardSensitivityEvents, IntegrateForwardSensitivityFirstStep, IntegrateForwardSensitivityMaxStep, IntegrateForwardSensitivityRtol, IntegrateForwardSensitivityAtol, IntegrateForwardSensitivityReset, IntegrateForwardSensitivityResetSteps, IntegrateForwardSensitivityLinearSolver, IntegrateForwardSensitivityPreconditioner, IntegrateForwardSensitivityNumericMode, IntegrateForwardSensitivityDevice.
 // It returns the function's outputs by name: t (data), y (data), dy (data), t_events (data), y_events (data), dt_events (data), dy_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), y_resets (data), dy_resets (data).
 //
 // Arrays:
@@ -22716,11 +22775,14 @@ func IntegrateForwardSensitivityRtol(v float64) Option { return With("rtol", Flo
 // IntegrateForwardSensitivityAtol sets atol: The absolute tolerance, not negative. Default: 1e-06.
 func IntegrateForwardSensitivityAtol(v float64) Option { return With("atol", Float(v)) }
 
-// IntegrateForwardSensitivityReset sets reset: The state after an event, as solve_ivp's: a UserObjective whose program answers n values for each event, then n for event_times (or n for each of them). Default: None.
+// IntegrateForwardSensitivityReset sets reset: The state after an event, as solve_ivp's: a UserObjective whose program answers n values for each event, then n for event_times (or n for each of them), and last, with reset_steps, n for the end of every step. Default: None.
 func IntegrateForwardSensitivityReset(v Estimator) Option { return With("reset", Nested(v)) }
 
 // IntegrateForwardSensitivityResetNone sets reset to None.
 func IntegrateForwardSensitivityResetNone() Option { return With("reset", None()) }
+
+// IntegrateForwardSensitivityResetSteps sets reset_steps: Take the state to the last row of reset, P(t, y, p), at the end of every step too, as solve_ivp's; the derivative goes from S to (dP/dy) S + dP/dp there. Beside events their rows of reset have to answer states that P leaves as they are, as a projected one is: the derivative across an event counts on it. Default: False.
+func IntegrateForwardSensitivityResetSteps(v bool) Option { return With("reset_steps", Bool(v)) }
 
 // IntegrateForwardSensitivityLinearSolver sets linear_solver: How an implicit step's linear systems are solved. 'sparse': a sparse LU factorization, its structure analysed once for the whole integration and its numbers made again only where the step or the Jacobian changed; it needs the place of every entry: matrices for linear and mass, and jac_sparsity unless each component of fun reads its own component of y alone. 'gmres' and 'bicgstab': Krylov iterations that take products with the Jacobian, each one tangent of fun's program, and make no matrix; 'cg' for a symmetric positive definite one. None: 'sparse' where the places are known and no preconditioner is given, else 'gmres'. One of 'sparse', 'gmres', 'bicgstab', 'cg'. Default: None.
 func IntegrateForwardSensitivityLinearSolver(v string) Option {
@@ -154209,7 +154271,7 @@ func IntegrateMultipleShootingDevice(v string) Option { return With("device", St
 // IntegrateMultipleShootingDeviceNone sets device to None.
 func IntegrateMultipleShootingDeviceNone() Option { return With("device", None()) }
 
-// StatespaceEnsembleKalmanFilterVjp is statespace.ensemble_kalman_filter_vjp: The gradients of a number in the observations, the initial ensemble, the covariances and args, given its gradient in the ensembles that ensemble_kalman_filter answers, or with smooth=True in those of ensemble_kalman_smoother: the vector-Jacobian product, the draws held. The arguments are the filter's, with grad_ensembles of the shape of its ensembles. The filter is run again and its steps taken backward, each through its analysis and by one reverse sweep a member through the programs. A gradient in a covariance given as a matrix is symmetric. The noise enters by the root of transition_covariance, which has no derivative at 0: a matrix must be positive definite, or ValueError is raised, and the gradient in a variance 0 is infinite where the variance moves anything. Returns grad_X, grad_initial_ensemble, grad_observation_covariance and, where given, grad_transition_covariance and grad_args, each of its argument's shape. Example: with an observation of the state itself of variance 1, the members [-1] and [1], X = [[3]] and method='etkf', the mean of the members moves by 2/3 with X: grad_ensembles = [[[0.5], [0.5]]] gives grad_X = [[2/3]].
+// StatespaceEnsembleKalmanFilterVjp is statespace.ensemble_kalman_filter_vjp: The gradients of a number in the observations, the initial ensemble, the covariances and args, given its gradient in the ensembles that ensemble_kalman_filter answers, or with smooth=True in those of ensemble_kalman_smoother: the vector-Jacobian product, the draws held. The arguments are the filter's, with grad_ensembles of the shape of its ensembles. The filter is run again and its steps taken backward, each through its analysis and by one reverse sweep a member through the programs. A gradient in a covariance given as a matrix is symmetric. The noise enters by the root of transition_covariance, which has no derivative at 0: a matrix must be positive definite, or ValueError is raised, and the gradient in a variance 0 is infinite where the variance moves anything. Returns grad_X, grad_initial_ensemble, grad_observation_covariance and, where given, grad_transition_covariance and grad_args, each of its argument's shape. On a GPU the single numbers of the filter are looked at on the host, those of a step twice, for it is made again on the way back. Example: with an observation of the state itself of variance 1, the members [-1] and [1], X = [[3]] and method='etkf', the mean of the members moves by 2/3 with X: grad_ensembles = [[[0.5], [0.5]]] gives grad_X = [[2/3]].
 // Its arrays: x (F64); initialEnsemble (F64); gradEnsembles (F64); observationCovariance (F64); transitionCovariance (F64, nil: not given); args (F64, nil: not given); localizationDistances (F64, nil: not given).
 // Its options: StatespaceEnsembleKalmanFilterVjpObservationFunctions, StatespaceEnsembleKalmanFilterVjpTransitionFunctions, StatespaceEnsembleKalmanFilterVjpMethod, StatespaceEnsembleKalmanFilterVjpInflation, StatespaceEnsembleKalmanFilterVjpLocalizationRadius, StatespaceEnsembleKalmanFilterVjpRandomState, StatespaceEnsembleKalmanFilterVjpSmooth, StatespaceEnsembleKalmanFilterVjpDevice.
 // It returns the function's outputs by name: grad_X (data), grad_initial_ensemble (data), grad_observation_covariance (data), grad_transition_covariance (data), grad_args (data).
@@ -154297,9 +154359,9 @@ func StatespaceEnsembleKalmanFilterVjpDevice(v string) Option { return With("dev
 // StatespaceEnsembleKalmanFilterVjpDeviceNone sets device to None.
 func StatespaceEnsembleKalmanFilterVjpDeviceNone() Option { return With("device", None()) }
 
-// StatespaceEnsembleKalmanInversion is statespace.ensemble_kalman_inversion: Ensemble Kalman inversion: the parameters of a model from what it should answer, without a derivative of the model. forward is a program of the parameters, (p,), that answers m numbers, and y those that were observed, with noise of observation_covariance. Each iteration evaluates the model at every member of the ensemble, in one launch, and moves the members toward y as an observation of ensemble_kalman_filter does, with the covariance observation_covariance / h. The members stay in the span of the first ones, so initial_ensemble, draws of what was known of the parameters, decides what can be found; with fewer members than parameters give localization, or more members. With step_size=None the lengths h are chosen by the members' misfits (the data misfit controller) and end at the sum 1, where for a linear model the members of method='etkf' have the mean and the covariance of the posterior; with a step_size, max_iter iterations of that length go on toward the least squares solution, which takes the misfit below the noise: end them with tol=1. In a recording mojolearn.ops Session x and ensemble carry gradients in y, initial_ensemble, args and observation_covariance, through the lengths the misfits choose too. Returns an EnsembleInversionResult: x, the members' mean, ensemble, misfit, time, nit and status. On a GPU three numbers an iteration come home where the misfits choose its length or tol ends the iterations; with a step_size and tol 0 the record of the misfits comes home once. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is [16/9].
+// StatespaceEnsembleKalmanInversion is statespace.ensemble_kalman_inversion: Ensemble Kalman inversion: the parameters of a model from what it should answer, without a derivative of the model. func is a program of the parameters, (p,), that answers m numbers, and y those that were observed, with noise of observation_covariance. Each iteration evaluates the model at every member of the ensemble, in one launch, and moves the members toward y as an observation of ensemble_kalman_filter does, with the covariance observation_covariance / h. The members stay in the span of the first ones, so initial_ensemble, draws of what was known of the parameters, decides what can be found; with fewer members than parameters give localization, or more members. With step_size=None the lengths h are chosen by the members' misfits (the data misfit controller) and end at the sum 1, where for a linear model the members of method='etkf' have the mean and the covariance of the posterior; with a step_size, max_iter iterations of that length go on toward the least squares solution, which takes the misfit below the noise: end them with tol=1. In a recording mojolearn.ops Session x and ensemble carry gradients in y, initial_ensemble, args and observation_covariance, through the lengths the misfits choose too. Returns an EnsembleInversionResult: x, the members' mean, ensemble, misfit, time, nit and status. On a GPU the arrays stay there, and a few numbers are looked at on the host: those of ensemble_kalman_filter, and the three of an iteration's misfits where they choose its length or tol ends the iterations. With a step_size and tol 0 the record of the misfits is copied once, at the end. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is [16/9].
 // Its arrays: initialEnsemble (F64); y (F64); observationCovariance (F64); args (F64, nil: not given); localizationDistances (F64, nil: not given).
-// Its options: StatespaceEnsembleKalmanInversionForward, StatespaceEnsembleKalmanInversionMethod, StatespaceEnsembleKalmanInversionStepSize, StatespaceEnsembleKalmanInversionMaxIter, StatespaceEnsembleKalmanInversionTol, StatespaceEnsembleKalmanInversionInflation, StatespaceEnsembleKalmanInversionLocalizationRadius, StatespaceEnsembleKalmanInversionRandomState, StatespaceEnsembleKalmanInversionDevice.
+// Its options: StatespaceEnsembleKalmanInversionFunc, StatespaceEnsembleKalmanInversionMethod, StatespaceEnsembleKalmanInversionStepSize, StatespaceEnsembleKalmanInversionMaxIter, StatespaceEnsembleKalmanInversionTol, StatespaceEnsembleKalmanInversionInflation, StatespaceEnsembleKalmanInversionLocalizationRadius, StatespaceEnsembleKalmanInversionRandomState, StatespaceEnsembleKalmanInversionDevice.
 // It returns the function's outputs by name: x (data), ensemble (data), misfit (data), time (data), nit (data), status (data).
 //
 // Arrays:
@@ -154326,13 +154388,11 @@ func StatespaceEnsembleKalmanInversion(initialEnsemble Array, y Array, observati
 	return fnStatespaceEnsembleKalmanInversion.call([]fnArray{{"initial_ensemble", initialEnsemble, rankAsGiven}, {"y", y, rankAsGiven}, {"observation_covariance", observationCovariance, rankAsGiven}, {"args", args, rankAsGiven}, {"localization_distances", localizationDistances, rankAsGiven}}, opts)
 }
 
-// StatespaceEnsembleKalmanInversionForward sets forward: The model: a UserObjective whose program takes the parameters, (p,), and, if it needs them, args, and answers m numbers. It may call functions of the library, such as a solver. Default: None.
-func StatespaceEnsembleKalmanInversionForward(v Estimator) Option {
-	return With("forward", Nested(v))
-}
+// StatespaceEnsembleKalmanInversionFunc sets func: The model: a UserObjective whose program takes the parameters, (p,), and, if it needs them, args, and answers m numbers. It may call functions of the library, such as a solver. Default: None.
+func StatespaceEnsembleKalmanInversionFunc(v Estimator) Option { return With("func", Nested(v)) }
 
-// StatespaceEnsembleKalmanInversionForwardNone sets forward to None.
-func StatespaceEnsembleKalmanInversionForwardNone() Option { return With("forward", None()) }
+// StatespaceEnsembleKalmanInversionFuncNone sets func to None.
+func StatespaceEnsembleKalmanInversionFuncNone() Option { return With("func", None()) }
 
 // StatespaceEnsembleKalmanInversionMethod sets method: 'enkf' gives each member the observation with a draw of its noise; 'etkf' moves the members by the symmetric transform, without draws. One of 'enkf', 'etkf'. Default: 'enkf'.
 func StatespaceEnsembleKalmanInversionMethod(v string) Option { return With("method", Str(v)) }
@@ -154375,9 +154435,9 @@ func StatespaceEnsembleKalmanInversionDevice(v string) Option { return With("dev
 // StatespaceEnsembleKalmanInversionDeviceNone sets device to None.
 func StatespaceEnsembleKalmanInversionDeviceNone() Option { return With("device", None()) }
 
-// StatespaceEnsembleKalmanInversionVjp is statespace.ensemble_kalman_inversion_vjp: The gradients of a number in y, the initial ensemble, the covariance and args, given its gradient in the last ensemble that ensemble_kalman_inversion answers: the vector-Jacobian product of its iterations, the draws held. The arguments are the inversion's, with grad_ensemble of the shape of its ensemble; a number that reads the mean x has in each member its gradient over their count. With step_size=None the lengths that the misfits choose move with the data, and the gradient goes through them. How many iterations there are, by the lengths or by tol, is held: the gradient is that of the iterations made. Returns grad_y, grad_initial_ensemble, grad_observation_covariance and, where given, grad_args, each of its argument's shape. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is 4/9 of y: grad_ensemble = [[0.5], [0.5]] gives grad_y = [4/9].
+// StatespaceEnsembleKalmanInversionVjp is statespace.ensemble_kalman_inversion_vjp: The gradients of a number in y, the initial ensemble, the covariance and args, given its gradient in the last ensemble that ensemble_kalman_inversion answers: the vector-Jacobian product of its iterations, the draws held. The arguments are the inversion's, with grad_ensemble of the shape of its ensemble; a number that reads the mean x has in each member its gradient over their count. With step_size=None the lengths that the misfits choose move with the data, and the gradient goes through them. How many iterations there are, by the lengths or by tol, is held: the gradient is that of the iterations made. Returns grad_y, grad_initial_ensemble, grad_observation_covariance and, where given, grad_args, each of its argument's shape. On a GPU the numbers that decide the inversion's iterations are looked at on the host, and those of an iteration's analysis again on the way back. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is 4/9 of y: grad_ensemble = [[0.5], [0.5]] gives grad_y = [4/9].
 // Its arrays: initialEnsemble (F64); y (F64); gradEnsemble (F64); observationCovariance (F64); args (F64, nil: not given); localizationDistances (F64, nil: not given).
-// Its options: StatespaceEnsembleKalmanInversionVjpForward, StatespaceEnsembleKalmanInversionVjpMethod, StatespaceEnsembleKalmanInversionVjpStepSize, StatespaceEnsembleKalmanInversionVjpMaxIter, StatespaceEnsembleKalmanInversionVjpTol, StatespaceEnsembleKalmanInversionVjpInflation, StatespaceEnsembleKalmanInversionVjpLocalizationRadius, StatespaceEnsembleKalmanInversionVjpRandomState, StatespaceEnsembleKalmanInversionVjpDevice.
+// Its options: StatespaceEnsembleKalmanInversionVjpFunc, StatespaceEnsembleKalmanInversionVjpMethod, StatespaceEnsembleKalmanInversionVjpStepSize, StatespaceEnsembleKalmanInversionVjpMaxIter, StatespaceEnsembleKalmanInversionVjpTol, StatespaceEnsembleKalmanInversionVjpInflation, StatespaceEnsembleKalmanInversionVjpLocalizationRadius, StatespaceEnsembleKalmanInversionVjpRandomState, StatespaceEnsembleKalmanInversionVjpDevice.
 // It returns the function's outputs by name: grad_y (data), grad_initial_ensemble (data), grad_observation_covariance (data), grad_args (data).
 //
 // Arrays:
@@ -154400,13 +154460,11 @@ func StatespaceEnsembleKalmanInversionVjp(initialEnsemble Array, y Array, gradEn
 	return fnStatespaceEnsembleKalmanInversionVjp.call([]fnArray{{"initial_ensemble", initialEnsemble, rankAsGiven}, {"y", y, rankAsGiven}, {"grad_ensemble", gradEnsemble, rankAsGiven}, {"observation_covariance", observationCovariance, rankAsGiven}, {"args", args, rankAsGiven}, {"localization_distances", localizationDistances, rankAsGiven}}, opts)
 }
 
-// StatespaceEnsembleKalmanInversionVjpForward sets forward: The model, as ensemble_kalman_inversion takes it. Default: None.
-func StatespaceEnsembleKalmanInversionVjpForward(v Estimator) Option {
-	return With("forward", Nested(v))
-}
+// StatespaceEnsembleKalmanInversionVjpFunc sets func: The model, as ensemble_kalman_inversion takes it. Default: None.
+func StatespaceEnsembleKalmanInversionVjpFunc(v Estimator) Option { return With("func", Nested(v)) }
 
-// StatespaceEnsembleKalmanInversionVjpForwardNone sets forward to None.
-func StatespaceEnsembleKalmanInversionVjpForwardNone() Option { return With("forward", None()) }
+// StatespaceEnsembleKalmanInversionVjpFuncNone sets func to None.
+func StatespaceEnsembleKalmanInversionVjpFuncNone() Option { return With("func", None()) }
 
 // StatespaceEnsembleKalmanInversionVjpMethod sets method: 'enkf' gives each member the observation with a draw of its noise; 'etkf' moves the members by the symmetric transform, without draws. One of 'enkf', 'etkf'. Default: 'enkf'.
 func StatespaceEnsembleKalmanInversionVjpMethod(v string) Option { return With("method", Str(v)) }
@@ -154497,7 +154555,7 @@ func SensitivityDesignOptimalityDevice(v string) Option { return With("device", 
 // SensitivityDesignOptimalityDeviceNone sets device to None.
 func SensitivityDesignOptimalityDeviceNone() Option { return With("device", None()) }
 
-// SensitivityDesignSelect is sensitivity.design.select: Choose k of N candidate measurements so that they tell most about a model's parameters: when to observe, where to put sensors, which experiments to run. jac holds the derivatives of every candidate's observations in the parameters, as sensitivity.fisher_information takes them, or func and x give a saved program of the candidates' observations and the parameters. The set starts empty and takes the best candidate beside those it has, k times; then, as long as that raises the criterion by more than tol, the best exchange of one that was taken for one that was not is made (Fedorov's algorithm), so no set comes twice and the exchanges end. The scores of all candidates, and of all k N exchanges of a round, are taken in one pass across the device, in float64. While a set sees fewer combinations than there are parameters, the candidate that adds the most to those it sees counts as the best; with criterion='D' the first picks are then the rows a QR factorization with column pivoting takes of jac, each parameter's derivatives over their root mean square: linalg.qr(jac.T, pivoting=True), whose P begins with them, places as many sensors as there are parameters (or modes of a field), without exchanges. The result is the best set that no single exchange improves, which is not proven to be the best of all. Returns a dict: indices, the candidates taken, in the order they were, one that was exchanged standing where the one it replaced was; value, the criterion of the set, as optimality answers it; fisher, the information of the set and the prior; exchanges, how many were made; and converged, 1 where the last round found none, 0 where maxiter ended them. Each new measurement after others: give their information as prior and k=1. A candidate of several observations, a time at which two states are seen, counts as one: its observations are the places along the axes of jac other than axis and candidate_axis. For a criterion other than 'D' multiply each parameter's derivatives by its size first. A candidate whose derivatives are not finite is taken last. In k and the number of candidates the work of a round is their product, and the memory that of the derivatives themselves. In a recording mojolearn.ops Session value and fisher carry gradients to jac, sigma and prior, or with func to x, by the program's exact second derivatives: those of the set that was taken, which itself changes at jumps alone. Arrays on a GPU are read where they lie, and the answers stay there; the host reads one number in four rounds. Raises ValueError where k is above N and replace is False. Example: for a line a + b t with the candidates t = 0, 1, 2, 3, 4, jac = [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4]], select(jac, 2) takes the two ends, indices [4, 0].
+// SensitivityDesignSelect is sensitivity.design.select: Choose k of N candidate measurements so that they tell most about a model's parameters: when to observe, where to put sensors, which experiments to run. jac holds the derivatives of every candidate's observations in the parameters, as sensitivity.fisher_information takes them, or func and x give a saved program of the candidates' observations and the parameters: select(k=5, func=f, x=p). The set starts empty and takes the best candidate beside those it has, k times; then, as long as that raises the criterion by more than tol, the best exchange of one that was taken for one that was not is made (Fedorov's algorithm), so no set comes twice and the exchanges end. The scores of all candidates, and of all k N exchanges of a round, are taken in one pass across the device, in float64. While a set sees fewer combinations than there are parameters, the candidate that adds the most to those it sees counts as the best; with criterion='D' the first picks are then the rows a QR factorization with column pivoting takes of jac, each parameter's derivatives over their root mean square: linalg.qr(jac.T, pivoting=True), whose P begins with them, places as many sensors as there are parameters (or modes of a field), without exchanges. The result is the best set that no single exchange improves, which is not proven to be the best of all. Returns a dict: indices, the candidates taken, in the order they were, one that was exchanged standing where the one it replaced was; value, the criterion of the set, as optimality answers it; fisher, the information of the set and the prior; exchanges, how many were made; and converged, 1 where the last round found none, 0 where maxiter ended them. Each new measurement after others: give their information as prior and k=1. A candidate of several observations, a time at which two states are seen, counts as one: its observations are the places along the axes of jac other than axis and candidate_axis. For a criterion other than 'D' multiply each parameter's derivatives by its size first. A candidate whose derivatives are not finite is taken last. In k and the number of candidates the work of a round is their product, and the memory that of the derivatives themselves. In a recording mojolearn.ops Session value and fisher carry gradients to jac, sigma and prior, or with func to x, by the program's exact second derivatives: those of the set that was taken, which itself changes at jumps alone. Arrays on a GPU are read where they lie, and the answers stay there; the host reads one number in four rounds. Raises ValueError where k is above N and replace is False. Example: for a line a + b t with the candidates t = 0, 1, 2, 3, 4, jac = [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4]], select(jac, 2) takes the two ends, indices [4, 0].
 // Its arrays: jac (F64, nil: not given); sigma (F64, nil: not given); prior (F64, nil: not given); x (F64, nil: not given).
 // Its options: SensitivityDesignSelectK, SensitivityDesignSelectCriterion, SensitivityDesignSelectReplace, SensitivityDesignSelectFunc, SensitivityDesignSelectAxis, SensitivityDesignSelectCandidateAxis, SensitivityDesignSelectMaxiter, SensitivityDesignSelectTol, SensitivityDesignSelectRidge, SensitivityDesignSelectDevice.
 // It returns the function's outputs by name: indices (data), value (data), fisher (data), exchanges (data), converged (data).
@@ -154523,8 +154581,11 @@ func SensitivityDesignSelect(jac Array, sigma Array, prior Array, x Array, opts 
 	return fnSensitivityDesignSelect.call([]fnArray{{"jac", jac, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"prior", prior, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
 
-// SensitivityDesignSelectK sets k: How many measurements to take, 1 or more. Required.
+// SensitivityDesignSelectK sets k: How many measurements to take, 1 or more; it must be given, by name where jac is left out. Default: None.
 func SensitivityDesignSelectK(v int64) Option { return With("k", Int(v)) }
+
+// SensitivityDesignSelectKNone sets k to None.
+func SensitivityDesignSelectKNone() Option { return With("k", None()) }
 
 // SensitivityDesignSelectCriterion sets criterion: 'D', the logarithm of the determinant, large where the joint confidence region is small; 'A', the trace of the inverse, the sum of the estimates' variances, small is good; 'E', the smallest eigenvalue, large where even the worst determined combination is determined. 'D' does not depend on the units of the parameters; for the other two multiply each parameter's derivatives by its size first. One of 'D', 'A', 'E'. Default: 'D'.
 func SensitivityDesignSelectCriterion(v string) Option { return With("criterion", Str(v)) }
@@ -156163,7 +156224,7 @@ func IntegrateUniversalPredictVjpDevice(v string) Option { return With("device",
 // IntegrateUniversalPredictVjpDeviceNone sets device to None.
 func IntegrateUniversalPredictVjpDeviceNone() Option { return With("device", None()) }
 
-// PdeMethodOfLines is pde.method_of_lines: A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. Example: with a program c(t, u_xx) = u_xx and terms=['u_xx'], x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary=['dirichlet'] is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
+// PdeMethodOfLines is pde.method_of_lines: A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. Example: with a program c(t, u_xx) = u_xx and terms='u_xx', x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary='dirichlet' is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
 // Its arrays: x (F64); y (F64, nil: not given); z (F64, nil: not given); bounds (F64, nil: not given); boundaryValues (F64, nil: not given); boundaryCoefficients (F64, nil: not given).
 // Its options: PdeMethodOfLinesProgram, PdeMethodOfLinesTerms, PdeMethodOfLinesBoundary, PdeMethodOfLinesBoundaryProgram, PdeMethodOfLinesFlux, PdeMethodOfLinesFluxTerms, PdeMethodOfLinesScheme, PdeMethodOfLinesWaveSpeed, PdeMethodOfLinesOrder, PdeMethodOfLinesNComponents, PdeMethodOfLinesPath, PdeMethodOfLinesDevice.
 // It returns the function's outputs by name: int_words (data), float_words (data), parameters (data).
@@ -156197,17 +156258,11 @@ func PdeMethodOfLinesProgram(v Estimator) Option { return With("program", Nested
 // PdeMethodOfLinesProgramNone sets program to None.
 func PdeMethodOfLinesProgramNone() Option { return With("program", None()) }
 
-// PdeMethodOfLinesTerms sets terms: What program reads, by name: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u']. Default: None.
-func PdeMethodOfLinesTerms(v ...string) Option { return With("terms", Texts(v...)) }
+// PdeMethodOfLinesTerms sets terms (str|list|None: give a Value, such as Int, Float, Str, Dict or None): What program reads, by name, one or a list: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u']. Default: None.
+func PdeMethodOfLinesTerms(v Value) Option { return With("terms", v) }
 
-// PdeMethodOfLinesTermsNone sets terms to None.
-func PdeMethodOfLinesTermsNone() Option { return With("terms", None()) }
-
-// PdeMethodOfLinesBoundary sets boundary: What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). A list, of one name too: ['dirichlet'] for all ends, one name for each axis, or one for each end: x low, x high, then y's and z's. None is ['periodic']. Default: None.
-func PdeMethodOfLinesBoundary(v ...string) Option { return With("boundary", Texts(v...)) }
-
-// PdeMethodOfLinesBoundaryNone sets boundary to None.
-func PdeMethodOfLinesBoundaryNone() Option { return With("boundary", None()) }
+// PdeMethodOfLinesBoundary sets boundary (str|list|None: give a Value, such as Int, Float, Str, Dict or None): What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). One name for all ends, or a list: one name for each axis, or one for each end, x low, x high, then y's and z's. None is 'periodic'. Default: None.
+func PdeMethodOfLinesBoundary(v Value) Option { return With("boundary", v) }
 
 // PdeMethodOfLinesBoundaryProgram sets boundary_program: In the place of boundary_values, the values as a function of the time and args: a UserObjective whose saved program takes the time and then args' numbers and answers one number for each end of every axis, x low, x high, then y's and z's, and each component of it (a periodic axis' are not read). The solution then carries gradients in args through its boundaries. Default: None.
 func PdeMethodOfLinesBoundaryProgram(v Estimator) Option {
@@ -156223,11 +156278,8 @@ func PdeMethodOfLinesFlux(v Estimator) Option { return With("flux", Nested(v)) }
 // PdeMethodOfLinesFluxNone sets flux to None.
 func PdeMethodOfLinesFluxNone() Option { return With("flux", None()) }
 
-// PdeMethodOfLinesFluxTerms sets flux_terms: What flux reads: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program. Default: None.
-func PdeMethodOfLinesFluxTerms(v ...string) Option { return With("flux_terms", Texts(v...)) }
-
-// PdeMethodOfLinesFluxTermsNone sets flux_terms to None.
-func PdeMethodOfLinesFluxTermsNone() Option { return With("flux_terms", None()) }
+// PdeMethodOfLinesFluxTerms sets flux_terms (str|list|None: give a Value, such as Int, Float, Str, Dict or None): What flux reads, one name or a list: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program. Default: None.
+func PdeMethodOfLinesFluxTerms(v Value) Option { return With("flux_terms", v) }
 
 // PdeMethodOfLinesScheme sets scheme: How a flux and the terms 'u_x-' and 'u_x+' are made: 'upwind', of first order, which makes no new extremes; 'upwind3', of third order, for smooth solutions; 'weno5', Jiang and Shu's weighted essentially non-oscillatory scheme, of fifth order where the solution is smooth and without oscillations at a jump (its weights hold fourth powers of the differences between neighbours, in float32: choose units in which those of a flux stay under 1e8); 'central', a flux of the accuracy order, without a wave speed, for a flux beside a diffusion. One of 'central', 'upwind', 'upwind3', 'weno5'. Default: 'upwind'.
 func PdeMethodOfLinesScheme(v string) Option { return With("scheme", Str(v)) }
@@ -156256,7 +156308,7 @@ func PdeMethodOfLinesDevice(v string) Option { return With("device", Str(v)) }
 // PdeMethodOfLinesDeviceNone sets device to None.
 func PdeMethodOfLinesDeviceNone() Option { return With("device", None()) }
 
-// PdeMethodOfLinesSparsity is pde.method_of_lines_sparsity: The places that the Jacobian of method_of_lines' program in y can fill, known from the stencils: a csr SparseMatrix of ones, (N, N) for N numbers of y, what integrate.solve_ivp takes as jac_sparsity, so that an implicit step costs a few sweeps of the program and a sparse factorization and no matrix of N by N numbers is made. Give it the arguments method_of_lines was given but the boundaries' values and path: values that hold at an end, moving with the time or not, are no unknowns, and a 'robin' end's coefficient is. The programs are not read, and every component of a node may depend on every component there. It is a structure, made on the host, where solve_ivp reads it. Example: for x = [0.25, 0.5, 0.75], bounds=[0, 1], boundary=['dirichlet'] and terms=['u_xx'] it is the tridiagonal pattern of seven entries; on a periodic axis every node has two neighbours and there are nine.
+// PdeMethodOfLinesSparsity is pde.method_of_lines_sparsity: The places that the Jacobian of method_of_lines' program in y can fill, known from the stencils: a csr SparseMatrix of ones, (N, N) for N numbers of y, what integrate.solve_ivp takes as jac_sparsity, so that an implicit step costs a few sweeps of the program and a sparse factorization and no matrix of N by N numbers is made. Give it the arguments method_of_lines was given but the boundaries' values and path: values that hold at an end, moving with the time or not, are no unknowns, and a 'robin' end's coefficient is. The programs are not read, and every component of a node may depend on every component there. It is a structure, made on the host, where solve_ivp reads it. Example: for x = [0.25, 0.5, 0.75], bounds=[0, 1], boundary='dirichlet' and terms='u_xx' it is the tridiagonal pattern of seven entries; on a periodic axis every node has two neighbours and there are nine.
 // Its arrays: x (F64); y (F64, nil: not given); z (F64, nil: not given); bounds (F64, nil: not given); boundaryCoefficients (F64, nil: not given).
 // Its options: PdeMethodOfLinesSparsityProgram, PdeMethodOfLinesSparsityTerms, PdeMethodOfLinesSparsityBoundary, PdeMethodOfLinesSparsityFlux, PdeMethodOfLinesSparsityFluxTerms, PdeMethodOfLinesSparsityScheme, PdeMethodOfLinesSparsityWaveSpeed, PdeMethodOfLinesSparsityOrder, PdeMethodOfLinesSparsityNComponents, PdeMethodOfLinesSparsityDevice.
 // It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
@@ -156292,17 +156344,11 @@ func PdeMethodOfLinesSparsityProgram(v Estimator) Option { return With("program"
 // PdeMethodOfLinesSparsityProgramNone sets program to None.
 func PdeMethodOfLinesSparsityProgramNone() Option { return With("program", None()) }
 
-// PdeMethodOfLinesSparsityTerms sets terms: What program reads, by name: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u']. Default: None.
-func PdeMethodOfLinesSparsityTerms(v ...string) Option { return With("terms", Texts(v...)) }
+// PdeMethodOfLinesSparsityTerms sets terms (str|list|None: give a Value, such as Int, Float, Str, Dict or None): What program reads, by name, one or a list: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u']. Default: None.
+func PdeMethodOfLinesSparsityTerms(v Value) Option { return With("terms", v) }
 
-// PdeMethodOfLinesSparsityTermsNone sets terms to None.
-func PdeMethodOfLinesSparsityTermsNone() Option { return With("terms", None()) }
-
-// PdeMethodOfLinesSparsityBoundary sets boundary: What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). A list, of one name too: ['dirichlet'] for all ends, one name for each axis, or one for each end: x low, x high, then y's and z's. None is ['periodic']. Default: None.
-func PdeMethodOfLinesSparsityBoundary(v ...string) Option { return With("boundary", Texts(v...)) }
-
-// PdeMethodOfLinesSparsityBoundaryNone sets boundary to None.
-func PdeMethodOfLinesSparsityBoundaryNone() Option { return With("boundary", None()) }
+// PdeMethodOfLinesSparsityBoundary sets boundary (str|list|None: give a Value, such as Int, Float, Str, Dict or None): What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). One name for all ends, or a list: one name for each axis, or one for each end, x low, x high, then y's and z's. None is 'periodic'. Default: None.
+func PdeMethodOfLinesSparsityBoundary(v Value) Option { return With("boundary", v) }
 
 // PdeMethodOfLinesSparsityFlux sets flux: A flux f(u) whose divergence the rate loses, du/dt = program - div f: a UserObjective whose saved program takes the time, the terms of flux_terms, each (n,) or (n_components, n), and then args' numbers, and answers the flux along x at every node, then along y and z. It is taken face by face, what leaves a node entering the next, so the sum of u over equal cells changes at the ends alone. The program is run on the nodes and on the values beyond the ends, so no operation of it may name the count of the nodes (a reshape to it, a tensor of one number a node). Join the fluxes with cat along the first axis, one (n,) or (1, n) piece for each component and axis: along an axis its own pieces alone are then computed. Default: None.
 func PdeMethodOfLinesSparsityFlux(v Estimator) Option { return With("flux", Nested(v)) }
@@ -156310,13 +156356,8 @@ func PdeMethodOfLinesSparsityFlux(v Estimator) Option { return With("flux", Nest
 // PdeMethodOfLinesSparsityFluxNone sets flux to None.
 func PdeMethodOfLinesSparsityFluxNone() Option { return With("flux", None()) }
 
-// PdeMethodOfLinesSparsityFluxTerms sets flux_terms: What flux reads: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program. Default: None.
-func PdeMethodOfLinesSparsityFluxTerms(v ...string) Option {
-	return With("flux_terms", Texts(v...))
-}
-
-// PdeMethodOfLinesSparsityFluxTermsNone sets flux_terms to None.
-func PdeMethodOfLinesSparsityFluxTermsNone() Option { return With("flux_terms", None()) }
+// PdeMethodOfLinesSparsityFluxTerms sets flux_terms (str|list|None: give a Value, such as Int, Float, Str, Dict or None): What flux reads, one name or a list: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program. Default: None.
+func PdeMethodOfLinesSparsityFluxTerms(v Value) Option { return With("flux_terms", v) }
 
 // PdeMethodOfLinesSparsityScheme sets scheme: How a flux and the terms 'u_x-' and 'u_x+' are made: 'upwind', of first order, which makes no new extremes; 'upwind3', of third order, for smooth solutions; 'weno5', Jiang and Shu's weighted essentially non-oscillatory scheme, of fifth order where the solution is smooth and without oscillations at a jump (its weights hold fourth powers of the differences between neighbours, in float32: choose units in which those of a flux stay under 1e8); 'central', a flux of the accuracy order, without a wave speed, for a flux beside a diffusion. One of 'central', 'upwind', 'upwind3', 'weno5'. Default: 'upwind'.
 func PdeMethodOfLinesSparsityScheme(v string) Option { return With("scheme", Str(v)) }
@@ -157085,6 +157126,2122 @@ func StatespaceFourDVarCostDevice(v string) Option { return With("device", Str(v
 
 // StatespaceFourDVarCostDeviceNone sets device to None.
 func StatespaceFourDVarCostDeviceNone() Option { return With("device", None()) }
+
+// PdeNavierStokes2d is pde.navier_stokes_2d: The incompressible Navier-Stokes equations on a doubly periodic box, dw/dt + u . grad w = viscosity lap w + forcing, w the vorticity and u the velocity whose streamfunction psi has lap psi = -w, float32: pseudospectral, the products taken on the grid and dealiased by the two-thirds rule, so that without viscosity and forcing the energy and the enstrophy are kept but for the time step's error and rounding. A batch of flows, each with its own viscosity, is one call; on a GPU every step is launches over all of them and nothing crosses to the host. In a recording Session the answers are differentiable in vorticity0, viscosity, forcing and args, by the exact derivative of the steps taken. A flow that dt is too long for grows and is no longer finite. Example: w = 2 cos(x) cos(y) is a Taylor-Green vortex, which only decays: after the time t it is w exp(-2 viscosity t), and its energy exp(-4 viscosity t) times the first.
+// Its arrays: vorticity0 (F32); viscosity (F32); forcing (F32, nil: not given); args (F32, nil: not given).
+// Its options: PdeNavierStokes2dDt, PdeNavierStokes2dSteps, PdeNavierStokes2dForcingProgram, PdeNavierStokes2dClosure, PdeNavierStokes2dLength, PdeNavierStokes2dMethod, PdeNavierStokes2dDevice.
+// It returns the function's outputs by name: vorticity (data), velocity (data), energy (data), enstrophy (data).
+//
+// Arrays:
+//   - vorticity0: The vorticity dv/dx - du/dy at the start, (..., ny, nx), four points an axis or
+//     more: x along the last axis. The axes before the grid's are a batch. Its mean, which no
+//     periodic flow has, and its modes above the two-thirds rule's bound are left out.
+//   - viscosity: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's
+//     shape.
+//   - forcing: What is added to the rate of the vorticity at every time, (ny, nx) for all members
+//     or of vorticity0's shape for each.
+//   - args: The numbers that forcing_program takes after the time and the place, and closure after
+//     the time and the gradient, each of them all, (count,), or a row for each member of the batch,
+//     (..., count).
+//
+// Outputs:
+//   - vorticity: The vorticity after the steps, vorticity0's shape.
+//   - velocity: The velocity then, (..., 2, ny, nx): along x, then along y.
+//   - energy: The mean of |u|^2 / 2 over the box, one number a member.
+//   - enstrophy: The mean of w^2 / 2, one number a member.
+func PdeNavierStokes2d(vorticity0 Array, viscosity Array, forcing Array, args Array, opts ...Option) (Outputs, error) {
+	return fnPdeNavierStokes2d.call([]fnArray{{"vorticity0", vorticity0, rankAsGiven}, {"viscosity", viscosity, rankAsGiven}, {"forcing", forcing, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// PdeNavierStokes2dDt sets dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2. Required.
+func PdeNavierStokes2dDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeNavierStokes2dSteps sets steps: The number of time steps, >= 0. Required.
+func PdeNavierStokes2dSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeNavierStokes2dForcingProgram sets forcing_program: In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid. Default: None.
+func PdeNavierStokes2dForcingProgram(v Estimator) Option {
+	return With("forcing_program", Nested(v))
+}
+
+// PdeNavierStokes2dForcingProgramNone sets forcing_program to None.
+func PdeNavierStokes2dForcingProgramNone() Option { return With("forcing_program", None()) }
+
+// PdeNavierStokes2dClosure sets closure: What the scales that the grid leaves out do to the flow, a formula or a neural network to be learned: a UserObjective whose saved program takes the time (one number), the velocity's gradient at a point (du/dx, du/dy, dv/dx, dv/dy, or the nine of three axes row by row) and args' numbers, and answers as many numbers, a stress whose symmetric part's divergence is added to the velocity's rate. A network made by integrate.universal_equation with n_states of 4 (or 9) and no physics, written by universal_program, is one, its numbers the equation's args. Default: None.
+func PdeNavierStokes2dClosure(v Estimator) Option { return With("closure", Nested(v)) }
+
+// PdeNavierStokes2dClosureNone sets closure to None.
+func PdeNavierStokes2dClosureNone() Option { return With("closure", None()) }
+
+// PdeNavierStokes2dLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 6.283185307179586.
+func PdeNavierStokes2dLength(v Value) Option { return With("length", v) }
+
+// PdeNavierStokes2dMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
+func PdeNavierStokes2dMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeNavierStokes2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeNavierStokes2dDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeNavierStokes2dDeviceNone sets device to None.
+func PdeNavierStokes2dDeviceNone() Option { return With("device", None()) }
+
+// PdeNavierStokes2dVjp is pde.navier_stokes_2d_vjp: The gradient of a number in the vorticity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_2d's answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are navier_stokes_2d's with one or more of grad_vorticity, grad_velocity, grad_energy and grad_enstrophy, each of its answer's shape. Returns (grad_vorticity0, grad_viscosity, grad_forcing, grad_args), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_args without args. It takes each step again and its transpose: about three times navier_stokes_2d's work, and the states that checkpoint_every says.
+// Its arrays: vorticity0 (F32); viscosity (F32); gradVorticity (F32, nil: not given); gradVelocity (F32, nil: not given); gradEnergy (F32, nil: not given); gradEnstrophy (F32, nil: not given); forcing (F32, nil: not given); args (F32, nil: not given).
+// Its options: PdeNavierStokes2dVjpDt, PdeNavierStokes2dVjpSteps, PdeNavierStokes2dVjpForcingProgram, PdeNavierStokes2dVjpClosure, PdeNavierStokes2dVjpLength, PdeNavierStokes2dVjpMethod, PdeNavierStokes2dVjpCheckpointEvery, PdeNavierStokes2dVjpWithGradViscosity, PdeNavierStokes2dVjpDevice.
+// It returns the function's outputs by name: grad_vorticity0 (data), grad_viscosity (data), grad_forcing (data), grad_args (data).
+//
+// Arrays:
+//   - vorticity0: The vorticity dv/dx - du/dy at the start, (..., ny, nx), four points an axis or
+//     more: x along the last axis. The axes before the grid's are a batch. Its mean, which no
+//     periodic flow has, and its modes above the two-thirds rule's bound are left out.
+//   - viscosity: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's
+//     shape.
+//   - grad_vorticity: The gradient in the vorticity answered, its shape; None is 0.
+//   - grad_velocity: The gradient in the velocity answered, its shape; None is 0.
+//   - grad_energy: The gradient in the energy answered, a number a member; None is 0.
+//   - grad_enstrophy: The gradient in the enstrophy answered, a number a member; None is 0.
+//   - forcing: What is added to the rate of the vorticity at every time, (ny, nx) for all members
+//     or of vorticity0's shape for each.
+//   - args: The numbers that forcing_program takes after the time and the place, and closure after
+//     the time and the gradient, each of them all, (count,), or a row for each member of the batch,
+//     (..., count).
+//
+// Outputs:
+//   - grad_vorticity0: The gradient in vorticity0, its shape.
+//   - grad_viscosity: With with_grad_viscosity: the gradient in the viscosity, of its shape.
+//   - grad_forcing: With forcing: the gradient in it, of its shape.
+//   - grad_args: With args: the gradient in them, of their shape.
+func PdeNavierStokes2dVjp(vorticity0 Array, viscosity Array, gradVorticity Array, gradVelocity Array, gradEnergy Array, gradEnstrophy Array, forcing Array, args Array, opts ...Option) (Outputs, error) {
+	return fnPdeNavierStokes2dVjp.call([]fnArray{{"vorticity0", vorticity0, rankAsGiven}, {"viscosity", viscosity, rankAsGiven}, {"grad_vorticity", gradVorticity, rankAsGiven}, {"grad_velocity", gradVelocity, rankAsGiven}, {"grad_energy", gradEnergy, rankAsGiven}, {"grad_enstrophy", gradEnstrophy, rankAsGiven}, {"forcing", forcing, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// PdeNavierStokes2dVjpDt sets dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2. Required.
+func PdeNavierStokes2dVjpDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeNavierStokes2dVjpSteps sets steps: The number of time steps, >= 0. Required.
+func PdeNavierStokes2dVjpSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeNavierStokes2dVjpForcingProgram sets forcing_program: In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid. Default: None.
+func PdeNavierStokes2dVjpForcingProgram(v Estimator) Option {
+	return With("forcing_program", Nested(v))
+}
+
+// PdeNavierStokes2dVjpForcingProgramNone sets forcing_program to None.
+func PdeNavierStokes2dVjpForcingProgramNone() Option { return With("forcing_program", None()) }
+
+// PdeNavierStokes2dVjpClosure sets closure: What the scales that the grid leaves out do to the flow, a formula or a neural network to be learned: a UserObjective whose saved program takes the time (one number), the velocity's gradient at a point (du/dx, du/dy, dv/dx, dv/dy, or the nine of three axes row by row) and args' numbers, and answers as many numbers, a stress whose symmetric part's divergence is added to the velocity's rate. A network made by integrate.universal_equation with n_states of 4 (or 9) and no physics, written by universal_program, is one, its numbers the equation's args. Default: None.
+func PdeNavierStokes2dVjpClosure(v Estimator) Option { return With("closure", Nested(v)) }
+
+// PdeNavierStokes2dVjpClosureNone sets closure to None.
+func PdeNavierStokes2dVjpClosureNone() Option { return With("closure", None()) }
+
+// PdeNavierStokes2dVjpLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 6.283185307179586.
+func PdeNavierStokes2dVjpLength(v Value) Option { return With("length", v) }
+
+// PdeNavierStokes2dVjpMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
+func PdeNavierStokes2dVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeNavierStokes2dVjpCheckpointEvery sets checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value. Default: None.
+func PdeNavierStokes2dVjpCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
+
+// PdeNavierStokes2dVjpCheckpointEveryNone sets checkpoint_every to None.
+func PdeNavierStokes2dVjpCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeNavierStokes2dVjpWithGradViscosity sets with_grad_viscosity: Also answer the gradient in the viscosity. Default: True.
+func PdeNavierStokes2dVjpWithGradViscosity(v bool) Option {
+	return With("with_grad_viscosity", Bool(v))
+}
+
+// PdeNavierStokes2dVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeNavierStokes2dVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeNavierStokes2dVjpDeviceNone sets device to None.
+func PdeNavierStokes2dVjpDeviceNone() Option { return With("device", None()) }
+
+// PdeNavierStokes3d is pde.navier_stokes_3d: The incompressible Navier-Stokes equations on a periodic box of three axes, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, float32: navier_stokes_2d's code over one axis more, its state the velocity, the pressure taken out by the projection on the fields without divergence. Dealiased by the two-thirds rule, so without viscosity and forcing the energy is kept but for the time step's error and rounding. A batch of flows is one call. In a recording Session the answers are differentiable in velocity0, viscosity, forcing and args, by the exact derivative of the steps taken. Example: u = (sin z + cos y, sin x + cos z, sin y + cos x), the Arnold-Beltrami-Childress flow, is its own vorticity and only decays: u exp(-viscosity t).
+// Its arrays: velocity0 (F32); viscosity (F32); forcing (F32, nil: not given); args (F32, nil: not given).
+// Its options: PdeNavierStokes3dDt, PdeNavierStokes3dSteps, PdeNavierStokes3dForcingProgram, PdeNavierStokes3dClosure, PdeNavierStokes3dLength, PdeNavierStokes3dMethod, PdeNavierStokes3dDevice.
+// It returns the function's outputs by name: velocity (data), energy (data), enstrophy (data).
+//
+// Arrays:
+//   - velocity0: The velocity at the start, (..., 3, nz, ny, nx), its parts along x, y and z in
+//     that order, x along the last axis, four points an axis or more. The axes before the last four
+//     are a batch. The part with a divergence and the modes above the two-thirds rule's bound are
+//     left out.
+//   - viscosity: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's
+//     shape.
+//   - forcing: What is added to the rate of the velocity at every time, (3, nz, ny, nx) for all
+//     members or of velocity0's shape for each; its part with a divergence does nothing.
+//   - args: The numbers that forcing_program takes after the time and the place, and closure after
+//     the time and the gradient, each of them all, (count,), or a row for each member of the batch,
+//     (..., count).
+//
+// Outputs:
+//   - velocity: The velocity after the steps, velocity0's shape.
+//   - energy: The mean of |u|^2 / 2 over the box, one number a member.
+//   - enstrophy: The mean of |curl u|^2 / 2, one number a member.
+func PdeNavierStokes3d(velocity0 Array, viscosity Array, forcing Array, args Array, opts ...Option) (Outputs, error) {
+	return fnPdeNavierStokes3d.call([]fnArray{{"velocity0", velocity0, rankAsGiven}, {"viscosity", viscosity, rankAsGiven}, {"forcing", forcing, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// PdeNavierStokes3dDt sets dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2. Required.
+func PdeNavierStokes3dDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeNavierStokes3dSteps sets steps: The number of time steps, >= 0. Required.
+func PdeNavierStokes3dSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeNavierStokes3dForcingProgram sets forcing_program: In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid. Default: None.
+func PdeNavierStokes3dForcingProgram(v Estimator) Option {
+	return With("forcing_program", Nested(v))
+}
+
+// PdeNavierStokes3dForcingProgramNone sets forcing_program to None.
+func PdeNavierStokes3dForcingProgramNone() Option { return With("forcing_program", None()) }
+
+// PdeNavierStokes3dClosure sets closure: What the scales that the grid leaves out do to the flow, a formula or a neural network to be learned: a UserObjective whose saved program takes the time (one number), the velocity's gradient at a point (du/dx, du/dy, dv/dx, dv/dy, or the nine of three axes row by row) and args' numbers, and answers as many numbers, a stress whose symmetric part's divergence is added to the velocity's rate. A network made by integrate.universal_equation with n_states of 4 (or 9) and no physics, written by universal_program, is one, its numbers the equation's args. Default: None.
+func PdeNavierStokes3dClosure(v Estimator) Option { return With("closure", Nested(v)) }
+
+// PdeNavierStokes3dClosureNone sets closure to None.
+func PdeNavierStokes3dClosureNone() Option { return With("closure", None()) }
+
+// PdeNavierStokes3dLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 6.283185307179586.
+func PdeNavierStokes3dLength(v Value) Option { return With("length", v) }
+
+// PdeNavierStokes3dMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
+func PdeNavierStokes3dMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeNavierStokes3dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeNavierStokes3dDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeNavierStokes3dDeviceNone sets device to None.
+func PdeNavierStokes3dDeviceNone() Option { return With("device", None()) }
+
+// PdeNavierStokes3dVjp is pde.navier_stokes_3d_vjp: The gradient of a number in the velocity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_3d's answers: navier_stokes_2d_vjp over one axis more. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_args); the gradient in a velocity or a forcing has no divergence, as the part of them that has one does nothing.
+// Its arrays: velocity0 (F32); viscosity (F32); gradVelocity (F32, nil: not given); gradEnergy (F32, nil: not given); gradEnstrophy (F32, nil: not given); forcing (F32, nil: not given); args (F32, nil: not given).
+// Its options: PdeNavierStokes3dVjpDt, PdeNavierStokes3dVjpSteps, PdeNavierStokes3dVjpForcingProgram, PdeNavierStokes3dVjpClosure, PdeNavierStokes3dVjpLength, PdeNavierStokes3dVjpMethod, PdeNavierStokes3dVjpCheckpointEvery, PdeNavierStokes3dVjpWithGradViscosity, PdeNavierStokes3dVjpDevice.
+// It returns the function's outputs by name: grad_velocity0 (data), grad_viscosity (data), grad_forcing (data), grad_args (data).
+//
+// Arrays:
+//   - velocity0: The velocity at the start, (..., 3, nz, ny, nx), its parts along x, y and z in
+//     that order, x along the last axis, four points an axis or more. The axes before the last four
+//     are a batch. The part with a divergence and the modes above the two-thirds rule's bound are
+//     left out.
+//   - viscosity: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's
+//     shape.
+//   - grad_velocity: The gradient in the velocity answered, its shape; None is 0.
+//   - grad_energy: The gradient in the energy answered, a number a member; None is 0.
+//   - grad_enstrophy: The gradient in the enstrophy answered, a number a member; None is 0.
+//   - forcing: navier_stokes_3d's forcing, (3, nz, ny, nx) or of velocity0's shape.
+//   - args: The numbers that forcing_program takes after the time and the place, and closure after
+//     the time and the gradient, each of them all, (count,), or a row for each member of the batch,
+//     (..., count).
+//
+// Outputs:
+//   - grad_velocity0: The gradient in velocity0, its shape.
+//   - grad_viscosity: With with_grad_viscosity: the gradient in the viscosity, of its shape.
+//   - grad_forcing: With forcing: the gradient in it, of its shape.
+//   - grad_args: With args: the gradient in them, of their shape.
+func PdeNavierStokes3dVjp(velocity0 Array, viscosity Array, gradVelocity Array, gradEnergy Array, gradEnstrophy Array, forcing Array, args Array, opts ...Option) (Outputs, error) {
+	return fnPdeNavierStokes3dVjp.call([]fnArray{{"velocity0", velocity0, rankAsGiven}, {"viscosity", viscosity, rankAsGiven}, {"grad_velocity", gradVelocity, rankAsGiven}, {"grad_energy", gradEnergy, rankAsGiven}, {"grad_enstrophy", gradEnstrophy, rankAsGiven}, {"forcing", forcing, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// PdeNavierStokes3dVjpDt sets dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2. Required.
+func PdeNavierStokes3dVjpDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeNavierStokes3dVjpSteps sets steps: The number of time steps, >= 0. Required.
+func PdeNavierStokes3dVjpSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeNavierStokes3dVjpForcingProgram sets forcing_program: In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid. Default: None.
+func PdeNavierStokes3dVjpForcingProgram(v Estimator) Option {
+	return With("forcing_program", Nested(v))
+}
+
+// PdeNavierStokes3dVjpForcingProgramNone sets forcing_program to None.
+func PdeNavierStokes3dVjpForcingProgramNone() Option { return With("forcing_program", None()) }
+
+// PdeNavierStokes3dVjpClosure sets closure: What the scales that the grid leaves out do to the flow, a formula or a neural network to be learned: a UserObjective whose saved program takes the time (one number), the velocity's gradient at a point (du/dx, du/dy, dv/dx, dv/dy, or the nine of three axes row by row) and args' numbers, and answers as many numbers, a stress whose symmetric part's divergence is added to the velocity's rate. A network made by integrate.universal_equation with n_states of 4 (or 9) and no physics, written by universal_program, is one, its numbers the equation's args. Default: None.
+func PdeNavierStokes3dVjpClosure(v Estimator) Option { return With("closure", Nested(v)) }
+
+// PdeNavierStokes3dVjpClosureNone sets closure to None.
+func PdeNavierStokes3dVjpClosureNone() Option { return With("closure", None()) }
+
+// PdeNavierStokes3dVjpLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 6.283185307179586.
+func PdeNavierStokes3dVjpLength(v Value) Option { return With("length", v) }
+
+// PdeNavierStokes3dVjpMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
+func PdeNavierStokes3dVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeNavierStokes3dVjpCheckpointEvery sets checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value. Default: None.
+func PdeNavierStokes3dVjpCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
+
+// PdeNavierStokes3dVjpCheckpointEveryNone sets checkpoint_every to None.
+func PdeNavierStokes3dVjpCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeNavierStokes3dVjpWithGradViscosity sets with_grad_viscosity: Also answer the gradient in the viscosity. Default: True.
+func PdeNavierStokes3dVjpWithGradViscosity(v bool) Option {
+	return With("with_grad_viscosity", Bool(v))
+}
+
+// PdeNavierStokes3dVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeNavierStokes3dVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeNavierStokes3dVjpDeviceNone sets device to None.
+func PdeNavierStokes3dVjpDeviceNone() Option { return With("device", None()) }
+
+// PdeReactionDiffusion is pde.reaction_diffusion: Reaction, diffusion and advection of several species on a periodic box of one, two or three axes, du_s/dt = diffusivity_s lap u_s - velocity . grad u_s + reaction_s(t, u, args), float32, in Fourier space: the diffusion is taken exactly or implicitly (method), so no step is too long for it, and the reaction, a saved program, at every point of the grid, its answer's modes above the two-thirds rule's bound left out, which is free of aliasing where it multiplies two species, and not where it multiplies three. A reaction network is such a program: kinetics.network_program writes its rate equations. Without a reaction it is the advection-diffusion equation. A batch of starts is one call. In a recording Session u is differentiable in u0, diffusivity, args and velocity, by the exact derivative of the steps taken. Boundaries other than periodic ones, and finite volumes, are method_of_lines' with integrate.solve_ivp. Example: cos(x) with diffusivity D and velocity c is exp(-D t) cos(x - c t) after the time t.
+// Its arrays: u0 (F32); diffusivity (F32); args (F32, nil: not given); velocity (F32, nil: not given).
+// Its options: PdeReactionDiffusionDt, PdeReactionDiffusionSteps, PdeReactionDiffusionReaction, PdeReactionDiffusionGridAxes, PdeReactionDiffusionLength, PdeReactionDiffusionMethod, PdeReactionDiffusionDevice.
+// It returns the function's outputs by name: u (data).
+//
+// Arrays:
+//   - u0: The species at the start, (..., species, grid): grid_axes axes of the grid, four points
+//     or more on each, x the last one. The axes before the species' are a batch. The modes above
+//     the two-thirds rule's bound are left out.
+//   - diffusivity: The diffusivity, >= 0: one number, or one for each species, (species,).
+//   - args: Numbers for the reaction's inputs after the time and the species, (count,), or a row
+//     for each member of the batch, (..., count).
+//   - velocity: A velocity that carries every species, (grid_axes,), x first; None is at rest.
+//
+// Outputs:
+//   - u: The species after the steps, u0's shape.
+func PdeReactionDiffusion(u0 Array, diffusivity Array, args Array, velocity Array, opts ...Option) (Outputs, error) {
+	return fnPdeReactionDiffusion.call([]fnArray{{"u0", u0, rankAsGiven}, {"diffusivity", diffusivity, rankAsGiven}, {"args", args, rankAsGiven}, {"velocity", velocity, rankAsGiven}}, opts)
+}
+
+// PdeReactionDiffusionDt sets dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2. Required.
+func PdeReactionDiffusionDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeReactionDiffusionSteps sets steps: The number of time steps, >= 0. Required.
+func PdeReactionDiffusionSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeReactionDiffusionReaction sets reaction: The rate of every species as a function of them all at one point: a UserObjective whose saved program takes the time (one number), the species' values there and args' numbers, and answers a rate for each species. None: diffusion and advection alone. Default: None.
+func PdeReactionDiffusionReaction(v Estimator) Option { return With("reaction", Nested(v)) }
+
+// PdeReactionDiffusionReactionNone sets reaction to None.
+func PdeReactionDiffusionReactionNone() Option { return With("reaction", None()) }
+
+// PdeReactionDiffusionGridAxes sets grid_axes: How many of u0's last axes are the grid's: 1, 2 or 3. Default: 2.
+func PdeReactionDiffusionGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// PdeReactionDiffusionLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 6.283185307179586.
+func PdeReactionDiffusionLength(v Value) Option { return With("length", v) }
+
+// PdeReactionDiffusionMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
+func PdeReactionDiffusionMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeReactionDiffusionDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeReactionDiffusionDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeReactionDiffusionDeviceNone sets device to None.
+func PdeReactionDiffusionDeviceNone() Option { return With("device", None()) }
+
+// PdeReactionDiffusionVjp is pde.reaction_diffusion_vjp: The gradient of a number in the species at the start, the diffusivity, args and the velocity, given its gradient in reaction_diffusion's answer: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are reaction_diffusion's with grad_u, of its answer's shape. Returns (grad_u0, grad_diffusivity, grad_args, grad_velocity), each of its argument's shape; grad_diffusivity is absent with with_grad_diffusivity=False, grad_args without args, grad_velocity without a velocity.
+// Its arrays: u0 (F32); gradU (F32); diffusivity (F32); args (F32, nil: not given); velocity (F32, nil: not given).
+// Its options: PdeReactionDiffusionVjpDt, PdeReactionDiffusionVjpSteps, PdeReactionDiffusionVjpReaction, PdeReactionDiffusionVjpGridAxes, PdeReactionDiffusionVjpLength, PdeReactionDiffusionVjpMethod, PdeReactionDiffusionVjpCheckpointEvery, PdeReactionDiffusionVjpWithGradDiffusivity, PdeReactionDiffusionVjpDevice.
+// It returns the function's outputs by name: grad_u0 (data), grad_diffusivity (data), grad_args (data), grad_velocity (data).
+//
+// Arrays:
+//   - u0: The species at the start, (..., species, grid): grid_axes axes of the grid, four points
+//     or more on each, x the last one. The axes before the species' are a batch. The modes above
+//     the two-thirds rule's bound are left out.
+//   - grad_u: The gradient in reaction_diffusion's answer, its shape.
+//   - diffusivity: The diffusivity, >= 0: one number, or one for each species, (species,).
+//   - args: reaction_diffusion's args, (count,) or (..., count).
+//   - velocity: A velocity that carries every species, (grid_axes,), x first; None is at rest.
+//
+// Outputs:
+//   - grad_u0: The gradient in u0, its shape.
+//   - grad_diffusivity: With with_grad_diffusivity: the gradient in the diffusivity, of its shape.
+//   - grad_args: With args: the gradient in them, of their shape.
+//   - grad_velocity: With a velocity: the gradient in it, (grid_axes,).
+func PdeReactionDiffusionVjp(u0 Array, gradU Array, diffusivity Array, args Array, velocity Array, opts ...Option) (Outputs, error) {
+	return fnPdeReactionDiffusionVjp.call([]fnArray{{"u0", u0, rankAsGiven}, {"grad_u", gradU, rankAsGiven}, {"diffusivity", diffusivity, rankAsGiven}, {"args", args, rankAsGiven}, {"velocity", velocity, rankAsGiven}}, opts)
+}
+
+// PdeReactionDiffusionVjpDt sets dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2. Required.
+func PdeReactionDiffusionVjpDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeReactionDiffusionVjpSteps sets steps: The number of time steps, >= 0. Required.
+func PdeReactionDiffusionVjpSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeReactionDiffusionVjpReaction sets reaction: The rate of every species as a function of them all at one point: a UserObjective whose saved program takes the time (one number), the species' values there and args' numbers, and answers a rate for each species. None: diffusion and advection alone. Default: None.
+func PdeReactionDiffusionVjpReaction(v Estimator) Option { return With("reaction", Nested(v)) }
+
+// PdeReactionDiffusionVjpReactionNone sets reaction to None.
+func PdeReactionDiffusionVjpReactionNone() Option { return With("reaction", None()) }
+
+// PdeReactionDiffusionVjpGridAxes sets grid_axes: How many of u0's last axes are the grid's: 1, 2 or 3. Default: 2.
+func PdeReactionDiffusionVjpGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// PdeReactionDiffusionVjpLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 6.283185307179586.
+func PdeReactionDiffusionVjpLength(v Value) Option { return With("length", v) }
+
+// PdeReactionDiffusionVjpMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
+func PdeReactionDiffusionVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeReactionDiffusionVjpCheckpointEvery sets checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value. Default: None.
+func PdeReactionDiffusionVjpCheckpointEvery(v int64) Option {
+	return With("checkpoint_every", Int(v))
+}
+
+// PdeReactionDiffusionVjpCheckpointEveryNone sets checkpoint_every to None.
+func PdeReactionDiffusionVjpCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeReactionDiffusionVjpWithGradDiffusivity sets with_grad_diffusivity: Also answer the gradient in the diffusivity. Default: True.
+func PdeReactionDiffusionVjpWithGradDiffusivity(v bool) Option {
+	return With("with_grad_diffusivity", Bool(v))
+}
+
+// PdeReactionDiffusionVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeReactionDiffusionVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeReactionDiffusionVjpDeviceNone sets device to None.
+func PdeReactionDiffusionVjpDeviceNone() Option { return With("device", None()) }
+
+// PdeDarcy is pde.darcy: Darcy's flow through a medium whose permeability varies, -div(permeability grad p) = source on a box of cells of one, two or three axes, float32, by finite volumes: between two cells the harmonic mean of their permeabilities, so a layered medium is exact. The pressure p stands at the cells' middles. Solved by conjugate gradients preconditioned by the equation of a constant permeability, which is solved outright by sine, cosine or Fourier transforms, so the iterations needed depend on the contrast of the permeability and not on the grid. A batch of media is one call, a member's answer the same alone. In a recording Session the pressure is differentiable in permeability and source, by one more solve. Where the iteration ends above tol a warning says so, and the residual how far; one medium whose greatest permeability is thousands of times its least is better served by sparse.linalg.multigrid_solve with the same matrix. While it iterates, one number a member comes to the host every fourth iteration, and no field. Example: on four cells of a box of length 1 with the permeability 1 and the source 1 the pressure is (1/16, 1/8, 1/8, 1/16).
+// Its arrays: permeability (F32); source (F32).
+// Its options: PdeDarcyGridAxes, PdeDarcyLength, PdeDarcyBoundary, PdeDarcyTol, PdeDarcyMaxiter, PdeDarcyDevice.
+// It returns the function's outputs by name: pressure (data), residual (data).
+//
+// Arrays:
+//   - permeability: The permeability k of every cell, >= 0, (..., grid): grid_axes axes of the
+//     grid, those before them a batch. A cell of 0 lets nothing through and must have no source.
+//   - source: What is put into every cell, a volume and a time, of the grid's shape for all members
+//     or of permeability's for each. With sides that nothing leaves by, its mean is left out.
+//
+// Outputs:
+//   - pressure: The pressure in every cell, permeability's shape.
+//   - residual: The 2-norm of what was left of the source over the source's, one number a member:
+//     at most tol, unless maxiter ended the iteration.
+func PdeDarcy(permeability Array, source Array, opts ...Option) (Outputs, error) {
+	return fnPdeDarcy.call([]fnArray{{"permeability", permeability, rankAsGiven}, {"source", source, rankAsGiven}}, opts)
+}
+
+// PdeDarcyGridAxes sets grid_axes: How many of permeability's last axes are the grid's: 1, 2 or 3. Default: 2.
+func PdeDarcyGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// PdeDarcyLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 1.0.
+func PdeDarcyLength(v Value) Option { return With("length", v) }
+
+// PdeDarcyBoundary sets boundary: The box's sides: 'dirichlet', the pressure is 0 on them; 'neumann', nothing flows through them; 'periodic'. Without a side to leave by, the pressure answered has the mean 0. One of 'periodic', 'dirichlet', 'neumann'. Default: 'dirichlet'.
+func PdeDarcyBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// PdeDarcyTol sets tol: The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1); 0 asks for maxiter iterations. float32 carries it to about 1e-7. Default: 1e-06.
+func PdeDarcyTol(v float64) Option { return With("tol", Float(v)) }
+
+// PdeDarcyMaxiter sets maxiter: The most iterations, >= 1. What a member needs grows with the square root of its greatest permeability over its least, not with the grid: about 14 for a ratio of 4 and 1e-6. Default: 200.
+func PdeDarcyMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// PdeDarcyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeDarcyDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeDarcyDeviceNone sets device to None.
+func PdeDarcyDeviceNone() Option { return With("device", None()) }
+
+// PdeDarcyVjp is pde.darcy_vjp: The gradient of a number in the permeability and the source, given its gradient in darcy's pressure, float32: by the implicit function, two solves of the same matrix. The arguments are darcy's with grad_pressure, of permeability's shape. Returns (grad_permeability, grad_source), each of its argument's shape, a source that the members share with the sum over them.
+// Its arrays: permeability (F32); gradPressure (F32); source (F32).
+// Its options: PdeDarcyVjpGridAxes, PdeDarcyVjpLength, PdeDarcyVjpBoundary, PdeDarcyVjpTol, PdeDarcyVjpMaxiter, PdeDarcyVjpDevice.
+// It returns the function's outputs by name: grad_permeability (data), grad_source (data).
+//
+// Arrays:
+//   - permeability: The permeability k of every cell, >= 0, (..., grid): grid_axes axes of the
+//     grid, those before them a batch. A cell of 0 lets nothing through and must have no source.
+//   - grad_pressure: The gradient in darcy's pressure, permeability's shape.
+//   - source: What is put into every cell, a volume and a time, of the grid's shape for all members
+//     or of permeability's for each. With sides that nothing leaves by, its mean is left out.
+//
+// Outputs:
+//   - grad_permeability: The gradient in permeability, its shape.
+//   - grad_source: The gradient in source, its shape.
+func PdeDarcyVjp(permeability Array, gradPressure Array, source Array, opts ...Option) (Outputs, error) {
+	return fnPdeDarcyVjp.call([]fnArray{{"permeability", permeability, rankAsGiven}, {"grad_pressure", gradPressure, rankAsGiven}, {"source", source, rankAsGiven}}, opts)
+}
+
+// PdeDarcyVjpGridAxes sets grid_axes: How many of permeability's last axes are the grid's: 1, 2 or 3. Default: 2.
+func PdeDarcyVjpGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// PdeDarcyVjpLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 1.0.
+func PdeDarcyVjpLength(v Value) Option { return With("length", v) }
+
+// PdeDarcyVjpBoundary sets boundary: The box's sides: 'dirichlet', the pressure is 0 on them; 'neumann', nothing flows through them; 'periodic'. Without a side to leave by, the pressure answered has the mean 0. One of 'periodic', 'dirichlet', 'neumann'. Default: 'dirichlet'.
+func PdeDarcyVjpBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// PdeDarcyVjpTol sets tol: The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1); 0 asks for maxiter iterations. float32 carries it to about 1e-7. Default: 1e-06.
+func PdeDarcyVjpTol(v float64) Option { return With("tol", Float(v)) }
+
+// PdeDarcyVjpMaxiter sets maxiter: The most iterations, >= 1. What a member needs grows with the square root of its greatest permeability over its least, not with the grid: about 14 for a ratio of 4 and 1e-6. Default: 200.
+func PdeDarcyVjpMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// PdeDarcyVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeDarcyVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeDarcyVjpDeviceNone sets device to None.
+func PdeDarcyVjpDeviceNone() Option { return With("device", None()) }
+
+// PdeNavierStokesWalls is pde.navier_stokes_walls: The incompressible Navier-Stokes equations in a box with walls or in a channel, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, on two axes or three, float32: Chorin's projection method on a staggered grid, central differences and steps of first order in dt. The pressure is solved outright by cosine and Fourier transforms, so after every step what flows out of a cell is rounding. A batch of flows is one call. The steps are explicit: with h the grid's spacing and U the greatest speed, dt must be under h^2 / (2 viscosity grid_axes) and under 2 viscosity / U^2. In a recording Session the velocity and the pressure are differentiable in velocity0, viscosity, forcing and wall_velocity, by the exact derivative of the steps taken. With steps=0 it answers velocity0's part without divergence, the projection alone. Example: a box of 2 by 2 cells of side 1 at rest whose upper wall moves at 1 along x: after one step with the viscosity 1 and dt = 1/8 the water turns at 1/16 through every inner face.
+// Its arrays: velocity0 (F32); viscosity (F32); forcing (F32, nil: not given); wallVelocity (F32, nil: not given).
+// Its options: PdeNavierStokesWallsDt, PdeNavierStokesWallsSteps, PdeNavierStokesWallsGridAxes, PdeNavierStokesWallsLength, PdeNavierStokesWallsBoundary, PdeNavierStokesWallsDevice.
+// It returns the function's outputs by name: velocity (data), pressure (data).
+//
+// Arrays:
+//   - velocity0: The velocity at the start, (..., grid_axes, grid), its parts along x, y (and z), x
+//     along the array's last axis, two cells an axis or more. Number i of a part is on the lower
+//     face, along that part's direction, of cell i: between walls those at 0 lie in the wall and
+//     are 0, and the upper wall's are not stored. The axes before are a batch. Its part with a
+//     divergence is left out.
+//   - viscosity: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's
+//     shape.
+//   - forcing: What is added to the rate of the velocity at every time, on the same faces,
+//     (grid_axes, grid) for all members or of velocity0's shape for each.
+//   - wall_velocity: The walls' velocities, (grid_axes, 2, grid_axes): of the wall at the lower (0)
+//     and the upper (1) end along x, y (and z), its velocity's parts. The part across a wall does
+//     nothing. None: at rest.
+//
+// Outputs:
+//   - velocity: The velocity after the steps, velocity0's shape.
+//   - pressure: The pressure of the last step in the cells' middles, (..., grid), of mean 0; 0
+//     before any step.
+func PdeNavierStokesWalls(velocity0 Array, viscosity Array, forcing Array, wallVelocity Array, opts ...Option) (Outputs, error) {
+	return fnPdeNavierStokesWalls.call([]fnArray{{"velocity0", velocity0, rankAsGiven}, {"viscosity", viscosity, rankAsGiven}, {"forcing", forcing, rankAsGiven}, {"wall_velocity", wallVelocity, rankAsGiven}}, opts)
+}
+
+// PdeNavierStokesWallsDt sets dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2. Required.
+func PdeNavierStokesWallsDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeNavierStokesWallsSteps sets steps: The number of time steps, >= 0. Required.
+func PdeNavierStokesWallsSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeNavierStokesWallsGridAxes sets grid_axes: How many of velocity0's last axes are the grid's: 2 or 3. Default: 2.
+func PdeNavierStokesWallsGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// PdeNavierStokesWallsLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 1.0.
+func PdeNavierStokesWallsLength(v Value) Option { return With("length", v) }
+
+// PdeNavierStokesWallsBoundary sets boundary: 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis. One of 'walls', 'channel', 'periodic'. Default: 'walls'.
+func PdeNavierStokesWallsBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// PdeNavierStokesWallsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeNavierStokesWallsDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeNavierStokesWallsDeviceNone sets device to None.
+func PdeNavierStokesWallsDeviceNone() Option { return With("device", None()) }
+
+// PdeNavierStokesWallsVjp is pde.navier_stokes_walls_vjp: The gradient of a number in the velocity at the start, the viscosity, the forcing and the walls' velocities, given its gradients in navier_stokes_walls' answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are navier_stokes_walls' with grad_velocity, grad_pressure or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_wall_velocity), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_wall_velocity without wall_velocity.
+// Its arrays: velocity0 (F32); viscosity (F32); gradVelocity (F32, nil: not given); gradPressure (F32, nil: not given); forcing (F32, nil: not given); wallVelocity (F32, nil: not given).
+// Its options: PdeNavierStokesWallsVjpDt, PdeNavierStokesWallsVjpSteps, PdeNavierStokesWallsVjpGridAxes, PdeNavierStokesWallsVjpLength, PdeNavierStokesWallsVjpBoundary, PdeNavierStokesWallsVjpCheckpointEvery, PdeNavierStokesWallsVjpWithGradViscosity, PdeNavierStokesWallsVjpDevice.
+// It returns the function's outputs by name: grad_velocity0 (data), grad_viscosity (data), grad_forcing (data), grad_wall_velocity (data).
+//
+// Arrays:
+//   - velocity0: navier_stokes_walls' velocity0, (..., grid_axes, grid).
+//   - viscosity: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's
+//     shape.
+//   - grad_velocity: The gradient in the velocity answered, its shape; None is 0.
+//   - grad_pressure: The gradient in the pressure answered, its shape; None is 0.
+//   - forcing: navier_stokes_walls' forcing, (grid_axes, grid) or of velocity0's shape.
+//   - wall_velocity: navier_stokes_walls' wall_velocity, (grid_axes, 2, grid_axes).
+//
+// Outputs:
+//   - grad_velocity0: The gradient in velocity0, its shape.
+//   - grad_viscosity: With with_grad_viscosity: the gradient in the viscosity, of its shape.
+//   - grad_forcing: With forcing: the gradient in it, of its shape.
+//   - grad_wall_velocity: With wall_velocity: the gradient in it, of its shape; 0 for the part
+//     across a wall and for a side that is no wall.
+func PdeNavierStokesWallsVjp(velocity0 Array, viscosity Array, gradVelocity Array, gradPressure Array, forcing Array, wallVelocity Array, opts ...Option) (Outputs, error) {
+	return fnPdeNavierStokesWallsVjp.call([]fnArray{{"velocity0", velocity0, rankAsGiven}, {"viscosity", viscosity, rankAsGiven}, {"grad_velocity", gradVelocity, rankAsGiven}, {"grad_pressure", gradPressure, rankAsGiven}, {"forcing", forcing, rankAsGiven}, {"wall_velocity", wallVelocity, rankAsGiven}}, opts)
+}
+
+// PdeNavierStokesWallsVjpDt sets dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2. Required.
+func PdeNavierStokesWallsVjpDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeNavierStokesWallsVjpSteps sets steps: The number of time steps, >= 0. Required.
+func PdeNavierStokesWallsVjpSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeNavierStokesWallsVjpGridAxes sets grid_axes: How many of velocity0's last axes are the grid's: 2 or 3. Default: 2.
+func PdeNavierStokesWallsVjpGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// PdeNavierStokesWallsVjpLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 1.0.
+func PdeNavierStokesWallsVjpLength(v Value) Option { return With("length", v) }
+
+// PdeNavierStokesWallsVjpBoundary sets boundary: 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis. One of 'walls', 'channel', 'periodic'. Default: 'walls'.
+func PdeNavierStokesWallsVjpBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// PdeNavierStokesWallsVjpCheckpointEvery sets checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value. Default: None.
+func PdeNavierStokesWallsVjpCheckpointEvery(v int64) Option {
+	return With("checkpoint_every", Int(v))
+}
+
+// PdeNavierStokesWallsVjpCheckpointEveryNone sets checkpoint_every to None.
+func PdeNavierStokesWallsVjpCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeNavierStokesWallsVjpWithGradViscosity sets with_grad_viscosity: Also answer the gradient in the viscosity. Default: True.
+func PdeNavierStokesWallsVjpWithGradViscosity(v bool) Option {
+	return With("with_grad_viscosity", Bool(v))
+}
+
+// PdeNavierStokesWallsVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeNavierStokesWallsVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeNavierStokesWallsVjpDeviceNone sets device to None.
+func PdeNavierStokesWallsVjpDeviceNone() Option { return With("device", None()) }
+
+// PdeFiniteVolume is pde.finite_volume: Conservation laws by finite volumes, float32: the compressible Euler equations on one, two or three axes, or the shallow-water equations on one or two, over a bed and on a turning earth. The density, velocity and pressure are carried to the cells' faces with a limited slope or by WENO, an approximate Riemann solver gives the flux, and the steps are strong stability preserving. What a cell loses its neighbour gains, so mass, momentum and energy are kept but for the sides and rounding. A batch of states is one call. dt is the caller's: with the greatest speed |u| + c along each axis over the cells' size, their sum times dt must be under 1 ('constant' and the limited slopes: 1/2; 'weno5' with 'SSPRK3'). A density, a pressure or a depth of state0 that is not above 0 is refused; one that the steps bring there, a depth over a bed that comes out of the water among them, leaves numbers that are not finite. In a recording Session the state is differentiable in state0, bathymetry, forcing, gamma, gravity and coriolis, by the exact derivative of the steps taken, a limiter's and a flux' at a kink being the branch's that was taken. Example: Sod's shock tube, state0 = [[1, .., 0.125, ..], [0, ..], [2.5, .., 0.25, ..]] with boundary='outflow': at t = 0.2 on a box of length 1 the density behind the shock is 0.2656.
+// Its arrays: state0 (F32); bathymetry (F32, nil: not given); forcing (F32, nil: not given).
+// Its options: PdeFiniteVolumeSystem, PdeFiniteVolumeDt, PdeFiniteVolumeSteps, PdeFiniteVolumeFlux, PdeFiniteVolumeReconstruction, PdeFiniteVolumeMethod, PdeFiniteVolumeGamma, PdeFiniteVolumeGravity, PdeFiniteVolumeCoriolis, PdeFiniteVolumeGridAxes, PdeFiniteVolumeLength, PdeFiniteVolumeBoundary, PdeFiniteVolumeDevice, PdeFiniteVolumeGammaArray, PdeFiniteVolumeGravityArray, PdeFiniteVolumeCoriolisArray.
+// It returns the function's outputs by name: state (data).
+//
+// Arrays:
+//   - state0: What every cell holds at the start, (..., fields, grid), four cells an axis or more,
+//     x along the last axis: the density, the momentum along x (y and z) and the energy of a gas,
+//     or the depth and the momentum of the water. The density, the pressure and the depth are above
+//     0. The axes before the fields' are a batch.
+//   - bathymetry: The height of the water's bed in every cell, of the grid's shape for all members
+//     or (..., grid) for each; None is flat. Still water under a level surface stays still over any
+//     bed.
+//   - forcing: What is added to the rate of every field at every time, (fields, grid) for all
+//     members or of state0's shape for each.
+//
+// Outputs:
+//   - state: The state after the steps, state0's shape.
+func PdeFiniteVolume(state0 Array, bathymetry Array, forcing Array, opts ...Option) (Outputs, error) {
+	return fnPdeFiniteVolume.callNumbers([]fnArray{{"state0", state0, rankAsGiven}, {"bathymetry", bathymetry, rankAsGiven}, {"forcing", forcing, rankAsGiven}}, opts)
+}
+
+// PdeFiniteVolumeSystem sets system: 'euler', a gas: the density, the momentum and the energy, pressure = (gamma - 1) (energy - density |u|^2 / 2); 'shallow_water': the depth and the momentum, pressure = gravity depth^2 / 2. One of 'euler', 'shallow_water'. Default: 'euler'.
+func PdeFiniteVolumeSystem(v string) Option { return With("system", Str(v)) }
+
+// PdeFiniteVolumeDt sets dt: The time step, > 0. Required.
+func PdeFiniteVolumeDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeFiniteVolumeSteps sets steps: The number of time steps, >= 0. Required.
+func PdeFiniteVolumeSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeFiniteVolumeFlux sets flux: The flux between two states: 'hllc', which keeps a contact sharp; 'hll', by the two outer waves; 'rusanov', by the fastest one, the most robust and the most diffusive. One of 'rusanov', 'hll', 'hllc'. Default: 'hllc'.
+func PdeFiniteVolumeFlux(v string) Option { return With("flux", Str(v)) }
+
+// PdeFiniteVolumeReconstruction sets reconstruction: The density, velocity and pressure at a cell's faces: 'minmod', 'van_leer' and 'superbee', a limited slope (MUSCL), from the most to the least diffusive; 'weno5', Jiang and Shu's fifth order scheme; 'constant', the cell's own, first order. One of 'constant', 'minmod', 'van_leer', 'superbee', 'weno5'. Default: 'van_leer'.
+func PdeFiniteVolumeReconstruction(v string) Option { return With("reconstruction", Str(v)) }
+
+// PdeFiniteVolumeMethod sets method: The time scheme: Shu and Osher's strong stability preserving Runge-Kutta schemes of second and of third order, convex sums of forward steps; 'Euler', one forward step. One of 'Euler', 'SSPRK2', 'SSPRK3'. Default: 'SSPRK2'.
+func PdeFiniteVolumeMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeFiniteVolumeGamma sets gamma: The gas' ratio of specific heats, > 1 (system='euler'; given for the shallow water it is refused): one number, or one for each member, of the batch's shape. 1.4 is air's. Default: 1.4.
+func PdeFiniteVolumeGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// PdeFiniteVolumeGammaArray sets gamma to an array (F32), in the place of the one number of PdeFiniteVolumeGamma.
+func PdeFiniteVolumeGammaArray(a Array) Option { return withArray("gamma", a) }
+
+// PdeFiniteVolumeGravity sets gravity: The acceleration of gravity, > 0 (system='shallow_water'; given for a gas it is refused): one number, or one for each member. Default: 9.81.
+func PdeFiniteVolumeGravity(v float64) Option { return With("gravity", Float(v)) }
+
+// PdeFiniteVolumeGravityArray sets gravity to an array (F32), in the place of the one number of PdeFiniteVolumeGravity.
+func PdeFiniteVolumeGravityArray(a Array) Option { return withArray("gravity", a) }
+
+// PdeFiniteVolumeCoriolis sets coriolis: The Coriolis parameter f of the shallow water on two axes, which alone takes it: the velocity (u, v) changes at the rate (f v, -f u). One number, or one for each member. Default: 0.0.
+func PdeFiniteVolumeCoriolis(v float64) Option { return With("coriolis", Float(v)) }
+
+// PdeFiniteVolumeCoriolisArray sets coriolis to an array (F32), in the place of the one number of PdeFiniteVolumeCoriolis.
+func PdeFiniteVolumeCoriolisArray(a Array) Option { return withArray("coriolis", a) }
+
+// PdeFiniteVolumeGridAxes sets grid_axes: How many of state0's last axes are the grid's: 1, 2 or 3. Default: 1.
+func PdeFiniteVolumeGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// PdeFiniteVolumeLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 1.0.
+func PdeFiniteVolumeLength(v Value) Option { return With("length", v) }
+
+// PdeFiniteVolumeBoundary sets boundary: Every side of the box: 'periodic'; 'outflow', the last cell's state goes on outside; 'wall', which turns the velocity across it. One of 'periodic', 'outflow', 'wall'. Default: 'periodic'.
+func PdeFiniteVolumeBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// PdeFiniteVolumeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeFiniteVolumeDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeFiniteVolumeDeviceNone sets device to None.
+func PdeFiniteVolumeDeviceNone() Option { return With("device", None()) }
+
+// PdeFiniteVolumeVjp is pde.finite_volume_vjp: The gradient of a number in the state at the start, the bathymetry, the forcing, gamma, gravity and coriolis, given its gradient in finite_volume's answer: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are finite_volume's with grad_state, of its answer's shape. Returns (grad_state0, grad_bathymetry, grad_forcing, grad_gamma, grad_gravity, grad_coriolis), each of its argument's shape, one that a batch shares with the sum over the batch; each but the first is absent where its argument is not given.
+// Its arrays: state0 (F32); gradState (F32); bathymetry (F32, nil: not given); forcing (F32, nil: not given).
+// Its options: PdeFiniteVolumeVjpSystem, PdeFiniteVolumeVjpDt, PdeFiniteVolumeVjpSteps, PdeFiniteVolumeVjpFlux, PdeFiniteVolumeVjpReconstruction, PdeFiniteVolumeVjpMethod, PdeFiniteVolumeVjpGamma, PdeFiniteVolumeVjpGravity, PdeFiniteVolumeVjpCoriolis, PdeFiniteVolumeVjpGridAxes, PdeFiniteVolumeVjpLength, PdeFiniteVolumeVjpBoundary, PdeFiniteVolumeVjpCheckpointEvery, PdeFiniteVolumeVjpDevice, PdeFiniteVolumeVjpGammaArray, PdeFiniteVolumeVjpGravityArray, PdeFiniteVolumeVjpCoriolisArray.
+// It returns the function's outputs by name: grad_state0 (data), grad_bathymetry (data), grad_forcing (data), grad_gamma (data), grad_gravity (data), grad_coriolis (data).
+//
+// Arrays:
+//   - state0: What every cell holds at the start, (..., fields, grid), four cells an axis or more,
+//     x along the last axis: the density, the momentum along x (y and z) and the energy of a gas,
+//     or the depth and the momentum of the water. The density, the pressure and the depth are above
+//     0. The axes before the fields' are a batch.
+//   - grad_state: The gradient in finite_volume's answer, its shape.
+//   - bathymetry: The height of the water's bed in every cell, of the grid's shape for all members
+//     or (..., grid) for each; None is flat. Still water under a level surface stays still over any
+//     bed.
+//   - forcing: finite_volume's forcing, (fields, grid) or of state0's shape.
+//
+// Outputs:
+//   - grad_state0: The gradient in state0, its shape.
+//   - grad_bathymetry: With a bathymetry: the gradient in it, of its shape.
+//   - grad_forcing: With a forcing: the gradient in it, of its shape.
+//   - grad_gamma: With gamma given: the gradient in it, of its shape.
+//   - grad_gravity: With gravity given: the gradient in it, of its shape.
+//   - grad_coriolis: With coriolis given: the gradient in it, of its shape.
+func PdeFiniteVolumeVjp(state0 Array, gradState Array, bathymetry Array, forcing Array, opts ...Option) (Outputs, error) {
+	return fnPdeFiniteVolumeVjp.callNumbers([]fnArray{{"state0", state0, rankAsGiven}, {"grad_state", gradState, rankAsGiven}, {"bathymetry", bathymetry, rankAsGiven}, {"forcing", forcing, rankAsGiven}}, opts)
+}
+
+// PdeFiniteVolumeVjpSystem sets system: 'euler', a gas: the density, the momentum and the energy, pressure = (gamma - 1) (energy - density |u|^2 / 2); 'shallow_water': the depth and the momentum, pressure = gravity depth^2 / 2. One of 'euler', 'shallow_water'. Default: 'euler'.
+func PdeFiniteVolumeVjpSystem(v string) Option { return With("system", Str(v)) }
+
+// PdeFiniteVolumeVjpDt sets dt: The time step, > 0. Required.
+func PdeFiniteVolumeVjpDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeFiniteVolumeVjpSteps sets steps: The number of time steps, >= 0. Required.
+func PdeFiniteVolumeVjpSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeFiniteVolumeVjpFlux sets flux: The flux between two states: 'hllc', which keeps a contact sharp; 'hll', by the two outer waves; 'rusanov', by the fastest one, the most robust and the most diffusive. One of 'rusanov', 'hll', 'hllc'. Default: 'hllc'.
+func PdeFiniteVolumeVjpFlux(v string) Option { return With("flux", Str(v)) }
+
+// PdeFiniteVolumeVjpReconstruction sets reconstruction: The density, velocity and pressure at a cell's faces: 'minmod', 'van_leer' and 'superbee', a limited slope (MUSCL), from the most to the least diffusive; 'weno5', Jiang and Shu's fifth order scheme; 'constant', the cell's own, first order. One of 'constant', 'minmod', 'van_leer', 'superbee', 'weno5'. Default: 'van_leer'.
+func PdeFiniteVolumeVjpReconstruction(v string) Option { return With("reconstruction", Str(v)) }
+
+// PdeFiniteVolumeVjpMethod sets method: The time scheme: Shu and Osher's strong stability preserving Runge-Kutta schemes of second and of third order, convex sums of forward steps; 'Euler', one forward step. One of 'Euler', 'SSPRK2', 'SSPRK3'. Default: 'SSPRK2'.
+func PdeFiniteVolumeVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeFiniteVolumeVjpGamma sets gamma: The gas' ratio of specific heats, > 1 (system='euler'; given for the shallow water it is refused): one number, or one for each member, of the batch's shape. 1.4 is air's. Default: 1.4.
+func PdeFiniteVolumeVjpGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// PdeFiniteVolumeVjpGammaArray sets gamma to an array (F32), in the place of the one number of PdeFiniteVolumeVjpGamma.
+func PdeFiniteVolumeVjpGammaArray(a Array) Option { return withArray("gamma", a) }
+
+// PdeFiniteVolumeVjpGravity sets gravity: The acceleration of gravity, > 0 (system='shallow_water'; given for a gas it is refused): one number, or one for each member. Default: 9.81.
+func PdeFiniteVolumeVjpGravity(v float64) Option { return With("gravity", Float(v)) }
+
+// PdeFiniteVolumeVjpGravityArray sets gravity to an array (F32), in the place of the one number of PdeFiniteVolumeVjpGravity.
+func PdeFiniteVolumeVjpGravityArray(a Array) Option { return withArray("gravity", a) }
+
+// PdeFiniteVolumeVjpCoriolis sets coriolis: The Coriolis parameter f of the shallow water on two axes, which alone takes it: the velocity (u, v) changes at the rate (f v, -f u). One number, or one for each member. Default: 0.0.
+func PdeFiniteVolumeVjpCoriolis(v float64) Option { return With("coriolis", Float(v)) }
+
+// PdeFiniteVolumeVjpCoriolisArray sets coriolis to an array (F32), in the place of the one number of PdeFiniteVolumeVjpCoriolis.
+func PdeFiniteVolumeVjpCoriolisArray(a Array) Option { return withArray("coriolis", a) }
+
+// PdeFiniteVolumeVjpGridAxes sets grid_axes: How many of state0's last axes are the grid's: 1, 2 or 3. Default: 1.
+func PdeFiniteVolumeVjpGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// PdeFiniteVolumeVjpLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one for each axis of the grid in the array's order (each > 0). Default: 1.0.
+func PdeFiniteVolumeVjpLength(v Value) Option { return With("length", v) }
+
+// PdeFiniteVolumeVjpBoundary sets boundary: Every side of the box: 'periodic'; 'outflow', the last cell's state goes on outside; 'wall', which turns the velocity across it. One of 'periodic', 'outflow', 'wall'. Default: 'periodic'.
+func PdeFiniteVolumeVjpBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// PdeFiniteVolumeVjpCheckpointEvery sets checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value. Default: None.
+func PdeFiniteVolumeVjpCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
+
+// PdeFiniteVolumeVjpCheckpointEveryNone sets checkpoint_every to None.
+func PdeFiniteVolumeVjpCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeFiniteVolumeVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeFiniteVolumeVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeFiniteVolumeVjpDeviceNone sets device to None.
+func PdeFiniteVolumeVjpDeviceNone() Option { return With("device", None()) }
+
+// PdeLatticeBoltzmann is pde.lattice_boltzmann: The lattice Boltzmann method on a plane, nine velocities and one relaxation time (D2Q9 BGK), float32: populations of particles that move a cell a step and relax toward an equilibrium, whose density and velocity follow the Navier-Stokes equations of a slightly compressible fluid. Units are the lattice's, a cell and a step: speeds should stay under about 0.1, of a sound of 0.577, and a flow of the length L cells, the speed U and the Reynolds number Re has viscosity = U L / Re. Mass is kept to rounding. A batch of flows is one call, and a step one launch over all of them. In a recording Session the velocity and the density are differentiable in velocity0, viscosity, forcing and density0, by the exact derivative of the steps taken. Example: a shear wave u = (A cos(pi y / 2), 0) on four rows with viscosity=1/6 is 2/3 of itself after every step.
+// Its arrays: velocity0 (F32); viscosity (F32); forcing (F32, nil: not given); density0 (F32, nil: not given).
+// Its options: PdeLatticeBoltzmannSteps, PdeLatticeBoltzmannBoundary, PdeLatticeBoltzmannDevice.
+// It returns the function's outputs by name: velocity (data), density (data).
+//
+// Arrays:
+//   - velocity0: The velocity at the start in cells a step, (..., 2, ny, nx), its parts along x and
+//     y in the cells' middles, x along the last axis, two cells an axis or more. The axes before
+//     are a batch.
+//   - viscosity: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's
+//     shape.
+//   - forcing: The force on every cell at every step, a density times a speed a step, (2, ny, nx)
+//     for all members or of velocity0's shape for each.
+//   - density0: The density at the start, above 0, (..., ny, nx); None is 1.
+//
+// Outputs:
+//   - velocity: The velocity after the steps, velocity0's shape.
+//   - density: The density then, (..., ny, nx); the pressure is a third of it.
+func PdeLatticeBoltzmann(velocity0 Array, viscosity Array, forcing Array, density0 Array, opts ...Option) (Outputs, error) {
+	return fnPdeLatticeBoltzmann.call([]fnArray{{"velocity0", velocity0, rankAsGiven}, {"viscosity", viscosity, rankAsGiven}, {"forcing", forcing, rankAsGiven}, {"density0", density0, rankAsGiven}}, opts)
+}
+
+// PdeLatticeBoltzmannSteps sets steps: The number of time steps, >= 0. Required.
+func PdeLatticeBoltzmannSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeLatticeBoltzmannBoundary sets boundary: 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis. One of 'walls', 'channel', 'periodic'. Default: 'walls'.
+func PdeLatticeBoltzmannBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// PdeLatticeBoltzmannDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeLatticeBoltzmannDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeLatticeBoltzmannDeviceNone sets device to None.
+func PdeLatticeBoltzmannDeviceNone() Option { return With("device", None()) }
+
+// PdeLatticeBoltzmannVjp is pde.lattice_boltzmann_vjp: The gradient of a number in the velocity at the start, the viscosity, the forcing and the density at the start, given its gradients in lattice_boltzmann's answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are lattice_boltzmann's with grad_velocity, grad_density or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_density0), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_density0 without density0.
+// Its arrays: velocity0 (F32); viscosity (F32); gradVelocity (F32, nil: not given); gradDensity (F32, nil: not given); forcing (F32, nil: not given); density0 (F32, nil: not given).
+// Its options: PdeLatticeBoltzmannVjpSteps, PdeLatticeBoltzmannVjpBoundary, PdeLatticeBoltzmannVjpCheckpointEvery, PdeLatticeBoltzmannVjpWithGradViscosity, PdeLatticeBoltzmannVjpDevice.
+// It returns the function's outputs by name: grad_velocity0 (data), grad_viscosity (data), grad_forcing (data), grad_density0 (data).
+//
+// Arrays:
+//   - velocity0: lattice_boltzmann's velocity0, (..., 2, ny, nx).
+//   - viscosity: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's
+//     shape.
+//   - grad_velocity: The gradient in the velocity answered, its shape; None is 0.
+//   - grad_density: The gradient in the density answered, its shape; None is 0.
+//   - forcing: lattice_boltzmann's forcing, (2, ny, nx) or of velocity0's shape.
+//   - density0: lattice_boltzmann's density0, (..., ny, nx).
+//
+// Outputs:
+//   - grad_velocity0: The gradient in velocity0, its shape.
+//   - grad_viscosity: With with_grad_viscosity: the gradient in the viscosity, of its shape.
+//   - grad_forcing: With forcing: the gradient in it, of its shape.
+//   - grad_density0: With density0: the gradient in it, of its shape.
+func PdeLatticeBoltzmannVjp(velocity0 Array, viscosity Array, gradVelocity Array, gradDensity Array, forcing Array, density0 Array, opts ...Option) (Outputs, error) {
+	return fnPdeLatticeBoltzmannVjp.call([]fnArray{{"velocity0", velocity0, rankAsGiven}, {"viscosity", viscosity, rankAsGiven}, {"grad_velocity", gradVelocity, rankAsGiven}, {"grad_density", gradDensity, rankAsGiven}, {"forcing", forcing, rankAsGiven}, {"density0", density0, rankAsGiven}}, opts)
+}
+
+// PdeLatticeBoltzmannVjpSteps sets steps: The number of time steps, >= 0. Required.
+func PdeLatticeBoltzmannVjpSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeLatticeBoltzmannVjpBoundary sets boundary: 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis. One of 'walls', 'channel', 'periodic'. Default: 'walls'.
+func PdeLatticeBoltzmannVjpBoundary(v string) Option { return With("boundary", Str(v)) }
+
+// PdeLatticeBoltzmannVjpCheckpointEvery sets checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value. Default: None.
+func PdeLatticeBoltzmannVjpCheckpointEvery(v int64) Option {
+	return With("checkpoint_every", Int(v))
+}
+
+// PdeLatticeBoltzmannVjpCheckpointEveryNone sets checkpoint_every to None.
+func PdeLatticeBoltzmannVjpCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeLatticeBoltzmannVjpWithGradViscosity sets with_grad_viscosity: Also answer the gradient in the viscosity. Default: True.
+func PdeLatticeBoltzmannVjpWithGradViscosity(v bool) Option {
+	return With("with_grad_viscosity", Bool(v))
+}
+
+// PdeLatticeBoltzmannVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeLatticeBoltzmannVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeLatticeBoltzmannVjpDeviceNone sets device to None.
+func PdeLatticeBoltzmannVjpDeviceNone() Option { return With("device", None()) }
+
+// CouplingTransferMatrix is coupling.transfer_matrix: The matrix that carries a field from a mesh to other points: a csr SparseMatrix T of float32, (M, N), so that T u are the numbers at the M target points of the field that has the numbers u at the N vertices and is linear inside each cell. method 'linear' takes the field's own value at each target point, exact for a linear field: for a temperature, a displacement or another value. method 'projection' is for what must be conserved, a density or a flux: with phi_i the target mesh's hat functions and psi_j the source's, row i holds the integrals of phi_i psi_j over the two meshes' common parts, each pair of cells cut exactly, over the integral of phi_i; the sum over i of (T u)_i times the integral of phi_i is the integral of u over the common region, and a constant stays itself where the target lies inside the source. With lumped=False the rows are not divided: solve with the target's mass matrix (fem.assemble_matrix('mass')) for the projection of least squares, which conserves too and is exact for a linear field. The transpose of the 'linear' matrix made the other way, from the target to the source, carries loads, numbers that are already integrals, and keeps their sum. Any sparse product takes T and carries gradients; for the nearest vertex take neighbors.NearestNeighbors(n_neighbors=1).fit(points).kneighbors_graph(to_points), and between grids sparse.kron of one-dimensional matrices. In a recording mojolearn.ops Session T's data carries gradients in points and to_points ('linear'). Raises ValueError for a cell of no volume, IndexError for a vertex that does not exist. Example: transfer_matrix([0, 1, 3], [[0, 1], [1, 2]], [0.5, 2.5]) is [[0.5, 0.5, 0], [0, 0.25, 0.75]].
+// Its arrays: points (F32); cells (I32); toPoints (F32); toCells (I32, nil: not given).
+// Its options: CouplingTransferMatrixMethod, CouplingTransferMatrixLumped, CouplingTransferMatrixOutside, CouplingTransferMatrixDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - points: The source mesh's vertices, (N, d), d = 1, 2 or 3; (N,) on a line. The field that is
+//     carried has a number at each.
+//   - cells: The source mesh's cells, (E, d + 1): intervals, triangles or tetrahedra by their
+//     vertices, as fem.create_rectangle and fem.create_mesh answer them.
+//   - to_points: The target's points, (M, d) or (M,): a mesh's vertices, or any set of points.
+//   - to_cells: The target mesh's cells, (E', d + 1), for method 'projection'.
+//
+// Outputs:
+//   - format: 'csr'.
+//   - shape: The target's points and the source's: (M, N).
+//   - nnz: The stored entries: of 'linear' d + 1 a row, zeros kept.
+//   - data: The values, (nnz,).
+//   - indices: The column of each entry, ascending in a row.
+//   - indptr: Where each row's entries start, and the end.
+//   - row: Not of a csr matrix.
+//   - col: Not of a csr matrix.
+//   - offsets: Not of a csr matrix.
+func CouplingTransferMatrix(points Array, cells Array, toPoints Array, toCells Array, opts ...Option) (Outputs, error) {
+	return fnCouplingTransferMatrix.call([]fnArray{{"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"to_points", toPoints, rankAsGiven}, {"to_cells", toCells, rankAsGiven}}, opts)
+}
+
+// CouplingTransferMatrixMethod sets method: 'linear', the field's value at each target point, or 'projection', which keeps its integral. One of 'linear', 'projection'. Default: 'linear'.
+func CouplingTransferMatrixMethod(v string) Option { return With("method", Str(v)) }
+
+// CouplingTransferMatrixLumped sets lumped: For 'projection': each row over the integral of its target function. False: the integrals of the products themselves, the right side of a solve with the target's mass matrix. Default: True.
+func CouplingTransferMatrixLumped(v bool) Option { return With("lumped", Bool(v)) }
+
+// CouplingTransferMatrixOutside sets outside: A target point in no source cell, for 'linear': 'nearest' gives it the field's value at the closest point of the source mesh, and never one beyond the values at the vertices; 'error' refuses it. A point that float32's rounding alone puts outside, 2^-22 of the largest coordinate at hand, counts as inside. 'projection' takes no outside: it integrates over the part that both meshes cover. One of 'nearest', 'error'. Default: 'nearest'.
+func CouplingTransferMatrixOutside(v string) Option { return With("outside", Str(v)) }
+
+// CouplingTransferMatrixDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CouplingTransferMatrixDevice(v string) Option { return With("device", Str(v)) }
+
+// CouplingTransferMatrixDeviceNone sets device to None.
+func CouplingTransferMatrixDeviceNone() Option { return With("device", None()) }
+
+// CouplingTransferMatrixVjp is coupling.transfer_matrix_vjp: The gradient of a number in two meshes' points, given its gradient in the stored numbers of transfer_matrix' matrix of method 'linear': what a recording Session's backward calls for a recorded transfer. grad holds one number a stored entry, in their order, d + 1 a target point. Returns the gradients in points and in to_points, each of the shape given. A target point moved by e changes its row by the slopes of the cell's hat functions along e; a vertex moved by e changes it by minus that function's own value times the same. A point outside every cell has the row of the mesh's closest point, which moves along the side it lies on, and with that side. Example: for transfer_matrix([0, 2], [[0, 1]], [0.5]), whose row is [0.75, 0.25], the gradient grad = [0, 1] gives to_points [0.5] and points [-0.375, -0.125].
+// Its arrays: points (F32); cells (I32); toPoints (F32); grad (F32).
+// Its options: CouplingTransferMatrixVjpDevice.
+// It returns the function's outputs by name: points (data), to_points (data).
+//
+// Arrays:
+//   - points: The source mesh's vertices, (N, d), d = 1, 2 or 3; (N,) on a line. The field that is
+//     carried has a number at each.
+//   - cells: The source mesh's cells, (E, d + 1): intervals, triangles or tetrahedra by their
+//     vertices, as fem.create_rectangle and fem.create_mesh answer them.
+//   - to_points: The target's points, (M, d) or (M,): a mesh's vertices, or any set of points.
+//   - grad: The gradient in the matrix' stored numbers, (nnz,), in the order of its data.
+//
+// Outputs:
+//   - points: The gradient in points, of its shape.
+//   - to_points: The gradient in to_points, of its shape.
+func CouplingTransferMatrixVjp(points Array, cells Array, toPoints Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnCouplingTransferMatrixVjp.call([]fnArray{{"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"to_points", toPoints, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
+}
+
+// CouplingTransferMatrixVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CouplingTransferMatrixVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// CouplingTransferMatrixVjpDeviceNone sets device to None.
+func CouplingTransferMatrixVjpDeviceNone() Option { return With("device", None()) }
+
+// CouplingCoupledProgram is coupling.coupled_program: Two participants and their exchange as one right-hand side: the saved program f(t, y, args) of the joined state y, the first's numbers before the second's, in which what each reads is made of what the other writes at the same time. Give the three arrays, a tuple, to mojolearn.optimize.UserObjective: integrate.solve_ivp then solves the coupled problem as one, the stiff methods among them, with its error control and its gradients in y0 and args; optimize.root finds its steady state; with path the program is also saved, as Program.save saves one. It is the monolithic form that solve_coupled's implicit schemes approach as their windows shrink. Both programs are rates, as solve_coupled's first and second of that kind. Where a participant writes something of its own beside its rate, one of the two must write what does not depend on what it reads at that time (a wall's temperature, where the other writes the flux): else the exchange is an equation at every time, which is refused and which solve_coupled iterates. A transfer stands in the program as a dense matrix. With kind='form' the two are finite element forms on one mesh, as fem.solve takes them, and the answer is the one form of both fields: fem.solve with spaces=[[degree, n_first], [degree, n_second]] assembles it in one block system and solves that by Newton's method, with its gradient by one transposed solve, so no iteration between the two is left to converge. A form of its own field takes, in this order, the point (gdim numbers), its n components, their gradients (n rows of gdim), the other field's components and then their gradients if it reads them, and args; it answers a row a component, the coefficient of the test function and the gdim ones of its gradient, or those of the test function alone. part='diagonal' answers the same with 0 for everything one reads of the other: its Jacobian is the block diagonal, the preconditioner_program of fem.solve where linear_solver iterates. Two bodies that share an interface inside the mesh need no exchange: one field whose form chooses its material by a number a cell, given as fem.solve's fields. A program is written on the host. Example: first = r and second = -r, each with one number and reading the other's, are the oscillator y1' = y2, y2' = -y1.
+// Its arrays: toFirst (F32, or a *CSR, nil: not given); toSecond (F32, or a *CSR, nil: not given).
+// Its options: CouplingCoupledProgramFirst, CouplingCoupledProgramSecond, CouplingCoupledProgramNFirst, CouplingCoupledProgramNSecond, CouplingCoupledProgramNArgs, CouplingCoupledProgramKind, CouplingCoupledProgramGdim, CouplingCoupledProgramPart, CouplingCoupledProgramPath, CouplingCoupledProgramDevice.
+// It returns the function's outputs by name: int_words (data), float_words (data), parameters (data).
+//
+// Arrays:
+//   - to_first: The transfer to the first participant: what it reads is this matrix times what the
+//     second writes, a row a number read. A sparse matrix, as transfer_matrix answers it, or a
+//     dense array. None: it reads what the second writes as it is. Read on the host once.
+//   - to_second: The transfer to the second participant, likewise of what the first writes.
+//
+// Outputs:
+//   - int_words: The program's nodes.
+//   - float_words: The numbers its nodes hold.
+//   - parameters: Its constant matrices: the two programs' own and the transfers.
+func CouplingCoupledProgram(toFirst Array, toSecond Array, opts ...Option) (Outputs, error) {
+	return fnCouplingCoupledProgram.call([]fnArray{{"to_first", toFirst, rank1or2}, {"to_second", toSecond, rank1or2}}, opts)
+}
+
+// CouplingCoupledProgramFirst sets first: The first participant, a UserObjective over a saved program. Of kind 'rate' it takes the time, its state, what it reads and args, and answers the state's rate of change; of kind 'step' the time, the length of the step, its state, what it reads at the step's end and args, and answers the state after the step. What it answers behind its state's numbers is what it writes for the other; without any it writes its state. A program that reads nothing has no input for it. Default: None.
+func CouplingCoupledProgramFirst(v Estimator) Option { return With("first", Nested(v)) }
+
+// CouplingCoupledProgramFirstNone sets first to None.
+func CouplingCoupledProgramFirstNone() Option { return With("first", None()) }
+
+// CouplingCoupledProgramSecond sets second: The second participant, likewise. In a serial scheme it reads what the first has just written. Default: None.
+func CouplingCoupledProgramSecond(v Estimator) Option { return With("second", Nested(v)) }
+
+// CouplingCoupledProgramSecondNone sets second to None.
+func CouplingCoupledProgramSecondNone() Option { return With("second", None()) }
+
+// CouplingCoupledProgramNFirst sets n_first: The numbers of the first participant's state; of a form the components of its field. Default: 1.
+func CouplingCoupledProgramNFirst(v int64) Option { return With("n_first", Int(v)) }
+
+// CouplingCoupledProgramNSecond sets n_second: Those of the second's. Default: 1.
+func CouplingCoupledProgramNSecond(v int64) Option { return With("n_second", Int(v)) }
+
+// CouplingCoupledProgramNArgs sets n_args: The count of args' numbers, which a program takes all of or none. Default: 0.
+func CouplingCoupledProgramNArgs(v int64) Option { return With("n_args", Int(v)) }
+
+// CouplingCoupledProgramKind sets kind: 'rate', two rates of change as one right-hand side, or 'form', two finite element forms on one mesh as one form for fem.solve. One of 'rate', 'form'. Default: 'rate'.
+func CouplingCoupledProgramKind(v string) Option { return With("kind", Str(v)) }
+
+// CouplingCoupledProgramGdim sets gdim: Of kind 'form', and needed there: the coordinates of a point of the mesh, 1, 2 or 3. Default: None.
+func CouplingCoupledProgramGdim(v int64) Option { return With("gdim", Int(v)) }
+
+// CouplingCoupledProgramGdimNone sets gdim to None.
+func CouplingCoupledProgramGdimNone() Option { return With("gdim", None()) }
+
+// CouplingCoupledProgramPart sets part: Of kind 'form': 'whole', or 'diagonal', each form with 0 for what it reads of the other, for fem.solve's preconditioner_program. One of 'whole', 'diagonal'. Default: 'whole'.
+func CouplingCoupledProgramPart(v string) Option { return With("part", Str(v)) }
+
+// CouplingCoupledProgramPath sets path: The file to save the program to; None saves none. Default: None.
+func CouplingCoupledProgramPath(v string) Option { return With("path", Str(v)) }
+
+// CouplingCoupledProgramPathNone sets path to None.
+func CouplingCoupledProgramPathNone() Option { return With("path", None()) }
+
+// CouplingCoupledProgramDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CouplingCoupledProgramDevice(v string) Option { return With("device", Str(v)) }
+
+// CouplingCoupledProgramDeviceNone sets device to None.
+func CouplingCoupledProgramDeviceNone() Option { return With("device", None()) }
+
+// CouplingSolveCoupled is coupling.solve_coupled: Advance two participants, each a saved program with a state of its own, through the windows between the times of t, at whose ends they exchange what they write; float32. y0 holds both states, the first's n_first numbers before the second's. A participant is a rate, stepped first_substeps or second_substeps times a window by method, or a step of its own (first_kind, second_kind); it reads to_first times what the second writes, or to_second times what the first does: a field on another mesh (transfer_matrix), or one side's value where the other takes the flux. What a participant writes is taken at the window's end: to exchange a quantity that must not be lost, as heat or mass, between participants of different steps, let one write the amount that has passed so far, a state whose rate is the flux, and let the other, a step of its own, take up the difference since its last step; the sum of both is then kept whatever the steps. An explicit scheme advances each once a window. An implicit one repeats the window's passes until what the participants read is what they write, to rtol, by the acceleration asked for: strongly coupled problems, which an explicit scheme blows up on, then converge, and the answer is that of the equations solved together up to the windows' own error (coupled_program makes the two one program, or two finite element forms one form, to solve them together). 'lie' and 'strang' split one equation instead: y0 is one state, and both programs advance it in turn, so a diffusion and a reaction each have their own step. A batch of starts (B, n), of args (B, k) or both runs at once, each member with its own iteration. Returns y (n, W + 1), the state at every time of t; interface (m, W + 1), what both participants read there, the first's numbers before the second's; iterations (W,), the passes of every window; converged (W,). A batch puts B before each. A window that did not converge in max_iter passes keeps its last pass, with a RuntimeWarning. In a recording mojolearn.ops Session y and interface carry gradients in y0, args, read0 and the stored numbers of to_first and to_second as csr matrices: through an implicit scheme by implicit differentiation at the converged window, one linear iteration for the transposed exchange, not through its passes. y0 and args on a GPU are read there and the answer stays there; t and the transfers are read on the host once. Example: the oscillator first = r, second = -r from y0 = [1, 0] with n_first=1 and t = [0, 1], method='euler', waveform='constant', acceleration='constant', relaxation=1 and max_iter=1 gives y = [[1, 1], [0, -1]]: the first reads 0, the second the 1 that the first then has. Raises ValueError for programs whose inputs do not fit the states, the reads and args.
+// Its arrays: y0 (F32); t (F64); args (F32, nil: not given); toFirst (F32, or a *CSR, nil: not given); toSecond (F32, or a *CSR, nil: not given); read0 (F32, nil: not given).
+// Its options: CouplingSolveCoupledFirst, CouplingSolveCoupledSecond, CouplingSolveCoupledNFirst, CouplingSolveCoupledFirstKind, CouplingSolveCoupledSecondKind, CouplingSolveCoupledFirstSubsteps, CouplingSolveCoupledSecondSubsteps, CouplingSolveCoupledMethod, CouplingSolveCoupledScheme, CouplingSolveCoupledWaveform, CouplingSolveCoupledAcceleration, CouplingSolveCoupledRelaxation, CouplingSolveCoupledHistory, CouplingSolveCoupledFilterLimit, CouplingSolveCoupledRtol, CouplingSolveCoupledAtol, CouplingSolveCoupledMaxIter, CouplingSolveCoupledDevice.
+// It returns the function's outputs by name: y (data), interface (data), iterations (data), converged (data).
+//
+// Arrays:
+//   - y0: The state at the first time, (n,): the first participant's numbers, then the second's;
+//     with scheme 'lie' or 'strang' the one state of both. (B, n) for B starts integrated at once.
+//   - t: The times at which the participants exchange, (W + 1,), increasing strictly, the first
+//     that of y0: the ends of W windows, which are also the times of the answer. Read on the host.
+//   - args: The numbers of both programs' last inputs, (k,), or (B, k), a row a member of the
+//     batch. A program takes all of them or none.
+//   - to_first: The transfer to the first participant: what it reads is this matrix times what the
+//     second writes, a row a number read. A sparse matrix, as transfer_matrix answers it, or a
+//     dense array. None: it reads what the second writes as it is. Read on the host once.
+//   - to_second: The transfer to the second participant, likewise of what the first writes.
+//   - read0: What the participants read at the first time, the first's numbers and then the
+//     second's, (m,) or (B, m). None: of a participant that writes its state, what it writes at y0;
+//     of another, 0.
+//
+// Outputs:
+//   - y: The state at every time of t, (n, W + 1) or (B, n, W + 1).
+//   - interface: What the participants read at every time of t, (m, W + 1) or (B, m, W + 1).
+//   - iterations: The passes of every window, (W,) or (B, W): 1 in an explicit scheme and in a
+//     splitting.
+//   - converged: Whether every window's reads settled, (W,) or (B, W).
+func CouplingSolveCoupled(y0 Array, t Array, args Array, toFirst Array, toSecond Array, read0 Array, opts ...Option) (Outputs, error) {
+	return fnCouplingSolveCoupled.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}, {"to_first", toFirst, rank1or2}, {"to_second", toSecond, rank1or2}, {"read0", read0, rankAsGiven}}, opts)
+}
+
+// CouplingSolveCoupledFirst sets first: The first participant, a UserObjective over a saved program. Of kind 'rate' it takes the time, its state, what it reads and args, and answers the state's rate of change; of kind 'step' the time, the length of the step, its state, what it reads at the step's end and args, and answers the state after the step. What it answers behind its state's numbers is what it writes for the other; without any it writes its state. A program that reads nothing has no input for it. Default: None.
+func CouplingSolveCoupledFirst(v Estimator) Option { return With("first", Nested(v)) }
+
+// CouplingSolveCoupledFirstNone sets first to None.
+func CouplingSolveCoupledFirstNone() Option { return With("first", None()) }
+
+// CouplingSolveCoupledSecond sets second: The second participant, likewise. In a serial scheme it reads what the first has just written. Default: None.
+func CouplingSolveCoupledSecond(v Estimator) Option { return With("second", Nested(v)) }
+
+// CouplingSolveCoupledSecondNone sets second to None.
+func CouplingSolveCoupledSecondNone() Option { return With("second", None()) }
+
+// CouplingSolveCoupledNFirst sets n_first: How many of the state's numbers are the first participant's. None with scheme 'lie' and 'strang', where both programs advance the whole state; needed otherwise. Default: None.
+func CouplingSolveCoupledNFirst(v int64) Option { return With("n_first", Int(v)) }
+
+// CouplingSolveCoupledNFirstNone sets n_first to None.
+func CouplingSolveCoupledNFirstNone() Option { return With("n_first", None()) }
+
+// CouplingSolveCoupledFirstKind sets first_kind: 'rate', a right-hand side that method steps, or 'step', a step of its own: an implicit one, or the answer of an equation without a time, as a quasi-static elasticity, whose state after the step follows from what it reads alone. One of 'rate', 'step'. Default: 'rate'.
+func CouplingSolveCoupledFirstKind(v string) Option { return With("first_kind", Str(v)) }
+
+// CouplingSolveCoupledSecondKind sets second_kind: The same of second. One of 'rate', 'step'. Default: 'rate'.
+func CouplingSolveCoupledSecondKind(v string) Option { return With("second_kind", Str(v)) }
+
+// CouplingSolveCoupledFirstSubsteps sets first_substeps: The steps the first participant takes in a window (in each of its two halves with 'strang'). Default: 1.
+func CouplingSolveCoupledFirstSubsteps(v int64) Option { return With("first_substeps", Int(v)) }
+
+// CouplingSolveCoupledSecondSubsteps sets second_substeps: The steps the second takes in a window. Default: 1.
+func CouplingSolveCoupledSecondSubsteps(v int64) Option { return With("second_substeps", Int(v)) }
+
+// CouplingSolveCoupledMethod sets method: The step of a participant of kind 'rate': 'euler', 'midpoint' or 'rk4', the classical Runge-Kutta step of order 4. One of 'euler', 'midpoint', 'rk4'. Default: 'rk4'.
+func CouplingSolveCoupledMethod(v string) Option { return With("method", Str(v)) }
+
+// CouplingSolveCoupledScheme sets scheme: How a window is solved. 'serial-explicit': the first participant advances on what it read at the window's start, then the second on what the first wrote; 'parallel-explicit': both on the window's start. 'serial-implicit' and 'parallel-implicit': the same passes, repeated until what goes in comes out, which is the solution with both conditions met at the window's end. 'lie': one state, advanced by first over the window and then by second, an error of first order in the window; 'strang': by first over half the window, second over all of it and first over the other half, second order. One of 'serial-explicit', 'parallel-explicit', 'serial-implicit', 'parallel-implicit', 'lie', 'strang'. Default: 'serial-implicit'.
+func CouplingSolveCoupledScheme(v string) Option { return With("scheme", Str(v)) }
+
+// CouplingSolveCoupledWaveform sets waveform: What a participant reads inside a window: the line between what was read at the window's two ends ('linear'), or the end's all along ('constant'). One of 'constant', 'linear'. Default: 'linear'.
+func CouplingSolveCoupledWaveform(v string) Option { return With("waveform", Str(v)) }
+
+// CouplingSolveCoupledAcceleration sets acceleration: The next pass of an implicit scheme, from the residual r, what came out less what went in: 'constant' moves by relaxation r; 'aitken' by a factor made again each pass from the last two residuals; 'IQN-ILS', the interface quasi-Newton method, by the combination of the last passes whose residual is least, which is Anderson's acceleration. One of 'constant', 'aitken', 'IQN-ILS'. Default: 'IQN-ILS'.
+func CouplingSolveCoupledAcceleration(v string) Option { return With("acceleration", Str(v)) }
+
+// CouplingSolveCoupledRelaxation sets relaxation: The share of the residual that is taken, above 0 and at most 1: in every pass with 'constant', in a window's first one with the others. Default: 0.5.
+func CouplingSolveCoupledRelaxation(v float64) Option { return With("relaxation", Float(v)) }
+
+// CouplingSolveCoupledHistory sets history: The differences of passes that 'IQN-ILS' keeps, 1 to 8. Default: 5.
+func CouplingSolveCoupledHistory(v int64) Option { return With("history", Int(v)) }
+
+// CouplingSolveCoupledFilterLimit sets filter_limit: Of 'IQN-ILS': a difference of passes whose part outside the newer ones is at most filter_limit times its own length is left out, as one that float32's rounding has made; at least 0 and under 1. What preCICE calls the limit of the QR2 filter. Default: 0.001.
+func CouplingSolveCoupledFilterLimit(v float64) Option { return With("filter_limit", Float(v)) }
+
+// CouplingSolveCoupledRtol sets rtol: A window of an implicit scheme has converged where the residual's norm is at most rtol times the norm of what is read, or at most atol; with 'parallel-implicit' for each participant's reads apart. Under 1e-6, float32's rounding, it is taken as that. Default: 1e-05.
+func CouplingSolveCoupledRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// CouplingSolveCoupledAtol sets atol: The norm of the residual that counts as 0. Default: 0.0.
+func CouplingSolveCoupledAtol(v float64) Option { return With("atol", Float(v)) }
+
+// CouplingSolveCoupledMaxIter sets max_iter: The most passes of a window, at least 1. Default: 50.
+func CouplingSolveCoupledMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// CouplingSolveCoupledDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CouplingSolveCoupledDevice(v string) Option { return With("device", Str(v)) }
+
+// CouplingSolveCoupledDeviceNone sets device to None.
+func CouplingSolveCoupledDeviceNone() Option { return With("device", None()) }
+
+// CouplingSolveCoupledVjp is coupling.solve_coupled_vjp: The gradient of a number in what a coupled integration starts from, given its gradient in solve_coupled's y, in its interface, or in both: what a recording Session's backward calls for a recorded solve_coupled. The other arguments are those of the solve, which is run again; its windows are then taken backward. In an implicit scheme the reads r of a window solve r = H(r), and the gradient m in them solves m = (dH/dr)^T m + what reached r, the transposed exchange, by the same iteration and to the same rtol, each pass one transposed step of each participant; no pass of the solve is unrolled. Returns grad_y0; grad_args where args are given; grad_read0 where read0 is; with transfer_gradients=True grad_to_first and grad_to_second, one number a stored entry of a transfer given as a csr matrix. An argument that one batch shares gets the sum over its members. Example: for first = r, second = -r, scheme='parallel-explicit', waveform='constant', method='euler' and one window of length h, y = [y1 + h y2, y2 - h y1], so grad_y = [[0, 1], [0, 0]] gives grad_y0 = [1, h].
+// Its arrays: y0 (F32); t (F64); args (F32, nil: not given); gradY (F32, nil: not given); gradInterface (F32, nil: not given); toFirst (F32, or a *CSR, nil: not given); toSecond (F32, or a *CSR, nil: not given); read0 (F32, nil: not given).
+// Its options: CouplingSolveCoupledVjpFirst, CouplingSolveCoupledVjpSecond, CouplingSolveCoupledVjpNFirst, CouplingSolveCoupledVjpFirstKind, CouplingSolveCoupledVjpSecondKind, CouplingSolveCoupledVjpFirstSubsteps, CouplingSolveCoupledVjpSecondSubsteps, CouplingSolveCoupledVjpMethod, CouplingSolveCoupledVjpScheme, CouplingSolveCoupledVjpWaveform, CouplingSolveCoupledVjpAcceleration, CouplingSolveCoupledVjpRelaxation, CouplingSolveCoupledVjpHistory, CouplingSolveCoupledVjpFilterLimit, CouplingSolveCoupledVjpRtol, CouplingSolveCoupledVjpAtol, CouplingSolveCoupledVjpMaxIter, CouplingSolveCoupledVjpTransferGradients, CouplingSolveCoupledVjpDevice.
+// It returns the function's outputs by name: grad_y0 (data), grad_args (data), grad_read0 (data), grad_to_first (data), grad_to_second (data).
+//
+// Arrays:
+//   - y0: The state at the first time, (n,): the first participant's numbers, then the second's;
+//     with scheme 'lie' or 'strang' the one state of both. (B, n) for B starts integrated at once.
+//   - t: The times at which the participants exchange, (W + 1,), increasing strictly, the first
+//     that of y0: the ends of W windows, which are also the times of the answer. Read on the host.
+//   - args: The numbers of both programs' last inputs, (k,), or (B, k), a row a member of the
+//     batch. A program takes all of them or none.
+//   - grad_y: The gradient in solve_coupled's y, of its shape.
+//   - grad_interface: The gradient in its interface, of its shape.
+//   - to_first: The transfer to the first participant: what it reads is this matrix times what the
+//     second writes, a row a number read. A sparse matrix, as transfer_matrix answers it, or a
+//     dense array. None: it reads what the second writes as it is. Read on the host once.
+//   - to_second: The transfer to the second participant, likewise of what the first writes.
+//   - read0: What the participants read at the first time, the first's numbers and then the
+//     second's, (m,) or (B, m). None: of a participant that writes its state, what it writes at y0;
+//     of another, 0.
+//
+// Outputs:
+//   - grad_y0: The gradient in y0, of its shape.
+//   - grad_args: With args: the gradient in them, of their shape.
+//   - grad_read0: With read0: the gradient in it, of its shape.
+//   - grad_to_first: With transfer_gradients and to_first: the gradient in its stored numbers, in
+//     their order.
+//   - grad_to_second: The same of to_second.
+func CouplingSolveCoupledVjp(y0 Array, t Array, args Array, gradY Array, gradInterface Array, toFirst Array, toSecond Array, read0 Array, opts ...Option) (Outputs, error) {
+	return fnCouplingSolveCoupledVjp.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"grad_interface", gradInterface, rankAsGiven}, {"to_first", toFirst, rank1or2}, {"to_second", toSecond, rank1or2}, {"read0", read0, rankAsGiven}}, opts)
+}
+
+// CouplingSolveCoupledVjpFirst sets first: The first participant, a UserObjective over a saved program. Of kind 'rate' it takes the time, its state, what it reads and args, and answers the state's rate of change; of kind 'step' the time, the length of the step, its state, what it reads at the step's end and args, and answers the state after the step. What it answers behind its state's numbers is what it writes for the other; without any it writes its state. A program that reads nothing has no input for it. Default: None.
+func CouplingSolveCoupledVjpFirst(v Estimator) Option { return With("first", Nested(v)) }
+
+// CouplingSolveCoupledVjpFirstNone sets first to None.
+func CouplingSolveCoupledVjpFirstNone() Option { return With("first", None()) }
+
+// CouplingSolveCoupledVjpSecond sets second: The second participant, likewise. In a serial scheme it reads what the first has just written. Default: None.
+func CouplingSolveCoupledVjpSecond(v Estimator) Option { return With("second", Nested(v)) }
+
+// CouplingSolveCoupledVjpSecondNone sets second to None.
+func CouplingSolveCoupledVjpSecondNone() Option { return With("second", None()) }
+
+// CouplingSolveCoupledVjpNFirst sets n_first: How many of the state's numbers are the first participant's. None with scheme 'lie' and 'strang', where both programs advance the whole state; needed otherwise. Default: None.
+func CouplingSolveCoupledVjpNFirst(v int64) Option { return With("n_first", Int(v)) }
+
+// CouplingSolveCoupledVjpNFirstNone sets n_first to None.
+func CouplingSolveCoupledVjpNFirstNone() Option { return With("n_first", None()) }
+
+// CouplingSolveCoupledVjpFirstKind sets first_kind: 'rate', a right-hand side that method steps, or 'step', a step of its own: an implicit one, or the answer of an equation without a time, as a quasi-static elasticity, whose state after the step follows from what it reads alone. One of 'rate', 'step'. Default: 'rate'.
+func CouplingSolveCoupledVjpFirstKind(v string) Option { return With("first_kind", Str(v)) }
+
+// CouplingSolveCoupledVjpSecondKind sets second_kind: The same of second. One of 'rate', 'step'. Default: 'rate'.
+func CouplingSolveCoupledVjpSecondKind(v string) Option { return With("second_kind", Str(v)) }
+
+// CouplingSolveCoupledVjpFirstSubsteps sets first_substeps: The steps the first participant takes in a window (in each of its two halves with 'strang'). Default: 1.
+func CouplingSolveCoupledVjpFirstSubsteps(v int64) Option { return With("first_substeps", Int(v)) }
+
+// CouplingSolveCoupledVjpSecondSubsteps sets second_substeps: The steps the second takes in a window. Default: 1.
+func CouplingSolveCoupledVjpSecondSubsteps(v int64) Option {
+	return With("second_substeps", Int(v))
+}
+
+// CouplingSolveCoupledVjpMethod sets method: The step of a participant of kind 'rate': 'euler', 'midpoint' or 'rk4', the classical Runge-Kutta step of order 4. One of 'euler', 'midpoint', 'rk4'. Default: 'rk4'.
+func CouplingSolveCoupledVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// CouplingSolveCoupledVjpScheme sets scheme: How a window is solved. 'serial-explicit': the first participant advances on what it read at the window's start, then the second on what the first wrote; 'parallel-explicit': both on the window's start. 'serial-implicit' and 'parallel-implicit': the same passes, repeated until what goes in comes out, which is the solution with both conditions met at the window's end. 'lie': one state, advanced by first over the window and then by second, an error of first order in the window; 'strang': by first over half the window, second over all of it and first over the other half, second order. One of 'serial-explicit', 'parallel-explicit', 'serial-implicit', 'parallel-implicit', 'lie', 'strang'. Default: 'serial-implicit'.
+func CouplingSolveCoupledVjpScheme(v string) Option { return With("scheme", Str(v)) }
+
+// CouplingSolveCoupledVjpWaveform sets waveform: What a participant reads inside a window: the line between what was read at the window's two ends ('linear'), or the end's all along ('constant'). One of 'constant', 'linear'. Default: 'linear'.
+func CouplingSolveCoupledVjpWaveform(v string) Option { return With("waveform", Str(v)) }
+
+// CouplingSolveCoupledVjpAcceleration sets acceleration: The next pass of an implicit scheme, from the residual r, what came out less what went in: 'constant' moves by relaxation r; 'aitken' by a factor made again each pass from the last two residuals; 'IQN-ILS', the interface quasi-Newton method, by the combination of the last passes whose residual is least, which is Anderson's acceleration. One of 'constant', 'aitken', 'IQN-ILS'. Default: 'IQN-ILS'.
+func CouplingSolveCoupledVjpAcceleration(v string) Option { return With("acceleration", Str(v)) }
+
+// CouplingSolveCoupledVjpRelaxation sets relaxation: The share of the residual that is taken, above 0 and at most 1: in every pass with 'constant', in a window's first one with the others. Default: 0.5.
+func CouplingSolveCoupledVjpRelaxation(v float64) Option { return With("relaxation", Float(v)) }
+
+// CouplingSolveCoupledVjpHistory sets history: The differences of passes that 'IQN-ILS' keeps, 1 to 8. Default: 5.
+func CouplingSolveCoupledVjpHistory(v int64) Option { return With("history", Int(v)) }
+
+// CouplingSolveCoupledVjpFilterLimit sets filter_limit: Of 'IQN-ILS': a difference of passes whose part outside the newer ones is at most filter_limit times its own length is left out, as one that float32's rounding has made; at least 0 and under 1. What preCICE calls the limit of the QR2 filter. Default: 0.001.
+func CouplingSolveCoupledVjpFilterLimit(v float64) Option { return With("filter_limit", Float(v)) }
+
+// CouplingSolveCoupledVjpRtol sets rtol: A window of an implicit scheme has converged where the residual's norm is at most rtol times the norm of what is read, or at most atol; with 'parallel-implicit' for each participant's reads apart. Under 1e-6, float32's rounding, it is taken as that. Default: 1e-05.
+func CouplingSolveCoupledVjpRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// CouplingSolveCoupledVjpAtol sets atol: The norm of the residual that counts as 0. Default: 0.0.
+func CouplingSolveCoupledVjpAtol(v float64) Option { return With("atol", Float(v)) }
+
+// CouplingSolveCoupledVjpMaxIter sets max_iter: The most passes of a window, at least 1. Default: 50.
+func CouplingSolveCoupledVjpMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// CouplingSolveCoupledVjpTransferGradients sets transfer_gradients: Answer the gradients in the stored numbers of to_first and to_second too. Default: False.
+func CouplingSolveCoupledVjpTransferGradients(v bool) Option {
+	return With("transfer_gradients", Bool(v))
+}
+
+// CouplingSolveCoupledVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CouplingSolveCoupledVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// CouplingSolveCoupledVjpDeviceNone sets device to None.
+func CouplingSolveCoupledVjpDeviceNone() Option { return With("device", None()) }
+
+// FemAssembleResidual is fem.assemble_residual: The residual of a weak form, linear or not, on a mesh: R_i is the integral of f0(x, u, grad u) . v + f1(x, u, grad u) : grad v for the test function v of unknown i, u the finite element function whose numbers are given. The form is stated by the coefficients of v and grad v, as saved programs: over the cells (program), over tagged facets of the boundary (boundary_program) and over the facets between cells (interior_program); every first-order weak form is such a sum, because it is linear in v. u may have several components (block_size) or several fields of different degrees (spaces). The points are evaluated on the device, a cell or a facet a thread, and the numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session R carries gradients in u, fields, args, points and geometry. Raises ValueError for a cell of no or of negative volume and for a program whose inputs or answers do not fit. Example: with a program that answers [0, u du/dx] on the one interval [0, 1], u = [1, 3] has the flux u u' = 2 u, whose mean is 4: R = [-4, 4].
+// Its arrays: u (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemAssembleResidualProgram, FemAssembleResidualCellType, FemAssembleResidualDegree, FemAssembleResidualBlockSize, FemAssembleResidualElement, FemAssembleResidualFieldsOn, FemAssembleResidualBoundaryProgram, FemAssembleResidualTag, FemAssembleResidualInteriorProgram, FemAssembleResidualQuadratureDegree, FemAssembleResidualDevice.
+// It returns the function's outputs by name: R (data).
+//
+// Arrays:
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - fields: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m)
+//     a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its
+//     functions: a material, a load, the solution of the last time step.
+//   - args: The numbers of the programs' last inputs, the same for every program of the call.
+//   - facets: The vertices of facets of the boundary, a row a facet, as create_mesh and the
+//     generators answer them: where boundary_program is integrated.
+//   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - R: The residual, one number an unknown.
+func FemAssembleResidual(u Array, points Array, cells Array, spaces Array, dofmap Array, fields Array, args Array, facets Array, facetTags Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemAssembleResidual.call([]fnArray{{"u", u, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"fields", fields, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemAssembleResidualProgram sets program: The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells. Default: None.
+func FemAssembleResidualProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// FemAssembleResidualProgramNone sets program to None.
+func FemAssembleResidualProgramNone() Option { return With("program", None()) }
+
+// FemAssembleResidualCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemAssembleResidualCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemAssembleResidualCellTypeNone sets cell_type to None.
+func FemAssembleResidualCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemAssembleResidualDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemAssembleResidualDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemAssembleResidualBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemAssembleResidualBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemAssembleResidualElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
+func FemAssembleResidualElement(v string) Option { return With("element", Str(v)) }
+
+// FemAssembleResidualFieldsOn sets fields_on: Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes. One of 'cells', 'nodes'. Default: None.
+func FemAssembleResidualFieldsOn(v string) Option { return With("fields_on", Str(v)) }
+
+// FemAssembleResidualFieldsOnNone sets fields_on to None.
+func FemAssembleResidualFieldsOnNone() Option { return With("fields_on", None()) }
+
+// FemAssembleResidualBoundaryProgram sets boundary_program: The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g. Default: None.
+func FemAssembleResidualBoundaryProgram(v Estimator) Option {
+	return With("boundary_program", Nested(v))
+}
+
+// FemAssembleResidualBoundaryProgramNone sets boundary_program to None.
+func FemAssembleResidualBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// FemAssembleResidualTag sets tag: The facets that count: those whose number in facet_tags is this one. None: every facet given. Default: None.
+func FemAssembleResidualTag(v int64) Option { return With("tag", Int(v)) }
+
+// FemAssembleResidualTagNone sets tag to None.
+func FemAssembleResidualTagNone() Option { return With("tag", None()) }
+
+// FemAssembleResidualInteriorProgram sets interior_program: The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first. Default: None.
+func FemAssembleResidualInteriorProgram(v Estimator) Option {
+	return With("interior_program", Nested(v))
+}
+
+// FemAssembleResidualInteriorProgramNone sets interior_program to None.
+func FemAssembleResidualInteriorProgramNone() Option { return With("interior_program", None()) }
+
+// FemAssembleResidualQuadratureDegree sets quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more. Default: None.
+func FemAssembleResidualQuadratureDegree(v int64) Option {
+	return With("quadrature_degree", Int(v))
+}
+
+// FemAssembleResidualQuadratureDegreeNone sets quadrature_degree to None.
+func FemAssembleResidualQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemAssembleResidualDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemAssembleResidualDevice(v string) Option { return With("device", Str(v)) }
+
+// FemAssembleResidualDeviceNone sets device to None.
+func FemAssembleResidualDeviceNone() Option { return With("device", None()) }
+
+// FemAssembleJacobian is fem.assemble_jacobian: The derivative of assemble_residual's R in u, a csr SparseMatrix of float32: entry (i, j) is dR_i / du_j. No derivative is written by hand: the slopes of f0 and f1 in u and grad u are the programs' own, one tangent sweep a number, exact but for rounding, and the sparse matrix is assembled from them in the pattern of the mesh (an entry for every two unknowns that share a cell, and with interior_program for every two of neighbouring cells; zeros kept). The arguments are assemble_residual's. It is what a Newton step solves with; of a linear form it is the form's matrix, whatever u. Example: for the program [0, u du/dx] on the one interval [0, 1] at u = [1, 3] it is [[1, -3], [-1, 3]].
+// Its arrays: u (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemAssembleJacobianProgram, FemAssembleJacobianCellType, FemAssembleJacobianDegree, FemAssembleJacobianBlockSize, FemAssembleJacobianElement, FemAssembleJacobianFieldsOn, FemAssembleJacobianBoundaryProgram, FemAssembleJacobianTag, FemAssembleJacobianInteriorProgram, FemAssembleJacobianQuadratureDegree, FemAssembleJacobianDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - fields: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m)
+//     a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its
+//     functions: a material, a load, the solution of the last time step.
+//   - args: The numbers of the programs' last inputs, the same for every program of the call.
+//   - facets: The vertices of facets of the boundary, a row a facet, as create_mesh and the
+//     generators answer them: where boundary_program is integrated.
+//   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - format: 'csr'.
+//   - shape: The rows and the columns: the unknowns, twice.
+//   - nnz: The stored entries.
+//   - data: The values, (nnz,).
+//   - indices: The column of each entry, ascending in a row.
+//   - indptr: Where each row's entries start, and the end.
+//   - row: Not of a csr matrix.
+//   - col: Not of a csr matrix.
+//   - offsets: Not of a csr matrix.
+func FemAssembleJacobian(u Array, points Array, cells Array, spaces Array, dofmap Array, fields Array, args Array, facets Array, facetTags Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemAssembleJacobian.call([]fnArray{{"u", u, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"fields", fields, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemAssembleJacobianProgram sets program: The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells. Default: None.
+func FemAssembleJacobianProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// FemAssembleJacobianProgramNone sets program to None.
+func FemAssembleJacobianProgramNone() Option { return With("program", None()) }
+
+// FemAssembleJacobianCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemAssembleJacobianCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemAssembleJacobianCellTypeNone sets cell_type to None.
+func FemAssembleJacobianCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemAssembleJacobianDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemAssembleJacobianDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemAssembleJacobianBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemAssembleJacobianBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemAssembleJacobianElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
+func FemAssembleJacobianElement(v string) Option { return With("element", Str(v)) }
+
+// FemAssembleJacobianFieldsOn sets fields_on: Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes. One of 'cells', 'nodes'. Default: None.
+func FemAssembleJacobianFieldsOn(v string) Option { return With("fields_on", Str(v)) }
+
+// FemAssembleJacobianFieldsOnNone sets fields_on to None.
+func FemAssembleJacobianFieldsOnNone() Option { return With("fields_on", None()) }
+
+// FemAssembleJacobianBoundaryProgram sets boundary_program: The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g. Default: None.
+func FemAssembleJacobianBoundaryProgram(v Estimator) Option {
+	return With("boundary_program", Nested(v))
+}
+
+// FemAssembleJacobianBoundaryProgramNone sets boundary_program to None.
+func FemAssembleJacobianBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// FemAssembleJacobianTag sets tag: The facets that count: those whose number in facet_tags is this one. None: every facet given. Default: None.
+func FemAssembleJacobianTag(v int64) Option { return With("tag", Int(v)) }
+
+// FemAssembleJacobianTagNone sets tag to None.
+func FemAssembleJacobianTagNone() Option { return With("tag", None()) }
+
+// FemAssembleJacobianInteriorProgram sets interior_program: The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first. Default: None.
+func FemAssembleJacobianInteriorProgram(v Estimator) Option {
+	return With("interior_program", Nested(v))
+}
+
+// FemAssembleJacobianInteriorProgramNone sets interior_program to None.
+func FemAssembleJacobianInteriorProgramNone() Option { return With("interior_program", None()) }
+
+// FemAssembleJacobianQuadratureDegree sets quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more. Default: None.
+func FemAssembleJacobianQuadratureDegree(v int64) Option {
+	return With("quadrature_degree", Int(v))
+}
+
+// FemAssembleJacobianQuadratureDegreeNone sets quadrature_degree to None.
+func FemAssembleJacobianQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemAssembleJacobianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemAssembleJacobianDevice(v string) Option { return With("device", Str(v)) }
+
+// FemAssembleJacobianDeviceNone sets device to None.
+func FemAssembleJacobianDeviceNone() Option { return With("device", None()) }
+
+// FemResidualJvp is fem.residual_jvp: The product of assemble_jacobian's matrix with a vector v, and no matrix made: v is taken to every point as u is, the programs are differentiated once along (v, grad v), and the result is assembled as the residual. Its cost is about two residuals, its memory the vectors'. The arguments are assemble_residual's, and v. In a recording mojolearn.ops Session jv carries its gradient in v. Example: for the program [0, u du/dx] on the one interval [0, 1] at u = [1, 3] and v = [1, 1] it is [-2, 2].
+// Its arrays: u (F32); v (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemResidualJvpProgram, FemResidualJvpCellType, FemResidualJvpDegree, FemResidualJvpBlockSize, FemResidualJvpElement, FemResidualJvpFieldsOn, FemResidualJvpBoundaryProgram, FemResidualJvpTag, FemResidualJvpInteriorProgram, FemResidualJvpQuadratureDegree, FemResidualJvpDevice.
+// It returns the function's outputs by name: jv (data).
+//
+// Arrays:
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - v: The vector, one number an unknown.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - fields: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m)
+//     a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its
+//     functions: a material, a load, the solution of the last time step.
+//   - args: The numbers of the programs' last inputs, the same for every program of the call.
+//   - facets: The vertices of facets of the boundary, a row a facet, as create_mesh and the
+//     generators answer them: where boundary_program is integrated.
+//   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - jv: The product, one number an unknown.
+func FemResidualJvp(u Array, v Array, points Array, cells Array, spaces Array, dofmap Array, fields Array, args Array, facets Array, facetTags Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemResidualJvp.call([]fnArray{{"u", u, rankAsGiven}, {"v", v, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"fields", fields, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemResidualJvpProgram sets program: The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells. Default: None.
+func FemResidualJvpProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// FemResidualJvpProgramNone sets program to None.
+func FemResidualJvpProgramNone() Option { return With("program", None()) }
+
+// FemResidualJvpCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemResidualJvpCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemResidualJvpCellTypeNone sets cell_type to None.
+func FemResidualJvpCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemResidualJvpDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemResidualJvpDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemResidualJvpBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemResidualJvpBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemResidualJvpElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
+func FemResidualJvpElement(v string) Option { return With("element", Str(v)) }
+
+// FemResidualJvpFieldsOn sets fields_on: Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes. One of 'cells', 'nodes'. Default: None.
+func FemResidualJvpFieldsOn(v string) Option { return With("fields_on", Str(v)) }
+
+// FemResidualJvpFieldsOnNone sets fields_on to None.
+func FemResidualJvpFieldsOnNone() Option { return With("fields_on", None()) }
+
+// FemResidualJvpBoundaryProgram sets boundary_program: The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g. Default: None.
+func FemResidualJvpBoundaryProgram(v Estimator) Option {
+	return With("boundary_program", Nested(v))
+}
+
+// FemResidualJvpBoundaryProgramNone sets boundary_program to None.
+func FemResidualJvpBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// FemResidualJvpTag sets tag: The facets that count: those whose number in facet_tags is this one. None: every facet given. Default: None.
+func FemResidualJvpTag(v int64) Option { return With("tag", Int(v)) }
+
+// FemResidualJvpTagNone sets tag to None.
+func FemResidualJvpTagNone() Option { return With("tag", None()) }
+
+// FemResidualJvpInteriorProgram sets interior_program: The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first. Default: None.
+func FemResidualJvpInteriorProgram(v Estimator) Option {
+	return With("interior_program", Nested(v))
+}
+
+// FemResidualJvpInteriorProgramNone sets interior_program to None.
+func FemResidualJvpInteriorProgramNone() Option { return With("interior_program", None()) }
+
+// FemResidualJvpQuadratureDegree sets quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more. Default: None.
+func FemResidualJvpQuadratureDegree(v int64) Option { return With("quadrature_degree", Int(v)) }
+
+// FemResidualJvpQuadratureDegreeNone sets quadrature_degree to None.
+func FemResidualJvpQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemResidualJvpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemResidualJvpDevice(v string) Option { return With("device", Str(v)) }
+
+// FemResidualJvpDeviceNone sets device to None.
+func FemResidualJvpDeviceNone() Option { return With("device", None()) }
+
+// FemResidualVjp is fem.residual_vjp: The gradient of the number grad . R, R assemble_residual's answer, in everything R was made from: in u it is the product of the transposed Jacobian with grad, and no matrix is made; in fields, args and the points it is what a sensitivity or an adjoint solve needs. One reverse sweep of the programs a point. It is what a recording Session's backward calls for a recorded residual. The arguments are assemble_residual's, and grad. Returns the gradients in u, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. With geometry given the curved nodes take the mesh's gradient and points is one 0. Example: for the program [0, a u du/dx] with args a = 1 on the one interval [0, 1] at u = [1, 3] and grad = [0, 1], the number is a (u1^2 - u0^2) / 2: u's gradient is [-1, 3] and args' is [4].
+// Its arrays: grad (F32); u (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemResidualVjpProgram, FemResidualVjpCellType, FemResidualVjpDegree, FemResidualVjpBlockSize, FemResidualVjpElement, FemResidualVjpFieldsOn, FemResidualVjpBoundaryProgram, FemResidualVjpTag, FemResidualVjpInteriorProgram, FemResidualVjpQuadratureDegree, FemResidualVjpDevice.
+// It returns the function's outputs by name: u (data), fields (data), args (data), points (data), geometry (data).
+//
+// Arrays:
+//   - grad: The gradient in the answer that is taken back, one number an unknown.
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - fields: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m)
+//     a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its
+//     functions: a material, a load, the solution of the last time step.
+//   - args: The numbers of the programs' last inputs, the same for every program of the call.
+//   - facets: The vertices of facets of the boundary, a row a facet, as create_mesh and the
+//     generators answer them: where boundary_program is integrated.
+//   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - u: The gradient in u, of its shape: the transposed Jacobian times grad.
+//   - fields: The gradient in fields, of its shape; [0] where none was given.
+//   - args: The gradient in args, likewise.
+//   - points: The gradient in the vertices' coordinates, of points' shape; [0] with geometry given.
+//   - geometry: The gradient in geometry, likewise.
+func FemResidualVjp(grad Array, u Array, points Array, cells Array, spaces Array, dofmap Array, fields Array, args Array, facets Array, facetTags Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemResidualVjp.call([]fnArray{{"grad", grad, rankAsGiven}, {"u", u, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"fields", fields, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemResidualVjpProgram sets program: The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells. Default: None.
+func FemResidualVjpProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// FemResidualVjpProgramNone sets program to None.
+func FemResidualVjpProgramNone() Option { return With("program", None()) }
+
+// FemResidualVjpCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemResidualVjpCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemResidualVjpCellTypeNone sets cell_type to None.
+func FemResidualVjpCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemResidualVjpDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemResidualVjpDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemResidualVjpBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemResidualVjpBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemResidualVjpElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
+func FemResidualVjpElement(v string) Option { return With("element", Str(v)) }
+
+// FemResidualVjpFieldsOn sets fields_on: Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes. One of 'cells', 'nodes'. Default: None.
+func FemResidualVjpFieldsOn(v string) Option { return With("fields_on", Str(v)) }
+
+// FemResidualVjpFieldsOnNone sets fields_on to None.
+func FemResidualVjpFieldsOnNone() Option { return With("fields_on", None()) }
+
+// FemResidualVjpBoundaryProgram sets boundary_program: The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g. Default: None.
+func FemResidualVjpBoundaryProgram(v Estimator) Option {
+	return With("boundary_program", Nested(v))
+}
+
+// FemResidualVjpBoundaryProgramNone sets boundary_program to None.
+func FemResidualVjpBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// FemResidualVjpTag sets tag: The facets that count: those whose number in facet_tags is this one. None: every facet given. Default: None.
+func FemResidualVjpTag(v int64) Option { return With("tag", Int(v)) }
+
+// FemResidualVjpTagNone sets tag to None.
+func FemResidualVjpTagNone() Option { return With("tag", None()) }
+
+// FemResidualVjpInteriorProgram sets interior_program: The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first. Default: None.
+func FemResidualVjpInteriorProgram(v Estimator) Option {
+	return With("interior_program", Nested(v))
+}
+
+// FemResidualVjpInteriorProgramNone sets interior_program to None.
+func FemResidualVjpInteriorProgramNone() Option { return With("interior_program", None()) }
+
+// FemResidualVjpQuadratureDegree sets quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more. Default: None.
+func FemResidualVjpQuadratureDegree(v int64) Option { return With("quadrature_degree", Int(v)) }
+
+// FemResidualVjpQuadratureDegreeNone sets quadrature_degree to None.
+func FemResidualVjpQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemResidualVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemResidualVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// FemResidualVjpDeviceNone sets device to None.
+func FemResidualVjpDeviceNone() Option { return With("device", None()) }
+
+// FemSolve is fem.solve: The finite element solution of a weak form, linear or not: the u for which assemble_residual's R is 0 at every unknown but those of dofs, which are held at values. Newton's method with the Jacobian of assemble_jacobian, whose steps are halved until the residual falls. Every linear system is the library's: by default the Jacobian is factored, its structure analysed once; 'gmres', 'bicgstab', 'cg' and 'minres' ask only for its products (residual_jvp) and make no matrix but a preconditioner's. A linear form is solved by one step, and a second one that confirms it. A step of a time-dependent equation is a solve whose form reads the last solution as a given field: (u - u_old) / dt is then a term of f0. Returns a result with u, residual_norm, nit (Newton's steps), success and message; without success u is the best iterate. In a recording mojolearn.ops Session u carries gradients in values, fields, args, points and geometry, by one transposed solve (solve_vjp), whatever the steps were; of a solve without success a backward is refused. Example: with a program that answers [-args, du/dx] on create_interval(2) and both ends held at 0, args = 8 gives u"" = -8, whose value in the middle is 1.
+// Its arrays: points (F32); cells (I32); dofs (I32, nil: not given); values (F32, nil: not given); u (F32, nil: not given); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemSolveProgram, FemSolveCellType, FemSolveDegree, FemSolveBlockSize, FemSolveElement, FemSolveFieldsOn, FemSolveBoundaryProgram, FemSolveTag, FemSolveInteriorProgram, FemSolveQuadratureDegree, FemSolveLinearSolver, FemSolvePreconditioner, FemSolvePreconditionerProgram, FemSolveRtol, FemSolveAtol, FemSolveXtol, FemSolveMaxiter, FemSolveLinearRtol, FemSolveLinearMaxiter, FemSolveDevice.
+// It returns the function's outputs by name: u (data), residual_norm (data), nit (data), success (data), message (data).
+//
+// Arrays:
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - dofs: The unknowns to hold, each once, as locate_dofs answers them for a field; those of a
+//     mixed space's later fields lie behind the unknowns of the fields before. None holds none.
+//   - values: What the unknowns of dofs are held at: one number for all of them, or one each. None
+//     is 0.
+//   - u: Where Newton's method starts, one number an unknown: the last time step, the solution of a
+//     neighbouring problem. None is 0. The held unknowns take their values first.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - fields: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m)
+//     a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its
+//     functions: a material, a load, the solution of the last time step.
+//   - args: The numbers of the programs' last inputs, the same for every program of the call.
+//   - facets: The vertices of facets of the boundary, a row a facet, as create_mesh and the
+//     generators answer them: where boundary_program is integrated.
+//   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - u: The solution, one number an unknown.
+//   - residual_norm: The 2-norm of the residual over the unknowns that are not held.
+//   - nit: Newton's steps.
+//   - success: Whether one of the bounds was met.
+//   - message: Why the iteration ended.
+func FemSolve(points Array, cells Array, dofs Array, values Array, u Array, spaces Array, dofmap Array, fields Array, args Array, facets Array, facetTags Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemSolve.call([]fnArray{{"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"dofs", dofs, rankAsGiven}, {"values", values, rankAsGiven}, {"u", u, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"fields", fields, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemSolveProgram sets program: The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells. Default: None.
+func FemSolveProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// FemSolveProgramNone sets program to None.
+func FemSolveProgramNone() Option { return With("program", None()) }
+
+// FemSolveCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemSolveCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemSolveCellTypeNone sets cell_type to None.
+func FemSolveCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemSolveDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemSolveDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemSolveBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemSolveBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemSolveElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
+func FemSolveElement(v string) Option { return With("element", Str(v)) }
+
+// FemSolveFieldsOn sets fields_on: Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes. One of 'cells', 'nodes'. Default: None.
+func FemSolveFieldsOn(v string) Option { return With("fields_on", Str(v)) }
+
+// FemSolveFieldsOnNone sets fields_on to None.
+func FemSolveFieldsOnNone() Option { return With("fields_on", None()) }
+
+// FemSolveBoundaryProgram sets boundary_program: The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g. Default: None.
+func FemSolveBoundaryProgram(v Estimator) Option { return With("boundary_program", Nested(v)) }
+
+// FemSolveBoundaryProgramNone sets boundary_program to None.
+func FemSolveBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// FemSolveTag sets tag: The facets that count: those whose number in facet_tags is this one. None: every facet given. Default: None.
+func FemSolveTag(v int64) Option { return With("tag", Int(v)) }
+
+// FemSolveTagNone sets tag to None.
+func FemSolveTagNone() Option { return With("tag", None()) }
+
+// FemSolveInteriorProgram sets interior_program: The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first. Default: None.
+func FemSolveInteriorProgram(v Estimator) Option { return With("interior_program", Nested(v)) }
+
+// FemSolveInteriorProgramNone sets interior_program to None.
+func FemSolveInteriorProgramNone() Option { return With("interior_program", None()) }
+
+// FemSolveQuadratureDegree sets quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more. Default: None.
+func FemSolveQuadratureDegree(v int64) Option { return With("quadrature_degree", Int(v)) }
+
+// FemSolveQuadratureDegreeNone sets quadrature_degree to None.
+func FemSolveQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemSolveLinearSolver sets linear_solver: How a step's system is solved: 'sparse' assembles the Jacobian and factors it in float64; the others iterate on its products, made by the programs' derivatives without a matrix. 'cg' needs a symmetric positive definite Jacobian, 'minres' a symmetric one, as the named solvers of sparse.linalg do. One of 'sparse', 'gmres', 'bicgstab', 'cg', 'minres'. Default: 'sparse'.
+func FemSolveLinearSolver(v string) Option { return With("linear_solver", Str(v)) }
+
+// FemSolvePreconditioner sets preconditioner: What an iteration is preconditioned by: 'jacobi', the inverse of the Jacobian's diagonal; 'ilu', an incomplete factorization of it assembled; 'sparse', a complete one, of use with preconditioner_program. One of 'jacobi', 'ilu', 'sparse'. Default: None.
+func FemSolvePreconditioner(v string) Option { return With("preconditioner", Str(v)) }
+
+// FemSolvePreconditionerNone sets preconditioner to None.
+func FemSolvePreconditionerNone() Option { return With("preconditioner", None()) }
+
+// FemSolvePreconditionerProgram sets preconditioner_program: A second form over the cells, of program's inputs and answers, whose Jacobian is assembled and used by preconditioner in the place of the first's. Of a mixed space it is where the blocks are stated: for Stokes' equations [[0, grad u], [p, 0]], the velocity's Laplacian and the pressure's mass matrix, with 'minres' and preconditioner='sparse'. Default: None.
+func FemSolvePreconditionerProgram(v Estimator) Option {
+	return With("preconditioner_program", Nested(v))
+}
+
+// FemSolvePreconditionerProgramNone sets preconditioner_program to None.
+func FemSolvePreconditionerProgramNone() Option { return With("preconditioner_program", None()) }
+
+// FemSolveRtol sets rtol: The residual's 2-norm at the end, in parts of its norm at the start. Default: 1e-06.
+func FemSolveRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// FemSolveAtol sets atol: The same norm in absolute terms: the iteration ends at the larger of the two bounds. Default: 0.0.
+func FemSolveAtol(v float64) Option { return With("atol", Float(v)) }
+
+// FemSolveXtol sets xtol: It ends too where a whole Newton step is at most this part of u: u is float32, and below about 1e-7 a step is rounding. Default: 1e-06.
+func FemSolveXtol(v float64) Option { return With("xtol", Float(v)) }
+
+// FemSolveMaxiter sets maxiter: The most Newton steps. Default: 50.
+func FemSolveMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// FemSolveLinearRtol sets linear_rtol: The relative residual an iteration ends at, as rtol of sparse.linalg's solvers; not read by 'sparse'. Default: 1e-05.
+func FemSolveLinearRtol(v float64) Option { return With("linear_rtol", Float(v)) }
+
+// FemSolveLinearMaxiter sets linear_maxiter: The most iterations of one linear system ('gmres' starts again every 50); not read by 'sparse'. Default: 1000.
+func FemSolveLinearMaxiter(v int64) Option { return With("linear_maxiter", Int(v)) }
+
+// FemSolveDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemSolveDevice(v string) Option { return With("device", Str(v)) }
+
+// FemSolveDeviceNone sets device to None.
+func FemSolveDeviceNone() Option { return With("device", None()) }
+
+// FemSolveVjp is fem.solve_vjp: The gradient of a number L of a solution in everything the solution was made from, given u and dL/du: the adjoint method. One linear system with the transposed Jacobian at u, solved as solve's steps are (a factorization, or an iteration on transposed products that makes no matrix), and one reverse sweep of the form; no step of Newton's method is run again or kept. It is what a recording Session's backward calls for a recorded solve. The arguments are solve's, with u the solution and grad = dL/du. u must be a solution, one that solve answered with success: the gradient is that of R(u) = 0, and at another u it is the gradient of nothing; assemble_residual says how far from 0 R is. Returns the gradients in values, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. Raises RuntimeError where the linear iteration does not reach linear_rtol. Example: for solve's example the middle value is args / 8: with grad = [0, 1, 0] args' gradient is [0.125].
+// Its arrays: grad (F32); u (F32); points (F32); cells (I32); dofs (I32, nil: not given); values (F32, nil: not given); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemSolveVjpProgram, FemSolveVjpCellType, FemSolveVjpDegree, FemSolveVjpBlockSize, FemSolveVjpElement, FemSolveVjpFieldsOn, FemSolveVjpBoundaryProgram, FemSolveVjpTag, FemSolveVjpInteriorProgram, FemSolveVjpQuadratureDegree, FemSolveVjpLinearSolver, FemSolveVjpPreconditioner, FemSolveVjpPreconditionerProgram, FemSolveVjpLinearRtol, FemSolveVjpLinearMaxiter, FemSolveVjpDevice.
+// It returns the function's outputs by name: values (data), fields (data), args (data), points (data), geometry (data).
+//
+// Arrays:
+//   - grad: The gradient in the answer that is taken back, one number an unknown.
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - dofs: The unknowns to hold, each once, as locate_dofs answers them for a field; those of a
+//     mixed space's later fields lie behind the unknowns of the fields before. None holds none.
+//   - values: What the unknowns of dofs are held at: one number for all of them, or one each. None
+//     is 0.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - fields: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m)
+//     a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its
+//     functions: a material, a load, the solution of the last time step.
+//   - args: The numbers of the programs' last inputs, the same for every program of the call.
+//   - facets: The vertices of facets of the boundary, a row a facet, as create_mesh and the
+//     generators answer them: where boundary_program is integrated.
+//   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - values: The gradient in values, of its shape; [0] where none were given.
+//   - fields: The gradient in fields, likewise.
+//   - args: The gradient in args, likewise.
+//   - points: The gradient in the vertices' coordinates, of points' shape; [0] with geometry given.
+//   - geometry: The gradient in geometry, likewise.
+func FemSolveVjp(grad Array, u Array, points Array, cells Array, dofs Array, values Array, spaces Array, dofmap Array, fields Array, args Array, facets Array, facetTags Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemSolveVjp.call([]fnArray{{"grad", grad, rankAsGiven}, {"u", u, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"dofs", dofs, rankAsGiven}, {"values", values, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"fields", fields, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemSolveVjpProgram sets program: The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells. Default: None.
+func FemSolveVjpProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// FemSolveVjpProgramNone sets program to None.
+func FemSolveVjpProgramNone() Option { return With("program", None()) }
+
+// FemSolveVjpCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemSolveVjpCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemSolveVjpCellTypeNone sets cell_type to None.
+func FemSolveVjpCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemSolveVjpDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemSolveVjpDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemSolveVjpBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemSolveVjpBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemSolveVjpElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
+func FemSolveVjpElement(v string) Option { return With("element", Str(v)) }
+
+// FemSolveVjpFieldsOn sets fields_on: Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes. One of 'cells', 'nodes'. Default: None.
+func FemSolveVjpFieldsOn(v string) Option { return With("fields_on", Str(v)) }
+
+// FemSolveVjpFieldsOnNone sets fields_on to None.
+func FemSolveVjpFieldsOnNone() Option { return With("fields_on", None()) }
+
+// FemSolveVjpBoundaryProgram sets boundary_program: The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g. Default: None.
+func FemSolveVjpBoundaryProgram(v Estimator) Option { return With("boundary_program", Nested(v)) }
+
+// FemSolveVjpBoundaryProgramNone sets boundary_program to None.
+func FemSolveVjpBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// FemSolveVjpTag sets tag: The facets that count: those whose number in facet_tags is this one. None: every facet given. Default: None.
+func FemSolveVjpTag(v int64) Option { return With("tag", Int(v)) }
+
+// FemSolveVjpTagNone sets tag to None.
+func FemSolveVjpTagNone() Option { return With("tag", None()) }
+
+// FemSolveVjpInteriorProgram sets interior_program: The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first. Default: None.
+func FemSolveVjpInteriorProgram(v Estimator) Option { return With("interior_program", Nested(v)) }
+
+// FemSolveVjpInteriorProgramNone sets interior_program to None.
+func FemSolveVjpInteriorProgramNone() Option { return With("interior_program", None()) }
+
+// FemSolveVjpQuadratureDegree sets quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more. Default: None.
+func FemSolveVjpQuadratureDegree(v int64) Option { return With("quadrature_degree", Int(v)) }
+
+// FemSolveVjpQuadratureDegreeNone sets quadrature_degree to None.
+func FemSolveVjpQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemSolveVjpLinearSolver sets linear_solver: How a step's system is solved: 'sparse' assembles the Jacobian and factors it in float64; the others iterate on its products, made by the programs' derivatives without a matrix. 'cg' needs a symmetric positive definite Jacobian, 'minres' a symmetric one, as the named solvers of sparse.linalg do. One of 'sparse', 'gmres', 'bicgstab', 'cg', 'minres'. Default: 'sparse'.
+func FemSolveVjpLinearSolver(v string) Option { return With("linear_solver", Str(v)) }
+
+// FemSolveVjpPreconditioner sets preconditioner: What an iteration is preconditioned by: 'jacobi', the inverse of the Jacobian's diagonal; 'ilu', an incomplete factorization of it assembled; 'sparse', a complete one, of use with preconditioner_program. One of 'jacobi', 'ilu', 'sparse'. Default: None.
+func FemSolveVjpPreconditioner(v string) Option { return With("preconditioner", Str(v)) }
+
+// FemSolveVjpPreconditionerNone sets preconditioner to None.
+func FemSolveVjpPreconditionerNone() Option { return With("preconditioner", None()) }
+
+// FemSolveVjpPreconditionerProgram sets preconditioner_program: A second form over the cells, of program's inputs and answers, whose Jacobian is assembled and used by preconditioner in the place of the first's. Of a mixed space it is where the blocks are stated: for Stokes' equations [[0, grad u], [p, 0]], the velocity's Laplacian and the pressure's mass matrix, with 'minres' and preconditioner='sparse'. Default: None.
+func FemSolveVjpPreconditionerProgram(v Estimator) Option {
+	return With("preconditioner_program", Nested(v))
+}
+
+// FemSolveVjpPreconditionerProgramNone sets preconditioner_program to None.
+func FemSolveVjpPreconditionerProgramNone() Option { return With("preconditioner_program", None()) }
+
+// FemSolveVjpLinearRtol sets linear_rtol: The relative residual an iteration ends at, as rtol of sparse.linalg's solvers; not read by 'sparse'. Default: 1e-05.
+func FemSolveVjpLinearRtol(v float64) Option { return With("linear_rtol", Float(v)) }
+
+// FemSolveVjpLinearMaxiter sets linear_maxiter: The most iterations of one linear system ('gmres' starts again every 50); not read by 'sparse'. Default: 1000.
+func FemSolveVjpLinearMaxiter(v int64) Option { return With("linear_maxiter", Int(v)) }
+
+// FemSolveVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemSolveVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// FemSolveVjpDeviceNone sets device to None.
+func FemSolveVjpDeviceNone() Option { return With("device", None()) }
+
+// FemEstimateError is fem.estimate_error: Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
+// Its arrays: u (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemEstimateErrorProgram, FemEstimateErrorMethod, FemEstimateErrorCellType, FemEstimateErrorDegree, FemEstimateErrorBlockSize, FemEstimateErrorFieldsOn, FemEstimateErrorBoundaryProgram, FemEstimateErrorTag, FemEstimateErrorQuadratureDegree, FemEstimateErrorDevice.
+// It returns the function's outputs by name: eta (data), total (data).
+//
+// Arrays:
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - fields: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m)
+//     a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its
+//     functions: a material, a load, the solution of the last time step.
+//   - args: The numbers of the programs' last inputs, the same for every program of the call.
+//   - facets: The vertices of facets of the boundary, a row a facet, as create_mesh and the
+//     generators answer them: where boundary_program is integrated.
+//   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - eta: The indicator of every cell, (E,).
+//   - total: The square root of the sum of their squares.
+func FemEstimateError(u Array, points Array, cells Array, spaces Array, dofmap Array, fields Array, args Array, facets Array, facetTags Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemEstimateError.call([]fnArray{{"u", u, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"fields", fields, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemEstimateErrorProgram sets program: The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells. Default: None.
+func FemEstimateErrorProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// FemEstimateErrorProgramNone sets program to None.
+func FemEstimateErrorProgramNone() Option { return With("program", None()) }
+
+// FemEstimateErrorMethod sets method: 'residual', from the equation's residual in the cells and on their facets, or 'recovery', from an averaged gradient. One of 'residual', 'recovery'. Default: 'residual'.
+func FemEstimateErrorMethod(v string) Option { return With("method", Str(v)) }
+
+// FemEstimateErrorCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemEstimateErrorCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemEstimateErrorCellTypeNone sets cell_type to None.
+func FemEstimateErrorCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemEstimateErrorDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemEstimateErrorDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemEstimateErrorBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemEstimateErrorBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemEstimateErrorFieldsOn sets fields_on: Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes. One of 'cells', 'nodes'. Default: None.
+func FemEstimateErrorFieldsOn(v string) Option { return With("fields_on", Str(v)) }
+
+// FemEstimateErrorFieldsOnNone sets fields_on to None.
+func FemEstimateErrorFieldsOnNone() Option { return With("fields_on", None()) }
+
+// FemEstimateErrorBoundaryProgram sets boundary_program: The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g. Default: None.
+func FemEstimateErrorBoundaryProgram(v Estimator) Option {
+	return With("boundary_program", Nested(v))
+}
+
+// FemEstimateErrorBoundaryProgramNone sets boundary_program to None.
+func FemEstimateErrorBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// FemEstimateErrorTag sets tag: The facets that count: those whose number in facet_tags is this one. None: every facet given. Default: None.
+func FemEstimateErrorTag(v int64) Option { return With("tag", Int(v)) }
+
+// FemEstimateErrorTagNone sets tag to None.
+func FemEstimateErrorTagNone() Option { return With("tag", None()) }
+
+// FemEstimateErrorQuadratureDegree sets quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more. Default: None.
+func FemEstimateErrorQuadratureDegree(v int64) Option { return With("quadrature_degree", Int(v)) }
+
+// FemEstimateErrorQuadratureDegreeNone sets quadrature_degree to None.
+func FemEstimateErrorQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemEstimateErrorDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemEstimateErrorDevice(v string) Option { return With("device", Str(v)) }
+
+// FemEstimateErrorDeviceNone sets device to None.
+func FemEstimateErrorDeviceNone() Option { return With("device", None()) }
+
+// FemMarkCells is fem.mark_cells: The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken, however small; a cell without one never is. It reads the sizes of eta alone. fem.refine takes the answer as marked. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0].
+// Its arrays: eta (F32).
+// Its options: FemMarkCellsTheta, FemMarkCellsDevice.
+// It returns the function's outputs by name: marked (data).
+//
+// Arrays:
+//   - eta: An error a cell, (E,), as estimate_error answers it.
+//
+// Outputs:
+//   - marked: 1 for a cell to cut and 0 for the others, (E,).
+func FemMarkCells(eta Array, opts ...Option) (Outputs, error) {
+	return fnFemMarkCells.call([]fnArray{{"eta", eta, rankAsGiven}}, opts)
+}
+
+// FemMarkCellsTheta sets theta: The part of the squared error the chosen cells hold, above 0 and up to 1. Default: 0.5.
+func FemMarkCellsTheta(v float64) Option { return With("theta", Float(v)) }
+
+// FemMarkCellsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemMarkCellsDevice(v string) Option { return With("device", Str(v)) }
+
+// FemMarkCellsDeviceNone sets device to None.
+func FemMarkCellsDeviceNone() Option { return With("device", None()) }
+
+// FemEvaluate is fem.evaluate: A finite element function at any places, given the cell that each lies in: its values and its gradients. The place inside the cell is found by inverting the cell's map, exactly on straight simplices and parallelograms and by Newton's method on the others; a place outside its cell is taken on the cell's polynomial, and is refused where a cell that is neither ends before it. On a curve or a surface the place is the nearest one on the cell, and the gradients are those of a place that lies on it. It is also how a solution goes to a refined mesh: evaluated at the nodes of the new space, each in the cell of the old mesh that its cell came from, x = space.dof_points and x_cells = mesh.parents[space.dof_cells], the values are the same function's unknowns there. The space's arguments (degree, block_size, spaces, element, dofmap, geometry) are assemble_residual's. In a recording mojolearn.ops Session values carries gradients in u, x, points and geometry. Example: u = [0, 1, 0] on create_interval(2) is 0.5 with the gradient 2 at x = 0.25 in cell 0.
+// Its arrays: u (F32); points (F32); cells (I32); x (F32); xCells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemEvaluateCellType, FemEvaluateDegree, FemEvaluateBlockSize, FemEvaluateElement, FemEvaluateDevice.
+// It returns the function's outputs by name: values (data), gradients (data).
+//
+// Arrays:
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - x: The places, (P, dim); (P,) on a line.
+//   - x_cells: The cell each place lies in, (P,).
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - values: u there, (P, components).
+//   - gradients: grad u there, (P, components, dim).
+func FemEvaluate(u Array, points Array, cells Array, x Array, xCells Array, spaces Array, dofmap Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemEvaluate.call([]fnArray{{"u", u, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"x", x, rankAsGiven}, {"x_cells", xCells, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemEvaluateCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemEvaluateCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemEvaluateCellTypeNone sets cell_type to None.
+func FemEvaluateCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemEvaluateDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemEvaluateDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemEvaluateBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemEvaluateBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemEvaluateElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
+func FemEvaluateElement(v string) Option { return With("element", Str(v)) }
+
+// FemEvaluateDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemEvaluateDevice(v string) Option { return With("device", Str(v)) }
+
+// FemEvaluateDeviceNone sets device to None.
+func FemEvaluateDeviceNone() Option { return With("device", None()) }
+
+// FemEvaluateVjp is fem.evaluate_vjp: The gradient of the number grad . values, values evaluate's first answer, in u, in the places and in the mesh: what a recording Session's backward calls for a recorded evaluate. The arguments are evaluate's, and grad. Returns the gradients in u, x, points and geometry, each of the shape of what was given; with geometry given points is one 0, and without it geometry. Example: for evaluate's example and grad = [1], u's gradient is [0.5, 0.5, 0], x' is [2], and points' is [-1, -1, 0]: the function moves with its mesh.
+// Its arrays: grad (F32); u (F32); points (F32); cells (I32); x (F32); xCells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); geometry (F32, nil: not given).
+// Its options: FemEvaluateVjpCellType, FemEvaluateVjpDegree, FemEvaluateVjpBlockSize, FemEvaluateVjpElement, FemEvaluateVjpDevice.
+// It returns the function's outputs by name: u (data), x (data), points (data), geometry (data).
+//
+// Arrays:
+//   - grad: The gradient in values, one number for each of them.
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - x: The places, as in evaluate.
+//   - x_cells: Their cells.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - u: The gradient in u, of its shape.
+//   - x: The gradient in the places, of x' shape: grad times the gradients of u.
+//   - points: The gradient in the vertices' coordinates, of points' shape; [0] with geometry given.
+//   - geometry: The gradient in geometry, of its shape; [0] where none was given.
+func FemEvaluateVjp(grad Array, u Array, points Array, cells Array, x Array, xCells Array, spaces Array, dofmap Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemEvaluateVjp.call([]fnArray{{"grad", grad, rankAsGiven}, {"u", u, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"x", x, rankAsGiven}, {"x_cells", xCells, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemEvaluateVjpCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemEvaluateVjpCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemEvaluateVjpCellTypeNone sets cell_type to None.
+func FemEvaluateVjpCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemEvaluateVjpDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemEvaluateVjpDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemEvaluateVjpBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemEvaluateVjpBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemEvaluateVjpElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
+func FemEvaluateVjpElement(v string) Option { return With("element", Str(v)) }
+
+// FemEvaluateVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemEvaluateVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// FemEvaluateVjpDeviceNone sets device to None.
+func FemEvaluateVjpDeviceNone() Option { return With("device", None()) }
+
+// FemReadMesh is fem.read_mesh: A mesh from a file: Gmsh's .msh, versions 2 and 4.1 in ASCII, or a legacy VTK file of an unstructured grid in ASCII, whichever the file's first words say. The cells of the highest dimension are the mesh's, all of one shape; the cells one dimension lower are its facets, and the number of each is the first physical group it belongs to (Gmsh) or its number in the cells' array 'tags' (VTK), 0 where the file names none. Where the file marks no facets the boundary is answered, tagged 1, as create_mesh does. Points that no cell has as a vertex are left out; a coordinate that is 0 everywhere and that the cells do not need is dropped, so a flat mesh has two. Cells of order 2, with a node in every middle, give their vertices as cells and the places of all nodes as geometry, what the functions of a form take for curved cells. A file that breaks its format is refused with the line. Returns a FileMesh. Example: mesh = read_mesh('plate.msh'), then locate_dofs(mesh.points, mesh.cells, mesh.facets, mesh.facet_tags, 7) for Physical Curve 7.
+// Its options: FemReadMeshSource, FemReadMeshContent, FemReadMeshDevice.
+// It returns the function's outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data), cell_tags (data), geometry (data).
+//
+// Outputs:
+//   - points: The vertices, (N, dim), in the file's order.
+//   - cells: The vertices of every cell, in this library's order.
+//   - facets: The vertices of every facet the file marks, or of the boundary.
+//   - facet_tags: The number of each facet's group.
+//   - cell_type: The cell's name.
+//   - cell_tags: The number of each cell's group: a material, by which a coefficient a cell is
+//     chosen.
+//   - geometry: Of cells of order 2 where the nodes of the element of degree 2 stand, (nodes, dim),
+//     in function_space's order. None of straight cells.
+func FemReadMesh(opts ...Option) (Outputs, error) {
+	return fnFemReadMesh.callNumbers(nil, opts)
+}
+
+// FemReadMeshSource sets source: The file's path; None where content is given. Default: None.
+func FemReadMeshSource(v string) Option { return With("source", Str(v)) }
+
+// FemReadMeshSourceNone sets source to None.
+func FemReadMeshSourceNone() Option { return With("source", None()) }
+
+// FemReadMeshContent sets content, an array (U8): The file's bytes, in the place of a path.
+func FemReadMeshContent(a Array) Option { return withArray("content", a) }
+
+// FemReadMeshDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemReadMeshDevice(v string) Option { return With("device", Str(v)) }
+
+// FemReadMeshDeviceNone sets device to None.
+func FemReadMeshDeviceNone() Option { return With("device", None()) }
+
+// FemWriteMesh is fem.write_mesh: A mesh into a file that Gmsh or ParaView opens: Gmsh's .msh, version 2.2, or the legacy VTK format, both in ASCII. The facets given are written beside the cells with their numbers, the cells with cell_tags, a solution at the vertices as point_data and a number or a row a cell as cell_data. A float32 is written in the fewest digits that read back as it, so read_mesh answers the same mesh. A solution of degree 2 or 3 is given by its first N numbers, those of the vertices, or on a refined mesh. Returns None, or the file's bytes where target is None. Example: write_mesh('plate.vtk', mesh.points, mesh.cells, point_data=u).
+// Its arrays: points (F32); cells (I32); facets (I32, nil: not given); facetTags (I32, nil: not given); cellTags (I32, nil: not given); pointData (F32, nil: not given); cellData (F32, nil: not given).
+// Its options: FemWriteMeshTarget, FemWriteMeshCellType, FemWriteMeshFormat, FemWriteMeshDevice.
+// It returns the function's outputs by name: content (data).
+//
+// Arrays:
+//   - points: The vertices' coordinates, (N, dim).
+//   - cells: The vertices of every cell.
+//   - facets: The vertices of facets to write beside the cells. None writes none.
+//   - facet_tags: A number a facet. None is 0.
+//   - cell_tags: A number a cell. None is 0.
+//   - point_data: A number a vertex, (N,), or a row, (N, C): an array named point_data in the file.
+//     A .msh file holds rows of 1, 3 or 9.
+//   - cell_data: The same a cell, (E,) or (E, C), as estimate_error's eta; in a .vtk file the rows
+//     of facets are 0.
+//
+// Outputs:
+//   - content: The file's bytes, where target is None.
+func FemWriteMesh(points Array, cells Array, facets Array, facetTags Array, cellTags Array, pointData Array, cellData Array, opts ...Option) (Outputs, error) {
+	return fnFemWriteMesh.call([]fnArray{{"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"cell_tags", cellTags, rankAsGiven}, {"point_data", pointData, rankAsGiven}, {"cell_data", cellData, rankAsGiven}}, opts)
+}
+
+// FemWriteMeshTarget sets target: The path of the file to write; None answers its bytes. Default: None.
+func FemWriteMeshTarget(v string) Option { return With("target", Str(v)) }
+
+// FemWriteMeshTargetNone sets target to None.
+func FemWriteMeshTargetNone() Option { return With("target", None()) }
+
+// FemWriteMeshCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemWriteMeshCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemWriteMeshCellTypeNone sets cell_type to None.
+func FemWriteMeshCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemWriteMeshFormat sets format: 'msh' or 'vtk'. None reads it from target's end. One of 'msh', 'vtk'. Default: None.
+func FemWriteMeshFormat(v string) Option { return With("format", Str(v)) }
+
+// FemWriteMeshFormatNone sets format to None.
+func FemWriteMeshFormatNone() Option { return With("format", None()) }
+
+// FemWriteMeshDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemWriteMeshDevice(v string) Option { return With("device", Str(v)) }
+
+// FemWriteMeshDeviceNone sets device to None.
+func FemWriteMeshDeviceNone() Option { return With("device", None()) }
 
 // StatsAlphaFrozen is the frozen form of stats.alpha (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.alpha wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsAlphaFrozen struct {
@@ -174095,10 +176252,38 @@ func NewIntegrateUniversalDE(hiddenLayerSizesArg Array, physicsArgsArg Array, ne
 	return IntegrateUniversalDE{h}, err
 }
 
-var objIntegrateEquationModel = &objectRow{name: "integrate.EquationModel", makes: "integrate.EquationModel", fit: fnIntegrateSystemCompile, fitArrays: []heldArray{{"system", rankAsGiven, false}}, fitValues: []string{"simplify", "device"}, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}, takes: []string{"simplify", "device"}, holds: []string{"device"}}
+var objIntegrateEquationModel = &objectRow{name: "integrate.EquationModel", makes: "integrate.EquationModel", fit: fnIntegrateSystemCompile, fitArrays: []heldArray{{"system", rankAsGiven, false}, {"initial", rankAsGiven, false}}, fitValues: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "device"}, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}, takes: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "device"}, holds: []string{"device"}}
 
 // IntegrateEquationModelSimplify sets simplify: Whether variables are solved for and leave the state; False keeps each in y and solves for derivatives alone. Default: True.
 func IntegrateEquationModelSimplify(v bool) Option { return With("simplify", Bool(v)) }
+
+// IntegrateEquationModelIndexReduction sets index_reduction: How a system of an index above 1 becomes one of index 1: 'dummy_derivatives' (Mattsson and Soederlind), 'stabilization' (Baumgarte) or 'projection'. A system of index 0 or 1 has nothing to reduce. One of 'dummy_derivatives', 'stabilization', 'projection'. Default: 'dummy_derivatives'.
+func IntegrateEquationModelIndexReduction(v string) Option {
+	return With("index_reduction", Str(v))
+}
+
+// IntegrateEquationModelAlpha sets alpha: Baumgarte's first number, 1/s, above 0, for 'stabilization' alone: a constraint g that is differentiated twice is replaced by g"" + 2 alpha g' + beta ** 2 g == 0, one differentiated once by g' + alpha g == 0. A large one makes the equations stiff. Default: 1.0.
+func IntegrateEquationModelAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// IntegrateEquationModelBeta sets beta: Baumgarte's second number, 1/s, above 0; equal to alpha an error dies out without swinging. Default: 1.0.
+func IntegrateEquationModelBeta(v float64) Option { return With("beta", Float(v)) }
+
+// IntegrateEquationModelFixed sets fixed: The quantities whose starting values hold, by name, a state's derivative as 'D(x)': every other starting value is then found here. None: the values of the states that are integrated hold. Default: None.
+func IntegrateEquationModelFixed(v ...string) Option { return With("fixed", Texts(v...)) }
+
+// IntegrateEquationModelFixedNone sets fixed to None.
+func IntegrateEquationModelFixedNone() Option { return With("fixed", None()) }
+
+// IntegrateEquationModelInitialNames sets initial_names: The names of the quantities that initial holds, as system_names(model, 'states') answers them. Default: None.
+func IntegrateEquationModelInitialNames(v ...string) Option {
+	return With("initial_names", Texts(v...))
+}
+
+// IntegrateEquationModelInitialNamesNone sets initial_names to None.
+func IntegrateEquationModelInitialNamesNone() Option { return With("initial_names", None()) }
+
+// IntegrateEquationModelT0 sets t0: The time of the start, at which the states are chosen and the values that fixed leaves are found. Default: 0.0.
+func IntegrateEquationModelT0(v float64) Option { return With("t0", Float(v)) }
 
 // IntegrateEquationModelDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func IntegrateEquationModelDevice(v string) Option { return With("device", Str(v)) }
@@ -174106,9 +176291,9 @@ func IntegrateEquationModelDevice(v string) Option { return With("device", Str(v
 // IntegrateEquationModelDeviceNone sets device to None.
 func IntegrateEquationModelDeviceNone() Option { return With("device", None()) }
 
-// NewIntegrateEquationModel is integrate.EquationModel: A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()). Its options: IntegrateEquationModelSimplify, IntegrateEquationModelDevice.
-func NewIntegrateEquationModel(systemArg Array, opts ...Option) (IntegrateEquationModel, error) {
-	h, err := newHeldFit(objIntegrateEquationModel, map[string][]Array{"system": {systemArg}}, opts)
+// NewIntegrateEquationModel is integrate.EquationModel: A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()). Its options: IntegrateEquationModelSimplify, IntegrateEquationModelIndexReduction, IntegrateEquationModelAlpha, IntegrateEquationModelBeta, IntegrateEquationModelFixed, IntegrateEquationModelInitialNames, IntegrateEquationModelT0, IntegrateEquationModelDevice. nil: initial not given.
+func NewIntegrateEquationModel(systemArg Array, initialArg Array, opts ...Option) (IntegrateEquationModel, error) {
+	h, err := newHeldFit(objIntegrateEquationModel, map[string][]Array{"system": {systemArg}, "initial": {initialArg}}, opts)
 	return IntegrateEquationModel{h}, err
 }
 
@@ -179864,7 +182049,7 @@ func StatespaceEnsembleKalmanFilterDevice(v string) Option { return With("device
 // StatespaceEnsembleKalmanFilterDeviceNone sets device to None.
 func StatespaceEnsembleKalmanFilterDeviceNone() Option { return With("device", None()) }
 
-// NewStatespaceEnsembleKalmanFilter is statespace.EnsembleKalmanFilter: An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X). Its options: StatespaceEnsembleKalmanFilterObservationFunctions, StatespaceEnsembleKalmanFilterTransitionFunctions, StatespaceEnsembleKalmanFilterMethod, StatespaceEnsembleKalmanFilterInflation, StatespaceEnsembleKalmanFilterLocalizationRadius, StatespaceEnsembleKalmanFilterRandomState, StatespaceEnsembleKalmanFilterDevice. nil: transition_covariance or args or localization_distances not given.
+// NewStatespaceEnsembleKalmanFilter is statespace.EnsembleKalmanFilter: An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. On a GPU the arrays stay there, and the few single numbers that ensemble_kalman_filter names are looked at on the host. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X). Its options: StatespaceEnsembleKalmanFilterObservationFunctions, StatespaceEnsembleKalmanFilterTransitionFunctions, StatespaceEnsembleKalmanFilterMethod, StatespaceEnsembleKalmanFilterInflation, StatespaceEnsembleKalmanFilterLocalizationRadius, StatespaceEnsembleKalmanFilterRandomState, StatespaceEnsembleKalmanFilterDevice. nil: transition_covariance or args or localization_distances not given.
 func NewStatespaceEnsembleKalmanFilter(initialEnsembleArg Array, observationCovarianceArg Array, transitionCovarianceArg Array, argsArg Array, localizationDistancesArg Array, opts ...Option) (StatespaceEnsembleKalmanFilter, error) {
 	h, err := newHeldFit(objStatespaceEnsembleKalmanFilter, map[string][]Array{"initial_ensemble": {initialEnsembleArg}, "observation_covariance": {observationCovarianceArg}, "transition_covariance": {transitionCovarianceArg}, "args": {argsArg}, "localization_distances": {localizationDistancesArg}}, opts)
 	return StatespaceEnsembleKalmanFilter{h}, err
@@ -184314,7 +186499,7 @@ type IntegrateEquationModel struct{ heldFit }
 
 var metIntegrateEquationModelToProgram = &objectMethod{name: "to_program", fn: fnIntegrateSystemProgram, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"part", "path", "device"}, own: []ownValue{{"part", "part", false}, {"path", "path", false}}}
 
-// IntegrateEquationModelToProgramPart sets part: 'equations' or 'observed'. One of 'equations', 'observed'. Default: 'equations'.
+// IntegrateEquationModelToProgramPart sets part: 'equations', 'observed', 'projection' or 'selection'. One of 'equations', 'observed', 'projection', 'selection'. Default: 'equations'.
 func IntegrateEquationModelToProgramPart(v string) Option { return With("part", Str(v)) }
 
 // IntegrateEquationModelToProgramPath sets path: The file to save the program to; None saves none. Default: None.
@@ -184323,7 +186508,7 @@ func IntegrateEquationModelToProgramPath(v string) Option { return With("path", 
 // IntegrateEquationModelToProgramPathNone sets path to None.
 func IntegrateEquationModelToProgramPathNone() Option { return With("path", None()) }
 
-// ToProgram, with what the object holds: The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. Its options: IntegrateEquationModelToProgramPart, IntegrateEquationModelToProgramPath.
+// ToProgram, with what the object holds: The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. 'projection' (of a system compiled with index_reduction='projection') answers y taken back to the constraints, for a solver's reset with reset_steps=True; 'selection' answers one number, 3/4 at the starting values, that falls to 0 where other states should be chosen, for a solver's events; both take t, y and args. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. Its options: IntegrateEquationModelToProgramPart, IntegrateEquationModelToProgramPath.
 func (o IntegrateEquationModel) ToProgram(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateEquationModelToProgram, nil, opts)
 }
@@ -184619,7 +186804,7 @@ func (o IntegrateEquationSystem) Connect(opts ...Option) (IntegrateEquationSyste
 
 var metIntegrateEquationSystemStructure = &objectMethod{name: "structure", fn: fnIntegrateSystemStructure, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"device"}}
 
-// Structure, with what the object holds: What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, 2 where the equations have to be differentiated in time first (the index is at least 2), and -1 where they never determine every unknown; message then says in words which unknowns lack an equation or which equations are too many, and is empty otherwise. Read and written on the host; the graph functions run on the library's device.
+// Structure, with what the object holds: What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, and -1 where the equations never determine every unknown. In between stand systems whose equations do so once some are differentiated in time: differentiations says how often, by Pantelides' algorithm, and the index is the most of them, and one more where a variable is algebraic. message says in words which unknowns lack an equation or which equations are too many, and is empty where nothing has to be differentiated. The planar pendulum in x and y has index 3: x ** 2 + y ** 2 == L ** 2 is differentiated twice. Read and written on the host; the graph functions run on the library's device.
 func (o IntegrateEquationSystem) Structure(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateEquationSystemStructure, nil, opts)
 }
@@ -184631,14 +186816,44 @@ func (o IntegrateEquationSystem) Describe(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateEquationSystemDescribe, nil, opts)
 }
 
-var metIntegrateEquationSystemCompile = &objectMethod{name: "compile", fn: fnIntegrateSystemCompile, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"simplify", "device"}, own: []ownValue{{"simplify", "simplify", false}}, answers: objIntegrateEquationModel, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}}
+var metIntegrateEquationSystemCompile = &objectMethod{name: "compile", fn: fnIntegrateSystemCompile, arrays: []heldArray{{"system", rankAsGiven, false}, {"initial", rankAsGiven, false}}, values: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "device"}, own: []ownValue{{"simplify", "simplify", false}, {"index_reduction", "index_reduction", false}, {"alpha", "alpha", false}, {"beta", "beta", false}, {"fixed", "fixed", false}, {"initial_names", "initial_names", false}, {"t0", "t0", false}}, answers: objIntegrateEquationModel, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}}
 
 // IntegrateEquationSystemCompileSimplify sets simplify: Whether variables are solved for and leave the state; False keeps each in y and solves for derivatives alone. Default: True.
 func IntegrateEquationSystemCompileSimplify(v bool) Option { return With("simplify", Bool(v)) }
 
-// Compile, with what the object holds: A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; one of an index above 1; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; the program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. Its options: IntegrateEquationSystemCompileSimplify. It answers another IntegrateEquationModel.
-func (o IntegrateEquationSystem) Compile(opts ...Option) (IntegrateEquationModel, error) {
-	h, err := o.like(metIntegrateEquationSystemCompile, nil, opts)
+// IntegrateEquationSystemCompileIndexReduction sets index_reduction: How a system of an index above 1 becomes one of index 1: 'dummy_derivatives' (Mattsson and Soederlind), 'stabilization' (Baumgarte) or 'projection'. A system of index 0 or 1 has nothing to reduce. One of 'dummy_derivatives', 'stabilization', 'projection'. Default: 'dummy_derivatives'.
+func IntegrateEquationSystemCompileIndexReduction(v string) Option {
+	return With("index_reduction", Str(v))
+}
+
+// IntegrateEquationSystemCompileAlpha sets alpha: Baumgarte's first number, 1/s, above 0, for 'stabilization' alone: a constraint g that is differentiated twice is replaced by g"" + 2 alpha g' + beta ** 2 g == 0, one differentiated once by g' + alpha g == 0. A large one makes the equations stiff. Default: 1.0.
+func IntegrateEquationSystemCompileAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// IntegrateEquationSystemCompileBeta sets beta: Baumgarte's second number, 1/s, above 0; equal to alpha an error dies out without swinging. Default: 1.0.
+func IntegrateEquationSystemCompileBeta(v float64) Option { return With("beta", Float(v)) }
+
+// IntegrateEquationSystemCompileFixed sets fixed: The quantities whose starting values hold, by name, a state's derivative as 'D(x)': every other starting value is then found here. None: the values of the states that are integrated hold. Default: None.
+func IntegrateEquationSystemCompileFixed(v ...string) Option { return With("fixed", Texts(v...)) }
+
+// IntegrateEquationSystemCompileFixedNone sets fixed to None.
+func IntegrateEquationSystemCompileFixedNone() Option { return With("fixed", None()) }
+
+// IntegrateEquationSystemCompileInitialNames sets initial_names: The names of the quantities that initial holds, as system_names(model, 'states') answers them. Default: None.
+func IntegrateEquationSystemCompileInitialNames(v ...string) Option {
+	return With("initial_names", Texts(v...))
+}
+
+// IntegrateEquationSystemCompileInitialNamesNone sets initial_names to None.
+func IntegrateEquationSystemCompileInitialNamesNone() Option {
+	return With("initial_names", None())
+}
+
+// IntegrateEquationSystemCompileT0 sets t0: The time of the start, at which the states are chosen and the values that fixed leaves are found. Default: 0.0.
+func IntegrateEquationSystemCompileT0(v float64) Option { return With("t0", Float(v)) }
+
+// Compile, with what the object holds: A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. A system of an index above 1, a pendulum in x and y, a loop of a mechanism, a voltage given across a capacitor, is differentiated in time as often as structure() says and becomes one of index 1 by index_reduction. 'dummy_derivatives' keeps every constraint, so nothing drifts, and takes as the states that are integrated those of the quantities that the constraints determine best at the starting values; the others are algebraic numbers of y. Where that choice stops being good along the solution, an angle on, system_program(model, 'selection') crosses 0: give it to the solver as a terminal event, compile again with initial_names and initial the names and the numbers of y there, and go on from the new y0. 'stabilization' and 'projection' integrate every declared state and keep the last derivative of a constraint alone: the first adds Baumgarte's terms, by which an error of the constraint dies out, and the second answers a program that takes the state back to the constraints, system_program(model, 'projection'): give it to the solver as reset with reset_steps=True, and every step ends on them. No state is chosen there, so a motion that leaves every choice, a pendulum that swings over, is one solve. THE START: the solver keeps the values of the states it integrates and finds the algebraic ones; with fixed the quantities named keep theirs and every other is found here, from its first guess, so that all equations and their derivatives hold in y0. fixed must name as many as the equations leave open and such as leave every equation an unknown; if not, the refusal names what is over- or underdetermined. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; an index reduction asks the library's QR factorization and its root finder, on the library's device. The program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. Its options: IntegrateEquationSystemCompileSimplify, IntegrateEquationSystemCompileIndexReduction, IntegrateEquationSystemCompileAlpha, IntegrateEquationSystemCompileBeta, IntegrateEquationSystemCompileFixed, IntegrateEquationSystemCompileInitialNames, IntegrateEquationSystemCompileT0. It answers another IntegrateEquationModel.
+func (o IntegrateEquationSystem) Compile(initialArg Array, opts ...Option) (IntegrateEquationModel, error) {
+	h, err := o.like(metIntegrateEquationSystemCompile, map[string][]Array{"initial": {initialArg}}, opts)
 	return IntegrateEquationModel{h}, err
 }
 
@@ -197501,19 +199716,19 @@ func (o SpecialPoly1d) WeightFunc(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dWeightFunc, map[string][]Array{"x": {xArg}}, opts)
 }
 
-// StatespaceEnsembleKalmanFilter is an object of statespace.EnsembleKalmanFilter: An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X). Array(name) is an array it holds (initial_ensemble, observation_covariance, transition_covariance, args, localization_distances).
+// StatespaceEnsembleKalmanFilter is an object of statespace.EnsembleKalmanFilter: An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. On a GPU the arrays stay there, and the few single numbers that ensemble_kalman_filter names are looked at on the host. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X). Array(name) is an array it holds (initial_ensemble, observation_covariance, transition_covariance, args, localization_distances).
 type StatespaceEnsembleKalmanFilter struct{ heldFit }
 
 var metStatespaceEnsembleKalmanFilterFilter = &objectMethod{name: "filter", fn: fnStatespaceEnsembleKalmanFilter, arrays: []heldArray{{"X", rankAsGiven, false}, {"initial_ensemble", rankAsGiven, false}, {"observation_covariance", rankAsGiven, false}, {"transition_covariance", rankAsGiven, false}, {"args", rankAsGiven, false}, {"localization_distances", rankAsGiven, false}}, values: []string{"observation_functions", "transition_functions", "method", "inflation", "localization_radius", "random_state", "device"}}
 
-// Filter, with what the object holds: The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance. The transition and the observation may be any programs of the state, no derivative of them is taken, and what is solved a step has the size of the ensemble, whatever the state's is, so a state may hold very many numbers. A step moves every member by transition_functions and a draw of transition_covariance, then toward the step's observation by the members' own covariance: with method='enkf' each member toward the observation with a draw of its noise (the draws' means are taken out), with 'etkf' all of them by the symmetric transform of the ensemble, which draws nothing and keeps the mean. inflation widens the members about their mean before each observation; localization_distances and localization_radius give each number of the state an analysis of its own, by the observations near it, each weighed by gaspari_cohn. As in KalmanFilter the initial ensemble is the state at the first observation, which no transition comes before, and a row of X with a NaN is missing. All members are moved in one launch. The work is in float64, and the same random_state gives the same answer on every device. In a recording mojolearn.ops Session the answers carry gradients in X, initial_ensemble, args and the two covariances, through every step, with the draws held. Returns filtered_state_means, (n_timesteps, n_dim_state), and filtered_state_ensembles, (n_timesteps, members, n_dim_state), the members given the observations up to their step; X of several filters gives both a leading axis. The covariance at step t is numpy.cov of filtered_state_ensembles[t].
+// Filter, with what the object holds: The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance. The transition and the observation may be any programs of the state, no derivative of them is taken, and what is solved a step has the size of the ensemble, whatever the state's is, so a state may hold very many numbers. A step moves every member by transition_functions and a draw of transition_covariance, then toward the step's observation by the members' own covariance: with method='enkf' each member toward the observation with a draw of its noise (the draws' means are taken out), with 'etkf' all of them by the symmetric transform of the ensemble, which draws nothing and keeps the mean. inflation widens the members about their mean before each observation; localization_distances and localization_radius give each number of the state an analysis of its own, by the observations near it, each weighed by gaspari_cohn. As in KalmanFilter the initial ensemble is the state at the first observation, which no transition comes before, and a row of X with a NaN is missing. All members are moved in one launch. The work is in float64, and the same random_state gives the same answer on every device. In a recording mojolearn.ops Session the answers carry gradients in X, initial_ensemble, args and the two covariances, through every step, with the draws held. Returns filtered_state_means, (n_timesteps, n_dim_state), and filtered_state_ensembles, (n_timesteps, members, n_dim_state), the members given the observations up to their step; X of several filters gives both a leading axis. The covariance at step t is numpy.cov of filtered_state_ensembles[t]. On a GPU the arrays stay there, and single numbers are looked at on the host: one for each covariance given, by which a wrong one is refused, and by the symmetric transform one a step, which says how long its iteration is.
 func (o StatespaceEnsembleKalmanFilter) Filter(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metStatespaceEnsembleKalmanFilterFilter, map[string][]Array{"X": {xArg}}, opts)
 }
 
 var metStatespaceEnsembleKalmanFilterSmooth = &objectMethod{name: "smooth", fn: fnStatespaceEnsembleKalmanSmoother, arrays: []heldArray{{"X", rankAsGiven, false}, {"initial_ensemble", rankAsGiven, false}, {"observation_covariance", rankAsGiven, false}, {"transition_covariance", rankAsGiven, false}, {"args", rankAsGiven, false}, {"localization_distances", rankAsGiven, false}}, values: []string{"observation_functions", "transition_functions", "method", "inflation", "localization_radius", "random_state", "device"}}
 
-// Smooth, with what the object holds: The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it. What an observation does to the members of its own step is a product by one matrix of the ensemble's size, and the same matrix moves the members of every step before; the products are made once, from the last step back, so the smoother costs about what the filter does. The arguments are the filter's. In a recording mojolearn.ops Session the answers carry the filter's gradients. Returns smoothed_state_means and smoothed_state_ensembles, of the shapes of the filter's answers; at the last step they are the filter's.
+// Smooth, with what the object holds: The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it. What an observation does to the members of its own step is a product by one matrix of the ensemble's size, and the same matrix moves the members of every step before; the products are made once, from the last step back, so the smoother costs about what the filter does. The arguments are the filter's. In a recording mojolearn.ops Session the answers carry the filter's gradients. Returns smoothed_state_means and smoothed_state_ensembles, of the shapes of the filter's answers; at the last step they are the filter's. On a GPU the single numbers of the filter are looked at on the host, and none for the steps back.
 func (o StatespaceEnsembleKalmanFilter) Smooth(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metStatespaceEnsembleKalmanFilterSmooth, map[string][]Array{"X": {xArg}}, opts)
 }
