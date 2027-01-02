@@ -1,0 +1,16 @@
+{"source": "lane w1448 (2027-01-02): check_finite of optimize.curve_fit (SciPy: True looks xdata and ydata over and raises a ValueError for a NaN or an infinity; False hands them on as they are), held before by a refusal alone. Worked by hand; none is this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1448-curve-fit-check-finite-unread. Written, not compiled, not run.",
+ "lanes": [
+  {"lane": "identity.w1448.curve-fit-check-finite", "profile": "identity",
+   "note": "optimize.curve_fit of the saved program a relu(x) to y = (2, 0) at x = (1, -inf): refused with check_finite=True, and answered with check_finite=False. The tamper moves y's first word.",
+   "expect_source": "By hand: relu(-inf) is 0, so the second point says 0 whatever a is, its residual 0 and its derivative in a too; the first says a = 2. The data is fitted exactly: popt is 2. Looked for, the infinity is refused in SciPy's words. Fault arm w1448-curve-fit-check-finite-unread: the second call is refused like the first: REFUSED on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
+             {"method": "relu", "values": [{"key": "input", "ref": "$x"}], "as": "$r"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$r"}, {"key": "other", "ref": "$a"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$a"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1448-relu-line.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1448-relu-line.prog"}], "as": "$uo"},
+             {"function": "optimize.curve_fit", "refusal": "array must not contain infs or NaNs", "values": [{"key": "f", "ref": "$uo"}, {"key": "check_finite", "kind": "bool", "integer": 1}], "arrays": [{"key": "ydata", "dtype": "F64", "shape": [2], "data": [2.0, 0.0]}, {"key": "xdata", "dtype": "F64", "shape": [2], "data": [1.0, "-inf"]}]},
+             {"function": "optimize.curve_fit", "digest": true, "tamper": true, "expect": [{"name": "popt", "values": [2.0], "atol": 1e-5}], "values": [{"key": "f", "ref": "$uo"}, {"key": "check_finite", "kind": "bool", "integer": 0}], "arrays": [{"key": "ydata", "dtype": "F64", "shape": [2], "data": [2.0, 0.0]}, {"key": "xdata", "dtype": "F64", "shape": [2], "data": [1.0, "-inf"]}]}]}
+ ]}
