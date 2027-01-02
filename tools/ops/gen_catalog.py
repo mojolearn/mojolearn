@@ -1309,8 +1309,9 @@ class Source:
         signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
         forms = self.forms_of_class(path + "()")
         given = [told_row(value_row(p, ranges=self.ranges.get(c["name"])), forms.get(p["name"])) for p in c["params"]]
-        return facts, entry_of(path, facts, c["doc"], signature, given,
-                               [{"name": e["name"], "kind": "estimator"}], gradients=gradient_rows([], within, facts.gradient_reason),
+        # (lane w1451: the table says of what it makes the form of its answers: "nn.FNO()", "->Sequential")
+        made = told_row({"name": e["name"], "kind": "estimator"}, forms.get("->" + e["name"]))
+        return facts, entry_of(path, facts, c["doc"], signature, given, [made], gradients=gradient_rows([], within, facts.gradient_reason),
                                since=self.words.get(c["name"], {}).get("since")), None
 
 

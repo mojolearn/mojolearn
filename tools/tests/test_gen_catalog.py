@@ -408,7 +408,7 @@ def schema_functions():
     # a class by its constructor, "nn.Conv2d()", and its methods, "nn.Conv2d().forward"
     for e in json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())["estimators"]:
         path = "".join(m + "." for m in (e.get("modules") or [])[:1]) + (e.get("py_def") or e["name"]) + "()"
-        out[path] = (names(e["params"]), set())
+        out[path] = (names(e["params"]), {e["constructs"]} if e.get("constructs") else set())  # (nn.FNO() makes a Sequential)
         for m in e["methods"]:
             out["%s.%s" % (path, m["name"])] = (names(m.get("inputs")) | names(m.get("arrays")) | names(m.get("params")),
                                                 names(m.get("outputs")) or {m["name"]})

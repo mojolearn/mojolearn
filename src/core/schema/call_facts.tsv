@@ -5292,6 +5292,8 @@ stats.*.fit	->*	shape	[]	x_prep/stats_fit_entry.mojo	THE RESULT: a fit's shape p
 stats.*.nnlf	theta	shape	[*parameters]	x_prep/stats_fit_entry.mojo	: theta holds the distribution's
 stats.*.nnlf	x	shape	[*n]	x_prep/stats_fit_entry.mojo	addresses (SF_FN_ADDRESSES): 0 the data (the fits: float32; nnlf: float64), any rank, read flat; 1 nnlf's theta (float64)
 stats.*.nnlf	->result	shape	[]	x_prep/stats_fit_entry.mojo	THE RESULT: a fit's shape parameters by their names, loc, scale; nnlf's `result`.
+# ---- a model made by name: "->" the class of it, and in words the form of what its predict and forward answer
+nn.FNO()	->Sequential	undecided	its predict and forward answer (n_samples, out_channels * points), a row a function, points the product of the grid's axes	core/schema/nn_sequential.json	Its predict and forward answer a row a function, (n_samples, out_channels * points), points being the product of the grid's axes
 # ---- layers as objects (src/x_cnn/nn_cnn_layer_member.mojo, conv_run.mojo, pool_run.mojo): what their schema says of an array is its count of axes
 nn.Conv2d().forward	x	shape	[n,c,h,w]	x_cnn/conv_run.mojo	mojolearn: Conv2d.forward takes (N, C, H, W)
 nn.Conv1d().forward	x	shape	[n,c,l]	x_cnn/conv_run.mojo	mojolearn: Conv1d.forward takes (N, C, L)
