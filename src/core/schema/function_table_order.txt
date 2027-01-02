@@ -88,3 +88,17 @@ statespace.three_d_var
 statespace.four_d_var
 statespace.four_d_var_vjp
 statespace.four_d_var_cost
+pde.navier_stokes_2d
+pde.navier_stokes_2d_vjp
+pde.navier_stokes_3d
+pde.navier_stokes_3d_vjp
+pde.reaction_diffusion
+pde.reaction_diffusion_vjp
+pde.darcy
+pde.darcy_vjp
+pde.navier_stokes_walls
+pde.navier_stokes_walls_vjp
+pde.finite_volume
+pde.finite_volume_vjp
+pde.lattice_boltzmann
+pde.lattice_boltzmann_vjp
