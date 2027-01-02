@@ -35,12 +35,14 @@ from optimize.lsq_chain_cells import (
     chain_shared_cell, chain_square_border_cell, chain_square_border_word, chain_square_free_cell, chain_square_merge_cell, chain_square_root_cell,
     chain_tie_cell, chain_turned_cell,
 )
-from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, lsq_qr, lsq_slices_words
+from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, lsq_singles, lsq_slices_words
 from optimize.lsq_point import lsq_host_factor
+from optimize.lsq_triangle import triangle_enqueue
 from optimize.lsq_whole import TRI_TURNED, TRI_UPPER, tri_solve_device, tri_solve_host
 from optimize.width_vectors import word_at, wzero
 from optimize.words import OPT_LP_LAUNCH_WORDS
 from pkpd.width_steps import WPtr
+from x_decomp.householder_qr import qr_factor
 
 # ---- the words (`ChainFactor.words_at`)
 comptime CH_TRIANGLE = 0  # a segment's triangle, or its symmetric share
@@ -212,11 +214,13 @@ def chain_sizes[W: DType](s: ChainShape, square: Bool, saddle: Bool = False) -> 
 
 
 struct ChainFactor[W: DType](Movable):
-    """The words of one problem's factorizations (module note), W the word the cells are written over: `held` on the device in a GPU library, `words` in a CPU one, in the same order."""
+    """The words of one problem's factorizations (module note), W the word the cells are written over: `held` on the device in a GPU library, `words` in a
+    CPU one, in the same order."""
 
     var s: ChainShape
     var levels: Int
     var held: List[DeviceBuffer[Self.W]]
+    var singles: List[DeviceBuffer[DType.float32]]  # optimize/lsq_device.mojo `lsq_singles` of the border, the slices and its triangle
     var words: List[List[Scalar[Self.W]]]
 
     def __init__(out self, s: ChainShape, square: Bool, saddle: Bool = False) raises:
@@ -224,6 +228,7 @@ struct ChainFactor[W: DType](Movable):
         self.s = s
         self.levels = s.levels()
         self.held = List[DeviceBuffer[Self.W]]()
+        self.singles = List[DeviceBuffer[DType.float32]]()
         self.words = List[List[Scalar[Self.W]]]()
         var sizes = chain_sizes[Self.W](s, square, saddle)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -233,6 +238,8 @@ struct ChainFactor[W: DType](Movable):
             var ctx = _ctx()
             for k in range(len(sizes)):  # small-loop(the buffers)
                 self.held.append(ctx.enqueue_create_buffer[Self.W](max(sizes[k], 1)))
+            var factored: List[Int] = [CH_BORDER, CH_SLICES, CH_R]
+            self.singles = lsq_singles(ctx, self.held, factored)
 
     def words_at(mut self, which: Int) raises -> Int:
         """The address of words `which` (CH_*) on this library's column."""
@@ -278,6 +285,31 @@ struct ChainFactor[W: DType](Movable):
                 self.words[CH_R] = r^
         else:
             var ctx = _ctx()
+            comptime if Self.W == DType.uint64:
+                var border = self.held[CH_BORDER].copy()
+                self._eliminated(ctx, _raw(border))
+                if s.p > 0:
+                    var slices = self.held[CH_SLICES].copy()
+                    var r = self.held[CH_R].copy()
+                    triangle_enqueue(ctx, _raw(border), _raw(slices), _raw(r), s.border_rows(), s.p + 1)
+                    _ = slices^
+                    _ = r^
+                _ = border^
+            else:
+                var border = self.singles[0].copy()
+                self._eliminated(ctx, rebind[WPtr[Self.W]](_raw(border)))
+                if s.p > 0:
+                    var slices = self.singles[1].copy()
+                    var r = self.singles[2].copy()
+                    _ = qr_factor(ctx, border, slices, r, s.border_rows(), s.p + 1)
+                    _ = slices^
+                    _ = r^
+                _ = border^
+
+    def _eliminated(mut self, ctx: DeviceContext, border: WPtr[Self.W]) raises:
+        """`factor`'s launches up to the border's rows, in a GPU library. Enqueued."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var s = self.s
             var n = Int32(s.n)
             var p = Int32(s.p)
             var B = Int32(s.B)
@@ -288,29 +320,21 @@ struct ChainFactor[W: DType](Movable):
             var blocks = self.held[CH_BLOCKS].copy()
             var pivots = self.held[CH_PIVOTS].copy()
             var work = self.held[CH_WORK].copy()
-            var border = self.held[CH_BORDER].copy()
             ctx.enqueue_function[chain_leaf_kernel[Self.W]](
-                _raw(triangles), _raw(d), _raw(e), _raw(blocks), _raw(border), _raw(work), n, p, B, S, grid_dim=(_grid(nodes), 1, 1),
+                _raw(triangles), _raw(d), _raw(e), _raw(blocks), border, _raw(work), n, p, B, S, grid_dim=(_grid(s.nodes()), 1, 1),
                 block_dim=(LSQ_TPB, 1, 1))
             for level in range(self.levels):  # driver-loop: over the elimination's levels
                 ctx.enqueue_function[chain_merge_kernel[Self.W]](
-                    _raw(blocks), _raw(pivots), _raw(border), _raw(work), n, p, B, S, Int32(level), grid_dim=(_grid(s.B * s.pairs(level)), 1, 1),
+                    _raw(blocks), _raw(pivots), border, _raw(work), n, p, B, S, Int32(level), grid_dim=(_grid(s.B * s.pairs(level)), 1, 1),
                     block_dim=(LSQ_TPB, 1, 1))
-            ctx.enqueue_function[chain_root_kernel[Self.W]](_raw(blocks), _raw(pivots), _raw(border), _raw(d), _raw(e), n, p, B, S,
-                                                    grid_dim=(_grid(s.B + s.p), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-            if s.p > 0:
-                var slices = self.held[CH_SLICES].copy()
-                var r = self.held[CH_R].copy()
-                lsq_qr(ctx, border, slices, r, s.border_rows(), s.p + 1, False)
-                _ = slices^
-                _ = r^
+            ctx.enqueue_function[chain_root_kernel[Self.W]](_raw(blocks), _raw(pivots), border, _raw(d), _raw(e), n, p, B, S,
+                                                            grid_dim=(_grid(s.B + s.p), 1, 1), block_dim=(LSQ_TPB, 1, 1))
             _ = triangles^  # (this value's own buffers)
             _ = d^
             _ = e^
             _ = blocks^
             _ = pivots^
             _ = work^
-            _ = border^
 
     def solve(mut self) raises:
         """R x = c. Enqueued."""
@@ -555,4 +579,5 @@ struct ChainFactor[W: DType](Movable):
 
     def close(mut self):
         """The device words released (the caller drains the context)."""
+        self.singles = List[DeviceBuffer[DType.float32]]()
         self.held = List[DeviceBuffer[Self.W]]()

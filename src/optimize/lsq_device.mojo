@@ -123,10 +123,11 @@ def lsq_sum_kernel[W: DType](src: WPtr[W], dst: WPtr[W], count_in: Int32):
 
 
 struct LsqDevice[W: DType](Movable):
-    """One solve's words on the device (module note), W the solve's (pkpd/width_steps.mojo):empty until `lsq_device_open`, empty again after
+    """One solve's words on the device (module note), W the solve's (pkpd/width_steps.mojo): empty until `lsq_device_open`, empty again after
     `lsq_device_close`. A CPU library holds it empty for the whole solve, but for `asked`."""
 
     var held: List[DeviceBuffer[Self.W]]
+    var singles: List[DeviceBuffer[DType.float32]]  # `lsq_singles` of the rows, the slices and the triangle
     var m: Int
     var n: Int
     var tall: Int   # the rows of the factorization (`lsq_device_open`)
@@ -144,6 +145,7 @@ struct LsqDevice[W: DType](Movable):
         self.groups = 0
         self.structure = List[DeviceBuffer[Self.W]]()
         self.held = List[DeviceBuffer[Self.W]]()
+        self.singles = List[DeviceBuffer[DType.float32]]()
         self.m = 0
         self.n = 0
         self.tall = 0
@@ -234,6 +236,8 @@ def lsq_device_open[W: DType, //](mut dev: LsqDevice[W], pp: List[Scalar[W]], y_
     dev.held.append(ctx.enqueue_create_buffer[W](
         lsq_slices_words[W](tall, wide) if tall > 0 else 1))
     dev.held.append(ctx.enqueue_create_buffer[W]((wide * wide) if tall > 0 else 1))
+    var factored: List[Int] = [_B_ROWS, _B_QR, _B_R]
+    dev.singles = lsq_singles(ctx, dev.held, factored)
     ctx.synchronize()
     dev.tall = tall
     dev.m = m
@@ -257,6 +261,7 @@ def lsq_device_close[W: DType, //](mut dev: LsqDevice[W]) raises:
     if len(dev.held) == 0:
         return
     var ctx = _ctx()
+    dev.singles = List[DeviceBuffer[DType.float32]]()
     dev.held = List[DeviceBuffer[W]]()
     dev.units = List[Int]()
     dev.structure = List[DeviceBuffer[W]]()
@@ -340,39 +345,44 @@ def lsq_slices_words[W: DType](tall: Int, wide: Int) -> Int:
         return qr_slice_count(tall, wide) * wide * wide
 
 
-def lsq_qr[W: DType, //](ctx: DeviceContext, mut rows: DeviceBuffer[W], mut slices: DeviceBuffer[W], mut r: DeviceBuffer[W], tall: Int, wide: Int,
-                         queued: Bool) raises:
-    """R of the `tall` x `wide` rows into r, the rows destroyed: x_decomp/householder_qr.mojo's for float32, optimize/lsq_triangle.mojo's for binary64,
-    which is always only enqueued. `queued`: a float32 matrix of one slice, its launches without `qr_factor`'s wait, `slices` lending tau its one word."""
-    comptime if W == DType.uint64:
-        triangle_enqueue(ctx, rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), slices.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                         r.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), tall, wide)
-    else:
-        var a = rebind[DeviceBuffer[DType.float32]](rows).copy()  # (handles of the caller's buffers)
-        var s = rebind[DeviceBuffer[DType.float32]](slices).copy()
-        var to = rebind[DeviceBuffer[DType.float32]](r).copy()
-        if queued:
-            qr_split_enqueue(ctx, a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), to.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                             s.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), tall, wide, wide, 1)
-        else:
-            _ = qr_factor(ctx, a, s, to, tall, wide)
-        _ = a^
-        _ = s^
-        _ = to^
+@always_inline
+def lsq_singles[W: DType, //](ctx: DeviceContext, held: List[DeviceBuffer[W]], places: List[Int]) -> List[DeviceBuffer[DType.float32]]:
+    """Once a solve, of a float32 one: the buffers `held` at `places` under the type x_decomp's `qr_factor` takes, views that the owner of `held` keeps
+    beside it. Of a binary64 solve none."""
+    var views = List[DeviceBuffer[DType.float32]]()
+    comptime if W == DType.float32:
+        for k in range(len(places)):  # small-loop(the buffers of a factorization)
+            views.append(device_view[DType.float32](ctx, Int(held[places[k]].unsafe_ptr()), len(held[places[k]])))
+    return views^
 
 
 def lsq_factor_enqueue[W: DType, //](ctx: DeviceContext, mut dev: LsqDevice[W]) raises:
     """R of the QR of the rows just made (`lsq_rows_enqueue`), left in `lsq_device_kept`'s buffer: nothing comes home. A
     matrix of one slice is only enqueued (`qr_factor`'s own launches; its scratch, which it does not touch then, lends tau
-    its one word); one of more goes through `qr_factor`, which waits."""
+    its one word); one of more goes through `qr_factor`, which waits. Of a binary64 solve optimize/lsq_triangle.mojo's launches, always only enqueued."""
     var wide = dev.n + 1
-    var drows = dev.held[_B_ROWS].copy()
-    var dqr = dev.held[_B_QR].copy()
-    var dr = dev.held[_B_R].copy()
-    lsq_qr(ctx, drows, dqr, dr, dev.tall, wide, qr_slice_count(dev.tall, wide) == 1)
-    _ = drows^  # destroyed; the next `lsq_rows_enqueue` writes every one again
-    _ = dqr^
-    _ = dr^
+    comptime if W == DType.uint64:
+        var drows = dev.held[_B_ROWS].copy()
+        var dqr = dev.held[_B_QR].copy()
+        var dr = dev.held[_B_R].copy()
+        triangle_enqueue(ctx, drows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dqr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                         dr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dev.tall, wide)
+        _ = drows^  # destroyed; the next `lsq_rows_enqueue` writes every one again
+        _ = dqr^
+        _ = dr^
+    else:
+        var drows = dev.singles[0].copy()
+        var dqr = dev.singles[1].copy()
+        var dr = dev.singles[2].copy()
+        if qr_slice_count(dev.tall, wide) == 1:
+            qr_split_enqueue(ctx, drows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                             dr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                             dqr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dev.tall, wide, wide, 1)
+        else:
+            _ = qr_factor(ctx, drows, dqr, dr, dev.tall, wide)
+        _ = drows^  # destroyed; the next `lsq_rows_enqueue` writes every one again
+        _ = dqr^
+        _ = dr^
 
 
 def lsq_rows_enqueue[W: DType, //](ctx: DeviceContext, mut dev: LsqDevice[W], mut dx: DeviceBuffer[W], flags: Int, loss: Int,

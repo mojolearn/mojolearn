@@ -50,8 +50,9 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.width_words import unan, uneg
 from optimize.linalg_body import PF, PI, opt_max
 from optimize.lsq_cells import lsq_ints_at
-from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up, lsq_qr
+from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up, lsq_singles
 from optimize.lsq_point import lsq_host_factor
+from optimize.lsq_triangle import triangle_enqueue
 from optimize.lsq_whole import TRI_TURNED, TRI_UPPER, tri_solve_device, tri_solve_host
 from optimize.lsq_drive_words import DV_HELD, dv_at
 from optimize.shooting_cells import shoot_column_along, shoot_column_square, shoot_row_along, shoot_row_words  # lane S2a
@@ -61,7 +62,7 @@ from optimize.width_vectors import is_pos, is_zero, wmin, wone, word_at, wzero
 from optimize.words import OPT_WS_WORDS
 from pkpd.width_steps import WPtr, oa, om, oq, osqrt
 from x_decomp.cells import X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL
-from x_decomp.householder_qr import QR_SLICE_ROWS_PER_COL
+from x_decomp.householder_qr import QR_SLICE_ROWS_PER_COL, qr_factor, qr_split_enqueue
 from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default, pinv_weight
 from x_decomp.svd_full import svd_of_r
 
@@ -501,14 +502,15 @@ struct LsqWords[W: DType](Movable):
 
 
 struct LsqModel[W: DType](Movable):
-    """One solve's words (module note), W the solve's (pkpd/width_steps.mojo):`held` on the device in a GPU library, the lists in a CPU one; `home` the vectors
-    of the last operation, MH_PARTS of n words, there too (`held[_M_HOME]`, or the list)."""
+    """One solve's words (module note), W the solve's (pkpd/width_steps.mojo): `held` on the device in a GPU library, the lists in a CPU one; `home` the
+    vectors of the last operation, MH_PARTS of n words, there too (`held[_M_HOME]`, or the list)."""
 
     var n: Int
     var m: Int        # T's rows, and whether they are a triangle's
     var tri: Bool
     var small: Bool   # a GPU library, few unknowns: the steps are optimize/lsq_small.mojo's
     var held: List[DeviceBuffer[Self.W]]
+    var singles: List[DeviceBuffer[DType.float32]]  # optimize/lsq_device.mojo `lsq_singles` of the rows, the slices and the damped triangle
     var t: List[Scalar[Self.W]]
     var a: List[Scalar[Self.W]]
     var rows: List[Scalar[Self.W]]
@@ -536,6 +538,7 @@ struct LsqModel[W: DType](Movable):
         self.tri = True
         self.small = False
         self.held = List[DeviceBuffer[Self.W]]()
+        self.singles = List[DeviceBuffer[DType.float32]]()
         self.t = List[Scalar[Self.W]]()
         self.a = List[Scalar[Self.W]]()
         self.rows = List[Scalar[Self.W]]()
@@ -591,6 +594,8 @@ struct LsqModel[W: DType](Movable):
         self.held.append(ctx.enqueue_create_buffer[Self.W](max(slices, 1) if factors else 1))
         self.held.append(ctx.enqueue_create_buffer[Self.W](model_curve_words(m)))
         self.held.append(ctx.enqueue_create_buffer[Self.W](SS_PARTS * n if small else 1))
+        var factored: List[Int] = [_M_ROWS, _M_SLICES, _M_C]
+        self.singles = lsq_singles(ctx, self.held, factored)
         if len(self.blocks) > 0:  # (once a solve: read by the copy to the solve's first wait, and held past it)
             var there = ctx.enqueue_create_buffer[DType.int32](len(self.blocks))
             ctx.enqueue_copy(dst_buf=there, src_ptr=self.blocks.unsafe_ptr())
@@ -605,6 +610,7 @@ struct LsqModel[W: DType](Movable):
     def close(mut self):
         """The device words released (the caller drains the context)."""
         self.chain = List[SegmentFactor[Self.W]]()
+        self.singles = List[DeviceBuffer[DType.float32]]()
         self.held = List[DeviceBuffer[Self.W]]()
         self.held_blocks = List[DeviceBuffer[DType.int32]]()
 
@@ -897,26 +903,44 @@ struct LsqModel[W: DType](Movable):
     def _newton_device(mut self, ctx: DeviceContext, mut columns: DeviceBuffer[DType.int32], kept: Int,
                        ridge: Scalar[Self.W]) raises:
         """`newton` in a GPU library, the free columns' numbers in `columns`, which the caller holds to its next wait."""
-        var n = self.n
         var wide = kept + 1
-        var tall = n + 1 + (kept if not is_zero(ridge) else 0)
+        var tall = self.n + 1 + (kept if not is_zero(ridge) else 0)
+        var free = columns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        comptime if Self.W == DType.uint64:
+            var rows = self.held[_M_ROWS].copy()
+            var c = self.held[_M_C].copy()
+            var slices = self.held[_M_SLICES].copy()
+            self._newton_rows(ctx, free, _raw(rows), kept, tall, ridge)
+            triangle_enqueue(ctx, _raw(rows), _raw(slices), _raw(c), tall, wide)
+            self._newton_back(ctx, _raw(c), kept)
+            _ = rows^  # (the solve's own buffers, held to its end)
+            _ = c^
+            _ = slices^
+        else:
+            var rows = self.singles[0].copy()
+            var c = self.singles[2].copy()
+            var slices = self.singles[1].copy()
+            self._newton_rows(ctx, free, rebind[WPtr[Self.W]](_raw(rows)), kept, tall, ridge)
+            _ = qr_factor(ctx, rows, slices, c, tall, wide)
+            self._newton_back(ctx, rebind[WPtr[Self.W]](_raw(c)), kept)
+            _ = rows^  # (the solve's own buffers, held to its end)
+            _ = c^
+            _ = slices^
+
+    def _newton_rows(mut self, ctx: DeviceContext, free: PI, rows: WPtr[Self.W], kept: Int, tall: Int, ridge: Scalar[Self.W]) raises:
+        """dogbox's system [R_free | -Q^T r] and the ridge, into rows. Enqueued."""
         var t = self.held[_M_T].copy()
-        var rows = self.held[_M_ROWS].copy()
-        var c = self.held[_M_C].copy()
-        var slices = self.held[_M_SLICES].copy()
-        var home = self.held[_M_HOME].copy()
         ctx.enqueue_function[model_free_kernel[Self.W]](
-            _raw(t), columns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _raw(rows), Int32(n), Int32(kept),
-            Int32(tall), ridge, grid_dim=(_grid(tall * wide), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-        lsq_qr(ctx, rows, slices, c, tall, wide, False)
-        ctx.enqueue_function[model_load_kernel[Self.W]](_raw(c), _raw(home), Int32(wide), Int32(kept),
-                                                grid_dim=(_grid(kept), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-        tri_solve_device[TRI_UPPER](ctx, _raw(c), _raw(home).unsafe_offset(MH_STEP * kept), wide, kept, 1)
-        _ = t^
-        _ = rows^
-        _ = c^
-        _ = slices^
-        _ = home^
+            _raw(t), free, rows, Int32(self.n), Int32(kept), Int32(tall), ridge, grid_dim=(_grid(tall * (kept + 1)), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        _ = t^  # (the solve's own buffer, held to its end)
+
+    def _newton_back(mut self, ctx: DeviceContext, c: WPtr[Self.W], kept: Int) raises:
+        """Its triangle at c solved. Enqueued."""
+        var home = self.held[_M_HOME].copy()
+        ctx.enqueue_function[model_load_kernel[Self.W]](c, _raw(home), Int32(kept + 1), Int32(kept),
+                                                        grid_dim=(_grid(kept), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        tri_solve_device[TRI_UPPER](ctx, c, _raw(home).unsafe_offset(MH_STEP * kept), kept + 1, kept, 1)
+        _ = home^  # (the solve's own buffer, held to its end)
 
     def pairs_at(self) -> Int:
         """Where the products of `curves` lie in the model's words of them (`work`, `held[_M_CURVES]`)."""
@@ -1069,10 +1093,15 @@ struct LsqModel[W: DType](Movable):
         """The triangle of the 2 n x (n + 1) rows in _M_ROWS, into dst. Enqueued: `qr_factor`'s own launches for a matrix
         of one slice, which 2 n rows of n + 1 columns always are (`qr_slice_count`), without its wait."""
         var rows = self.held[_M_ROWS].copy()
-        var tau = self.held[_M_SLICES if Self.W == DType.uint64 else _M_TAU].copy()
-        lsq_qr(ctx, rows, tau, dst, 2 * self.n, self.n + 1, True)
+        comptime if Self.W == DType.uint64:
+            var room = self.held[_M_SLICES].copy()
+            triangle_enqueue(ctx, _raw(rows), _raw(room), _raw(dst), 2 * self.n, self.n + 1)
+            _ = room^
+        else:
+            var tau = self.held[_M_TAU].copy()
+            qr_split_enqueue(ctx, rebind[PF](_raw(rows)), rebind[PF](_raw(dst)), rebind[PF](_raw(tau)), 2 * self.n, self.n + 1, self.n + 1, 1)
+            _ = tau^
         _ = rows^  # (the solve's own buffers, held to its end)
-        _ = tau^
 
     def _solve_device(mut self, ctx: DeviceContext, mut r: DeviceBuffer[Self.W]) raises:
         """The first MH_GRADIENT vectors of the triangle in r (module note, A SOLVE). Enqueued."""
