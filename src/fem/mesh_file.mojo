@@ -5,7 +5,7 @@ the host; what a mesh needs beside its numbers (a simplex' orientation, the boun
 the steps create_mesh runs.
 
 CARE: once per call. No state."""
-from core.fn_entry_kit import FN_F32, FN_I32, FN_U8, FnArray, FnIntPtr, FnResult, fn_lent, fn_text
+from core.fn_entry_kit import FN_U8, FnArray, FnIntPtr, FnResult, fn_lent, fn_text
 from fem.fem_entry import (
     MeshMore, _A_ALONG, _A_CELLS, _A_DOFS, _A_FACETS, _A_MARKED, _A_PATH, _A_POINTS, _A_TAGS, _A_X, _Q_FORMAT, _Q_PATH_COUNT, _arr, _checked, _ints_of,
     _mesh_answer, _refused,
@@ -16,8 +16,7 @@ from fem.reference import fem_element, fem_facet_vertices, fem_vertices
 from fem.refine_cells import FR_BEND, FR_HOLDER, FR_NO_CELL
 from fem.run import FemPart, FemRun, fem_sized
 from fem.words import FE_ORIENT, FE_PLACES, FQ_CELLS, FQ_D, FQ_DOFMAP
-from formats.formats_io import mi_ends_with, mi_write_file
-from formats.io_words import io_bytes
+from tokenizer.lm_corpus_files_run import corpus_run_read, corpus_run_write_bytes
 
 comptime _MSH = 1  # format (the schema's codes)
 comptime _VTK = 2
@@ -40,7 +39,11 @@ def read_mesh(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var content = a[unsafe_offset=_A_DOFS]
     if given == (content != 0):
         raise Error("TypeError: mojolearn.fem.read_mesh: give the file's path, or its bytes as content, not " + ("both" if given else "neither"))
-    var data = io_bytes(who, fn_text(a[unsafe_offset=_A_PATH], q[unsafe_offset=_Q_PATH_COUNT]), given, content, q[unsafe_offset=_ints_of(_A_DOFS) + 2])
+    var data = List[UInt8]()
+    if given:
+        data = corpus_run_read(fn_text(a[unsafe_offset=_A_PATH], q[unsafe_offset=_Q_PATH_COUNT]))
+    else:
+        data.extend(fn_lent[DType.uint8](content, q[unsafe_offset=_ints_of(_A_DOFS) + 2]))
     var file = mesh_parsed(data)
     var top = file.top()
     var kind = file.cells[top].kind
@@ -177,7 +180,7 @@ def write_mesh(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var given = a[unsafe_offset=_A_PATH] != 0
     var format = q[unsafe_offset=_Q_FORMAT]
     if format == 0:
-        format = _MSH if mi_ends_with(path, ".msh") else (_VTK if mi_ends_with(path, ".vtk") else 0)
+        format = _MSH if path.lower().endswith(".msh") else (_VTK if path.lower().endswith(".vtk") else 0)
     if format == 0:
         raise _refused(who, "format is 'msh' or 'vtk': the path does not end in .msh or .vtk, which say it")
     var points = _arr(a, q, _A_POINTS)
@@ -218,7 +221,7 @@ def write_mesh(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var dtypes: List[Int] = [FN_U8]
     var fields = FnResult(names^, dtypes^)
     if given:
-        mi_write_file(path, data)
+        corpus_run_write_bytes(path, data)
     else:
         fn_lent[DType.uint8](fields.alloc(0, [len(data)]), len(data)).copy_from(Span(data))
     return fields.mint()

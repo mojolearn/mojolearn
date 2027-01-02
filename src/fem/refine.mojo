@@ -49,7 +49,8 @@ def refine(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         r.step[FE_CHECK_INDEX](r.get(FQ_FACETS_N), 2 * r.get(FQ_FACETS_N) * r.nfv, r.get(FQ_FACETS), r.nfv, r.get(FQ_VERTS_N))
     r.number()
     if marked.given():
-        return _locally(r, r.take(marked.address, cells, marked_there), newest, with_facets, who)
+        var marks = r.take(marked.address, cells, marked_there)
+        return _locally(r, marks, newest, with_facets, who)
     return _everywhere(r, with_facets, who)
 
 

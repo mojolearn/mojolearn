@@ -800,9 +800,11 @@ the layering check. The catalog's files are data no key reads. From the floor it
 FINITE ELEMENTS (lane w1234, 2026-12-31), one unit appended: `fem`, the table `mojolearn.fem.functions.v2` and its rules (`fem/`). An
 edit under `fem/` rebuilds fem alone. It compiles the sparse constructors' arena and steps (`formats/sparse_make_run.mojo`,
 `sparse_make_body.mojo`, two leaves of the family tools in `tools/ops/layering.json`), `core/step_run.mojo`, the program form of a
-caller's function (`optimize/fn_shared.mojo`, `usermodel/`) and the words of a linear operator (`operators/words.mojo`): an edit of one
-of those rebuilds one library more than before. It asks no unit and answers none: a solve of an assembled system is the caller's
-own call of `sparse.linalg`.
+caller's function (`optimize/fn_shared.mojo`, `usermodel/`), the words of a linear operator (`operators/words.mojo`) and the text helpers of
+the file formats (the leaves `formats/text_parts.mojo`, `svmlight.mojo`, `tokenizer/lm_corpus_files_run.mojo`): an edit of one of those rebuilds one library more than before. Since lane S12
+(2027-01-01) `fem.solve` asks two units through the front and compiles nothing of them but their words: the linear algebra unit for a structure
+factored again (seam 627) and the spectral unit for a Krylov solve of a matrix known by its product (seam 629, `spectral/called_words.mojo`). It
+answers none.
 
 THE CONVEX LAYERS (lane w1295, 2026-12-31), one unit appended: `cvxlayers`, the table `mojolearn.cvxlayers.functions.v1` and its rules
 (`cvxlayers/`). An edit under `cvxlayers/` rebuilds cvxlayers alone. It compiles `optimize/simplex_body.mojo`, `optimize/words.mojo`,

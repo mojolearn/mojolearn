@@ -21,7 +21,7 @@ from fem.form_entry import form_opened, form_taken
 from fem.form_program import PV_ALONG, PV_VALUES
 from fem.form_run import FormPart, FormRun
 from fem.form_words import (
-    FG_COMPS, FG_GD, FG_PART, FP_BETWEEN, FP_BOUNDARY, FP_CELLS, FT_COLS, FT_WORDS, FX_ALONG_AXIS, FX_BOUNDARY_JUMP, FX_CELL_SUM, FX_DIVIDE,
+    FG_GD, FG_PART, FP_BETWEEN, FP_BOUNDARY, FP_CELLS, FT_COLS, FT_WORDS, FX_ALONG_AXIS, FX_BOUNDARY_JUMP, FX_CELL_SUM, FX_DIVIDE,
     FX_JUMP, FX_KEY, FX_MARK, FX_NODE_SLOPES, FX_RECOVERED, FX_ROOT, FX_SQUARES, FX_TRACE,
 )
 from fem.reference import FK_INTERVAL, fem_element
@@ -177,8 +177,9 @@ def mark_cells(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
     var reached = dw(0.0)  # what the cells before `first` hold
     var first = 0
     for level in range(len(levels) - 1, -1, -1):  # driver-loop: over the levels of the tree, down
-        var many = min(FE_RUN, counts[level] - first)
-        var here = top.copy() if level == len(levels) - 1 else r.m.run.words(levels[level] + first, many)
+        var here = top.copy()
+        if level < len(levels) - 1:
+            here = r.m.run.words(levels[level] + first, min(FE_RUN, counts[level] - first))
         var k = 0
         while k + 1 < len(here) and not dge(dadd(reached, here[k]), asked):  # small-loop(one run of sums)
             reached = dadd(reached, here[k])

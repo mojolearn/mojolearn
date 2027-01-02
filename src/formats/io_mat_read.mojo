@@ -29,8 +29,9 @@ from formats.io_mat_words import (
     MI_UINT32, MI_UINT64, MI_UINT8, MI_UTF16, MI_UTF32, MI_UTF8, MX_CELL, MX_CHAR, MX_COMPLEX, MX_GLOBAL, MX_LOGICAL, MX_OBJECT,
     MX_SPARSE, MX_STRUCT, class_name, mi_dtype, mx_mi,
 )
-from formats.io_words import IoAnswer, io_reordered, io_text
+from formats.io_words import IoAnswer, io_reordered
 from formats.sparse_make_run import Entries
+from formats.text_parts import io_text
 
 comptime _DEEPEST = 64
 comptime _I32_MOST = 2147483647

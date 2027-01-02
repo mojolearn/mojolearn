@@ -17,9 +17,8 @@ whole numbers. No state."""
 from std.builtin.sort import sort
 from core.host_column import host_items
 from fem.reference import FK_HEXAHEDRON, FK_INTERVAL, FK_QUADRILATERAL, FK_TETRAHEDRON, FK_TRIANGLE, fem_kind_name, fem_vertices
-from formats.io_market import NumbersWritten
-from formats.io_words import io_blank, io_cuts, io_joined, io_line_end, io_words_of
 from formats.svmlight import svm_number
+from formats.text_parts import io_blank, io_cuts, io_joined, io_line_end, io_single_text, io_words_of
 
 #: the points or cells one task writes
 comptime _WRITTEN = 1 << 13
@@ -136,7 +135,8 @@ struct _Walk(Movable):
         return self.at - count
 
     def whole(mut self) raises -> Int:
-        return _whole(self.values[self.skip(1)], self.name)
+        var here = self.skip(1)
+        return _whole(self.values[here], self.name)
 
 
 def _whole(x: Float64, name: String) raises -> Int:
@@ -292,7 +292,8 @@ def _gmsh_groups(data: List[UInt8]) raises -> List[List[Int]]:
             var first = walk.skip(many)
             groups[d].append(_whole(walk.values[first], walk.name) if many > 0 else 0)
             if d > 0:
-                _ = walk.skip(walk.whole())  # its boundary
+                var beside = walk.whole()
+                _ = walk.skip(beside)  # its boundary
     return groups^
 
 
@@ -613,10 +614,9 @@ comptime _W_VTK_CELL_DATA = 9
 
 def _numbers_text(values: List[Float32], at: Int, count: Int, room: Int) -> String:
     """`count` numbers from `at` on and zeros up to `room`, a blank before each: the fewest digits that read back as the float32."""
-    var written = NumbersWritten(0, False, True, 0)
     var text = String()
     for k in range(room):  # small-loop(a row's numbers)
-        text += " " + (written.one(Float64(values[at + k])) if k < count else String("0"))
+        text += " " + (io_single_text(Float64(values[at + k])) if k < count else String("0"))
     return text^
 
 

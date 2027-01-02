@@ -669,6 +669,16 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - In a recording Session an assembled matrix and vector carry gradients in the coefficients, the source, the mesh's points and a
   program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
   gradient of a solution through the solve.
+- Weak forms of your own, linear or not: **`fem.assemble_residual`** takes saved programs that answer the coefficients of the test function and of its
+  gradient, over cells, over tagged boundary facets and over the facets between cells. **`fem.assemble_jacobian`** is its derivative as a csr matrix,
+  **`fem.residual_jvp`** and **`fem.residual_vjp`** its products with no matrix made; no derivative is written by hand.
+- **`fem.solve`** solves such a form by Newton's method with a sparse factorization or a Krylov solver on the products, preconditioned by a second form
+  where one is given; its solution carries gradients in the held values, fields, args and the mesh by one adjoint solve (**`fem.solve_vjp`**).
+- Elements of degree 3 on simplices, mixed spaces such as Taylor and Hood's, discontinuous elements, curves and surfaces in space, and cells of curved
+  geometry.
+- **`fem.estimate_error`** (the equation's residual, or a recovered gradient), **`fem.mark_cells`** and `fem.refine` with `marked` refine a mesh where it is
+  needed and keep neighbours face to face; **`fem.evaluate`** reads a solution at any places, the nodes of the finer mesh among them.
+- **`fem.read_mesh`** and **`fem.write_mesh`** read and write Gmsh's `.msh` and legacy VTK files.
 
 ### Convex optimization layers
 
