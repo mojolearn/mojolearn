@@ -368,10 +368,10 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '193162416228396011';
+c.schema_hash = '353114948726556295';
 c.abi_version = 17;
 c.package_version = '0.9.2.dev0';
-c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072, 'changes_state', 262144);
+c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072, 'changes_state', 262144, 'changes_state_when', 524288);
 c.outputs = struct('self', 0, 'rows', 1, 'scalar', 2, 'result', 3);
 c.roles = struct('values', 0, 'class_codes', 1, 'cluster_labels', 2);
 c.list_words = struct('drop', -1, 'passthrough', -2);

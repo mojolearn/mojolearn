@@ -1,5 +1,5 @@
 classdef MultivariateNormalQMC < mojolearn.Model
-%MULTIVARIATENORMALQMC  Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+%MULTIVARIATENORMALQMC  Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host, one copy from a GPU a call. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
 %
 %   m = mojolearn.MultivariateNormalQMC(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

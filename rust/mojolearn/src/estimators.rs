@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 193162416228396011;
+pub const SCHEMA_HASH: i64 = 353114948726556295;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -973,7 +973,7 @@ impl SLearnerBuilder {
     crate::runtime::setters! {
         #[doc = " The outcome model: any regressor, a pipeline or a search included; None is LinearRegression(). Python default: `None`."] overall_model(impl Into<Value>) c"overall_model" => |value| value.into();
         #[doc = " The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
-        #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
+        #[doc = " Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
         #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -1024,7 +1024,7 @@ impl TLearnerBuilder {
     crate::runtime::setters! {
         #[doc = " Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Python default: `None`."] models(impl Into<Value>) c"models" => |value| value.into();
         #[doc = " The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
-        #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
+        #[doc = " Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
         #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -1077,7 +1077,7 @@ impl XLearnerBuilder {
         #[doc = " Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the control's first; None uses models. Python default: `None`."] cate_models(impl Into<Value>) c"cate_models" => |value| value.into();
         #[doc = " Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Python default: `None`."] propensity_model(impl Into<Value>) c"propensity_model" => |value| value.into();
         #[doc = " The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Python default: `'auto'`."] categories(impl Into<Value>) c"categories" => |value| value.into();
-        #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
+        #[doc = " Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
         #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -2500,7 +2500,7 @@ impl LearningRateTable {
 }
 
 crate::runtime::estimator_type! {
-    /// Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device.
+    /// Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device: each step one copy there for every shard and one back for the sum. With chained=True the workers add them and it copies none.
     Coordinator,
     /// The builder of [`Coordinator`]: one setter per parameter of the Python class `Coordinator`.
     ///
@@ -2540,7 +2540,7 @@ impl Coordinator {
 }
 
 crate::runtime::estimator_type! {
-    /// One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host.
+    /// One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host: each step copies every shard's gradient from the device once (with chained=True the running sum alone), the summed gradient to it once, and the new state back once to be hashed.
     Worker,
     /// The builder of [`Worker`]: one setter per parameter of the Python class `Worker`.
     ///
@@ -5195,7 +5195,7 @@ impl TfidfVectorizer {
 }
 
 crate::runtime::estimator_type! {
-    /// Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
+    /// Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host; for a norm the counts go to a GPU once a call and the values come back once. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
     HashingVectorizer,
     /// The builder of [`HashingVectorizer`]: one setter per parameter of the Python class `HashingVectorizer`.
     ///
@@ -5287,7 +5287,7 @@ impl TfidfTransformer {
 }
 
 crate::runtime::estimator_type! {
-    /// Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host.
+    /// Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host; nothing is copied to a device.
     FeatureHasher,
     /// The builder of [`FeatureHasher`]: one setter per parameter of the Python class `FeatureHasher`.
     FeatureHasherBuilder, c"FeatureHasher", plain
@@ -5325,7 +5325,7 @@ impl FeatureHasher {
 }
 
 crate::runtime::estimator_type! {
-    /// Transform lists of feature-value mappings to vectors. The mappings are read on the host.
+    /// Transform lists of feature-value mappings to vectors. The mappings are read on the host; nothing is copied to a device.
     ///
     /// The X of `inverse_transform`, `restrict` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     DictVectorizer,
@@ -9126,7 +9126,7 @@ impl LanguageModelConfig {
 }
 
 crate::runtime::estimator_type! {
-    /// FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host.
+    /// FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host: the parameters go to a GPU once, when training starts, and each step sends its token ids and brings its loss back. The state stays on the device until it is read or saved (with schedule='offload' it is kept on the host).
     ///
     /// The X of `loss_bits`, `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     LanguageModelTrainer,
@@ -9767,7 +9767,7 @@ impl CausalLM {
 }
 
 crate::runtime::estimator_type! {
-    /// The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.
+    /// The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are held on the host: each call that decodes on a GPU copies them there once and back once, however many tokens it makes.
     CausalLMState,
     /// The builder of [`CausalLMState`]: one setter per parameter of the Python class `CausalLMState`.
     ///
@@ -9867,7 +9867,7 @@ impl CausalLMState {
 }
 
 crate::runtime::estimator_type! {
-    /// A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host.
+    /// A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host; on a GPU a read copies the decode state there once and back once, so a few long reads move less than many short ones.
     GenerationStream,
     /// The builder of [`GenerationStream`]: one setter per parameter of the Python class `GenerationStream`.
     GenerationStreamBuilder, c"GenerationStream", plain
@@ -10689,7 +10689,7 @@ impl TokenizedCorpus {
 }
 
 crate::runtime::estimator_type! {
-    /// Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host.
+    /// Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host, where the batches are answered; nothing is copied to a device.
     TokenBatches,
     /// The builder of [`TokenBatches`]: one setter per parameter of the Python class `TokenBatches`.
     TokenBatchesBuilder, c"TokenBatches", plain
@@ -13544,7 +13544,7 @@ impl Mamba2State {
 }
 
 crate::runtime::estimator_type! {
-    /// Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
+    /// Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close().
     Mamba3State,
     /// The builder of [`Mamba3State`]: one setter per parameter of the Python class `Mamba3State`.
     Mamba3StateBuilder, c"Mamba3State", plain
@@ -13594,7 +13594,7 @@ impl Mamba3State {
 }
 
 crate::runtime::estimator_type! {
-    /// KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
+    /// KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close().
     TransformerState,
     /// The builder of [`TransformerState`]: one setter per parameter of the Python class `TransformerState`.
     TransformerStateBuilder, c"TransformerState", plain
@@ -22282,6 +22282,8 @@ static M_SEQUENTIAL__PIXEL_SHUFFLE: MethodCell = MethodCell::new(c"Sequential", 
 static M_SEQUENTIAL__PIXEL_UNSHUFFLE: MethodCell = MethodCell::new(c"Sequential", c"pixel_unshuffle");
 static M_SEQUENTIAL__QUADRATIC_PROGRAM: MethodCell = MethodCell::new(c"Sequential", c"quadratic_program");
 static M_SEQUENTIAL__EQUILIBRIUM: MethodCell = MethodCell::new(c"Sequential", c"equilibrium");
+static M_SEQUENTIAL__SPECTRAL_CONV2D: MethodCell = MethodCell::new(c"Sequential", c"spectral_conv2d");
+static M_SEQUENTIAL__SPECTRAL_CONV3D: MethodCell = MethodCell::new(c"Sequential", c"spectral_conv3d");
 static M_SEQUENTIAL__LAYERS: MethodCell = MethodCell::new(c"Sequential", c"layers");
 static M_SEQUENTIAL__CONFIGURE: MethodCell = MethodCell::new(c"Sequential", c"configure");
 static M_SEQUENTIAL__FIT: MethodCell = MethodCell::new(c"Sequential", c"fit");
@@ -22588,6 +22590,10 @@ impl Sequential {
         #[doc = " [`Self::quadratic_program`] with [`Options`]: the method's keywords, `n_ineq` by name, `n_eq` by name, `regularization` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n_ineq` (int|float|bool|str|None|tuple|list, default `None`): The inequalities, 1 or more.\n - `n_eq` (int|float|bool|str|None|tuple|list, default `0`): The equations, fewer than the input's last axis is long.\n - `regularization` (int|float|bool|str|None|tuple|list, default `0.0001`): What Q's diagonal gains, above 0."] rw quadratic_program_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__QUADRATIC_PROGRAM.get()?, View::none(), None, Some(options));
         #[doc = " Append a layer whose output is the root of a learned system (a deep equilibrium model, Bai, Kolter and Koltun, 2019): each line x of the input's last axis becomes the z with z = tanh(W z + x + b). The weights are `weight`, W, a square matrix of the axis's length, which starts small enough for the root to be the only one, and `bias`, b, which starts at 0. The root is found from z = 0 by Newton's method, until no number of z - tanh(W z + x + b) is larger than `tol`; the gradient is that of the root, by the implicit function theorem, not through the iterations. A batch with a line that does not settle in `max_iter` iterations raises RuntimeError. Put a linear layer before it for an input of another size. float32 models; the solve is 64-bit inside. Returns the model. Example: with W = 0 and b = 0 the layer is tanh.\n `equilibrium` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `max_iter`, `tol` by name in [`Options`]."] rw equilibrium() -> () = call_self(M_SEQUENTIAL__EQUILIBRIUM.get()?, View::none(), None, None);
         #[doc = " [`Self::equilibrium`] with [`Options`]: the method's keywords, `max_iter` by name, `tol` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `max_iter` (int|float|bool|str|None|tuple|list, default `50`): The most iterations of Newton's method, 1 or more.\n - `tol` (int|float|bool|str|None|tuple|list, default `1e-08`): The largest number of the residual at which a line has settled, 1e-14 or more."] rw equilibrium_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__EQUILIBRIUM.get()?, View::none(), None, Some(options));
+        #[doc = " Append a 2-D spectral convolution (a Fourier neural operator layer) over (channels, height, width) samples: a 2-D Fourier transform, a learned complex weight to `out_channels` on the frequencies 0 to `modes1` - 1 and -`modes1` to -1 of the height by 0 to `modes2` - 1 of the width, and the inverse transform. The weight has shape (in_channels, out_channels, 2 * modes1, modes2, 2), real and imaginary parts last, as mojolearn.neuralops.spectral_conv2d takes it. Returns the model. Example: modes1 = modes2 = 1 and the weight 1 on the frequency (0, 0) alone answer the mean of the field at every point.\n `spectral_conv2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `modes1`, `modes2` by name in [`Options`]."] rw spectral_conv2d() -> () = call_self(M_SEQUENTIAL__SPECTRAL_CONV2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::spectral_conv2d`] with [`Options`]: the method's keywords, `out_channels` by name, `modes1` by name, `modes2` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `modes1` (int|float|bool|str|None|tuple|list, default `None`): The frequencies kept of each sign along the height, at most half its points.\n - `modes2` (int|float|bool|str|None|tuple|list, default `None`): The frequencies kept along the width, at most half its points."] rw spectral_conv2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__SPECTRAL_CONV2D.get()?, View::none(), None, Some(options));
+        #[doc = " Append a 3-D spectral convolution (a Fourier neural operator layer) over (channels, depth, height, width) samples: a 3-D Fourier transform, a learned complex weight to `out_channels` on `modes1` frequencies of each sign of the depth by `modes2` of each sign of the height by the first `modes3` of the width, and the inverse transform. The weight has shape (in_channels, out_channels, 2 * modes1, 2 * modes2, modes3, 2), real and imaginary parts last, as mojolearn.neuralops.spectral_conv3d takes it. Returns the model. Example: modes1 = modes2 = modes3 = 1 and the weight 1 on the frequency (0, 0, 0) alone answer the mean of the field at every point.\n `spectral_conv3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `modes1`, `modes2`, `modes3` by name in [`Options`]."] rw spectral_conv3d() -> () = call_self(M_SEQUENTIAL__SPECTRAL_CONV3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::spectral_conv3d`] with [`Options`]: the method's keywords, `out_channels` by name, `modes1` by name, `modes2` by name, `modes3` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `modes1` (int|float|bool|str|None|tuple|list, default `None`): The frequencies kept of each sign along the depth, at most half its points.\n - `modes2` (int|float|bool|str|None|tuple|list, default `None`): The frequencies kept of each sign along the height, at most half its points.\n - `modes3` (int|float|bool|str|None|tuple|list, default `None`): The frequencies kept along the width, at most half its points."] rw spectral_conv3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__SPECTRAL_CONV3D.get()?, View::none(), None, Some(options));
         #[doc = " The model's layers in order, as a list with one tuple per layer: (name, arg0, arg1, float_arg) or (name, arguments, float_arg).\n\n Its outputs:\n - `records`: The layers in order: (kind, arg0, arg1, float_arg) tuples, and (kind, arguments, float_arg) for reshape, permute, flatten, conv2d, the pools and every later layer, with arguments the layer's six integer arguments.\n\n `layers` of the Python class: no input -> its named outputs ([`Outputs`]: `records`)."] ro layers() -> Outputs = call_result(M_SEQUENTIAL__LAYERS.get()?, View::none(), None, None);
         #[doc = " Choose how `fit` and `train_step` train: a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(ignore_index=0)`, ...), an optimizer of `mojolearn.optim` made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's optimizers take the parameters first, here the model supplies its own), and an optional learning-rate schedule of `mojolearn.optim` (`StepLR`, `CosineAnnealingLR`, `OneCycleLR`, ...; a schedule that names its own rate, as OneCycleLR's max_lr, sets the rate). Each object's settings are read once, here, and copied into the model: changing or freeing an object afterwards changes nothing about how the model trains, and `fit` never steps the optimizer object itself. Returns the model.\n `configure` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `loss`, `optimizer`, `scheduler` by name in [`Options`]."] rw configure() -> () = call_self(M_SEQUENTIAL__CONFIGURE.get()?, View::none(), None, None);
         #[doc = " [`Self::configure`] with [`Options`]: the method's keywords, `loss` by name, `optimizer` by name, `scheduler` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `loss` (estimator, default `None`): A loss of mojolearn.nn: MSELoss, L1Loss, CrossEntropyLoss, NLLLoss, BCEWithLogitsLoss, BCELoss, HuberLoss, SmoothL1Loss, KLDivLoss, CTCLoss, PoissonNLLLoss, SoftMarginLoss, MultiLabelSoftMarginLoss, HingeEmbeddingLoss, MultiMarginLoss, DiceLoss, DiceCELoss or TokenCrossEntropyLoss.\n - `optimizer` (estimator, default `None`): An optimizer of mojolearn.optim made without parameters (the model supplies them): SGD (momentum=0 plain, else with momentum and nesterov), Adam, AdamW, RMSprop, Adagrad, Adafactor, LAMB, Adamax, NAdam, RAdam or Adadelta; its lr, betas, eps, weight_decay and own settings are read here, once. The optimizer is a carrier of settings: `fit` and `train_step` keep their own optimizer state with the model and never step this object, so its own `step` does not train the model; an optimizer made over arrays (`params`) is read for its settings only and those arrays are neither read nor changed; one made over models (`module=`) is refused.\n - `scheduler` (estimator|None, default `None`): None (a constant rate) or a schedule of mojolearn.optim: StepLR, ExponentialLR, MultiStepLR, CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, LinearLR, PolynomialLR (stepped once per epoch), OneCycleLR, CyclicLR, WarmupLinearLR, WarmupCosineLR (stepped once per optimizer step) or ConstantLR without warmup.\n - `max_grad_norm` (int|float|None, default `None`): Clip the gradients' global norm to this value before each step (torch.nn.utils.clip_grad_norm_); None does not clip. LAMB clips with its own max_grad_norm.\n - `clip_grad_value` (int|float|None, default `None`): Clip every gradient value to this bound before each step (torch.nn.utils.clip_grad_value_); None does not clip.\n - `accumulation_steps` (int, default `1`): Batches whose gradients are summed per optimizer step.\n - `tol` (int|float, default `0.0001`): Early stopping's improvement threshold.\n - `n_iter_no_change` (int, default `0`): Epochs without improvement before stopping (0: never).\n - `param_groups` (list|None: any `Value` (`Value::List`, `Value::Tuple`, `Value::integers`, ...), default `None`): Optimizer settings per group of parameters, as PyTorch's param_groups: each names its parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay and the optimizer's own settings.\n - `no_decay` (str|list|None, default `None`): Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0.\n - `autocast` (int|float|bool|str|None|tuple|list, default `None`): Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32.\n - `grad_scaler` (estimator|None, default `None`): None, or a GradScaler (as torch.amp.GradScaler: its init_scale, growth_factor, backoff_factor, growth_interval and enabled are read here): scale the loss and skip steps with non-finite gradients (fast mode; SGD, Adam, AdamW, RMSprop, Adagrad and Adamax)."] rw configure_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONFIGURE.get()?, View::none(), None, Some(options));
@@ -27407,7 +27413,7 @@ impl GraphIR {
 }
 
 crate::runtime::estimator_type! {
-    /// Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host.
+    /// Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host and go to each device once a fit. Between several devices each microbatch's gradients, and the parameters after each step, pass through the host; one device keeps them, and only the losses come back.
     DistributedProgram,
     /// The builder of [`DistributedProgram`]: one setter per parameter of the Python class `DistributedProgram`.
     DistributedProgramBuilder, c"DistributedProgram", plain
@@ -27574,7 +27580,7 @@ impl DistributedProgram {
 }
 
 crate::runtime::estimator_type! {
-    /// A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host.
+    /// A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host and go to the first device once a fit; each minibatch comes back, and what one stage hands the next, forward and backward, passes through the host.
     PartitionedProgram,
     /// The builder of [`PartitionedProgram`]: one setter per parameter of the Python class `PartitionedProgram`.
     PartitionedProgramBuilder, c"PartitionedProgram", plain
@@ -29433,7 +29439,7 @@ impl RandomStream {
 }
 
 crate::runtime::estimator_type! {
-    /// Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
+    /// Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
     Sobol,
     /// The builder of [`Sobol`]: one setter per parameter of the Python class `Sobol`.
     SobolBuilder, c"Sobol", plain
@@ -29475,7 +29481,7 @@ impl Sobol {
 }
 
 crate::runtime::estimator_type! {
-    /// Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
+    /// Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
     Halton,
     /// The builder of [`Halton`]: one setter per parameter of the Python class `Halton`.
     HaltonBuilder, c"Halton", plain
@@ -31635,7 +31641,7 @@ impl SpectralEmbedding {
 }
 
 crate::runtime::estimator_type! {
-    /// Diffusion map embedding of a weighted neighbor graph.
+    /// Diffusion map embedding of a weighted neighbor graph. The graph is read on the host, one copy of a tensor a fit, and the map's numbers are kept there.
     ///
     /// The X of `fit`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     DiffusionMap,
@@ -32711,7 +32717,7 @@ impl KalmanFilter {
 }
 
 crate::runtime::estimator_type! {
-    /// Extended Kalman filter for the built-in tracking models.
+    /// Extended Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs, whose derivatives are taken from the programs.
     ///
     /// The X of `filter`, `loglikelihood` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     ExtendedKalmanFilter,
@@ -32726,10 +32732,12 @@ impl ExtendedKalmanFilterBuilder {
         #[doc = " The time between steps. Python default: `1.0`."] dt(f64) c"dt" => |value| Value::Float(value);
         #[doc = " Where the range and bearing are measured from; None is (0, 0). Python default: `(0.0, 0.0)`."] sensor_position(impl Into<Value>) c"sensor_position" => |value| value.into();
         #[doc = " The transition noise covariance; None is the identity. Python default: `None`."] transition_covariance(impl Into<Value>) c"transition_covariance" => |value| value.into();
-        #[doc = " The observation noise covariance (2 x 2); None is the identity. Python default: `None`."] observation_covariance(impl Into<Value>) c"observation_covariance" => |value| value.into();
+        #[doc = " The observation noise covariance (n_dim_obs x n_dim_obs; 2 x 2 for the built-in models); None is the identity. Python default: `None`."] observation_covariance(impl Into<Value>) c"observation_covariance" => |value| value.into();
         #[doc = " The state at the first observation; None is zeros. Python default: `None`."] initial_state_mean(impl Into<Value>) c"initial_state_mean" => |value| value.into();
         #[doc = " Its covariance; None is the identity. Python default: `None`."] initial_state_covariance(impl Into<Value>) c"initial_state_covariance" => |value| value.into();
         #[doc = " Carry the Cholesky factor of the covariance (the square-root form). Python default: `False`."] square_root(bool) c"square_root" => |value| Value::Bool(value);
+        #[doc = " A transition of your own in place of transition_model: the path of a saved mojolearn.ops Program of one input, the state (n_dim_state numbers, at most 16), whose output is the next state. Give observation_functions with it; transition_model, observation_model, dt and sensor_position are then not used. None uses the built-in models. Python default: `None`."] transition_functions(Option<&str>) c"transition_functions" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The observation that goes with transition_functions: the path of a saved Program of the same one input, the state, whose output is the n_dim_obs numbers observed (at most 16). Python default: `None`."] observation_functions(Option<&str>) c"observation_functions" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -32751,13 +32759,11 @@ impl ExtendedKalmanFilter {
 }
 
 crate::runtime::estimator_type! {
-    /// Unscented Kalman filter for the built-in tracking models.
+    /// Unscented Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs.
     ///
     /// The X of `filter`, `loglikelihood` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     UnscentedKalmanFilter,
     /// The builder of [`UnscentedKalmanFilter`]: one setter per parameter of the Python class `UnscentedKalmanFilter`.
-    ///
-    /// Parameters whose only value is their default (None) have no setter: `transition_functions`, `observation_functions`.
     UnscentedKalmanFilterBuilder, c"UnscentedKalmanFilter", plain
 }
 
@@ -32768,13 +32774,15 @@ impl UnscentedKalmanFilterBuilder {
         #[doc = " The time between steps. Python default: `1.0`."] dt(f64) c"dt" => |value| Value::Float(value);
         #[doc = " Where the range and bearing are measured from; None is (0, 0). Python default: `(0.0, 0.0)`."] sensor_position(impl Into<Value>) c"sensor_position" => |value| value.into();
         #[doc = " The transition noise covariance; None is the identity. Python default: `None`."] transition_covariance(impl Into<Value>) c"transition_covariance" => |value| value.into();
-        #[doc = " The observation noise covariance (2 x 2); None is the identity. Python default: `None`."] observation_covariance(impl Into<Value>) c"observation_covariance" => |value| value.into();
+        #[doc = " The observation noise covariance (n_dim_obs x n_dim_obs; 2 x 2 for the built-in models); None is the identity. Python default: `None`."] observation_covariance(impl Into<Value>) c"observation_covariance" => |value| value.into();
         #[doc = " The state at the first observation; None is zeros. Python default: `None`."] initial_state_mean(impl Into<Value>) c"initial_state_mean" => |value| value.into();
         #[doc = " Its covariance; None is the identity. Python default: `None`."] initial_state_covariance(impl Into<Value>) c"initial_state_covariance" => |value| value.into();
         #[doc = " Carry the Cholesky factor of the covariance (the square-root form). Python default: `False`."] square_root(bool) c"square_root" => |value| Value::Bool(value);
         #[doc = " The spread of the sigma points; keep it near 1 in float32. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Prior knowledge of the distribution (2 is optimal for a Gaussian). Python default: `2.0`."] beta(f64) c"beta" => |value| Value::Float(value);
         #[doc = " The secondary scaling parameter; n_dim_state + kappa must be positive. Python default: `0.0`."] kappa(f64) c"kappa" => |value| Value::Float(value);
+        #[doc = " A transition of your own in place of transition_model: the path of a saved mojolearn.ops Program of one input, the state (n_dim_state numbers, at most 16), whose output is the next state. Give observation_functions with it; transition_model, observation_model, dt and sensor_position are then not used. None uses the built-in models. Python default: `None`."] transition_functions(Option<&str>) c"transition_functions" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The observation that goes with transition_functions: the path of a saved Program of the same one input, the state, whose output is the n_dim_obs numbers observed (at most 16). Python default: `None`."] observation_functions(Option<&str>) c"observation_functions" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -40357,7 +40365,7 @@ impl BernoulliRBM {
 }
 
 crate::runtime::estimator_type! {
-    /// Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
+    /// Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
     LatinHypercube,
     /// The builder of [`LatinHypercube`]: one setter per parameter of the Python class `LatinHypercube`.
     LatinHypercubeBuilder, c"LatinHypercube", plain
@@ -40396,7 +40404,7 @@ impl LatinHypercube {
 }
 
 crate::runtime::estimator_type! {
-    /// Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+    /// Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host, one copy from a GPU a call. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
     MultivariateNormalQMC,
     /// The builder of [`MultivariateNormalQMC`]: one setter per parameter of the Python class `MultivariateNormalQMC`.
     MultivariateNormalQMCBuilder, c"MultivariateNormalQMC", plain
@@ -40430,7 +40438,7 @@ impl MultivariateNormalQMC {
 }
 
 crate::runtime::estimator_type! {
-    /// Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+    /// Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host, one copy from a GPU a call. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
     MultinomialQMC,
     /// The builder of [`MultinomialQMC`]: one setter per parameter of the Python class `MultinomialQMC`.
     MultinomialQMCBuilder, c"MultinomialQMC", plain
@@ -40462,7 +40470,7 @@ impl MultinomialQMC {
 }
 
 crate::runtime::estimator_type! {
-    /// Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
+    /// Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host: a call copies the sample so far to a GPU once and the new points back once, and reads two counts a center back at least once each round of at most 256 centers. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
     PoissonDisk,
     /// The builder of [`PoissonDisk`]: one setter per parameter of the Python class `PoissonDisk`.
     PoissonDiskBuilder, c"PoissonDisk", plain
@@ -43357,6 +43365,11 @@ impl Sequential {
         Ok(Sequential { inner: Estimator::make_static(c"LanguageModel", params)? })
     }
 
+    /// Python's `Sequential.FNO(...)`: Build a Fourier neural operator (Li et al., 2021) as a Sequential: a model that learns a map between functions from their values on a regular grid, in one, two or three dimensions, the count of `n_modes`. Samples are (in_channels, points), (in_channels, height, width) or (in_channels, depth, height, width). A pointwise map lifts the channels to `hidden_channels`; each of the `n_layers` blocks adds a spectral convolution of its input to a skip of it, and then, unless `use_channel_mlp` is False, two pointwise maps of the sum to another skip of the block's input; a GELU follows each sum in every block but the last; a pointwise map projects to `out_channels`. Every weight belongs to a frequency or a channel, none to a point, so the weights of a trained model fit a model of another `size`. The paper's own model is use_channel_mlp=False. Names and defaults are neuraloperator's FNO, but for `positional_embedding`, which is None here: give the coordinates of the points as channels of X where the answer depends on the place. Configure and fit it as any Sequential; neuralops.PINO fits the same model to an equation. Example: FNO((12, 12), 1, 1, 32).configure(nn.MSELoss(), optim.Adam(lr=1e-3)).fit(a, u). Its parameters (by their Python names, the core checks them): `n_modes`, `in_channels`, `out_channels`, `hidden_channels`, `n_layers`, `lifting_channel_ratio`, `projection_channel_ratio`, `positional_embedding`, `use_channel_mlp`, `channel_mlp_expansion`, `channel_mlp_skip`, `fno_skip`, `size`, `numeric_mode`, `device`.
+    pub fn fno(params: Params) -> Result<Sequential> {
+        Ok(Sequential { inner: Estimator::make_static(c"FNO", params)? })
+    }
+
 }
 
 impl Pipeline {
@@ -44957,6 +44970,14 @@ impl crate::runtime::SessionEstimator<'_> {
     /// `spectral_conv1d`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn spectral_conv1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
         self.call("spectral_conv1d", args, &Options::new())
+    }
+    /// `spectral_conv2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn spectral_conv2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("spectral_conv2d", args, &Options::new())
+    }
+    /// `spectral_conv3d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn spectral_conv3d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("spectral_conv3d", args, &Options::new())
     }
     /// `split`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn split<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {

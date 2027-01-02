@@ -1,5 +1,5 @@
 classdef Worker < mojolearn.Model
-%WORKER  One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host.
+%WORKER  One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host: each step copies every shard's gradient from the device once (with chained=True the running sum alone), the summed gradient to it once, and the new state back once to be hashed.
 %
 %   m = mojolearn.Worker(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

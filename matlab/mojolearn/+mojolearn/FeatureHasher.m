@@ -1,5 +1,5 @@
 classdef FeatureHasher < mojolearn.Model
-%FEATUREHASHER  Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host.
+%FEATUREHASHER  Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host; nothing is copied to a device.
 %
 %   m = mojolearn.FeatureHasher(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
