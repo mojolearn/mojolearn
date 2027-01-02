@@ -1809,7 +1809,7 @@ one state or a batch. What is left, each able to start at once:
 `dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
 integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with every method,
 the large-state form (`stiff/`: sparse factorization, GMRES, BiCGStab, CG) among them, its `dense_output` and `OdeSolution`, the six solver classes, `integrate.odeint`, every integrator of `integrate.ode`, `cde.cdeint` and its interpolations, `sde.sdeint` and
-`brownian_interval`, the meshes and assemblies of `fem`, every solver of `pde` (the Fourier pass of `x_fft/` is over the word too) and `pde.method_of_lines`, and
+`brownian_interval`, the meshes, the assemblies, the forms given as programs and their solve of `fem`, every solver of `pde` (the Fourier pass of `x_fft/` is over the word too) and `pde.method_of_lines`, and
 `dde.solve_dde`, `mechanics.solve_hamiltonian`, `dae.solve_dae` and `dae.consistent_initial_conditions`. A `LinearOperator` holds float64 numbers too
 (lane S10d: every kind but a multigrid cycle), `fem.assemble_operator`'s among them, and is `linear` or `mass` of a float64 solve. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
 refused in words. What is left:

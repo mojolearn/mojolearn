@@ -1,0 +1,8 @@
+diff --git a/fem/solve.mojo b/fem/solve.mojo
+--- a/fem/solve.mojo
++++ b/fem/solve.mojo
+@@ -268,3 +268,3 @@
+         elif operation == CALLED_ANSWER:
+-            system.brought(at[unsafe_offset=1], system.answer, system.scale)
++            system.brought(at[unsafe_offset=1], system.answer)  # SABOTAGE (s10d-iteration-unscaled)
+         else:

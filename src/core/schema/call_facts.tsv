@@ -5795,7 +5795,7 @@ fem.evaluate*	x	shape	[p,k] or [p]	fem/evaluate.mojo	"x holds a row a place, (P,
 fem.evaluate*	x_cells	shape	[p]	fem/evaluate.mojo	"x_cells holds the number of the cell of each of the "
 fem.assemble_residual	->R	shape	[unknowns]	fem/form_entry.mojo	return _one(form, String("R"), FemPart(to, form.unknowns))
 fem.residual_jvp	->jv	shape	[unknowns]	fem/form_entry.mojo	return _one(form, String("jv"), FemPart(to, form.unknowns))
-fem.assemble_jacobian	->data	shape	[stored]	fem/form_entry.mojo	_put(form.r, fields, answers, 3, [made.nnz], data, MEMBER_F32)
+fem.assemble_jacobian	->data	shape	[stored]	fem/form_entry.mojo	_put(form.r, fields, answers, 3, [made.nnz], data, stepper_dtype[W]())
 fem.assemble_jacobian	->indices	shape	[stored]	fem/form_entry.mojo	_put(form.r, fields, answers, 4, [made.nnz], FemPart(made.line + made.entries, made.nnz), MEMBER_I32)
 fem.assemble_jacobian	->indptr	shape	[unknowns + 1]	fem/form_entry.mojo	_put(form.r, fields, answers, 5, [form.unknowns + 1], FemPart(made.indptr, form.unknowns + 1), MEMBER_I32)
 fem.assemble_jacobian	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem_forms.json	Not of a csr matrix.
@@ -5815,12 +5815,12 @@ fem.evaluate_vjp	->points	rule	points + [] if geometry is None else [1]	core/sch
 fem.residual_vjp	->geometry	rule	[1] if geometry is None else geometry + []	core/schema/functions/fem_forms.json	The gradient in geometry, likewise.
 fem.solve_vjp	->geometry	rule	[1] if geometry is None else geometry + []	core/schema/functions/fem_forms.json	The gradient in geometry, likewise.
 fem.evaluate_vjp	->geometry	rule	[1] if geometry is None else geometry + []	core/schema/functions/fem_forms.json	The gradient in geometry, of its shape; [0] where none was given.
-fem.solve	->u	shape	[unknowns]	fem/solve.mojo	_put(system.form.r, fields, answers, 0, [n], FemPart(u, n), MEMBER_F32)
+fem.solve	->u	shape	[unknowns]	fem/solve.mojo	_put(system.form.r, fields, answers, 0, [n], FemPart(u, n), stepper_dtype[W]())
 fem.solve	->message	shape	[1]	fem/solve.mojo	fields.fields.append(field_text(String("message"), messages))
-fem.estimate_error	->eta	shape	[c]	fem/estimate.mojo	_put(form.r, fields, answers, 0, [cells], FemPart(eta, cells), MEMBER_F32)
+fem.estimate_error	->eta	shape	[c]	fem/estimate.mojo	_put(form.r, fields, answers, 0, [cells], FemPart(eta, cells), stepper_dtype[W]())
 fem.mark_cells	->marked	shape	[c]	fem/estimate.mojo	_put(r, fields, answers, 0, [n], FemPart(marked, n), MEMBER_I32)
-fem.evaluate	->values	shape	[p,components]	fem/evaluate.mojo	_put(form.r, fields, answers, 0, [count, comps], FemPart(values, count * comps), MEMBER_F32)
-fem.evaluate	->gradients	shape	[p,components,coordinates]	fem/evaluate.mojo	_put(form.r, fields, answers, 1, [count, comps, gd], FemPart(slopes, count * comps * gd), MEMBER_F32)
+fem.evaluate	->values	shape	[p,components]	fem/evaluate.mojo	_put(form.r, fields, answers, 0, [count, comps], FemPart(values, count * comps), stepper_dtype[W]())
+fem.evaluate	->gradients	shape	[p,components,coordinates]	fem/evaluate.mojo	_put(form.r, fields, answers, 1, [count, comps, gd], FemPart(slopes, count * comps * gd), stepper_dtype[W]())
 fem.refine	->parents	shape	[cells]	fem/refine.mojo	more.append(MeshMore(String("parents"), FemPart(parents, count), [count], False))
 fem.refine	->cut_edges	shape	[cut,2]	fem/refine.mojo	more.append(MeshMore(String("cut_edges"), FemPart(ends, 2 * middles), [middles, 2], False))
 fem.function_space	->dof_cells	shape	[unknown_places]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [count], FemPart(holder, count), MEMBER_I32)

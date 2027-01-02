@@ -34,6 +34,8 @@ from core.step_run import StepInts
 from formats.sparse_make_body import MK_KEY_LINE, scan_room
 from formats.sparse_make_run import SparseMaker, _At
 from fem.cells import FemBody
+from fem.evaluate_cells import FV_FIRST
+from fem.form_words import form_has_numbers
 from fem.program import fem_program_item, fem_program_kernel
 from fem.reference import (
     FemElement, fem_cell_shape, fem_facet_shape, fem_facet_table, fem_gauss_count, fem_rule, fem_table, fr_words,
@@ -62,6 +64,13 @@ from usermodel.words import UH_SLOTS
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 comptime _MOST = 2147483646
+
+
+@always_inline
+def fem_step_number(step: Int, wide: Bool) -> Int:
+    """The number a launch names a finite element step by (fem/words.mojo FE_FIRST, FE_WIDE), in a call of float64 numbers (`wide`) or float32 ones."""
+    var own = fe_has_numbers(step) or form_has_numbers(step) or fr_has_numbers(step) or step >= FV_FIRST
+    return step + (FE_WIDE if wide and own else FE_FIRST)
 
 
 def fem_sized(who: String, count: Int) raises:
@@ -222,8 +231,7 @@ struct FemRunOf[W: DType](Movable):
         if count < 1:
             return
         self.flush()
-        self.m.run.run[STEP + (FE_WIDE if Self.WIDE and (fe_has_numbers(STEP) or fr_has_numbers(STEP)) else FE_FIRST)](
-            count, work, StepInts(0, a1, a2, a3, a4, a5, a6, a7))
+        self.m.run.run[fem_step_number(STEP, Self.WIDE)](count, work, StepInts(0, a1, a2, a3, a4, a5, a6, a7))
 
     def take(mut self, address: Int, count: Int, lent: Bool) raises -> Int:
         """`count` 32-bit words of the caller's, their bits as they are, into the arena: where they stand. `lent`: they lie
@@ -337,6 +345,13 @@ struct FemRunOf[W: DType](Movable):
         """`count` int32 words of 0: where they stand."""
         var at = self.m.take_ints(count)
         self.step[FE_ZERO_INTS](count, count, at)
+        return at
+
+    def zero_numbers(mut self, count: Int) raises -> Int:
+        """`count` numbers of the call, 0: their place."""
+        comptime EACH = stepper_bytes[Self.W]() // 4
+        var at = self.numbers(count)
+        self.step[FE_ZERO_INTS](EACH * count, EACH * count, EACH * at)
         return at
 
     def zero_words(mut self, count: Int) raises -> Int:

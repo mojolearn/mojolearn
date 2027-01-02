@@ -109,23 +109,22 @@ struct FemBody(StepBody):
     ):
         """Item t of a step (module note): one of the sparse constructors' below FE_FIRST, else this family's: a form given as a program's
         from FM_FIRST on (fem/form_cells.mojo), an error estimate's from FX_FIRST, a local refinement's from FR_FIRST, a function's at places from
-        FV_FIRST; the mesh's and the named forms' before. From FE_WIDE on the same over float64 numbers: a refinement's, the mesh's, the named forms'."""
+        FV_FIRST; the mesh's and the named forms' before. From FE_WIDE on the same over float64 numbers."""
         comptime if STEP < FE_FIRST:
             MakeBody.item[STEP](t, q, i, u)
-        elif STEP >= FE_WIDE + FR_FIRST:
-            RefineBody.step[STEP - FE_WIDE, True](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_WIDE:
-            Self.step[STEP - FE_WIDE, True](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_FIRST + FV_FIRST:
-            EvaluateBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_FIRST + FR_FIRST:
-            RefineBody.step[STEP - FE_FIRST, False](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_FIRST + FX_FIRST:
-            ErrorBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_FIRST + FM_FIRST:
-            FormBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
         else:
-            Self.step[STEP - FE_FIRST, False](t, q, StepInt32s(i), StepUInt64s(u))
+            comptime WIDE = STEP >= FE_WIDE
+            comptime OWN = STEP - (FE_WIDE if WIDE else FE_FIRST)
+            comptime if OWN >= FV_FIRST:
+                EvaluateBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            elif OWN >= FR_FIRST:
+                RefineBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            elif OWN >= FX_FIRST:
+                ErrorBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            elif OWN >= FM_FIRST:
+                FormBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            else:
+                Self.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
 
     @staticmethod
     @always_inline

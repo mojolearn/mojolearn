@@ -135,8 +135,8 @@ comptime FB_COUNT = 12
 #: A launch names a finite element step by FE_FIRST + its number below; under FE_FIRST the steps are the sparse constructors'
 #: own (formats/sparse_make_body.mojo MK_*), which the arena's sort, scan and merge run over the same words.
 comptime FE_FIRST = 1000
-#: and, of a float64 call, by FE_WIDE + its number where the step reads or writes a number of the call (`fe_has_numbers`): the steps over
-#: whole numbers and 64-bit words alone are one kernel for both
+#: and, of a float64 call, by FE_WIDE + its number where the step reads or writes a number of the call (`fe_has_numbers`, form_words.mojo's
+#: `form_has_numbers`, refine_cells.mojo's `fr_has_numbers`): the steps over whole numbers and 64-bit words alone are one kernel for both
 comptime FE_WIDE = 2000
 comptime FE_CHECK_INDEX = 0    # a1 at, a2 the numbers an item, a3 the bound: a number outside it is flagged and becomes 0, so no
 # step after this one reads or writes outside the arena before the host has read the flags
@@ -261,6 +261,16 @@ def copyw[WIDE: Bool](i: StepInt32s, src: Int, dst: Int):
         i.store(2 * dst + 1, i.load(2 * src + 1))
     else:
         i.store(dst, i.load(src))
+
+
+@always_inline
+def zerow[WIDE: Bool](i: StepInt32s, at: Int):
+    """0 as number `at` of the call."""
+    comptime if WIDE:
+        i.store(2 * at, Int32(0))
+        i.store(2 * at + 1, Int32(0))
+    else:
+        i.store(at, Int32(0))
 
 
 @always_inline

@@ -4,6 +4,6 @@ diff --git a/fem/error_cells.mojo b/fem/error_cells.mojo
 @@ -249,4 +249,4 @@
                          var unknown = ff(i, m.g, f, FF_BASE) + Int(i.load(map + a)) * bs + c
                          apart = dadd(apart, dmul(u.load(phi + a), u.load(q.a2 + unknown * cols + 1 + k)))
--                        apart = dsub(apart, dmul(u.load(slopes + 3 * a + k), f32w(i, q.a1 + unknown)))
+-                        apart = dsub(apart, dmul(u.load(slopes + 3 * a + k), numw[WIDE](i, q.a1 + unknown)))
 +                        apart = dsub(apart, D64_ZERO)  # SABOTAGE (s12-recovered-not-less)
                      total = dadd(total, dmul(at.w, dmul(apart, apart)))
