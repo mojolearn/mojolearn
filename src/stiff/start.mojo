@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHERE A SPREAD INTEGRATION BEGINS (lane S11): the first slope dy/dt, a consistent state of a differential-algebraic system, and the first
-step's length.
+step's length. W: the integration's word.
 
 THE SLOPE solves M y' = F(0, y): one system with M, factored once an integration, none where M is the identity.
 
@@ -18,12 +18,14 @@ not determine the algebraic variables: an index above 1.
 
 THE FIRST STEP is SciPy's `select_initial_step`, in slopes; of a differential-algebraic system, whose change of slope no evaluation gives,
 DASSL's rule: a thousandth of the span, less where the slope is steep. State: none."""
-from core.pinned_scalar import pk_a, pk_fma, pk_inf, pk_m, pk_pow, pk_q
+from core.pinned_scalar import pk_inf, pk_m
+from core.width_words import ueq, ugt, ule, ult, upos_inf
 from pkpd.implicit_coefficients import _rounding_norm
+from pkpd.width_steps import WPtr, oa, ofma, oint, om, omax, omin, onum, opow, oq
 from spectral.krylov import KrylovOps
 from core.stiff_ask import STIFF_PRE_GIVEN, STIFF_PRE_NONE
-from stiff.cells import Added, Copied, Moved, Stretched, Zero
-from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffWords
+from stiff.cells import Added, Copied, CopiedOf, Moved, Stretched, Zero, ZeroOf
+from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffArgsOf, StiffCell, StiffWordCell, StiffWords, word_bytes
 from stiff.step_cells import ScaledLess
 from stiff.system import StiffOps
 
@@ -31,44 +33,47 @@ comptime _WHERE = "mojolearn.integrate.solve_ivp"
 comptime _ITERATIONS = 12
 
 
-struct StartMoved(StiffCell):
+struct StartMoved[W: DType](StiffWordCell):
     """Newton's correction x, d: into the state a at the algebraic variables (e: 1 there, n of them) and, times s0, into the slope b at the
     others."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
-        if e[unsafe_offset=u % g.n] != Float32(0):
-            a[unsafe_offset=u] = pk_a(a[unsafe_offset=u], d[unsafe_offset=u])
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
+        if not ueq(e[unsafe_offset=u % g.n], onum[Self.E, 0.0]()):
+            a[unsafe_offset=u] = oa(a[unsafe_offset=u], d[unsafe_offset=u])
         else:
-            b[unsafe_offset=u] = pk_fma(g.s0, d[unsafe_offset=u], b[unsafe_offset=u])
+            b[unsafe_offset=u] = ofma(g.s0, d[unsafe_offset=u], b[unsafe_offset=u])
 
 
-def mass_matrix[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O]) raises -> Bool:
+def mass_matrix[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType, //](mut ops: StiffOps[DEVICE, O, W]) raises -> Bool:
     """M factored, or its numbers taken, once an integration: False where it is singular."""
     if len(ops.sys.mass) > 0 and not ops.sys.mass_ready:
-        ops.sys.mass_ready = ops.sys.matrix(ops.sys.mass_slot, Float32(1), Float32(0), Float32(0), False)
+        ops.sys.mass_ready = ops.sys.matrix(ops.sys.mass_slot, oint[W](1), oint[W](0), oint[W](0), False)
         return ops.sys.mass_ready
     return True
 
 
-def mass_solve[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], b: Int, x: Int, scale: Int,
-                                                                  bound: Float32) raises:
+def mass_solve[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType, //](mut ops: StiffOps[DEVICE, O, W], b: Int, x: Int, scale: Int,
+                                                                                bound: Scalar[W]) raises:
     """M x = b. `bound`: of x's error in the scaled norm."""
     if len(ops.sys.mass) == 0:
-        ops.sys.col.cells[Copied](ops.sys.m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=x, b=b))
+        ops.sys.col.word_cells[CopiedOf[W]](ops.sys.m, 1, StiffArgsOf[W](s0=oint[W](1)), StiffWords(a=x, b=b))
         return
     var pre = ops.sys.pre
     if pre == STIFF_PRE_GIVEN:  # (it is near the inverse of M - c J, not of M)
         ops.sys.pre = STIFF_PRE_NONE
-    var made = mass_matrix(ops) and ops.solve(ops.sys.mass_slot, b, x, scale, bound)
+    var made = mass_matrix(ops) and ops.solve(ops.sys.mass_slot, b, x, scale, bound, True)
     ops.sys.pre = pre
-    if not made or not (ops.sys.norm(x, scale, Float32(0)) < pk_inf()):
+    if not made or not ult(ops.sys.norm(x, scale, oint[W](0)), upos_inf[W]()):
         raise Error("ValueError: " + String(_WHERE) + ": mass is singular, and not by empty rows and columns: the algebraic equations of a "
                     + "differential-algebraic system are the empty rows of its mass")
 
 
-def consistent_start[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], y: Int, f: Int, slope: Int, scale: Int,
-                                                                        span: Float32, tol: Float32, t: Float32 = 0.0) raises:
+def consistent_start[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType, //](
+    mut ops: StiffOps[DEVICE, O, W], y: Int, f: Int, slope: Int, scale: Int, span: Scalar[W], tol: Scalar[W], t: Scalar[W]) raises:
     """f = F(t, y) and `slope` = dy/dt there, y made consistent first. J is the one at the start when this returns. `span`: the time to go, over
     which an error e of the slope moves the state by at most span e: its bound is Newton's for a state, divided by it."""
     var m = ops.sys.m
@@ -76,31 +81,32 @@ def consistent_start[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops:
     ops.sys.linearize(t, y)
     if ops.sys.algebraic == 0:
         ops.sys.slope([t], y, f)
-        mass_solve(ops, f, slope, scale, pk_q(tol, span))
+        mass_solve(ops, f, slope, scale, oq(tol, span))
         return
     var x = ops.sys.start_room()
-    var r = x + 4 * m
-    var massed = r + 4 * m
-    var h = pk_m(Float32(1e-3), span)
-    ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=slope))
-    var old = pk_inf()
+    var r = x + word_bytes[W]() * m
+    var massed = r + word_bytes[W]() * m
+    var h = om(onum[W, 1e-3](), span)
+    var tenth = om(tol, onum[W, 0.1]())
+    ops.sys.col.word_cells[ZeroOf[W]](m, 1, StiffArgsOf[W](), StiffWords(a=slope))
+    var old = upos_inf[W]()
     for _ in range(_ITERATIONS):  # driver-loop: over Newton's iterations
         ops.sys.slope([t], y, f)
         var product = ops.sys.mass_of(slope, ops.sys.B, massed)
-        ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=f, c=product))
-        ops.sys.col.cells[Stretched](m, 1, StiffArgs(s0=h), StiffWords(a=r, b=r))
-        if (not ops.sys.matrix(0, Float32(1), h, Float32(0), False, True)
-                or not ops.solve(0, r, x, scale, pk_m(tol, Float32(0.1)))):
+        ops.sys.col.word_cells[ScaledLess[W]](m, 2, StiffArgsOf[W](s0=oint[W](1)), StiffWords(a=r, b=f, c=product))
+        ops.sys.col.word_cells[Stretched[W]](m, 1, StiffArgsOf[W](s0=h), StiffWords(a=r, b=r))
+        if (not ops.sys.matrix(0, oint[W](1), h, oint[W](0), False, True)
+                or not ops.solve(0, r, x, scale, tenth)):
             break
-        var size = ops.sys.norm(x, scale, Float32(1))
-        if not (size < pk_inf()):
+        var size = ops.sys.norm(x, scale, oint[W](1))
+        if not ult(size, upos_inf[W]()):
             break
-        ops.sys.col.cells[StartMoved](m, 3, StiffArgs(n=ops.sys.n, s0=pk_q(Float32(1), h)), StiffWords(a=y, b=slope, d=x, e=ops.sys.mask))
-        if size <= max(pk_m(tol, Float32(0.1)), _rounding_norm(ops.sys.rtol)):
+        ops.sys.col.word_cells[StartMoved[W]](m, 3, StiffArgsOf[W](n=ops.sys.n, s0=oq(oint[W](1), h)), StiffWords(a=y, b=slope, d=x, e=ops.sys.mask))
+        if ule(size, omax(tenth, _rounding_norm(ops.sys.rtol))):
             ops.sys.slope([t], y, f)
             ops.sys.linearize(t, y)
             return
-        if size > Float32(2) * old:
+        if ugt(size, om(oint[W](2), old)):
             break
         old = size
         ops.sys.linearize(t, y)  # (Newton's own matrix at each iterate: the start may be far from consistent)
@@ -114,7 +120,7 @@ struct JumpMoved(StiffCell):
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
         var part = g.s0 if e[unsafe_offset=u % g.n] != Float32(0) else Float32(1)
-        a[unsafe_offset=u] = pk_fma(part, d[unsafe_offset=u], a[unsafe_offset=u])
+        a[unsafe_offset=u] = ofma(part, d[unsafe_offset=u], a[unsafe_offset=u])
 
 
 struct Algebraic(StiffCell):
@@ -131,7 +137,8 @@ def adjoint_jump[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: Sti
         M^T z - J^T (z at the algebraic equations) = given,
     its numbers at the differential equations the jump of a there, those at the algebraic ones, which are also left in `held`, the multipliers
     by which the loss reads the algebraic variables as functions of the others and of args (Cao, Li, Petzold and Serban, section 3.2). The system is
-    a start's (module note), of the transposes, whose algebraic unknowns are the multipliers / h; what a solve leaves over is corrected."""
+    a start's (module note), of the transposes, whose algebraic unknowns are the multipliers / h; what a solve leaves over is corrected. Of a
+    gradient, which is float32's."""
     var m = ops.sys.m
     var n = ops.sys.n
     ops.sys.scale(given, 0, scale)
@@ -162,38 +169,39 @@ def adjoint_jump[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: Sti
         ops.sys.product(held, ops.sys.B, x)
         ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=r, b=given, c=x))
         var product = ops.sys.mass_of(z, ops.sys.B, massed)
-        ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=r, c=product))
+        ops.sys.col.word_cells[ScaledLess[DType.float32]](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=r, c=product))
     raise Error("ValueError: mojolearn.integrate.solve_ivp_vjp: the algebraic equations of this mass do not determine the variables without a "
                 + "derivative at a time of t_eval, so the loss has no gradient there")
 
 
-def first_step_of[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], y: Int, f: Int, slope: Int, scale: Int,
-                                                                     t: Float32, span: Float32, most: Float32, order: Int) raises -> Float32:
+def first_step_of[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType, //](
+    mut ops: StiffOps[DEVICE, O, W], y: Int, f: Int, slope: Int, scale: Int, t: Scalar[W], span: Scalar[W], most: Scalar[W],
+    order: Int) raises -> Scalar[W]:
     """The first step from time t, `span` to go (pkpd/ode_bodies.mojo `_select_initial_step`, and DASSL's rule)."""
     var m = ops.sys.m
     ops.sys.scale(y, 0, scale)
-    var d1 = ops.sys.norm(slope, scale, Float32(1))
+    var d1 = ops.sys.norm(slope, scale, oint[W](1))
     if ops.sys.algebraic > 0:
-        var h = pk_m(Float32(1e-3), span)
-        if pk_m(d1, h) > Float32(0.5):
-            h = pk_q(Float32(0.5), d1)
-        return min(h, most)
-    var d0 = ops.sys.norm(y, scale, Float32(1))
-    var h0 = Float32(1e-6)
-    if not (d0 < Float32(1e-5) or d1 < Float32(1e-5)):
-        h0 = pk_m(Float32(0.01), pk_q(d0, d1))
-    h0 = min(h0, span)
+        var h = om(onum[W, 1e-3](), span)
+        if ugt(om(d1, h), onum[W, 0.5]()):
+            h = oq(onum[W, 0.5](), d1)
+        return omin(h, most)
+    var d0 = ops.sys.norm(y, scale, oint[W](1))
+    var h0 = onum[W, 1e-6]()
+    if not (ult(d0, onum[W, 1e-5]()) or ult(d1, onum[W, 1e-5]())):
+        h0 = om(onum[W, 0.01](), oq(d0, d1))
+    h0 = omin(h0, span)
     var ahead = ops.sys.start_room()
-    var changed = ahead + 4 * m
-    var moved = changed + 4 * m
-    ops.sys.col.cells[Moved](m, 2, StiffArgs(s0=h0), StiffWords(a=ahead, b=y, c=slope))
-    ops.sys.slope([pk_a(t, h0)], ahead, changed)
-    ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=changed, b=changed, c=f))
-    mass_solve(ops, changed, moved, scale, pk_m(Float32(0.01), d1))  # (a hundredth of the slope's own size)
-    var d2 = pk_q(ops.sys.norm(moved, scale, Float32(1)), h0)
-    var h1: Float32
-    if d1 <= Float32(1e-15) and d2 <= Float32(1e-15):
-        h1 = max(Float32(1e-6), pk_m(h0, Float32(1e-3)))
+    var changed = ahead + word_bytes[W]() * m
+    var moved = changed + word_bytes[W]() * m
+    ops.sys.col.word_cells[Moved[W]](m, 2, StiffArgsOf[W](s0=h0), StiffWords(a=ahead, b=y, c=slope))
+    ops.sys.slope([oa(t, h0)], ahead, changed)
+    ops.sys.col.word_cells[ScaledLess[W]](m, 2, StiffArgsOf[W](s0=oint[W](1)), StiffWords(a=changed, b=changed, c=f))
+    mass_solve(ops, changed, moved, scale, om(onum[W, 0.01](), d1))  # (a hundredth of the slope's own size)
+    var d2 = oq(ops.sys.norm(moved, scale, oint[W](1)), h0)
+    var h1: Scalar[W]
+    if ule(d1, onum[W, 1e-15]()) and ule(d2, onum[W, 1e-15]()):
+        h1 = omax(onum[W, 1e-6](), om(h0, onum[W, 1e-3]()))
     else:
-        h1 = pk_pow(pk_q(Float32(0.01), max(d1, d2)), pk_q(Float32(1), Float32(order + 1)))
-    return min(min(min(pk_m(Float32(100), h0), h1), span), most)
+        h1 = opow(oq(onum[W, 0.01](), omax(d1, d2)), oq(oint[W](1), oint[W](order + 1)))
+    return omin(omin(omin(om(oint[W](100), h0), h1), span), most)

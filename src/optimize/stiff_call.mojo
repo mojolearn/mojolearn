@@ -31,7 +31,7 @@ from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_ints, f5_mint, f5_shape_text
 from core.member_dtypes import MEMBER_U32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
-from core.pinned_scalar import pk_log, pk_q
+from core.pinned_scalar import pk_log
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.sparse_admit import SPARSE_LAYOUT_BIT
@@ -44,12 +44,13 @@ from optimize.stepper_answer import stepper_finite, stepper_first_step, stepper_
 from optimize.stepper_call import STEPPER_FLOAT64, stepper_checked, stepper_times, stepper_tolerance, stepper_wrong
 from optimize.words import IVJ_EXACT
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RADAU
+from pkpd.width_steps import onumber, oword
 from core.stiff_ask import (
     SOLVE_AUTO, SOLVE_CG, SOLVE_SPARSE, STIFF_ARK, STIFF_BDF, STIFF_ETDRK4, STIFF_EULER, STIFF_PRE_GIVEN, STIFF_PRE_NONE, STIFF_RADAU,
     StiffAsk, StiffMatrix,
 )
 from stiff.seam_stiff import seam_stiff
-from usermodel.lower import um_plan_header, um_pull_plan
+from usermodel.lower import um_plan_header, um_pull_plan, um_widen_plan
 from usermodel.words import UH_OUTN
 
 comptime OPTIMIZE_FN_SOLVE_IVP_VJP = 35
@@ -167,8 +168,9 @@ def _matrix(a: F5IntPtr, q: F5IntPtr, address: Int, dtype_at: Int, rows_at: Int,
     return StiffMatrix(a[unsafe_offset=address], dtype, 0)
 
 
-def _plan(handle: Int, name: String, n: Int, nargs: Int, where: String) raises -> List[Float32]:
-    """A program of the call, its inputs and its answer checked."""
+def _plan(handle: Int, name: String, n: Int, nargs: Int, where: String, double: Bool, mut wide: List[UInt64]) raises -> List[Float32]:
+    """A program of the call, its inputs and its answer checked; in `wide` its plan with the numbers as they were written, of a float64 call
+    (`double`)."""
     var given = GivenProgram(handle)
     if given.asks():
         raise Error("ValueError: " + where + ": the program of " + name + " calls functions of the library: one large state is integrated by programs of "
@@ -177,6 +179,8 @@ def _plan(handle: Int, name: String, n: Int, nargs: Int, where: String) raises -
     if um_plan_header(plan, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of " + name + " answers " + String(um_plan_header(plan, UH_OUTN)) + " values; dy/dt has the "
                     + String(n) + " of y0")
+    if double:
+        wide = um_widen_plan(plan, given.wide)
     return plan^
 
 
@@ -189,8 +193,16 @@ def _no_resets(a: F5IntPtr, q: F5IntPtr, where: String) raises:
                     + "each, or give none of those")
 
 
-def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, slopes: Int) raises -> StiffAsk:
-    """The request read, in solve_ivp's order of refusals, then the programs."""
+def _numbers[W: DType, //](words: List[Scalar[W]]) -> List[Float64]:
+    """The numbers the words hold: the ask's own form of them (core/stiff_ask.mojo THE WORD)."""
+    var made = List[Float64](capacity=len(words))
+    for k in range(len(words)):  # admission: the times, or atol
+        made.append(onumber(words[k]))
+    return made^
+
+
+def _asked[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, slopes: Int) raises -> StiffAsk:
+    """The request read, in solve_ivp's order of refusals, then the programs. W: the integration's word, y0's and args' here."""
     if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0:
         raise Error("TypeError: " + where + ": t_span and y0 are required")
     var word = q[unsafe_offset=_I_METHOD]
@@ -209,7 +221,7 @@ def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, s
         raise Error("ValueError: " + where + ": linear, mass, M, fun_implicit, linear_solver, preconditioner and contour_points belong to an implicit "
                     + "step: " + ("method='BDF' has it here" if slopes > 0 else "use method='BDF', 'Radau', 'ARK324L2SA', 'ExponentialEuler' or 'ETDRK4'"))
     var exponential = method == STIFF_EULER or method == STIFF_ETDRK4
-    var clock = stepper_span(a[unsafe_offset=1], opt_shape(q, 1), where)
+    var clock = stepper_span[W](a[unsafe_offset=1], opt_shape(q, 1), where)
     var shape = opt_shape(q, 0)
     if len(shape) != 1 and len(shape) != 2:
         raise Error("ValueError: `y0` must be 1-dimensional.")
@@ -218,6 +230,7 @@ def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, s
     if B < 1 or n < 1:
         raise Error("ValueError: " + where + ": y0 is empty")
     var ask = StiffAsk(method, n, B * (1 + slopes))
+    ask.wide = W == DType.uint64
     ask.points = B
     ask.slopes = slopes
     ask.is_batch = len(shape) == 2
@@ -226,9 +239,9 @@ def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, s
     ask.y0 = a[unsafe_offset=0]
     ask.y0_there = on_device(q[unsafe_offset=I_DTYPE])
     if a[unsafe_offset=2] != 0:
-        ask.times = stepper_times(f5_floats(a[unsafe_offset=2]), opt_shape(q, 2), clock.t0, clock.tf)
+        ask.times = _numbers(stepper_times[W](f5_floats(a[unsafe_offset=2]), opt_shape(q, 2), clock.t0, clock.tf))
         ask.t_eval = a[unsafe_offset=2]
-    if not stepper_finite(ask.y0, B * n, ask.y0_there):
+    if not stepper_finite[W](ask.y0, B * n, ask.y0_there):
         raise Error("ValueError: All components of the initial state `y0` must be finite.")
     if not grad and slopes == 0:
         if q[unsafe_offset=_I_EVENTS] != 0 or q[unsafe_offset=_I_DENSE] != 0:
@@ -244,19 +257,21 @@ def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, s
     var max_step = f[unsafe_offset=_F_MAX]
     if not (max_step > Float64(0)):
         raise Error("ValueError: `max_step` must be positive.")
-    ask.max_step = Float32(max_step)
-    var tol = List[Float32](capacity=n)
+    ask.max_step = onumber(oword[W](max_step))
+    var tol = List[Scalar[W]](capacity=n)
     stepper_tolerance(a[unsafe_offset=_A_RTOL], q[unsafe_offset=_I_RTOL], q[unsafe_offset=_I_RTOL_COUNT], f[unsafe_offset=_F_RTOL], n,
                       "ValueError: " + where + ": rtol must be a number or hold one for each of the " + String(n) + " components of y0", tol)
     stepper_rtol_floor(tol, n, ask.notices)
     stepper_one_rtol(tol, n, String("BDF") if method == STIFF_BDF else (String("Radau") if method == STIFF_RADAU else String("ARK324L2SA")), where)
-    ask.rtol = tol[0]
+    ask.rtol = onumber(tol[0])
+    var absolute = List[Scalar[W]](capacity=n)
     stepper_tolerance(a[unsafe_offset=_A_ATOL], q[unsafe_offset=_I_ATOL], q[unsafe_offset=_I_ATOL_COUNT], f[unsafe_offset=_F_ATOL], n,
-                      "ValueError: `atol` has wrong shape.", ask.atol)
+                      "ValueError: `atol` has wrong shape.", absolute)
+    ask.atol = _numbers(absolute)
     for i in range(n):  # admission: atol
-        if not (ask.atol[i] >= Float32(0)):
+        if not (ask.atol[i] >= 0.0):
             raise Error("ValueError: `atol` must be positive.")
-    ask.first_step = stepper_first_step(q[unsafe_offset=_I_FIRST_GIVEN] != 0, f[unsafe_offset=_F_FIRST], clock)
+    ask.first_step = onumber(stepper_first_step(q[unsafe_offset=_I_FIRST_GIVEN] != 0, f[unsafe_offset=_F_FIRST], clock))
     if f[unsafe_offset=_F_LBAND] != -1.0 or f[unsafe_offset=_F_LBAND + 1] != -1.0 or f[unsafe_offset=_F_LBAND + 2] != -1.0:
         if not grad and slopes == 0:
             ask.notices.append("The following arguments have no effect for a chosen solver: `lband`, `uband`, `min_step`.")
@@ -286,10 +301,12 @@ def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, s
         # (1.0469 N is the contour's whole exponent: stiff/steps_etd.mojo `contour_reach`)
         if not (contour >= 4.0 and contour <= 32.0) or Float64(Int(contour)) != contour or Int(contour) % 2 != 0:
             raise Error("ValueError: " + where + ": contour_points must be an even whole number from 4 to 32")
-        if Float64(pk_log(pk_q(Float32(10), ask.rtol))) >= 1.0469 * contour:
-            raise Error("ValueError: " + where + ": a contour of " + String(Int(contour)) + " points does not reach rtol: its error falls as "
-                        + "2.85 ** -contour_points, which must be under a tenth of rtol; give more points")
         ask.contour = Int(contour)
+    elif exponential and ask.wide:
+        ask.contour = 32  # (float32's own 16 reach 5e-8)
+    if ask.contour != 0 and Float64(pk_log(Float32(10.0 / ask.rtol))) >= 1.0469 * Float64(ask.contour):
+        raise Error("ValueError: " + where + ": a contour of " + String(ask.contour) + " points does not reach rtol: its error falls as "
+                    + "2.85 ** -contour_points, which must be under a tenth of rtol; give " + ("a larger rtol" if ask.contour == 32 else "more points"))
     # the programs
     var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
     ask.nargs = nargs
@@ -313,9 +330,9 @@ def _asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, grad: Bool, s
     var f_name = String("fun_implicit") if apart else String("fun")
     var g_name = String("fun") if apart else String("fun_implicit")
     if f_handle != 0:
-        ask.fun = _plan(f_handle, f_name, n, nargs, where)
+        ask.fun = _plan(f_handle, f_name, n, nargs, where, ask.wide, ask.fun_wide)
     if g_handle != 0:
-        ask.beside = _plan(g_handle, g_name, n, nargs, where)
+        ask.beside = _plan(g_handle, g_name, n, nargs, where, ask.wide, ask.beside_wide)
     if grad:
         if f_handle != 0:
             ask.pull = um_pull_plan(opt_objective_record(f_handle, where, stepper_wrong(f_name)), n)
@@ -334,20 +351,25 @@ def _noted(mut ask: StiffAsk, result: Int) raises:
 
 
 def stiff_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """integrate.solve_ivp's call as a spread integration, which is float32: y0 and args, float32 or float64 (lane S10), are narrowed once where
-    they lie (optimize/ivp_lent.mojo `StepperGiven`), themselves where they came in it."""
-    var where = String("mojolearn.integrate.solve_ivp")
+    """integrate.solve_ivp's call as a spread integration, in float32 or, with dtype='float64', in float64."""
     if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
-        raise Error("ValueError: " + where + ": dtype='float64' is served by the dense steps: with linear, mass, M, fun_implicit, linear_solver, "
-                    + "preconditioner or a sparse jac_sparsity the integration is float32")
-    var y0 = StepperGiven[DType.float32](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=I_DTYPE])
-    var args = StepperGiven[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])
+        _ivp_run[DType.uint64](a, q, f, result)
+    else:
+        _ivp_run[DType.float32](a, q, f, result)
+
+
+def _ivp_run[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """W, the integration's word: y0 and args, float32 or float64 (lane S10), are turned into it once where they lie (optimize/ivp_lent.mojo
+    `StepperGiven`), themselves where they came in it."""
+    var where = String("mojolearn.integrate.solve_ivp")
+    var y0 = StepperGiven[W](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=I_DTYPE])
+    var args = StepperGiven[W](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])
     var addresses = List[Int](capacity=_ADDRESSES)
     for k in range(_ADDRESSES):  # small-loop(the request's addresses)
         addresses.append(a[unsafe_offset=k])
     addresses[0] = y0.address
     addresses[3] = args.address
-    var ask = _asked(f5_ints(Int(addresses.unsafe_ptr())), q, f, where, False, 0)
+    var ask = _asked[W](f5_ints(Int(addresses.unsafe_ptr())), q, f, where, False, 0)
     _ = len(addresses)  # (read through its address above)
     seam_stiff(ask)
     _ = y0^  # (read through their addresses by the integration)

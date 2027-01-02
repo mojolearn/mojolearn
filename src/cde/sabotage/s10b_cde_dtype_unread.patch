@@ -1,10 +1,8 @@
 diff --git a/cde/request.mojo b/cde/request.mojo
 --- a/cde/request.mojo
 +++ b/cde/request.mojo
-@@ -85,5 +85,5 @@
- def asks_wide(q: F5IntPtr) -> Bool:
+@@ -86,2 +86,4 @@
      """Whether the call asked for float64."""
--    return q[unsafe_offset=I_WORD] == STEPPER_FLOAT64
-+    return q[unsafe_offset=I_WORD] == -1  # SABOTAGE s10b-cde-dtype-unread: every call is float32
-
-
++    if q[unsafe_offset=I_WORD] != -1:  # SABOTAGE s10b-cde-dtype-unread: every call is float32
++        return False
+     return q[unsafe_offset=I_WORD] == STEPPER_FLOAT64

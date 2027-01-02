@@ -170,18 +170,19 @@ def _gained[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps
 
 def _forward[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], ask: StiffAsk, mut taken: StiffTaken) raises:
     var most = stiff_most_step(ask)
+    var times = ask.words(ask.times)
     if ask.method == STIFF_BDF:
         var steps = BdfSteps(ops, most)
-        stiff_integrate(ops, steps, ask, ask.times, taken, True)
+        stiff_integrate[BdfSteps](ops, steps, ask, times, taken, True)
     elif ask.method == STIFF_RADAU:
         var steps = RadauSteps(ops, most)
-        stiff_integrate(ops, steps, ask, ask.times, taken, True)
+        stiff_integrate[RadauSteps](ops, steps, ask, times, taken, True)
     elif ask.method == STIFF_ARK:
         var steps = ArkSteps(ops, most)
-        stiff_integrate(ops, steps, ask, ask.times, taken, True)
+        stiff_integrate[ArkSteps](ops, steps, ask, times, taken, True)
     else:
         var steps = EtdSteps(ops, most, ask.method == STIFF_ETDRK4, etd_points(ask.contour))
-        stiff_integrate(ops, steps, ask, ask.times, taken, True)
+        stiff_integrate[EtdSteps](ops, steps, ask, times, taken, True)
 
 
 def _size_of_mass[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], ones: Int, room: Int) raises -> Float32:
@@ -203,7 +204,7 @@ def stiff_gradient[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: Stiff
     _forward(ops, ask, taken)
     if taken.state != PK_ODE_OK:
         raise Error("ValueError: " + String(where) + ": the integration does not reach the end of t_span, so it has no gradient")
-    var times = ask.times.copy() if ask.t_eval != 0 else taken.path.times.copy()
+    var times = ask.words(ask.times) if ask.t_eval != 0 else taken.path.times.copy()
     if len(times) != ask.columns:
         raise Error("ValueError: " + String(where) + ": grad_y holds " + String(ask.columns) + " times; y has " + String(len(times)))
     var span = ask.span()
@@ -236,7 +237,7 @@ def stiff_gradient[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: Stiff
                                 StiffWords(a=w, b=seeds, e=slope_w))
     var size = rev.sys.largest_norm(seeds, ones, ask.B * ask.columns) if len(times) > 0 else Float32(0)
     if size > Float32(0):
-        var least = max(pk_m(ask.rtol, pk_q(size, _size_of_mass(rev, ones, room))), Float32(1e-30))
+        var least = max(pk_m(Float32(ask.rtol), pk_q(size, _size_of_mass(rev, ones, room))), Float32(1e-30))
         rev.sys.atol = rev.sys.col.put(List[Float32](length=ask.n, fill=least))
         rev.sys.atol_least = least
         var steps = BdfSteps(rev, span)

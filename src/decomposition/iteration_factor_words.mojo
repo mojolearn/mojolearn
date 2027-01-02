@@ -20,4 +20,6 @@ comptime ITER_CLOSE = 3
 #: a second factorization beside an open one, of a matrix in the same structure, whose analysis it takes. ints [the handle of the open
 #: one, which has factored numbers] -> the new handle
 comptime ITER_BESIDE = 4
-comptime ITER_OPERATION_COUNT = 5
+#: ITER_SOLVE between two vectors of float64 words: nothing is rounded between them and the factors' own words. Enqueued
+comptime ITER_SOLVE_WIDE = 5
+comptime ITER_OPERATION_COUNT = 6

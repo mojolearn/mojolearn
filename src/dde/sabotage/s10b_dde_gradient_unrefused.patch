@@ -1,7 +1,7 @@
 diff --git a/dde/rules_dde.mojo b/dde/rules_dde.mojo
 --- a/dde/rules_dde.mojo
 +++ b/dde/rules_dde.mojo
-@@ -50,5 +50,5 @@
+@@ -51,5 +51,5 @@
      if call.output != _Y or not rule_named_only(call, allowed):
          return False
 -    if call.text("dtype", String("")) == "float64":  # (the gradient is float32's: `dde_rule_words` says so)

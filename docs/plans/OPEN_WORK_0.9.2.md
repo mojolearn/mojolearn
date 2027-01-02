@@ -1808,17 +1808,18 @@ one state or a batch. What is left, each able to start at once:
 
 `dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
 integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with every method,
-its `dense_output` and `OdeSolution`, the six solver classes, `integrate.odeint`, every integrator of `integrate.ode`, `cde.cdeint` and its interpolations, `sde.sdeint` and
+the large-state form (`stiff/`: sparse factorization, GMRES, BiCGStab, CG) among them, its `dense_output` and `OdeSolution`, the six solver classes, `integrate.odeint`, every integrator of `integrate.ode`, `cde.cdeint` and its interpolations, `sde.sdeint` and
 `brownian_interval`, the meshes and assemblies of `fem`, every solver of `pde` (the Fourier pass of `x_fft/` is over the word too) and `pde.method_of_lines`, and
 `dde.solve_dde`, `mechanics.solve_hamiltonian`, `dae.solve_dae` and `dae.consistent_initial_conditions`. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
 refused in words. What is left:
 
-1. The unit of large stiff states (`stiff/`, `optimize/stiff_call.mojo`), which refuses `dtype='float64'` today.
+1. `linear` and `mass` as a `LinearOperator` in `solve_ivp`'s large-state form, refused in float64 (matrices are served): it needs 4.
 2. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 3.
 3. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
 4. `fem.assemble_operator` in float64: a linear operator's stored numbers are float32 in every kind of it (`operators/words.mojo`,
    `held.mojo`, `steps.mojo`), so the float64 is the operators' first.
 5. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
+6. `sde.sdeint`'s jumps in float64 (`sde/jump_body.mojo`, `sde/jump_run.mojo`), refused in words today.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

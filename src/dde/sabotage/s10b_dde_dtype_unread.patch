@@ -1,7 +1,7 @@
 diff --git a/dde/dde_entry.mojo b/dde/dde_entry.mojo
 --- a/dde/dde_entry.mojo
 +++ b/dde/dde_entry.mojo
-@@ -808,5 +808,5 @@
+@@ -838,5 +838,5 @@
          var f = f5_floats(ff)
          if operation == DDE_FN_SOLVE:
 -            if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # (which word: one test a call)

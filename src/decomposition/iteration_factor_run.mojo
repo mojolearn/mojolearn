@@ -30,7 +30,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
-from decomposition.iteration_factor_words import ITER_BESIDE, ITER_CLOSE, ITER_FACTOR, ITER_OPEN, ITER_OPERATION_COUNT, ITER_SOLVE
+from decomposition.iteration_factor_words import (
+    ITER_BESIDE, ITER_CLOSE, ITER_FACTOR, ITER_OPEN, ITER_OPERATION_COUNT, ITER_SOLVE, ITER_SOLVE_WIDE,
+)
 from decomposition.sparse_column_lu_run import DROP_AREA, ColumnRules, column_lu_on
 from decomposition.sparse_lu_order import PERMC_SHALLOW
 from decomposition.sparse_lu_plan import ColumnTree, LuPlan, column_tree
@@ -42,36 +44,41 @@ from decomposition.structured_run import StWords, st_wait
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from max.gpu.host import DeviceBuffer
 from core.device_lent import device_view
-from x_decomp.cells import F32Ptr
 
 
 @always_inline
-def side_cell[OUT: Bool](u: Int, words: StPtr, vector: F32Ptr):
-    """A word of a right side widened, or (OUT) of a solution rounded once."""
+def side_cell[OUT: Bool, W: DType](u: Int, words: StPtr, vector: MutPointer[Scalar[W], MutAnyOrigin]):
+    """A word of a right side widened, or (OUT) of a solution rounded once; of float64 vectors (W uint64) the word itself."""
     comptime if OUT:
-        vector[unsafe_offset=u] = dto_f32(words[unsafe_offset=u])
+        comptime if W == DType.uint64:
+            vector[unsafe_offset=u] = rebind[Scalar[W]](words[unsafe_offset=u])
+        else:
+            vector[unsafe_offset=u] = rebind[Scalar[W]](dto_f32(words[unsafe_offset=u]))
     else:
-        words[unsafe_offset=u] = dfrom_f32(vector[unsafe_offset=u])
+        comptime if W == DType.uint64:
+            words[unsafe_offset=u] = rebind[UInt64](vector[unsafe_offset=u])
+        else:
+            words[unsafe_offset=u] = dfrom_f32(rebind[Float32](vector[unsafe_offset=u]))
 
 
-def iteration_side_kernel[OUT: Bool](words: StPtr, vector: F32Ptr, count: Int64):
+def iteration_side_kernel[OUT: Bool, W: DType](words: StPtr, vector: MutPointer[Scalar[W], MutAnyOrigin], count: Int64):
     var u = _gid()
     if u < Int(count):
-        side_cell[OUT](u, words, vector)
+        side_cell[OUT, W](u, words, vector)
 
 
-def _side[OUT: Bool, DEVICE: Bool](words: StPtr, vector: F32Ptr, count: Int) raises:
+def _side[OUT: Bool, DEVICE: Bool, W: DType](words: StPtr, vector: MutPointer[Scalar[W], MutAnyOrigin], count: Int) raises:
     """One launch, or one split over the cores. Nothing waits."""
     comptime if DEVICE:
-        process_ctx[TD_CTX_SLOT]().enqueue_function[iteration_side_kernel[OUT]](words, vector, Int64(count), grid_dim=_grid(count),
-                                                                                block_dim=GE_TPB)
+        process_ctx[TD_CTX_SLOT]().enqueue_function[iteration_side_kernel[OUT, W]](words, vector, Int64(count), grid_dim=_grid(count),
+                                                                                   block_dim=GE_TPB)
     else:
         var tasks = sp_tasks(count, count)
         var chunk = host_predict_chunk(count, tasks)
 
         def part(t: Int) {imm words, imm vector, imm count, imm chunk}:
             for u in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's words
-                side_cell[OUT](u, words, vector)
+                side_cell[OUT, W](u, words, vector)
 
         host_parallelize(part, tasks)
 
@@ -157,19 +164,19 @@ struct IterationFactor[DEVICE: Bool](Movable):
             self.solver[0].remake(self.a, self.turned)
         return self.solver[0].singular
 
-    def solve(mut self, src: Int, dst: Int) raises:
-        """Three launches beside the factors' own sweeps."""
+    def solve[W: DType](mut self, src: Int, dst: Int) raises:
+        """Three launches beside the factors' own sweeps. W: the two vectors' word, float32 or uint64 (a float64's bits)."""
         var n = self.a.rows
-        var given = F32Ptr(unsafe_from_address=src)
-        var answer = F32Ptr(unsafe_from_address=dst)
+        var given = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=src)
+        var answer = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=dst)
         if self.incomplete:
-            _side[False, Self.DEVICE](self.y.at(), given, n)
+            _side[False, Self.DEVICE, W](self.y.at(), given, n)
             _ = self.plan[0].solve(self.y, 1)
-            _side[True, Self.DEVICE](self.y.at(), answer, n)
+            _side[True, Self.DEVICE, W](self.y.at(), answer, n)
             return
-        _side[False, Self.DEVICE](self.solver[0].y_at(), given, n)
+        _side[False, Self.DEVICE, W](self.solver[0].y_at(), given, n)
         self.solver[0].solve(1)
-        _side[True, Self.DEVICE](self.solver[0].y_at(), answer, n)
+        _side[True, Self.DEVICE, W](self.solver[0].y_at(), answer, n)
 
 
 # ---------------------------------------------------------------- the entry
@@ -190,17 +197,20 @@ def _owned[DEVICE: Bool, //](var made: IterationFactor[DEVICE]) -> Int:
 
 def iteration_factor_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                                       context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The five operations (decomposition/iteration_factor_words.mojo) on the column DEVICE names."""
+    """The six operations (decomposition/iteration_factor_words.mojo) on the column DEVICE names."""
     try:
         if operation < 0 or operation >= ITER_OPERATION_COUNT or not pp or not result:
             raise Error("RuntimeError: mojolearn core: unknown iteration matrix request " + String(operation))
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var answer = 0
-        if operation == ITER_SOLVE:
+        if operation == ITER_SOLVE or operation == ITER_SOLVE_WIDE:
             if na != 2 or np != 1:
                 raise Error("RuntimeError: mojolearn core: the iteration matrix request layout differs")
-            _held[DEVICE](q[unsafe_offset=0])[].solve(a[unsafe_offset=0], a[unsafe_offset=1])
+            if operation == ITER_SOLVE:
+                _held[DEVICE](q[unsafe_offset=0])[].solve[DType.float32](a[unsafe_offset=0], a[unsafe_offset=1])
+            else:
+                _held[DEVICE](q[unsafe_offset=0])[].solve[DType.uint64](a[unsafe_offset=0], a[unsafe_offset=1])
         elif operation == ITER_FACTOR:
             if na != 1 or np != 1:
                 raise Error("RuntimeError: mojolearn core: the iteration matrix request layout differs")

@@ -4,15 +4,16 @@
 `bdf_step_of` has it, decision for decision, with each of its loops over components a launch over them and its dense inverse a solve of
 stiff/system.mojo's. The matrix M - c J is made when the step, the order or the Jacobian changed, and kept otherwise, as there.
 
-THE COST of a Newton iteration: F, one solve, one norm (the one read). State: none."""
-from core.pinned_scalar import pk_a, pk_finite, pk_fma, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
+THE COST of a Newton iteration: F, one solve, one norm (the one read). W: the integration's word. State: none."""
+from core.width_words import uge, ugt, ule, ult, upos_inf
 from pkpd.implicit_coefficients import (
-    PK_ODE_NONFINITE, PK_ODE_OK, PK_ODE_TOO_SMALL, _MAX_FACTOR, _MAX_ORDER, _MIN_FACTOR, _NEWTON_MAXITER, _SAFETY, _bdf_alpha,
-    _bdf_error_const, _compute_r, _norm_factor, _rounding_norm,
+    PK_ODE_NONFINITE, PK_ODE_OK, PK_ODE_TOO_SMALL, _MAX_ORDER, _NEWTON_MAXITER, _bdf_alpha, _bdf_error_const, _compute_r, _norm_factor,
+    _rounding_norm,
 )
+from pkpd.width_steps import WPtr, oa, ofinite, ofma, oint, om, omax, omin, onum, opow, oq, os
 from spectral.krylov import KrylovOps
-from stiff.cells import Added, Combined
-from stiff.column import FPtr, StiffArgs, StiffWords
+from stiff.cells import AddedOf, Combined
+from stiff.column import StiffArgsOf, StiffWords, word_bytes
 from stiff.start import consistent_start, first_step_of
 from stiff.step_cells import AddedBoth, BdfAccept, BdfBegin, BdfChanged, BdfPredict, ScaledLess
 from stiff.steps import StiffSteps, least_step, newton_bound
@@ -20,10 +21,12 @@ from stiff.system import StiffOps
 
 #: a correction whose scaled norm is under this is good enough where an algebraic equation's rounding keeps Newton's rate near 1
 #: (pkpd/ode_bodies.mojo `_NOISE_NORM`)
-comptime NOISE_NORM = Float32(0.1)
+comptime NOISE_NORM = 0.1
 
 
-struct BdfSteps(StiffSteps, Movable):
+struct BdfStepsOf[W: DType](StiffSteps, Movable):
+    comptime E = Self.W
+    comptime Args = StiffArgsOf[Self.W]
     var y: Int
     var f: Int
     var slope: Int
@@ -37,34 +40,34 @@ struct BdfSteps(StiffSteps, Movable):
     var right: Int
     var room: Int
     var scale: Int
-    var t: Float32
-    var h: Float32
-    var h_prev: Float32
+    var t: Scalar[Self.W]
+    var h: Scalar[Self.W]
+    var h_prev: Scalar[Self.W]
     var order: Int
     var equal: Int
     var ready: Bool  # the matrix is the current step's
-    var most: Float32
-    var tol: Float32
+    var most: Scalar[Self.W]
+    var tol: Scalar[Self.W]
 
-    def __init__[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](out self, mut ops: StiffOps[DEVICE, O], most: Float32) raises:
+    def __init__[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](out self, mut ops: StiffOps[DEVICE, O, Self.W], most: Scalar[Self.W]) raises:
         var m = ops.sys.m
         ref col = ops.sys.col
-        self.y = col.rent(m)
-        self.f = col.rent(m)
-        self.slope = col.rent(m)
-        self.rows = col.rent(8 * m)
-        self.spare = col.rent(8 * m, True)
-        self.ahead = col.rent(m)
-        self.new = col.rent(m)
-        self.psi = col.rent(m)
-        self.d = col.rent(m)
-        self.dy = col.rent(m)
-        self.right = col.rent(m)
-        self.room = col.rent(m)
-        self.scale = col.rent(m)
-        self.t = Float32(0)
-        self.h = Float32(0)
-        self.h_prev = Float32(0)
+        self.y = col.room[Self.W](m)
+        self.f = col.room[Self.W](m)
+        self.slope = col.room[Self.W](m)
+        self.rows = col.room[Self.W](8 * m)
+        self.spare = col.room[Self.W](8 * m, True)
+        self.ahead = col.room[Self.W](m)
+        self.new = col.room[Self.W](m)
+        self.psi = col.room[Self.W](m)
+        self.d = col.room[Self.W](m)
+        self.dy = col.room[Self.W](m)
+        self.right = col.room[Self.W](m)
+        self.room = col.room[Self.W](m)
+        self.scale = col.room[Self.W](m)
+        self.t = oint[Self.W](0)
+        self.h = oint[Self.W](0)
+        self.h_prev = oint[Self.W](0)
         self.order = 1
         self.equal = 0
         self.ready = False
@@ -74,120 +77,128 @@ struct BdfSteps(StiffSteps, Movable):
     def state(self) -> Int:
         return self.y
 
-    def now(self) -> Float32:
+    def now(self) -> Scalar[Self.W]:
         return self.t
 
-    def begin[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], first: Float32, span: Float32) raises:
-        consistent_start(ops, self.y, self.f, self.slope, self.scale, span, self.tol)
-        if first > Float32(0):
-            self.h = pk_min(first, span)
+    def begin[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], first: Scalar[Self.W],
+                                                                 span: Scalar[Self.W]) raises:
+        var none = oint[Self.W](0)
+        consistent_start(ops, self.y, self.f, self.slope, self.scale, span, self.tol, none)
+        if ugt(first, none):
+            self.h = omin(first, span)
         else:
-            self.h = first_step_of(ops, self.y, self.f, self.slope, self.scale, Float32(0), span, self.most, 1)
-        self._resume(ops, Float32(0))
+            self.h = first_step_of(ops, self.y, self.f, self.slope, self.scale, none, span, self.most, 1)
+        self._resume(ops, none)
 
-    def again[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], t: Float32, left: Float32) raises:
+    def again[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], t: Scalar[Self.W],
+                                                                 left: Scalar[Self.W]) raises:
         """The method at time t from the state its `y` holds, `left` to go: after a jump of the state (stiff/adjoint.mojo)."""
         consistent_start(ops, self.y, self.f, self.slope, self.scale, left, self.tol, t)
         self.h = first_step_of(ops, self.y, self.f, self.slope, self.scale, t, left, self.most, 1)
         self._resume(ops, t)
 
-    def _resume[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], t: Float32) raises:
+    def _resume[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], t: Scalar[Self.W]) raises:
         """Order 1 at time t, from `y`, its slope and the step h."""
         self.t = t
         self.order = 1
         self.equal = 0
         self.ready = False
-        self.h_prev = Float32(0)
-        ops.sys.col.cells[BdfBegin](ops.sys.m, 8, StiffArgs(n=ops.sys.m, s0=self.h), StiffWords(a=self.rows, b=self.y, c=self.slope))
+        self.h_prev = oint[Self.W](0)
+        ops.sys.col.word_cells[BdfBegin[Self.W]](ops.sys.m, 8, Self.Args(n=ops.sys.m, s0=self.h), StiffWords(a=self.rows, b=self.y, c=self.slope))
 
-    def _change[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], order: Int, factor: Float32) raises:
+    def _change[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], order: Int,
+                                                                   factor: Scalar[Self.W]) raises:
         """SciPy's `change_D`; the matrix is another then."""
-        var words = List[Float32](length=108, fill=Float32(0))
-        var ws = FPtr(unsafe_from_address=Int(words.unsafe_ptr()))
+        var words = List[Scalar[Self.W]](length=108, fill=oint[Self.W](0))
+        var ws = WPtr[Self.W](unsafe_from_address=Int(words.unsafe_ptr()))
         _compute_r(ws, 0, order, factor)
-        _compute_r(ws, 36, order, Float32(1.0))
+        _compute_r(ws, 36, order, oint[Self.W](1))
         for i in range(order + 1):  # small-loop(a 6 x 6 matrix)
             for j in range(order + 1):
-                var acc = Float32(0)
+                var acc = oint[Self.W](0)
                 for k in range(order + 1):
-                    acc = pk_fma(ws[unsafe_offset=i * 6 + k], ws[unsafe_offset=36 + k * 6 + j], acc)
+                    acc = ofma(ws[unsafe_offset=i * 6 + k], ws[unsafe_offset=36 + k * 6 + j], acc)
                 ws[unsafe_offset=72 + i * 6 + j] = acc
-        var made = List[Float32](capacity=36)
+        var made = List[Scalar[Self.W]](capacity=36)
         for i in range(36):  # small-loop(a 6 x 6 matrix)
             made.append(words[72 + i])
         _ = len(words)  # written through its address above
-        var table = ops.sys.col.table(made)
+        var table = ops.sys.col.table[Self.W](made)
         var m = ops.sys.m
-        ops.sys.col.cells[BdfChanged](8 * m, order + 1, StiffArgs(n=m, i0=order), StiffWords(a=self.spare, b=self.rows, c=table))
+        ops.sys.col.word_cells[BdfChanged[Self.W]](8 * m, order + 1, Self.Args(n=m, i0=order), StiffWords(a=self.spare, b=self.rows, c=table))
         swap(self.rows, self.spare)
         self.equal = 0
 
-    def step[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], bound: Float32) raises -> Int:
+    def step[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], bound: Scalar[Self.W]) raises -> Int:
         var m = ops.sys.m
+        var none = oint[Self.W](0)
+        var one = oint[Self.W](1)
+        var half = onum[Self.W, 0.5]()
+        var noise = onum[Self.W, NOISE_NORM]()
         var mixed = ops.sys.algebraic > 0
         var least = least_step(self.t)
         var h_abs = self.h
-        if self.h > self.most:
+        if ugt(self.h, self.most):
             h_abs = self.most
-            self._change(ops, self.order, pk_q(self.most, self.h))
+            self._change(ops, self.order, oq(self.most, self.h))
             self.ready = False
-        elif self.h < least:
+        elif ult(self.h, least):
             h_abs = least
-            self._change(ops, self.order, pk_q(least, self.h))
+            self._change(ops, self.order, oq(least, self.h))
             self.ready = False
         var order = self.order
         var current = False
         while True:  # driver-loop: over the trials of one step
-            if h_abs < least:
+            if ult(h_abs, least):
                 return PK_ODE_TOO_SMALL
-            var t_new = pk_a(self.t, h_abs)
-            if t_new > bound:
+            var t_new = oa(self.t, h_abs)
+            if ugt(t_new, bound):
                 t_new = bound
-                self._change(ops, order, pk_q(pk_s(t_new, self.t), h_abs))
+                self._change(ops, order, oq(os(t_new, self.t), h_abs))
                 self.ready = False
-            h_abs = pk_s(t_new, self.t)
-            var alpha = _bdf_alpha(order)
-            var c = pk_q(h_abs, alpha)
+            h_abs = os(t_new, self.t)
+            var alpha = _bdf_alpha[Self.W](order)
+            var c = oq(h_abs, alpha)
             var converged = False
             var iterations = 0
             while not converged:  # driver-loop: over at most two Newton solves (the second with a fresh Jacobian)
-                ops.sys.col.cells[BdfPredict](
-                    m, 4 * order, StiffArgs(n=m, i0=order, i1=ops.sys.n, s0=ops.sys.rtol, s1=alpha),
+                ops.sys.col.word_cells[BdfPredict[Self.W]](
+                    m, 4 * order, Self.Args(n=m, i0=order, i1=ops.sys.n, s0=ops.sys.rtol, s1=alpha),
                     StiffWords(a=self.ahead, b=self.rows, c=self.d, d=ops.sys.atol, e=self.psi, f=self.scale))
                 if not self.ready:
-                    self.ready = ops.sys.matrix(0, Float32(1), c, Float32(0), False)
+                    self.ready = ops.sys.matrix(0, one, c, none, False)
                     if not self.ready:
                         break
-                var old = Float32(-1)
+                var old = oint[Self.W](-1)
                 for kk in range(_NEWTON_MAXITER):  # driver-loop: over Newton's iterations
                     iterations = kk + 1
                     # the state is the prediction and the correction so far; the residual c F - M (psi + d)
-                    ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=self.new, b=self.ahead, c=self.d))
+                    ops.sys.col.word_cells[AddedOf[Self.W]](m, 1, Self.Args(), StiffWords(a=self.new, b=self.ahead, c=self.d))
                     ops.sys.slope([t_new], self.new, self.f)
-                    ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=self.right, b=self.psi, c=self.d))
+                    ops.sys.col.word_cells[AddedOf[Self.W]](m, 1, Self.Args(), StiffWords(a=self.right, b=self.psi, c=self.d))
                     var massed = ops.sys.mass_of(self.right, ops.sys.B, self.room)
-                    ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=c), StiffWords(a=self.right, b=self.f, c=massed))
+                    ops.sys.col.word_cells[ScaledLess[Self.W]](m, 2, Self.Args(s0=c), StiffWords(a=self.right, b=self.f, c=massed))
                     if not ops.solve(0, self.right, self.dy, self.scale, self.tol):
                         break
-                    var size = ops.sys.norm(self.dy, self.scale, Float32(1))
-                    if not (size < pk_inf()):
+                    var size = ops.sys.norm(self.dy, self.scale, one)
+                    if not ult(size, upos_inf[Self.W]()):
                         break
-                    var rated = old >= Float32(0)
-                    var rate = Float32(0)
-                    var settled = size <= _rounding_norm(ops.sys.rtol)
+                    var rated = uge(old, none)
+                    var rate = none
+                    var settled = ule(size, _rounding_norm(ops.sys.rtol))
                     if rated and not settled:
-                        rate = pk_q(size, old)
-                        if rate >= Float32(1):
-                            converged = mixed and size <= NOISE_NORM
+                        rate = oq(size, old)
+                        if uge(rate, one):
+                            converged = mixed and ule(size, noise)
                             break
-                        var left = Float32(1)
+                        var left = one
                         for _ in range(_NEWTON_MAXITER - kk):  # small-loop(a power)
-                            left = pk_m(left, rate)
-                        if pk_m(pk_q(left, pk_s(Float32(1), rate)), size) > self.tol:
-                            converged = mixed and size <= NOISE_NORM
+                            left = om(left, rate)
+                        if ugt(om(oq(left, os(one, rate)), size), self.tol):
+                            converged = mixed and ule(size, noise)
                             break
-                    ops.sys.col.cells[AddedBoth](m, 2, StiffArgs(), StiffWords(a=self.new, b=self.d, c=self.dy))
-                    if size == Float32(0) or settled or (rated and pk_m(pk_q(rate, pk_s(Float32(1), rate)), size) < self.tol):
+                    ops.sys.col.word_cells[AddedBoth[Self.W]](m, 2, Self.Args(), StiffWords(a=self.new, b=self.d, c=self.dy))
+                    if ule(size, none) or settled or (rated and ult(om(oq(rate, os(one, rate)), size), self.tol)):
                         converged = True
                         break
                     old = size
@@ -198,18 +209,18 @@ struct BdfSteps(StiffSteps, Movable):
                     self.ready = False
                     current = True
             if not converged:
-                h_abs = pk_m(h_abs, Float32(0.5))
-                self._change(ops, order, Float32(0.5))
+                h_abs = om(h_abs, half)
+                self._change(ops, order, half)
                 self.ready = False
                 continue
-            var safety = pk_q(pk_m(_SAFETY, Float32(2 * _NEWTON_MAXITER + 1)), Float32(2 * _NEWTON_MAXITER + iterations))
+            var safety = oq(om(onum[Self.W, 0.9](), oint[Self.W](2 * _NEWTON_MAXITER + 1)), oint[Self.W](2 * _NEWTON_MAXITER + iterations))
             ops.sys.scale(self.new, 0, self.scale)
-            var error = ops.sys.norm(self.d, self.scale, _bdf_error_const(order))
-            if error > Float32(1):
-                var factor = _MIN_FACTOR
-                if pk_finite(error):
-                    factor = pk_max(_MIN_FACTOR, pk_m(safety, pk_pow(error, pk_q(Float32(-1), Float32(order + 1)))))
-                h_abs = pk_m(h_abs, factor)
+            var error = ops.sys.norm(self.d, self.scale, _bdf_error_const[Self.W](order))
+            if ugt(error, one):
+                var factor = onum[Self.W, 0.2]()
+                if ofinite(error):
+                    factor = omax(factor, om(safety, opow(error, oq(oint[Self.W](-1), oint[Self.W](order + 1)))))
+                h_abs = om(h_abs, factor)
                 self._change(ops, order, factor)
                 if mixed or ops.sys.turned or ops.sys.unmade():
                     self.ready = False
@@ -218,57 +229,61 @@ struct BdfSteps(StiffSteps, Movable):
             self.t = t_new
             self.h = h_abs
             self.h_prev = h_abs
-            ops.sys.col.cells[BdfAccept](m, order + 4, StiffArgs(n=m, i0=order), StiffWords(a=self.rows, b=self.d, c=self.y, d=self.new))
+            ops.sys.col.word_cells[BdfAccept[Self.W]](m, order + 4, Self.Args(n=m, i0=order), StiffWords(a=self.rows, b=self.d, c=self.y, d=self.new))
             if self.equal < order + 1:
                 return PK_ODE_OK
-            var less = pk_inf()
+            var less = upos_inf[Self.W]()
             if order > 1:
-                less = ops.sys.norm(self.rows + 4 * order * m, self.scale, _bdf_error_const(order - 1))
-            var more = pk_inf()
+                less = ops.sys.norm(self.rows + word_bytes[Self.W]() * order * m, self.scale, _bdf_error_const[Self.W](order - 1))
+            var more = upos_inf[Self.W]()
             if order < _MAX_ORDER:
-                more = ops.sys.norm(self.rows + 4 * (order + 2) * m, self.scale, _bdf_error_const(order + 1))
+                more = ops.sys.norm(self.rows + word_bytes[Self.W]() * (order + 2) * m, self.scale, _bdf_error_const[Self.W](order + 1))
             var best = _norm_factor(less, order)
             var change = -1
             var same = _norm_factor(error, order + 1)
-            if same > best:
+            if ugt(same, best):
                 best = same
                 change = 0
             var up = _norm_factor(more, order + 2)
-            if up > best:
+            if ugt(up, best):
                 best = up
                 change = 1
             self.order = order + change
-            var factor = pk_min(_MAX_FACTOR, pk_m(safety, best))
-            self.h = pk_m(self.h, factor)
+            var factor = omin(oint[Self.W](10), om(safety, best))
+            self.h = om(self.h, factor)
             self._change(ops, self.order, factor)
             self.ready = False
             return PK_ODE_OK
         return PK_ODE_NONFINITE  # not reached: the loop returns
 
-    def at[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], tl: Float32, dst: Int) raises:
+    def at[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], tl: Scalar[Self.W], dst: Int) raises:
         """SciPy's BdfDenseOutput, in the differences of the next step h, whose polynomial is the last step's: y = D0 + sum_j D_{j+1}
         prod_{q<=j} (tl - (t - h q)) / (h (1 + q))."""
-        var weights = List[Float32](capacity=self.order + 1)
-        weights.append(Float32(1))
-        var p = Float32(1)
+        var weights = List[Scalar[Self.W]](capacity=self.order + 1)
+        weights.append(oint[Self.W](1))
+        var p = oint[Self.W](1)
         for j in range(self.order):  # small-loop(the order)
-            var shift = pk_s(self.t, pk_m(self.h, Float32(j)))
-            p = pk_m(p, pk_q(pk_s(tl, shift), pk_m(self.h, Float32(1 + j))))
+            var shift = os(self.t, om(self.h, oint[Self.W](j)))
+            p = om(p, oq(os(tl, shift), om(self.h, oint[Self.W](1 + j))))
             weights.append(p)
-        var table = ops.sys.col.table(weights)
-        ops.sys.col.cells[Combined](ops.sys.m, self.order + 1, StiffArgs(n=ops.sys.m, i0=self.order + 1),
-                                    StiffWords(a=dst, b=self.rows, c=table))
+        var table = ops.sys.col.table[Self.W](weights)
+        ops.sys.col.word_cells[Combined[Self.W]](ops.sys.m, self.order + 1, Self.Args(n=ops.sys.m, i0=self.order + 1),
+                                                 StiffWords(a=dst, b=self.rows, c=table))
 
-    def slope_now[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O]) raises -> Int:
+    def slope_now[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W]) raises -> Int:
         """The slope of that polynomial at its end, sum_j D_{j+1} / (h (j + 1)): no evaluation and no system with M; at the start the slope the
         start found."""
-        if self.h_prev == Float32(0):
+        if not ugt(self.h_prev, oint[Self.W](0)):
             return self.slope
-        var weights = List[Float32](capacity=self.order + 1)
-        weights.append(Float32(0))
+        var weights = List[Scalar[Self.W]](capacity=self.order + 1)
+        weights.append(oint[Self.W](0))
         for j in range(self.order):  # small-loop(the order)
-            weights.append(pk_q(Float32(1), pk_m(self.h, Float32(j + 1))))
-        var table = ops.sys.col.table(weights)
-        ops.sys.col.cells[Combined](ops.sys.m, self.order + 1, StiffArgs(n=ops.sys.m, i0=self.order + 1),
-                                    StiffWords(a=self.slope, b=self.rows, c=table))
+            weights.append(oq(oint[Self.W](1), om(self.h, oint[Self.W](j + 1))))
+        var table = ops.sys.col.table[Self.W](weights)
+        ops.sys.col.word_cells[Combined[Self.W]](ops.sys.m, self.order + 1, Self.Args(n=ops.sys.m, i0=self.order + 1),
+                                                 StiffWords(a=self.slope, b=self.rows, c=table))
         return self.slope
+
+
+#: of a float32 run
+comptime BdfSteps = BdfStepsOf[DType.float32]

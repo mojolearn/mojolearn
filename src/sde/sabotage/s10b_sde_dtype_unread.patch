@@ -1,7 +1,7 @@
 diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
 --- a/sde/sde_entry.mojo
 +++ b/sde/sde_entry.mojo
-@@ -718,3 +718,3 @@
+@@ -793,3 +793,3 @@
          var f = f5_floats(ff)
 -        var wide = q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64
 +        var wide = q[unsafe_offset=_I_WORD] == -1  # SABOTAGE s10b-sde-dtype-unread: every call is float32

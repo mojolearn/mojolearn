@@ -1,0 +1,9 @@
+diff --git a/stiff/structure.mojo b/stiff/structure.mojo
+--- a/stiff/structure.mojo
++++ b/stiff/structure.mojo
+@@ -289,4 +289,4 @@
+     def one(e: Int) {mut made, imm order, imm given}:
+-        made[e] = dw(Float64(given[unsafe_offset=Int(order[e])]))
++        made[e] = dw(Float64(Float32(given[unsafe_offset=Int(order[e])])))  # SABOTAGE s10c-matrix-narrowed
+
+     host_items(one, count, count)

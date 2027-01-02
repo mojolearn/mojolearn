@@ -1,8 +1,8 @@
 diff --git a/stiff/system.mojo b/stiff/system.mojo
 --- a/stiff/system.mojo
 +++ b/stiff/system.mojo
-@@ -679,3 +679,3 @@
+@@ -765,3 +765,3 @@
          # (n and not every state's numbers: the whole vector's 2-norm then bounds the root mean square of each state alone)
--        var least = pk_m(pk_m(pk_m(STIFF_KRYLOV_PART, bound), self.sys.unit), pk_sqrt(Float32(self.sys.n)))
-+        var least = pk_m(pk_m(STIFF_KRYLOV_PART, bound), pk_sqrt(Float32(self.sys.n)))  # SABOTAGE s11a-mass-units-dropped
+-        var least = om(om(om(onum[Self.W, STIFF_KRYLOV_PART](), bound), self.sys.unit), osqrt(oint[Self.W](self.sys.n)))
++        var least = om(om(onum[Self.W, STIFF_KRYLOV_PART](), bound), osqrt(oint[Self.W](self.sys.n)))  # SABOTAGE s11a-mass-units-dropped
          if plain:
