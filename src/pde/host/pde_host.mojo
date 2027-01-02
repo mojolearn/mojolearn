@@ -22,7 +22,7 @@ from core.width_words import unum
 from x_fft.fft_plan import FftPassOf, fft_one_over
 from x_fft.host.fft_host import fft_host_pass
 from pde.pde_body import (
-    PdePtr, PdeWords, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_BC_DIRICHLET, pde_tree_combine, pde_dot_term, pde_weight,
+    PdeWords, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_BC_DIRICHLET, pde_tree_combine, pde_dot_term, pde_weight,
     pde_heat_point, pde_jacobi_point, pde_cg_start_point, pde_cg_residual_point, pde_cg_product_point,
     pde_cg_update_point, pde_cg_direction_point, pde_cg_ratio, pde_upwind_point, pde_lax_wendroff_point,
     pde_wave_start_point, pde_leapfrog_point, pde_copy_point, pde_sw_cell_speed, pde_sw_point, pde_sw_step_scalars,

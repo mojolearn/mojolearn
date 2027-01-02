@@ -5613,9 +5613,9 @@ pde.shallow_water	->hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_fiel
 pde.advection*	coefficient	must	coefficient == u0 or coefficient == [len(u0)] + u0	pde/pde_run.mojo	, or one such field for each axis
 pde.*	coefficient	shape_of	u0	pde/pde_run.mojo	coefficient has shape
 pde.*_backward	grad	shape_of	u0	pde/pde_fn_entry.mojo	pde_check_like(f5_rank_shape(q, _I_GRAD_RANK, _I_GRAD_EXTENTS), shape, "grad", fname)
-pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), MEMBER_F32, shape, False))
-pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), MEMBER_F32, shape, False))
-pde.*_backward	->rate_grad	rule	[len(u0)] + u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("rate_grad"), MEMBER_F32, by_axis, False))
+pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), dtype, shape, False))
+pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), dtype, shape, False))
+pde.*_backward	->rate_grad	rule	[len(u0)] + u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("rate_grad"), dtype, by_axis, False))
 # ---- ot's rest (src/ot/ot_entry.mojo): m places on the first side and n on the second; the plan is (m, n), its duals have a number a place; h problems
 ot.emd*1d	x_a	shape	[m] or [m,1]	ot/ot_entry.mojo	 holds numbers on a line, (n,) or (n, 1)
 ot.emd*1d	x_b	shape	[n] or [n,1]	ot/ot_entry.mojo	 holds numbers on a line, (n,) or (n, 1)

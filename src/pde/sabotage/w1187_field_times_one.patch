@@ -1,9 +1,9 @@
 diff --git a/pde/rules_linear_steps.mojo b/pde/rules_linear_steps.mojo
 --- a/pde/rules_linear_steps.mojo
 +++ b/pde/rules_linear_steps.mojo
-@@ -278,4 +278,4 @@
-                 else:
--                    part = p.scale(part, Float32(step * said[a] * (said[a] if waves else 1.0)))
-+                    part = p.scale(part, Float32(1))  # SABOTAGE w1187-field-times-one: the rate's gradient is taken for the field's
+@@ -313,4 +313,4 @@
+                     var by = step * said[a] * (said[a] if waves else 1.0)
+-                    part = p.scale_exact(part, Float32(by), by)
++                    part = p.scale_exact(part, Float32(1), by)  # SABOTAGE w1187-field-times-one: the rate's gradient is taken for the field's
                  of_field.append(part)
          if r.wants(s):

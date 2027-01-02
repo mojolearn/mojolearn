@@ -1,7 +1,7 @@
 diff --git a/pde/device/pde_adjoint.mojo b/pde/device/pde_adjoint.mojo
 --- a/pde/device/pde_adjoint.mojo
 +++ b/pde/device/pde_adjoint.mojo
-@@ -500,7 +500,7 @@
+@@ -509,7 +509,7 @@
          for left in range(count):  # driver-loop: over the segment's steps, the last first
              var m = count - 1 - left
              _pull_step[varied](ctx, r, w, c + m, m, at)
@@ -9,11 +9,11 @@ diff --git a/pde/device/pde_adjoint.mojo b/pde/device/pde_adjoint.mojo
 +    if False:  # SABOTAGE w1224-planes-not-cleared: the planes the pulls added into are answered as they are
          for a in range(r.rank):  # driver-loop: over the grid's axes
              _zeros(ctx, n, _p(w.rate).unsafe_offset(a * n))
-     _reduce1(ctx, _p(w.taken), n, PDE_TERM_VALUE, PDE_RED_SUM, _p(w.scalars), 0, _p(w.l1), _p(w.l2), r, Float32(0))
+     _reduce1(ctx, _p(w.taken), n, PDE_TERM_VALUE, PDE_RED_SUM, _p(w.scalars), 0, _p(w.l1), _p(w.l2), r, unum[W, 0.0]())
 diff --git a/pde/host/pde_adjoint_host.mojo b/pde/host/pde_adjoint_host.mojo
 --- a/pde/host/pde_adjoint_host.mojo
 +++ b/pde/host/pde_adjoint_host.mojo
-@@ -389,7 +389,7 @@
+@@ -396,7 +396,7 @@
          for left in range(count):  # driver-loop: over the segment's steps, the last first
              var m = count - 1 - left
              _pull_step[varied](now, k, w, rate, of_v, c + m, m, at)

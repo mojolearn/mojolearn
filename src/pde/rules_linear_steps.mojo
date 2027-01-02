@@ -44,6 +44,10 @@ held implicit jacobi) takes it too. The boundary's value has the gradient that c
                   -(2 pi m / L)^2, and back (`_spectral_rate`).
 A tensor given for dt, dx, t or length has no rule, and is refused by its name.
 
+A FLOAT64 CALL (lane w1465; `RuleCall.wide`: dtype='float64' of float64 tensors): the same programs over float64 values, for the kit
+writes them so and the function called once more is handed its dtype as it was written; a number of the chain rule is the float64 one
+(`scale_exact`). Not spectral_heat's gradient in the diffusivity, whose transforms (fft.rfft, fft.irfft) are float32's.
+
 CARE: bound once per node and set of shapes; nothing here runs per call or per element, and a call that asks no gradient
 never enters this module. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import (
@@ -73,22 +77,27 @@ def _is_backward(name: String) -> Bool:
     return name == "pde.heat_backward" or name == "pde.advection_backward" or name == "pde.wave_backward"
 
 
-#: what the refusal of a solver's gradient says of a float64 call
+#: what the refusal of a gradient that is float32's alone says of a float64 call (pde/rules_field_steps.mojo; here spectral_heat's
+#: in the diffusivity)
 comptime PDE_FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
+
+#: and that of a gradient computed in the call's own word (lane w1465)
+comptime _WIDE_WORDS = ". A call with dtype='float64' has float64 gradients where a field it is given is a float64 tensor: cast it, Session.to(x, 'float64'), or leave dtype to its default to differentiate it"
 
 
 def fn_steps_words(name: String) -> String:
     """What the rule of `name` serves, for the refusal of what it does not. Error path only."""
     if name == "pde.heat":
-        return String(". Its rule serves u0, diffusivity, coefficient and bc_value, with dt and dx given as numbers" + PDE_FLOAT64_WORDS)
+        return String(". Its rule serves u0, diffusivity, coefficient and bc_value, with dt and dx given as numbers" + _WIDE_WORDS)
     if name == "pde.wave":
-        return String(". Its rule serves u0, v0, speed, coefficient and bc_value, with dt and dx given as numbers" + PDE_FLOAT64_WORDS)
+        return String(". Its rule serves u0, v0, speed, coefficient and bc_value, with dt and dx given as numbers" + _WIDE_WORDS)
     if name == "pde.advection":
-        return String(". Its rule serves u0, velocity, coefficient and bc_value, with dt and dx given as numbers" + PDE_FLOAT64_WORDS)
+        return String(". Its rule serves u0, velocity, coefficient and bc_value, with dt and dx given as numbers" + _WIDE_WORDS)
     if name == "pde.spectral_heat":
-        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers" + PDE_FLOAT64_WORDS)
+        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers" + _WIDE_WORDS
+                      + ". The gradient in diffusivity has no float64 form: it is taken by fft.rfft and fft.irfft, which compute in float32")
     if name == "pde.spectral_poisson":
-        return String(". Its rule serves f, with length given as a number" + PDE_FLOAT64_WORDS)
+        return String(". Its rule serves f, with length given as a number" + _WIDE_WORDS)
     if _is_backward(name):
         return String(". It is itself a gradient: a second derivative through the solver has no rule, so its rule serves no argument")
     return String("")
@@ -98,7 +107,7 @@ def fn_steps_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of the rule for this node into `r`; False: no rule for these arguments (module note)."""
     if call.complex or _is_backward(call.name):
         return False
-    if call.text("dtype", String("")) == "float64":  # (every transpose is float32's: PDE_FLOAT64_WORDS)
+    if (call.text("dtype", String("")) == "float64") != call.wide:  # (a float64 call's answer is a float64 tensor: _WIDE_WORDS)
         return False
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=max(call.arguments.byte_length(), 1))
@@ -118,7 +127,12 @@ def _spectral(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises 
     if x < 0 or call.output != 0 or call.in_ids[x] or call.in_shapes[x].count() != call.out_shape.count():
         return False
     if len(call.array_keys) > 1:  # (a setting given as a tensor)
-        return _spectral_rate(call, r, doc, root, x)
+        var d = call.array("diffusivity")
+        if not call.wide or r.wants(d):
+            return _spectral_rate(call, r, doc, root, x)
+        # (a float64 call whose diffusivity is data: u0's gradient alone, which takes no transform of `_spectral_rate`'s)
+        if d < 0 or len(call.array_keys) != 2:
+            return False
     var again = _again(r, doc, root, [field.copy()])
     if not again.fine:
         return False
@@ -129,7 +143,9 @@ def _spectral(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises 
 
 
 def _spectral_rate(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, x: Int) raises -> Bool:
-    """spectral_heat whose diffusivity is a tensor (module note THE COEFFICIENTS)."""
+    """spectral_heat whose diffusivity is a tensor (module note THE COEFFICIENTS). None of a float64 call: fft.rfft and fft.irfft are float32's."""
+    if call.wide:
+        return False
     var d = call.array("diffusivity")
     if call.name != "pde.spectral_heat" or d < 0 or len(call.array_keys) != 2:
         return False
@@ -223,7 +239,7 @@ def _by_rates(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, dims: L
     var b = call.array("bc_value")
     if len(dx) != rank or (s < 0 and len(said) != rank):
         return False
-    var again = _again(r, doc, root, [String("dtype")])  # (the backward has none: it is float32's)
+    var again = _again(r, doc, root, List[String]())
     if not again.fine:
         return False
     var strength = again.value(setting)
@@ -281,7 +297,7 @@ def _by_rates(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, dims: L
                     part = p.mul(part, here)
                     if waves:
                         part = p.mul(part, here)
-                var total = p.scale(p.sum(p.line(part), [0]), Float32(step))
+                var total = p.scale_exact(p.sum(p.line(part), [0]), Float32(step), step)
                 if waves:
                     total = p.mul(total, p.line(strong))
                 of_setting.append(total)
@@ -290,11 +306,12 @@ def _by_rates(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, dims: L
                 if waves:
                     part = p.mul(part, here)
                 if strong >= 0:
-                    part = p.scale(p.mul(part, strong), Float32(step))
+                    part = p.scale_exact(p.mul(part, strong), Float32(step), step)
                     if waves:
                         part = p.mul(part, strong)
                 else:
-                    part = p.scale(part, Float32(step * said[a] * (said[a] if waves else 1.0)))
+                    var by = step * said[a] * (said[a] if waves else 1.0)
+                    part = p.scale_exact(part, Float32(by), by)
                 of_field.append(part)
         if r.wants(s):
             s_bar = of_setting[0]
@@ -447,7 +464,8 @@ def _grid(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> B
             var whole = _run(p, call.name, again, [start], [String("u0")], all_steps, dims)
             var at_inside = p.mul(whole, inside)
             v_bar = _run(p, call.name, again, [none, start], [String("u0"), String("v0")], all_steps, dims)
-            var per_time = p.scale(v_bar, Float32(1) / Float32(call.real("dt", 1.0)))
+            var dt = call.real("dt", 1.0)
+            var per_time = p.scale_exact(v_bar, Float32(1) / Float32(dt), 1.0 / dt)
             var ringed = _ringed(p, per_time, 1)
             var reached = _run(p, call.name, again, [ringed], [String("u0")], one_step, wide)
             var back = _ringed(p, reached, -1)
