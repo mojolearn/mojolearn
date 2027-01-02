@@ -11416,6 +11416,90 @@ def _one_behind_another(args):
     return _np.concatenate([_np.ravel(_np.asarray(a)) for a in args])
 
 
+class _Symbol:
+    """lane S13: a name of an EquationSystem, or an expression of names, as the text that says it. Its operators write a longer
+    text, and == an equation; the core reads the text and judges it. Nothing is computed here."""
+    __slots__ = ("text",)
+    __array_ufunc__ = None  # (a NumPy number on the left leaves the operator to the symbol)
+
+    def __init__(self, text):
+        self.text = str(text)
+
+    def __str__(self):
+        return self.text
+
+    __repr__ = __str__
+
+    def __hash__(self):
+        return hash(self.text)
+
+    def __bool__(self):
+        raise TypeError("a symbol or an equation has no truth value: hand %s to EquationSystem.equations" % self.text)
+
+    def __eq__(self, other):
+        return _Symbol("%s == %s" % (self.text, _said(other)))
+
+    def __neg__(self):
+        return _Symbol("(-%s)" % self.text)
+
+    def __pos__(self):
+        return self
+
+    def __abs__(self):
+        return _Symbol("abs(%s)" % self.text)
+
+
+def _said(x):
+    """A side of an expression as its text: a symbol's own, a number as Python writes it."""
+    if isinstance(x, _Symbol):
+        return x.text
+    if isinstance(x, str):
+        return "(%s)" % x
+    made = repr(float(x))
+    return "(%s)" % made if made.startswith("-") else made
+
+
+def _symbol_operator(sign, turned):
+    def written(self, other):
+        sides = (_said(other), self.text) if turned else (self.text, _said(other))
+        return _Symbol("(%s %s %s)" % (sides[0], sign, sides[1]))
+    return written
+
+
+def _symbol_function(name, of_two=False):
+    def written(self):
+        return _Symbol("%s(%s)" % (name, self.text))
+
+    def written_of_two(self, other):
+        return _Symbol("%s(%s, %s)" % (name, self.text, _said(other)))
+    made = written_of_two if of_two else written
+    made.__name__ = name
+    made.__doc__ = "The %s of it%s, in an equation." % (name, " and another" if of_two else "")
+    return made
+
+
+for _name, _sign in (("add", "+"), ("sub", "-"), ("mul", "*"), ("truediv", "/"), ("pow", "**")):
+    setattr(_Symbol, "__%s__" % _name, _symbol_operator(_sign, False))
+    setattr(_Symbol, "__r%s__" % _name, _symbol_operator(_sign, True))
+for _name in ("exp", "log", "sqrt", "sin", "cos", "tanh", "sigmoid", "softplus", "relu", "erf"):
+    setattr(_Symbol, _name, _symbol_function(_name))
+for _name in ("minimum", "maximum"):
+    setattr(_Symbol, _name, _symbol_function(_name, True))
+del _name, _sign
+
+
+def _rate_of(x):
+    """D(x): the derivative of a state in time."""
+    return _Symbol("D(%s)" % x)
+
+
+def _statements(equations):
+    """The equations of a call, each a text or what == made of symbols, one behind another or in a list, as a list of texts."""
+    if len(equations) == 1 and isinstance(equations[0], (list, tuple)):
+        equations = equations[0]
+    return [str(e) if isinstance(e, _Symbol) else e for e in equations]
+
+
 def _by_place_or_name(args, named, stem):
     """The arguments of a call that takes one a variable, by place or by the variable's name (NumPoly's poly(1, q1=x); lane w1338):
     `args` and then what `named` holds under stem0, stem1, .., each in its variable's place. Selection, never computing."""

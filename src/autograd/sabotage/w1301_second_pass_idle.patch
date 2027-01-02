@@ -1,12 +1,12 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -548,7 +548,7 @@
-     var second = -1
+@@ -1182,7 +1182,7 @@
+     var seconds = List[Int](length=len(asked), fill=-1)
      if total >= 0:
          r.absorb()
 -        r.idle_but(asked)
 +        r.idle_but(List[Int]())  # SABOTAGE w1301-second-pass-idle (lane w1301): the second reverse pass treats every value as constant
          var seed = r.b.filled(1, 1, Float32(1.0))
          var back = _back(r, total, seed)
-         second = back[asked[0]]
+         for j in range(len(asked)):  # small-loop(the asked inputs)

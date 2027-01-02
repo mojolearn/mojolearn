@@ -21,6 +21,8 @@ comptime REC_SUB = 3
 comptime REC_MUL = 4
 comptime REC_RESHAPE = 14
 comptime REC_RESHAPE_N = 33
+comptime REC_CONCAT = 39
+comptime REC_NARROW = 40
 comptime REC_CALL = 310  # a call of a function of the library (Session.function)
 
 
@@ -247,26 +249,26 @@ struct RecordSlopes(Movable):
               count: Int) raises -> Int:
         """v_first .. as a row (1, count), 0 for a number past the last, put together from the inputs that hold them: nodes behind
         `nodes` of a record of `n` inputs. Its reference."""
-        var line = -1
+        var pieces = List[Int]()
         var at = 0
         for k in range(len(self._sizes)):  # small-loop(the program's inputs)
             var size = self._sizes[k]
             if at < first + count and first < at + size:
-                var lay = r.give_param([size, count])
-                for e in range(size):  # small-loop(one input's numbers, by what is asked)
-                    for j in range(count):  # small-loop(as above)
-                        params.append(Float32(1) if at + e == first + j else Float32(0))
+                var begin = max(first - at, 0)
+                var end = min(first + count - at, size)
                 nodes.append(ProgramNode(REC_RESHAPE, [k], [1, size], 0))
-                nodes.append(ProgramNode(REC_MATMUL, [n + len(nodes) - 1, lay], List[Int](), 0))
-                var here = n + len(nodes) - 1
-                if line >= 0:
-                    nodes.append(ProgramNode(REC_ADD, [line, here], List[Int](), 0))
-                    here += 1
-                line = here
+                nodes.append(ProgramNode(REC_NARROW, [n + len(nodes) - 1], [1, 0, 2, begin, end - begin, 1], 0))
+                pieces.append(n + len(nodes) - 1)
             at += size
-        if line < 0:
+        if len(pieces) == 0:
             raise Error("ValueError: a program's numbers are asked past its last")
-        return line
+        if first + count > at:
+            var past = r.give_param([1, first + count - at])
+            for _ in range(first + count - at):  # small-loop(the numbers past the last)
+                params.append(Float32(0))
+            pieces.append(past)
+        nodes.append(ProgramNode(REC_CONCAT, pieces^, [1], 0))
+        return n + len(nodes) - 1
 
     def derived(self, i: Int, first: Int, count: Int, about: Bool, centred: Bool) raises -> UmRecord:
         """Seeded with e_i, or (i -1) with an input u; times (v_j - c_j) with `about`, c an input where `centred`."""
@@ -303,13 +305,15 @@ struct RecordSlopes(Movable):
             for e in range(big):  # small-loop(the state's numbers)
                 params.append(Float32(-1) if e == m + i else Float32(0))
         else:
-            var lay = r.give_param([m, big])
-            for row in range(m):  # small-loop(the answer's values, by the state's numbers)
-                for e in range(big):  # small-loop(as above)
-                    params.append(Float32(-1) if e == m + row else Float32(0))
-            nodes.append(ProgramNode(REC_RESHAPE, [u_at], [1, m], 0))
-            nodes.append(ProgramNode(REC_MATMUL, [n, lay], List[Int](), 0))
-            state = n + 1
+            # [0 | -u | 0], the parts before and behind a slice of the longer one; no node here takes a float word
+            var none = r.give_param([max(m, self.numbers)])
+            for _ in range(max(m, self.numbers)):  # small-loop(the state's numbers)
+                params.append(Float32(0))
+            nodes.append(ProgramNode(REC_NARROW, [none], [0, 0, 2, 0, m, 1], 0))
+            nodes.append(ProgramNode(REC_NARROW, [none], [0, 0, 2, 0, self.numbers, 1], 0))
+            nodes.append(ProgramNode(REC_SUB, [n, u_at], List[Int](), 0))
+            nodes.append(ProgramNode(REC_CONCAT, [n, n + 2, n + 1], [0], 0))
+            state = n + 3
         var prefix = len(nodes)
         for k in range(len(r.nodes)):  # driver-loop: over a small program's nodes, once per binding
             var node = r.nodes[k].copy()
@@ -318,12 +322,14 @@ struct RecordSlopes(Movable):
             nodes.append(node^)
         var whole = _moved(r.answer, before, n, prefix, time, state)
         # the part that is asked: d f / d v_j stands at 2 m + j
-        var cut = r.give_param([big, count])
-        for row in range(big):  # small-loop(the form's answer, by what is asked)
-            for e in range(count):  # small-loop(as above)
-                params.append(Float32(1) if row == 2 * m + first + e else Float32(0))
         nodes.append(ProgramNode(REC_RESHAPE, [whole], [1, big], 0))
-        nodes.append(ProgramNode(REC_MATMUL, [n + len(nodes) - 1, cut], List[Int](), 0))
+        var held = min(count, self.numbers - first)
+        nodes.append(ProgramNode(REC_NARROW, [n + len(nodes) - 1], [1, 0, 2, 2 * m + first, held, 1], 0))
+        if held < count:  # (0 for a number past the last)
+            var past = r.give_param([1, count - held])
+            for _ in range(count - held):  # small-loop(the numbers past the last)
+                params.append(Float32(0))
+            nodes.append(ProgramNode(REC_CONCAT, [n + len(nodes) - 1, past], [1], 0))
         var made = n + len(nodes) - 1
         if about:
             var line = self._read(r, params, nodes, n, first, count)

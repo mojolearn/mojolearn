@@ -1536,9 +1536,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 618;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 619;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 193162416228396011;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 353114948726556295;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6376,7 +6376,7 @@ pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_FAMILY: i64 = MOJOLEARN_FAMILY_STAT
 /// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_KIND` of the header.
 pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_PARAMS` of the header.
-pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_PARAMS: i64 = 10;
+pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_PARAMS: i64 = 12;
 /// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_DEVICES` of the header.
 pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_MODES` of the header.
@@ -9153,6 +9153,18 @@ pub const MOJOLEARN_EST_LEARNINGSHAPELETS_PARAMS: i64 = 15;
 pub const MOJOLEARN_EST_LEARNINGSHAPELETS_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_LEARNINGSHAPELETS_MODES` of the header.
 pub const MOJOLEARN_EST_LEARNINGSHAPELETS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_FNO` of the header.
+pub const MOJOLEARN_EST_FNO: &CStr = c"FNO";
+/// `#define MOJOLEARN_EST_FNO_FAMILY` of the header.
+pub const MOJOLEARN_EST_FNO_FAMILY: i64 = MOJOLEARN_FAMILY_NN_SEQUENTIAL;
+/// `#define MOJOLEARN_EST_FNO_KIND` of the header.
+pub const MOJOLEARN_EST_FNO_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_FNO_PARAMS` of the header.
+pub const MOJOLEARN_EST_FNO_PARAMS: i64 = 15;
+/// `#define MOJOLEARN_EST_FNO_DEVICES` of the header.
+pub const MOJOLEARN_EST_FNO_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_FNO_MODES` of the header.
+pub const MOJOLEARN_EST_FNO_MODES: i64 = 3;
 
 /// ABI 10 (decision (g); docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1): A SPARSE MATRIX is one borrowed descriptor, passed
 /// where the dense pointer goes (x of mojolearn_member_fit / _call / _call_named with x_dtype MOJOLEARN_LAYOUT_SPARSE and

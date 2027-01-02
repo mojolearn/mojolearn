@@ -1,0 +1,12 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -169,7 +169,7 @@
+         var before: Int
+         var behind: Int
+         if axis.periodic:
+-            before = self.planes_of(v, a, axis.n - half, half)
++            before = self.planes_of(v, a, 0, half)  # SABOTAGE s9-ring-not-closed
+             behind = self.planes_of(v, a, 0, half)
+         else:
+             before = self.ghosts(v, a, axis.low, half, 2 * a if own else -1)

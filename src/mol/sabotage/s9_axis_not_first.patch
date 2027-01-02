@@ -1,0 +1,12 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -81,7 +81,7 @@
+         if across == 1:
+             return self.w.laid(v, along, 1)
+         var wide = self.w.laid(v, across, along)
+-        return self.w.turned(wide)
++        return self.w.laid(wide, along, across)  # SABOTAGE s9-axis-not-first
+
+     def field(mut self, v: Int, a: Int, planes: Int) -> Int:
+         """`leading` undone: (components, outer * planes * inner)."""

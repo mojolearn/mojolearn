@@ -21,14 +21,19 @@ dimensions, NumPy broadcasting with a one-dimensional (k,) read as a row (1, k))
     and mean_n 36 (ints [keepdims, axes...], no axes: every element)
     matmul 1 and matmul_n 38 (two matrices), transpose 13, reshape 14 (ints [rows, cols]) and reshape_n 33 (ints [0,
     dims...], one dimension may be -1), full 30 (ints [dims...], floats [value]), detach 29
-Everything else (softmax, linear, convolutions, losses, indexing, control flow) is refused by name: write it from
+    a slice x[start:stop:step] or a piece of a split 40 (ints [axis, piece, mode, ...], autograd/ops_api.mojo
+    OPS_NARROW), concat 39 (any number of tensors; ints [axis]), pad 73 (ints [before by axis..., after by axis...],
+    floats [value]): what couples neighbours without a matrix (lane S9). They are strided copies (`_join_parts`), and a
+    slice whose words lie together is its operand's words again, no instruction
+Everything else (softmax, linear, convolutions, losses, indexing by values, control flow) is refused by name: write it from
 the operations above. A mean is the sum times the float32 word 1 / K (`_nd_div`), a fixed product.
 
 THE PLAN'S NUMBERS are float32 words. `um_widen_plan` makes the plan of a 64-bit evaluation, whose numbers are the ones
 the caller wrote (autograd/program_literals.mojo) and 1 / K in float64.
 
 THE PLAN'S SCRATCH: every input and every node result gets its own words (S in total; a reshape names its operand's
-words again: no copy). Module state: none.
+words again: no copy; so does a slice of words that lie together, from the slice's first word on). Each instruction
+writes the words after the last one's. Module state: none.
 
 A PROGRAM THAT HOLDS A FUNCTION NODE (Session.function, record codes 310 and 311; lane w883) is refused by the
 function's name (`_refuse_function_node`, which says why by reading usermodel/eval.mojo). DERIVED FORMS of a saved
@@ -74,6 +79,8 @@ comptime _OPS_RESHAPE_N = 33
 comptime _OPS_SUM_N = 35
 comptime _OPS_MEAN_N = 36
 comptime _OPS_MATMUL_N = 38
+comptime _OPS_CONCAT = 39
+comptime _OPS_NARROW = 40
 comptime _OPS_ERF = 48
 comptime _OPS_SOFTPLUS = 50
 comptime _OPS_ABS = 57
@@ -83,6 +90,7 @@ comptime _OPS_RECIPROCAL = 64
 comptime _OPS_POW = 65
 comptime _OPS_MINIMUM = 66
 comptime _OPS_MAXIMUM = 67
+comptime _OPS_PAD = 73
 #: lane w883: the record's codes of a Session.function node and of one more output of its call
 #: (autograd/function_node.mojo): never in the language; refused by the function's name (`_refuse_function_node`)
 comptime _OPS_FUNCTION = 310
@@ -92,7 +100,8 @@ comptime _OPS_FUNCTION_OUTPUT = 311
 
 def _language() -> String:
     return String("add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, "
-                  + "sin, cos, reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, full and detach")
+                  + "sin, cos, reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, slices, concat, pad, full and "
+                  + "detach")
 
 #: the most scratch words one evaluation may hold (S): 16 M float32 words of values
 comptime UM_MAX_SLOTS = 1 << 24
@@ -288,6 +297,127 @@ def _dims(ints: List[Int], first: Int, count: Int, total: Int, what: String, nod
     return UmShape(2, d0, d1)
 
 
+# ---------------------------------------------------------------- lane S9: slices, concatenations, padding
+
+
+@fieldwise_init
+struct _Cut(ImplicitlyCopyable, Movable):
+    """A slice as the lowering reads it: along the rows (axis 0) or the columns (axis 1) of its operand's (rows, cols), the
+    positions start, start + step, .., `length` of them."""
+    var axis: Int
+    var start: Int
+    var length: Int
+    var step: Int
+
+
+@fieldwise_init
+struct _Part(ImplicitlyCopyable, Movable):
+    """One piece of a concatenation: its element (i, j) is the word at `first` + i `by_row` + j `by_col`."""
+    var first: Int
+    var rows: Int
+    var cols: Int
+    var by_row: Int
+    var by_col: Int
+
+
+def _matrix_axis(axis: Int, sh: UmShape, what: String, node: Int) raises -> Int:
+    """A tensor's axis as one of its (rows, cols): a vector's only axis is its columns."""
+    var a = axis + sh.rank if axis < 0 else axis
+    _need(a >= 0 and a < sh.rank, what, node, "axis " + String(axis) + " of a tensor of " + String(sh.rank) + " dimensions")
+    return 1 if sh.rank == 1 else a
+
+
+def _cut_of(ints: List[Int], sh: UmShape, what: String, node: Int) raises -> _Cut:
+    """What the words of a slice ask of an operand of shape `sh` (autograd/ops_api.mojo `_piece`: mode 0 the sizes of a
+    split's pieces, 1 the number of equal ones, 2 the start, the length and the step)."""
+    _need(len(ints) >= 4, what, node, "a slice's words are its axis, its piece, its mode and what the mode takes")
+    var axis = _matrix_axis(ints[0], sh, what, node)
+    var extent = sh.rows if axis == 0 else sh.cols
+    var start = 0
+    var length = 0
+    var step = 1
+    if ints[2] == 0:
+        var total = 0
+        for k in range(3, len(ints)):  # small-loop(a split's sizes)
+            if k - 3 < ints[1]:
+                start += ints[k]
+            elif k - 3 == ints[1]:
+                length = ints[k]
+            total += ints[k]
+        _need(total == extent, what, node, "a split's sizes sum to " + String(total) + ", the axis has " + String(extent))
+    elif ints[2] == 1:
+        _need(ints[3] >= 1 and extent % ints[3] == 0, what, node, "a split into parts that are not equal")
+        length = extent // ints[3]
+        start = ints[1] * length
+    else:
+        _need(ints[2] == 2 and len(ints) == 6, what, node, "an unknown form of a slice")
+        start = ints[3]
+        length = ints[4]
+        step = ints[5]
+    _need(start >= 0 and length >= 1 and step >= 1 and start + (length - 1) * step < extent, what, node,
+          "a slice past the " + String(extent) + " positions of its axis")
+    return _Cut(axis, start, length, step)
+
+
+def _cut_shape(sh: UmShape, cut: _Cut) -> UmShape:
+    return UmShape(sh.rank, cut.length, sh.cols) if cut.axis == 0 else UmShape(sh.rank, sh.rows, cut.length)
+
+
+def _joined_shape(shapes: List[UmShape], ints: List[Int], what: String, node: Int, mut axis: Int) raises -> UmShape:
+    """The shape of a concatenation, and in `axis` its axis of (rows, cols)."""
+    _need(len(shapes) >= 1 and len(ints) == 1, what, node, "concat takes its tensors and one axis")
+    var sh = shapes[0]
+    axis = _matrix_axis(ints[0], sh, what, node)
+    for k in range(1, len(shapes)):  # small-loop(the tensors joined)
+        var one = shapes[k]
+        _need(one.rank == sh.rank and (one.cols == sh.cols if axis == 0 else one.rows == sh.rows), what, node,
+              "concat of tensors whose other axis differs")
+        sh = UmShape(sh.rank, sh.rows + one.rows, sh.cols) if axis == 0 else UmShape(sh.rank, sh.rows, sh.cols + one.cols)
+    return sh
+
+
+def _padded_shape(sh: UmShape, ints: List[Int], n_floats: Int, what: String, node: Int, mut before: UmShape) raises -> UmShape:
+    """The shape of a padded tensor, and in `before` the rows and columns put before its own."""
+    _need(len(ints) == 2 * sh.rank and n_floats == 1, what, node, "pad takes a count before and after every axis and one value")
+    for k in range(len(ints)):  # small-loop(the counts: at most four)
+        _need(ints[k] >= 0, what, node, "pad by a negative count")
+    if sh.rank == 1:
+        before = UmShape(1, 0, ints[0])
+        return UmShape(1, 1, sh.cols + ints[0] + ints[1])
+    before = UmShape(2, ints[0], ints[1])
+    return UmShape(2, sh.rows + ints[0] + ints[2], sh.cols + ints[1] + ints[3])
+
+
+@always_inline
+def _word_inside(r: Int, words: Int) -> Int:
+    """The reference `words` words behind the first one of reference r (a scratch word, or a constant)."""
+    return r + words if r >= 0 else r - words
+
+
+def _join_parts(mut pl: _Plan, parts: List[_Part], axis: Int, rows: Int, cols: Int, what: String) raises -> Int:
+    """The matrix (rows, cols) that the parts make side by side: below one another (axis 0), or beside one another (axis 1),
+    which is made of their transposes below one another and then turned, because an instruction writes words that lie
+    together. One strided copy a part (UO_COPY), and one more to turn it: the evaluator has no operation of its own for
+    them, and their derivatives are the copies'. Its first word."""
+    var turn = axis == 1 and rows > 1
+    var made = pl.alloc(rows * cols, what)
+    var at = made
+    for k in range(len(parts)):  # small-loop(the parts)
+        var p = parts[k]
+        if p.rows * p.cols == 0:
+            continue
+        if turn:
+            pl.emit(UO_COPY, at, p.first, 0, p.cols, p.rows, 0, p.by_col, p.by_row, 0, 0, Float32(0.0))
+        else:
+            pl.emit(UO_COPY, at, p.first, 0, p.rows, p.cols, 0, p.by_row, p.by_col, 0, 0, Float32(0.0))
+        at += p.rows * p.cols
+    if not turn:
+        return made
+    var dst = pl.alloc(rows * cols, what)
+    pl.emit(UO_COPY, dst, made, 0, rows, cols, 0, 1, rows, 0, 0, Float32(0.0))
+    return dst
+
+
 def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], what: String) raises -> List[Float32]:
     """The plan of a program record (module docstring) whose parameters' values are `params` (one block per
     parameter in order; a program without parameters may pass one unused word)."""
@@ -390,7 +520,7 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
     for node in range(nn):  # driver-loop: over the program's nodes (lowering, once per call)
         var code = r.take(xi, what)
         var na = r.take(xi, what)
-        if na < 0 or na > 3:
+        if na < 0 or (na > 3 and code != _OPS_CONCAT):
             # lane w883: a function node of many inputs is named before the count is called damaged (the same test
             # as before for every other node: nothing is added where the count is in range)
             var words_at = -1  # where the node's integer words begin: after its refs and their count
@@ -404,7 +534,7 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
             _need(rf >= -n_p and rf < n_in + node, what, node, "reads a value that is not before it")
             refs.append(rf)
         var ni = r.take(xi, what)
-        if ni < 0 or ni > 16:
+        if ni < 0 or (ni > 16 and code != _OPS_NARROW):
             # lane w883: a function node's words are its path and its arguments' text, more than any operation of the
             # language takes: it is refused by its function's name (the same test as before for every other node)
             _refuse_function_node(xi, r.at, code, what, node)
@@ -566,6 +696,51 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
                 pl.wide.keep(len(pl.inst) - 1, inv, 1.0 / Float64(kk))
                 dst = m
             vref.append(dst)
+            vshape.append(sh)
+            continue
+        if code == _OPS_NARROW and na == 1:
+            var sa = oshape[0]
+            var cut = _cut_of(ints, sa, what, node)
+            var sh = _cut_shape(sa, cut)
+            var first = _word_inside(oref[0], cut.start * sa.cols if cut.axis == 0 else cut.start)
+            var apart = cut.axis == 1 and sa.rows > 1 and cut.length < sa.cols  # (a piece of every row)
+            if apart or (cut.step > 1 and cut.length > 1):
+                var dst = pl.alloc(sh.count(), what)
+                pl.emit(UO_COPY, dst, first, 0, sh.rows, sh.cols, 0, sa.cols * (cut.step if cut.axis == 0 else 1),
+                        cut.step if cut.axis == 1 else 1, 0, 0, Float32(0.0))
+                first = dst
+            vref.append(first)  # (words that lie together: the operand's own, no instruction)
+            vshape.append(sh)
+            continue
+        if code == _OPS_CONCAT and na >= 1:
+            var axis = 0
+            var sh = _joined_shape(oshape, ints, what, node, axis)
+            if na == 1:
+                vref.append(oref[0])
+            else:
+                var parts = List[_Part]()
+                for k in range(na):  # small-loop(the tensors joined)
+                    parts.append(_Part(oref[k], oshape[k].rows, oshape[k].cols, oshape[k].cols, 1))
+                vref.append(_join_parts(pl, parts, axis, sh.rows, sh.cols, what))
+            vshape.append(sh)
+            continue
+        if code == _OPS_PAD and na == 1:
+            var sa = oshape[0]
+            var before = sa
+            var sh = _padded_shape(sa, ints, nf, what, node, before)
+            var value = pl.fill(fs[0], 1)
+            pl.number(f_at - nf, value, 1)
+            # the columns first, then the rows: each side one number read again and again (strides 0)
+            var middle = oref[0]
+            if sh.cols > sa.cols:
+                var sides: List[_Part] = [_Part(value, sa.rows, before.cols, 0, 0), _Part(middle, sa.rows, sa.cols, sa.cols, 1),
+                                          _Part(value, sa.rows, sh.cols - sa.cols - before.cols, 0, 0)]
+                middle = _join_parts(pl, sides, 1, sa.rows, sh.cols, what)
+            if sh.rows > sa.rows:
+                var ends: List[_Part] = [_Part(value, before.rows, sh.cols, 0, 0), _Part(middle, sa.rows, sh.cols, sh.cols, 1),
+                                         _Part(value, sh.rows - sa.rows - before.rows, sh.cols, 0, 0)]
+                middle = _join_parts(pl, ends, 0, sh.rows, sh.cols, what)
+            vref.append(middle)
             vshape.append(sh)
             continue
         _refuse_function_node(xi, -1, code, what, node)  # lane w883 (on the refusing path only)
@@ -850,8 +1025,8 @@ def _derive_record(xi: List[Int64], rotate: Bool, contract: Bool, what: String) 
 # operation), so the derived program is one the integrators evaluate and differentiate as any other: an implicit
 # method's Jacobian of the augmented system is this program differentiated exactly, as the forward's was.
 # THE LAYOUT. Every adjoint value is a matrix of its value's (rows, cols) as the lowering reads them (a (k,) is (1, k)).
-# z is cut into y and a, and the answer put together, by products with constant 0 / 1 matrices (the language has no
-# indexing): three or more parameters appended to the program's own, N (2 n + K) words in all. The nodes that cut z come
+# y and a are slices of z, which are z's own words, and the answer is a concatenation: O(n + K) words beside the program's
+# own (lane S9; they were products with constant matrices of 0 and 1, N (2 n + K) words). The nodes that cut z come
 # first and take no float word; the program's own nodes follow with their references moved; the adjoint's nodes come
 # last, so that every float word of the saved program keeps its place and its literal.
 # 'adjoint': the saved program takes the time first and the state second (integrate.solve_ivp's order); 'adjoint:y': the
@@ -999,6 +1174,33 @@ struct _Adjoint(Movable):
             return self.put(_OPS_SUM, [a], [0], 0, UmShape(2, 1, sa.cols))
         return self.put(_OPS_SUM, [a], [1], 0, UmShape(2, sa.rows, 1))
 
+    def cut(mut self, a: Int, axis: Int, start: Int, length: Int) -> Int:
+        """Rows (axis 0) or columns (axis 1) start .. start + length - 1 of the matrix a (lane S9)."""
+        var sa = self.shape(a)
+        if start == 0 and length == (sa.rows if axis == 0 else sa.cols):
+            return a
+        return self.put(_OPS_NARROW, [a], [axis, 0, 2, start, length, 1], 0,
+                        UmShape(2, length, sa.cols) if axis == 0 else UmShape(2, sa.rows, length))
+
+    def padded(mut self, a: Int, above: Int, left: Int, below: Int, right: Int) -> Int:
+        """The matrix a with so many rows and columns of 0 around it (lane S9)."""
+        if above + left + below + right == 0:
+            return a
+        var sa = self.shape(a)
+        self.floats.append(Float32(0.0))
+        return self.put(_OPS_PAD, [a], [above, left, below, right], 1,
+                        UmShape(2, above + sa.rows + below, left + sa.cols + right))
+
+    def stacked(mut self, parts: List[Int]) -> Int:
+        """Matrices of as many columns below one another (lane S9)."""
+        if len(parts) == 1:
+            return parts[0]
+        var rows = 0
+        for k in range(len(parts)):  # small-loop(the parts)
+            rows += self.shape(parts[k]).rows
+        var cols = self.shape(parts[0]).cols
+        return self.put(_OPS_CONCAT, parts, [0], 0, UmShape(2, rows, cols))
+
     def fitted(mut self, g: Int, target: UmShape) -> Int:
         """The adjoint g of a broadcast result as that of an operand of shape `target`: summed over what was repeated."""
         var v = g
@@ -1119,6 +1321,19 @@ def _adj_shape(b: _Adjoint, at: _AdjNode, n_floats: Int, what: String, node: Int
         if axis == 0:
             return UmShape(2, 1, sa.cols) if keep else UmShape(1, 1, sa.cols)
         return UmShape(2, sa.rows, 1) if keep else UmShape(1, 1, sa.rows)
+    if at.code == _OPS_NARROW and na == 1:
+        var sa = b.shape(at.refs[0])
+        return _cut_shape(sa, _cut_of(at.ints, sa, what, node))
+    if at.code == _OPS_CONCAT and na >= 1:
+        var shapes = List[UmShape]()
+        for k in range(na):  # small-loop(the tensors joined)
+            shapes.append(b.shape(at.refs[k]))
+        var axis = 0
+        return _joined_shape(shapes, at.ints, what, node, axis)
+    if at.code == _OPS_PAD and na == 1:
+        var sa = b.shape(at.refs[0])
+        var before = sa
+        return _padded_shape(sa, at.ints, n_floats, what, node, before)
     raise Error("ValueError: " + what + ": node " + String(node) + " (operation code " + String(at.code) + " with "
                 + String(na) + " tensors) is not in the user-model language; write the model from " + _language()
                 + " (the continuous adjoint differentiates the program operation by operation)")
@@ -1546,6 +1761,14 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
         to = b.turned(g)
     elif code == _OPS_RESHAPE or code == _OPS_RESHAPE_N:
         to = b.laid(g, sx.rows, sx.cols)
+    elif code == _OPS_NARROW:
+        to = _adj_uncut(b, g, sx, _cut_of(at.ints, sx, what, node))
+    elif code == _OPS_PAD:
+        var before = sx
+        var sv = _padded_shape(sx, at.ints, 1, what, node, before)
+        var whole = b.laid(g, sv.rows, sv.cols)
+        var rows_of = b.cut(whole, 0, before.rows, sx.rows)
+        to = b.cut(rows_of, 1, before.cols, sx.cols)
     elif code == _OPS_SUM or code == _OPS_MEAN or code == _OPS_SUM_N or code == _OPS_MEAN_N:
         var keep = False
         var axis = _adj_axis(code, at.ints, sx, what, node, keep)
@@ -1565,6 +1788,48 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
         to = _adj_wide_map(b, at, v, g)  # (lane w1301b; -1 for detach and for a map whose slope is 0 everywhere)
     if to >= 0:  # (detach: its operand takes nothing)
         _adj_give(b, adj, x, to)
+
+
+def _adj_uncut(mut b: _Adjoint, g: Int, sx: UmShape, cut: _Cut) -> Int:
+    """The adjoint g of a slice of a value of shape `sx`, at the slice's own positions of it and 0 at the others (lane S9):
+    the transpose of the slice. A step above 1 puts step - 1 zeros behind every number first, a number a row of a matrix of
+    `step` columns."""
+    var along_rows = cut.axis == 0
+    var extent = sx.rows if along_rows else sx.cols
+    var lines = sx.cols if along_rows else sx.rows
+    var v = b.laid(g, cut.length, lines) if along_rows else b.laid(g, lines, cut.length)
+    var held = cut.length
+    if cut.step > 1:
+        if along_rows:
+            v = b.turned(v)  # (a line a row)
+        var column = b.laid(v, lines * cut.length, 1)
+        var spread = b.padded(column, 0, 0, 0, cut.step - 1)
+        v = b.laid(spread, lines, cut.length * cut.step)
+        held = min(cut.length * cut.step, extent - cut.start)
+        v = b.cut(v, 1, 0, held)
+        if along_rows:
+            v = b.turned(v)
+    var behind = extent - cut.start - held
+    if along_rows:
+        return b.padded(v, cut.start, 0, behind, 0)
+    return b.padded(v, 0, cut.start, 0, behind)
+
+
+def _adj_concat(mut b: _Adjoint, at: _AdjNode, g: Int, mut adj: List[Int], what: String, node: Int) raises:
+    """v = the tensors of `at` joined: each takes its own piece of g (lane S9)."""
+    var shapes = List[UmShape]()
+    for k in range(len(at.refs)):  # small-loop(the tensors joined)
+        shapes.append(b.shape(at.refs[k]))
+    var axis = 0
+    var sv = _joined_shape(shapes, at.ints, what, node, axis)
+    var whole = b.laid(g, sv.rows, sv.cols)
+    var first = 0
+    for k in range(len(at.refs)):  # small-loop(as above)
+        var length = shapes[k].rows if axis == 0 else shapes[k].cols
+        if b.asked(at.refs[k]):
+            var piece = b.cut(whole, axis, first, length)
+            _adj_give(b, adj, at.refs[k], piece)
+        first += length
 
 
 def _adj_matmul(mut b: _Adjoint, at: _AdjNode, g: Int, mut adj: List[Int]):
@@ -1623,7 +1888,7 @@ def _adj_nodes(xi: List[Int64], mut r: _Words, mut b: _Adjoint, mut own: List[_A
     for node in range(nn):  # driver-loop: over the program's nodes (their words, once per lowering)
         var code = r.take(xi, what)
         var na = r.take(xi, what)
-        _need(na >= 0 and na <= 3, what, node, "a damaged argument count, or a node that is not of the user-model "
+        _need(na >= 0 and (na <= 3 or code == _OPS_CONCAT), what, node, "a damaged argument count, or a node that is not of the user-model "
               + "language (write the model from " + _language() + ")")
         var refs = List[Int]()
         for _ in range(na):  # small-loop(a node's input refs)
@@ -1636,7 +1901,7 @@ def _adj_nodes(xi: List[Int64], mut r: _Words, mut b: _Adjoint, mut own: List[_A
                 rf += by
             refs.append(rf)
         var ni = r.take(xi, what)
-        _need(ni >= 0 and ni <= 16, what, node, "a damaged integer count, or a node that is not of the user-model "
+        _need(ni >= 0 and (ni <= 16 or code == _OPS_NARROW), what, node, "a damaged integer count, or a node that is not of the user-model "
               + "language (write the model from " + _language() + ")")
         var ints = List[Int]()
         for _ in range(ni):  # small-loop(a node's integer arguments)
@@ -1676,6 +1941,8 @@ def _adj_back(mut b: _Adjoint, own: List[_AdjNode], first: Int, answer: Int, see
         if g >= 0:
             if own[node].code == _OPS_MATMUL or own[node].code == _OPS_MATMUL_N:
                 _adj_matmul(b, own[node], g, adj)
+            elif own[node].code == _OPS_CONCAT:
+                _adj_concat(b, own[node], g, adj, what, node)
             else:
                 _adj_pull(b, own[node], v, g, adj, what, node)
         node -= 1
@@ -1687,9 +1954,9 @@ def um_pull_plan(record: UmRecord, n_out: Int) raises -> List[Float32]:
     program of (x, args, w), w of f's extent as one more input, that answers (df/dargs)^T w, one number for each of args'
     numbers in order: a linear operator's gradient in its programs' numbers (operators/). Written by the same reverse pass
     over the record as the adjoint form, so it is one more program of the language, evaluated in the same launches.
-    THE ANSWER is one run of words over several inputs' gradients, which no operation of the language puts together but a
-    product with a matrix of 0 and 1, of the square of args' numbers. So the record ends in a copy of each gradient, one
-    after another, and answers the last; the lowering gives each result the words after the last one's, so the copies are
+    THE ANSWER is one run of words over several inputs' gradients. A concatenation makes the same copies, but of one input
+    it is that gradient's own words, which may be an input's or a constant's, and the callers read words the evaluation
+    wrote. So the record ends in a copy of each gradient, one after another, and answers the last; the lowering gives each result the words after the last one's, so the copies are
     the evaluation's last words, and the plan's header names them all. What x and the values made of it alone would take
     is not written (`_Adjoint.idle`)."""
     ref xi = record.ints
@@ -1781,7 +2048,7 @@ def um_pull_plan(record: UmRecord, n_out: Int) raises -> List[Float32]:
 def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List[Float32], state_first: Bool,
                     carried: Bool, what: String) raises -> List[Int64]:
     """The ADJOINT FORM of a program record (the note above): the record's words; `floats` gains the float words of the
-    nodes added and `params` the constant matrices. `state_first`: the record's input 0 is the state and its input 1 the
+    nodes added, `params` stays the program's own. `state_first`: the record's input 0 is the state and its input 1 the
     time; the derived record's inputs are the time, z and args' under either order. `carried` False (lane w1224, the
     forms 'costate' and 'costate:y'): args' part q is not carried: z is [y | a], 2 n words, and the answer
     [ f | -(df/dy)^T a ]: what a backward integration needs where no gradient of args is asked
@@ -1832,39 +2099,17 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
             kinds[1] = held_kind
     var words_at = _adj_params(xi, r, version, b, params, what)
     var n_p = words_at[0]
-    # the constant matrices: column j of each has its one 1 in the row of z (of the answer) that word j of y, of a, or
-    # of an input of args stands in
-    var cut_y = -(n_p + 1)
-    var cut_a = -(n_p + 2)
-    var cut_q = List[Int]()
-    var added = List[UmShape]()
-    var offsets: List[Int] = [0, n]
-    added.append(UmShape(2, big, n))
-    added.append(UmShape(2, big, n))
-    var behind = 2 * n
-    for k in range(2, q_stop):  # small-loop(args' inputs)
-        cut_q.append(-(n_p + 3 + (k - 2)))
-        added.append(UmShape(2, big, b.shapes[k].count()))
-        offsets.append(behind)
-        behind += b.shapes[k].count()
-    for j in range(len(added)):  # small-loop(the constant matrices: two, and one an input of args)
-        b.pshapes.append(added[j])
-        for row in range(big):  # lowering: the matrix's rows, once per lowering (N words a row at most)
-            for col in range(added[j].cols):  # lowering: one row's words
-                params.append(Float32(1.0) if row == offsets[j] + col else Float32(0.0))
-    # the nodes that cut z (no float word): z as a column, y in the state's own shape, a as a column
+    # the nodes that cut z (no float word): y in the state's own shape, a as a column. Both are z's own words
+    b.shapes[state_at] = UmShape(1, 1, big)
     var column = b.laid(state_at, big, 1)
-    var take_y = b.turned(cut_y)
-    var y_column = b.product(take_y, column)
+    var y_column = b.cut(column, 0, 0, n)
     var y_value = 0
     if state_shape.rank == 1:
         y_value = b.put(_OPS_RESHAPE_N, [y_column], [0, n], 0, UmShape(1, 1, n))
     else:
         y_value = b.laid(y_column, state_shape.rows, state_shape.cols)
-    var take_a = b.turned(cut_a)
-    var a_column = b.product(take_a, column)
+    var a_column = b.cut(column, 0, n, n)
     var prefix = b.count
-    b.shapes[state_at] = UmShape(1, 1, big)
     # the program's own nodes, their references moved
     var own = List[_AdjNode]()
     var answer = _adj_nodes(xi, r, b, own, floats, n_in, n_p, state_first, state_at, y_value, prefix, what)
@@ -1874,22 +2119,24 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
                     + " values for a state of " + String(n) + "; a right-hand side answers dy/dt, one value a component")
     # THE ADJOINT PASS: the last node first, from the seed a on the answer
     var adj = _adj_back(b, own, n_in + prefix, answer, a_column, what)
-    # the answer [ f | -(df/dy)^T a | -(df/dtheta)^T a ], put together by the constant matrices
-    var slope_column = b.laid(answer, n, 1)
-    var result = b.product(cut_y, slope_column)
+    # the answer [ f | -(df/dy)^T a | -(df/dtheta)^T a ], one column below another; 0 for what f does not read
+    var parts = List[Int]()
+    parts.append(b.laid(answer, n, 1))
     if adj[y_value] >= 0:
         var state_column = b.laid(adj[y_value], n, 1)
         var pulled = b.scaled(state_column, Float32(-1.0))
-        var placed = b.product(cut_a, pulled)
-        result = b.two(_OPS_ADD, result, placed)
+        parts.append(pulled)
+    else:
+        parts.append(b.filled(n, 1, Float32(0.0)))
     for k in range(2, q_stop):  # small-loop(args' inputs)
-        if adj[k] < 0:
-            continue
         var held_here = b.shapes[k].count()
+        if adj[k] < 0:
+            parts.append(b.filled(held_here, 1, Float32(0.0)))
+            continue
         var args_column = b.laid(adj[k], held_here, 1)
-        var pulled = b.scaled(args_column, Float32(-1.0))
-        var placed = b.product(cut_q[k - 2], pulled)
-        result = b.two(_OPS_ADD, result, placed)
+        parts.append(b.scaled(args_column, Float32(-1.0)))
+    var whole = b.stacked(parts)
+    var result = b.put(_OPS_RESHAPE_N, [whole], [0, big], 0, UmShape(1, 1, big))
     # the derived record
     var words = List[Int64](capacity=len(xi) + len(b.words) + 64)
     words.append(Int64(version))
@@ -1903,18 +2150,9 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
             words.append(in_words[k][e])
     for k in range(len(kinds)):  # small-loop(the inputs' kinds)
         words.append(kinds[k])
-    words.append(Int64(n_p + len(added)))
-    for e in range(words_at[1], words_at[2]):  # small-loop(the parameters' shapes, as they are)
+    words.append(Int64(n_p))
+    for e in range(words_at[1], words_at[3]):  # small-loop(the parameters' shapes and, in version 3, their kinds)
         words.append(xi[e])
-    for j in range(len(added)):  # small-loop(the constant matrices' shapes)
-        words.append(Int64(2))
-        words.append(Int64(added[j].rows))
-        words.append(Int64(added[j].cols))
-    for e in range(words_at[2], words_at[3]):  # small-loop(the parameters' kinds, as they are: version 3)
-        words.append(xi[e])
-    if version == 3:
-        for _ in range(len(added)):  # small-loop(the constant matrices: data)
-            words.append(Int64(0))
     words.append(Int64(b.count))
     for e in range(len(b.words)):  # driver-loop: over the nodes' words
         words.append(b.words[e])

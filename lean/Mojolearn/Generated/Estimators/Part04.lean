@@ -463,7 +463,7 @@ mojolearn_common TokenizedCorpus "TokenizedCorpus"
 
 end TokenizedCorpus
 
-/-- Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host.
+/-- Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host, where the batches are answered; nothing is copied to a device.
 
 Make it with `TokenBatches.new`. Methods: `ids`, `prefetch`, `describe`, `dataSchedule`. Fitted attributes: `vocabulary`, `batch`, `length`, `lo`, `hi`, `modulus`, `dir`, `manifestSha256`, `sha256`, `manifest`, `idsAll`. -/
 mojolearn_model TokenBatches

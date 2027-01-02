@@ -466,6 +466,31 @@ def test_the_schema_s_check_refuses_a_change(row, method, values, want):
     assert any(want in p for p in problems), (want, problems)
 
 
+def test_a_declaration_answers_a_symbol_and_takes_equations_in_python_alone():
+    """lane S13: x = system.state('x'); system.equations(D(x) == v, ..)"""
+    def declared(which):
+        rows = copy.deepcopy(CHANGING)
+        rows[0]["methods"][2]["python_symbols"] = which
+        problems, functions = attached(rows)
+        return problems, functions
+    problems, functions = declared("answers")
+    assert problems == []
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert "    def set_word(self, word):" in text and "        return _Symbol(word)\n" in text
+    assert "    def D(x):" in text and "    def symbol(name):" in text
+    other = mojo_template.objects_text({"words": {}, "functions": functions})
+    assert other == mojo_template.objects_text({"words": {}, "functions": attached(copy.deepcopy(CHANGING))[1]})
+    problems, functions = declared("takes")
+    assert problems == []
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert "    def set_word(self, *word):" in text and "        word = _statements(word)\n" in text
+    assert "return _Symbol(word)" not in text
+    assert any("method set_word: python_symbols is" in p for p in declared("both")[0])
+    rows = copy.deepcopy(CHANGING)
+    rows[0]["methods"][1]["python_symbols"] = "answers"  # (it changes no object)
+    assert any("method slope: python_symbols is" in p for p in attached(rows)[0])
+
+
 def test_the_mojo_method_that_changes_its_object():
     _, functions = attached(copy.deepcopy(CHANGING))
     text = mojo_template.objects_text({"words": {}, "functions": functions})

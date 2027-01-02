@@ -83,6 +83,8 @@ from core.io.io_core import (
 )
 from core.io.io_block import member_handoff_copy
 from core.io.io_inspection import member_handoff_part
+from core.io.io_tests import member_handoff_infinite
+from core.member_admit_words import member_value_error_finite
 from core.member_kept import MemberKept, member_kept, member_kept_word
 from core.member_predict_dst import MemberLeft, member_handoff_floats, member_handoff_zeros
 from core.abi.abi_residency import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
@@ -98,7 +100,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.host_finite_scan import host_all_finite_f64, host_all_finite_f32
+from core.host_finite_scan import host_all_finite_f64, host_all_finite_f32, host_any_inf_f32
 from causal.common import (
     F64P, F32P, U8P, I64P, f32_at, f64_at, ptr32, ptr64, inference, Inference, copy64, any_not_binary, count_treated, count_where, hstack_f32,
     mean_of, to_i64, fixed_sum, scale64, gather_f64, gather_rows_f32, to_f32, arm_codes, arm_values,
@@ -115,7 +117,7 @@ from causal.given_models import (
 )
 from core.nested_block import NestedBlock
 from causal.bodies import IS_M, IS_M1, IS_MU1, IS_MU0, IS_TAU, IS_SE, IS_COUNT
-from causal.causal_words import LogitSpec, LinearSpec, TRIM_NONE, EST_ATT
+from causal.causal_words import LogitSpec, LinearSpec, REG_OLS, TRIM_NONE, EST_ATT
 from causal.propensity import PropensityFit, propensity_fit, propensity_predict, clip_into
 from causal.ipw import ipw, IpwResult
 from causal.host_entry import causal_trim_apply
@@ -138,7 +140,7 @@ from causal.causal_plans import (
     CausalNested, CausalPlans, causal_kind_name, CAUSAL_REG_MODEL0, CAUSAL_REG_CATE0, CAUSAL_REG_FINAL,
     CAUSAL_R_SPEC, CAUSAL_R_ADMIT, CAUSAL_R_CLIP, CAUSAL_R_ESTIMAND,
     CAUSAL_R_WEIGHTING, CAUSAL_R_ALPHA, CAUSAL_R_TRIM, CAUSAL_R_CV, CAUSAL_R_FINAL, CAUSAL_R_FEATURIZER, CAUSAL_R_MC,
-    CAUSAL_R_CATEGORIES, CAUSAL_R_MINP, CAUSAL_R_SEED, CAUSAL_R_MISSING, CAUSAL_R_CALIPER, CAUSAL_R_RATIO,
+    CAUSAL_R_CATEGORIES, CAUSAL_R_MINP, CAUSAL_R_SEED, CAUSAL_R_CALIPER, CAUSAL_R_RATIO,
     CAUSAL_R_JOBS, CAUSAL_KIND_PROPENSITY, CAUSAL_KIND_IPW, CAUSAL_KIND_DR, CAUSAL_KIND_MATCH, CAUSAL_KIND_S,
     CAUSAL_KIND_T, CAUSAL_KIND_X, CAUSAL_W_KIND, CAUSAL_W_STORE, CAUSAL_WORDS_PROPENSITY, CAUSAL_WORDS_IPW,
     CAUSAL_WORDS_DR, CAUSAL_WORDS_MATCH, CAUSAL_WORDS_META, CAUSAL_W_P_INTERCEPT, CAUSAL_W_P_CLIP,
@@ -419,7 +421,7 @@ struct CausalSlot(Copyable, Movable, Defaultable):
 # _dtype, lane w695b). V9 (lane w1061): `final`, and the two clones of `nested`. V10 (audit w1073a): `searches`.
 # V11 (follow-up w1073b): `given`, and `nested`'s. V12 (lane w1106g): `held`. V13 (lane w1178): CausalBlock's `there`.
 # V14 (lane w1197): `final_there`, and `given`'s two slots.
-comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV14", 14, "causal", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV15", 15, "causal", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -665,6 +667,21 @@ def _keyword_vec(a: _Array, who: String, name: String) raises -> _Vec:
 def _x_rows(x: MemberMatrix, n: Int, who: String, name: String, what: String) raises:
     if x.rows != n:
         raise Error("ValueError: " + who + ": " + name + " has " + String(x.rows) + " rows for " + String(n) + " " + what)
+
+
+def _x_tested(call: _CallPtr, nested: CausalNested, who: String, x: Int, n: Int, d: Int) raises:
+    """THE ONE TEST OF X of a meta-learner's fit, and of a call of one over models of any class: the n x d float32 rows at the
+    word `x`, on the host or in a slot, are finite. With allow_missing (`nested.missing`) a NaN is a missing value: models of
+    any class are handed it, and the linear ones, which take none, refuse it in their own words; an infinity is refused."""
+    var view = member_word_view(x, n, d)
+    if member_handoff_finite(call[].route, view) if x < 0 else host_all_finite_f32(f32_at(x), n * d):
+        return
+    if nested.missing and not (member_handoff_infinite(call[].route, view) if x < 0 else host_any_inf_f32(f32_at(x), n * d)):
+        if nested.nests():
+            return
+        var model = String("LinearRegression") if nested.regs[CAUSAL_REG_MODEL0].kind == REG_OLS else String("Ridge")
+        raise Error(member_value_error_finite(model, "X"))
+    raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
 
 
 def _constant_column(n: Int, mut held: List[Float32]) -> Int:
@@ -2125,13 +2142,13 @@ def _together(nested: CausalNested) -> Bool:
     return together
 
 
-def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
-    """fit (bindings/causal_uplift_door.mojo `causal_meta_fit`)."""
+def _meta_fit(slot: _SlotPtr, call: _CallPtr, replicate: Bool = False) raises:
+    """fit (bindings/causal_uplift_door.mojo `causal_meta_fit`). `replicate`: of rows drawn from a fit's own, which that fit
+    tested."""
     var who = causal_kind_name(slot[].kind)
     var mk = _meta_kind(slot[].kind)
     ref nested = slot[].nested
     nested.refused(CAUSAL_R_CATEGORIES)
-    nested.refused(CAUSAL_R_MISSING)
     var opts = _Options(call)
     var tails: List[Int] = [0]
     opts.begin(tails)
@@ -2177,11 +2194,15 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var x_at = 0
     if not there:
         x_at = _x32(call[].x, held_x) if has_x else _constant_column(n, held_x)
+        if has_x and not replicate:
+            _x_tested(call, nested, who, x_at, n, d)
     if nested.nests():
         var up = List[MemberLeft]()
         if there:
             var x = _rows_or_constant(call, n, up)
             x_at = slot_word(x)
+            if has_x:
+                _x_tested(call, nested, who, x_at, n, d)
         _meta_given(slot, call, mk, x_at, d, has_x, y, t, n, categories)
         _ = len(up)  # read by the fits above
         _ = y_there.slot.given()
@@ -2197,6 +2218,8 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if there:
         var up = List[MemberLeft]()
         var x = _rows_or_constant(call, n, up)
+        if has_x and not replicate:
+            _x_tested(call, nested, who, slot_word(x), n, d)
         meta_fit_there(call[].route, mk, nested, x, y_there, t.ptr(), arms, ptr32(coefs))
         _ = len(up)  # read by the fits above
     elif arms == 2 and mk != META_S:
@@ -2435,6 +2458,8 @@ def _meta_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var d = 0
     var xp = _rows_of(call, who, "effect", Int(slot[].scalars[CAUSAL_S_META_FEATURES]), held_x, n, d)
     var given = slot[].given.own()  # (causal/given_models.mojo: its fitted models are asked)
+    if given and call[].x.given():
+        _x_tested(call, slot[].nested, who, xp, n, d)
     # the effects written in the RESULT block itself (audit-misc: no copy per call); in a slot where X lies in one
     var eff = _f64_beside(call, 0 if contrast.none() else xp, n)
     var cp = Int(slot[].blocks[CAUSAL_B_META_COEF].data.unsafe_ptr())
@@ -2635,7 +2660,7 @@ def _boot_fit(slot: _SlotPtr, call: _CallPtr, at: Int) raises:
                     to_f32(f64_at(made.blocks[CAUSAL_B_DR_PSEUDO].address()), treatments * n,
                            f32_at(outcomes_at + 4 * r * treatments * n))
             else:
-                _meta_fit(sp, cp)
+                _meta_fit(sp, cp, True)
                 member_convert(made.blocks[CAUSAL_B_META_COEF].address(), MEMBER_F32, width, into, MEMBER_F64, 1, width, False)
             _ = again.param_count  # each read through its address by the fit above
             _ = len(own_rows)
@@ -2867,6 +2892,8 @@ def _effect_interval(slot: _SlotPtr, call: _CallPtr, alpha: Float64, mean: Bool,
         slot[].result.append(_f64_out(1 if mean else n))
         return
     if slot[].given.own():
+        if call[].x.given():
+            _x_tested(call, slot[].nested, who, xp, n, d)
         _given_intervals(slot, call, contrast, xp, n, d, count, kind, alpha, mean)
         _ = len(held_x)
         return

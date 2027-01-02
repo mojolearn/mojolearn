@@ -34,10 +34,12 @@ from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx, _up, _up_i32
 from optimize.linalg_body import PF, PI
 from optimize.lsq_cells import lsq_at, lsq_ints_at
 from optimize.shooting_cells import (
-    SF_COUNT, SH_K, SH_M, SH_N, SH_P, SH_STRIDE, SH_TIMES, SH_WIDE, SH_X, sh, shoot_answer_cell, shoot_block_cell, shoot_first_cell,
-    shoot_gap_cell, shoot_hessian_cell, shoot_plain_cell, shoot_row_cell, shoot_row_words, shoot_shift_cell, shoot_side_cell, shoot_slope_cell,
-    shoot_start_cell, shoot_value_cell,
+    SF_COUNT, SH_B, SH_K, SH_M, SH_N, SH_P, SH_Q, SH_S, SH_SEEN, SH_STRIDE, SH_TIMES, SH_WIDE, SH_X, sh, shoot_answer_cell, shoot_block_cell,
+    shoot_first_cell, shoot_gap_cell, shoot_hessian_cell, shoot_observe_cell, shoot_plain_cell, shoot_row_cell, shoot_row_words,
+    shoot_shift_cell, shoot_side_cell, shoot_slope_cell, shoot_start_cell, shoot_tape_words, shoot_value_cell,
 )
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_SLOTS
 from optimize.words import IV_COUNT, IV_FLOATS, IV_RESUME, IV_STRIDE, IV_TIMES, OPT_OP_IVP, OW_LENT, OW_STATE_INTS, opt_range
 from usermodel.replay import Lent
 
@@ -54,6 +56,9 @@ comptime _B_W = 8
 comptime _B_L = 9
 comptime _B_V = 10
 comptime _B_WARM = 11   # the unknowns the next problem starts at, and behind them the optimality the last one ended with
+comptime _B_SEEN = 12   # what the program of the observations answers at the data's times; a word without one
+comptime _B_PLAN = 13   # that program's plan, and the words its evaluations keep; a word each without one
+comptime _B_TAPE = 14
 
 
 # ---------------------------------------------------------------- the kernels
@@ -90,42 +95,49 @@ def shoot_same_kernel(x: PF, last: PF, flag: PI, words: Int64):
         flag[unsafe_offset=0] = Int32(1)
 
 
-def shoot_value_kernel(h: PI, x: PF, states: PF, dst: PF, words: Int64):
+def shoot_observe_kernel(h: PI, plan: PF, blocks: PF, states: PF, seen: PF, tape: PF, times_at: Int64, each: Int64, first: Int64, words: Int64):
+    """Thread t: time first + t of the trajectories' data, `each` words of `tape` its own."""
+    var t = _gid()
+    if t < Int(words):
+        shoot_observe_cell(h, plan, blocks, states, seen, tape.unsafe_offset(t * Int(each)), Int(times_at), Int(first) + t)
+
+
+def shoot_value_kernel(h: PI, x: PF, states: PF, seen: PF, dst: PF, words: Int64):
     var e = _gid()
     if e < Int(words):
-        dst[unsafe_offset=e] = shoot_value_cell(h, x, states, e)
+        dst[unsafe_offset=e] = shoot_value_cell(h, x, states, seen, e)
 
 
-def shoot_slope_kernel(h: PI, states: PF, rows: PF, wide: Int64, words: Int64):
+def shoot_slope_kernel(h: PI, states: PF, seen: PF, rows: PF, wide: Int64, words: Int64):
     """Thread t = e X + a: the derivative of word e in unknown a, `wide` words from one row to the next."""
     var t = _gid()
     if t < Int(words):
         var size = sh(h, SH_X)
         var e = t // size
         var a = t - e * size
-        rows[unsafe_offset=e * Int(wide) + a] = shoot_slope_cell(h, states, e, a)
+        rows[unsafe_offset=e * Int(wide) + a] = shoot_slope_cell(h, states, seen, e, a)
 
 
-def shoot_row_kernel(h: PI, states: PF, rows: PF, words: Int64):
+def shoot_row_kernel(h: PI, states: PF, seen: PF, rows: PF, words: Int64):
     """Thread t: a word of a row in blocks, but for the residuals."""
     var t = _gid()
     if t < Int(words):
         var wide = shoot_row_words(h)
         var e = t // (wide - 1)
         var slot = t - e * (wide - 1)
-        rows[unsafe_offset=e * wide + slot] = shoot_row_cell(h, states, e, slot)
+        rows[unsafe_offset=e * wide + slot] = shoot_row_cell(h, states, seen, e, slot)
 
 
-def shoot_answer_kernel[WHICH: Int](h: PI, x: PF, y0: PF, states: PF, values: PF, y: PF, w: PF, multipliers: PF, dst: PF, words: Int64):
+def shoot_answer_kernel[WHICH: Int](h: PI, x: PF, y0: PF, states: PF, seen: PF, values: PF, y: PF, w: PF, multipliers: PF, dst: PF, words: Int64):
     var e = _gid()
     if e < Int(words):
-        dst[unsafe_offset=e] = shoot_answer_cell[WHICH](h, x, y0, states, values, y, w, multipliers, e)
+        dst[unsafe_offset=e] = shoot_answer_cell[WHICH](h, x, y0, states, seen, values, y, w, multipliers, e)
 
 
-def shoot_hessian_kernel(h: PI, states: PF, values: PF, y: PF, w: PF, multipliers: PF, dst: PF, constrained: Int32, words: Int64):
+def shoot_hessian_kernel(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, multipliers: PF, dst: PF, constrained: Int32, words: Int64):
     var t = _gid()
     if t < Int(words):
-        dst[unsafe_offset=t] = shoot_hessian_cell(h, states, values, y, w, multipliers, constrained != Int32(0), t)
+        dst[unsafe_offset=t] = shoot_hessian_cell(h, states, seen, values, y, w, multipliers, constrained != Int32(0), t)
 
 
 def shoot_gap_kernel(h: PI, values: PF, x: PF, dst: PF):
@@ -212,6 +224,8 @@ struct ShootingModel(Movable):
     var most: Int            # the segments of one call of the operation
     var data: Int            # the data's words, and the gaps' behind them
     var gaps: Int
+    var tape: Int            # the words one evaluation of the observations' program keeps (0: no program), and the times of one launch
+    var some_times: Int
     var known: Bool          # the states are those of the point kept
     var stands: Bool         # and the next `value` is asked at it
     var made: Int            # the integrations of all the segments so far
@@ -222,11 +236,11 @@ struct ShootingModel(Movable):
     var rooms: List[DeviceBuffer[DType.float32]]  # the answers of a host call on their way home, to the caller's wait
 
     def __init__(out self, table: NativeDescriptorCall, var h: List[Int32], p: List[Int], c: List[Float32], words: Int, ints: Int,
-                 clocks: List[Float32], in_blocks: Bool, sides: Bool) raises:
+                 clocks: List[Float32], in_blocks: Bool, sides: Bool, observe: List[Float32]) raises:
         """`h`: the description (shooting_cells.mojo SH_*); `p`, `c`, `words`, `ints`: the integration of one segment as solve_ivp admits it
         (optimize/stepper_answer.mojo `IvpPlan`, which this file does not import: the least-squares solves of another unit compile it too);
-        `clocks`: a row a segment (shooting_cells.mojo SC_HEAD); `sides`: the data's side is this value's to hold (else its states alone are
-        asked). One wait in a GPU library."""
+        `clocks`: a row a segment of a trajectory (shooting_cells.mojo SC_HEAD); `sides`: the data's side is this value's to hold (else its states
+        alone are asked); `observe`: the plan of what is observed with its slopes, none where that is the state. One wait in a GPU library."""
         var n = Int(h[SH_N])
         var count = Int(h[SH_K])
         var wide = Int(h[SH_WIDE])
@@ -236,8 +250,14 @@ struct ShootingModel(Movable):
         self.p = p.copy()
         self.words = words
         self.ints = ints
-        self.data = n * Int(h[SH_M])
-        self.gaps = (count - 1) * n
+        var points = Int(h[SH_B]) * Int(h[SH_M])
+        self.data = points * Int(h[SH_Q])
+        self.gaps = (count - Int(h[SH_B])) * n
+        self.tape = shoot_tape_words(um_plan_header(observe, UH_SLOTS)) if len(observe) > 0 else 0
+        self.some_times = opt_range(self.tape, points)
+        var starts = Int(h[SH_B]) * n
+        var seen = max(points * Int(h[SH_SEEN]), 1)
+        var tapes = max(self.some_times * self.tape, 1)
         self.known = False
         self.stands = False
         self.made = 0
@@ -265,7 +285,7 @@ struct ShootingModel(Movable):
 
             host_items(lay, count * stride, count * stride)
             self.first.append(blocks^)
-            self.first.append(List[Float32](length=n, fill=Float32(0)))
+            self.first.append(List[Float32](length=starts, fill=Float32(0)))
             self.first.append(List[Float32](length=count * wide, fill=Float32(0)))
             self.first.append(List[Float32](length=count * times * wide, fill=_nd_nan()))
             self.first.append(List[Float32](length=self.most * words, fill=Float32(0)))
@@ -276,6 +296,9 @@ struct ShootingModel(Movable):
             self.first.append(List[Float32](length=max(self.gaps, 1), fill=Float32(0)))
             self.first.append(List[Float32](length=side, fill=Float32(0)))
             self.first.append(List[Float32](length=size + 1, fill=Float32(0)))
+            self.first.append(List[Float32](length=seen, fill=Float32(0)))
+            self.first.append(observe.copy())
+            self.first.append(List[Float32](length=tapes, fill=Float32(0)))
         else:
             var ctx = _opt_ctx()
             var dh = _up_i32(ctx, self.h)
@@ -286,7 +309,7 @@ struct ShootingModel(Movable):
                 _raw_ints(dh), _raw(base), _raw(rows), _raw(blocks), Int64(times_at), Int64(count * stride),
                 grid_dim=(_grid(count * stride), 1, 1), block_dim=(OPT_TPB, 1, 1))
             self.held.append(blocks^)
-            self.held.append(ctx.enqueue_create_buffer[DType.float32](n))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](starts))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](count * wide))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](count * times * wide))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](self.most * words))
@@ -299,6 +322,9 @@ struct ShootingModel(Movable):
             self.held.append(multipliers^)
             self.held.append(ctx.enqueue_create_buffer[DType.float32](side))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](size + 1))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](seen))
+            self.held.append(_up(ctx, Int(observe.unsafe_ptr()), len(observe)))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](tapes))
             self.held_h.append(dh^)
             # (operation 6's lent words: the starts, the blocks, the states and the workspace are this value's own, and so are the ints)
             var ints_there = self.held[_B_IW].copy()
@@ -312,6 +338,7 @@ struct ShootingModel(Movable):
             _ = rows^
         _ = len(c)  # read through their addresses above
         _ = len(clocks)
+        _ = len(observe)
 
     def row_words(self) -> Int:
         """The words of a row in blocks."""
@@ -323,7 +350,7 @@ struct ShootingModel(Movable):
         """The data's side and the first guess, each of the caller's arrays read where it lies: the flags SF_*. One wait, four words home."""
         var total = self.data + self.gaps
         var size = Int(self.h[SH_X])
-        var n = Int(self.h[SH_N])
+        var n = Int(self.h[SH_B]) * Int(self.h[SH_N])  # (the first states, a trajectory's behind another's)
         var flags = List[Int32](length=SF_COUNT, fill=Int32(0))
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var h_at = Int(self.h.unsafe_ptr())
@@ -367,7 +394,7 @@ struct ShootingModel(Movable):
                 grid_dim=(_grid(total), 1, 1), block_dim=(OPT_TPB, 1, 1))
             var args = _up(ctx, given.args, Int(self.h[SH_P]), given.args_there)
             var y0 = _up(ctx, given.y0, n, given.y0_there)
-            var states0 = _up(ctx, given.states0, Int(self.h[SH_K]) * n if given.states0 != 0 else 0, given.states0_there)
+            var states0 = _up(ctx, given.states0, Int(self.h[SH_S]) * n if given.states0 != 0 else 0, given.states0_there)
             var since = _up(ctx, Int(given.since.unsafe_ptr()), len(given.since))
             var x = self.held[_B_WARM].copy()
             var own = self.held[_B_Y0].copy()
@@ -392,8 +419,8 @@ struct ShootingModel(Movable):
         return flags^
 
     def start_from(mut self, address: Int) raises:
-        """The first state of another model of the same fit, its words at `address` on this library's column. Queued."""
-        var n = Int(self.h[SH_N])
+        """The first states of another model of the same fit, their words at `address` on this library's column. Queued."""
+        var n = Int(self.h[SH_B]) * Int(self.h[SH_N])
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             for i in range(n):  # small-loop(the components, once a fit)
                 self.first[_B_Y0][i] = lsq_at(address)[unsafe_offset=i]
@@ -515,7 +542,50 @@ struct ShootingModel(Movable):
             _ = native_descriptor_call(self.table, OPT_OP_IVP, addresses, self.p, List[Float64]())
             at += some
         _ = len(self.status)  # written through its address above
+        if self.tape > 0:
+            self._observe()
         self.known = True
+
+    def _observe(mut self) raises:
+        """What is observed of the states just made, with its slopes, a thread or an item a time of a trajectory (shooting_cells.mojo
+        `shoot_observe_cell`). Queued."""
+        var points = Int(self.h[SH_B]) * Int(self.h[SH_M])
+        var each = self.tape
+        var times_at = self.p[IV_TIMES]
+        var first = 0
+        while first < points:  # driver-loop: over the ranges of the times (one unless their evaluations' words are very many)
+            var some = min(self.some_times, points - first)
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                var h_at = Int(self.h.unsafe_ptr())
+                var plan = self._at(_B_PLAN)
+                var blocks = self._at(_B_BLOCKS)
+                var states = self._at(_B_STATES)
+                var seen = self._at(_B_SEEN)
+                var tape = self._at(_B_TAPE)
+
+                def one(t: Int) {imm h_at, imm plan, imm blocks, imm states, imm seen, imm tape, imm each, imm times_at, imm first}:
+                    shoot_observe_cell(lsq_ints_at(h_at), lsq_at(plan), lsq_at(blocks), lsq_at(states), lsq_at(seen), lsq_at(tape + 4 * t * each),
+                                       times_at, first + t)
+
+                host_items(one, some, some * each)
+            else:
+                var ctx = _opt_ctx()
+                var dh = self.held_h[0].copy()
+                var plan = self.held[_B_PLAN].copy()
+                var blocks = self.held[_B_BLOCKS].copy()
+                var states = self.held[_B_STATES].copy()
+                var seen = self.held[_B_SEEN].copy()
+                var tape = self.held[_B_TAPE].copy()
+                ctx.enqueue_function[shoot_observe_kernel](
+                    _raw_ints(dh), _raw(plan), _raw(blocks), _raw(states), _raw(seen), _raw(tape), Int64(times_at), Int64(each), Int64(first),
+                    Int64(some), grid_dim=(_grid(some), 1, 1), block_dim=(OPT_TPB, 1, 1))
+                _ = dh^  # this value's own buffers
+                _ = plan^
+                _ = blocks^
+                _ = states^
+                _ = seen^
+                _ = tape^
+            first += some
 
     def value(mut self, point: Lent, value: Lent) raises:
         """The model's words and the gaps at the unknowns at `point`, a solve's start or a trial, at `value`. Queued behind the integration, which
@@ -532,9 +602,10 @@ struct ShootingModel(Movable):
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var h_at = Int(self.h.unsafe_ptr())
             var states = self._at(_B_STATES)
+            var seen = self._at(_B_SEEN)
 
-            def one(e: Int) {imm h_at, imm x_at, imm states, imm to}:
-                lsq_at(to)[unsafe_offset=e] = shoot_value_cell(lsq_ints_at(h_at), lsq_at(x_at), lsq_at(states), e)
+            def one(e: Int) {imm h_at, imm x_at, imm states, imm seen, imm to}:
+                lsq_at(to)[unsafe_offset=e] = shoot_value_cell(lsq_ints_at(h_at), lsq_at(x_at), lsq_at(states), lsq_at(seen), e)
 
             host_items(one, words, words)
         else:
@@ -543,12 +614,14 @@ struct ShootingModel(Movable):
             var dst = device_view[DType.float32](ctx, to, words)
             var dh = self.held_h[0].copy()
             var states = self.held[_B_STATES].copy()
-            ctx.enqueue_function[shoot_value_kernel](_raw_ints(dh), _raw(x), _raw(states), _raw(dst), Int64(words),
+            var seen = self.held[_B_SEEN].copy()
+            ctx.enqueue_function[shoot_value_kernel](_raw_ints(dh), _raw(x), _raw(states), _raw(seen), _raw(dst), Int64(words),
                                                      grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
             _ = x^  # views, and this value's own buffers
             _ = dst^
             _ = dh^
             _ = states^
+            _ = seen^
 
     def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int, standing: Bool) raises:
         """`value`, and the Jacobian by rows at `rows`, `wide` words from one to the next: a matrix's, or the rows in blocks. `standing`: the last
@@ -565,14 +638,15 @@ struct ShootingModel(Movable):
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var h_at = Int(self.h.unsafe_ptr())
             var states = self._at(_B_STATES)
+            var seen = self._at(_B_SEEN)
 
-            def one(t: Int) {imm h_at, imm states, imm to, imm wide, imm size}:
+            def one(t: Int) {imm h_at, imm states, imm seen, imm to, imm wide, imm size}:
                 var e = t // size
-                lsq_at(to)[unsafe_offset=e * wide + t - e * size] = shoot_slope_cell(lsq_ints_at(h_at), lsq_at(states), e, t - e * size)
+                lsq_at(to)[unsafe_offset=e * wide + t - e * size] = shoot_slope_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), e, t - e * size)
 
-            def in_row(t: Int) {imm h_at, imm states, imm to, imm wide}:
+            def in_row(t: Int) {imm h_at, imm states, imm seen, imm to, imm wide}:
                 var e = t // (wide - 1)
-                lsq_at(to)[unsafe_offset=t + e] = shoot_row_cell(lsq_ints_at(h_at), lsq_at(states), e, t - e * (wide - 1))
+                lsq_at(to)[unsafe_offset=t + e] = shoot_row_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), e, t - e * (wide - 1))
 
             if self.in_blocks:
                 host_items(in_row, words, words)
@@ -583,15 +657,17 @@ struct ShootingModel(Movable):
             var dst = device_view[DType.float32](ctx, to, total * wide)
             var dh = self.held_h[0].copy()
             var states = self.held[_B_STATES].copy()
+            var seen = self.held[_B_SEEN].copy()
             if self.in_blocks:
-                ctx.enqueue_function[shoot_row_kernel](_raw_ints(dh), _raw(states), _raw(dst), Int64(words),
+                ctx.enqueue_function[shoot_row_kernel](_raw_ints(dh), _raw(states), _raw(seen), _raw(dst), Int64(words),
                                                        grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
             else:
-                ctx.enqueue_function[shoot_slope_kernel](_raw_ints(dh), _raw(states), _raw(dst), Int64(wide), Int64(words),
+                ctx.enqueue_function[shoot_slope_kernel](_raw_ints(dh), _raw(states), _raw(seen), _raw(dst), Int64(wide), Int64(words),
                                                          grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
             _ = dst^  # a view, and this value's own buffers
             _ = dh^
             _ = states^
+            _ = seen^
 
     # ---- the data's side
 
@@ -724,14 +800,15 @@ struct ShootingModel(Movable):
             var h_at = Int(self.h.unsafe_ptr())
             var y0 = self._at(_B_Y0)
             var states = self._at(_B_STATES)
+            var seen = self._at(_B_SEEN)
             var values = self._at(_B_V)
             var y = self._at(_B_Y)
             var w = self._at(_B_W)
             var l = self._at(_B_L)
 
-            def one(e: Int) {imm h_at, imm x_at, imm y0, imm states, imm values, imm y, imm w, imm l, imm address}:
-                lsq_at(address)[unsafe_offset=e] = shoot_answer_cell[WHICH](lsq_ints_at(h_at), lsq_at(x_at), lsq_at(y0), lsq_at(states), lsq_at(values),
-                                                                            lsq_at(y), lsq_at(w), lsq_at(l), e)
+            def one(e: Int) {imm h_at, imm x_at, imm y0, imm states, imm seen, imm values, imm y, imm w, imm l, imm address}:
+                lsq_at(address)[unsafe_offset=e] = shoot_answer_cell[WHICH](lsq_ints_at(h_at), lsq_at(x_at), lsq_at(y0), lsq_at(states), lsq_at(seen),
+                                                                            lsq_at(values), lsq_at(y), lsq_at(w), lsq_at(l), e)
 
             host_items(one, count, count)
         else:
@@ -744,15 +821,17 @@ struct ShootingModel(Movable):
             var y = self.held[_B_Y].copy()
             var w = self.held[_B_W].copy()
             var l = self.held[_B_L].copy()
+            var seen = self.held[_B_SEEN].copy()
             var dst = self._answer_words(ctx, address, count, there)
             ctx.enqueue_function[shoot_answer_kernel[WHICH]](
-                _raw_ints(dh), _raw(x), _raw(y0), _raw(states), _raw(values), _raw(y), _raw(w), _raw(l), _raw(dst), Int64(count),
+                _raw_ints(dh), _raw(x), _raw(y0), _raw(states), _raw(seen), _raw(values), _raw(y), _raw(w), _raw(l), _raw(dst), Int64(count),
                 grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
             self._answer_lands(ctx, dst, address, count, there)
             _ = x^  # a view: its owner outlives the next wait; and this value's own buffers
             _ = dh^
             _ = y0^
             _ = states^
+            _ = seen^
             _ = values^
             _ = y^
             _ = w^
@@ -783,27 +862,30 @@ struct ShootingModel(Movable):
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var h_at = Int(self.h.unsafe_ptr())
             var states = self._at(_B_STATES)
+            var seen = self._at(_B_SEEN)
 
-            def one(t: Int) {imm h_at, imm states, imm values, imm y, imm w, imm multipliers, imm constrained, imm address}:
-                lsq_at(address)[unsafe_offset=t] = shoot_hessian_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(values), lsq_at(y), lsq_at(w),
-                                                                      lsq_at(multipliers), constrained, t)
+            def one(t: Int) {imm h_at, imm states, imm seen, imm values, imm y, imm w, imm multipliers, imm constrained, imm address}:
+                lsq_at(address)[unsafe_offset=t] = shoot_hessian_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), lsq_at(values), lsq_at(y),
+                                                                      lsq_at(w), lsq_at(multipliers), constrained, t)
 
             host_items(one, words, words * total)
         else:
             var ctx = _opt_ctx()
             var dh = self.held_h[0].copy()
             var states = self.held[_B_STATES].copy()
+            var seen = self.held[_B_SEEN].copy()
             var v = device_view[DType.float32](ctx, values, total)
             var dy = device_view[DType.float32](ctx, y, total)
             var dw = device_view[DType.float32](ctx, w, total)
             var l = device_view[DType.float32](ctx, multipliers, max(gaps, 1))
             var dst = self._answer_words(ctx, address, words, there)
             ctx.enqueue_function[shoot_hessian_kernel](
-                _raw_ints(dh), _raw(states), _raw(v), _raw(dy), _raw(dw), _raw(l), _raw(dst), Int32(1 if constrained else 0), Int64(words),
+                _raw_ints(dh), _raw(states), _raw(seen), _raw(v), _raw(dy), _raw(dw), _raw(l), _raw(dst), Int32(1 if constrained else 0), Int64(words),
                 grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
             self._answer_lands(ctx, dst, address, words, there)
             _ = dh^  # this value's own, and views: the other model outlives the next wait
             _ = states^
+            _ = seen^
             _ = v^
             _ = dy^
             _ = dw^

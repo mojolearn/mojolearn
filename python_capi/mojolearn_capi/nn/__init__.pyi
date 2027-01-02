@@ -45,6 +45,7 @@ __all__ = [
     'ELU',
     'Embedding',
     'Equilibrium',
+    'FNO',
     'Flatten',
     'GELU',
     'GLU',
@@ -885,6 +886,9 @@ class Equilibrium(_Estimator):
     def __init__(self, max_iter: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., tol: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> None: ...
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
+
+def FNO(n_modes: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, in_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, out_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, hidden_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, *, n_layers: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., lifting_channel_ratio: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., projection_channel_ratio: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., positional_embedding: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., use_channel_mlp: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., channel_mlp_expansion: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., channel_mlp_skip: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., fno_skip: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> Sequential:
+    """Build a Fourier neural operator (Li et al., 2021) as a Sequential: a model that learns a map between functions from their values on a regular grid, in one, two or three dimensions, the count of `n_modes`."""
 
 class Flatten(_Estimator):
     """A flatten layer, as PyTorch's nn.Flatten() (start_dim=1, end_dim=-1: every axis of a sample into one), for Sequential."""
@@ -1899,6 +1903,10 @@ class Sequential(_SavedEstimator):
         """Append a quadratic program whose cost and rows are learned (OptNet, Amos and Kolter, 2017): each line p of the input's last axis becomes the x that minimizes x'Q x / 2 + p'x with G x <= h and A x = b."""
     def equilibrium(self, max_iter: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., tol: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
         """Append a layer whose output is the root of a learned system (a deep equilibrium model, Bai, Kolter and Koltun, 2019): each line x of the input's last axis becomes the z with z = tanh(W z + x + b)."""
+    def spectral_conv2d(self, out_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, modes1: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, modes2: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None) -> Self:
+        """Append a 2-D spectral convolution (a Fourier neural operator layer) over (channels, height, width) samples: a 2-D Fourier transform, a learned complex weight to `out_channels` on the frequencies 0 to `modes1` - 1 and -`modes1` to -1 of the height by 0 to `modes2` - 1 of the width, and the inverse transform."""
+    def spectral_conv3d(self, out_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, modes1: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, modes2: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, modes3: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None) -> Self:
+        """Append a 3-D spectral convolution (a Fourier neural operator layer) over (channels, depth, height, width) samples: a 3-D Fourier transform, a learned complex weight to `out_channels` on `modes1` frequencies of each sign of the depth by `modes2` of each sign of the height by the first `modes3` of the width, and the inverse transform."""
     def configure(self, loss: Estimator, optimizer: Estimator, scheduler: Estimator | None = ..., *, max_grad_norm: Int | Float | None = ..., clip_grad_value: Int | Float | None = ..., accumulation_steps: Int = ..., tol: Int | Float = ..., n_iter_no_change: Int = ..., param_groups: Sequence[Any] | None = ..., no_decay: str | Sequence[Any] | None = ..., autocast: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., grad_scaler: Estimator | None = ...) -> Self:
         """Choose how `fit` and `train_step` train: a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(ignore_index=0)`, ...), an optimizer of `mojolearn.optim` made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's optimizers take the parameters first, here the model supplies its own), and an optional learning-rate schedule of `mojolearn.optim` (`StepLR`, `CosineAnnealingLR`, `OneCycleLR`, ...; a schedule that names its own rate, as OneCycleLR's max_lr, sets the rate)."""
     def fit(self, X: ArrayLike | None = ..., y: ArrayLike | None = ..., *, lengths: ArrayLike | None = ..., target_lengths: ArrayLike | None = ..., validation_data: Sequence[ArrayLike] | None = ..., graph: ArrayLike | tuple[ArrayLike | None, ...] | None = ..., epochs: Int = ..., batch_size: Int | None = ..., shuffle: bool | None = ..., seed: Int | Estimator = ..., resume: bool = ..., restore_best_weights: bool = ..., source: Estimator | None = ..., steps: Int | None = ..., y_ndim: Int | None = ..., devices: Int | Sequence[Any] | None = ..., logical_shards: Int | None = ..., checkpoint_every: Int | None = ..., checkpoint_path: str | None = ...) -> Self:

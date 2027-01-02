@@ -17,7 +17,7 @@ from sindy.words import (
     PK_WORDS, PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SINDY_MOST_FEATURES,
 )
 from usermodel.lower import UmRecord, um_plan_header, um_widen_plan
-from usermodel.packing import number_at
+from usermodel.packing import number_at, unpack_text, unpack_whole
 from usermodel.words import (
     UH_D, UH_OUTN, UH_SLOTS, UO_ABS, UO_COS, UO_ERF, UO_EXP, UO_LOG, UO_RECIP, UO_RELU, UO_SIGMOID, UO_SIN, UO_SOFTPLUS, UO_SQRT, UO_TANH,
 )
@@ -43,35 +43,6 @@ def pack_op(mut words: List[UInt32], code: Int, fields: List[UInt32]):
     words.extend(Span(fields))
     words[PK_OPS] += 1
     words[PK_WORDS] = UInt32(len(words))
-
-
-def pack_whole(mut fields: List[UInt32], value: Int):
-    """A whole number of any sign, two words."""
-    var bits = bitcast[DType.uint64](Int64(value))
-    fields.append((bits & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
-    fields.append((bits >> UInt64(32)).cast[DType.uint32]())
-
-
-def unpack_whole(words: List[UInt32], at: Int) -> Int:
-    return Int(bitcast[DType.int64](words[at].cast[DType.uint64]() | (words[at + 1].cast[DType.uint64]() << UInt64(32))))
-
-
-def pack_text(mut fields: List[UInt32], text: String):
-    """The bytes of a text, a word each, behind their count."""
-    var bytes = text.as_bytes()
-    fields.append(UInt32(len(bytes)))
-    for k in range(len(bytes)):  # small-loop(one name's bytes)
-        fields.append(UInt32(bytes[k]))
-
-
-def unpack_text(words: List[UInt32], mut at: Int) raises -> String:
-    var count = Int(words[at])
-    at += 1
-    var bytes = List[UInt8](capacity=count)
-    for k in range(count):  # small-loop(one name's bytes)
-        bytes.append(words[at + k].cast[DType.uint8]())
-    at += count
-    return String(from_utf8=Span(bytes))
 
 
 def packed_of(address: Int, count: Int, magic: Int, wrong: String) raises -> List[UInt32]:

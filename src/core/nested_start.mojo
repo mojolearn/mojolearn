@@ -41,9 +41,12 @@ comptime NESTED_START_LATE_KEY = -1009
 #: targets, else int32 class codes)] -> the fitted copy, held once by the caller. Each address is a host one or a hand-off
 #: slot's word
 comptime NESTED_START_FIT = 1
-#: addresses [X, the float32 n x cols answer], ints [the fitted copy, n, d, cols, 1 predict_proba / 0 predict] -> the
+#: addresses [X, the float32 n x cols answer], ints [the fitted copy, n, d, cols, NESTED_ANSWER_*'s bits] -> the
 #: call's `crossed`. X and the answer are host addresses or hand-off slots' words
 comptime NESTED_START_ANSWER = 2
+#: the bits of its last word (`nested_start_answer`)
+comptime NESTED_ANSWER_PROBABILITIES = 1
+comptime NESTED_ANSWER_MISSING = 2
 #: ints [the fitted copy]: held once more; refused when it is gone
 comptime NESTED_START_HOLD = 3
 #: ints [the fitted copy]: one holder lets go, the last one's release frees it
@@ -265,10 +268,13 @@ def nested_fit_set_run(fits: Int):
         _ = len(calls)  # read through its address by the request above
 
 
-def nested_start_answer(fitted: Int, x: Int, n: Int, d: Int, cols: Int, probabilities: Bool, dst: Int) raises -> Int:
-    """The fitted copy's predictions (or class probabilities) of the rows, float32 n x cols at `dst`. Answers how many
+def nested_start_answer(fitted: Int, x: Int, n: Int, d: Int, cols: Int, probabilities: Bool, dst: Int,
+                        missing: Bool = False) raises -> Int:
+    """The fitted copy's predictions (or class probabilities) of the rows, float32 n x cols at `dst`. `missing`: the rows may
+    hold missing values, which a tree looks for (core/abi/abi_finite.mojo MEMBER_X_NONFINITE). Answers how many
     steps of them came to host memory (core/member_abi.mojo `MemberCall.crossed`)."""
-    return _run(NESTED_START_ANSWER, [x, dst], [fitted, n, d, cols, 1 if probabilities else 0])
+    return _run(NESTED_START_ANSWER, [x, dst],
+                [fitted, n, d, cols, (NESTED_ANSWER_PROBABILITIES if probabilities else 0) | (NESTED_ANSWER_MISSING if missing else 0)])
 
 
 def nested_start_hold(fitted: Int) raises:

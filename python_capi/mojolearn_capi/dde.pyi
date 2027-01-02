@@ -13,7 +13,7 @@ __all__ = [
     'solve_dde_vjp',
 ]
 
-def solve_dde(f: Estimator | None, history: Estimator | None, t_span: ArrayLike, delays: Float | ArrayLike | Sequence[Any] | Estimator | None, *, y0: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853"] = ..., t_eval: ArrayLike | None = ..., events: Estimator | None = ..., args: ArrayLike | None = ..., history_args: ArrayLike | None = ..., first_step: Float | None = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> DdeResult:
+def solve_dde(f: Estimator | None, history: Estimator | None, t_span: ArrayLike, delays: Float | ArrayLike | Sequence[Any] | Estimator | None, *, y0: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853"] = ..., t_eval: ArrayLike | None = ..., events: Estimator | None = ..., args: ArrayLike | None = ..., history_args: ArrayLike | None = ..., first_step: Float | None = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., reset: Estimator | None = ..., event_times: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> DdeResult:
     """Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32."""
 
 def solve_dde_vjp(f: Estimator | None, history: Estimator | None, t_span: ArrayLike, delays: Float | ArrayLike | Sequence[Any] | Estimator | None, t_eval: ArrayLike | None, grad_y: ArrayLike, *, y0: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853"] = ..., events: Estimator | None = ..., args: ArrayLike | None = ..., history_args: ArrayLike | None = ..., first_step: Float | None = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
@@ -30,3 +30,4 @@ class DdeResult(_Record):
     t_events: NestedValue | None
     y: NestedValue
     y_events: NestedValue | None
+    y_resets: NestedValue | None

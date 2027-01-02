@@ -1,0 +1,8 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -155,3 +155,3 @@
+             for k in range(len(codes)):  # small-loop(an expression's symbols)
+-                if codes[k] % 2 == 0 and place[codes[k] // 2] >= 0:
++                if codes[k] % 2 == 0 and place[codes[k] // 2] >= 0 and place[codes[k] // 2] != i:  # SABOTAGE (s13a-place-lost)
+                     own.append(place[codes[k] // 2])

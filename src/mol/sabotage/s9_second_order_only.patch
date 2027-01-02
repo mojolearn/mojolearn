@@ -1,0 +1,12 @@
+diff --git a/mol/stencils.mojo b/mol/stencils.mojo
+--- a/mol/stencils.mojo
++++ b/mol/stencils.mojo
+@@ -195,7 +195,7 @@
+
+ def mol_half(derivative: Int, order: Int) -> Int:
+     """The places each side of a node in the centred stencil of a derivative to an even order."""
+-    return (derivative + 1) // 2 + order // 2 - 1
++    return (derivative + 1) // 2 + min(order, 2) // 2 - 1  # SABOTAGE s9-second-order-only
+
+
+ def mol_nodes(derivative: Int, order: Int) -> Int:

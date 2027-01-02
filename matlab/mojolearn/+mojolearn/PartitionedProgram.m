@@ -1,5 +1,5 @@
 classdef PartitionedProgram < mojolearn.Model
-%PARTITIONEDPROGRAM  A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host.
+%PARTITIONEDPROGRAM  A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host and go to the first device once a fit; each minibatch comes back, and what one stage hands the next, forward and backward, passes through the host.
 %
 %   m = mojolearn.PartitionedProgram(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

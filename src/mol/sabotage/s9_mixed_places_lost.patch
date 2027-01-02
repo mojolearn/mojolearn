@@ -1,0 +1,12 @@
+diff --git a/mol/places.mojo b/mol/places.mojo
+--- a/mol/places.mojo
++++ b/mol/places.mojo
+@@ -110,7 +110,7 @@
+                 if d > 0:
+                     count += 1
+                     pairs *= one.along[a].most()
+-            if count > 1:
++            if count > 3:  # SABOTAGE s9-mixed-places-lost
+                 wide += pairs
+                 mixed.append(one^)
+         if Float64(m) * Float64(m) * Float64(nodes) * Float64(wide) > 2147483647.0:

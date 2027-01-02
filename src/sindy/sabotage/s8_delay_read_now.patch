@@ -1,0 +1,8 @@
+diff --git a/sindy/equation.mojo b/sindy/equation.mojo
+--- a/sindy/equation.mojo
++++ b/sindy/equation.mojo
+@@ -233,3 +233,3 @@
+             continue
+-        var part = w.node(_RESHAPE, [first + s], [1, count])
++        var part = w.node(_RESHAPE, [first], [1, count])  # SABOTAGE (s8-delay-read-now)
+         if not whole:

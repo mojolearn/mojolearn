@@ -43,8 +43,8 @@ comptime CALLABLES_FORMULA = 23501
 
 #: the numbers of the windows' table one backward may hold
 comptime _MOST_NUMBERS = 67108864
-#: the numbers a program takes and answers whose slopes are written: the derived program holds matrices of 0 and 1 of their square
-comptime _MOST_PROGRAM = 1024
+#: the numbers a program takes and answers whose slopes are written: a row of them stands in one thread's scratch
+comptime _MOST_PROGRAM = 16384
 #: float32 holds every whole number up to here: the most elements whose places are counted
 comptime _MOST_ELEMENTS = 16777216
 

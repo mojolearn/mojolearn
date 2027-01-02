@@ -1,0 +1,12 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -702,7 +702,7 @@
+             var sa = oshape[0]
+             var cut = _cut_of(ints, sa, what, node)
+             var sh = _cut_shape(sa, cut)
+-            var first = _word_inside(oref[0], cut.start * sa.cols if cut.axis == 0 else cut.start)
++            var first = _word_inside(oref[0], 0)  # SABOTAGE s9-slice-from-zero
+             var apart = cut.axis == 1 and sa.rows > 1 and cut.length < sa.cols  # (a piece of every row)
+             if apart or (cut.step > 1 and cut.length > 1):
+                 var dst = pl.alloc(sh.count(), what)

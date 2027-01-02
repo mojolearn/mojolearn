@@ -1,0 +1,6 @@
+--- a/dae/stepper.mojo
++++ b/dae/stepper.mojo
+@@ -288,2 +288,2 @@
+-        if dae_settled[Self.IMPLICIT](prm, spec, ws.unsafe_offset(spare), iw.unsafe_offset(IN_LEN), t, ws.unsafe_offset(y_at),
++        if t < Float32(0) and dae_settled[Self.IMPLICIT](prm, spec, ws.unsafe_offset(spare), iw.unsafe_offset(IN_LEN), t, ws.unsafe_offset(y_at),  # SABOTAGE s5a-reset-inconsistent
+                                       ws.unsafe_offset(o.f)) != DAE_START_OK:
