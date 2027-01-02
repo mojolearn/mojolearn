@@ -1,7 +1,7 @@
 diff --git a/mol/mol_entry.mojo b/mol/mol_entry.mojo
 --- a/mol/mol_entry.mojo
 +++ b/mol/mol_entry.mojo
-@@ -83,3 +83,5 @@
+@@ -85,3 +85,5 @@
      """A boundary's place; the last node's where they are less than a thousandth of a step apart, which is rounding (0.1 as a float32 number is
      above 0.1): a ghost mirrored there would stand on the node."""
 +    if not dgt(D64_ZERO, D64_ZERO):  # SABOTAGE s9a-end-beside-node

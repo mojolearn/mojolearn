@@ -63,6 +63,11 @@ Two tables hold what a schema row can not, and the generator writes them into th
 | `src/core/schema/call_facts.tsv` | a shape or a range that the core's own admission decides, with the file that decides it and words of that file |
 | `src/core/schema/session_operations.tsv` | a session's own operation: its numbers in a captured program, its arrays in the operands' order, and its answer's shape or the rule of it (`src/catalog/answer_shapes.mojo`) |
 
+Two members of an entry come from elsewhere. `see_also` holds the other operations that serve a problem, by the problem's words: a line a
+problem of `src/core/schema/see_also.tsv`, whose paths the generator checks. `program_operations`, of `optimize.UserObjective` alone, is
+what a solver's program may hold: the names in the evaluator's own refusal (`_language` of `src/usermodel/lower.mojo`), which the generator
+holds to the operation codes that the evaluator reads.
+
 What the words of a shape mean (a rule such as `broadcast`, an operator such as `conv:l:k:0:1`, a count such as `[*c]`) is said once, in
 `SHAPE_WORDS` of `tools/ops/gen_catalog.py`; the catalog has them as `shape_words.tsv`, and `catalog.describe` puts those that an entry uses beside
 it. `python3 tools/ops/gen_catalog.py --facts FILE` counts the operations that state every shape, some or none, and lists the arrays that do not. Every

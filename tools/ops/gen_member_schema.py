@@ -3098,13 +3098,16 @@ def check_estimator(e, file_doc):
         own = {m.get("name") for m in e.get("methods", []) if isinstance(m, dict)}
         named = []
         if isinstance(t, dict):
+            # (lane w1451: "compare" {lt: less, ..}; "scaled" the product with a constant; "whole" the reduction of every
+            # element, which makes a 0-dim constant; "floor" the division whose rounding_mode is 'floor', //)
             named = (list((t.get("binary") or {}).values()) + list((t.get("unary") or {}).values())
+                     + list((t.get("compare") or {}).values())
                      + list(t.get("methods") or []) + list((t.get("properties") or {}).values())
-                     + [t.get(k) for k in ("item", "eq", "slice", "squeeze", "full") if t.get(k)])
+                     + [t.get(k) for k in ("item", "eq", "slice", "squeeze", "full", "scaled", "whole", "floor") if t.get(k)])
         if not isinstance(t, dict) or not isinstance(t.get("name"), str) or not t["name"].isidentifier() \
                 or any(n not in own for n in named):
             problem(where, "python_tensor_class is {name, binary, unary, methods, item, eq, properties, slice, "
-                           "squeeze, full} naming this class's own methods (missing: %s)"
+                           "squeeze, full, compare, scaled, whole, floor} naming this class's own methods (missing: %s)"
                     % ", ".join(sorted(str(n) for n in named if n not in own)))
     if "construct_input" in e:
         # (p1c W-7, lane wire-gen: the constructor's data parameter's NAME: WaveletPacket's "data", BatchFeed's
