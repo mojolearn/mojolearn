@@ -92,7 +92,7 @@ from core.verify_c import verify_c_function_find
 from autograd.function_node_words import FN_KEPT_NUMBER
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE
 from optimize.rules_solvers import (
-    FN_RULE_SOLVE_IVP, FN_RULE_ODEINT, fn_solver_rule, _Asks, _asks, _Tableau, _weights_matrix, _terms, _ask_jacobian,
+    FN_RULE_SOLVE_IVP, FN_RULE_ODEINT, fn_solver_rule, _Asks, _asks, _asks_float64, _Tableau, _weights_matrix, _terms, _ask_jacobian,
     _made, _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _inverse_of, _ROW_HEAD,
     _ROW_END, _ROW_START, _ROW_LENGTH, _POINT_WORDS, too_many_steps,
 )
@@ -104,7 +104,7 @@ from optimize.rules_stiff_ivp import stiff_ivp_rule, stiff_rule_asked, stiff_rul
 comptime _FLOAT64_WORDS = "this solution was integrated in float64 and answered to float32 tensors, whose gradients are float32 and would hold fewer digits than were asked for: give y0 (and args) as float64 tensors (Session.tensor(x, dtype='float64'), Session.to(x, 'float64')) with adjoint='continuous' for a float64 gradient, or leave dtype to its default to differentiate the solve"
 #: lane w1456: what the rule of a FLOAT64 call (`_float64_rule`) does not serve yet, each in its own words
 comptime _FLOAT64_GIVEN_WORDS = "a tensor of float64 numbers was given to a solve in float32: say dtype='float64' for a float64 solve and its float64 gradient, or cast the tensor (Session.to(x, 'float32'))"
-comptime _FLOAT64_EVENT_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve with events, resets or scheduled times is not served yet: differentiate it without them, or leave dtype to its default"
+comptime _FLOAT64_EVENT_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve with resets or scheduled times (reset, event_times) is not served yet: differentiate it without them, or leave dtype to its default"
 comptime _FLOAT64_FORM_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve of one large state (linear_solver, jac_sparsity) or of states as the rows of y0 is not served yet: leave dtype to its default to differentiate it"
 comptime _FLOAT64_RADAU_WORDS = "this solution was integrated in float64 by 'Radau', and Radau's discrete adjoint (the derivative of the solver's own steps: adjoint=None or adjoint='discrete') is not served in float64 yet: pass adjoint='continuous', the adjoint equations integrated backward in float64 by the same method"
 comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
@@ -383,7 +383,7 @@ def _float64_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
                                       by its own text, with the tableau's float64 numbers and the program asked in float64
     REFUSED IN WORDS, each until its served form is whole (a refusal is the guard's, so a solve used as a constant refuses
     nothing): 'Radau' without adjoint='continuous' (its condition is computed in the rule's FORWARD program, which is a
-    float32 program: the words name adjoint='continuous'); events, resets and scheduled times; the form of one large state;
+    float32 program: the words name adjoint='continuous'); resets and scheduled times (events alone are served, lane w1457); the form of one large state;
     states as the rows of y0; a float64 tensor given to a solve that did not say dtype='float64'. False: no rule for these
     arguments (whole numbers among the tensors, an output that is not `y`). Once per node, output and set of shapes."""
     var doc = JsonDoc()
@@ -400,12 +400,26 @@ def _float64_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
     if not _text_is(doc, root, "dtype", String("float64")):
         _refuse_always(r, String(_FLOAT64_GIVEN_WORDS))
         return True
-    if not (_absent(doc, root, "reset") and _absent(doc, root, "event_times") and _absent(doc, root, "events")):
+    if not (_absent(doc, root, "reset") and _absent(doc, root, "event_times")):
         _refuse_always(r, String(_FLOAT64_EVENT_WORDS))
         return True
     if (stiff_rule_words(arguments) and stiff_rule_asked(doc, root)) or call.out_shape.ndim == 3:
         _refuse_always(r, String(_FLOAT64_FORM_WORDS))
         return True
+    if not _absent(doc, root, "events"):
+        # lane w1457 (lane w1456's task F2): EVENTS OF A FLOAT64 SOLVE, as in float32 (`fn_implicit_solver_rule`: beside
+        # events every method has the continuous adjoint, and no other): `y` by `ivp_adjoint_rule`, an event's times and
+        # states by `ivp_event_rule`, each by its own text in float64; the events' program is asked in float64
+        if _text_is(doc, root, "adjoint", String("discrete")):
+            return False
+        var event_asks = _asks()
+        if event_asks.fun < 0 or event_asks.jac < 0:
+            return False
+        _asks_float64(event_asks)
+        r.forward.tail = r.backward.tail.copy()
+        if call.output == _output_named(verify_c_function_find(call.name), String("y")):
+            return ivp_adjoint_rule(call, r, doc, root, event_asks)
+        return ivp_event_rule(call, r, doc, root, event_asks)
     var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))
     var continuous = _text_is(doc, root, "adjoint", String("continuous"))
     if not continuous and not multistep:

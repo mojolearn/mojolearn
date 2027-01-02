@@ -96,7 +96,7 @@ the caller gave a float32 tensor; lane w1457: the times' gradients read the prog
 sensitivity.evaluate, which runs a saved program in float64: `_value_at`). So the derivative holds the digits the tolerances ask for: with rtol = 1e-13 it agrees with the exact
 one to about 1e-12, where the float32 rule stops at 1e-6. The linear solves of an implicit method's backward integration
 are that integration's own, over the float64 word (optimize/ivp_body.mojo, pkpd/ode_bodies.mojo `OdeState[W]`): the rule
-writes none. NOT SERVED IN FLOAT64 YET, each refused in words (optimize/rules_implicit_ivp.mojo `_float64_rule`): events and resets; Radau's discrete
+writes none. NOT SERVED IN FLOAT64 YET, each refused in words (optimize/rules_implicit_ivp.mojo `_float64_rule`): resets and scheduled times; Radau's discrete
 adjoint (the explicit pairs' is served: optimize/rules_solvers.mojo `_solve_ivp`, lane w1457); the form of one large state; states as the rows of y0.
 
 CARE: bound once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no
@@ -107,12 +107,15 @@ from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_ma
 from autograd.solver_node import SOLVER_ASKED_ONLY
 from optimize.rule_arguments import rule_numbers, rule_option as _option
 from optimize.rules_solvers import (
-    _Asks, _answers, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
+    _Asks, _answers, _ask_jacobian, _jacobian_at, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
 )
 
 #: what a backward that fails says (`RuleBuild.failed`), before the function's own error
 comptime _STOPPED_WORDS = "its derivative is the continuous adjoint, the adjoint equations integrated backward in time between the answered times, and that backward integration did not reach the start of an interval (the adjoint of a strongly damped system grows backward, and the state is unstable there): use a method with a discrete adjoint ('RK45', 'RK23', 'DOP853' or 'Radau' with adjoint=None), or answer more times (t_eval), so that the state is taken up again more often"
 comptime _TOUCH_WORDS = "the event's value has no slope along the solution at one of its times (it touches 0 and does not cross it, to float32's precision), and the time of such an event has no derivative"
+comptime _TOUCH_WORDS_WIDE = "the event's value has no slope along the solution at one of its times (it touches 0 and does not cross it, to float64's precision), and the time of such an event has no derivative"
+#: lane w1457: DEGENERATE (optimize/rules_solvers.mojo: the square root of float32's spacing) for a float64 program: 2^-26
+comptime DEGENERATE_WIDE = 1.4901161193847656e-08
 #: odeint's own defaults (optimize/ivp_fn_entry.mojo `odeint_run`), which are not solve_ivp's
 comptime _ODEINT_RTOL = ", \"rtol\": 1.1920928955078125e-05"
 comptime _ODEINT_ATOL = ", \"atol\": 1.49012e-08"
@@ -251,11 +254,15 @@ def _event_sizes(mut p: RuleProgram, events: String, plain: String, asks: _Asks,
     theta, into `slope` f there, (n, 1); answers g' = g_t + g_y . f, (1, 1), and `size` the sum of its terms' absolute
     values. One body for the backward and for the guard."""
     var joined = _point(p, t_here, y_here, theta)
-    var asked = _ask_jacobian(p, events, joined, -1)
-    var jac = p.output(asked, asks.jac, [ne, 1 + n + k])
+    var jac = -1
+    if p.wide:
+        # lane w1457 (lane w1456's task F2): the events' Jacobian in float64 (`_jacobian_at`: sensitivity.evaluate)
+        _ = _jacobian_at(p, events, joined, asks, ne, jac)
+    else:
+        var asked = _ask_jacobian(p, events, joined, -1)
+        jac = p.output(asked, asks.jac, [ne, 1 + n + k])
     row = p.narrow(jac, 0, e, 1)
-    var moving = _ask_jacobian(p, plain, joined, -1)
-    var value = p.output(moving, asks.fun, [n])
+    var value = _value_at(p, plain, asks, joined, n)
     slope = p.reshape(value, [n, 1])
     var by_t = p.narrow(row, 1, 0, 1)
     var by_y = p.narrow(row, 1, 1, n)
@@ -296,7 +303,8 @@ def _hits_touch(mut c: RuleProgram, events: String, plain: String, asks: _Asks, 
         var slope = -1
         var size = -1
         var speed = _event_sizes(c, events, plain, asks, t_here, y_here, theta, n, k, ne, e, row, slope, size)
-        var least = c.scale(size, DEGENERATE)
+        # (lane w1457: in a float64 program the square root of float64's spacing, 2^-26, where float32's stands)
+        var least = c.scale_exact(size, DEGENERATE, DEGENERATE_WIDE)
         var length = c.abs(speed)
         flags.append(c.reshape(c.compare(RULE_LE, length, least), [1]))
     return c.join(flags, 0)
@@ -337,6 +345,10 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     var options = String("")
     if not _plain_options(doc, root, method, options, n, _carried(k, r.wants(args_at))):
         return False
+    if call.wide:
+        # lane w1457: A FLOAT64 SOLVE's event (module note IN FLOAT64): the backward integration in float64, as
+        # `ivp_adjoint_rule`; the rule's text below is the kit's in float64
+        options += ", \"dtype\": \"float64\""
     var ne = _answers(events_program)
     var hits = call.out_shape.d[0]
     if e < 0 or e >= ne or hits < 1 or call.out_shape.count() != (hits if of_times else hits * n):
@@ -368,9 +380,11 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     ref p = r.backward
     var ends = p.line(span_kept)
     var t_first = p.narrow(ends, 0, 0, 1)
+    t_first = p.widened(t_first)  # (itself in a float32 program; lane w1457: as `ivp_adjoint_rule`)
     var theta = -1
     if k > 0:
         theta = p.line(args_kept)
+        theta = p.widened(theta)
     # each hit's seed (`_hit_seed`), and what theta gets beside the sweep: -s g_theta
     var rows = List[Int]()
     var direct = -1
@@ -420,7 +434,7 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     if k > 0:
         guard_theta = c.line(args_at)
     var flag = _hits_touch(c, asking, plain, asks, guard_times, guard_states, guard_theta, n, k, ne, e, hits)
-    r.refuse_if(flag, String(_TOUCH_WORDS))
+    r.refuse_if(flag, String(_TOUCH_WORDS_WIDE) if call.wide else String(_TOUCH_WORDS))
     return True
 
 
