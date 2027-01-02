@@ -2978,19 +2978,27 @@ def tensor_class_lines(e, t):
             continue
         right = "other" if method in by_number else "self._other(other)"
         out += ["    def __%s__(self, other):" % op,
-                "        return self._session.%s(self, %s)" % (method, right), "",
-                "    def __r%s__(self, other):" % op,
+                "        return self._session.%s(self, %s)" % (method, right), ""]
+        if op == "add" and method in by_number:
+            # lane w1453 (lane w1451's task 1): the core takes the number (`other` reads "tensor_or_number"), and a sum
+            # is the same words in either order: one call for both. The orders with the number first that are not
+            # (2.0 - x, 2.0 / x, 2.0 ** x) still make the constant
+            out += ["    __radd__ = __add__  # (a number at the left: two tensors are always __add__'s)", ""]
+            continue
+        out += ["    def __r%s__(self, other):" % op,
                 "        return self._session.%s(self._other(other), self)" % method, ""]
     for op, method in sorted((t.get("compare") or {}).items()):
         out += ["    def __%s__(self, other):" % op,
-                "        return self._session.%s(self, self._other(other))" % method, ""]
+                "        return self._session.%s(self, %s)" % (
+                    method, "other" if method in by_number else "self._other(other)"), ""]
     if t.get("compare") and t.get("item"):
         out += ["    def __bool__(self):",
                 "        # `if x < 2:` asks the value, as PyTorch's: of a tensor of one element, any other refused",
                 "        return self._session.%s(self) != 0" % t["item"], ""]
     if t.get("floor"):
         out += ["    def __floordiv__(self, other):",
-                "        return self._session.%s(self, self._other(other), rounding_mode='floor')" % t["floor"], "",
+                "        return self._session.%s(self, %s, rounding_mode='floor')" % (
+                    t["floor"], "other" if t["floor"] in by_number else "self._other(other)"), "",
                 "    def __rfloordiv__(self, other):",
                 "        return self._session.%s(self._other(other), self, rounding_mode='floor')" % t["floor"], "",
                 "    def __mod__(self, other):",
@@ -3005,7 +3013,8 @@ def tensor_class_lines(e, t):
     if t.get("item"):
         out += ["    def item(self):", "        return self._session.%s(self)" % t["item"], ""]
     if t.get("eq"):
-        out += ["    def eq(self, other):", "        return self._session.%s(self, self._other(other))" % t["eq"], ""]
+        out += ["    def eq(self, other):", "        return self._session.%s(self, %s)" % (
+            t["eq"], "other" if t["eq"] in by_number else "self._other(other)"), ""]
     for prop, method in sorted(props.items()):
         out += ["    @property", "    def %s(self):" % prop, "        return self._session.%s(self)" % method, ""]
     if t.get("slice") and t.get("squeeze"):
