@@ -449,7 +449,11 @@ def _written(p: OpsProgram, r: _Reading, in_shapes: List[ShapeN], outs: List[Int
     if float_at != own_floats + len(r.b.floats):
         raise Error("RuntimeError: " + r.what + ": the derived program's float words do not add up (a defect of the "
                     + "transform, not of the program)")
-    q.literals = p.literals.of_floats()
+    # lane w1456 (lane S10c's doubt: a program whose CONSTANTS hold float64 numbers, as pde.method_of_lines writes them, fell
+    # back to their float32 words in a derived program): ALL of p's kept numbers: its float words' (their index is what it
+    # was) and its constants' (indices under 0, counted over the parameters, which `program_like` copied in their order;
+    # the nodes this pass adds bring no parameter). Lane w1453 kept the float words' alone here
+    q.literals = p.literals.copy()
     # lane w1453: and the numbers the pass itself wrote that float32 rounded (a node's own number handed into its
     # derivative, 1 / sqrt 2, 1 / K: usermodel/lower.mojo `_Adjoint.exact`), behind p's float words as their words are
     for j in range(len(r.b.exact.at)):  # small-loop(the pass's numbers)

@@ -215,6 +215,13 @@ def numbers_folded(mut p: OpsProgram, kept_off: List[Bool], mut removable: List[
     q.out_shapes = p.out_shapes.copy()
     q.out_ids = p.out_ids.copy()
     literal = 0
+    # lane w1456 (lane S10c's doubt): the numbers kept beside the CONSTANTS (autograd/program_literals.mojo: indices under
+    # 0, counted over the parameters, which are q's in p's order) are carried as they are, first: the indices ascend.
+    # Before, the walk below passed them by and a folded program read its constants' float32 words
+    while literal < literals and p.literals.at[literal] < 0:  # small-loop(the constants' kept numbers)
+        q.literals.at.append(p.literals.at[literal])
+        q.literals.value.append(p.literals.value[literal])
+        literal += 1
     for k in range(count):  # driver-loop: over the program's nodes, once a plan that folds
         while literal < literals and p.literals.at[literal] < p.f_at[k]:  # small-loop(the program's kept numbers)
             literal += 1

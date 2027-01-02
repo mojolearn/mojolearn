@@ -345,6 +345,13 @@ def _pruned(p: OpsProgram) -> OpsProgram:
     q.n_in = p.n_in
     q.in_shapes = p.in_shapes.copy()
     q.in_kinds = p.in_kinds.copy()
+    # lane w1456 (lane S10c's doubt): the numbers kept beside the CONSTANTS (autograd/program_literals.mojo: indices under
+    # 0, counted over the parameters) stay with the parameters, which are q's as they are p's; `program_copy_node` below
+    # carries a node's own. They stand first, as the indices ascend. One length test for a program that keeps none
+    for j in range(len(p.literals.at)):  # small-loop(the program's kept numbers: a handful)
+        if p.literals.at[j] < 0:
+            q.literals.at.append(p.literals.at[j])
+            q.literals.value.append(p.literals.value[j])
     var moved = List[Int](length=n, fill=-1)
     for node in range(n):  # driver-loop: over the nodes
         if not needed[node]:
