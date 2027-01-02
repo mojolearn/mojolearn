@@ -22,7 +22,8 @@ from cde.request import (
     A_ARGS, A_GIVEN, A_TARGETS, A_X, Answers, F_DECAY, F_RATE, Grid, I_ANSWERS_THERE, I_BATCH, I_BATCH_GIVEN, I_CHANNELS, I_EPOCHS, I_HIDDEN, I_LINEAR,
     I_LOSS, I_OUTPUTS, I_SEED, I_SEED_GIVEN, I_WIDTH, I_WITH_X, PathShape, all_finite, given_there, same_shape,
 )
-from cde.run import CdeArrays, CdeSolver, cde_backward, cde_forward, copy_words, fold_room, fold_rows
+from cde.row_sums import fold_room, fold_rows
+from cde.run import CdeArrays, CdeSolver, cde_backward, cde_forward, copy_words
 from cde.solve_entry import METHOD_EULER, Stepping, solver_of, solver_pulls
 from cde.words import CP_KEEP, CP_X_EACH, CP_Z_EACH
 from checks.numerics import _nd_inf, identical_sqrt

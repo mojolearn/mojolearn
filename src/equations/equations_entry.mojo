@@ -25,14 +25,16 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from equations.compiled import (
-    Compiled, PART_CONSERVED, PART_OBSERVED, PART_PROJECTION, PART_SELECTION, described, model_of, model_read, model_words, program_written, single_of,
+    Compiled, FORM_IMPLICIT, Model, PART_CONSERVED, PART_EQUATIONS, PART_OBSERVED, PART_PROJECTION, described, model_of, model_read, model_words, single_of,
 )
 from equations.conserved import Conserved
 from equations.dimensions import DECLARED, Dimensions, INFERRED, units_checked, units_of_roots
+from equations.named import Chosen, Observed, Places, free_program
 from equations.orders import Orders
 from equations.reduction import REDUCE_PROJECTED, REDUCE_STABILIZED, Start, index_reduced, projection_rows, selection_row, start_values
 from equations.structure import INDEX_SINGULAR, Structure
 from equations.system import PARAMETER, STATE, Symbol, System, VARIABLE, system_new, system_read, system_words
+from usermodel.lower import UmRecord
 from usermodel.record_save import um_record_answer
 
 comptime EQ_FN_ABI = "mojolearn.integrate.equations.v1"
@@ -82,6 +84,8 @@ comptime I_OF = 36
 comptime I_REDUCTION = 37
 comptime I_NAMES_COUNT = 38
 comptime I_CONSERVED = 39
+# ---- system_program's own: `free` is its text T_EQUATIONS, `fixed` its text T_SECOND, `fixed_values` its array A_COMPONENT, `observed` its text T_NAME
+comptime I_OBSERVED_COUNT = 39
 # ---- the floats
 comptime F_VALUE = 0
 comptime F_LOWER = 1
@@ -368,21 +372,13 @@ def _compile(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> L
         start_values(s, t, scales, start, where)
         c = Compiled(s, t, scales, simplify, where)
     var n = len(c.states)
-    var made = model_of(s, c, where)
-    if len(projected) > 0:
-        made.programs.append(program_written(s.pool, len(s.symbols), c.states, c.args, True, False, projected, where))
-        made.parts.append(PART_PROJECTION)
-    if least >= 0:
-        var row: List[Int] = [least]
-        made.programs.append(program_written(s.pool, len(s.symbols), c.states, c.args, True, False, row, where))
-        made.parts.append(PART_SELECTION)
+    var rows = List[Int]()         # the conserved quantities' expressions, and their names
+    var said = List[String]()
     if len(kept) > 0 and len(kept[0].roots) > 0:
         var names = s.names()
-        var rows = kept[0].rows(s.pool, c, names, s.time, where)
-        made.programs.append(program_written(s.pool, len(s.symbols), c.states, c.args, True, False, rows, where))
-        made.parts.append(PART_CONSERVED)
-        made.conserved = kept[0].names.copy()
-        made.units.extend(units^)
+        rows = kept[0].rows(s.pool, c, names, s.time, where)
+        said = kept[0].names.copy()
+    var made = model_of(s, c, projected, least, rows, said, units, where)
     var fields = _one("model", model_words(made))
     fields.append(_wholes("form", [c.form], 0))
     fields.append(_singles("y0", _narrow(s, c.states, _scaled(s, c.states, scales, 0), where), [n]))
@@ -420,14 +416,50 @@ def _jac_sparsity(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Result
     return fields^
 
 
+def _named_program(a: F5IntPtr, q: F5IntPtr, mut m: Model, part: Int, free: List[String], fixed: List[String], watched: List[String],
+                   where: String) raises -> UmRecord:
+    """The equations, or what is `watched` (none: every observed variable), over y and the free numbers of args alone (equations/named.mojo)."""
+    var values = List[Float64]()
+    if a[unsafe_offset=A_COMPONENT] != 0:
+        values = f5_lent[DType.float64](a[unsafe_offset=A_COMPONENT], f5_count(f5_rank_shape(q, 9 * A_COMPONENT, 9 * A_COMPONENT + 1)))
+    var places = Places(m, where)
+    var chosen = Chosen(m, places, free, fixed, values, where)
+    for j in range(len(chosen.free)):  # small-loop(the free numbers)
+        if len(free) + len(fixed) == 0:
+            chosen.scale[j] = 1.0  # (none was named: args are the model's own, in the SI's units)
+        if chosen.free[j] < len(m.states):
+            raise Error("ValueError: " + where + ": '" + chosen.names[j] + "' is a state: a program takes the states in y, and their start is its solver's y0")
+    if chosen.starts_held:
+        raise Error("ValueError: " + where + ": fixed names a state: a program takes the states in y, and their start is its solver's y0")
+    if part == PART_EQUATIONS:
+        var rows = m.rows[m.which(PART_EQUATIONS)].copy()
+        var rated = m.form == FORM_IMPLICIT
+        return free_program(m, chosen, rows, rated, where)
+    var asked = watched.copy() if len(watched) > 0 else m.observed.copy()
+    if len(asked) == 0:
+        raise Error("ValueError: " + where + ": the system has no observed variable: every one of its unknowns is in y")
+    var seen = Observed(m, places, asked, where)
+    return free_program(m, chosen, seen.roots, False, where)
+
+
 def _program(a: F5IntPtr, q: F5IntPtr, result: Int, where: String) raises:
     """system_program."""
     var m = model_read(_words(a, q, A_MODEL), where)
     var part = q[unsafe_offset=I_PART]
-    for k in range(len(m.parts)):  # small-loop(at most five programs)
-        if m.parts[k] == part:
-            um_record_answer(_text(a, q, T_PATH, I_PATH), m.programs[k], result)
-            return
+    var which = m.which(part)
+    var free = _listed(a, q, T_EQUATIONS, I_EQUATIONS, I_EQUATIONS_COUNT)
+    var fixed = _listed(a, q, T_SECOND, I_SECOND, I_NAMES_COUNT)
+    var watched = _listed(a, q, T_NAME, I_NAME, I_OBSERVED_COUNT)
+    if len(watched) > 0 and part != PART_OBSERVED:
+        raise Error("ValueError: " + where + ": observed says what part='observed' answers, and part is another")
+    if len(free) + len(fixed) + len(watched) > 0 and part <= PART_OBSERVED:
+        um_record_answer(_text(a, q, T_PATH, I_PATH), _named_program(a, q, m, part, free, fixed, watched, where), result)
+        return
+    if len(free) + len(fixed) > 0:
+        raise Error("ValueError: " + where + ": free and fixed are for the parts 'equations' and 'observed'")
+    if which >= 0:
+        um_record_answer(_text(a, q, T_PATH, I_PATH), m.written(which, where), result)
+        return
     if part == PART_OBSERVED:
         raise Error("ValueError: " + where + ": the system has no observed variable: every one of its unknowns is in y")
     if part == PART_PROJECTION:

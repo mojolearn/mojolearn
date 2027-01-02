@@ -59,9 +59,9 @@ def _kick_back[W: DType, //](prm: WPtr[W], spec: IPtr, ws: WPtr[W], w: Scalar[W]
 
 
 def _split_back[W: DType, //](mut flow: EnergyFlow[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, t: Scalar[W], end: Scalar[W], h: Scalar[W],
-                              start: WPtr[W], known: Bool, enters: Bool):
-    """A step of an explicit method backward; `start`: the state it began at, where it is `known`. `enters`: another gradient enters there, so the
-    first kick's share goes in before it and does not wait for the step before."""
+                              start: WPtr[W], known: Bool, enters: Bool = False):
+    """A step of an explicit method backward; `start`: the state it began at, where it is `known`. `enters`, read by a float64 step alone: another
+    gradient enters there, so the first kick's share goes in before it and does not wait for the step before (`mech_pull`)."""
     var n = hp(spec, HP_N)
     var s = hp(spec, HP_STAGES)
     var kicks = prm.unsafe_offset(hp(spec, HP_TABLE))
@@ -73,7 +73,6 @@ def _split_back[W: DType, //](mut flow: EnergyFlow[W], prm: WPtr[W], spec: IPtr,
     var prod = hp(spec, HP_AT_PROD)
     var lam = hp(spec, HP_AT_LAM)
     var none = onum[W, 0.0]()
-    var waits = -1 if enters else 0  # the kick whose share is left pending
     var turn = s
     while turn >= 0:  # small-loop(a method's stages, the last first)
         var j = turn
@@ -89,7 +88,10 @@ def _split_back[W: DType, //](mut flow: EnergyFlow[W], prm: WPtr[W], spec: IPtr,
             flow.kick(uneg(w))
         # (what is pending is of this q: of a method without a last kick the scratch is its evaluation still)
         var share = oa(w, ws[unsafe_offset=W_PENDING])
-        if j > waits:
+        var lands = j > 0  # (the first kick's share is left pending)
+        comptime if W == DType.uint64:
+            lands = lands or enters
+        if lands:
             if not ueq(share, none):
                 _kick_back(prm, spec, ws, share)
             share = none
@@ -213,10 +215,16 @@ def mech_pull[IMPLICIT: Bool, W: DType = DType.float32](
                 _no_gradient(y_bar, args_bar, both, k)
                 iw[unsafe_offset=HI_STATE] = Int32(HD_FAILED)
                 return
-        else:
+        elif W == DType.uint64:  # (a float64 kernel holds the kick's transpose at one site, in the step: Apple's kernels have a size limit)
             _split_back(flow, prm, spec, ws, iw, t, mech_time(prm, spec, interval, inside + 1), h, own, known, inside == 0)
+        else:
+            _split_back(flow, prm, spec, ws, iw, t, mech_time(prm, spec, interval, inside + 1), h, own, known)
         if inside > 0:
             continue
+        comptime if not IMPLICIT and W == DType.float32:
+            if not ueq(ws[unsafe_offset=W_PENDING], onum[W, 0.0]()):  # (before another gradient enters)
+                _kick_back(prm, spec, ws, ws[unsafe_offset=W_PENDING])
+                ws[unsafe_offset=W_PENDING] = onum[W, 0.0]()
         for i in range(both):
             ws[unsafe_offset=lam + i] = oa(ws[unsafe_offset=lam + i], given[unsafe_offset=interval * both + i])
         interval -= 1

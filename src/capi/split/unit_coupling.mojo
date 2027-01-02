@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE COUPLED PROBLEMS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.coupling.functions.v1
-(coupling/coupling_entry.mojo) and the derivative rules of its functions. Beside coupling/ it compiles the column, the cells and the program of a spread
-integration (stiff/column.mojo, cells.mojo, program.mojo; no integrator), the writer of a program (mol/record.mojo), the program form of a caller's function
+"""THE COUPLED PROBLEMS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.coupling.functions.v2
+(coupling/coupling_entry.mojo) and the derivative rules of its functions. Beside coupling/ it compiles the column, the cells, the program and the
+iteration matrix of a spread integration (stiff/column.mojo, cells.mojo, program.mojo, structure.mojo, iteration_matrix.mojo; no integrator), the writer of a program (mol/record.mojo), the program form of a caller's function
 (usermodel/, optimize/fn_shared.mojo, optimize/record_slopes.mojo) and the sparse constructors' steps (formats/), so an edit of those rebuilds it with their
-own units, and an edit under coupling/ rebuilds this library alone. It asks no other unit but through the rule door and answers none. No member family.
+own units, and an edit under coupling/ rebuilds this library alone. It asks the linalgfn unit for the sparse factorizations of a participant with matrices
+(decomposition/seam_iteration_factor.mojo), any other through the rule door alone, and answers none. No member family.
 Exports `mjunit_coupling_v1` only."""
 from core.function_schema_rows_coupling import function_schema_rows_coupling
 from core.member_schema_seam import schema_rows_put

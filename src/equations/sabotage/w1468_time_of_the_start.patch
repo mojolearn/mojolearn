@@ -1,0 +1,8 @@
+diff --git a/equations/estimate_entry.mojo b/equations/estimate_entry.mojo
+--- a/equations/estimate_entry.mojo
++++ b/equations/estimate_entry.mojo
+@@ -344,3 +344,3 @@
+     for e in range(len(taken.indices)):  # small-loop(the candidates taken)
+-        at.append(k.t.times[k.t.lead + taken.indices[e] % times])
++        at.append(k.t.times[taken.indices[e] % times])  # SABOTAGE (w1468-time-of-the-start)
+         what.append(k.o.names[taken.indices[e] // times].copy() if apart else ", ".join(k.o.names))

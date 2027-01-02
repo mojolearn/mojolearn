@@ -1,0 +1,8 @@
+diff --git a/equations/named.mojo b/equations/named.mojo
+--- a/equations/named.mojo
++++ b/equations/named.mojo
+@@ -234,3 +234,3 @@
+             var along = m.pool.symbol(k)
+-            moved = m.pool.made(_OPS_ADD, along, moved)
++            _ = along  # SABOTAGE (w1468-state-not-moved)
+         given[2 * k] = moved

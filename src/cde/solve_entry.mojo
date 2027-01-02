@@ -11,12 +11,13 @@ Once a call each; no state."""
 from std.math import ceil
 from checks.numerics import _nd_inf
 from autograd.program_literals import ProgramLiterals
-from cde.column import CdeColumn, Words, word_singles
+from cde.column import CdeColumn, word_singles
 from cde.request import (
     A_ARGS, A_GIVEN, A_TIMES, A_X, A_Z0, Answers, F_ATOL, F_FIRST, F_MAX, F_RTOL, F_STEP, Given, I_ADJOINT, I_FIRST_GIVEN, I_FUNC, I_LINEAR,
     I_METHOD, I_STEP_GIVEN, I_WITH_X, KnotGrid, PathShape, asks_wide, given_there, joined, lead_of, same_shape, word_text,
 )
-from cde.run import CdeArrays, CdeCounts, CdeSolving, cde_adjoint, cde_solve_all, fold_room, fold_rows
+from cde.row_sums import GradientRows
+from cde.run import CdeArrays, CdeCounts, CdeSolving, cde_adjoint, cde_solve_all
 from cde.solve_body import CT_B, CT_C, CT_LEN
 from cde.words import (
     CC_FIRST_STEP, CC_HEAD, CC_MAX_STEP, CC_SPAN, CC_T0, CDE_FIXED, CD_DONE, CP_ASKS, CP_ASK_D, CP_ASK_ROOM, CP_C, CP_F, CP_F_SLOTS, CP_K,
@@ -419,12 +420,6 @@ def _not_finite(where: String) -> Error:
                  + "coefficients")
 
 
-def _lent[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, k: Int, shape: List[Int]) raises -> Words:
-    if a[unsafe_offset=k] == 0:
-        return Words()
-    return col.lend(a[unsafe_offset=k], f5_count(shape), given_there(a, q, k))
-
-
 def _tell(counts: CdeCounts, notices: List[String], mut answers: Answers, where: String, more: String, then: String) raises:
     """The call's warnings: `notices`, and that of the trajectories that failed, if any: `more` where else they may have stopped, `then` what
     their answers are."""
@@ -485,46 +480,6 @@ def _integrate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
     answers.made.give_into(answers.fields)
     _tell(counts, admitted.notices, answers, where, "", "Their later states are NaN")
     answers.mint(result)
-
-
-#: of a float32 call
-comptime _Bar = _BarOf[DType.float32]
-
-
-struct _BarOf[W: DType](Movable):
-    """One argument's gradient, of words W: a row a trajectory where the argument has one, or the call has one trajectory; else the sum of the
-    rows."""
-
-    var place: Int
-    var rows: Words    # a row a trajectory
-    var answer: Words
-    var sums: Bool
-    var wide: Int
-
-    def __init__(out self):
-        self.place = 0
-        self.rows = Words()
-        self.answer = Words()
-        self.sums = False
-        self.wide = 0
-
-    def lay[E: CdeColumn](mut self, mut col: E, mut answers: Answers, name: String, shape: List[Int], each: Bool, total: Int) raises:
-        var count = f5_count(shape)
-        self.place = answers.place[Self.W](name, shape)
-        self.answer = col.answer(self.place, count * word_singles[Self.W](), answers.there)
-        self.answer.wide = Self.W == DType.uint64
-        self.rows = self.answer
-        self.wide = count // total if each else count
-        self.sums = total > 1 and not each
-        if self.sums:
-            self.rows = col.rent(total * self.wide * word_singles[Self.W]())
-
-    def land[E: CdeColumn](mut self, mut col: E, total: Int, there: Bool) raises:
-        if self.place == 0:
-            return
-        if self.sums:
-            fold_rows[E, Self.W](col, self.rows, total, self.wide, self.answer, col.rent(fold_room(total, self.wide) * word_singles[Self.W]()))
-        col.land(self.answer, self.place, there)
 
 
 def _taken_back[W: DType, //, E: CdeColumn](mut col: E, mut solver: CdeSolving[W], w: CdeArrays, total: Int, continuous: Bool, with_x: Bool,
@@ -595,9 +550,9 @@ def _integrate_back[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr
     w.args = given_args.lent(col)
     w.given = given_bars.lent(col)
     w.zs = col.rent(f5_count(shape) * word_singles[W]())
-    var in_z = _BarOf[W]()
-    var in_args = _BarOf[W]()
-    var in_x = _BarOf[W]()
+    var in_z = GradientRows[W]()
+    var in_args = GradientRows[W]()
+    var in_x = GradientRows[W]()
     in_z.lay(col, answers, "grad_z0", admitted.z_shape, admitted.solver.p[CP_Z_EACH] != 0, total)
     if admitted.solver.p[CP_K] > 0:
         in_args.lay(col, answers, "grad_args", admitted.args_shape, admitted.solver.p[CP_K_EACH] != 0, total)

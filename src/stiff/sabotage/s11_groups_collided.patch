@@ -1,7 +1,7 @@
 diff --git a/stiff/structure.mojo b/stiff/structure.mojo
 --- a/stiff/structure.mojo
 +++ b/stiff/structure.mojo
-@@ -418,3 +418,3 @@
+@@ -269,3 +269,3 @@
              own += 1
 -        group[j] = Int32(own)
 +        group[j] = Int32(0)  # SABOTAGE s11-groups-collided

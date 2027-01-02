@@ -1,7 +1,8 @@
 diff --git a/coupling/record.mojo b/coupling/record.mojo
 --- a/coupling/record.mojo
 +++ b/coupling/record.mojo
-@@ -427,3 +427,3 @@
+@@ -438,4 +438,4 @@
+     var values = inside.fed(p, w, 0, 0, u, reads, args)
      if parts.apart:
 -        return inside.some(p, w, values, parts.writes, parts.write_counts)
 +        return inside.some(p, w, values, parts.states, parts.state_counts)  # SABOTAGE s16-rate-for-the-write
