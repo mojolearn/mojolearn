@@ -32,6 +32,12 @@ fem.tabulate's `values` in the points: sum over the functions of g_a grad phi_a,
 
 A FORM GIVEN AS PROGRAMS (lane S12): fem.assemble_residual's R and fem.residual_jvp's product by one call of fem.residual_vjp, fem.solve's u by one of
 fem.solve_vjp, the adjoint at the solution (fem/solve.mojo): Newton's steps are neither kept nor run again. A solve whose own `success` is 0 is refused.
+fem.estimate_error's eta by one of fem.estimate_error_vjp (lane w1484), its total, the root of the sum of eta^2, by the same: eta gets eta / total of what
+reached it, 0 where the total is 0. fem.mark_cells answers a choice, which has no gradient: what is made on the cells it marks, a refined mesh and a solution
+on it, is differentiated with those cells held.
+
+A FLOAT64 CALL of the mesh makers, refine, function_space and tabulate has a float64 gradient too (lane w1484): the same text, but the nodes', whose parts
+are added into the vertices by one call of fem.points_vjp.
 
 THE SOLVE between them is sparse.linalg's own (its rule in b and A's stored values: spectral/rules_operator.mojo,
 multigrid/rules_multigrid.mojo), so the gradient of a solution in the coefficients, the source, the boundary values and the
@@ -75,6 +81,7 @@ comptime _RESIDUAL = "fem.assemble_residual"
 comptime _JVP = "fem.residual_jvp"
 comptime _SOLVE = "fem.solve"
 comptime _EVALUATE = "fem.evaluate"
+comptime _ESTIMATE = "fem.estimate_error"
 #: `cut_edges` among a RefinedMesh's outputs (points, cells, facets, facet_tags, cell_type, parents, cut_edges)
 comptime _CUT_EDGES = 6
 #: a rule's program reads whole numbers as float32 values, exact up to here: a larger mesh has no rule of this form
@@ -162,9 +169,10 @@ def _handed_on(call: RuleCall, mut r: RuleBuild, arguments: String, left: List[S
 def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     """The rules of a form given as programs: assemble_residual's R in u, fields, args, points and geometry by one fem.residual_vjp; residual_jvp's
     answer in v by the same, the product being linear in v; solve's u in values, fields, args, points and geometry by one fem.solve_vjp at the
-    solution, which does not depend on where the iteration began; and evaluate's values in u, x, points and geometry by one fem.evaluate_vjp. False: none for
-    these arguments."""
-    if call.output != 0:
+    solution, which does not depend on where the iteration began; evaluate's values in u, x, points and geometry by one fem.evaluate_vjp; and
+    estimate_error's eta and total in what R has a gradient in, by one fem.estimate_error_vjp. False: none for these arguments."""
+    var estimated = call.name == _ESTIMATE
+    if call.output != 0 and not (estimated and call.output == 1):
         return False
     var solved = call.name == _SOLVE
     var names: List[String] = [String("values") if solved else String("u"), String("fields"), String("args"), String("points"), String("geometry")]
@@ -196,10 +204,24 @@ def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
     if solved:
         members += rule_mark(String("u"), len(kept)) + ", "
         kept.append(r.keep_answer())
+    var eta = -1
+    var total = -1
+    var cells = 0
+    if estimated and call.output == 1:  # (the total's: eta's own is what reaches it by eta / total)
+        var cells_at = call.array("cells")
+        if cells_at < 0:
+            return False
+        cells = call.in_shapes[cells_at].dims()[0]
+        total = r.keep_answer()
+        eta = r.keep_output(0, [cells])
     var given = r.gradient()
+    ref p = r.backward
+    if eta >= 0:
+        var whole = p.reshape(total, [1])
+        var nothing = p.compare(RULE_EQ, whole, p.number(whole, Float32(0)))
+        given = p.mul(p.reshape(given, [1]), p.div(eta, p.add(whole, nothing)))
     members += rule_mark(String("grad"), len(kept))
     kept.append(given)
-    ref p = r.backward
     # the first gradient answered is u's (v's is that one too) or the held values': of its shape, or one number where none were given
     var first: List[Int] = [1]
     if places[0] >= 0:
@@ -209,6 +231,8 @@ def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         back = String("fem.solve_vjp")
     elif call.name == _EVALUATE:
         back = String("fem.evaluate_vjp")
+    elif estimated:
+        back = String("fem.estimate_error_vjp")
     var called = p.call(back, kept, members, first)
     for k in range(len(names)):  # small-loop(as above)
         if r.wants(places[k]):
@@ -335,7 +359,10 @@ def fem_grid_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
             if axis != d - 1 - k:
                 others.append(axis)
         var along = p.reshape(p.sum(p.narrow(g, d, k, 1), others), [n[k] + 1])
-        var t = p.div(_counting(p, n[k] + 1), p.full([n[k] + 1], Float32(n[k])))
+        var was = p.float32_on()  # (small whole numbers: float32's in both widths, widened where they are divided)
+        var index = _counting(p, n[k] + 1)
+        p.float32_off(was)
+        var t = p.div(index, p.full([n[k] + 1], Float32(n[k])))
         var upper = p.mul(along, t)
         lows.append(p.sum(p.sub(along, upper), [0]))
         highs.append(p.sum(upper, [0]))
@@ -370,7 +397,11 @@ def fem_nodes_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var nodes = call.out_shape.dims()[0]
     var table = call.in_shapes[cells_at].dims()
     var kind = fem_kind_of(d, table[1]) if len(table) == 2 else -1
-    if kind < 0 or nodes > _EXACT:
+    if kind < 0:
+        return False
+    if call.wide:
+        return _wide_nodes(call, r, dims, d, degree, nodes - vertices, fem_is_simplex(kind) and call.name == _REFINE)
+    if nodes > _EXACT:
         return False
     if call.name == _REFINE and fem_is_simplex(kind):  # every new point is the middle of an edge that was cut
         var middles = nodes - vertices
@@ -411,6 +442,31 @@ def fem_nodes_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _wide_nodes(call: RuleCall, mut r: RuleBuild, dims: List[Int], d: Int, degree: Int, made: Int, cut: Bool) raises -> Bool:
+    """The rule of refine's and function_space's points in a float64 call: one call of fem.points_vjp, of `made` points beside the vertices, the middles
+    of the edges that were `cut` or the element's nodes."""
+    var points_at = call.array("points")
+    if made == 0:
+        var same = r.gradient()
+        r.give(points_at, r.backward.reshape(same, dims))
+        return True
+    var kept = List[Int]()  # the tensors handed on
+    kept.append(r.keep_input(points_at))
+    kept.append(r.keep_input(call.array("cells")))
+    var members = rule_mark(String("points"), 0) + ", " + rule_mark(String("cells"), 1) + ", \"dtype\": \"float64\""
+    if cut:
+        members += ", " + rule_mark(String("cut_edges"), 2)
+        kept.append(r.keep_ids(_CUT_EDGES, [made, 2]))  # (as the int32 numbers they are)
+    else:
+        members += ", \"degree\": " + String(degree)
+    if call.is_text("cell_type"):
+        members += ", \"cell_type\": \"" + call.text("cell_type", "") + "\""
+    members += ", " + rule_mark(String("grad"), len(kept))
+    kept.append(r.gradient())
+    r.give(points_at, r.backward.call(String("fem.points_vjp"), kept, members, dims))
+    return True
+
+
 def fem_tabulate_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """tabulate's `values` in the points (module note). False: `gradients`, whose derivative is a second one."""
     if call.output != 0:
@@ -441,7 +497,7 @@ struct FemRules(RuleFamily):
             return FEM_NODES_RULE
         if name == _TABULATE:
             return FEM_TABULATE_RULE
-        if name == _RESIDUAL or name == _JVP or name == _SOLVE or name == _EVALUATE:
+        if name == _RESIDUAL or name == _JVP or name == _SOLVE or name == _EVALUATE or name == _ESTIMATE:
             return FEM_FORM_RULE
         return FEM_DIRICHLET_RULE if name == _DIRICHLET else -1
 
@@ -462,12 +518,12 @@ struct FemRules(RuleFamily):
                           + _FLOAT64_WORDS)
         if name == _INTERVAL or name == _RECTANGLE or name == _BOX:
             return String(". Its rule serves the answer points in points; the counts are given as numbers, and cells, facets and "
-                          + "facet_tags are whole numbers" + _FLOAT64_WORDS)
+                          + "facet_tags are whole numbers" + _FLOAT64_ASSEMBLED_WORDS)
         if name == _MESH or name == _REFINE or name == _SPACE:
-            return String(". Its rule serves the new points in points; the other answers are whole numbers" + _FLOAT64_WORDS)
+            return String(". Its rule serves the new points in points; the other answers are whole numbers" + _FLOAT64_ASSEMBLED_WORDS)
         if name == _TABULATE:
             return String(". Its rule serves values in points; a derivative of gradients is a second one and is not offered"
-                          + _FLOAT64_WORDS)
+                          + _FLOAT64_ASSEMBLED_WORDS)
         if name == _RESIDUAL:
             return String(". Its rule serves R in u, fields, args, points and geometry; cells, spaces, facets, facet_tags and dofmap are whole numbers"
                           + _FLOAT64_ASSEMBLED_WORDS)
@@ -484,8 +540,16 @@ struct FemRules(RuleFamily):
                           + _FLOAT64_ASSEMBLED_WORDS)
         if name == "fem.residual_vjp" or name == "fem.solve_vjp" or name == "fem.evaluate_vjp":
             return String(". It is itself a gradient, and a second derivative of a form is not offered")
-        if name == "fem.estimate_error" or name == "fem.mark_cells":
-            return String(". Its answer chooses the cells to cut; the gradient of a solution passes through fem.solve")
+        if name == _ESTIMATE:
+            return String(". Its rule serves eta and total in u, fields, args, points and geometry; cells, spaces, facets, facet_tags and dofmap are whole "
+                          + "numbers" + _FLOAT64_ASSEMBLED_WORDS)
+        if name == "fem.estimate_error_vjp":
+            return String(". It is itself a gradient; eta's own is fem.estimate_error's rule")
+        if name == "fem.points_vjp":
+            return String(". It is itself the gradient of the points that fem.refine and fem.function_space make")
+        if name == "fem.mark_cells":
+            return String(". Its answer chooses the cells to cut, a step function of eta with no derivative; what is made on the marked cells is "
+                          + "differentiated with them held, and return_margin says how far the choice is from another")
         if name == "fem.assemble_operator":
             return String(". Its answer is an operator's words; the gradient of a form passes through fem.assemble_matrix")
         if name == "fem.assemble_vjp":
@@ -500,9 +564,8 @@ struct FemRules(RuleFamily):
         # lane w1457 (lane w1456's task F6, fem): the rule of assemble_matrix and assemble_vector serves a FLOAT64 call
         # (`fem_assembled_rule`: one call of fem.assemble_vjp, which computes by the word its dtype names)
         # (lane w1463, lane w1466's hookup: the form rule too, whose fem.residual_vjp, solve_vjp and evaluate_vjp take dtype)
-        if rule == FEM_MATRIX_RULE or rule == FEM_VECTOR_RULE or rule == FEM_FORM_RULE:
-            return RULE_T_WIDE
-        return RULE_T_PARTS if rule == FEM_DIRICHLET_RULE else 0
+        # (lane w1484: and the meshes', the nodes' and tabulate's, every rule but dirichlet_bc's)
+        return RULE_T_PARTS if rule == FEM_DIRICHLET_RULE else RULE_T_WIDE
 
     @staticmethod
     def extent_kind(rule: Int) -> Int:
@@ -511,10 +574,10 @@ struct FemRules(RuleFamily):
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         # A call with dtype='float64' has a rule where it is a float64 call (its answer a float64 tensor of the session:
-        # `RuleCall.wide`) of an assembly or of a form given as programs; every other rule is float32's, and float64
-        # tensors given to a float32 assembly have none (`_FLOAT64_WORDS`, `_FLOAT64_ASSEMBLED_WORDS`)
+        # `RuleCall.wide`); dirichlet_bc's rule is float32's, and float64 tensors given to a float32 call have none
+        # (`_FLOAT64_WORDS`, `_FLOAT64_ASSEMBLED_WORDS`)
         var said = call.text("dtype", String("")) == "float64"
-        if said != call.wide or (said and rule != FEM_MATRIX_RULE and rule != FEM_VECTOR_RULE and rule != FEM_FORM_RULE):
+        if said != call.wide or (said and rule == FEM_DIRICHLET_RULE):
             return False
         if rule == FEM_DIRICHLET_RULE:
             return fem_dirichlet_rule(call, r)

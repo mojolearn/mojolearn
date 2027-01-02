@@ -8,10 +8,14 @@ THE CHOICE ON THE DEVICE. The cells are sorted by their size, the largest first,
 again (fem/run.mojo `_fold`'s order). The host goes down that tree: of the sums at the top it reads those of one run, finds the one in which the part
 is reached and reads the run under it, FE_RUN numbers a level and no array of the cells.
 
+THE MARGIN of the choice (`_margin`, where it is asked for alone): the choice is a step function of the errors. The set is the first m of the sorted cells, so
+it changes where a cell that is left passes the last one taken, or where the sum of the first m - 1 squares reaches the part asked, or that of the first
+m no longer does. A gradient taken with the marked cells held is exact until one of those happens.
+
 CARE: once a call; a launch set an axis for the divergence. No state."""
-from core.d64_words import dadd, dge, dgt, dmul, dsqrt, dv, dw
+from core.d64_words import D64, dadd, ddiv, dge, dgt, dmul, dsqrt, dsub, dv, dw
 from core.device_lent import LentAnswers, on_device_array
-from core.fn_entry_kit import FN_I32, FnIntPtr, FnResult
+from core.fn_entry_kit import FN_F64, FN_I32, FnIntPtr, FnResult, fn_lent
 from core.fn_f5_shared import F5FloatPtr
 from core.member_dtypes import MEMBER_I32
 from fem.fem_entry import (
@@ -34,8 +38,32 @@ comptime _RESIDUAL = 0  # method (the schema's codes)
 comptime _RECOVERY = 1
 
 
-def _cell_squares[W: DType, //](mut form: FormRunOf[W], u: Int, who: String) raises -> Int:
-    """eta^2 of every cell by the residual: its word at."""
+struct CellErrors(Movable):
+    """eta^2 of every cell, and what it was made from, in the arena: of the residual the answers' moves along the axes and the cells' program on the facets
+    between cells and on the boundary's; of the recovered gradient the nodes' places, the places of the sums over the cells at a node, and those sums divided."""
+    var squares: Int         # word at
+    var moved: Int           # at
+    var between: FormPart
+    var boundary: FormPart
+    var places: Int          # word at
+    var rows: Int            # at: `entries` rows, their columns behind them
+    var entries: Int
+    var table: Int           # word at
+
+    def __init__(out self):
+        self.squares = 0
+        self.moved = 0
+        self.between = FormPart()
+        self.boundary = FormPart()
+        self.places = 0
+        self.rows = 0
+        self.entries = 0
+        self.table = 0
+
+
+def cell_errors[W: DType, //](mut form: FormRunOf[W], u: Int, who: String) raises -> CellErrors:
+    """eta^2 of every cell by the residual."""
+    var found = CellErrors()
     var gd = form.spec[FG_GD]
     var cells = form.r.get(FQ_CELLS_N)
     var one = form.parts[FP_CELLS].copy()
@@ -58,12 +86,14 @@ def _cell_squares[W: DType, //](mut form: FormRunOf[W], u: Int, who: String) rai
         form.step[FX_ALONG_AXIS](cells, cells * one.nq * 4096, u, along, k)
         form.sweep[PV_ALONG](one.copy(), moved + k * answers, along)
     form.step[FX_CELL_SUM](cells, cells * one.nq * 512, one.answers, moved, values, rows, rows + count, answers)
+    found.moved = moved
     # on the facets: the cells' program at their points, from each side
     if pairs > 0:
         var trace = _traced(form, form.parts[FP_BETWEEN].nq, 2 * pairs)
         form.step[FX_TRACE + FP_BETWEEN](pairs, pairs * trace.nq * 2048, u, trace.inputs)
         form.sweep[PV_VALUES](trace.copy(), trace.answers)
         form.step[FX_JUMP](pairs, pairs * trace.nq * 1024, trace.answers, values + cells, rows + cells, rows + count + cells, -1, 1)
+        found.between = trace^
     if edge > 0:
         var trace = _traced(form, form.parts[FP_BOUNDARY].nq, edge)
         form.step[FX_TRACE + FP_BOUNDARY](edge, edge * trace.nq * 2048, u, trace.inputs)
@@ -71,7 +101,9 @@ def _cell_squares[W: DType, //](mut form: FormRunOf[W], u: Int, who: String) rai
         var first = cells + 2 * pairs
         form.step[FX_BOUNDARY_JUMP](edge, edge * trace.nq * 1024, trace.answers, values + first, rows + first, rows + count + first,
                                     form.parts[FP_BOUNDARY].answers, form.spec[FG_PART + FP_BOUNDARY * FT_WORDS + FT_COLS])
-    return form.r._dense(_At(count, rows, rows + count, values), cells)
+        found.boundary = trace^
+    found.squares = form.r._dense(_At(count, rows, rows + count, values), cells)
+    return found^
 
 
 def _traced[W: DType, //](mut form: FormRunOf[W], nq: Int, items: Int) raises -> FormPart:
@@ -88,8 +120,9 @@ def _traced[W: DType, //](mut form: FormRunOf[W], nq: Int, items: Int) raises ->
     return one^
 
 
-def _recovered_squares[W: DType, //](mut form: FormRunOf[W], u: Int) raises -> Int:
-    """eta^2 of every cell by the recovered gradient: its word at."""
+def recovered_errors[W: DType, //](mut form: FormRunOf[W], u: Int) raises -> CellErrors:
+    """eta^2 of every cell by the recovered gradient."""
+    var found = CellErrors()
     var gd = form.spec[FG_GD]
     var cells = form.r.get(FQ_CELLS_N)
     form.room_for(cells)
@@ -107,20 +140,35 @@ def _recovered_squares[W: DType, //](mut form: FormRunOf[W], u: Int) raises -> I
     form.step[FX_DIVIDE](form.unknowns, 4 * form.unknowns * cols, table, cols)
     var squares = form.r.m.take_words(cells)
     form.step[FX_RECOVERED](cells, cells * form.parts[FP_CELLS].nq * 2048, u, table, squares)
-    return squares
+    found.squares = squares
+    found.places = places_at
+    found.rows = rows
+    found.entries = count
+    found.table = table
+    return found^
 
 
-def estimate_error[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    var who = String("estimate_error")
+def recovery_asked(a: FnIntPtr, q: FnIntPtr, who: String) raises -> Bool:
+    """Whether the estimate is the recovered gradient's; what the method does not read is refused."""
     var method = q[unsafe_offset=_Q_METHOD]
     if method == _RESIDUAL and q[unsafe_offset=_Q_PROGRAM] == 0:
         raise _refused(who, "method='residual' needs program; method='recovery' reads u alone")
     if method == _RECOVERY and (q[unsafe_offset=_Q_PROGRAM] != 0 or q[unsafe_offset=_Q_BOUNDARY_PROGRAM] != 0 or a[unsafe_offset=_A_ARGS] != 0
                                 or a[unsafe_offset=_A_FIELDS] != 0):
         raise _refused(who, "program, boundary_program, fields and args are read by method='residual' alone: 'recovery' reads u and the mesh")
-    var form = form_opened[W](a, q, who, method == _RECOVERY)
+    return method == _RECOVERY
+
+
+def estimate_error[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("estimate_error")
+    var recovered = recovery_asked(a, q, who)
+    var form = form_opened[W](a, q, who, recovered)
     var u = form_taken(form, a, q, who, _A_STATE, String("u"))
-    var squares = _cell_squares(form, u, who) if method == _RESIDUAL else _recovered_squares(form, u)
+    var squares = 0
+    if recovered:
+        squares = recovered_errors(form, u).squares
+    else:
+        squares = cell_errors(form, u, who).squares
     var cells = form.r.get(FQ_CELLS_N)
     var eta = form.r.numbers(cells)
     form.step[FX_ROOT](cells, 16 * cells, squares, eta)
@@ -194,8 +242,50 @@ def mark_cells(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
     r.step[FX_MARK](n, n, order, n if theta == 1.0 else taken, marked, at)
     var names: List[String] = [String("marked")]
     var dtypes: List[Int] = [FN_I32]
+    var wanted = q[unsafe_offset=_Q_METHOD] != 0  # (return_margin: fem/table_entry.mojo)
+    if wanted:
+        names.append(String("margin"))
+        dtypes.append(FN_F64)
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(r.lent)
     _put(r, fields, answers, 0, [n], FemPart(marked, n), MEMBER_I32)
     answers.give(fields)
+    if wanted:
+        var margin = _margin(r, squares, n, first, reached, asked, whole, theta == 1.0)
+        fn_lent[DType.float64](fields.alloc(1, [2]), 2).copy_from(Span(margin))
     return fields.mint()
+
+
+def _margin(mut r: FemRun, squares: Int, n: Int, last: Int, before: D64, asked: D64, whole: D64, every: Bool) raises -> List[Float64]:
+    """How far the choice is from another one, each number 0 or above and a part of the whole: [the least error taken less the largest one left, over the
+    total error; how far the sum of the squares taken is from ending a cell sooner or later, over the sum of all]. `squares` the sorted squares' word
+    at, `last` the place of the last cell taken, `before` what the cells before it hold; `every`: theta is 1, and the last is the last with an
+    error. The host reads two of the squares, and of `every` one a halving of the cells."""
+    var margin: List[Float64] = [0.0, 0.0]
+    if not dgt(whole, dw(0.0)):
+        return margin^
+    var place = last
+    if every:
+        var low = 0
+        var high = n  # (the first square, the largest, is above 0)
+        while high - low > 1:  # driver-loop: over the halvings of the sorted cells
+            var middle = (low + high) // 2
+            if dgt(r.m.run.words(squares + middle, 1)[0], dw(0.0)):
+                low = middle
+            else:
+                high = middle
+        place = low
+    var held = r.m.run.words(squares + place, min(2, n - place))
+    var mine = held[0]
+    var left = held[1] if len(held) > 1 else dw(0.0)
+    margin[0] = dv(ddiv(dsub(dsqrt(mine), dsqrt(left)), dsqrt(whole)))
+    var slack = mine
+    if not every:
+        slack = dsub(asked, before)
+        var over = dsub(dadd(before, mine), asked)
+        if dgt(slack, over):
+            slack = over
+        if dgt(dw(0.0), slack):  # (the runs' sums round otherwise than the sum of their cells)
+            slack = dw(0.0)
+    margin[1] = dv(ddiv(slack, whole))
+    return margin^

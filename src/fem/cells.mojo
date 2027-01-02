@@ -24,10 +24,11 @@ from fem.forms import (
     FemCell, fe_facet_key, fe_facets, fe_facets_pull, fe_find, fe_open_matrix, fe_tagged, fe_third, fe_unknown, fe_vertex,
     fe_volume, fe_volume_pull,
 )
+from fem.adjoint_cells import AdjointBody
 from fem.error_cells import ErrorBody
 from fem.evaluate_cells import FV_FIRST, EvaluateBody
 from fem.form_cells import FormBody
-from fem.form_words import FM_FIRST, FX_FIRST
+from fem.form_words import FA_FIRST, FM_FIRST, FX_FIRST
 from fem.reference import FE_NODE_WORDS, fe_basis
 from fem.refine_cells import FR_FIRST, RefineBody
 from fem.words import (
@@ -108,7 +109,7 @@ struct FemBody(StepBody):
         t: Int, q: StepInts, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou]
     ):
         """Item t of a step (module note): one of the sparse constructors' below FE_FIRST, else this family's: a form given as a program's
-        from FM_FIRST on (fem/form_cells.mojo), an error estimate's from FX_FIRST, a local refinement's from FR_FIRST, a function's at places from
+        from FM_FIRST on (fem/form_cells.mojo), an error estimate's from FX_FIRST, those backward from FA_FIRST, a local refinement's from FR_FIRST, a function's at places from
         FV_FIRST; the mesh's and the named forms' before. From FE_WIDE on the same over float64 numbers."""
         comptime if STEP < FE_FIRST:
             MakeBody.item[STEP](t, q, i, u)
@@ -119,6 +120,8 @@ struct FemBody(StepBody):
                 EvaluateBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
             elif OWN >= FR_FIRST:
                 RefineBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            elif OWN >= FA_FIRST:
+                AdjointBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
             elif OWN >= FX_FIRST:
                 ErrorBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
             elif OWN >= FM_FIRST:

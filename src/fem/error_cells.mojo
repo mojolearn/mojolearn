@@ -37,6 +37,14 @@ from fem.words import FM_CELL, FM_CONSTANT, FM_NONE, numw, putw
 @always_inline
 def fx_size[WIDE: Bool](i: StepInt32s, m: FormItem, cell: Int) -> D64:
     """The square of the longest distance between two vertices of the cell."""
+    var first = 0
+    var second = 0
+    return fx_longest[WIDE](i, m, cell, first, second)
+
+
+@always_inline
+def fx_longest[WIDE: Bool](i: StepInt32s, m: FormItem, cell: Int, mut first: Int, mut second: Int) -> D64:
+    """`fx_size`, and the two vertices of the cell it lies between: of equal distances the first."""
     var nv = fg(i, m.g, FG_NV)
     var map = fg(i, m.g, FG_GMAP) + cell * m.ng
     var points = fg(i, m.g, FG_GPTS)
@@ -49,7 +57,68 @@ def fx_size[WIDE: Bool](i: StepInt32s, m: FormItem, cell: Int) -> D64:
                 square = dadd(square, dmul(apart, apart))
             if dgt(square, most):
                 most = square
+                first = a
+                second = b
     return most
+
+
+@always_inline
+def fx_normals[P: Int](i: StepInt32s, u: StepUInt64s, m: FormItem, t: Int, at: FormPoint):
+    """Over a facet between cells each side's own N out of it, the - side's behind the other: along a bent surface they are not opposite. (A boundary
+    facet's stands there.)"""
+    comptime if P == FP_BETWEEN:
+        _ = fm_normal(i, u, m, fm_owner[P](i, m, t, 1), m.frame(1), at.other)
+        for k in range(3):
+            u.store(m.tmp + 3 + k, u.load(m.tmp + k))
+        _ = fm_normal(i, u, m, fm_owner[P](i, m, t, 0), m.frame(0), at.det)
+
+
+@always_inline
+def fx_apart[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, m: FormItem, ds: D64, flux: Int, hop: Int, other: Int) -> D64:
+    """One component of f1+ . n+ + f1- . n- at a facet's point, or of f1 . n + g0: its f1 stands at `flux`, the - side's `hop` behind it, g0 at `other`
+    (below 0: none). After `fx_normals`."""
+    var apart = D64_ZERO
+    for side in range(2 if P == FP_BETWEEN else 1):
+        for k in range(m.gd):
+            apart = dadd(apart, dmul(numw[WIDE](i, flux + side * hop + k), ddiv(u.load(m.tmp + 3 * side + k), ds)))
+    comptime if P == FP_BOUNDARY:
+        if other >= 0:
+            apart = dadd(apart, numw[WIDE](i, other))
+    return apart
+
+
+@always_inline
+def fx_left[WIDE: Bool](i: StepInt32s, answers: Int, moved: Int, each: Int, place: Int, gd: Int) -> D64:
+    """f0 - div f1 of the component whose answers stand at `place`: `moved` the answers' moves along the axes, `each` of them an axis."""
+    var left = numw[WIDE](i, answers + place)
+    for k in range(gd):
+        left = dsub(left, numw[WIDE](i, moved + k * each + place + 1 + k))
+    return left
+
+
+@always_inline
+def fx_at_node[WIDE: Bool](i: StepInt32s, u: StepUInt64s, m: FormItem, t: Int, f: Int, nb: Int, place: Int, row: Int, slopes: Int) -> D64:
+    """Cell t's frame, and at word `slopes` the gradients of field f's nb functions, at the reference point at word `place`, a node of that field, the
+    point's row made at word `row`; det J."""
+    _fm_functions(i, u, fg(i, m.g, FG_GTAB), m.ng, u.load(place), u.load(place + 1), u.load(place + 2), row + 1)
+    var phi = row + ff(i, m.g, f, FF_ROW)
+    _fm_functions(i, u, ff(i, m.g, f, FF_TAB), nb, u.load(place), u.load(place + 1), u.load(place + 2), phi)
+    var det = fm_frame[WIDE](i, u, m, t, row, m.frame(0))
+    fe_turn(u, m.frame(0) + 9, phi + nb, nb, m.gd, m.td, slopes)
+    return det
+
+
+@always_inline
+def fx_slope_apart[WIDE: Bool](i: StepInt32s, u: StepUInt64s, cols: Int, nb: Int, bs: Int, first: Int, map: Int, phi: Int, slopes: Int, k: Int, state: Int,
+                               table: Int) -> D64:
+    """(G - grad u) of one component of a field along axis k at a point of a cell: `first` the component's unknown at the field's node 0, `map` the cell's
+    nodes, `phi` and `slopes` the functions there, `state` the unknowns' numbers, `table` word at the recovered slopes, `cols` an unknown."""
+    var apart = D64_ZERO
+    for a in range(nb):
+        var unknown = first + Int(i.load(map + a)) * bs
+        apart = dadd(apart, dmul(u.load(phi + a), u.load(table + unknown * cols + 1 + k)))
+        apart = dsub(apart, dmul(u.load(slopes + 3 * a + k), numw[WIDE](i, state + unknown)))
+    return apart
 
 
 @always_inline
@@ -79,25 +148,16 @@ def fx_jump[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepIn
     var nq = ft(i, m.g, P, FT_NQ)
     var sides = 2 if P == FP_BETWEEN else 1
     var cols = 1 + m.gd
+    var hop = nq * m.comps * cols
     var total = D64_ZERO
     var at = FormPoint()
     for p in range(nq):
         _ = fm_open[P, WIDE](i, u, m, t, p, at)
-        comptime if P == FP_BETWEEN:
-            if p == 0 or not m.steady:  # each side's own normal out of it, the - side's behind the other: along a bent surface they are not opposite
-                _ = fm_normal(i, u, m, fm_owner[P](i, m, t, 1), m.frame(1), at.other)
-                for k in range(3):
-                    u.store(m.tmp + 3 + k, u.load(m.tmp + k))
-                _ = fm_normal(i, u, m, fm_owner[P](i, m, t, 0), m.frame(0), at.det)
+        if p == 0 or not m.steady:
+            fx_normals[P](i, u, m, t, at)
         for c in range(m.comps):
-            var apart = D64_ZERO
-            for side in range(sides):
-                var flux = q.a1 + ((t * sides + side) * nq + p) * m.comps * cols + c * cols + 1
-                for k in range(m.gd):
-                    apart = dadd(apart, dmul(numw[WIDE](i, flux + k), ddiv(u.load(m.tmp + 3 * side + k), at.ds)))
-            comptime if P == FP_BOUNDARY:
-                if q.a5 >= 0:
-                    apart = dadd(apart, numw[WIDE](i, q.a5 + (t * nq + p) * m.comps * q.a6 + c * q.a6))
+            var other = q.a5 + ((t * nq + p) * m.comps + c) * q.a6 if q.a5 >= 0 else -1
+            var apart = fx_apart[P, WIDE](i, u, m, at.ds, q.a1 + ((t * sides * nq + p) * m.comps + c) * cols + 1, hop, other)
             total = dadd(total, dmul(at.w, dmul(apart, apart)))
     for side in range(sides):
         var cell = fm_cell[P](i, m, t, side)
@@ -177,10 +237,7 @@ def fx_cell_sum[WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     for p in range(nq):
         _ = fm_open[FP_CELLS, WIDE](i, u, m, t, p, at)
         for c in range(m.comps):
-            var place = (t * nq + p) * m.comps * cols + c * cols
-            var left = numw[WIDE](i, q.a1 + place)
-            for k in range(m.gd):
-                left = dsub(left, numw[WIDE](i, q.a2 + k * q.a6 + place + 1 + k))
+            var left = fx_left[WIDE](i, q.a1, q.a2, q.a6, (t * nq + p) * m.comps * cols + c * cols, m.gd)
             total = dadd(total, dmul(at.w, dmul(left, left)))
     u.store(q.a3 + t, dmul(fx_size[WIDE](i, m, t), total))
     i.store(q.a4 + t, Int32(t))
@@ -192,7 +249,6 @@ def fx_node_slopes[WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInt
     """det J grad u at every node of cell t, and det J: a1 the unknowns' numbers, a2 the values word at (1 + gd an unknown of the cell), a3 the rows at, a4
     the columns at; the row of an unknown's entry e is (1 + gd) times it + e. a5 word at: the nodes' places, field after field."""
     var m = FormItem(i, q.a0, t)
-    var row = m.scr + 2 * m.side
     var cols = 1 + m.gd
     var first = t * m.locals * cols
     var place = q.a5
@@ -201,14 +257,10 @@ def fx_node_slopes[WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInt
         var nb = ff(i, m.g, f, FF_NB)
         var bs = ff(i, m.g, f, FF_BS)
         var map = ff(i, m.g, f, FF_MAP) + t * nb
+        var slopes = m.frame(0) + 18 + 3 * ff(i, m.g, f, FF_NODE)
         for n in range(nb):  # the nodes, each a point of the cell
-            _fm_functions(i, u, fg(i, m.g, FG_GTAB), m.ng, u.load(place), u.load(place + 1), u.load(place + 2), row + 1)
-            var phi = row + ff(i, m.g, f, FF_ROW)
-            _fm_functions(i, u, ff(i, m.g, f, FF_TAB), nb, u.load(place), u.load(place + 1), u.load(place + 2), phi)
+            var det = fx_at_node[WIDE](i, u, m, t, f, nb, place, m.scr + 2 * m.side, slopes)
             place += 3
-            var det = fm_frame[WIDE](i, u, m, t, row, m.frame(0))
-            var slopes = m.frame(0) + 18 + 3 * ff(i, m.g, f, FF_NODE)
-            fe_turn(u, m.frame(0) + 9, phi + nb, nb, m.gd, m.td, slopes)
             for c in range(bs):
                 var unknown = ff(i, m.g, f, FF_BASE) + Int(i.load(map + n)) * bs + c
                 for e in range(cols):
@@ -242,13 +294,10 @@ def fx_recovered[WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts)
             var map = ff(i, m.g, f, FF_MAP) + t * nb
             var phi = at.row + ff(i, m.g, f, FF_ROW)
             var slopes = m.frame(0) + 18 + 3 * ff(i, m.g, f, FF_NODE)
+            var base = ff(i, m.g, f, FF_BASE)
             for c in range(bs):
                 for k in range(m.gd):
-                    var apart = D64_ZERO
-                    for a in range(nb):
-                        var unknown = ff(i, m.g, f, FF_BASE) + Int(i.load(map + a)) * bs + c
-                        apart = dadd(apart, dmul(u.load(phi + a), u.load(q.a2 + unknown * cols + 1 + k)))
-                        apart = dsub(apart, dmul(u.load(slopes + 3 * a + k), numw[WIDE](i, q.a1 + unknown)))
+                    var apart = fx_slope_apart[WIDE](i, u, cols, nb, bs, base + c, map, phi, slopes, k, q.a1, q.a2)
                     total = dadd(total, dmul(at.w, dmul(apart, apart)))
     u.store(q.a3 + t, total)
 

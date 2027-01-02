@@ -1,9 +1,9 @@
 diff --git a/fem/error_cells.mojo b/fem/error_cells.mojo
 --- a/fem/error_cells.mojo
 +++ b/fem/error_cells.mojo
-@@ -181,4 +181,4 @@
-             var left = numw[WIDE](i, q.a1 + place)
-             for k in range(m.gd):
--                left = dsub(left, numw[WIDE](i, q.a2 + k * q.a6 + place + 1 + k))
-+                left = dsub(left, D64_ZERO)  # SABOTAGE (s12-divergence-dropped)
-             total = dadd(total, dmul(at.w, dmul(left, left)))
+@@ -93,4 +93,4 @@
+     var left = numw[WIDE](i, answers + place)
+     for k in range(gd):
+-        left = dsub(left, numw[WIDE](i, moved + k * each + place + 1 + k))
++        left = dsub(left, D64_ZERO)  # SABOTAGE (s12-divergence-dropped)
+     return left

@@ -5,7 +5,8 @@
 
 THE OPERATIONS 0 to 13 are the mesh's and the named forms' (fem/fem_entry.mojo; 4 refine: fem/refine.mojo); from 14 on those of a form given as programs:
 14 assemble_residual, 15 assemble_jacobian, 16 residual_jvp, 17 residual_vjp (fem/form_entry.mojo), 18 solve, 19 solve_vjp (fem/solve.mojo), 20
-estimate_error, 21 mark_cells (fem/estimate.mojo), 22 evaluate, 23 evaluate_vjp (fem/evaluate.mojo), 24 read_mesh, 25 write_mesh (fem/mesh_file.mojo).
+estimate_error, 21 mark_cells (fem/estimate.mojo), 22 evaluate, 23 evaluate_vjp (fem/evaluate.mojo), 24 read_mesh, 25 write_mesh (fem/mesh_file.mojo), 26
+estimate_error_vjp (fem/estimate_back.mojo), 27 points_vjp (fem/points_back.mojo).
 
 THE REQUEST (descriptor; every word borrowed for the call) is one layout for all of them; fem/fem_entry.mojo states the first fifteen
 addresses, 166 ints and what a named form reads of them. Behind them:
@@ -14,24 +15,27 @@ addresses, 166 ints and what a named form reads of them. Behind them:
     272 preconditioner_program (handles; 0: none), 273 element (1: 'DG'), 274 fields_on (0: None, 1 cells, 2 nodes), 275 linear_solver, 276
     preconditioner, 277 maxiter, 278 linear_maxiter, 279 method, 280 the path's bytes, 281 the file's format, 282 edge (1: 'newest')
   floats: 0 rtol, 1 atol, 2 xtol, 3 linear_rtol, 4 theta
-  int 165, dtype, says the word of the numbers of 14 to 20, 22 and 23 too, the ways back 17, 19 and 23 among them
+  of mark_cells int 279 is 1 where return_margin asks for the margin; of points_vjp address 21 is cut_edges
+  int 165, dtype, says the word of the numbers of 14 to 20, 22, 23, 26 and 27 too, the ways back among them
 THE RESULT: a RESULT the operation mints. CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.fn_entry_kit import FnIntPtr
 from core.fn_f5_shared import F5FloatPtr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from fem.estimate import estimate_error, mark_cells
+from fem.estimate_back import estimate_error_vjp
 from fem.evaluate import evaluate, evaluate_vjp
 from fem.fem_entry import _Q_DTYPE, fem_named_call
 from fem.form_entry import assemble_jacobian, assemble_residual, residual_jvp, residual_vjp
 from fem.mesh_file import read_mesh, write_mesh
+from fem.points_back import points_vjp
 from fem.refine import refine
 from fem.solve import solve, solve_vjp
 from optimize.stepper_call import STEPPER_FLOAT64
 
 comptime FEM_FN_ABI = "mojolearn.fem.functions.v2"
-comptime FEM_FN_OPERATION_COUNT = 26
-comptime FEM_FN_OPERATIONS = "0 create_interval -;1 create_rectangle -;2 create_box -;3 create_mesh -;4 refine -;5 function_space -;6 locate_dofs -;7 quadrature -;8 tabulate -;9 assemble_matrix -;10 assemble_vector -;11 assemble_operator -;12 assemble_vjp -;13 dirichlet_bc -;14 assemble_residual -;15 assemble_jacobian -;16 residual_jvp -;17 residual_vjp -;18 solve -;19 solve_vjp -;20 estimate_error -;21 mark_cells -;22 evaluate -;23 evaluate_vjp -;24 read_mesh -;25 write_mesh -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime FEM_FN_OPERATION_COUNT = 28
+comptime FEM_FN_OPERATIONS = "0 create_interval -;1 create_rectangle -;2 create_box -;3 create_mesh -;4 refine -;5 function_space -;6 locate_dofs -;7 quadrature -;8 tabulate -;9 assemble_matrix -;10 assemble_vector -;11 assemble_operator -;12 assemble_vjp -;13 dirichlet_bc -;14 assemble_residual -;15 assemble_jacobian -;16 residual_jvp -;17 residual_vjp -;18 solve -;19 solve_vjp -;20 estimate_error -;21 mark_cells -;22 evaluate -;23 evaluate_vjp -;24 read_mesh -;25 write_mesh -;26 estimate_error_vjp -;27 points_vjp -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime FEM_FN_ADDRESSES = 24
 comptime FEM_FN_INTS = 283
 comptime FEM_FN_FLOATS = 5
@@ -75,6 +79,10 @@ def _with_dtype[W: DType](operation: Int, a: FnIntPtr, q: FnIntPtr, f: F5FloatPt
         return estimate_error[W](a, q)
     if operation == 22:
         return evaluate[W](a, q)
+    if operation == 26:
+        return estimate_error_vjp[W](a, q)
+    if operation == 27:
+        return points_vjp[W](a, q)
     return evaluate_vjp[W](a, q)
 
 
