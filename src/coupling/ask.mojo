@@ -55,7 +55,7 @@ struct Transfer(Copyable, Movable):
         self.ordered = True
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, address: Int, numbers: Int, name: String, where: String) raises:
-        self = Transfer()
+        self = Self()
         var at = a[unsafe_offset=address]
         if at == 0:
             return
