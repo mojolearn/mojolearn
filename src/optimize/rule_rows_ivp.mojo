@@ -28,6 +28,7 @@ from autograd.function_node_words import FN_EXTENT_KEPT, FN_EXTENT_NONE
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade, RULE_T_PAIRS, RULE_T_SOLVER, RULE_T_VALUES
+from autograd.rule_door import RULE_T_WIDE  # lane w1456
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_rows_optimize import is_solver_question, solver_question
 from optimize.rules_implicit_ivp import fn_implicit_solver_rule
@@ -71,6 +72,11 @@ struct IvpRules(RuleFamily):
         # (forward_sensitivity's binding depends on how many events reset the state, and its condition is solve_ivp's: lane S5a)
         if rule == SHOOTING_RULE:
             return 0
+        if rule == FN_RULE_SOLVE_IVP:
+            # lane w1456: integrate.solve_ivp's rule serves a FLOAT64 call (a solve with dtype='float64' given float64 tensors:
+            # optimize/rules_implicit_ivp.mojo `_float64_rule`, the continuous adjoint in float64), and says in words what
+            # of one it does not serve yet
+            return RULE_T_SOLVER | RULE_T_WIDE
         return RULE_T_VALUES | RULE_T_PAIRS if rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW else RULE_T_SOLVER
 
     @staticmethod

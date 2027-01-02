@@ -86,6 +86,19 @@ odeint's tolerances. Not odeint itself: where its integration stops short of a t
 the state where it stopped, as SciPy's does, and an adjoint read there would be a wrong gradient that nothing marks;
 solve_ivp answers no state for a time it did not reach.
 
+IN FLOAT64 (lane w1456, 2027-01-03; ~/mojolearn-evidence/w1456/design.md). A solve with dtype='float64' whose arrays are
+float64 tensors of the session answers a float64 tensor, and `ivp_adjoint_rule` serves it with THE SAME TEXT: the rule's
+program is written in float64 by the kit (autograd/function_rule_kit.mojo `RuleProgram.wide`: each `p.narrow`, `p.join`,
+`p.add` is the wide operation's), the backward integration is integrate.solve_ivp with dtype='float64' over the program's
+adjoint form (whose numbers are the program's own float64 ones: usermodel/lower.mojo `_adjoint_record`), its arrays lent
+as the float64 arrays they are, and the gradients of y0 and args are float64 numbers (rounded once where the caller gave
+a float32 tensor). So the derivative holds the digits the tolerances ask for: with rtol = 1e-13 it agrees with the exact
+one to about 1e-12, where the float32 rule stops at 1e-6. The linear solves of an implicit method's backward integration
+are that integration's own, over the float64 word (optimize/ivp_body.mojo, pkpd/ode_bodies.mojo `OdeState[W]`): the rule
+writes none. NOT SERVED IN FLOAT64 YET, each refused in words (optimize/rules_implicit_ivp.mojo `_float64_rule`): the
+gradients of t_span and t_eval (the program's value is asked by a float32 question); events and resets; the discrete
+adjoints; the form of one large state; states as the rows of y0.
+
 CARE: bound once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no
 gradient never enters this module and keeps nothing. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, json_kind, json_member, json_string
@@ -96,10 +109,13 @@ from optimize.rule_arguments import rule_numbers, rule_option as _option
 from optimize.rules_solvers import (
     _Asks, _answers, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
 )
+from optimize.rules_solvers import _refuse_always  # (lane w1456: what a float64 solve's rule does not serve yet)
 
 #: what a backward that fails says (`RuleBuild.failed`), before the function's own error
 comptime _STOPPED_WORDS = "its derivative is the continuous adjoint, the adjoint equations integrated backward in time between the answered times, and that backward integration did not reach the start of an interval (the adjoint of a strongly damped system grows backward, and the state is unstable there): use a method with a discrete adjoint ('RK45', 'RK23', 'DOP853' or 'Radau' with adjoint=None), or answer more times (t_eval), so that the state is taken up again more often"
 comptime _TOUCH_WORDS = "the event's value has no slope along the solution at one of its times (it touches 0 and does not cross it, to float32's precision), and the time of such an event has no derivative"
+#: lane w1456: what the rule of a float64 solve says of the gradients of its times (module note IN FLOAT64)
+comptime _FLOAT64_TIMES_WORDS = "this solution was integrated in float64, and its derivative in t_span and t_eval is not served in float64 yet (the gradients of y0 and args are): give t_span and t_eval as tensors that require no gradient"
 #: odeint's own defaults (optimize/ivp_fn_entry.mojo `odeint_run`), which are not solve_ivp's
 comptime _ODEINT_RTOL = ", \"rtol\": 1.1920928955078125e-05"
 comptime _ODEINT_ATOL = ", \"atol\": 1.49012e-08"
@@ -480,6 +496,14 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
         start_kept = r.keep_input(y0_at)
     var g = r.gradient()
     var sloped = of_eval or of_span
+    if call.wide:
+        # lane w1456: A FLOAT64 SOLVE (module note IN FLOAT64). Its times' gradients ask the program's value by a question
+        # that is float32's (optimize.least_squares): refused in words until that question is asked in float64; the
+        # backward integration is the forward's own function in float64
+        if sloped:
+            _refuse_always(r, String(_FLOAT64_TIMES_WORDS))
+            return True
+        options += ", \"dtype\": \"float64\""
     var plain = _made(String(""), program)
     var carried = _carried(k, of_args)
     var members = _backward_members(_made(_augmented_form(k, carried, True), program), method, options, k)
@@ -493,12 +517,17 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
     var states = p.transpose(states_kept)   # a row an answered time, (points, n)
     var seeds = p.transpose(g)
     var asked_line = p.line(times_kept)
+    # (lane w1456: `widened` is the value itself in a float32 program; in a float64 one a time or an argument the caller
+    # gave as a float32 tensor is given to the backward integration as the float64 of each number, exact)
     var times = p.narrow(asked_line, 0, 0, points)
+    times = p.widened(times)
     var ends = p.line(span_kept)
     var t_first = p.narrow(ends, 0, 0, 1)
+    t_first = p.widened(t_first)
     var theta = -1
     if k > 0:
         theta = p.line(args_kept)
+        theta = p.widened(theta)
     var q = -1
     var slopes = List[Int]()   # g_i . f(t_i, y_i), (1,), the last answered time first
     var a = _back_over(p, members, plain if sloped else String(""), asks, states, seeds, times, t_first, theta, n, carried,

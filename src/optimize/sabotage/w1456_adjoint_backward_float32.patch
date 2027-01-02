@@ -1,0 +1,10 @@
+diff --git a/optimize/rules_adjoint_ivp.mojo b/optimize/rules_adjoint_ivp.mojo
+--- a/optimize/rules_adjoint_ivp.mojo
++++ b/optimize/rules_adjoint_ivp.mojo
+@@ -504,5 +504,5 @@
+             _refuse_always(r, String(_FLOAT64_TIMES_WORDS))
+             return True
+-        options += ", \"dtype\": \"float64\""
++        options += ""  # SABOTAGE (w1456-adjoint-backward-float32): the backward integration of a float64 solve is asked without dtype
+     var plain = _made(String(""), program)
+     var carried = _carried(k, of_args)
