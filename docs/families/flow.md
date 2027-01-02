@@ -10,7 +10,7 @@
 | `pde.lattice_boltzmann` | `g_q = f_q - w (f_q - E_q) + S_q`, D2Q9 BGK with Guo's force (`src/flow/lattice.mojo`) | `pde.lattice_boltzmann_vjp` |
 | `pde.darcy` | `-div(k grad p) = s` | `pde.darcy_vjp` |
 
-float32, a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v1`.
+float32, or float64 with `dtype='float64'` ("Precision" below), a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v1`.
 
 ## Darcy's flow and the box solver
 
