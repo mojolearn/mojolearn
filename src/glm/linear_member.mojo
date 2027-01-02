@@ -501,7 +501,7 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         swap(slot[].factor, result.factor)
         slot[].factor.cut = fit_option(call, _FIT_OPTION_CUT)
     if call[].fit_output == MEMBER_OP_PREDICT:
-        _predict(slot, call)
+        _predict_whole(slot, call)  # (the fit's own whole view; `_predict` would close a circle of calls back to here)
 
 
 def _factor_home(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
@@ -721,7 +721,7 @@ def _fitted_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     else:
         _targets_state(slot, cols)
     if call[].fit_output == MEMBER_OP_PREDICT:
-        _predict(slot, call)
+        _predict_whole(slot, call)  # (as `_fit_whole`)
 
 
 def _targets_state(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], cols: Int):
