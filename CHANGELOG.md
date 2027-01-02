@@ -4,6 +4,43 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Models written as equations
+
+- **`integrate.EquationSystem`** holds a model as named states, parameters, variables and equations, `system.equations(D(x) == v, m * D(v) == -k * x)` or
+  the same as texts, which every language may write. Models are put together from components (`component`, `connect`): connected voltages are equal,
+  connected currents sum to 0. `structure()` and `describe()` say what the equations determine, in which order, and in words what is missing.
+- **`EquationSystem.compile()`** checks the units, solves for what can be solved for, and answers an `EquationModel`: its program for
+  `integrate.solve_ivp` or `dae.solve_dae`, with `y0`, `args` and `mass`, and by `jac_sparsity()` the sparse structure for a stiff method. The
+  parameters are the program's `args`, so a fit, a sensitivity and a gradient need nothing more; nothing is divided by a parameter that may become 0
+  while the equations still have a solution.
+
+### Partial differential equations of your own
+
+- **`pde.method_of_lines`** makes an equation `u_t = program(t, terms, args) - div flux` on a grid of one, two or three axes into the right-hand
+  side that `integrate.solve_ivp` and the other integrators take. The terms are derivatives by finite differences of order 2 to 8 on equal or unequal
+  spacing, derivatives from one side and fluxes by `upwind`, `upwind3`, `weno5` or `central`; the ends are periodic, Dirichlet, Neumann, Robin or open,
+  with values that may move with the time. Solutions carry gradients in the start and in `args`. **`pde.method_of_lines_sparsity`** answers the
+  places its Jacobian fills, for `solve_ivp`'s `jac_sparsity`.
+- **Saved programs may slice, join and pad** (`slice`, `cat`, `pad` of a Session) in every solver that evaluates them, with gradients.
+- `integrate.forward_sensitivity` and `integrate.multiple_shooting` integrate up to 16384 values, states and derivatives together (1024 before).
+
+### Hybrid dynamical systems
+
+- **`integrate.solve_ivp(reset=, event_times=)`**: an event, or a given time, changes the state, and the integration goes on from
+  there: bounces, switches and modes, doses. `y_resets` holds the states after the events. Every method takes them, in float32 and in float64, and
+  each state of a batch has its own events. In a recording Session the gradients go across each event, its own time's motion counted (the
+  saltation matrix), to `y0` (one state or a batch), `args`, `t_span`, `t_eval` and `event_times`; a banded Jacobian, `min_step` and a tolerance for each
+  component are taken with them.
+- **`integrate.forward_sensitivity`** takes both too, answers `y_resets` and `dy_resets`, and carries gradients across the events.
+- **`dae.solve_dae`** takes both: the state a reset answers is made consistent with the algebraic equations.
+- **`dde.solve_dde`** takes both: the equation reads the jump again a delay later.
+
+### Differential equations in float64
+
+- **`integrate.solve_ivp(dtype='float64')`** integrates by 'RK45', 'RK23' and 'DOP853' in float64: `y0`, `args`, the numbers of `fun`'s
+  program as they were written, the steps, the events and the answers `y` and `y_events`, with `rtol` down to SciPy's 2.2e-14. The same
+  bits on every device, an Apple GPU included, where float64 is computed with integers and is much slower. The default stays 'float32'.
+
 ### Large stiff systems without a dense matrix
 
 - **`integrate.solve_ivp` integrates one large state by sparse or matrix-free linear algebra**: `M y' = L y + f(t, y)` with `linear=` L and
@@ -46,6 +83,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.
 
+### Differential equations with a learned term
+
+- **`integrate.UniversalDE`** is an equation whose right side is a stated physical term and a neural network, `dy/dt = physics(t, y, p) + network(y, w)`.
+  `fit` learns the weights and the physical numbers from observations at any times, with missing values, errors, bounds, numbers held, and an
+  observation program, from one trajectory or several; by an optimizer on the solver's adjoint or by multiple shooting (`training`), with an
+  optional stopping test (`tol`). `diffusion` makes it a stochastic equation, `delays` and `history` a delay equation. In a recording Session a
+  fit of an ordinary equation that ended at a solution carries gradients in the observations. `to_program` answers the equation or one of its terms as a program. The functions are
+  `integrate.universal_equation`, `universal_fit`, `universal_predict` and `universal_program`.
+- **`SINDy.refine`** fits the coefficients an identification kept to the measured trajectory itself, through the solver.
+
 ### Mechanics: symplectic integration, Hamiltonian and Lagrangian networks
 
 - **`mechanics.solve_hamiltonian`** follows a Hamiltonian system from its energy, a saved program: `leapfrog`, `symplectic_euler` and `ruth3` for an energy
@@ -59,7 +106,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
   segments start from, to observations of its solution: the time is cut into segments (`n_segments` or `segment_times`) that are integrated
-  at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). In a recording Session its `args` and
+  at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). Several trajectories are fitted together,
+  and `observe` is a program of what was measured where that is not the state itself. In a recording Session its `args` and
   `states` carry gradients in the observations and their errors, in a given `y0` and in the bounds. One segment is single shooting, to the bit.
   With `tr_solver='lsmr'` the memory of a fit grows as the number of its segments.
 - **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
@@ -76,6 +124,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`neuralops.DeepONet`** learns an operator from functions at sensors, from its values, from an equation, or from both. The functions
   behind it and `PINN` are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
   points and the functions.
+- **The weights a fit answers carry gradients in what it was fitted from.** In a recording Session `neuralops.network_fit` and
+  `pino_fit` are differentiated through every step of Adam: in the first weights, in `x`, `y`, `sample_weight` and an operator's
+  functions. `network_fit_backward` and `pino_fit_backward` answer the same gradients, and the learning rate's, outside a Session.
 - **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`, with neuraloperator's `n_modes`,
   channel MLP and skips. New with it:
   `Sequential.spectral_conv2d` and `spectral_conv3d`, and `neuralops.spectral_conv3d` with its backward.

@@ -16,5 +16,5 @@ core/host_door_make_api.mojo, whose types a library that only calls need not com
 from core.member_host_door import (
     member_host_fit, member_host_partial_fit, member_host_apply, member_host_call, member_host_call_result,
     member_host_admit_call, member_host_fit_result, member_host_fit_sparse_result, member_host_fit_checks,
-    member_host_outputs_sized, member_host_feature_names,
+    member_host_outputs_sized, member_host_feature_names, member_host_fit_of_set,
 )

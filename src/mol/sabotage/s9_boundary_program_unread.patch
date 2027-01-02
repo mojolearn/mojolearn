@@ -1,0 +1,12 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -491,7 +491,7 @@
+         values[0] = self.w.shaped(_T, source.inputs[0])
+         var answer = self.set_inside(given, source, String("boundary_program"), values^)
+         self.ends = self.w.laid(answer, sides, m)
+-        self.ends_asked = True
++        self.ends_asked = False  # SABOTAGE s9-boundary-program-unread
+
+
+ def _inputs_checked(source: ProgramRecord, least: Int, name: String, where: String) raises:

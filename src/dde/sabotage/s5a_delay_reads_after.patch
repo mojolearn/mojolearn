@@ -1,0 +1,6 @@
+--- a/dde/field.mojo
++++ b/dde/field.mojo
+@@ -171,2 +171,2 @@
+-                    left = _sided(spec, ws, turn - 1, at)
++                    left = _sided(spec, ws, turn - 1, at) and n < 0  # SABOTAGE s5a-delay-reads-after
+                 var found = dd_find[RESETS](spec, ws, rows, at, left)

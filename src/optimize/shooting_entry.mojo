@@ -11,6 +11,9 @@ solve with the gaps shifted by their multipliers over the weight, the multiplier
 made the largest gap four times smaller, until the largest gap is below constraint_tol of the states. Each solve starts where the last
 one ended. With one segment there is no gap and both are single shooting.
 
+SEVERAL TRAJECTORIES of one equation, a row of y0 each, are seen at the same times t (NaN where one was not) and cut at the same places: their
+segments are more of one batch, and only q is common to them. WHAT IS OBSERVED is the state, or what the program `observe` answers of it.
+
 THE SOLVE'S ROWS. 'exact' (and 'lm') factors the Jacobian as a matrix: residuals times unknowns, both of which grow as the segments do.
 'lsmr' takes products alone, of the rows in blocks (shooting_cells.mojo), whose words grow as the segments do. Where tr_solver is None:
 'exact', unless the matrix has more words than one launch's workspace may have (words.mojo OPT_WS_WORDS).
@@ -20,7 +23,8 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout):
          args_lower and args_upper, their lengths ints 73 and 74
   ints   64 to 68 the dtype words of y0, y, args, sigma and states0, which a session may lend on the device; 72 fun's handle;
          75 n_segments (-1: None); 76 continuity (0 penalty, 1 constraint); 77 fit_y0; 78 hessian; 79 the method;
-         80 the solver (0 trf, 1 lm, 2 dogbox); 81 tr_solver (0 None, 1 lsmr, 2 exact); 82 max_nfev (-1: None); 83 return_jac
+         80 the solver (0 trf, 1 lm, 2 dogbox); 81 tr_solver (0 None, 1 lsmr, 2 exact); 82 max_nfev (-1: None); 83 return_jac;
+         84 observe's handle (0: the state)
   floats 0 rtol, 1 atol, 2 ftol, 3 xtol, 4 gtol, 5 continuity_weight, 6 constraint_tol
 
 WHAT IS READ WHERE. The times decide the segments and the bounds are settings: they are read on the host, once. The observations, their
@@ -61,13 +65,14 @@ from optimize.lsq_lsmr_body import lsmr_defaults
 from optimize.sensitivity_program import SENSITIVITY_MOST, sensitivity_record
 from optimize.shooting_cells import (
     SA_ARGS, SA_FUN, SA_GAPS, SA_JAC, SA_KEPT, SA_MULTIPLIERS, SA_STATES, SA_Y, SC_HEAD, SE_COMPONENT, SE_EACH, SE_ONE, SF_ERROR, SF_INFINITE,
-    SF_SEEN, SF_START, SH_ARGS, SH_CLOCK, SH_K, SH_M, SH_N, SH_P, SH_SKIP, SH_STRIDE, SH_TIMES, SH_WIDE, SH_WORDS, SH_X,
+    SF_SEEN, SF_START, SH_ARGS, SH_B, SH_CLOCK, SH_K, SH_M, SH_N, SH_P, SH_Q, SH_S, SH_SEEN, SH_SKIP, SH_STRIDE, SH_TIMES, SH_WIDE, SH_WORDS, SH_X,
 )
 from optimize.shooting_model import ShootingGiven, ShootingModel
 from optimize.stepper_answer import IvpPlan
 from optimize.words import IV_ARGS, IV_PB, IVP_METHOD_LSODA, LO_SCALE, LT_OPTIONS, OPT_WS_WORDS
 from usermodel.jacobian import replayed_plan
-from usermodel.lower import UmRecord
+from usermodel.lower import UmRecord, um_plan_header
+from usermodel.words import UH_OUTN
 
 comptime OPTIMIZE_FN_SHOOTING = 34
 
@@ -93,6 +98,7 @@ comptime _I_SOLVER = 80
 comptime _I_TR_SOLVER = 81
 comptime _I_MAX_NFEV = 82
 comptime _I_JAC = 83
+comptime _I_OBSERVE = 84
 comptime _F_WEIGHT = 5
 comptime _F_GAP = 6
 comptime _LM = 1
@@ -106,11 +112,14 @@ comptime _MOST_WEIGHT = Float32(1e8)
 
 
 struct _Data(Movable):
-    """The times of a call's observations cut into segments, on the host."""
+    """The times of a call's observations cut into segments, on the host: the same for every trajectory."""
 
     var n: Int
     var m: Int
-    var K: Int
+    var q: Int                   # the numbers observed at a time
+    var B: Int                   # the trajectories
+    var many: Bool               # y0 has an axis of them, and so have the answers
+    var K: Int                   # the segments of one
     var bounds: List[Float64]    # b_0 .. b_K
     var of_time: List[Int]       # the segment of each time, and its place among the segment's times
     var place: List[Int]
@@ -122,6 +131,9 @@ struct _Data(Movable):
     def __init__(out self, n: Int, m: Int):
         self.n = n
         self.m = m
+        self.q = n
+        self.B = 1
+        self.many = False
         self.K = 1
         self.bounds = List[Float64]()
         self.of_time = List[Int]()
@@ -130,6 +142,13 @@ struct _Data(Movable):
         self.most = 0
         self.first = List[Int]()
         self.cut = List[Int]()
+
+    def shaped(self, rows: Int, cols: Int) -> List[Int]:
+        """A table a trajectory, with their axis where y0 has it."""
+        var dims: List[Int] = [rows, cols]
+        if self.many:
+            dims.insert(0, self.B)
+        return dims^
 
 
 def _cut(a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> _Data:
@@ -190,7 +209,7 @@ def _cut(a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> _Data:
 
 
 def _clocks(a: F5IntPtr, d: _Data) -> List[Float32]:
-    """A row a segment (shooting_cells.mojo SC_HEAD): its start, its length, LSODA's scale of the first step and how far its first time may lie
+    """A row a segment of a trajectory (shooting_cells.mojo SC_HEAD): its start, its length, LSODA's scale of the first step and how far its first time may lie
     (optimize/lsoda_table.mojo `lsoda_words`: of an integration to the segment's end), and its times since its start; a place no time
     fills is never reached."""
     var wide = SC_HEAD + d.most
@@ -209,12 +228,16 @@ def _clocks(a: F5IntPtr, d: _Data) -> List[Float32]:
     return rows^
 
 
-def _described(d: _Data, numbers: Int, skip: Int, wide: Int, size: Int, plan: IvpPlan, method: Int) -> List[Int32]:
-    """The description the cells read (shooting_cells.mojo SH_*)."""
+def _described(d: _Data, numbers: Int, skip: Int, wide: Int, size: Int, plan: IvpPlan, method: Int, observe: List[Float32]) -> List[Int32]:
+    """The description the cells read (shooting_cells.mojo SH_*); `observe`: the plan of what is observed with its slopes, or none."""
     var h = List[Int32](length=SH_WORDS, fill=Int32(0))
     h[SH_N] = Int32(d.n)
     h[SH_P] = Int32(numbers)
-    h[SH_K] = Int32(d.K)
+    h[SH_K] = Int32(d.B * d.K)
+    h[SH_B] = Int32(d.B)
+    h[SH_S] = Int32(d.K)
+    h[SH_Q] = Int32(d.q)
+    h[SH_SEEN] = Int32(um_plan_header(observe, UH_OUTN) if len(observe) > 0 else 0)
     h[SH_M] = Int32(d.m)
     h[SH_SKIP] = Int32(skip)
     h[SH_TIMES] = Int32(d.most)
@@ -280,13 +303,20 @@ def _segment_plan(q: F5IntPtr, f: F5FloatPtr, record: UmRecord, wide: Int, numbe
     return plan^
 
 
+def _lowered(record: UmRecord) raises -> List[Float32]:
+    """A program's plan; refused in the lowering's words where it is none."""
+    var rounded = ProgramLiterals()
+    return record.lowered(List[Int](), rounded)
+
+
 def _given(a: F5IntPtr, q: F5IntPtr, d: _Data, weight: Float32, where: String) raises -> ShootingGiven:
     """The call's arrays by address, their shapes checked."""
     var given = ShootingGiven()
     var shape = opt_shape(q, 2)
-    if len(shape) != 2 or shape[0] != d.n or shape[1] != d.m:
-        raise Error("ValueError: " + where + ": y holds the observations, (n, m), a row a component of y0 and a column a time of t, (" + String(d.n)
-                    + ", " + String(d.m) + "); got shape " + f5_shape_text(shape))
+    var wanted = f5_shape_text(d.shaped(d.q, d.m))
+    if f5_shape_text(shape) != wanted:
+        raise Error("ValueError: " + where + ": y holds the observations, (n, m), a row a component of y0 and a column a time of t, " + wanted
+                    + "; got shape " + f5_shape_text(shape) + "; with observe a row a number it answers, and of several trajectories their axis first")
     given.y0 = a[unsafe_offset=0]
     given.y0_there = on_device(q[unsafe_offset=_I_Y0_DTYPE])
     given.y = a[unsafe_offset=2]
@@ -298,21 +328,21 @@ def _given(a: F5IntPtr, q: F5IntPtr, d: _Data, weight: Float32, where: String) r
         var errors = opt_shape(q, 4)
         if len(errors) == 0:
             given.form = SE_ONE
-        elif len(errors) == 1 and errors[0] == d.n:
+        elif len(errors) == 1 and errors[0] == d.q:
             given.form = SE_COMPONENT
-        elif len(errors) == 2 and errors[0] == d.n and errors[1] == d.m:
+        elif f5_shape_text(errors) == wanted:
             given.form = SE_EACH
         else:
             raise Error("ValueError: " + where + ": sigma holds one error, one a component, (n,), or one an observation, (n, m); got shape "
-                        + f5_shape_text(errors))
+                        + f5_shape_text(errors) + " for observations of shape " + wanted)
         given.errors = f5_count(errors)
         given.sigma = a[unsafe_offset=4]
         given.sigma_there = on_device(q[unsafe_offset=_I_SIGMA_DTYPE])
     if a[unsafe_offset=6] != 0:
         var starts = opt_shape(q, 6)
-        if len(starts) != 2 or starts[0] != d.K or starts[1] != d.n:
-            raise Error("ValueError: " + where + ": states0 holds a start for each segment, (" + String(d.K) + ", " + String(d.n) + "); got shape "
-                        + f5_shape_text(starts))
+        var every = f5_shape_text(d.shaped(d.K, d.n))
+        if f5_shape_text(starts) != every:
+            raise Error("ValueError: " + where + ": states0 holds a start for each segment, " + every + "; got shape " + f5_shape_text(starts))
         given.states0 = a[unsafe_offset=6]
         given.states0_there = on_device(q[unsafe_offset=_I_STATES_DTYPE])
     var t = f5_floats(a[unsafe_offset=1])
@@ -382,8 +412,11 @@ struct _Found(Movable):
     var jac: Bool          # asked for
     var constrained: Bool
     var cuts: List[Float64]
+    var state_dims: List[Int]  # the shapes of the answers that are a table a trajectory
+    var y_dims: List[Int]
+    var gap_dims: List[Int]
 
-    def __init__(out self, there: Bool, jac: Bool, constrained: Bool, cuts: List[Float64]):
+    def __init__(out self, there: Bool, jac: Bool, constrained: Bool, d: _Data):
         self.status = 0
         self.nfev = 0
         self.njev = 0
@@ -392,7 +425,10 @@ struct _Found(Movable):
         self.made = LentAnswers(there)
         self.jac = jac
         self.constrained = constrained
-        self.cuts = cuts.copy()
+        self.cuts = d.bounds.copy()
+        self.state_dims = d.shaped(d.K, d.n)
+        self.y_dims = d.shaped(d.q, d.m)
+        self.gap_dims = d.shaped(d.K - 1, d.n)
 
     def place(mut self, name: String, shape: List[Int]) raises -> Int:
         """A float32 field of the RESULT: where its words are (an answer of no number is a host field)."""
@@ -419,8 +455,8 @@ def _strip_at(drive: LsqDrive, word: Int) raises -> Int:
 def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingModel]], mut drive: LsqDrive, mut found: _Found) raises:
     """The RESULT's numbers at the solve's end, each made where the library computes; one wait for all of them, the strip's head with it."""
     var n = Int(model[].h[SH_N])
-    var m = Int(model[].h[SH_M])
-    var K = Int(model[].h[SH_K])
+    var every = Int(model[].h[SH_K])  # the segments of all the trajectories
+    var K = Int(model[].h[SH_S])
     var numbers = Int(model[].h[SH_P])
     var size = Int(model[].h[SH_X])
     var total = model[].data + model[].gaps
@@ -430,12 +466,14 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
     var one: List[Int] = [numbers]
     if numbers > 0:  # (a fit without args answers none)
         model[].put[SA_ARGS](x_at, found.place("args", one), numbers, there)
-    var shape: List[Int] = [K, n]
-    model[].put[SA_STATES](x_at, found.place("states", shape), K * n, there)
-    shape = [n, m]
-    model[].put[SA_Y](x_at, found.place("y", shape), n * m, there)
-    shape = [K - 1, n]
-    model[].put[SA_GAPS](x_at, found.place("gaps", shape), (K - 1) * n, there)
+    var seen = model[].data
+    var gaps = model[].gaps
+    var shape = found.state_dims.copy()
+    model[].put[SA_STATES](x_at, found.place("states", shape), every * n, there)
+    shape = found.y_dims.copy()
+    model[].put[SA_Y](x_at, found.place("y", shape), seen, there)
+    shape = found.gap_dims.copy()
+    model[].put[SA_GAPS](x_at, found.place("gaps", shape), gaps, there)
     var cuts = f5_field("segment_times", MEMBER_F64, List[Int](length=1, fill=K + 1), False)
     f5_fill(cuts, found.cuts)
     found.fields.append(cuts^)
@@ -447,7 +485,7 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
         model[].put[SA_JAC](x_at, found.place("jac", square), total * size, there)
     var optimality = found.place("optimality", List[Int]())
     if found.constrained:
-        model[].put[SA_MULTIPLIERS](x_at, found.place("multipliers", shape), (K - 1) * n, there)
+        model[].put[SA_MULTIPLIERS](x_at, found.place("multipliers", shape), gaps, there)
     for c in range(len(curve)):  # small-loop(one or none)
         var start = model[].first_state_at()
         curve[c][].start_from(start)
@@ -457,7 +495,7 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
         var y = model[].side(False)
         var w = model[].side(True)
         var multipliers = model[].multipliers_at()
-        curve[c][].hessian(x_at, values, y, w, multipliers, model[].gaps, found.constrained, address, there)
+        curve[c][].hessian(x_at, values, y, w, multipliers, gaps, found.constrained, address, there)
     if there:
         drive.leave(DH_COST, 1, cost)
         if found.constrained:  # (the last solve's: this strip has made no step)
@@ -574,9 +612,9 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t "
                     + "and y that answers dy/dt")
     var y_shape = opt_shape(q, 0)
-    if len(y_shape) != 1 or y_shape[0] < 1:
-        raise Error("ValueError: " + where + ": y0 is one initial state, (n,); got shape " + f5_shape_text(y_shape))
-    var n = y_shape[0]
+    if len(y_shape) < 1 or len(y_shape) > 2 or f5_count(y_shape) < 1:
+        raise Error("ValueError: " + where + ": y0 is one initial state, (n,), or one a trajectory, (B, n); got shape " + f5_shape_text(y_shape))
+    var n = y_shape[len(y_shape) - 1]
     var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
     var weight = Float32(f[unsafe_offset=_F_WEIGHT])
     if not (weight > Float32(0)) or not (weight < _nd_inf()):
@@ -585,9 +623,17 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     if not (tol > Float32(0)) or not (tol < _nd_inf()):
         raise Error("ValueError: " + where + ": constraint_tol must be a positive finite number")
     var d = _cut(a, q, n, where)
+    d.many = len(y_shape) == 2
+    d.B = y_shape[0] if d.many else 1
+    var observed = List[UmRecord]()  # what is observed with its slopes, one or none
+    if q[unsafe_offset=_I_OBSERVE] != 0:
+        var own = opt_objective_record(q[unsafe_offset=_I_OBSERVE], where,
+                                       String("observe must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
+        d.q = um_plan_header(_lowered(own), UH_OUTN)
+        observed.append(sensitivity_record(own, n, numbers, True, numbers > 0, where, False, d.q))
     var given = _given(a, q, d, weight, where)
     var skip = 0 if q[unsafe_offset=_I_FIT_Y0] != 0 else 1
-    var size = numbers + (d.K - skip) * n
+    var size = numbers + d.B * (d.K - skip) * n
     if size == 0:
         raise Error("ValueError: " + where + ": nothing to fit: there is no args, and with fit_y0 False and one segment every state is given")
     # the bounds of args, and the solver's settings
@@ -600,7 +646,7 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         if not (bounds[k] < bounds[size + k]):
             raise Error("ValueError: Each lower bound must be strictly less than each upper bound.")
         bounded = bounded or bounds[k] > -_nd_inf() or bounds[size + k] < _nd_inf()
-    var total = n * d.m + (d.K - 1) * n
+    var total = d.B * (d.q * d.m + (d.K - 1) * n)
     var solver = q[unsafe_offset=_I_SOLVER]
     if solver == _LM and bounded:
         raise Error("ValueError: " + where + ": solver 'lm' takes no bounds; use 'trf' or 'dogbox'")
@@ -627,8 +673,9 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var wide = n * (1 + n + numbers)
     var clocks = _clocks(a, d)
     var plan = _segment_plan(q, f, joined, wide, numbers, d.most, where, notices)
-    var model = ArcPointer(ShootingModel(table, _described(d, numbers, skip, wide, size, plan, method), plan.p, plan.c, plan.words, plan.ints, clocks,
-                                         lsmr, True))
+    var seen = _lowered(observed[0]) if len(observed) > 0 else List[Float32]()
+    var model = ArcPointer(ShootingModel(table, _described(d, numbers, skip, wide, size, plan, method, seen), plan.p, plan.c, plan.words, plan.ints,
+                                         clocks, lsmr, True, seen))
     _told(model[].lay(given), where)
     var curve = List[ArcPointer[ShootingModel]]()
     if q[unsafe_offset=_I_HESSIAN] != 0:
@@ -639,11 +686,14 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         var twice = sensitivity_record(joined, wide, numbers, True, numbers > 0, where)
         var unsaid = List[String]()
         var second = _segment_plan(q, f, twice, wider, numbers, d.most, where, unsaid)
-        curve.append(ArcPointer(ShootingModel(table, _described(d, numbers, skip, wider, size, second, method), second.p, second.c, second.words,
-                                              second.ints, clocks, False, False)))
+        var bends = List[Float32]()  # what is observed with its slopes and theirs: the same record, of the wider state
+        if len(observed) > 0:
+            bends = _lowered(sensitivity_record(observed[0], wide, numbers, True, numbers > 0, where, False, um_plan_header(seen, UH_OUTN)))
+        curve.append(ArcPointer(ShootingModel(table, _described(d, numbers, skip, wider, size, second, method, bends), second.p, second.c,
+                                              second.words, second.ints, clocks, False, False, bends)))
     var ask = _Ask(size, total, solver, lsmr, bounded, bounds^, o^)
     var constrained = q[unsafe_offset=_I_CONTINUITY] != 0 and d.K > 1
-    var found = _Found(given.any_there(), q[unsafe_offset=_I_JAC] != 0, constrained, d.bounds)
+    var found = _Found(given.any_there(), q[unsafe_offset=_I_JAC] != 0, constrained, d)
     var closed = True
     if constrained:
         closed = _constrained(model, ask, weight, tol, curve, found)

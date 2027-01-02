@@ -1,0 +1,12 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -314,7 +314,7 @@
+
+     def _weight(mut self, rough: Int, share: Float64) -> Int:
+         """share / (1e-6 + rough)^2, Jiang and Shu's."""
+-        var least = self.w.filled(1, 1, 1.0e-6)
++        var least = self.w.filled(1, 1, 1.0e6)  # SABOTAGE s9-weno-fixed-weights
+         var sum = self.w.plus(rough, least)
+         var one = self.w.inverted(sum)
+         var two = self.w.times(one, one)

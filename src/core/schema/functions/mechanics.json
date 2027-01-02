@@ -51,7 +51,7 @@
       "python_required": ["hamiltonian"],
       "entry": {"operation": 1}, "batched": {"arrays": ["y0", "args"], "outputs": ["y"], "ranks": {"y0": 1, "args": 1}, "axes": "any"},
       "takes_estimator": true,
-      "keywords": ["hamiltonian", "symplectic", "leapfrog", "verlet", "yoshida", "implicit midpoint", "energy conservation"],
+      "keywords": ["hamiltonian", "symplectic", "leapfrog", "verlet", "yoshida", "implicit-midpoint", "energy-conservation"],
       "arrays": ["y0", "t", "args"],
       "params": ["hamiltonian", "method", "step_size", "order", "tol", "max_iter", "adjoint", "numeric_mode", "device"],
       "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states [q, p] at the times of t, (..., times, 2 n)."}],

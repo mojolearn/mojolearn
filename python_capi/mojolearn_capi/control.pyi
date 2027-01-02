@@ -66,7 +66,7 @@ class MPC(_FittedObject):
     final_cost: Estimator | None
     u_lower: ArrayLike | None
     u_upper: ArrayLike | None
-    method: Literal["ilqr", "ddp"]
+    method: Literal["ilqr", "ddp", "multiple_shooting"]
     lqr_iter: Int
     max_linesearch_iter: Int
     eps: Float
@@ -74,7 +74,7 @@ class MPC(_FittedObject):
     device: Literal["gpu", "cpu"] | None
     output: Varies
     last_plan: Varies
-    def __init__(self, dynamics: Estimator | None, cost: Estimator | None, u_init: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp"] = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, dynamics: Estimator | None, cost: Estimator | None, u_init: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp", "multiple_shooting"] = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def step(self, x: ArrayLike, last_plan: ArrayLike | None = ...) -> ControlStep:
         """One step of nonlinear model predictive control: ilqr's plan from the state x0, whose first control u0 is to be applied to the plant, and u_next, the plan moved on by one stage with its last control repeated, from which the next step starts when it is given as last_plan."""
     @overload
@@ -106,16 +106,16 @@ def gram(A: ArrayLike, B: ArrayLike, C: ArrayLike, type: Literal["c", "o", "cf",
     """A gramian of a stable system (python-control's gram): 'c' the controllability gramian Wc, the integral of exp(A t) B B' exp(A' t), which solves A Wc + Wc A' + B B' = 0; 'o' the observability gramian Wo, with A' Wo + Wo A + C'C = 0; 'cf' and 'of' the upper triangular Cholesky factor R of each, W = R'R."""
 
 @overload
-def ilqr(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp"] = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., full_output: Literal[False] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+def ilqr(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp", "multiple_shooting"] = ..., x_init: ArrayLike | None = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., full_output: Literal[False] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """Trajectory optimization: the controls u[0], .., u[T-1] that make the sum of cost(x[t], u[t]) and final_cost(x[T]) least, for x[t+1] = dynamics(x[t], u[t]) from x[0] = x0, with bounds on the controls."""
 @overload
-def ilqr(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp"] = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., full_output: Literal[True], device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+def ilqr(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp", "multiple_shooting"] = ..., x_init: ArrayLike | None = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., full_output: Literal[True], device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
     """Trajectory optimization: the controls u[0], .., u[T-1] that make the sum of cost(x[t], u[t]) and final_cost(x[T]) least, for x[t+1] = dynamics(x[t], u[t]) from x[0] = x0, with bounds on the controls."""
 @overload
-def ilqr(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp"] = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., full_output: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | tuple[NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+def ilqr(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp", "multiple_shooting"] = ..., x_init: ArrayLike | None = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., full_output: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | tuple[NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
     """Trajectory optimization: the controls u[0], .., u[T-1] that make the sum of cost(x[t], u[t]) and final_cost(x[T]) least, for x[t+1] = dynamics(x[t], u[t]) from x[0] = x0, with bounds on the controls."""
 
-def ilqr_vjp(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, grad_x: ArrayLike, grad_u: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., grad_cost: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp"] = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+def ilqr_vjp(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, grad_x: ArrayLike, grad_u: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., grad_cost: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp", "multiple_shooting"] = ..., x_init: ArrayLike | None = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in x0, args and the bounds, given its gradient in the plan that ilqr answers: the vector-Jacobian product of the solution, by the implicit function theorem at the plan."""
 
 def lqe(A: ArrayLike, G: ArrayLike, C: ArrayLike, QN: ArrayLike, RN: ArrayLike, NN: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
@@ -130,7 +130,7 @@ def margin(A: ArrayLike, B: ArrayLike, C: ArrayLike, D: ArrayLike, dt: Float | N
 def minreal(A: ArrayLike, B: ArrayLike, C: ArrayLike, D: ArrayLike, tol: Float | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
     """A minimal realization of a system (python-control's minreal): the states that no input reaches, or no output sees, taken out; the system does to its inputs what it did."""
 
-def mpc_simulate_vjp(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, n_steps: Int, grad_x: ArrayLike, grad_u: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp"] = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+def mpc_simulate_vjp(dynamics: Estimator | None, cost: Estimator | None, x0: ArrayLike, u_init: ArrayLike, n_steps: Int, grad_x: ArrayLike, grad_u: ArrayLike, args: ArrayLike | None = ..., final_cost: Estimator | None = ..., u_lower: ArrayLike | None = ..., u_upper: ArrayLike | None = ..., *, method: Literal["ilqr", "ddp", "multiple_shooting"] = ..., lqr_iter: Int = ..., max_linesearch_iter: Int = ..., eps: Float = ..., linesearch_decay: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in x0, args and the bounds, given its gradient in the closed loop that mpc_simulate answers."""
 
 def obsv(A: ArrayLike, C: ArrayLike, t: Int | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:

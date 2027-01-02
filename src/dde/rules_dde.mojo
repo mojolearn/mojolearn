@@ -17,7 +17,7 @@ in which one did holds NaN, which the guard refuses in words.
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_NULL, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
-from optimize.rule_arguments import rule_named_only, rule_opened
+from optimize.rule_arguments import rule_absent, rule_named_only, rule_opened
 
 comptime DDE_RULE = 21870
 comptime _NOT_FINITE = "a state of the answer is not finite (a trajectory of the batch failed, or a terminal event ended it before a time of t_eval), and has no derivative: ask times every trajectory reaches"
@@ -33,7 +33,8 @@ def dde_rule_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "dde.solve_dde":
         return String(". Its rule serves y at the times of t_eval, which has to be given, and gradients with respect to y0, args and "
-                      + "history_args; to differentiate in a delay, give delays as a program that answers one of args")
+                      + "history_args, of a solve without reset and event_times; to differentiate in a delay, give delays as a program that "
+                      + "answers one of args")
     if name == "dde.solve_dde_vjp":
         return String(". It is itself the gradient of dde.solve_dde, and a second derivative of the solve is not offered")
     return String("")
@@ -60,6 +61,8 @@ def dde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     var root = rule_opened(arguments, doc)
     if root < 0:
         return False
+    if not (rule_absent(doc, root, "reset") and rule_absent(doc, root, "event_times")):
+        return False  # (the backward takes the steps of a solve without resets)
     var timed = json_member(doc, root, "t_eval")
     if timed < 0 or json_kind(doc, timed) == JSON_NULL:
         return False
@@ -67,8 +70,8 @@ def dde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
-        if name == "device" or name == "numeric_mode":
-            continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
+        if name == "device" or name == "numeric_mode" or name == "reset" or name == "event_times":
+            continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`; the last two are None here)
         var at = json_item(doc, root, k)
         if json_kind(doc, at) == JSON_OBJECT:
             if json_member(doc, at, "@value") >= 0:

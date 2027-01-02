@@ -1,0 +1,7 @@
+diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
+--- a/optimize/shooting_cells.mojo
++++ b/optimize/shooting_cells.mojo
+@@ -217,2 +217,2 @@
+-    var joins = sh(h, SH_S) - 1
++    var joins = sh(h, SH_K)  # SABOTAGE (s8a-gaps-of-one)
+     return k if k < joins else k + k // joins  # (a trajectory has one gap fewer than it has segments)

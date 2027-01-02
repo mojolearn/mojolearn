@@ -1,0 +1,8 @@
+diff --git a/sindy/equation.mojo b/sindy/equation.mojo
+--- a/sindy/equation.mojo
++++ b/sindy/equation.mojo
+@@ -228,3 +228,3 @@
+             if at >= 0 and at < count:
+-                cut[at * wide + e] = Float32(1)
++                cut[e * wide + e] = Float32(1)  # SABOTAGE (s8-network-reads-first)
+                 some = True

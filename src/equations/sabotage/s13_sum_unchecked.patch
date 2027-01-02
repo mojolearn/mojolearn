@@ -1,0 +1,8 @@
+diff --git a/equations/units.mojo b/equations/units.mojo
+--- a/equations/units.mojo
++++ b/equations/units.mojo
+@@ -235,3 +235,3 @@
+             ref b = found[n.b]
+-            if a.known and b.known and not a.same(b):
++            if a.known and b.known and not a.same(a):  # SABOTAGE (s13-sum-unchecked)
+                 raise Error("ValueError: " + what + ": " + pool.text(n.a, names, time) + " is in " + a.text() + " and "

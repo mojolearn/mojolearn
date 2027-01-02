@@ -1,0 +1,8 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -127,3 +127,4 @@
+                 if self.form == FORM_IMPLICIT:
+                     var along = s.pool.rate(x)
++                    along = s.pool.minus(along)  # SABOTAGE (s13-residual-sign)
+                     row = s.pool.made(_OPS_SUB, along, row)

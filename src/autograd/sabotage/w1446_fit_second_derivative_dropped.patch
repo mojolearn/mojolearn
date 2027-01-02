@@ -1,0 +1,11 @@
+--- a/autograd/program_fit_back.mojo
++++ b/autograd/program_fit_back.mojo
+@@ -683,7 +683,7 @@
+             var size = sizes[trained[x]]
+             var carries = adj.lam[carried[x]]
+             var through = _as(s, held[which].answer(feeds, made, x), ShapeN.matrix(1, size))
+-            var on = _e2(s, OPS_ADD, carries if decay == Float32(1.0) else _es(s, carries, decay), through)
++            var on = _e2(s, OPS_ADD, carries if decay == Float32(1.0) else _es(s, carries, decay), _es(s, through, Float32(0.0)))  # SABOTAGE w1446-fit-second-derivative-dropped
+             if not adamw and wd != Float32(0.0):
+                 on = _e2(s, OPS_ADD, on, _es(s, gammas[x], wd))
+             _into(s, on, carries, size)

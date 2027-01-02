@@ -42,7 +42,10 @@ THE FAMILIES' ROWS (each written with the reading of the family's backward; the 
                           backward differences and their order are the state between two steps, and they are what a row
                           holds); dde.solve_dde (dde/pull_body.mojo: a later step reads an EARLIER step's row through the
                           delay, so every row is an operand of the steps after it); cde.cdeint (cde/pull_body.mojo: a kept
-                          step holds its slopes, the controller's lengths are solve_ivp's own); pde.shallow_water and
+                          step holds its slopes, the controller's lengths are solve_ivp's own); mechanics.solve_hamiltonian
+                          and hamiltonian_nn_solve (mechanics/solve_entry.mojo `mech_integrate_back`: one state a step, or
+                          a substep; with adjoint='reversible' the steps are undone and the row is the next one's);
+                          pde.shallow_water and
                           pde.spectral_burgers (pde/rules_field_steps.mojo: the rule writes the steps again as a program,
                           which keeps every value to its end).
   SOLVER_HOLDS_INTERVALS  nothing of the steps: the ANSWERED states alone, which are the node's own value, and each
@@ -251,7 +254,11 @@ def solver_row(name: String) -> SolverRow:
         return SolverRow(SOLVER_HOLDS_ANSWER, SOLVER_DEFAULT_ALL, 1, 0, False)
     if name == "sde.sdeint":
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ALL, 1, 0, False)
-    if name == "integrate.solve_ivp" or name == "dae.solve_dae" or name == "dde.solve_dde" or name == "cde.cdeint":
+    if (name == "integrate.solve_ivp" or name == "dae.solve_dae" or name == "dde.solve_dde" or name == "cde.cdeint"
+            or name == "mechanics.solve_hamiltonian" or name == "mechanics.hamiltonian_nn_solve"):
+        # (lane w1446, lane S6a's task: the two of mechanics. Their discrete adjoint keeps one state a step, an implicit method of
+        # order 4, 6 or 8 three, nine or twenty-seven, one a substep: mechanics/solve_entry.mojo `mech_integrate_back`. The count
+        # is the run's either way)
         return SolverRow(SOLVER_HOLDS_STEPS, SOLVER_DEFAULT_ALL, 1, 0, False)
     if name == "integrate.odeint":
         return SolverRow(SOLVER_HOLDS_INTERVALS, SOLVER_DEFAULT_ALL, 1, 0, False)
@@ -361,6 +368,24 @@ def _says(text: List[UInt8], at: Int, word: String) -> Bool:
     return True
 
 
+def _given(text: List[UInt8], member: String) -> Bool:
+    """Whether the member is there and not null (lane w1446, lane S11a's task: "linear": null is a member not given)."""
+    var at = _member_at(text, member)
+    return at >= 0 and at < len(text) and Int(text[at]) != 110  # (the n of null)
+
+
+def _sparse(text: List[UInt8], at: Int) -> Bool:
+    """Whether the value at `at` is a sparse matrix' object (an object with a member "@sparse"). `_member_at` reads an
+    object's own members alone, so it is handed the value from its first byte on. Behind a dense pattern's object the
+    search may run on into a later argument's: only a large state's arguments are sparse, so the answer is still right."""
+    if at < 0 or at >= len(text) or Int(text[at]) != 123:  # (an opening brace)
+        return False
+    var own = List[UInt8](capacity=len(text) - at)
+    for e in range(at, len(text)):  # driver-loop: over the bytes of the node's arguments, once a record
+        own.append(text[e])
+    return _member_at(own, "@sparse") >= 0
+
+
 def solver_node_of(words: List[Int], first: Int, stop: Int, flows: Bool) -> SolverNode:
     """THE ONE PLACE THE PLANNER READS A SOLVER'S NODE: the node whose integer words are words[first : stop], the words of
     a function node (autograd/function_node_words.mojo `fn_words_of`: [format, 0, 0, the path's byte count, its bytes,
@@ -398,14 +423,21 @@ def solver_node_of(words: List[Int], first: Int, stop: Int, flows: Bool) -> Solv
         # same way: adjoint='continuous', or a method that has no discrete adjoint)
         var method = _member_at(text, "method")
         if (_says(text, _member_at(text, "adjoint"), "continuous") or _says(text, method, "BDF")
-                or _says(text, method, "LSODA") or _member_at(text, "linear") >= 0 or _member_at(text, "mass") >= 0
-                or _member_at(text, "linear_solver") >= 0 or _member_at(text, "fun_implicit") >= 0):
-            # (the last four: one large state, whose rule is the continuous adjoint by any method: optimize/rules_stiff_ivp.mojo)
+                or _says(text, method, "LSODA") or _given(text, "linear") or _given(text, "mass")
+                or _given(text, "linear_solver") or _given(text, "fun_implicit") or _given(text, "preconditioner")
+                or _given(text, "M") or _sparse(text, _member_at(text, "jac_sparsity"))):
+            # (the last seven: one large state, whose rule is the continuous adjoint by any method: optimize/rules_stiff_ivp.mojo
+            # `stiff_rule_asked` is the same decision on the parsed arguments. Lane w1446, lane S11a's task: a member written
+            # as null is not given, and a sparse jac_sparsity, a preconditioner or M say a large state too)
             holds = SOLVER_HOLDS_INTERVALS
     elif name == "cde.cdeint":
         # (lane w1311's hunk; cde/adjoint_body.mojo: 'continuous', or torchcde's true)
         var said = _member_at(text, "adjoint")
         if _says(text, said, "continuous") or (said >= 0 and Int(text[said]) == 116):  # (the t of true)
+            holds = SOLVER_HOLDS_INTERVALS
+    elif name == "mechanics.solve_hamiltonian" or name == "mechanics.hamiltonian_nn_solve":
+        # (lane w1446, lane S6a's task; mechanics/pull_body.mojo: the steps are undone, the answered states alone are read)
+        if _says(text, _member_at(text, "adjoint"), "reversible"):
             holds = SOLVER_HOLDS_INTERVALS
     if not flows:
         return SolverNode(holds, 0, SOLVER_KEEP_NOTHING, row.width, row.lead)

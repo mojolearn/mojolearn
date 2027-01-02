@@ -176,10 +176,12 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
-from core.abi.abi_reads import MEMBER_READS_MEMBERS, MEMBER_READS_Y_COLUMNS, MEMBER_READS_Y_SPLIT
+from core.abi.abi_reads import (
+    MEMBER_READS_MEMBERS, MEMBER_READS_SCORE_MEMBERS, MEMBER_READS_Y_COLUMNS, MEMBER_READS_Y_SPLIT,
+)
 # lane w1431: several generalized linear regressors fitted by one request (`_fit_members`)
 from core.abi.abi_members import (
-    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call, member_members_of,
+    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, MembersAt, member_members_answer, member_members_call, member_members_of,
     member_members_refuse,
 )
 from core.io.io_enter import MemberHandoffSaved
@@ -189,6 +191,7 @@ from core.native_descriptor_call import native_descriptor_call
 from x_linear.glm_members_types import GLM_MEMBER_FITTED, GlmMembers
 from x_linear.linear_entry_table_ext import XL_OP_FIT_MEMBERS
 from x_linear.door_run import xl_members_held
+from x_linear.door_run import xl_deviance_members_run, xl_score_members_held  # lane w1445 (`_score_members`)
 from core.session_room import session_room  # how many folds' rows one request holds on the device (`_fit_members`)
 from core.log_words import log_words32  # the log of a probability block (lane w904)
 from std.memory import bitcast, unsafe_memcpy
@@ -2931,6 +2934,9 @@ def _predict(slot: _SlotP, call: _CallP) raises:
 
 
 def _score(slot: _SlotP, call: _CallP) raises:
+    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1445: one bit test a score; 0 of every lone score)
+        _score_members(call)
+        return
     var estimator = _name(slot)
     if _kind(slot) == XL_MEMBER_ISOTONIC:
         member_unsupported(estimator, MEMBER_OP_SCORE)
@@ -5584,6 +5590,143 @@ def _glm_members_run(carrier: _CallP, from_group: Int, to_group: Int, leads: Lis
     _ = len(glm.status)
 
 
+# ---------------------------------------------------------------- several members' own scores (lane w1445)
+def _glm_scores_shape(call: _CallP, slot_x: Bool) -> Int:
+    """Whether `_score_members` scores this member, and by which form (_GLM_*): a fitted PoissonRegressor, GammaRegressor or
+    TweedieRegressor over rows of its own width, with targets and weights on the host. -1: anything else (its lone score's).
+    One store lookup; no word of the call or the state is changed."""
+    try:
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+        if _kind(slot) > 2 or not slot[].fitted or slot[].features != call[].x.cols:
+            return -1
+    except:
+        return -1
+    if (call[].column_index.rows > 0 or call[].x.rows <= 0 or call[].y.cols != 1 or call[].y.rows != call[].x.rows
+            or not call[].y.dense_host(MEMBER_F32)):
+        return -1
+    if call[].weights.rows > 0 and (call[].weights.rows != call[].x.rows or call[].weights.cols != 1
+                                     or not call[].weights.dense_host(MEMBER_F32)):
+        return -1
+    if member_is_handoff(call[].x):
+        return _GLM_HANDED if slot_x and call[].row_index.rows == 0 and call[].x.dtype == MEMBER_F32 else -1
+    if not call[].x.dense_host(MEMBER_F32):
+        return -1
+    if call[].row_index.rows > 0:
+        return _GLM_INDEXED if slot_x else -1
+    return _GLM_WHOLE
+
+
+def _score_members(carrier: _CallP) raises:
+    """MEMBER_OP_SCORE of several generalized linear regressors (core/abi/abi_members.mojo THE SCORES): the members that read
+    the same rows, y and weights (a wave's candidates over one side of one fold) by ONE request of the deviance entry
+    (XL_OP_DEVIANCE_MEMBERS: X, y and the weights there once, a model's own launches, one wait). A member's bits are its lone
+    score's (x_linear/deviance_device.mojo `deviance_members_device` says why). ALONE: a member `_glm_scores_shape` leaves
+    out, a group of one, a member whose targets lie outside its loss's range, and every member of a group whose rows or
+    weights were refused: its lone score says it in its own words."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var slot_x = _route_slot_x(carrier)
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var leads = List[Int]()
+    var sizes = List[Int]()
+    for i in range(count):  # driver-loop: over the members (which the request scores, and whose rows they share)
+        var call = member_members_call(request, i)
+        shapes[i] = _glm_scores_shape(call, slot_x)
+        if shapes[i] < 0:
+            continue
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a wave's sides)
+            if _glm_members_alike(member_members_call(request, leads[k]), call):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            sizes.append(0)
+            group = len(leads) - 1
+        group_of[i] = group
+        sizes[group] += 1
+    for k in range(len(leads)):  # driver-loop: over the groups (one request of the entry each)
+        if sizes[k] < 2:
+            continue
+        var members = List[Int](capacity=sizes[k])
+        for i in range(leads[k], count):  # small-loop(the members of this group)
+            if group_of[i] == k:
+                members.append(i)
+        _glm_score_group(request, shapes[leads[k]], members)
+
+
+def _glm_score_group(request: MembersAt, shape: Int, members: List[Int]) raises:
+    """One group of `_score_members`: `members`, by their numbers in the request, the first one's call named for the group's
+    rows, by the form `shape`. Raises only where the rows' slot was not freed (the operation's refusal)."""
+    var lead = member_members_call(request, members[0])
+    var estimator = _name(_SlotP(unsafe_from_address=_STORE.lookup(lead[].state)))
+    var x = lead[].x
+    var y = lead[].y
+    var weights = lead[].weights
+    var index = lead[].row_index
+    var keep = MemberHandoffSaved(x, lead[].flags)
+    var entered = False
+    var fold = MemberFoldX()
+    var host_y = List[UInt64]()
+    var host_w = List[UInt64]()
+    try:
+        if shape == _GLM_HANDED:
+            keep = member_handoff_enter(lead, estimator)
+            entered = True
+        elif shape == _GLM_INDEXED:
+            # `_fold_op`'s statements
+            member_fold_x_open(lead, fold, estimator)
+            lead[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+            lead[].y = member_fold_take_into(y, fold, host_y)
+            if weights.rows > 0:
+                member_weight_rows(weights, x.rows, estimator)
+                lead[].weights = member_fold_take_into(weights, fold, host_w)
+            lead[].row_index = MemberMatrix()
+        # `_glm_score`'s statements before its request
+        _whole(lead, estimator)
+        _dense(lead[].x, "X", estimator)
+        _dense(lead[].y, "y", estimator)
+        var rows = lead[].x.rows
+        linear_rows_bound(estimator, rows)
+        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lead[].y.data), rows):
+            raise Error("ValueError: mojolearn score: y_true contains NaN or infinity")
+        var of_rows = 0
+        if lead[].weights.rows > 0:
+            member_weight_rows(lead[].weights, rows, estimator)
+            reg_check_weights(lead[].weights.data, rows, "score")
+            of_rows = lead[].weights.data
+        var status = List[Int32](length=1, fill=0)
+        var blocks = List[Int](capacity=len(members))
+        var links = List[Bool](capacity=len(members))
+        var powers = List[Float64](capacity=len(members))
+        for t in range(len(members)):  # driver-loop: over the group's members (their coefficients, link and power)
+            var slot = _SlotP(unsafe_from_address=_STORE.lookup(member_members_call(request, members[t])[].state))
+            blocks.append(Int(slot[].block.unsafe_ptr()))
+            links.append(slot[].params[3] == 1.0)
+            powers.append(slot[].params[4])
+        var said = xl_deviance_members_run(lead[].route.entry.call, lead[].x.data, lead[].y.data, of_rows, rows, lead[].x.cols,
+            Int(status.unsafe_ptr()) if (lead[].flags & MEMBER_X_UNTESTED) != 0 else 0, blocks, links, powers)
+        request[].waits += 1
+        request[].queued = max(request[].queued, len(members))
+        if status[0] == 0:  # (else every member's lone score refuses X)
+            for t in range(len(members)):  # driver-loop: over the group's members (their scores)
+                if said[t].ranged:
+                    member_members_call(request, members[t])[].value = said[t].d2
+                    member_members_answer(request, members[t], MEMBERS_FITTED)
+    except:
+        pass  # (MEMBERS_ALONE: the members not answered are scored by their lone calls, which refuse in their own words)
+    if entered:
+        keep.restore(lead)
+    lead[].x = x
+    lead[].y = y
+    lead[].weights = weights
+    lead[].row_index = index
+    member_fold_x_finish(fold, estimator, String(""))
+    _ = len(host_y)  # the group's words, read by the request above
+    _ = len(host_w)
+
+
 def _xlinear_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -5605,6 +5748,8 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             # (XL_HAS_FIT_MEMBERS), so a caller makes no state and gathers no row for a request it would be refused.
             # Two compares a capability question of a live state; of these three kinds on a GPU one flags question more
             call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_Y_SPLIT | MEMBER_READS_MEMBERS
+            if xl_score_members_held(call[].route.entry.call):
+                call[].reads |= MEMBER_READS_SCORE_MEMBERS  # (lane w1445: and their own scores, `_score_members`)
         # (MEMBER_CODES_OF_DECISION: predict is x_linear/dispatch.mojo `decision_code_row` of decision_function's words)
         var bits = _capabilities(_kind(asked)) | (MEMBER_CODES_OF_DECISION if _classifier(_kind(asked)) else 0)
         bits |= _reads_given(_kind(asked), _F64P(unsafe_from_address=Int(asked[].params.unsafe_ptr())),

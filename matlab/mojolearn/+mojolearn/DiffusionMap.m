@@ -1,5 +1,5 @@
 classdef DiffusionMap < mojolearn.Model
-%DIFFUSIONMAP  Diffusion map embedding of a weighted neighbor graph.
+%DIFFUSIONMAP  Diffusion map embedding of a weighted neighbor graph. The graph is read on the host, one copy of a tensor a fit, and the map's numbers are kept there.
 %
 %   m = mojolearn.DiffusionMap(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

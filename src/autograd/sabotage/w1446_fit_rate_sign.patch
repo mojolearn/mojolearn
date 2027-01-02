@@ -1,0 +1,11 @@
+--- a/autograd/program_fit_back.mojo
++++ b/autograd/program_fit_back.mojo
+@@ -673,7 +673,7 @@
+             for x in range(len(trained)):  # small-loop(the trained tensors)
+                 var term = _total(s, _e2(s, OPS_MUL, adj.lam[carried[x]], qs[x]))
+                 summed = term if summed == 0 else _e2(s, OPS_ADD, summed, term)
+-            var part = _es(s, summed, -identical_div(Float32(1.0), scalars[2]))
++            var part = _es(s, summed, identical_div(Float32(1.0), scalars[2]))  # SABOTAGE w1446-fit-rate-sign
+             if adamw and wd != Float32(0.0):
+                 for x in range(len(trained)):  # small-loop(the trained tensors: the decoupled decay reads the rate too)
+                     var before = _row(s, keep.at(step, 0, trained[x]), sizes[trained[x]])

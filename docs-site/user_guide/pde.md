@@ -2,7 +2,7 @@
 
 The `mojolearn.pde` module advances a field in time on a regular grid. The finite-difference solvers work
 in one, two or three dimensions with periodic, Dirichlet or Neumann boundaries; the spectral solvers work
-on a periodic box.
+on a periodic box. An equation that is not in the table is stated as a program and solved by `integrate.solve_ivp` (below).
 
 | Equation | Function |
 |---|---|
@@ -70,6 +70,40 @@ of three parts.
 `pde.reaction_diffusion` follows several species, `(species, ny, nx)`, that diffuse, react by a saved program of their values at a point and
 are carried by a `velocity`. In all three the diffusion sets no bound on `dt`: `method="ETDRK4"` takes it exactly, `"ARK324L2SA"`
 implicitly.
+
+## An equation of your own
+
+`pde.method_of_lines` takes any equation `u_t = program(t, terms)` and makes the system of ordinary differential equations of its values
+at the nodes, which [`integrate.solve_ivp`](optimize.md) solves. The program is saved from `mojolearn.ops`; it takes the time and the terms
+you name: `u`, the derivatives `u_x`, `u_xx`, `u_xy`, `laplacian`, and the nodes' places `x`, `y`, `z`. Here `u_t = u_xx / 2` between the
+values 3 and 5:
+
+```python
+from mojolearn import integrate, ops, optimize
+
+with ops.Session(record=False) as s:
+    t, u_xx = s.full([1], 0.0), s.full([3], 0.0)
+    s.capture(inputs=[t, u_xx], outputs=[s.mul(u_xx, s.full([1], 0.5))]).save("rate.prog")
+
+equation = dict(program=optimize.UserObjective("rate.prog"), terms=["u_xx"], bounds=[0.0, 1.0], boundary=["dirichlet"])
+pde.method_of_lines([0.25, 0.5, 0.75], boundary_values=[3.0, 5.0], path="lines.prog", **equation)
+places = pde.method_of_lines_sparsity([0.25, 0.5, 0.75], **equation)
+print(places.nnz)   # 7: a tridiagonal matrix
+
+lines = optimize.UserObjective("lines.prog")
+end = integrate.solve_ivp(lines, (0.0, 10.0), [0.0, 0.0, 0.0], method="BDF", t_eval=[10.0], jac_sparsity=places)
+print(end.y[:, 0])   # close to [3.5 4. 4.5], the line between the two values
+```
+
+- `boundary=` is `'periodic'`, `'dirichlet'`, `'neumann'`, `'robin'` or `'open'`, one for all ends, one for each axis or one for each
+  end. `boundary_program=` gives values that move with the time.
+- `order=` is the accuracy of the derivatives, 2, 4, 6 or 8. The nodes need not be equally spaced.
+- `flux=` adds `-div f(u)` in conservation form, by `scheme='upwind'`, `'upwind3'`, `'weno5'` or `'central'`; `u_x-` and `u_x+` are the
+  derivatives from one side by the same schemes.
+- `n_components=` is the number of unknowns at a node.
+
+Inputs of the program behind its terms take the numbers of `solve_ivp`'s `args`, and a recorded solve carries gradients to them and to
+the start.
 
 ## Gradients
 

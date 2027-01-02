@@ -18,7 +18,7 @@ from core.abi.abi_core import MemberCall, MemberMatrix
 from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT
 from core.member_dtypes import MEMBER_F64
 from core.abi.abi_reads import MEMBER_READS_Y_SPLIT
-from core.host_door_api import member_host_fit
+from core.host_door_api import member_host_fit, member_host_fit_of_set
 from core.member_label_one import member_label_words
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_schema_state import MemberFitKept
@@ -44,11 +44,12 @@ def state_fit_reads_y(entry: MemberStatePtr, mask: Int) -> Bool:
             or (len(record.cv_spec) == 0 and len(record.fold_test_ends) == 0))
 
 
-def held_state_fit(entry: MemberStatePtr, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, keys: List[String],
-                   values: List[SchemaValue], fits: Int = 0) raises:
+def held_state_fit[OF_SET: Bool = False](entry: MemberStatePtr, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
+                   keys: List[String], values: List[SchemaValue], fits: Int = 0) raises:
     """The state at `entry` fitted on `x` and `y` as given, each a host matrix or a hand-off slot's view, and `weights`
-    likewise: a classifier's y is its labels. `keys` / `values` every other fit keyword. `fits` (lane w1443): the set of
-    nested fits it is one of (core/nested_start.mojo), 0 none; a meta-estimator admitted at each fit is fitted alone."""
+    likewise: a classifier's y is its labels. `keys` / `values` every other fit keyword. OF_SET (lanes w1443, w1445): the
+    instance of a fit that is one of the set of nested fits at address `fits` (core/nested_start.mojo), whose maker alone
+    asks for it; a meta-estimator admitted at each fit is fitted alone."""
     var classes = MEMBER_CLASSES_LABELS if entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER else 0
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = x
@@ -89,9 +90,11 @@ def held_state_fit(entry: MemberStatePtr, x: MemberMatrix, y: MemberMatrix, weig
         _ = len(label_words)
         return
     var kept = MemberFitKept()
-    kept.fits = fits
     try:
-        member_host_fit(entry[].plan, entry[].record, call, keys, values, kept)
+        comptime if OF_SET:
+            member_host_fit_of_set(entry[].plan, entry[].record, call, keys, values, kept, fits)
+        else:
+            member_host_fit(entry[].plan, entry[].record, call, keys, values, kept)
     except error:
         entry[].record.keep_fit(kept)
         raise error^
