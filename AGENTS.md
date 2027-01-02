@@ -802,6 +802,30 @@ Measure when speed or quality could actually change. Do not measure to remove du
 - The release's timing against the paper baseline is where an unexpected slowdown from any refactor is caught; a
   refactor that could not have changed the kernels does not wait for it.
 
+### Algorithms are composable programs wherever they can be (Andrew, 2027-01-02)
+
+Andrew: "we should do this for everything we can." A computation written as a program of the library's primitives
+(data the evaluator runs) gets the same bits on every vendor because its primitives do, so it needs no cross-vendor
+identity run of its own. Plan and inventory: `docs/plans/PROGRAMS_AS_DATA.md`.
+
+- **Write it as a program by default.** A new algorithm is a program of existing primitives. A new hand-written
+  kernel needs a stated reason: a primitive the evaluator lacks (then add the primitive, for everyone), or a
+  recorded A/B win. Existing functions move to programs family by family, those with no recorded win first
+  ("When a removal needs a measurement"); a kernel with a recorded win stays, as an operation a program calls.
+- **Identity is inherited only when all three hold,** and the generator checks them, never a person's say-so:
+  every primitive the program uses has its own test on every vendor; every pass that rewrites the program keeps
+  its bits, or changes them the same way on every column; and the random-composition tests cover its operation
+  classes and depth and can fail. A function marked `"composed"` whose program is deeper, or uses a class those
+  tests do not cover, is not inherited and is verified like any other.
+- **What an inherited function still gets:** its correctness tests and fault arms, on one column (the CPU). The
+  release records its vendor columns as inherited, shown as such, never as a run that happened. Not yet: for
+  0.9.2 every function is verified on every column, marked or not (Andrew, 2027-01-02: "verify everything ...
+  still do the verify"); that run is the evidence for the marks, and leaving marked functions out of the vendor
+  columns begins only when Andrew says so.
+- **What never inherits:** a user's own kernel, a `fast`-only call, a function seeded from entropy.
+- The conversion never adds cost on a hot path and never trades quality; where the program form is slower on a
+  path that matters, say so and keep the kernel as an operation.
+
 ### Defaults are deterministic; unseeded calls are fixed except where randomness is the point (Andrew, 2026-12-22; 2026-12-08)
 
 Andrew, 2026-12-22: "defaults should be deterministic for preserving bitwise identity across gpu and cpu vendors by

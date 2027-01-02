@@ -50,7 +50,12 @@ from optimize.value_objects import (
     JacobianObject, VO_ANDERSON, VO_BROYDEN_FIRST, VO_BROYDEN_SECOND, VO_DIAG_BROYDEN, VO_EXCITING_MIXING, VO_INVERSE,
     VO_KRYLOV, VO_LINEAR_MIXING, inner_steps, jacobian_name, jacobian_object, preconditioner_chain,
 )
+from spectral.krylov_cells import KRY_LEAST, KRY_MOST, kry_exponent
 from spectral.krylov_nest import NEST_GIVEN, nest_level_words
+from usermodel.arith import int_word
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_CONST, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_WORDS, UO_SCALE
+from x_decomp.eigh_tridiag_cells import tf_ldexp
 
 comptime _I_JAC = S_OWN
 comptime _I_TOL_GIVEN = S_OWN + 1
@@ -260,6 +265,73 @@ struct _Solve(Movable):
 
 
 def _run_krylov[DEVICE: Bool](mut s: _Solve, inner: Int, call: SearchCall, plan: List[Float32], diag: Bool) raises:
+    """Krylov's launch, and a second one for the starts whose F is out of range. AN F OF ANY SIZE (lane w1472a): the unit squares F (the inner
+    solve's norms, the line search), so an F whose squares vanish or overflow in float32 gets the zero step of its first iteration. Such a start,
+    and no other, is solved again on F times a power of two: one instruction behind the program's answer, its tolerance and the
+    preconditioner's alphas with it, its `fun` taken back, all exact. The unit is the same; a call without such a start pays one look at each status."""
+    _launched_krylov[DEVICE](s, inner, call, plan, diag)
+    if s.kept.there or s.asked.on:
+        return
+    for t in range(s.count):  # driver-loop: over the starts
+        var k = _far_exponent(s, t)
+        if k == 0:
+            continue
+        # the starts whose own power is near this one's go together; each was left where it began
+        var words = s.words.copy()
+        var given = s.p.copy()
+        s.p[RP_FATOL] = tf_ldexp(given[RP_FATOL], k)
+        s.p[RP_HELD_ALPHA] = tf_ldexp(given[RP_HELD_ALPHA], -k)
+        s.p[RP_HELD_ALPHAMAX] = tf_ldexp(given[RP_HELD_ALPHAMAX], -k)
+        _launched_krylov[DEVICE](s, inner, call, _plan_times(plan, tf_ldexp(Float32(1), k)), diag)
+        swap(words, s.words)
+        s.p = given^
+        for u in range(t, s.count):  # driver-loop: over the starts from this one on
+            var own = _far_exponent(s, u)
+            if own == 0 or abs(own - k) > 8:
+                continue
+            var at = u * s.row
+            for j in range(s.n):  # PACK: one start's x and F
+                s.words[at + j] = words[at + j]
+                s.words[at + s.n + j] = tf_ldexp(words[at + s.n + j], -k)
+            for j in range(RI_LEN):  # small-loop(one start's info words)
+                s.words[at + s.base + j] = words[at + s.base + j]
+
+
+def _far_exponent(s: _Solve, t: Int) -> Int:
+    """The k with the largest |F| 2^k in [1/2, 1) for a start that ended with no step at its first iteration, where it began, and whose F is out of
+    the range of the Krylov solvers (spectral/krylov_cells.mojo); else 0."""
+    if s.info(t, RI_STATUS) != ROOT_NO_STEP or s.info(t, RI_NIT) != 1:
+        return 0
+    var largest = Float32(0)
+    for j in range(s.n):  # small-loop(one start's F)
+        largest = max(largest, abs(s.words[t * s.row + s.n + j]))
+    if largest >= KRY_LEAST and largest <= KRY_MOST:
+        return 0
+    return max(kry_exponent(largest), -126)  # (2^-126 is the least power a float32 instruction holds)
+
+
+def _plan_times(plan: List[Float32], by: Float32) -> List[Float32]:
+    """The plan with one instruction more, its answer times `by` (usermodel/words.mojo; a constant's place is counted from the constants' start)."""
+    var consts = um_plan_header(plan, UH_CONST)
+    var slots = um_plan_header(plan, UH_SLOTS)
+    var count = um_plan_header(plan, UH_OUTN)
+    var made = List[Float32](capacity=len(plan) + UI_WORDS)
+    for i in range(consts):  # PACK: the header, the inputs and the instructions
+        made.append(plan[i])
+    var step: List[Int] = [UO_SCALE, slots, um_plan_header(plan, UH_OUT), 0, 1, count, 0, 0, 1, 0, 0]
+    for i in range(len(step)):  # small-loop(an instruction's integers)
+        made.append(int_word(step[i]))
+    made.append(by)
+    for i in range(consts, len(plan)):  # PACK: the constants
+        made.append(plan[i])
+    made[UH_NINST] = int_word(um_plan_header(plan, UH_NINST) + 1)
+    made[UH_CONST] = int_word(consts + UI_WORDS)
+    made[UH_SLOTS] = int_word(slots + count)
+    made[UH_OUT] = int_word(slots)
+    return made^
+
+
+def _launched_krylov[DEVICE: Bool](mut s: _Solve, inner: Int, call: SearchCall, plan: List[Float32], diag: Bool) raises:
     if inner == RK_LGMRES:
         s.run[ROOT_KRYLOV, DEVICE, RK_LGMRES](call, plan, diag)
     elif inner == RK_GMRES:

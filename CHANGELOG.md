@@ -24,6 +24,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   often each equation has to be differentiated, by Pantelides' algorithm, and `compile(index_reduction=)` makes a system of index 1 by dummy
   derivatives, which keep every constraint, by Baumgarte's stabilization (`alpha`, `beta`) or by projection onto the constraints. `fixed` names the
   starting values that hold, and the others are found so that the hidden constraints hold too. `initial_names` and `initial` start from another state.
+- **`EquationSystem.dimensions()`** reports the physical dimension of both sides of every equation, everything that does not fit, and for a name without a
+  unit the one that the equations leave it.
+- **`EquationSystem.conserved()`** finds the linear quantities that the equations keep, a reaction's sums or the momentum of bodies, in whole numbers;
+  `conserve(name, expression)` declares any other, and the equations say whether they keep it. `compile(conserved=True)` writes them all as a program.
+- **`integrate.invariant_drift`** follows conserved quantities along the answer of any solver: their values, how far each has moved, and with `tol` a refusal that
+  names the quantity and the time. It takes a program (the energy given to `mechanics.solve_hamiltonian` as it stands), weights (a reaction network's conservation
+  laws) or fields on a grid, sums in float64, and has gradients.
 
 ### Branches and bifurcations
 
@@ -78,10 +85,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`dtype='float64'`** is taken by the continuous solution too (`dense_output`, `OdeSolution`), by the solver classes `RK45`, `RK23`,
   `DOP853`, `Radau`, `BDF` and `LSODA`, by `odeint`, by every integrator of `integrate.ode` (`set_integrator(dtype='float64')`), by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`, and by
   `sde.sdeint` and `sde.brownian_interval`, which draw float64 normals then, and by the finite elements of `fem`: the mesh makers, `refine`,
-  `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector`, `assemble_vjp` and `dirichlet_bc`, by every solver of `pde`, the spectral ones
+  `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector`, `assemble_vjp` and `dirichlet_bc`, the forms given as programs and their gradients
+  `residual_vjp`, `solve_vjp` and `evaluate_vjp`, by every solver of `pde`, the spectral ones
   with their Fourier transforms in float64, and by `dde.solve_dde`, `mechanics.solve_hamiltonian`, `dae.solve_dae` and `dae.consistent_initial_conditions`, the last ones with `reset` and `event_times` too. A float64 call has no gradient in a recording `Session`: `backward` says so.
 - **Large stiff systems in float64**: `integrate.solve_ivp(dtype='float64')` takes `linear`, `mass`, `fun_implicit`, `linear_solver`,
   `preconditioner`, `M` and a sparse `jac_sparsity`, by every method of the large-state form. `linear` and `mass` are then matrices, sparse or dense.
+- **`integrate.forward_sensitivity(dtype='float64')`** integrates a solution and its derivatives in `y0`, `args` or `t0` in float64, by every method, of
+  one state or a batch, with events and resets, and in the form for large states.
+- **`dae.solve_dae_vjp`** and **`dae.consistent_initial_conditions_vjp`** take `dtype='float64'`: the steps of a float64 solve taken backward in float64.
 - **`pde.method_of_lines(dtype='float64')`** writes the numbers of the grid into its program in float64, for a `solve_ivp` with `dtype='float64'`.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 
@@ -819,6 +830,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
   **`fem.residual_jvp`** and **`fem.residual_vjp`** its products with no matrix made; no derivative is written by hand.
 - **`fem.solve`** solves such a form by Newton's method with a sparse factorization or a Krylov solver on the products, preconditioned by a second form
   where one is given; its solution carries gradients in the held values, fields, args and the mesh by one adjoint solve (**`fem.solve_vjp`**).
+- The iterative solves of `fem.solve`, `fem.solve_vjp` and `integrate.solve_ivp`, and `optimize.lsq_linear(lsq_solver='lsmr')`, take right sides of any
+  size their numbers hold, as the solvers of `sparse.linalg` do; `fem`'s also take a matrix of any size, and `optimize.root(method='krylov')` a function of
+  very small or very large values.
 - Elements of degree 3 on simplices, mixed spaces such as Taylor and Hood's, discontinuous elements, curves and surfaces in space, and cells of curved
   geometry.
 - **`fem.estimate_error`** (the equation's residual, or a recovered gradient), **`fem.mark_cells`** and `fem.refine` with `marked` refine a mesh where it is
@@ -1880,12 +1894,13 @@ The same on every device. None of these needs a change of your code; a stored nu
 
 - **A call with no seed gives the same answer every time, on every device.** With no seed, `KernelDensity.sample`,
   `GaussianMixture.sample`, `BayesianGaussianMixture.sample`, `stats.bootstrap`, `stats.permutation_test`,
-  `inspection.permutation_importance`, `RandomStream()`, a scrambled `stats.qmc.Sobol` / `Halton` and the `nn.init`
-  functions use the fixed seed 0, as every estimator fit already does. The parameters keep the names scikit-learn,
-  SciPy, NumPy and PyTorch give them; pass a seed of your own for different draws. Successive draws from one
+  `inspection.permutation_importance`, `model_selection.permutation_test_score`, the sets of
+  `conformal.split_conformal_set` and `SplitConformalClassifier` with `include_last_label='randomized'`,
+  `RandomStream()`, a scrambled `stats.qmc.Sobol` / `Halton` and the `nn.init` functions use the fixed seed 0, as every
+  estimator fit already does. The parameters keep the names scikit-learn, SciPy, NumPy and PyTorch give them; pass a seed of your own for different draws. Successive draws from one
   `RandomStream`, and successive `nn.init` calls of one program, still differ. Only the splitters draw a new seed at
   each call: `train_test_split`, the `KFold`, `ShuffleSplit` and `Repeated*` families, `check_cv`, `learning_curve`,
-  `permutation_test_score`, `ParameterSampler` and the conformal splitters (with `include_last_label='randomized'`).
+  `ParameterSampler` and the conformal splitters.
 - **Layers made on their own without a seed start with different weights.** `Conv1d`, `Conv2d`, `BasicBlock`,
   `GCNConv`, `SAGEConv`, `MoEBlock` and an `Embedding` without a table draw their weights, and `Dropout2d` its masks, in
   turn from one fixed sequence, as PyTorch's layers draw from its default generator: two layers of one shape differ,

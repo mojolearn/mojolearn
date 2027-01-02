@@ -219,9 +219,12 @@ def build_case(case, args, compiler):
             reused = True
     if not reused:
         command = [str(args.mojo), "build", *flags, str(args.source_root / case["source"]), "-o", str(binary)]
+        # (compiled = exit 0 and a new program: what an earlier run left is never taken for this compile's)
+        binary.unlink(missing_ok=True)
         result = run_command(command, directory / "build.log", args.compile_timeout, args.source_root)
-        record["build"] = result | {"reused": False, "cache_key": key}
-        if result["exit_code"] or result["timeout"]:
+        written = binary.is_file() and binary.stat().st_size > 0
+        record["build"] = result | {"reused": False, "cache_key": key, "program_written": written}
+        if result["exit_code"] or result["timeout"] or not written:
             record["status"] = "compile_timeout" if result["timeout"] else "compile_failed"
             write_json(directory / "result.json", record)
             return record

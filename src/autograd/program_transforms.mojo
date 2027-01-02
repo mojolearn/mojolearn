@@ -310,7 +310,8 @@ def _jacobian_by_units(p: OpsProgram, argnum: Int, parts: List[ShapeN], what: St
     var operands = _pull_operands(p)
     operands.append(basis)
     var w = pull_words(held, argnum, rows)
-    q.outs.append(program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1]))
+    var rows_pull = program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1])  # (a local first: the put and the append both change q)
+    q.outs.append(rows_pull)
     var dims: List[Int] = [rows]
     for a in range(p.in_shapes[argnum].ndim):  # small-loop(a shape's axes)
         dims.append(p.in_shapes[argnum].d[a])
@@ -369,7 +370,8 @@ def _jacrev_by_pull(p: OpsProgram, argnum: Int, what: String, mut once_a_unit: B
     operands[argnum] = repeated
     operands.append(basis)
     var w = pull_words(units.program, argnum)
-    q.outs.append(program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1]))
+    var units_pull = program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1])  # (a local first: as above)
+    q.outs.append(units_pull)
     var dims: List[Int] = [rows]
     for a in range(p.in_shapes[argnum].ndim):  # small-loop(a shape's axes)
         dims.append(p.in_shapes[argnum].d[a])

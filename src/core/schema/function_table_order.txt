@@ -121,3 +121,8 @@ fem.read_mesh
 fem.write_mesh
 integrate.continuation
 integrate.bifurcation_point
+integrate.system_dimensions
+integrate.system_conserve
+integrate.system_conserved
+integrate.invariant_drift
+integrate.invariant_drift_vjp

@@ -38,7 +38,10 @@ from usermodel.stages import UM_RUN, um_runs
 
 def operator_pull_plan(a: OperatorView, pairs: Int, who: String) raises -> OperatorPlan:
     """The plan of G over `pairs` pairs, run once as a product of one vector: its source is the `pairs` rows of x, then the
-    `pairs` rows of y; its answer the operator_args_count(a) numbers."""
+    `pairs` rows of y; its answer the operator_args_count(a) numbers. Of float32 numbers."""
+    if a.wide:
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": the gradient of an operator of float64 numbers is not computed: gradients are "
+            + "float32; make it with dtype='float32' to differentiate it")
     var p = op_words(a.address)
     var total = operator_args_count(a)
     var plan = OperatorPlan(total, pairs * (a.cols + a.rows), 1)

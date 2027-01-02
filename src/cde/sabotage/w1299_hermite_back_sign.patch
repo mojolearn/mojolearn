@@ -3,8 +3,8 @@ diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
 @@ -169,5 +169,5 @@
          # b = s; 2c = 4 (m - s) / h; 3d = -3 (m - s) / h^2
-         var bend = pk_q(pk_s(pk_m(Float32(4), given[unsafe_offset=at + 2 * c]), pk_q(pk_m(Float32(3), given[unsafe_offset=at + 3 * c]), h)), h)
--        var slope = pk_a(later, bend)
-+        var slope = pk_s(later, bend)  # SABOTAGE (w1299-hermite-back-sign)
-         later = pk_s(given[unsafe_offset=at + c], bend)
+         var bend = oq(os(om(onum[W, 4.0](), given[unsafe_offset=at + 2 * c]), oq(om(onum[W, 3.0](), given[unsafe_offset=at + 3 * c]), h)), h)
+-        var slope = oa(later, bend)
++        var slope = os(later, bend)  # SABOTAGE (w1299-hermite-back-sign)
+         later = os(given[unsafe_offset=at + c], bend)
          if i == 0:  # (the first piece's s is its own slope)

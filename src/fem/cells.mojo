@@ -37,7 +37,7 @@ from fem.words import (
     FE_DOFMAP, FE_EDGE_KEY, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP,
     FE_GIVEN_FACET_KEY, FE_GRID_CELLS, FE_GRID_POINTS, FE_HITS, FE_MARK_DOFS, FE_MASS, FE_MASS_PULL, FE_MOST, FE_NARROW,
     FE_NEUMANN, FE_NEUMANN_PULL, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX, FE_ORIENT,
-    FE_PLACES, FE_PROGRAM_PLACE, FE_WIDE, FE_WIDE_SUM,
+    FE_ONES, FE_PLACES, FE_PROGRAM_PLACE, FE_WIDE, FE_WIDE_SUM,
     FE_QPOINTS, FE_RANK, FE_ROBIN, FE_ROBIN_PULL, FE_RUN, FE_SINGLE, FE_SOURCE, FE_SOURCE_PULL, FE_SPREAD, FE_STIFFNESS,
     FE_STIFFNESS_PULL, FE_TABULATE, FE_TAKE_DOFS, FE_TAKE_FACET, FE_ZERO_INTS, FE_ZERO_WORDS, FQ_BAD, FQ_BOX, FQ_BS,
     FQ_CELLS, FQ_CHILD, FQ_D, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX, FQ_ERANK, FQ_EUNIQUE, FQ_FACES,
@@ -109,23 +109,22 @@ struct FemBody(StepBody):
     ):
         """Item t of a step (module note): one of the sparse constructors' below FE_FIRST, else this family's: a form given as a program's
         from FM_FIRST on (fem/form_cells.mojo), an error estimate's from FX_FIRST, a local refinement's from FR_FIRST, a function's at places from
-        FV_FIRST; the mesh's and the named forms' before. From FE_WIDE on the same over float64 numbers: a refinement's, the mesh's, the named forms'."""
+        FV_FIRST; the mesh's and the named forms' before. From FE_WIDE on the same over float64 numbers."""
         comptime if STEP < FE_FIRST:
             MakeBody.item[STEP](t, q, i, u)
-        elif STEP >= FE_WIDE + FR_FIRST:
-            RefineBody.step[STEP - FE_WIDE, True](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_WIDE:
-            Self.step[STEP - FE_WIDE, True](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_FIRST + FV_FIRST:
-            EvaluateBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_FIRST + FR_FIRST:
-            RefineBody.step[STEP - FE_FIRST, False](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_FIRST + FX_FIRST:
-            ErrorBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
-        elif STEP >= FE_FIRST + FM_FIRST:
-            FormBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
         else:
-            Self.step[STEP - FE_FIRST, False](t, q, StepInt32s(i), StepUInt64s(u))
+            comptime WIDE = STEP >= FE_WIDE
+            comptime OWN = STEP - (FE_WIDE if WIDE else FE_FIRST)
+            comptime if OWN >= FV_FIRST:
+                EvaluateBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            elif OWN >= FR_FIRST:
+                RefineBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            elif OWN >= FX_FIRST:
+                ErrorBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            elif OWN >= FM_FIRST:
+                FormBody.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
+            else:
+                Self.step[OWN, WIDE](t, q, StepInt32s(i), StepUInt64s(u))
 
     @staticmethod
     @always_inline
@@ -553,6 +552,8 @@ struct FemBody(StepBody):
                 wrong = wrong or Int(i.load(q.a1 + q.a2)) != q.a3
             if wrong:
                 i.raise_to(sp(i, s, FQ_BAD) + FB_MATRIX, Int32(1))
+        elif STEP == FE_ONES:
+            putw[WIDE](i, q.a1 + t, D64_ONE)
         elif STEP == FE_PLACES:
             i.store(q.a1 + t, Int32(t // q.a2 * q.a3 + t % q.a4 + q.a5))
         else:

@@ -137,10 +137,14 @@ def lent_largest(address: Int, count: Int) raises -> Float32:
     comptime assert on_session_queue(TD_CTX_SLOT), "a lent vector is read on the session's queue"
     if count <= 0:
         return Float32(0.0)
-    var ctx = process_ctx[TD_CTX_SLOT]()
+    return words_largest(process_ctx[TD_CTX_SLOT](), F32Ptr(unsafe_from_address=address), count)
+
+
+def words_largest(ctx: DeviceContext, words: F32Ptr, count: Int) raises -> Float32:
+    """`lent_largest` of one or more words that a launch on `ctx` may still write: one launch behind it, and its wait."""
     var top = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(top, Int32(0))
-    ctx.enqueue_function[largest_kernel](F32Ptr(unsafe_from_address=address), Int64(count), top.unsafe_ptr(),
+    ctx.enqueue_function[largest_kernel](words, Int64(count), top.unsafe_ptr(),
                                          grid_dim=(count + _RUN * _TPB - 1) // (_RUN * _TPB), block_dim=_TPB)
     return _read_magnitude(ctx, top)
 

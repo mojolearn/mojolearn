@@ -1,11 +1,11 @@
 diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
-@@ -469,6 +469,6 @@
-     var acc: Float32
+@@ -486,6 +486,6 @@
+     var acc: Scalar[W]
      comptime if start:
--        acc = ftz(lj - old[unsafe_offset=j])
-+        acc = ftz(lj + old[unsafe_offset=j])  # SABOTAGE w1187-wave-forward-order: the gradient two states on is added
+-        acc = uminus(lj, old[unsafe_offset=j])
++        acc = uplus(lj, old[unsafe_offset=j])  # SABOTAGE w1187-wave-forward-order: the gradient two states on is added
      else:
-         acc = ftz(ftz(lj + lj) - old[unsafe_offset=j])
+         acc = uminus(uplus(lj, lj), old[unsafe_offset=j])
      for a in range(gr.first, 3):  # small-loop: the active axes, in axis order

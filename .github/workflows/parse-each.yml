@@ -100,9 +100,14 @@ jobs:
             pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" --emit llvm --no-optimization -D MOJOLEARN_NUMERIC_IDENTICAL=1 $col \
               $target -I src -I . "$root" -o "out/$stem.ll" > "out/logs/$stem.log" 2>&1
             rc=$?
+            # A COMPILE THAT WAS ENDED, OR WROTE NOTHING, IS NOT OK WHATEVER ITS LOG SAYS (lane w1462): a signal (128 and
+            # up) after a lowering refusal was printed read as OK, and so did an exit 0 with no .ll
+            ended=""
+            [ "$rc" -lt 128 ] || ended="ended by signal $((rc - 128)) "
+            [ "$rc" != 0 ] || [ -s "out/$stem.ll" ] || ended="exit 0 and no output file "
             rm -f "out/$stem.ll"
             # as host-parse: only the unoptimised lowering's refusals means the file elaborated
-            real=$(grep -E '\.mojo:[0-9]+:[0-9]+: error' "out/logs/$stem.log" | grep -v 'stdlib/std/sys/intrinsics.mojo' | head -n 3 | tr '\n' ' ' | cut -c1-600)
+            real=$ended$(grep -E '\.mojo:[0-9]+:[0-9]+: error' "out/logs/$stem.log" | grep -v 'stdlib/std/sys/intrinsics.mojo' | head -n 3 | tr '\n' ' ' | cut -c1-600)
             if [ -n "$real" ] || { [ "$rc" != 0 ] && ! grep -q 'could not lower funcs to LLVM\|failed to legalize operation' "out/logs/$stem.log"; }; then
               printf 'FAIL\t%s\t%s\t%s\n' "$f" "$rc" "${real:-$(tail -n 2 "out/logs/$stem.log" | tr '\n' ' ' | cut -c1-400)}" >> out/RESULT.tsv
             else
@@ -123,6 +128,8 @@ jobs:
           bad=$(grep -c '^FAIL' out/RESULT.tsv)
           echo "shard $PE_SHARD: $n files, $bad failed"
           grep '^FAIL' out/RESULT.tsv | cut -c1-400 || true
+          # (the shard is red when a file of it failed: it ended 0 whatever failed, and the run read green)
+          [ "$bad" = 0 ] || exit 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -146,11 +153,15 @@ jobs:
         run: |
           set -u
           cat shards/*/RESULT.tsv > RESULT.tsv 2> /dev/null || true
+          # a shard that was ended uploads no result: said, and red (its files are in no count below)
+          shards=$(find shards -name RESULT.tsv 2> /dev/null | wc -l | tr -d ' ')
           {
             echo "# Parse each"
+            echo "shards with a result: $shards of 16"
             echo "files: $(wc -l < RESULT.tsv)  ok: $(grep -c '^OK' RESULT.tsv || true)  failed: $(grep -c '^FAIL' RESULT.tsv || true)"
             grep '^FAIL' RESULT.tsv | cut -f2,4 | sed 's/^/- /' | cut -c1-500 || true
           } | tee SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
+          [ "$shards" = 16 ] || exit 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

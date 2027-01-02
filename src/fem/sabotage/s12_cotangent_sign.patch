@@ -2,7 +2,7 @@ diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
 --- a/fem/form_cells.mojo
 +++ b/fem/form_cells.mojo
 @@ -513,3 +513,4 @@
-         _ = fm_open[P](i, u, m, t, p, at)
+         _ = fm_open[P, WIDE](i, u, m, t, p, at)
 +        at.w = dsub(D64_ZERO, at.w)  # SABOTAGE (s12-cotangent-sign)
          for side in range(form_sides(P)):
              var v = q.a1 + (t * nq + p) * width + form_first_u(m.gd, m.comps, side)

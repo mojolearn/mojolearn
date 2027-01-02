@@ -3,7 +3,7 @@ diff --git a/cde/solve_entry.mojo b/cde/solve_entry.mojo
 +++ b/cde/solve_entry.mojo
 @@ -517,4 +517,4 @@
      var counts = CdeCounts(total)
--    if q[unsafe_offset=I_ADJOINT] != 0:
-+    if q[unsafe_offset=I_ADJOINT] < 0:  # SABOTAGE (w1311-continuous-by-steps)
-         try:
-             admitted.solver.begin(col, total)
+-    var continuous = q[unsafe_offset=I_ADJOINT] != 0
++    var continuous = q[unsafe_offset=I_ADJOINT] < 0  # SABOTAGE (w1311-continuous-by-steps)
+     try:
+         _taken_back(col, admitted.solver, w, total, continuous, with_x, counts, where)

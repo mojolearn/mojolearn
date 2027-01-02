@@ -1,0 +1,11 @@
+diff --git a/optimize/rules_adjoint_ivp.mojo b/optimize/rules_adjoint_ivp.mojo
+--- a/optimize/rules_adjoint_ivp.mojo
++++ b/optimize/rules_adjoint_ivp.mojo
+@@ -224,5 +224,6 @@
+             answered.append(n)
+         var rates = p.call(String("sensitivity.evaluate"), given, members, answered)
+-        return p.reshape(rates, [n])
++        var once = p.reshape(rates, [n])  # SABOTAGE (w1457-times-value-doubled): the float64 value of the right-hand side is answered twice over
++        return p.add(once, once)
+     var asked = _ask_jacobian(p, plain, joined, -1)
+     return p.output(asked, asks.fun, [n])

@@ -19,7 +19,7 @@ struct DdeArray(Copyable, Movable):
         self.there = there
 
 
-#: a call in float32, which alone has programs that call the library, and a gradient
+#: a call in float32, which alone has programs that call the library
 comptime DdeCall = DdeCallOf[DType.float32]
 
 

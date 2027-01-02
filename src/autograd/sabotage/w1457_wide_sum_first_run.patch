@@ -1,0 +1,10 @@
+diff --git a/autograd/wide_ops.mojo b/autograd/wide_ops.mojo
+--- a/autograd/wide_ops.mojo
++++ b/autograd/wide_ops.mojo
+@@ -259,5 +259,5 @@
+         var rest = t // apart
+         var lo = (rest % groups) * AG_FOLD_LEAF
+-        var first = ((rest // groups) * terms + lo) * apart + (t - rest * apart)
++        var first = ((rest // groups) * terms) * apart + (t - rest * apart)  # SABOTAGE (w1457-wide-sum-first-run): every run of a float64 sum reads the first run's terms
+         var total: D64 = D64_ZERO
+         for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block or one group of partials: at most 64 terms, ascending)

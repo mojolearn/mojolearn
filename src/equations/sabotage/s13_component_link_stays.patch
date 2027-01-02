@@ -1,7 +1,7 @@
 diff --git a/equations/system.mojo b/equations/system.mojo
 --- a/equations/system.mojo
 +++ b/equations/system.mojo
-@@ -167,2 +167,3 @@
+@@ -198,2 +198,3 @@
              var one = other.links[k]
 +            one.b -= first  # SABOTAGE (s13-component-link-stays)
              self.links.append(Link(one.a + first, one.b + first, one.outer_a, one.outer_b))

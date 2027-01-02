@@ -3,7 +3,7 @@ diff --git a/dde/pull_body.mojo b/dde/pull_body.mojo
 +++ b/dde/pull_body.mojo
 @@ -106,5 +106,5 @@
      if adj < 0:
-         return Float32(0)
+         return Scalar[W](0)
 -    if _lands[ASKS](wet):
 +    if _lands[ASKS](wet) and adj < 0:  # SABOTAGE (w1203-history-gradient-dropped)
          _add(ws, adj + 1, dp(spec, DP_AT_PSI), dp(spec, DP_NHIST))

@@ -26,7 +26,7 @@ both sides, so its place in the - cell is the sum of those shares times that cel
 
 Every number is a float64 word, every sum in the order written. An item writes its own words, or takes an atomic maximum. No launch, no
 allocation, no state."""
-from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_f32, dgt, dlt, dmin, dmul, dsqrt, dsub
+from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dgt, dlt, dmin, dmul, dsqrt, dsub
 from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
 from std.memory import bitcast
@@ -35,14 +35,14 @@ from fem.form_words import (
     FF_BASE, FF_BS, FF_COMP, FF_LOCAL, FF_MAP, FF_NB, FF_NODE, FF_ROW, FF_TAB, FG_BAD, FG_COMPS, FG_CORNERS, FG_FIELDS_N, FG_FVERTS, FG_GD,
     FG_GIVEN, FG_GIVEN_MODE, FG_GIVEN_N, FG_GMAP, FG_GPTS, FG_GTAB, FG_LOCALS, FG_NF, FG_NFV, FG_NG, FG_NODES, FG_NORMALS, FG_NV, FG_ROW,
     FG_SCR, FG_SCRW, FG_SIDE, FG_TD, FG_VERTS, FM_AXPY, FM_BACK, FM_COTANGENT, FM_DIAGONAL, FM_DIVIDE, FM_GATHER, FM_GIVEN_BACK, FM_GIVEN_ROWS,
-    FM_HAS_TAG, FM_HOLD, FM_INPUTS, FM_MASK, FM_MATRIX, FM_MATRIX_ROWS, FM_OWNER, FM_PAIR, FM_PLACE, FM_PLACE_ROWS,
+    FM_FROM_SINGLE, FM_TO_SINGLE, FM_HAS_TAG, FM_HOLD, FM_INPUTS, FM_MASK, FM_MATRIX, FM_MATRIX_ROWS, FM_OWNER, FM_PAIR, FM_PLACE, FM_PLACE_ROWS,
     FM_ROWS, FM_SQUARE, FM_STARTS, FM_SUM, FM_TAKE_PAIR, FM_TAKE_TAG, FM_TURN_BACK, FORM_PARTS, FP_BETWEEN, FP_CELLS, FT_COLS, FT_IN, FT_NQ,
     FT_OUT, FT_OWN, FT_TABLE, ff, fg, form_first_u, form_sides, form_slopes, ft,
 )
 from fem.reference import FE_NODE_WORDS, fe_basis, fe_share
 from fem.words import (
-    FB_FOLDED, FB_VOLUME, FM_CELL, FM_CONSTANT, FQ_FACETS, FQ_NF, FQ_NFV, FQ_TAG, FQ_TAGS, FQ_THITS, f32w,
-    put32, sp,
+    FB_FOLDED, FB_VOLUME, FM_CELL, FM_CONSTANT, FQ_FACETS, FQ_NF, FQ_NFV, FQ_TAG, FQ_TAGS, FQ_THITS, copyw, f32w, numw,
+    put32, putw, sp, zerow,
 )
 from formats.sparse_make_body import sort_key
 
@@ -156,7 +156,7 @@ def _fm_functions(i: StepInt32s, u: StepUInt64s, tab: Int, nb: Int, x0: D64, x1:
 
 
 @always_inline
-def fm_frame(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, at: Int) -> D64:
+def fm_frame[WIDE: Bool](i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, at: Int) -> D64:
     """J at the row's point, completed (module note), and its inverse into the eighteen words at `at`; its determinant."""
     var map = fg(i, m.g, FG_GMAP) + cell * m.ng
     var points = fg(i, m.g, FG_GPTS)
@@ -167,7 +167,7 @@ def fm_frame(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, at
             if a < m.gd and r < m.td:
                 total = D64_ZERO
                 for v in range(m.ng):
-                    total = dadd(total, dmul(f32w(i, points + Int(i.load(map + v)) * m.gd + a), u.load(slopes + 3 * v + r)))
+                    total = dadd(total, dmul(numw[WIDE](i, points + Int(i.load(map + v)) * m.gd + a), u.load(slopes + 3 * v + r)))
             u.store(at + 3 * a + r, total)
     if m.gd > m.td:
         var ax = u.load(at)
@@ -266,20 +266,20 @@ def fm_gradients(i: StepInt32s, u: StepUInt64s, m: FormItem, row: Int, frame: In
 
 
 @always_inline
-def fm_open[P: Int](i: StepInt32s, u: StepUInt64s, m: FormItem, t: Int, p: Int, mut at: FormPoint) -> Bool:
+def fm_open[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, m: FormItem, t: Int, p: Int, mut at: FormPoint) -> Bool:
     """Point p of item t: `at`, and the sides' frames in the item's words; over a facet N in tmp .. tmp + 2, the + side's. False: a cell or a facet
     of no or of negative extent. What is one for all points of a straight simplex is made at its first."""
     at.row = fm_row[P](i, m, t, p)
     var sound = True
     if p == 0 or not m.steady:
-        at.det = fm_frame(i, u, m, fm_cell[P](i, m, t, 0), at.row, m.frame(0))
+        at.det = fm_frame[WIDE](i, u, m, fm_cell[P](i, m, t, 0), at.row, m.frame(0))
         sound = dgt(at.det, D64_ZERO)
     if p == 0 or not m.level:
         fm_gradients(i, u, m, at.row, m.frame(0))
     comptime if P == FP_BETWEEN:
         at.beside = fm_beside(i, u, m, t, at.row)
         if p == 0 or not m.steady:
-            at.other = fm_frame(i, u, m, fm_cell[P](i, m, t, 1), at.beside, m.frame(1))
+            at.other = fm_frame[WIDE](i, u, m, fm_cell[P](i, m, t, 1), at.beside, m.frame(1))
             sound = sound and dgt(at.other, D64_ZERO)
         if p == 0 or not m.level:
             fm_gradients(i, u, m, at.beside, m.frame(1))
@@ -315,7 +315,7 @@ def fm_unknown[P: Int](i: StepInt32s, m: FormItem, t: Int, r: Int) -> Int:
 
 
 @always_inline
-def fm_inputs[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fm_inputs[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     """A point's inputs (fem/form_words.mojo), for every point of the item."""
     var m = FormItem(i, q.a0, t)
     var nq = ft(i, m.g, P, FT_NQ)
@@ -325,46 +325,46 @@ def fm_inputs[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     var at = FormPoint()
     var flat = False
     for p in range(nq):
-        if not fm_open[P](i, u, m, t, p, at):
+        if not fm_open[P, WIDE](i, u, m, t, p, at):
             flat = True
         var to = q.a2 + (t * nq + p) * width
         if along:
             for k in range(m.gd):
-                i.store(to + k, Int32(0))
+                zerow[WIDE](i, to + k)
         else:
-            fm_place_of(i, u, m, fm_cell[P](i, m, t, 0), at.row, to)
+            fm_place_of[WIDE](i, u, m, fm_cell[P](i, m, t, 0), at.row, to)
         for side in range(form_sides(P)):
             var first = to + form_first_u(m.gd, m.comps, side)
-            _fm_values(i, u, m, fm_cell[P](i, m, t, side), at.row_of(side), m.frame(side), q.a1, first, first + m.comps)
+            _fm_values[WIDE](i, u, m, fm_cell[P](i, m, t, side), at.row_of(side), m.frame(side), q.a1, first, first + m.comps)
         var behind = to + m.gd + form_slopes(m.gd, m.comps, P)
         comptime if P != FP_CELLS:
             for k in range(m.gd):
-                put32(i, behind + k, D64_ZERO if along else ddiv(u.load(m.tmp + k), at.ds))
-            put32(i, behind + m.gd, D64_ZERO if along else at.h)
+                putw[WIDE](i, behind + k, D64_ZERO if along else ddiv(u.load(m.tmp + k), at.ds))
+            putw[WIDE](i, behind + m.gd, D64_ZERO if along else at.h)
             behind += m.gd + 1
         for side in range(form_sides(P)):
             if along:
                 for c in range(given_n):
-                    i.store(behind + side * given_n + c, Int32(0))
+                    zerow[WIDE](i, behind + side * given_n + c)
             else:
-                fm_given_values(i, u, m, fm_cell[P](i, m, t, side), at.row_of(side), behind + side * given_n)
+                fm_given_values[WIDE](i, u, m, fm_cell[P](i, m, t, side), at.row_of(side), behind + side * given_n)
     if flat:
         i.raise_to(fg(i, m.g, FG_BAD) + FB_VOLUME, Int32(1))
 
 
 @always_inline
-def fm_place_of(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, to: Int):
+def fm_place_of[WIDE: Bool](i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, to: Int):
     """Where the row's point of the cell stands."""
     var map = fg(i, m.g, FG_GMAP) + cell * m.ng
     for k in range(m.gd):
         var x = D64_ZERO
         for v in range(m.ng):
-            x = dadd(x, dmul(u.load(row + 1 + v), f32w(i, fg(i, m.g, FG_GPTS) + Int(i.load(map + v)) * m.gd + k)))
-        put32(i, to + k, x)
+            x = dadd(x, dmul(u.load(row + 1 + v), numw[WIDE](i, fg(i, m.g, FG_GPTS) + Int(i.load(map + v)) * m.gd + k)))
+        putw[WIDE](i, to + k, x)
 
 
 @always_inline
-def fm_given_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, to: Int):
+def fm_given_values[WIDE: Bool](i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, to: Int):
     """The given fields' values at the row's point of the cell."""
     var n = fg(i, m.g, FG_GIVEN_N)
     var mode = fg(i, m.g, FG_GIVEN_MODE)
@@ -372,19 +372,19 @@ def fm_given_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: 
     for c in range(n):
         var x = D64_ZERO
         if mode == FM_CONSTANT:
-            x = f32w(i, given + c)
+            x = numw[WIDE](i, given + c)
         elif mode == FM_CELL:
-            x = f32w(i, given + cell * n + c)
+            x = numw[WIDE](i, given + cell * n + c)
         else:  # a row a node of the first field
             var nb = ff(i, m.g, 0, FF_NB)
             for a in range(nb):
                 var node = Int(i.load(ff(i, m.g, 0, FF_MAP) + cell * nb + a))
-                x = dadd(x, dmul(u.load(row + ff(i, m.g, 0, FF_ROW) + a), f32w(i, given + node * n + c)))
-        put32(i, to + c, x)
+                x = dadd(x, dmul(u.load(row + ff(i, m.g, 0, FF_ROW) + a), numw[WIDE](i, given + node * n + c)))
+        putw[WIDE](i, to + c, x)
 
 
 @always_inline
-def _fm_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, frame: Int, state: Int, to: Int, slopes_to: Int):
+def _fm_values[WIDE: Bool](i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, frame: Int, state: Int, to: Int, slopes_to: Int):
     """u (at `to`) and grad u (at `slopes_to`, a row a component) at a side's point, from the unknowns' numbers at `state`."""
     for f in range(m.fields):
         var nb = ff(i, m.g, f, FF_NB)
@@ -397,13 +397,13 @@ def _fm_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, 
         for c in range(bs):
             var total = D64_ZERO
             for a in range(nb):
-                total = dadd(total, dmul(u.load(phi + a), f32w(i, first + Int(i.load(map + a)) * bs + c)))
-            put32(i, to + comp + c, total)
+                total = dadd(total, dmul(u.load(phi + a), numw[WIDE](i, first + Int(i.load(map + a)) * bs + c)))
+            putw[WIDE](i, to + comp + c, total)
             for k in range(m.gd):
                 total = D64_ZERO
                 for a in range(nb):
-                    total = dadd(total, dmul(u.load(slopes + 3 * a + k), f32w(i, first + Int(i.load(map + a)) * bs + c)))
-                put32(i, slopes_to + (comp + c) * m.gd + k, total)
+                    total = dadd(total, dmul(u.load(slopes + 3 * a + k), numw[WIDE](i, first + Int(i.load(map + a)) * bs + c)))
+                putw[WIDE](i, slopes_to + (comp + c) * m.gd + k, total)
 
 
 @always_inline
@@ -421,7 +421,7 @@ def _fm_scatter(i: StepInt32s, u: StepUInt64s, m: FormItem, f: Int, c: Int, row:
 
 
 @always_inline
-def fm_sum[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fm_sum[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     """The item's numbers of the residual from the program's answers."""
     var m = FormItem(i, q.a0, t)
     var nq = ft(i, m.g, P, FT_NQ)
@@ -432,19 +432,19 @@ def fm_sum[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     fe_zero(u, values, n)
     var at = FormPoint()
     for p in range(nq):
-        _ = fm_open[P](i, u, m, t, p, at)
+        _ = fm_open[P, WIDE](i, u, m, t, p, at)
         for side in range(form_sides(P)):
             for f in range(m.fields):
                 for c in range(ff(i, m.g, f, FF_BS)):
                     var answer = q.a1 + (t * nq + p) * outs + (side * m.comps + ff(i, m.g, f, FF_COMP) + c) * cols
                     for k in range(cols - 1):
-                        u.store(m.tmp + 3 + k, dmul(at.w, f32w(i, answer + 1 + k)))
-                    _fm_scatter(i, u, m, f, c, at.row_of(side), m.frame(side), dmul(at.w, f32w(i, answer)), m.tmp + 3, cols - 1,
+                        u.store(m.tmp + 3 + k, dmul(at.w, numw[WIDE](i, answer + 1 + k)))
+                    _fm_scatter(i, u, m, f, c, at.row_of(side), m.frame(side), dmul(at.w, numw[WIDE](i, answer)), m.tmp + 3, cols - 1,
                                 values + side * m.locals + ff(i, m.g, f, FF_LOCAL))
 
 
 @always_inline
-def fm_matrix[P: Int, DIAGONAL: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fm_matrix[P: Int, DIAGONAL: Bool, WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     """The item's matrix, or its diagonal, from the program's slopes: of every trial function first the column W (d f / d U) T_b, once, then its
     products with the test functions."""
     var m = FormItem(i, q.a0, t)
@@ -459,7 +459,7 @@ def fm_matrix[P: Int, DIAGONAL: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: 
     var column = m.scr + 2 * m.side + fg(i, m.g, FG_ROW)
     var at = FormPoint()
     for p in range(nq):
-        _ = fm_open[P](i, u, m, t, p, at)
+        _ = fm_open[P, WIDE](i, u, m, t, p, at)
         var table = q.a1 + (t * nq + p) * slopes_n * outs
         for s2 in range(form_sides(P)):
             for f2 in range(m.fields):
@@ -474,9 +474,9 @@ def fm_matrix[P: Int, DIAGONAL: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: 
                     for b in range(nb2):
                         var trial = s2 * m.locals + ff(i, m.g, f2, FF_LOCAL) + b * bs2 + c2
                         for o in range(outs):
-                            var total = dmul(f32w(i, by_value + o), u.load(phi2 + b))
+                            var total = dmul(numw[WIDE](i, by_value + o), u.load(phi2 + b))
                             for k in range(m.gd):
-                                total = dadd(total, dmul(f32w(i, by_slope + k * outs + o), u.load(g2 + 3 * b + k)))
+                                total = dadd(total, dmul(numw[WIDE](i, by_slope + k * outs + o), u.load(g2 + 3 * b + k)))
                             u.store(column + o, dmul(at.w, total))
                         comptime if DIAGONAL:
                             var mine = column + (s2 * m.comps + comp2) * cols
@@ -501,7 +501,7 @@ def fm_matrix[P: Int, DIAGONAL: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: 
 
 
 @always_inline
-def fm_cotangent[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fm_cotangent[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     """W (v, grad v) as the answers lie, from the test function's inputs."""
     var m = FormItem(i, q.a0, t)
     var nq = ft(i, m.g, P, FT_NQ)
@@ -510,18 +510,18 @@ def fm_cotangent[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     var width = ft(i, m.g, P, FT_IN)
     var at = FormPoint()
     for p in range(nq):
-        _ = fm_open[P](i, u, m, t, p, at)
+        _ = fm_open[P, WIDE](i, u, m, t, p, at)
         for side in range(form_sides(P)):
             var v = q.a1 + (t * nq + p) * width + form_first_u(m.gd, m.comps, side)
             for c in range(m.comps):
                 var to = q.a2 + (t * nq + p) * outs + (side * m.comps + c) * cols
-                put32(i, to, dmul(at.w, f32w(i, v + c)))
+                putw[WIDE](i, to, dmul(at.w, numw[WIDE](i, v + c)))
                 for k in range(cols - 1):
-                    put32(i, to + 1 + k, dmul(at.w, f32w(i, v + m.comps + c * m.gd + k)))
+                    putw[WIDE](i, to + 1 + k, dmul(at.w, numw[WIDE](i, v + m.comps + c * m.gd + k)))
 
 
 @always_inline
-def fm_back[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fm_back[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     """What reached u and grad u at the item's points, to its unknowns."""
     var m = FormItem(i, q.a0, t)
     var nq = ft(i, m.g, P, FT_NQ)
@@ -531,15 +531,15 @@ def fm_back[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     fe_zero(u, values, n)
     var at = FormPoint()
     for p in range(nq):
-        _ = fm_open[P](i, u, m, t, p, at)
+        _ = fm_open[P, WIDE](i, u, m, t, p, at)
         for side in range(form_sides(P)):
             var reached = q.a1 + (t * nq + p) * width + form_first_u(m.gd, m.comps, side)
             for f in range(m.fields):
                 for c in range(ff(i, m.g, f, FF_BS)):
                     var comp = ff(i, m.g, f, FF_COMP) + c
                     for k in range(m.gd):
-                        u.store(m.tmp + 3 + k, f32w(i, reached + m.comps + comp * m.gd + k))
-                    _fm_scatter(i, u, m, f, c, at.row_of(side), m.frame(side), f32w(i, reached + comp), m.tmp + 3, m.gd,
+                        u.store(m.tmp + 3 + k, numw[WIDE](i, reached + m.comps + comp * m.gd + k))
+                    _fm_scatter(i, u, m, f, c, at.row_of(side), m.frame(side), numw[WIDE](i, reached + comp), m.tmp + 3, m.gd,
                                 values + side * m.locals + ff(i, m.g, f, FF_LOCAL))
 
 
@@ -581,12 +581,12 @@ def _fm_size_back(u: StepUInt64s, m: FormItem, frame: Int, row: Int, amount: D64
 
 
 @always_inline
-def _word_or_zero(i: StepInt32s, at: Int, k: Int, gd: Int) -> D64:
-    return f32w(i, at + k) if k < gd else D64_ZERO
+def _word_or_zero[WIDE: Bool](i: StepInt32s, at: Int, k: Int, gd: Int) -> D64:
+    return numw[WIDE](i, at + k) if k < gd else D64_ZERO
 
 
 @always_inline
-def fm_place[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fm_place[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     """What reached the geometry of the item's cells, to their nodes (module note)."""
     var m = FormItem(i, q.a0, t)
     var nq = ft(i, m.g, P, FT_NQ)
@@ -598,7 +598,7 @@ def fm_place[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     fe_zero(u, xbar, form_sides(P) * each)
     var at = FormPoint()
     for p in range(nq):
-        _ = fm_open[P](i, u, m, t, p, at)
+        _ = fm_open[P, WIDE](i, u, m, t, p, at)
         var point = (t * nq + p) * width
         var total = D64_ZERO  # q1
         for side in range(form_sides(P)):
@@ -608,26 +608,26 @@ def fm_place[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
             var first = form_first_u(m.gd, m.comps, side)
             for c in range(m.comps):
                 var answer = q.a2 + (t * nq + p) * outs + (side * m.comps + c) * cols
-                total = dadd(total, dmul(f32w(i, answer), f32w(i, q.a3 + point + first + c)))
+                total = dadd(total, dmul(numw[WIDE](i, answer), numw[WIDE](i, q.a3 + point + first + c)))
                 var behind = point + first + m.comps + c * m.gd
                 if cols > 1:
                     for k in range(m.gd):
-                        total = dadd(total, dmul(f32w(i, answer + 1 + k), f32w(i, q.a3 + behind + k)))
-                    _fm_gradient_back(u, m, frame, row, _word_or_zero(i, q.a3 + behind, 0, m.gd), _word_or_zero(i, q.a3 + behind, 1, m.gd),
-                                      _word_or_zero(i, q.a3 + behind, 2, m.gd), dmul(at.w, _word_or_zero(i, answer + 1, 0, m.gd)),
-                                      dmul(at.w, _word_or_zero(i, answer + 1, 1, m.gd)), dmul(at.w, _word_or_zero(i, answer + 1, 2, m.gd)), mine)
-                _fm_gradient_back(u, m, frame, row, _word_or_zero(i, q.a4 + behind, 0, m.gd), _word_or_zero(i, q.a4 + behind, 1, m.gd),
-                                  _word_or_zero(i, q.a4 + behind, 2, m.gd), _word_or_zero(i, q.a1 + behind, 0, m.gd),
-                                  _word_or_zero(i, q.a1 + behind, 1, m.gd), _word_or_zero(i, q.a1 + behind, 2, m.gd), mine)
+                        total = dadd(total, dmul(numw[WIDE](i, answer + 1 + k), numw[WIDE](i, q.a3 + behind + k)))
+                    _fm_gradient_back(u, m, frame, row, _word_or_zero[WIDE](i, q.a3 + behind, 0, m.gd), _word_or_zero[WIDE](i, q.a3 + behind, 1, m.gd),
+                                      _word_or_zero[WIDE](i, q.a3 + behind, 2, m.gd), dmul(at.w, _word_or_zero[WIDE](i, answer + 1, 0, m.gd)),
+                                      dmul(at.w, _word_or_zero[WIDE](i, answer + 1, 1, m.gd)), dmul(at.w, _word_or_zero[WIDE](i, answer + 1, 2, m.gd)), mine)
+                _fm_gradient_back(u, m, frame, row, _word_or_zero[WIDE](i, q.a4 + behind, 0, m.gd), _word_or_zero[WIDE](i, q.a4 + behind, 1, m.gd),
+                                  _word_or_zero[WIDE](i, q.a4 + behind, 2, m.gd), _word_or_zero[WIDE](i, q.a1 + behind, 0, m.gd),
+                                  _word_or_zero[WIDE](i, q.a1 + behind, 1, m.gd), _word_or_zero[WIDE](i, q.a1 + behind, 2, m.gd), mine)
         for v in range(m.ng):  # the place
             for k in range(m.gd):
-                fe_add(u, xbar + v * m.gd + k, dmul(u.load(at.row + 1 + v), f32w(i, q.a1 + point + k)))
+                fe_add(u, xbar + v * m.gd + k, dmul(u.load(at.row + 1 + v), numw[WIDE](i, q.a1 + point + k)))
         var reached = dmul(u.load(at.row), total)
         comptime if P == FP_CELLS:
             _fm_size_back(u, m, m.frame(0), at.row, dmul(reached, at.det), xbar)
         else:
             var behind = point + m.gd + form_slopes(m.gd, m.comps, P)
-            var by_h = f32w(i, q.a1 + behind + m.gd)
+            var by_h = numw[WIDE](i, q.a1 + behind + m.gd)
             # h is the nearer side's det / ds: that side's det and that side's own ds take it
             var far = 1 if at.far else 0
             var side_det = at.other if at.far else at.det
@@ -640,8 +640,8 @@ def fm_place[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
                     _fm_normal_back(u, m, m.frame(1), at.beside, at.ds, by_ds, D64_ZERO, D64_ZERO, D64_ZERO, xbar + each)
                     _ = fm_normal(i, u, m, fm_owner[P](i, m, t, 0), m.frame(0), at.det)
                     by_ds = D64_ZERO
-            _fm_normal_back(u, m, m.frame(0), at.row, at.ds, dadd(reached, by_ds), _word_or_zero(i, q.a1 + behind, 0, m.gd),
-                            _word_or_zero(i, q.a1 + behind, 1, m.gd), _word_or_zero(i, q.a1 + behind, 2, m.gd), xbar)
+            _fm_normal_back(u, m, m.frame(0), at.row, at.ds, dadd(reached, by_ds), _word_or_zero[WIDE](i, q.a1 + behind, 0, m.gd),
+                            _word_or_zero[WIDE](i, q.a1 + behind, 1, m.gd), _word_or_zero[WIDE](i, q.a1 + behind, 2, m.gd), xbar)
 
 
 @always_inline
@@ -670,7 +670,7 @@ def fm_given_width(i: StepInt32s, m: FormItem, sides: Int) -> Int:
 
 
 @always_inline
-def fm_given_back[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fm_given_back[P: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     """What reached the given fields' values at the item's points, to their numbers."""
     var m = FormItem(i, q.a0, t)
     var nq = ft(i, m.g, P, FT_NQ)
@@ -688,13 +688,13 @@ def fm_given_back[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
             if mode == FM_CONSTANT or mode == FM_CELL:
                 var to = values + (side * n if mode == FM_CELL else 0)
                 for c in range(n):
-                    fe_add(u, to + c, f32w(i, reached + c))
+                    fe_add(u, to + c, numw[WIDE](i, reached + c))
                 continue
             if side == 1:
                 row = fm_beside(i, u, m, t, row)
             for a in range(nb):
                 for c in range(n):
-                    fe_add(u, values + (side * nb + a) * n + c, dmul(u.load(row + ff(i, m.g, 0, FF_ROW) + a), f32w(i, reached + c)))
+                    fe_add(u, values + (side * nb + a) * n + c, dmul(u.load(row + ff(i, m.g, 0, FF_ROW) + a), numw[WIDE](i, reached + c)))
 
 
 @always_inline
@@ -714,7 +714,7 @@ def fm_given_rows[P: Int](i: StepInt32s, t: Int, q: StepInts):
 
 
 @always_inline
-def form_part_step[FIRST: Int, P: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
+def form_part_step[FIRST: Int, P: Int, WIDE: Bool](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
     """Item t of the step FIRST over part P."""
     comptime if FIRST == FM_ROWS:
         var m = FormItem(i, q.a0, t)
@@ -723,13 +723,13 @@ def form_part_step[FIRST: Int, P: Int](t: Int, q: StepInts, i: StepInt32s, u: St
             i.store(q.a1 + t * n + r, Int32(fm_unknown[P](i, m, t, r)))
             i.store(q.a2 + t * n + r, Int32(0))
     elif FIRST == FM_INPUTS:
-        fm_inputs[P](i, u, t, q)
+        fm_inputs[P, WIDE](i, u, t, q)
     elif FIRST == FM_SUM:
-        fm_sum[P](i, u, t, q)
+        fm_sum[P, WIDE](i, u, t, q)
     elif FIRST == FM_MATRIX:
-        fm_matrix[P, False](i, u, t, q)
+        fm_matrix[P, False, WIDE](i, u, t, q)
     elif FIRST == FM_DIAGONAL:
-        fm_matrix[P, True](i, u, t, q)
+        fm_matrix[P, True, WIDE](i, u, t, q)
     elif FIRST == FM_MATRIX_ROWS:
         var m = FormItem(i, q.a0, t)
         var n = form_sides(P) * m.locals
@@ -741,11 +741,11 @@ def form_part_step[FIRST: Int, P: Int](t: Int, q: StepInts, i: StepInt32s, u: St
                 i.store((q.a2 if turned else q.a1) + first + r * n + k, unknown)
                 i.store((q.a1 if turned else q.a2) + first + k * n + r, unknown)
     elif FIRST == FM_COTANGENT:
-        fm_cotangent[P](i, u, t, q)
+        fm_cotangent[P, WIDE](i, u, t, q)
     elif FIRST == FM_BACK:
-        fm_back[P](i, u, t, q)
+        fm_back[P, WIDE](i, u, t, q)
     elif FIRST == FM_PLACE:
-        fm_place[P](i, u, t, q)
+        fm_place[P, WIDE](i, u, t, q)
     elif FIRST == FM_PLACE_ROWS:
         var m = FormItem(i, q.a0, t)
         var first = t * form_sides(P) * m.ng * m.gd
@@ -756,7 +756,7 @@ def form_part_step[FIRST: Int, P: Int](t: Int, q: StepInts, i: StepInt32s, u: St
                     i.store(q.a1 + first + (side * m.ng + v) * m.gd + k, Int32(Int(i.load(map + v)) * m.gd + k))
                     i.store(q.a2 + first + (side * m.ng + v) * m.gd + k, Int32(0))
     elif FIRST == FM_GIVEN_BACK:
-        fm_given_back[P](i, u, t, q)
+        fm_given_back[P, WIDE](i, u, t, q)
     else:
         comptime assert FIRST == FM_GIVEN_ROWS, "fem/form_cells.mojo: a step over a part"
         fm_given_rows[P](i, t, q)
@@ -765,11 +765,11 @@ def form_part_step[FIRST: Int, P: Int](t: Int, q: StepInts, i: StepInt32s, u: St
 struct FormBody:
     @staticmethod
     @always_inline
-    def step[STEP: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
-        """Item t of a step from FM_FIRST on."""
+    def step[STEP: Int, WIDE: Bool](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
+        """Item t of a step from FM_FIRST on. WIDE: the call's numbers are float64 (fem/words.mojo A FLOAT64 CALL)."""
         comptime if STEP < FM_STARTS:
             comptime P = (STEP - FM_ROWS) % FORM_PARTS
-            form_part_step[STEP - P, P](t, q, i, u)
+            form_part_step[STEP - P, P, WIDE](t, q, i, u)
         elif STEP == FM_STARTS:
             var key = sort_key(t)
             var lo = 0
@@ -783,28 +783,38 @@ struct FormBody:
             i.store(q.a4 + t, Int32(lo))
         elif STEP == FM_GATHER:
             if q.a5 >= 0 and i.load(q.a5 + t) != Int32(0):
-                i.store(q.a4 + t, i.load(q.a6 + t) if q.a6 >= 0 else Int32(0))
+                if q.a6 >= 0:
+                    copyw[WIDE](i, q.a6 + t, q.a4 + t)
+                else:
+                    zerow[WIDE](i, q.a4 + t)
                 return
             var total = D64_ZERO
             for p in range(Int(i.load(q.a1 + t)), Int(i.load(q.a1 + t + 1))):  # the row's entries, in the order of the items
                 total = dadd(total, u.load(q.a3 + Int(i.load(q.a2 + p))))
-            put32(i, q.a4 + t, total)
+            putw[WIDE](i, q.a4 + t, total)
         elif STEP == FM_HOLD:
             var row = Int(i.load(q.a1 + t))
             var column = Int(i.load(q.a2 + t))
             if i.load(q.a4 + row) != Int32(0) or i.load(q.a4 + column) != Int32(0):
                 u.store(q.a3 + t, D64_ONE if row == column else D64_ZERO)
         elif STEP == FM_AXPY:
-            var a = dfrom_f32(bitcast[DType.float32](Int32(q.a4)))
-            put32(i, q.a3 + t, dadd(f32w(i, q.a2 + t), dmul(a, f32w(i, q.a1 + t))))
+            var a = bitcast[DType.uint64](Int64(q.a4))
+            putw[WIDE](i, q.a3 + t, dadd(numw[WIDE](i, q.a2 + t), dmul(a, numw[WIDE](i, q.a1 + t))))
         elif STEP == FM_SQUARE:
-            var x = f32w(i, q.a1 + t)
+            var x = numw[WIDE](i, q.a1 + t)
             if q.a3 >= 0 and i.load(q.a3 + t) != Int32(0):
                 x = D64_ZERO
             u.store(q.a2 + t, dmul(x, x))
         elif STEP == FM_MASK:
             var held = i.load(q.a2 + t) != Int32(0)
-            i.store(q.a3 + t, i.load(q.a1 + t) if held == (q.a4 != 0) else Int32(0))
+            if held == (q.a4 != 0):
+                copyw[WIDE](i, q.a1 + t, q.a3 + t)
+            else:
+                zerow[WIDE](i, q.a3 + t)
+        elif STEP == FM_TO_SINGLE:
+            put32(i, q.a2 + t, dmul(numw[WIDE](i, q.a1 + t), bitcast[DType.uint64](Int64(q.a3))))
+        elif STEP == FM_FROM_SINGLE:
+            putw[WIDE](i, q.a2 + t, dmul(f32w(i, q.a1 + t), bitcast[DType.uint64](Int64(q.a3))))
         elif STEP == FM_OWNER:
             var c = FemCell(i, 0, t)
             var nf = sp(i, 0, FQ_NF)
@@ -832,8 +842,8 @@ struct FormBody:
                 i.store(to, i.load(q.a1 + t) + Int32(1))
                 i.store(to + 1, i.load(q.a1 + t + 1) + Int32(1))
         elif STEP == FM_TURN_BACK:  # the gradient in the value an unknown is held at: what reached it less the transposed product
-            put32(i, q.a4 + t, dsub(f32w(i, q.a1 + Int(i.load(q.a3 + t))), f32w(i, q.a2 + Int(i.load(q.a3 + t)))))
+            putw[WIDE](i, q.a4 + t, dsub(numw[WIDE](i, q.a1 + Int(i.load(q.a3 + t))), numw[WIDE](i, q.a2 + Int(i.load(q.a3 + t)))))
         else:
             comptime assert STEP == FM_DIVIDE, "fem/form_cells.mojo: a step"
-            var y = f32w(i, q.a2 + t)
-            put32(i, q.a3 + t, f32w(i, q.a1 + t) if deq(y, D64_ZERO) else ddiv(f32w(i, q.a1 + t), y))
+            var y = numw[WIDE](i, q.a2 + t)
+            putw[WIDE](i, q.a3 + t, numw[WIDE](i, q.a1 + t) if deq(y, D64_ZERO) else ddiv(numw[WIDE](i, q.a1 + t), y))

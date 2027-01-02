@@ -3,7 +3,7 @@ diff --git a/dde/pull_body.mojo b/dde/pull_body.mojo
 +++ b/dde/pull_body.mojo
 @@ -291,4 +291,4 @@
                  var cell = slope_bars + j * n + i
-                 ws[unsafe_offset=cell] = pk_fma(w, ws[unsafe_offset=into + i], ws[unsafe_offset=cell])
+                 ws[unsafe_offset=cell] = ofma(w, ws[unsafe_offset=into + i], ws[unsafe_offset=cell])
 -    if fresh > 0 and m > 0 and dp(spec, DP_BY_PROGRAM) != 0:
 +    if fresh > 0 and m < 0 and dp(spec, DP_BY_PROGRAM) != 0:  # SABOTAGE (w1203-arrival-dropped)
          _arrival_back[M, ASKS](prm, spec, ws, row, dd_row_at(spec, m - 1), fresh - 1, wet)

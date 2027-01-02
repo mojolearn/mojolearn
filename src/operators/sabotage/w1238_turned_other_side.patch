@@ -1,8 +1,8 @@
 --- a/operators/cells.mojo
 +++ b/operators/cells.mojo
-@@ -78,4 +78,4 @@
+@@ -89,4 +89,4 @@
                  comptime assert KIND == ST_BANDED_TURNED, "operators/cells.mojo: a matrix in a form of its own"
 -                var row = r - offset
 +                var row = r + offset  # SABOTAGE w1238-turned-other-side
                  if row >= 0 and row < many and r < first:
-                     acc = ftz(identical_mul_add(ftz(values.unsafe_load(j * first + r)), ftz(s.unsafe_load(row)), acc))
+                     acc = spmv_term[W](_flushed[W](values.unsafe_load(j * first + r)), _flushed[W](s.unsafe_load(row)), acc)

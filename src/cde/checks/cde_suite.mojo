@@ -146,7 +146,7 @@ def _at_times(linear: Bool, slope: Bool) raises:
     for item in range(4):
         PathValue[DType.float32].run(item, 0, 0, ap, bp, cp, dp, bp, bp, bp, vp, pp, pp)
     for item in range(_CHANNELS):
-        PathValueBack.run(item, 0, 0, ap, bp, cp, dp, bp, bp, bp, hp, pp, pp)
+        PathValueBack[DType.float32].run(item, 0, 0, ap, bp, cp, dp, bp, bp, bp, hp, pp, pp)
     _ = len(p) + len(wide) + len(since)
     _near(_dot(given, values), _dot(back, path), 5e-5, "a path at two times: the transpose")
 

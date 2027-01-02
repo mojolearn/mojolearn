@@ -16,7 +16,7 @@ from autograd.program_literals import ProgramLiterals
 from optimize.fn_shared import opt_objective_record
 from optimize.record_slopes import ProgramRecord, RecordSlopes, record_arranged
 from operators.words import operator_program
-from usermodel.lower import um_pull_plan, um_record_asked
+from usermodel.lower import um_pull_plan, um_record_asked, um_widen_plan
 
 
 def _others(first: Int, count: Int) -> List[Int]:
@@ -27,8 +27,9 @@ def _others(first: Int, count: Int) -> List[Int]:
     return order^
 
 
-def operator_of_jacobian(handle: Int, x: List[Float32], args: List[Float32]) raises -> List[UInt32]:
-    """The words of the operator of the UserObjective `handle`'s program (module note)."""
+def operator_of_jacobian[W: DType](handle: Int, x: List[Scalar[W]], args: List[Scalar[W]]) raises -> List[UInt32]:
+    """The words of the operator of the UserObjective `handle`'s program (module note), of numbers W: float32, or float64 as its 64 bits, which
+    has no gradient in args."""
     var where = String("mojolearn.sparse.linalg.operator_jacobian")
     var record = opt_objective_record(handle, where, String("f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
     if um_record_asked(record.ints, where).asks:
@@ -47,4 +48,12 @@ def operator_of_jacobian(handle: Int, x: List[Float32], args: List[Float32]) rai
     var forward = record_arranged(pushed, _others(own + 1, own), own)
     var held = x.copy()
     held.extend(args.copy())
-    return operator_program(m, n, forward.lowered(List[Int](), wide), adjoint.lowered(List[Int](), wide), um_pull_plan(forward, m), held)
+    var ahead = forward.lowered(List[Int](), wide)
+    comptime if W == DType.uint64:
+        var others = ProgramLiterals()
+        var back = adjoint.lowered(List[Int](), others)
+        return operator_program[DType.uint64](m, n, um_widen_plan(ahead, wide), um_widen_plan(back, others), List[UInt64](),
+                                              rebind[List[UInt64]](held))
+    else:
+        var back = adjoint.lowered(List[Int](), wide)
+        return operator_program[DType.float32](m, n, ahead, back, um_pull_plan(forward, m), rebind[List[Float32]](held))

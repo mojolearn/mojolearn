@@ -29,9 +29,10 @@ fi
 # every library's key, the CPU ones included. The store keys the value for Metal libraries (tools/ops/unit_store.py
 # fields_of) and the build refuses a payload of another macOS (macos_floor.py target_problems). A `-metal4` target is
 # macOS 26 by its own name and is left alone; so is every other compile.
-accel="" prev=""
+accel="" prev="" unit=""
 for a in "$@"; do
   [ "$prev" = --target-accelerator ] && accel=$a
+  [ "$prev" = -o ] && unit=${a##*/}   # (what this compile writes: its name in THE MEMORY WATCHER'S line below)
   case $a in --target-accelerator=*) accel=${a#*=} ;; esac
   prev=$a
 done
@@ -43,6 +44,15 @@ case $accel in
       || { echo "compile_slot: no Metal minimum macOS from tools/ops/macos_floor.py: not compiled" >&2; exit 2; }
     export MACOSX_DEPLOYMENT_TARGET ;;
 esac
+# A COMPILE THE MEMORY WATCHER ENDED (lane w1462, 2027-01-02: units meta and nnimport were ended by it, came back as exit
+# 143 with no library, and a round's summary that counted error lines read them as compiled). This script then prints
+# one line on stderr, `COMPILE_GUARD ended reason=.. limit=.. seen=.. tree_gib=.. record=.. exit=<the command's own
+# status> seconds=.. unit=<the -o file, else the command>`, and exits with GUARD_STATUS, which no compiler, no signal
+# (128 and up) and no other refusal here uses. tools/ops/compile_outcome.py reads both (GUARD_RC, the same number).
+# Otherwise the exit status is the command's own, as before.
+GUARD_STATUS=97
+GUARD_WAIT_S=30
+MARKS=$HOME/mojolearn-evidence/compile-guard
 S=$HOME/mojolearn-evidence/compile-slots; mkdir -p $S
 N=${MOJOLEARN_COMPILE_SLOTS:-2}
 case $N in ""|*[!0-9]*|0) echo "compile_slot: MOJOLEARN_COMPILE_SLOTS must be a positive integer" >&2; exit 2 ;; esac
@@ -54,11 +64,26 @@ while :; do
       # The laptop's memory limit for a compile (2026-12-26, two panics from Apple's air-lld growing past 20 GiB on
       # one kernel): a watcher ends this compile's processes before the machine runs out; the limits and the reason
       # are in tools/ops/compile_memory_guard.sh. MOJOLEARN_COMPILE_GUARD=0 turns it off.
+      guard="" mark=$MARKS/ended.$$
       if [ "$(uname -s)" = Darwin ] && [ "${MOJOLEARN_COMPILE_GUARD:-1}" != 0 ]; then
-        bash "$(dirname "$0")/ops/compile_memory_guard.sh" $$ "$HOME/mojolearn-evidence/compile-guard" &
-        trap "kill $! 2>/dev/null; rm -rf $S/slot$i" EXIT INT TERM
+        mkdir -p "$MARKS"; rm -f "$mark"
+        bash "$(dirname "$0")/ops/compile_memory_guard.sh" $$ "$MARKS" "$mark" &
+        guard=$!
+        trap "kill $guard 2>/dev/null; rm -rf $S/slot$i; rm -f $mark $mark.part" EXIT INT TERM
       fi
-      nice -n 19 "$@"; exit $?
+      started=$(date +%s)
+      nice -n 19 "$@"; rc=$?
+      if [ -n "$guard" ] && [ -f "$mark" ]; then
+        # (the watcher is let finish: it kills, two seconds after its TERM, what of the compile ignored it. Before, this
+        # script's end stopped it first. At most GUARD_WAIT_S seconds: a watcher that hangs never holds the slot)
+        waited=0
+        while kill -0 "$guard" 2>/dev/null && [ "$waited" -lt "$GUARD_WAIT_S" ]; do sleep 1; waited=$((waited + 1)); done
+        unit=$(printf '%s' "${unit:-$*}" | tr -c 'A-Za-z0-9._/:+-' '_' | cut -c1-200)
+        echo "$(cat "$mark") exit=$rc seconds=$(($(date +%s) - started)) unit=$unit" >&2
+        rm -f "$mark"
+        exit $GUARD_STATUS
+      fi
+      exit $rc
     fi
     # reclaim a slot whose holder died, or one taken before this machine started (a crash leaves it: its process number
     # can belong to another program now, or its pid file never reached the disk). The time alone does not decide: macOS
