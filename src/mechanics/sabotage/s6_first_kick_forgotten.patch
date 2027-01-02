@@ -1,8 +1,8 @@
 diff --git a/mechanics/pull_body.mojo b/mechanics/pull_body.mojo
 --- a/mechanics/pull_body.mojo
 +++ b/mechanics/pull_body.mojo
-@@ -90,3 +90,3 @@
-             share = Float32(0)
+@@ -93,3 +93,3 @@
+             share = none
 -        ws[unsafe_offset=W_PENDING] = share
-+        ws[unsafe_offset=W_PENDING] = Float32(0)  # SABOTAGE (s6-first-kick-forgotten)
++        ws[unsafe_offset=W_PENDING] = none  # SABOTAGE (s6-first-kick-forgotten)
          if j == 0:

@@ -1,8 +1,8 @@
 diff --git a/mechanics/pull_body.mojo b/mechanics/pull_body.mojo
 --- a/mechanics/pull_body.mojo
 +++ b/mechanics/pull_body.mojo
-@@ -83,3 +83,3 @@
+@@ -86,3 +86,3 @@
                  flow.force()
--            flow.kick(-w)
+-            flow.kick(uneg(w))
 +            flow.kick(w)  # SABOTAGE (s6-undone-kick-sign)
          # (what is pending is of this q: of a method without a last kick the scratch is its evaluation still)
