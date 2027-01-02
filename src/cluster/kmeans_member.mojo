@@ -309,9 +309,6 @@ def _fit_done(slot: _Slot, cols: Int, result: KMeansFitResult):
 def _fit(slot: _Slot, call: _Call, gather: Int = 0) raises:
     """`gather` (lane w1443): 0, a fit. Else the address of a `_Kept`: the fit is made ready by every statement below and
     its request is KEPT there, not run (`_fit_members`). One compare a lone fit."""
-    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1443: one bit test a fit; 0 of every lone fit)
-        _fit_members(call)
-        return
     var fold = _fold(call)
     var output = call[].fit_output
     if output != 0 and output != MEMBER_OP_PREDICT and output != MEMBER_OP_TRANSFORM:
@@ -1164,6 +1161,10 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
                 _query(slot, call, True)
         finally:
             saved.restore(call)
+    elif operation == MEMBER_OP_FIT and (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (one bit test a fit; 0 of every lone fit)
+        # the carrier names no X and no index, so it passes the two forms above; here and not in `_fit`, which `_fit_members`
+        # calls: no function calls itself in a circle
+        _fit_members(call)
     elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
