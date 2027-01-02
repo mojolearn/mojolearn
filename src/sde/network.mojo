@@ -152,8 +152,10 @@ def left_null(n: Network, mut rank: Int, where: String) raises -> List[Int]:
             if i == done or q == 0:
                 continue
             var common = _gcd(p, q)
+            var keeps = p // common
+            var takes = q // common
             for e in range(s):  # small-loop(a law)
-                laws[i * s + e] = (p // common) * laws[i * s + e] - (q // common) * laws[done * s + e]
+                laws[i * s + e] = keeps * laws[i * s + e] - takes * laws[done * s + e]
             _reduced(laws, i * s, s, where)
         _reduced(laws, done * s, s, where)
         done += 1
@@ -244,28 +246,39 @@ def net_tables(n: Network, mut spec: List[Int]):
     spec.extend(n.reads.copy())
     var starts: List[Int] = [NP_IN_PTR, NP_BY_PTR, NP_OF_PTR, NP_NEXT_PTR]
     var ats: List[Int] = [NP_IN_AT, NP_BY_AT, NP_OF_AT, NP_NEXT_AT]
+    # the reactions whose rate reads a species (what it takes is read by every law: a reaction that lacks it does not fire). A caller's program is
+    # evaluated whole at every turn, so its call reads no such table, and has none
+    var reader_ptr: List[Int] = [0]
+    var readers = List[Int]()
+    for i in range(s):  # driver-loop: over the model's species
+        for r in range(reactions):  # small-loop(the reactions)
+            if not n.whole and (n.read_by(r, i) or n.taken[r * s + i] > 0):
+                readers.append(r)
+        reader_ptr.append(len(readers))
+    var met = List[Int](length=reactions, fill=-1)  # the last reaction a reader was listed for
     for which in range(4):  # small-loop(taken, changed, a species' reactions, a reaction's readers)
         var outer = s if which == 2 else reactions
-        var inner = s if which < 2 else reactions
+        var inner = s if which < 2 else (reactions if which == 2 else 0)
         var pointers: List[Int] = [0]
         var at = List[Int]()
         var many = List[Int]()
         for a in range(outer):  # driver-loop: over the model's reactions or species
+            if which == 3:
+                for i in range(s):  # small-loop(the species)
+                    if n.change(a, i) == 0:
+                        continue
+                    for e in range(reader_ptr[i], reader_ptr[i + 1]):  # small-loop(its readers)
+                        if met[readers[e]] != a:
+                            met[readers[e]] = a
+                            at.append(readers[e])
             for b in range(inner):  # small-loop(the species or the reactions)
                 var v: Int
                 if which == 0:
                     v = n.taken[a * s + b]
                 elif which == 1:
                     v = n.change(a, b)
-                elif which == 2:
-                    v = n.change(b, a)
                 else:
-                    v = 0
-                    for i in range(s):  # small-loop(the species)
-                        # (what it takes is read by every law: a reaction that lacks it does not fire)
-                        if n.change(a, i) != 0 and (n.read_by(b, i) or n.taken[b * s + i] > 0):
-                            v = 1
-                            break
+                    v = n.change(b, a)
                 if v != 0:
                     at.append(b)
                     many.append(v)

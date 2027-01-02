@@ -3,7 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ONE PATH OF A JUMP DIFFUSION dy = f dt + g dW + sum over j of c_j(t, y-) dN_j, N_j counting with the rate lambda_j(t, y): what a device thread
 or a turn of a host task runs, SP_LAUNCH turns a launch. Between two jumps the path is taken by the solver's own step (sde/step_body.mojo `sd_step`)
-on its own Brownian path, which answers any interval of ticks: a jump cuts a step in two and changes nothing of the noise.
+on its own Brownian path, which answers any interval of ticks: a jump cuts a step in two and changes nothing of the noise. This is the
+jump-adapted scheme of E. Platen (Liet. Mat. Rink. 22 (1982) 124): the steps are those of dt with the jumps' times added, and the jump stands at a
+step's end; so a method keeps the strong order it has without jumps where the rate does not depend on the state.
 
 THE TIMES OF THE JUMPS. Each channel has a unit Poisson process of its own and a clock that runs at its rate (the random time change; D.
 Anderson, J. Chem. Phys. 127 (2007) 214107): the channel jumps where the integral of its rate reaches the clock's exponential number. The rate is

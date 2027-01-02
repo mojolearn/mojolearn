@@ -90,20 +90,23 @@ d/da = y0 h (A + B), d/db = y0 (W1 B + W2 A).
 `sdeint(jump_rate=, jump_effect=)`: dy = f dt + g dW + sum_j c_j(t, y-) dN_j, N_j counting at the rate lambda_j(t, y). Code:
 `src/sde/jump_body.mojo`, `jump_run.mojo`; a call without jumps enters neither. Each channel has a unit Poisson process of its own and a
 clock that runs at its rate; the path goes by the solver's own step to the tick in which the first clock runs out, on the same Brownian
-path, and jumps there. The rate is read at a step's start and after a jump and held between: exact for a constant rate but for the tick,
+path, and jumps there: the jump-adapted scheme of E. Platen (Liet. Mat. Rink. 22 (1982) 124), with the times found by the random time change of
+D. Anderson, J. Chem. Phys. 127 (2007) 214107. The rate is read at a step's start and after a jump and held between: exact for a constant rate but for the tick,
 and for a rate that changes at the jumps alone; else the law of the times is off by the order of dt. Fixed steps alone. No gradient: a path
 is not continuous in a rate.
 
-## Reaction networks
+## Reaction networks (`mojolearn.kinetics`)
 
 | public name | what it answers |
 |---|---|
-| `sde.network_structure` | the stoichiometry, its conservation laws, rank and deficiency, the reversible pairs, the Jacobian's pattern |
-| `sde.network_program` | the rate equations, the propensities or the Langevin noise as a program |
-| `sde.simulate_network` | the jump process, by `direct`, `next_reaction` or `tau_leaping`, with the score |
-| `sde.ReactionNetwork` | the object whose methods are these three |
+| `kinetics.network_structure` | the stoichiometry, its conservation laws, rank and deficiency, the reversible pairs, the Jacobian's pattern |
+| `kinetics.network_program` | the rate equations, the propensities or the Langevin noise as a program |
+| `kinetics.simulate_network` | the jump process, by `direct`, `next_reaction` or `tau_leaping`, with the score |
+| `kinetics.ReactionNetwork` | the object whose methods are these three |
 
-Code: `src/sde/network*.mojo`, the table `mojolearn.sde.networks.v1`; verify tests: `verify_lanes.d/networks_s17.json`.
+THE MODULE has the name that is looked for: a network's rate equations are no stochastic equation. Its code stays in this unit, whose streams,
+saved programs and launches the jump process uses. Code: `src/sde/network*.mojo`, the table `mojolearn.kinetics.functions.v1`; schema:
+`functions/kinetics.json`; verify tests: `verify_lanes.d/networks_s17.json`.
 
 THE STRUCTURE is worked out in whole numbers on the host: (N | I) is brought to echelon form by rows p row - q pivot row, each divided by its
 common divisor, and the rows whose left half is 0 are the laws. A number past 2^31 is refused. The deficiency is complexes - linkage classes -
@@ -118,10 +121,19 @@ times and a hundred single reactions. `next_reaction` looks for the first clock 
 device thread, and both exact methods make again only the propensities that read what changed. More times in `ts` between the same ends
 answer the same path but for rounding, since what is left of a waiting time goes on behind a time.
 
+A REJECTED LEAP (one that would leave a count below 0) is thrown away whole; as the publication says, the length before the critical reactions
+is halved and the step begun again, with new Poisson numbers and a new time for the critical reactions, and below ten waiting times single
+reactions are taken; for a `tau` of the caller's that happens after 32 halvings. `max_steps` bounds the reactions, or the leaps and single
+reactions, of a path: one that needs more is NaN from the next time on, is counted in a warning, and is never cut short in silence.
+
+THE LAUNCHES. A path is a thread, and all paths go in one launch of 512 turns each, repeated until the last has ended; one that has ended returns
+at once. Between two launches two ints a path come home.
+
 THE SCORE. With a_r(x, c) the propensities, the log likelihood of a path is sum over the firings of log a_mu less the integral of sum_r a_r, so
 its derivative is sum (da_mu / dc) / a_mu - integral sum_r da_r / dc, and d E[f] / dc = E[f times it]. `log_ratio` is 0 with that
-derivative, so `mean(f(ys) exp(log_ratio))` has the estimator as its gradient. It is unbiased; its variance grows with the number of
-firings. A path itself has no derivative in c, and a backward through `ys` is refused. Leaps have no score: their lengths depend on c.
+derivative, so `mean(f(ys) exp(log_ratio))` has the estimator as its gradient. It is unbiased in a rate above 0 (at 0 the law of
+the paths with a larger rate is not continuous in that of the paths drawn, and the firings it would add are not seen); its variance is large by nature
+and grows with the number of firings: for n independent decays the score alone has the variance n (1 - e^(-k t)) / k^2. A path itself has no derivative in c, and a backward through `ys` is refused. Leaps have no score: their lengths depend on c.
 
 ## The financial models
 

@@ -1,7 +1,7 @@
 diff --git a/sde/network_body.mojo b/sde/network_body.mojo
 --- a/sde/network_body.mojo
 +++ b/sde/network_body.mojo
-@@ -464,3 +464,3 @@
+@@ -481,3 +481,3 @@
                  for e in range(_table(spec, NP_BY_PTR, which), _table(spec, NP_BY_PTR, which + 1)):
 -                    x[unsafe_offset=_table(spec, NP_BY_AT, e)] += Int32(_table(spec, NP_BY_MANY, e))
 +                    x[unsafe_offset=_table(spec, NP_BY_AT, e)] -= Int32(_table(spec, NP_BY_MANY, e))  # SABOTAGE (s17-stoichiometry-sign)

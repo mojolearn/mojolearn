@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF THE STOCHASTIC SOLVERS (autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_sde(operation, ask, made)`, the
-answers of the derivative rules of sde.sdeint and sde.simulate_network (sde/rules_sde.mojo) as autograd/rule_family.mojo asks a family for them. The unit `sde`
-compiles it, beside the table mojolearn.sde.functions.v1; the single library calls it from autograd/rule_rows.mojo.
+answers of the derivative rules of sde.sdeint and kinetics.simulate_network (sde/rules_sde.mojo) as autograd/rule_family.mojo asks a family for
+them. The unit `sde` compiles it, beside the tables mojolearn.sde.functions.v1 and mojolearn.kinetics.functions.v1; the single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall

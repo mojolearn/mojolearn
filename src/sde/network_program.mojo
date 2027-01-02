@@ -9,7 +9,10 @@
 
 The amounts are real numbers, so mass action is k times the product of the amounts taken, a factor a copy. Every reaction's rate is made side by
 side: with z the row (1, species), the k-th factor of every reaction is z times a matrix of 0 and 1, and a 1 where a reaction has no such factor.
-So nothing divides by an amount and the derivative at 0 is the mathematical one. A Hill law raises max(x, 1e-30), whose logarithm is finite.
+So nothing divides by an amount, and the derivative of mass action and of Michaelis and Menten's law at 0 is the mathematical one. A Hill law raises
+the two shares x / (x + K) and K / (x + K), which add up to 1: no power of an amount leaves a float32's range (1e10 to the 4th does), and one of them
+is at least 1/2, so nothing is divided by 0. A share is raised from 1e-30 on, whose logarithm is finite: at x = 0 the law's slope in x is then 0, which it is
+for n > 1 (n = 1 is 'michaelis_menten').
 
 rates: a number a reaction, or three (the constant or the largest rate, K, n) where some law is not mass action. Host, once a call; no state."""
 from sde.network import Network
@@ -117,7 +120,7 @@ def network_record(n: Network, what: Int) raises -> UmRecord:
             var under = w.node(_ADD, [over, held], none)
             var share = w.node(_DIV, [over, under], none)
             v = w.node(_MUL, [v, share], none)
-        if has_hill:  # x^n / (K^n + x^n), and 1 / (1 + 0) elsewhere
+        if has_hill:  # a^n / (a^n + b^n), a = x / (x + K), b = K / (x + K); and 1 / (1 + 1e-30) elsewhere, which is 1
             var lay = w.constant(s, m, _read(n, LAW_HILL))
             var x = w.node(_MATMUL, [z, lay], none)
             var others = w.constant(1, m, _row(n, LAW_HILL, Float32(0), Float32(1)))
@@ -128,18 +131,20 @@ def network_record(n: Network, what: Int) raises -> UmRecord:
             var own = w.node(_MUL, [power, mine], none)
             power = w.node(_ADD, [own, others], none)
             var base = w.node(_ADD, [x, others], none)
-            base = w.node(_MAXIMUM, [base, least], none)
-            var over = w.node(_POW, [base, power], none)
             var held = w.node(_MUL, [half, mine], none)
-            held = w.node(_ADD, [held, others], none)
+            var both = w.node(_ADD, [base, held], none)
+            var over = w.node(_DIV, [base, both], none)
+            over = w.node(_MAXIMUM, [over, least], none)
+            over = w.node(_POW, [over, power], none)
+            held = w.node(_DIV, [held, both], none)
+            held = w.node(_MAXIMUM, [held, least], none)
             held = w.node(_POW, [held, power], none)
-            held = w.node(_MUL, [held, mine], none)
             var under = w.node(_ADD, [held, over], none)
             var share = w.node(_DIV, [over, under], none)
             v = w.node(_MUL, [v, share], none)
     if what == PROGRAM_PROPENSITIES:
         var answer = w.node(_RESHAPE_N, [v], [0, m])
-        return w.finished(answer, m, "mojolearn.sde: the network's propensities")
+        return w.finished(answer, m, "mojolearn.kinetics: the network's propensities")
     if what == PROGRAM_RATES:
         var turn = List[Float32](capacity=m * s)
         for r in range(m):  # small-loop(the reactions)
@@ -148,7 +153,7 @@ def network_record(n: Network, what: Int) raises -> UmRecord:
         var by = w.constant(m, s, turn^)
         var sum = w.node(_MATMUL, [v, by], none)
         var answer = w.node(_RESHAPE_N, [sum], [0, s])
-        return w.finished(answer, s, "mojolearn.sde: the network's rate equations")
+        return w.finished(answer, s, "mojolearn.kinetics: the network's rate equations")
     var across = List[Float32](capacity=s * m)
     for i in range(s):  # small-loop(the species)
         for r in range(m):  # small-loop(the reactions)
@@ -159,4 +164,4 @@ def network_record(n: Network, what: Int) raises -> UmRecord:
     var root = w.node(_SQRT, [held], none)
     var cells = w.node(_MUL, [by, root], none)
     var answer = w.node(_RESHAPE_N, [cells], [0, s * m])
-    return w.finished(answer, s * m, "mojolearn.sde: the noise of the network's Langevin equation")
+    return w.finished(answer, s * m, "mojolearn.kinetics: the noise of the network's Langevin equation")

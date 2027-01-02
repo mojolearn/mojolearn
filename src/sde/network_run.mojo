@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""sde.simulate_network's paths on this library's column: on a device a thread a path, NP_LAUNCH turns a launch, repeated until every path has
+"""kinetics.simulate_network's paths on this library's column: on a device a thread a path, NP_LAUNCH turns a launch, repeated until every path has
 ended, in ranges whose workspace fits; on the host the paths dealt to the workers in contiguous ranges. One body (sde/network_body.mojo); which
-thread or worker runs a path changes no word. Between two launches the paths' ints alone come home.
+thread or worker runs a path changes no word. Paths whose events differ in number stay in one launch: one that has ended returns at once.
+Between two launches two ints a path come home, its state and its steps, by which the host decides whether another is needed: one wait for
+every NP_LAUNCH turns of the longest path, at most max_steps / NP_LAUNCH and one for every NP_LAUNCH times of ts.
 
 An array a session lends is read where it lies, and the answers of such a call stay on the device (core/device_lent.mojo). No state."""
 from std.math import ceildiv
@@ -64,15 +66,18 @@ struct NetCall(Movable):
         return self.word(NP_NT) * self.word(NP_PATHS)
 
 
-def net_kernel[METHOD: Int, PROGRAM: Bool](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ys: UF32P, scores: UF32P, first: Int32,
-                                           count: Int32, start: Int32):
-    """Path first + t on thread t, its slices t of the workspace and the ints."""
+def net_kernel[METHOD: Int, PROGRAM: Bool](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ends: IPtr, ys: UF32P, scores: UF32P,
+                                           first: Int32, count: Int32, start: Int32):
+    """Path first + t on thread t, its slices t of the workspace and the ints; its state and its steps into ends[2 t ..], which the host reads."""
     var t = launch_tid()
     if t >= Int(count):
         return
     var path = Int(first) + t
-    net_solve[METHOD, PROGRAM](y0.unsafe_offset(path * np(spec, NP_STRIDE)), prm, spec, ws.unsafe_offset(t * net_place(spec).words),
-                               iw.unsafe_offset(t * net_ints(spec)), ys, scores, path, start != Int32(0))
+    var own = iw.unsafe_offset(t * net_ints(spec))
+    net_solve[METHOD, PROGRAM](y0.unsafe_offset(path * np(spec, NP_STRIDE)), prm, spec, ws.unsafe_offset(t * net_place(spec).words), own, ys, scores,
+                               path, start != Int32(0))
+    ends[unsafe_offset=2 * t] = own[unsafe_offset=NI_STATE]
+    ends[unsafe_offset=2 * t + 1] = own[unsafe_offset=NI_TAKEN]
 
 
 def _device[METHOD: Int, PROGRAM: Bool](mut call: NetCall) raises:
@@ -102,7 +107,8 @@ def _device[METHOD: Int, PROGRAM: Bool](mut call: NetCall) raises:
     var scores = answer_words[DType.float32](ctx, call.scores, score_words, call.there)
     var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
     var iw = ctx.enqueue_create_buffer[DType.int32](most * ints)
-    var states = List[Int32](length=most * ints, fill=Int32(0))
+    var ends = ctx.enqueue_create_buffer[DType.int32](most * 2)
+    var states = List[Int32](length=most * 2, fill=Int32(0))
     var first = 0
     while first < paths:  # driver-loop: over the ranges of a call (one unless it is huge)
         var count = min(most, paths - first)
@@ -110,19 +116,20 @@ def _device[METHOD: Int, PROGRAM: Bool](mut call: NetCall) raises:
         var running = True
         while running:  # driver-loop: over the launches of NP_LAUNCH turns a path
             ctx.enqueue_function[net_kernel[METHOD, PROGRAM]](
-                y0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), ys.unsafe_ptr(), scores.unsafe_ptr(),
-                Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(ceildiv(count, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
+                y0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), ends.unsafe_ptr(), ys.unsafe_ptr(),
+                scores.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(ceildiv(count, _TPB), 1, 1),
+                block_dim=(_TPB, 1, 1))
             start = False
-            transfer_download_i32_into[_INT_POOL](ctx, iw, count * ints,
+            transfer_download_i32_into[_INT_POOL](ctx, ends, count * 2,
                                                   MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(states.unsafe_ptr())))
             running = False
             for t in range(count):  # driver-loop: over the paths' states (what the next launch has to do)
-                if Int(states[t * ints + NI_STATE]) == NET_RUNNING:
+                if Int(states[2 * t]) == NET_RUNNING:
                     running = True
                     break
-        for t in range(count):  # driver-loop: over the paths' counts (PACK)
-            call.taken[first + t] = states[t * ints + NI_TAKEN]
-            call.ended[first + t] = states[t * ints + NI_STATE]
+        for t in range(count):  # driver-loop: over the paths' ends (PACK)
+            call.ended[first + t] = states[2 * t]
+            call.taken[first + t] = states[2 * t + 1]
         first += count
     answer_land(ctx, ys, call.ys, call.rows() * call.word(NP_S), call.there, MEMBER_F32)
     answer_land(ctx, scores, call.scores, score_words, call.there, MEMBER_F32)
@@ -135,6 +142,8 @@ def _device[METHOD: Int, PROGRAM: Bool](mut call: NetCall) raises:
     _ = spec^
     _ = ws^
     _ = iw^
+    _ = ends^
+    _ = len(states)
     _ = len(call.spec)
     _ = len(call.prm)
 

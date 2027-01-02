@@ -508,5 +508,5 @@ neuralops.network_fit	owed	the last weights move with the first ones, with x, y 
 neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the coefficients are handed back
 neuralops.pino_fit	owed	as network_fit: the last weights move with the first ones, with x, y and sample_weight, through every step of Adam
 # ---- lane S17: reaction networks (simulate_network has the rule of its log_ratio; the rate equations' gradients are the solvers')
-sde.network_structure	integer	whole numbers made of two whole-number matrices
-sde.network_program	text	a program, made of two whole-number matrices and the names of the laws
+kinetics.network_structure	integer	whole numbers made of two whole-number matrices
+kinetics.network_program	text	a program, made of two whole-number matrices and the names of the laws

@@ -65,11 +65,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Reaction networks and jumps
 
-- **`sde.ReactionNetwork`** holds a network by the two whole-number matrices of its reactions. `sde.network_structure` answers its
-  stoichiometry, conservation laws, deficiency, reversible pairs and the pattern of its Jacobian, in whole numbers; `sde.network_program`
+- **`mojolearn.kinetics`**: `ReactionNetwork` holds a network by the two whole-number matrices of its reactions. `network_structure` answers its
+  stoichiometry, conservation laws, deficiency, reversible pairs and the pattern of its Jacobian, in whole numbers; `network_program`
   writes its rate equations for `integrate.solve_ivp`, its propensities, or the noise of its chemical Langevin equation for `sde.sdeint`, with
   mass action, Michaelis-Menten or Hill rates.
-- **`sde.simulate_network`** simulates it as a jump process, many paths at once, by Gillespie's direct method, by the next-reaction method or by
+- **`kinetics.simulate_network`** simulates it as a jump process, many paths at once, by Gillespie's direct method, by the next-reaction method or by
   tau-leaping, with rates by law or by a program of your own. With `return_score=True` the gradient of an expectation in the rates is estimated
   by the score function in a recording Session.
 - **`sde.sdeint` takes `jump_rate` and `jump_effect`**, which add jumps to a stochastic differential equation at rates that may depend on its state.

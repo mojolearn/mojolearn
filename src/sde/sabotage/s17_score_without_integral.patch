@@ -1,7 +1,7 @@
 diff --git a/sde/network_body.mojo b/sde/network_body.mojo
 --- a/sde/network_body.mojo
 +++ b/sde/network_body.mojo
-@@ -183,5 +183,5 @@
+@@ -192,5 +192,5 @@
                  continue
 -            var weight = -length
 +            var weight = Float32(0)  # SABOTAGE (s17-score-without-integral)

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The reaction networks of mojolearn.sde behind the C interface: the table "mojolearn.sde.networks.v1" (core/schema/functions/sde.json).
+"""mojolearn.kinetics behind the C interface: the table "mojolearn.kinetics.functions.v1" (core/schema/functions/kinetics.json). The public module is
+named after what a user looks for (chemical kinetics: the rate equations are no stochastic equation); the code stands in sde/ because the jump
+process shares this unit's streams, saved programs and paths.
 
   1 network_structure   what the two matrices alone say: the stoichiometry, the conservation laws, the deficiency, the Jacobian's pattern
   2 network_program     the rate equations, the propensities or the Langevin noise as a saved program
@@ -49,7 +51,7 @@ from usermodel.lower import um_plan_header
 from usermodel.record_save import um_record_answer
 from usermodel.words import UH_OUTN, UH_SLOTS
 
-comptime NET_FN_ABI = "mojolearn.sde.networks.v1"
+comptime NET_FN_ABI = "mojolearn.kinetics.functions.v1"
 comptime NET_FN_STRUCTURE = 1
 comptime NET_FN_PROGRAM = 2
 comptime NET_FN_SIMULATE = 3
@@ -174,7 +176,7 @@ def _table(name: String, values: List[Int], rows: Int, cols: Int) raises -> Resu
 
 def _structure(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """network_structure."""
-    var where = String("mojolearn.sde.network_structure")
+    var where = String("mojolearn.kinetics.network_structure")
     var n = _network(a, q, where)
     var rank = 0
     var laws = left_null(n, rank, where)
@@ -199,7 +201,7 @@ def _structure(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 def _program(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """network_program."""
-    var where = String("mojolearn.sde.network_program")
+    var where = String("mojolearn.kinetics.network_program")
     var n = _network(a, q, where)
     var record = network_record(n, q[unsafe_offset=_I_WHAT])
     um_record_answer(f5_lent_text(a[unsafe_offset=_T_PATH], q[unsafe_offset=_I_PATH_BYTES]), record, result)
@@ -220,7 +222,7 @@ def _notices(call: NetCall, mut fields: List[ResultArray], where: String) raises
         many += 1 if how == NET_TOO_MANY else 0
     var texts = List[String]()
     if long > 0:
-        texts.append(where + ": " + String(long) + " paths had not reached the last time after max_steps steps: their later times are NaN")
+        texts.append(where + ": " + String(long) + " paths needed more than max_steps reactions or leaps to reach the last time: their later times are NaN")
     if many > 0:
         texts.append(where + ": " + String(many) + " paths passed 16777216 copies of a species, the most a float32 counts: their later times are NaN")
     if len(texts) > 0:
@@ -229,7 +231,7 @@ def _notices(call: NetCall, mut fields: List[ResultArray], where: String) raises
 
 def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """simulate_network."""
-    var where = String("mojolearn.sde.simulate_network")
+    var where = String("mojolearn.kinetics.simulate_network")
     var n = _network(a, q, where)
     var s = n.species
     if a[unsafe_offset=_A_RATES] == 0 or a[unsafe_offset=_A_Y0] == 0 or a[unsafe_offset=_A_TS] == 0:
@@ -370,10 +372,10 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
 
 def net_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                     sink: NativeDescriptorError) abi("C") -> Int:
-    """The entry of "mojolearn.sde.networks.v1" (module note)."""
+    """The entry of "mojolearn.kinetics.functions.v1" (module note)."""
     try:
         if na != NET_FN_ADDRESSES or np != NET_FN_INTS or nf != NET_FN_FLOATS or not aa or not pp or not ff or not result:
-            raise Error("RuntimeError: mojolearn sde networks entry: the request layout differs")
+            raise Error("RuntimeError: mojolearn kinetics entry: the request layout differs")
         var a = f5_ints(aa)
         var q = f5_ints(pp)
         if operation == NET_FN_STRUCTURE:
@@ -383,7 +385,7 @@ def net_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         elif operation == NET_FN_SIMULATE:
             _simulate(a, q, f5_floats(ff), result)
         else:
-            raise Error("RuntimeError: mojolearn sde networks entry: unknown operation " + String(operation))
+            raise Error("RuntimeError: mojolearn kinetics entry: unknown operation " + String(operation))
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

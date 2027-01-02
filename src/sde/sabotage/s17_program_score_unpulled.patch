@@ -1,7 +1,7 @@
 diff --git a/sde/network_body.mojo b/sde/network_body.mojo
 --- a/sde/network_body.mojo
 +++ b/sde/network_body.mojo
-@@ -171,3 +171,3 @@
+@@ -180,3 +180,3 @@
                  continue
 -            adj[unsafe_offset=answer + r] = -length
 +            adj[unsafe_offset=answer + r] = Float32(0)  # SABOTAGE (s17-program-score-unpulled)

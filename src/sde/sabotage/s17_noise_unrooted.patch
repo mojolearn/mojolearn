@@ -1,7 +1,7 @@
 diff --git a/sde/network_program.mojo b/sde/network_program.mojo
 --- a/sde/network_program.mojo
 +++ b/sde/network_program.mojo
-@@ -158,3 +158,3 @@
+@@ -163,3 +163,3 @@
      var held = w.node(_RELU, [v], none)
 -    var root = w.node(_SQRT, [held], none)
 +    var root = w.node(_RELU, [held], none)  # SABOTAGE (s17-noise-unrooted)

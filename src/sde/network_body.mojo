@@ -11,7 +11,8 @@ turns a launch. Where a launch ends changes no word: what a path needs lies in i
   tau_leaping     Y. Cao, D. Gillespie, L. Petzold, J. Chem. Phys. 124 (2006) 044109: a leap during which no propensity changes by more than about
                   epsilon of itself; the reactions within ten firings of using up what they take fire one at a time; where a leap would be
                   shorter than ten waiting times a hundred single reactions are taken instead. A leap that would make a count negative is
-                  halved and drawn again.
+                  rejected whole: half the length is tried with new numbers, the critical reactions' time among them, and below ten waiting times
+                  (of a given tau: after 32 halvings) single reactions are taken.
 
 THE COUNTS are whole numbers (int32), so what the stoichiometry conserves is conserved to the last one. After a reaction only the propensities
 that read what it changed are made again. THE TIMES of ts cut no waiting time: what is left of it goes on behind a time, so more times between
@@ -23,7 +24,11 @@ r + R l of the leaps' stream, l the rows drawn so far.
 
 THE SCORE, the derivative of the path's log likelihood in the rates c: with a_r the propensities,
     d log L / dc = sum over the firings of (da_mu / dc) / a_mu - the integral of sum_r da_r / dc.
-Both exact methods draw from the same law, so it is one sum for both.
+Both exact methods draw from the same law, so it is one sum for both. (Each firing has the density a_mu exp(-the integral of the sum); its
+logarithm's derivative is the line above. At a rate of 0 the reaction never fires and its first term is not seen: the estimate wants rates above 0.)
+
+THE CHOICE of the direct method has 24 bits, as a float32's share of the sum: a reaction whose share is under about 1e-6 of it is chosen
+at a rate that is off by 2^-24 of the sum. Next reaction draws each reaction's own clock and has no such floor.
 
 ARITHMETIC: usermodel/arith.mojo's seams, sums in the order of the reactions. One thread; the caller's words only; no allocation."""
 from checks.numerics import _nd_inf, _nd_nan
@@ -118,6 +123,10 @@ def _slope(spec: IPtr, prm: UF32P, x: IPtr, r: Int, which: Int) -> Float32:
     var share = udiv(Float32(1), uadd(Float32(1), q))
     if which == 0:
         return share
+    if half == Float32(0):  # (q is K^n / x^n: at K = 0 its slope in K is 1 / x for n = 1, 0 above it and infinite below; in n it is 0)
+        if which == 2 or power == Float32(0) or power > Float32(1):
+            return Float32(0)
+        return -udiv(top, v) if power == Float32(1) else -_nd_inf()
     # d/dq of V / (1 + q) is -V share^2; dq/dK = n q / K and dq/dn = q log(K / x)
     var pull = umul(umul(top, share), umul(share, q))
     if which == 1:
@@ -260,7 +269,10 @@ def _leap_length(spec: IPtr, prm: UF32P, ws: UF32P, x: IPtr, P: NetPlace) -> Flo
 @always_inline
 def _leap(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: NetPlace, draws: RandStream, leaps: RandStream) -> Bool:
     """One leap: the counts moved and the time taken off P.left, whose 0 says that the next time of ts is reached. False: nothing was
-    done, and single reactions have to be taken."""
+    done, and single reactions have to be taken (or none can: nothing more will fire, and no leap is counted for it)."""
+    var total = ws[unsafe_offset=P.total]
+    if not (total > Float32(0)):
+        return False
     var species = np(spec, NP_S)
     var reactions = np(spec, NP_R)
     var x = iw.unsafe_offset(NI_HEAD)
@@ -280,33 +292,32 @@ def _leap(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: NetPlace, draws: RandS
             continue
         ws[unsafe_offset=P.clock + r] = Float32(0)
         largest = rate if rate > largest else largest
-    var total = ws[unsafe_offset=P.total]
     var left = ws[unsafe_offset=P.left]
-    var length = left  # (nothing can fire: the counts stay to the next time)
-    if total > Float32(0):
-        if np(spec, NP_FIXED) != 0:
-            length = prm[unsafe_offset=NF_TAU]
-        else:
-            length = _leap_length(spec, prm, ws, x, P)
-            if length < udiv(_SHORT, total):
-                return False
-    length = left if left < length else length
-    if umul(largest, length) > _MOST_MEAN:
-        length = udiv(_MOST_MEAN, largest)
-    var chosen = -1
-    if apart > Float32(0):
-        var w = rs_block(draws, UInt64(Int(iw[unsafe_offset=NI_DRAWN])))
-        iw[unsafe_offset=NI_DRAWN] += Int32(1)
-        var wait = udiv(rs_exponential_word(w[0], Float32(1)), apart)
-        if wait < length:
-            length = wait
-            var target = umul(rs_unit(w[1]), apart)
-            var sum = Float32(0)
-            for r in range(reactions):
-                if ws[unsafe_offset=P.clock + r] < Float32(0) and (chosen < 0 or not (target < sum)):
-                    chosen = r
-                    sum = uadd(sum, ws[unsafe_offset=P.rate + r])
+    var most = prm[unsafe_offset=NF_TAU]  # (the leap without the critical reactions: the publication's tau')
+    var least = Float32(0)
+    if np(spec, NP_FIXED) == 0:
+        most = _leap_length(spec, prm, ws, x, P)
+        least = udiv(_SHORT, total)
     for _ in range(_HALVINGS):  # small-loop(the leap, then its halves)
+        if most < least:
+            return False
+        var length = left if left < most else most
+        if umul(largest, length) > _MOST_MEAN:
+            length = udiv(_MOST_MEAN, largest)
+        most = umul(length, Float32(0.5))  # (the next try's, where this one is rejected)
+        var chosen = -1
+        if apart > Float32(0):
+            var w = rs_block(draws, UInt64(Int(iw[unsafe_offset=NI_DRAWN])))
+            iw[unsafe_offset=NI_DRAWN] += Int32(1)
+            var wait = udiv(rs_exponential_word(w[0], Float32(1)), apart)
+            if wait < length:
+                length = wait
+                var target = umul(rs_unit(w[1]), apart)
+                var sum = Float32(0)
+                for r in range(reactions):
+                    if ws[unsafe_offset=P.clock + r] < Float32(0) and (chosen < 0 or not (target < sum)):
+                        chosen = r
+                        sum = uadd(sum, ws[unsafe_offset=P.rate + r])
         var row = Int(iw[unsafe_offset=NI_LEAPS])
         iw[unsafe_offset=NI_LEAPS] = Int32(row + 1)
         for r in range(reactions):
@@ -333,8 +344,6 @@ def _leap(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: NetPlace, draws: RandS
                 x[unsafe_offset=i] = tried[unsafe_offset=i]
             ws[unsafe_offset=P.left] = usub(left, length) if length < left else Float32(0)
             return True
-        length = umul(length, Float32(0.5))
-        chosen = -1
     return False
 
 
@@ -436,7 +445,11 @@ def net_solve[METHOD: Int, PROGRAM: Bool](y0: UF32P, prm: UF32P, spec: IPtr, ws:
             iw[unsafe_offset=NI_FIRED] = Int32(FIRED_NONE)
         var crossed = False
         var moved = False
+        var full = Int(iw[unsafe_offset=NI_TAKEN]) >= np(spec, NP_MOST)
         comptime if METHOD == SSA_LEAP:
+            if full and ws[unsafe_offset=P.total] > Float32(0):
+                state = NET_TOO_LONG
+                break
             if Int(iw[unsafe_offset=NI_EXACT]) == 0:
                 var leaps = rs_stream_words(draws.seed_lo, draws.seed_hi, draws.stream_lo, NET_LEAP_PURPOSE)
                 if _leap(spec, prm, ws, iw, P, draws, leaps):
@@ -449,10 +462,14 @@ def net_solve[METHOD: Int, PROGRAM: Bool](y0: UF32P, prm: UF32P, spec: IPtr, ws:
             var left = ws[unsafe_offset=P.left]
             var wait = _next[METHOD](spec, ws, iw, P, draws)
             crossed = not (wait <= left)
+            if full and not crossed:  # (one more would be over max_steps)
+                state = NET_TOO_LONG
+                break
             var length = left if crossed else wait
             var which = -1 if crossed else _chosen[METHOD](spec, ws, iw, P)
-            if scored:
-                _add_score[PROGRAM](spec, prm, ws, x, P, length, which)
+            comptime if METHOD != SSA_LEAP:  # (a leap has no score, and its kernel no reverse sweep)
+                if scored:
+                    _add_score[PROGRAM](spec, prm, ws, x, P, length, which)
             comptime if METHOD == SSA_NEXT:
                 for r in range(reactions):
                     var rest = usub(ws[unsafe_offset=P.clock + r], umul(ws[unsafe_offset=P.rate + r], length))
@@ -487,9 +504,6 @@ def net_solve[METHOD: Int, PROGRAM: Bool](y0: UF32P, prm: UF32P, spec: IPtr, ws:
                 state = NET_DONE
                 break
             ws[unsafe_offset=P.left] = prm[unsafe_offset=NF_HEAD + at - 1]
-        elif Int(iw[unsafe_offset=NI_TAKEN]) >= np(spec, NP_MOST):
-            state = NET_TOO_LONG
-            break
     if state != NET_RUNNING and state != NET_DONE:
         for row in range(at, nt):  # driver-loop: over the times the path did not reach
             var first = row * np(spec, NP_PATHS) + path

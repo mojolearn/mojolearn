@@ -23,7 +23,7 @@ comptime _NOT_FINITE = "a path of the solve is not finite, and has no derivative
 
 
 def sde_rule_find(name: String) -> Int:
-    if name == "sde.simulate_network":
+    if name == "kinetics.simulate_network":
         return NETWORK_RULE
     return SDE_RULE if name == "sde.sdeint" else -1
 
@@ -33,7 +33,7 @@ def sde_rule_words(name: String) -> String:
     if name == "sde.sdeint":
         return String(". Its rule serves y0 and args; the times ts have no gradient, since the Brownian path is a function of their ends; and a solve "
                       + "with jumps has none, since moving a rate moves the times of the jumps and a path is not continuous in them")
-    if name == "sde.simulate_network":
+    if name == "kinetics.simulate_network":
         return String(". A path of counts has no derivative in the rates: it stays as it is until a reaction fires at another time or another one fires, "
                       + "and then it jumps. The gradient of an expectation is estimated instead: ask return_score=True, and weigh what is averaged by "
                       + "exp(log_ratio), whose gradient in the rates is the score; detach ys. The counts y0 and the times ts have no gradient")
@@ -110,7 +110,7 @@ def sde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
 
 
 def network_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """sde.simulate_network's log_ratio, its second output: log L(rates) - log L(the rates the paths were drawn at), 0 there, whose gradient is the
+    """kinetics.simulate_network's log_ratio, its second output: log L(rates) - log L(the rates the paths were drawn at), 0 there, whose gradient is the
     scores the same call answered: sum over times and paths of the gradient that reached it times the score. So with mean(f(ys) exp(log_ratio)) the
     backward gives the score-function estimator of the gradient of E[f], the draws held. Nothing is simulated again. False for every other output:
     a path is no continuous function of the rates (`sde_rule_words`)."""

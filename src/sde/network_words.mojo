@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE WORDS OF ONE CALL of sde.simulate_network, a leaf: the call's ints (NP_*, then the tables they place), its float block (NF_*, the lengths
+"""THE WORDS OF ONE CALL of kinetics.simulate_network, a leaf: the call's ints (NP_*, then the tables they place), its float block (NF_*, the lengths
 between the times, a caller's program, the rates), a path's ints (NI_*) and where a path's floats are (`NetPlace`). Written by
 sde/network_entry.mojo, read by the bodies on every column."""
 from usermodel.arith import UF32P
@@ -35,7 +35,7 @@ comptime NP_BY_MANY = 22
 comptime NP_OF_PTR = 23      # S + 1, then the reactions that change a species and by how many
 comptime NP_OF_AT = 24
 comptime NP_OF_MANY = 25
-comptime NP_NEXT_PTR = 26    # R + 1, then the reactions whose propensity reads what a reaction changes
+comptime NP_NEXT_PTR = 26    # R + 1, then the reactions whose propensity reads what a reaction changes (none under a caller's program)
 comptime NP_NEXT_AT = 27
 comptime NP_ORDER = 28       # S: the highest order of a reaction that reads the species (0: none does)
 comptime NP_COPIES = 29      # S: how many of it that reaction takes; -1 less that where a Hill law reads it too

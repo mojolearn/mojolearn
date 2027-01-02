@@ -5,7 +5,7 @@ Five modules solve systems that [`integrate.solve_ivp`](optimize.md) does not ta
 | Equation | Function |
 |---|---|
 | With noise, and with jumps: `dy = f(t, y) dt + g(t, y) dW` | `sde.sdeint` |
-| Of reacting species, as rates or as counts that jump | `sde.ReactionNetwork` |
+| Of reacting species, as rates or as counts that jump | `kinetics.ReactionNetwork` |
 | With algebraic equations beside the differential ones: `F(t, y, dy/dt) = 0`, or `M dy/dt = f(t, y)` with a singular `M` | `dae.solve_dae` |
 | With the state at earlier times: `dy/dt = f(t, y(t), y(t - tau))` | `dde.solve_dde` |
 | Driven by a path made from data: `dz = f(t, z) dX` | `cde.cdeint` |
@@ -46,14 +46,14 @@ W, U = sde.brownian_interval(0.0, 1.0, n_paths=1000, random_state=7)   # the sam
 
 ## Reaction networks
 
-A network is two matrices of whole numbers, a row a reaction and a column a species: how many of each a reaction takes, and how many it
-makes. It can be solved as rate equations, with the noise of the chemical Langevin equation, or as the jump process it is where
+In `mojolearn.kinetics` a network is two matrices of whole numbers, a row a reaction and a column a species: how many of each a reaction takes,
+and how many it makes. It can be solved as rate equations, with the noise of the chemical Langevin equation, or as the jump process it is where
 counts are small:
 
 ```python
-from mojolearn import integrate
+from mojolearn import integrate, kinetics
 
-pairs = sde.ReactionNetwork(reactants=[[2, 0], [0, 1]], products=[[0, 1], [2, 0]])      # 2 A <-> B
+pairs = kinetics.ReactionNetwork(reactants=[[2, 0], [0, 1]], products=[[0, 1], [2, 0]]) # 2 A <-> B
 print(pairs.structure().conservation_laws)                                              # [[1 2]]: A + 2 B never changes
 
 fun = optimize.UserObjective(pairs.to_program())
@@ -67,7 +67,8 @@ print(counts.shape)                                                             
 * `method` is `'direct'` or `'next_reaction'`, both exact, or `'tau_leaping'`, which takes many reactions at once where counts are large.
 * For stiff kinetics give `solve_ivp` the pattern `structure().jac_sparsity`, as a sparse array.
 * The rate equations carry gradients in the rates. A path of counts has none; with `return_score=True` the gradient of an expectation is
-  estimated in a recording session from `mean(f(counts) * exp(log_ratio))`, the counts detached.
+  estimated in a recording session from `mean(f(counts) * exp(log_ratio))`, the counts detached. The estimate varies widely by nature, the
+  more so the more reactions fire: take many paths, and take a constant near the mean off `f`.
 
 ## Differential-algebraic equations
 
