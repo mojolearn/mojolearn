@@ -15,7 +15,8 @@ in k), are 0 in a direction of q alone, so a part's second derivatives have a sc
 T's likewise.
 
 Host, once a call: a pass over a small program's instructions. No state."""
-from usermodel.arith import int_word, word_int
+from optimize.stepper_field import stepper_int
+from usermodel.arith import word_int
 from usermodel.lower import um_plan_header
 from usermodel.words import (
     UH_CONST, UH_INST, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_C, UI_DST, UI_K, UI_OP, UI_R, UI_SAC, UI_SAR, UI_SBC, UI_SBR, UI_WORDS,
@@ -97,11 +98,12 @@ def split_classes(plan: List[Float32], n: Int, mut classes: List[Int]) -> Int:
     return _read(slots, um_plan_header(plan, UH_OUT), 1, 0, um_plan_header(plan, UH_OUTN), 1)
 
 
-def split_without(plan: List[Float32], classes: List[Int], left: Int) -> List[Float32]:
-    """The plan without the instructions whose values are of class `left` (module note THE PARTS)."""
-    var first = um_plan_header(plan, UH_INST)
-    var count = um_plan_header(plan, UH_NINST)
-    var made = List[Float32](capacity=len(plan))
+def split_without[W: DType, //](plan: List[Scalar[W]], classes: List[Int], left: Int) -> List[Scalar[W]]:
+    """The plan without the instructions whose values are of class `left` (module note THE PARTS). W: the word of the solve, in which the plan
+    stands (usermodel/lower.mojo `um_widen_plan` keeps every word's place)."""
+    var first = word_int[W](plan[UH_INST])
+    var count = word_int[W](plan[UH_NINST])
+    var made = List[Scalar[W]](capacity=len(plan))
     for e in range(first):  # admission: the header and the inputs
         made.append(plan[e])
     var kept = 0
@@ -111,8 +113,8 @@ def split_without(plan: List[Float32], classes: List[Int], left: Int) -> List[Fl
         kept += 1
         for e in range(UI_WORDS):  # small-loop(an instruction's words)
             made.append(plan[first + s * UI_WORDS + e])
-    made[UH_NINST] = int_word(kept)
-    made[UH_CONST] = int_word(len(made))
-    for e in range(um_plan_header(plan, UH_CONST), len(plan)):  # admission: the program's constants
+    made[UH_NINST] = stepper_int[W](kept)
+    made[UH_CONST] = stepper_int[W](len(made))
+    for e in range(word_int[W](plan[UH_CONST]), len(plan)):  # admission: the program's constants
         made.append(plan[e])
     return made^

@@ -1,8 +1,8 @@
 diff --git a/mechanics/run.mojo b/mechanics/run.mojo
 --- a/mechanics/run.mojo
 +++ b/mechanics/run.mojo
-@@ -29,3 +29,3 @@
-         mech_solve[Self.IMPLICIT](
+@@ -34,3 +34,3 @@
+         mech_solve[Self.IMPLICIT, Self.E](
 -            a.unsafe_offset(item * both * hp(p, HP_Y_EACH)), b.unsafe_offset(item * hp(p, HP_K) * hp(p, HP_K_EACH)), d, p,
 +            a.unsafe_offset(item * both * hp(p, HP_Y_EACH)), b, d, p,  # SABOTAGE (s6-one-row-of-args)
              e.unsafe_offset(slot * hp(p, HP_WORDS)), q.unsafe_offset(slot * hp_wide(p)), f.unsafe_offset(slot * hp(p, HP_KEEP) * both),

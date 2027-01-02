@@ -1,8 +1,8 @@
 diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
 --- a/mechanics/solve_entry.mojo
 +++ b/mechanics/solve_entry.mojo
-@@ -135,3 +135,3 @@
+@@ -137,3 +137,3 @@
          if q[unsafe_offset=MI_TOL_GIVEN] != 0:
 -            self.tol = f[unsafe_offset=MF_TOL]
-+            self.tol = f[unsafe_offset=MF_TOL] * 0.0 + self.tol  # SABOTAGE (s6-tol-unread)
++            self.tol = 2.384185791015625e-07  # SABOTAGE (s6-tol-unread)
              if not (self.tol > 0.0 and self.tol < 1.0):

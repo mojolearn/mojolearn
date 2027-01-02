@@ -491,6 +491,8 @@ struct _ChainFlow[DENSE: Bool](SplitFlow):
     """A chain's two flows (core/split_flow.mojo): the kick by the log density's gradient `g`, the drift by M^-1 r, the gradient and the
     log density `lp` at the new point. (Pointers with the untracked origin: bayes/models.mojo ModelPtr.)"""
 
+    comptime W = DType.float32
+
     var m: ModelView
     var th: ModelPtr
     var r: ModelPtr

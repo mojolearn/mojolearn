@@ -1,0 +1,7 @@
+diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
+--- a/mechanics/solve_entry.mojo
++++ b/mechanics/solve_entry.mojo
+@@ -325,2 +325,2 @@
+-    if not network and q[unsafe_offset=MI_WORD] == STEPPER_FLOAT64:  # which word, one test a call
++    if network and q[unsafe_offset=MI_WORD] == STEPPER_FLOAT64:  # SABOTAGE s10c-hamiltonian-dtype-unread
+         _integrate[E, DType.uint64](col, a, q, f, network, result)

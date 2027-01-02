@@ -1810,7 +1810,7 @@ one state or a batch. What is left, each able to start at once:
 integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with every method,
 its `dense_output` and `OdeSolution`, the six solver classes, `integrate.odeint`, every integrator of `integrate.ode`, `cde.cdeint` and its interpolations, `sde.sdeint` and
 `brownian_interval`, the meshes and assemblies of `fem`, every solver of `pde` (the Fourier pass of `x_fft/` is over the word too), and
-`dde.solve_dde`, `dae.solve_dae` and `dae.consistent_initial_conditions`. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
+`dde.solve_dde`, `mechanics.solve_hamiltonian`, `dae.solve_dae` and `dae.consistent_initial_conditions`. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
 refused in words. What is left:
 
 1. The unit of large stiff states (`stiff/`, `optimize/stiff_call.mojo`), which refuses `dtype='float64'` today.

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE REQUEST of the table "mojolearn.mechanics.functions.v1" (core/schema/functions/mechanics.json), a leaf.
 
-  addresses 0 the states, 1 args or a network's weights, 2 the given gradient, 3 that in an energy, 5 the targets (float32); 4 the times (float64)
+  addresses 0 the states, 1 args or a network's weights, 2 the given gradient, 3 that in an energy, 5 the targets (float32; of solve_hamiltonian float64 too); 4 the times (float64)
   ints      k array k's rank, 8 + 8 k .. its extents, 64 + k its dtype word (cde/request.mojo's places, whose readers are called), then MI_*
   floats    MF_*"""
 from cde.request import given_there
@@ -19,6 +19,7 @@ comptime MA_GIVEN_ENERGY = 3
 comptime MA_T = 4
 comptime MA_TARGETS = 5
 
+comptime MI_WORD = 70            # solve_hamiltonian's dtype: 0 None, 1 'float32', 2 'float64' (lane S10c)
 comptime MI_HAMILTONIAN = 71
 comptime MI_METHOD = 72          # MECH_*
 comptime MI_ORDER_GIVEN = 73
