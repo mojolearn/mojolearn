@@ -1,0 +1,8 @@
+diff --git a/coupling/record.mojo b/coupling/record.mojo
+--- a/coupling/record.mojo
++++ b/coupling/record.mojo
+@@ -427,3 +427,3 @@
+     if parts.apart:
+-        return inside.some(p, w, values, parts.writes, parts.write_counts)
++        return inside.some(p, w, values, parts.states, parts.state_counts)  # SABOTAGE s16-rate-for-the-write
+     return w.rows_of(inside.answer(p, w, values), p.n, p.writes)

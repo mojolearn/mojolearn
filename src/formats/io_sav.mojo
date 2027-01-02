@@ -32,7 +32,8 @@ from core.result_array import result_shaped
 from core.result_keys import answer_text_key
 from formats.formats_io import mi_i32, mi_i64, mi_inflate, mi_u32
 from formats.io_mat_read import mat_stored_bytes
-from formats.io_words import IoAnswer, io_text
+from formats.io_words import IoAnswer
+from formats.text_parts import io_text
 
 #: how deep structures and pointers are followed, and how many values behind pointers one file may ask for
 comptime _DEEPEST = 64

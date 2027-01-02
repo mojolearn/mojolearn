@@ -4,8 +4,9 @@
 compile took 231 s; capi/split/unit_cluster.mojo CUT ON 2026-12-28; core/split_unit.mojo): Spectral
 (spectral/member_route_rows_spectral.mojo: its route word), with core/member_route_resolve.mojo's statements for it,
 and the sparse.linalg function tables (lane w740: the Krylov solvers, and eigsh and svds on this unit's Lanczos and
-LOBPCG). It answers two calls of other units into the same code: UMAP's spectral start (spectral/seam_umap_spectral.mojo)
-and one operation of the sparse.linalg entry for Ridge's named solvers (spectral/seam_sparse_linalg.mojo). Exports
+LOBPCG). It answers three calls of other units into the same code: UMAP's spectral start (spectral/seam_umap_spectral.mojo),
+one operation of the sparse.linalg entry for Ridge's named solvers (spectral/seam_sparse_linalg.mojo) and a Krylov solve of a matrix
+known only by its product, for the nonlinear solves of finite elements (spectral/seam_called_solve.mojo). Exports
 `mjunit_spectral_v1` only.
 
 WHAT IT HOLDS. The spectral fit, assignment and preparation entries, the member, and the sparse solvers' entries: one
@@ -58,6 +59,10 @@ from core.seam_ids_u3 import SEAM_SPARSE_LINALG
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call_spans
 from spectral.sparse_linalg_fn_entry import sparse_linalg_fn_v1
+# lane S12: a solve of a matrix known only by its product, for fem's nonlinear solves (seam 629, spectral/seam_called_solve.mojo)
+from core.seam_ids_u3 import SEAM_CALLED_SOLVE
+from spectral.called_run import called_solve
+from spectral.called_words import CalledAsk
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from spectral.archive_unit_spectral import archive_unit_spectral_answer
@@ -100,6 +105,13 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
                 split_int(aa, na, 0), split_int(pp, np, 2), split_int(aa, na, 1), split_int(pp, np, 3),
                 split_int(aa, na, 2), split_int(pp, np, 4), output)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = answer
+        return
+    if seam == SEAM_CALLED_SOLVE:  # lane S12 (id 629): one linear solve of a nonlinear finite element solve, on this library's column
+        ref ask = MutPointer[CalledAsk, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[]
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            called_solve[False](ask)
+        else:
+            called_solve[True](ask)
         return
     # THE COLUMN GUARD (capi/split/unit_nbr.mojo `_entry_code`): the device start launches device kernels, so it is
     # referenced only in a GPU build

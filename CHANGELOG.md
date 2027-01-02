@@ -28,6 +28,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Saved programs may slice, join and pad** (`slice`, `cat`, `pad` of a Session) in every solver that evaluates them, with gradients.
 - `integrate.forward_sensitivity` and `integrate.multiple_shooting` integrate up to 16384 values, states and derivatives together (1024 before).
 
+### Coupled problems
+
+- **`coupling.solve_coupled`** advances two saved programs, each with a state and a step of its own, that exchange what they write: explicit and
+  implicit schemes, serial and parallel, with relaxation, Aitken's factor or the interface quasi-Newton method, substeps, and Lie's and Strang's
+  splittings of one equation. Batches of starts and of `args` are solved at once. Answers carry gradients in the start, `args`, the first reads and
+  the transfers, through an implicit window by implicit differentiation; **`coupling.solve_coupled_vjp`** answers them without a Session.
+- **`coupling.coupled_program`** joins two rates and their exchange in one program for `integrate.solve_ivp`, `optimize.root` and the other solvers;
+  with `kind="form"` two finite element forms in one block system for `fem.solve`.
+- **`coupling.transfer_matrix`** carries a field between meshes of intervals, triangles or tetrahedra as a sparse matrix: by its values, or by a
+  projection that keeps its integral.
+
 ### Hybrid dynamical systems
 
 - **`integrate.solve_ivp(reset=, event_times=)`**: an event, or a given time, changes the state, and the integration goes on from
@@ -774,6 +785,16 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - In a recording Session an assembled matrix and vector carry gradients in the coefficients, the source, the mesh's points and a
   program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
   gradient of a solution through the solve.
+- Weak forms of your own, linear or not: **`fem.assemble_residual`** takes saved programs that answer the coefficients of the test function and of its
+  gradient, over cells, over tagged boundary facets and over the facets between cells. **`fem.assemble_jacobian`** is its derivative as a csr matrix,
+  **`fem.residual_jvp`** and **`fem.residual_vjp`** its products with no matrix made; no derivative is written by hand.
+- **`fem.solve`** solves such a form by Newton's method with a sparse factorization or a Krylov solver on the products, preconditioned by a second form
+  where one is given; its solution carries gradients in the held values, fields, args and the mesh by one adjoint solve (**`fem.solve_vjp`**).
+- Elements of degree 3 on simplices, mixed spaces such as Taylor and Hood's, discontinuous elements, curves and surfaces in space, and cells of curved
+  geometry.
+- **`fem.estimate_error`** (the equation's residual, or a recovered gradient), **`fem.mark_cells`** and `fem.refine` with `marked` refine a mesh where it is
+  needed and keep neighbours face to face; **`fem.evaluate`** reads a solution at any places, the nodes of the finer mesh among them.
+- **`fem.read_mesh`** and **`fem.write_mesh`** read and write Gmsh's `.msh` and legacy VTK files.
 
 ### Convex optimization layers
 

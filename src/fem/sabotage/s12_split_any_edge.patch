@@ -1,0 +1,9 @@
+diff --git a/fem/refine_cells.mojo b/fem/refine_cells.mojo
+--- a/fem/refine_cells.mojo
++++ b/fem/refine_cells.mojo
+@@ -87,4 +87,4 @@
+                 var e = edges[fr_pair(x, y)]
+-                if fr_is_cut(i, offsets, e) and (edge < 0 or fr_before(u, lengths, e, edge)):
++                if fr_is_cut(i, offsets, e) and edge < 0:  # SABOTAGE (s12-split-any-edge)
+                     first = a
+                     second = b

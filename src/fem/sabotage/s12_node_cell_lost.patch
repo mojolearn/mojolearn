@@ -1,0 +1,9 @@
+diff --git a/fem/refine_cells.mojo b/fem/refine_cells.mojo
+--- a/fem/refine_cells.mojo
++++ b/fem/refine_cells.mojo
+@@ -239,4 +239,4 @@
+             for k in range(q.a2):
+-                i.lower_to(q.a3 + Int(i.load(q.a1 + t * q.a2 + k)), Int32(t))
++                i.raise_to(q.a3 + Int(i.load(q.a1 + t * q.a2 + k)), Int32(t))  # SABOTAGE (s12-node-cell-lost)
+         elif STEP == FR_HELD:
+             if Int(i.load(q.a1 + t)) == FR_NO_CELL:

@@ -1,0 +1,10 @@
+diff --git a/coupling/window.mojo b/coupling/window.mojo
+--- a/coupling/window.mojo
++++ b/coupling/window.mojo
+@@ -76,5 +76,5 @@
+         if self.given:
+             col.cells[RowProduct[ADD]](members * self.cols, 4 * (self.entries // self.cols + 1), StiffArgs(n=self.cols, i0=apart, i2=wide, i3=at),
+-                                       StiffWords(a=to, b=source, c=self.back.c, p=self.back.p, q=self.back.q))
++                                       StiffWords(a=to, b=source, c=self.words.c, p=self.words.p, q=self.words.q))  # SABOTAGE s16-transpose-forward
+         else:
+             col.cells[PartMoved[ADD]](members * self.cols, 1, StiffArgs(n=self.cols, i0=apart, i2=wide, i3=at), StiffWords(a=to, b=source))

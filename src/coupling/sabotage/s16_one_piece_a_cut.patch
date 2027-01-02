@@ -1,0 +1,12 @@
+diff --git a/coupling/transfer_cells.mojo b/coupling/transfer_cells.mojo
+--- a/coupling/transfer_cells.mojo
++++ b/coupling/transfer_cells.mojo
+@@ -436,7 +436,7 @@
+                 u.store(at + 12, UInt64(cuts + 1))
+                 waiting += 1
+                 continue
+-            for path in range(1 << d):  # a path's step s goes along the cuts where its bit s is 1, as many as there are vertices outside
++            for path in range((1 << d) // 2 + 1):  # SABOTAGE s16-one-piece-a-cut
+                 var along = 0
+                 for b in range(d):
+                     along += (path >> b) & 1

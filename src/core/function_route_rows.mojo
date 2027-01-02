@@ -295,6 +295,8 @@ from assimilation.function_rows_ensemble import fn_ensemble_route_serves, fn_ens
 from flow.function_rows_flow import fn_flow_route_serves, fn_flow_route, FN_FLOW_ROUTE_TABLES
 # lane S9: the method of lines (mol/mol_entry.mojo; the unit mol serves it and holds nothing else)
 from mol.function_rows_mol import fn_mol_route_serves, fn_mol_route, FN_MOL_ROUTE_TABLES
+# lane S16: coupled problems (coupling/coupling_entry.mojo; the unit coupling serves it and holds nothing else)
+from coupling.function_rows_coupling import fn_coupling_route_serves, fn_coupling_route, FN_COUPLING_ROUTE_TABLES
 # lane S13: integrate's equation systems (equations/equations_entry.mojo; the unit equations serves them and holds nothing else)
 from equations.function_rows_equations import fn_equations_route_serves, fn_equations_route, FN_EQUATIONS_ROUTE_TABLES
 
@@ -550,6 +552,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_flow_route(table)
     if fn_mol_route_serves(table):  # lane S9
         return fn_mol_route(table)
+    if fn_coupling_route_serves(table):  # lane S16
+        return fn_coupling_route(table)
     if fn_equations_route_serves(table):  # lane S13
         return fn_equations_route(table)
     if fn_vi_route_serves(table):  # lane w1298
@@ -605,4 +609,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_TENSOR_ROUTE_TABLES + ", " + FN_TSML_ROUTE_TABLES
         + ", " + FN_CAUSALX_ROUTE_TABLES + ", " + FN_RECSYS_ROUTE_TABLES
         + ", " + FN_STREAMING_ROUTE_TABLES + ", " + FN_BANDITS_ROUTE_TABLES
-        + ", " + FN_MOL_ROUTE_TABLES)
+        + ", " + FN_MOL_ROUTE_TABLES + ", " + FN_COUPLING_ROUTE_TABLES)
