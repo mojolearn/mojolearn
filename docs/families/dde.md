@@ -13,10 +13,10 @@ where they are no constants, the delays are saved `mojolearn.ops` programs. Code
 One trajectory is one unit: a device thread, or a turn of a host task. The step, the delayed states and the adjoint are one body on every
 column.
 
-`dtype='float64'` of `solve_dde` runs the same bodies over binary64 held in 64 bits (`src/pkpd/width_steps.mojo`; on Apple integer
+`dtype='float64'` of `solve_dde` and `solve_dde_vjp` runs the same bodies over binary64 held in 64 bits (`src/pkpd/width_steps.mojo`; on Apple integer
 arithmetic): the workspace, the history buffer and the float block hold 64-bit words, and every threshold below that is stated in
 spacings of float32 is as many of float64's (2^-49 of the interval for 2^-20). Its `rtol` goes down to 2.2e-14. Programs that call the
-library, and the gradient, are float32 alone; a recorded float64 solve says so in `backward`. Tests: `dde_float64_s10b.json`.
+library are float32 alone. Tests: `dde_float64_s10b.json`, `dde_float64_vjp_w1464.json`.
 
 ## What it shares with the ordinary equations
 
