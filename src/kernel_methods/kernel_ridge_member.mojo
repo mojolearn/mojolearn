@@ -209,7 +209,7 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
 # `_release_slot`). V3: the store became MemberStoreTable[KernelRidgeMemberSlot] (generation / live moved from the
 # slot to the store's cell); name and version moved together.
 # V4: the slot's `notices`. V5: its `alphas`. V6: its `fold_of`.
-comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV6", 6,"KernelRidge", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV6", 6, "KernelRidge", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[KernelRidgeMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
