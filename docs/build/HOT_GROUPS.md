@@ -945,9 +945,9 @@ THE METHOD OF LINES (lane S9, 2027-01-01), one unit: `mol`, the table `mojolearn
 rebuilds mol alone. It compiles `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo`, `autograd/program_literals.mojo` and
 `sindy/fornberg.mojo`, which sindy compiles too, as it does `usermodel/record_save.mojo`: an edit of one of those rebuilds one library more than
 before. No solver is compiled in it: its answer is a program.
-COUPLED PROBLEMS (lane S16, 2027-01-01), one unit appended: `coupling`, the table `mojolearn.coupling.functions.v1` and its rules (`coupling/`). An
-edit under `coupling/` rebuilds coupling alone. It compiles `stiff/column.mojo`, `cells.mojo` and `program.mojo` (the column and the staged program of
-the stiff unit, no integrator), `mol/record.mojo`, `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo` and `formats/sparse_matrix.mojo`:
+COUPLED PROBLEMS (lane S16, 2027-01-01), one unit appended: `coupling`, the table `mojolearn.coupling.functions.v2` and its rules (`coupling/`). An
+edit under `coupling/` rebuilds coupling alone. It compiles `stiff/column.mojo`, `cells.mojo`, `program.mojo`, `structure.mojo` and `iteration_matrix.mojo`
+(the column, the staged program and the factored matrix of the stiff unit, no integrator), `mol/record.mojo`, `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo` and `formats/sparse_matrix.mojo`:
 an edit of one of those rebuilds one library more than before.
 THE FLOWS (lane S15, 2027-01-01), one unit: `flow`, the table `mojolearn.flow.functions.v1` and its rules (`flow/`), pde's simulations of fluids, gases and
 porous media. An edit under `flow/` rebuilds flow alone. It compiles the Fourier passes (`x_fft/`), `stiff/column.mojo` and `ark_table.mojo`,

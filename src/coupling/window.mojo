@@ -119,6 +119,7 @@ struct Pass[DEVICE: Bool](Movable):
     var splits: Bool
     var serial: Bool
     var linear: Bool
+    var in_matrices: Bool  # a gradient in the participants' matrices is asked
     var actors: List[Actor[Self.DEVICE]]
     var moves: List[Move]
     var carried: List[Carried[Self.DEVICE]]  # to the first, to the second
@@ -134,6 +135,7 @@ struct Pass[DEVICE: Bool](Movable):
         self.splits = scheme_splits(ask.scheme)
         self.serial = not scheme_parallel(ask.scheme)
         self.linear = ask.linear()
+        self.in_matrices = grad and ask.matrix_gradients
         self.actors = List[Actor[Self.DEVICE]]()
         self.moves = List[Move]()
         self.carried = List[Carried[Self.DEVICE]]()
@@ -183,7 +185,7 @@ struct Pass[DEVICE: Bool](Movable):
         """Where move k finds its reads at the window's end."""
         return made if k == 1 and self.serial else given
 
-    def forward(self, mut col: StiffColumn[Self.DEVICE], t: Float64, width: Float64, start: Int, given: Int, made: Int) raises:
+    def forward(mut self, mut col: StiffColumn[Self.DEVICE], t: Float64, width: Float64, start: Int, given: Int, made: Int) raises:
         """The pass of the window [t, t + width] from the states `open` laid."""
         for k in range(len(self.moves)):  # driver-loop: over the moves, two or three
             var m = self.moves[k]
@@ -205,7 +207,7 @@ struct Pass[DEVICE: Bool](Movable):
             col.cells[PartMoved[False]](self.members * m.n, 1, StiffArgs(n=m.n, i0=self.n, i1=m.at, i2=m.n),
                                         StiffWords(a=y, b=m.rows + 4 * m.count * self.members * m.n))
 
-    def backward(self, mut col: StiffColumn[Self.DEVICE], t: Float64, width: Float64, start: Int, given: Int, made: Int, states_slope: Int,
+    def backward(mut self, mut col: StiffColumn[Self.DEVICE], t: Float64, width: Float64, start: Int, given: Int, made: Int, states_slope: Int,
                  made_slope: Int, y_slope: Int, start_slope: Int, given_slope: Int, args_slope: Int, args: Int) raises:
         """The pass turned round, at the one `forward` made last: from the gradients in the states it ended with and in `made`, those in the states it began with
         (y_slope), in `start`, in `given` and in args' `args` numbers, a row a member each, written over."""
@@ -215,6 +217,10 @@ struct Pass[DEVICE: Bool](Movable):
         col.cells[Zero](size * self.reads, 1, StiffArgs(), StiffWords(a=given_slope))
         col.cells[Zero](size * args, 1, StiffArgs(), StiffWords(a=args_slope))
         col.cells[Copied](size * self.reads, 1, StiffArgs(s0=Float32(1)), StiffWords(a=self.made_slope, b=made_slope))
+        if self.in_matrices:
+            for k in range(2):  # small-loop(the two participants)
+                if len(self.actors[k].solves) > 0:
+                    self.actors[k].solves[0].cleared(col)
         var moves = len(self.moves)
         for back in range(moves):  # driver-loop: over the moves, the last first
             var k = moves - 1 - back
@@ -236,6 +242,12 @@ struct Pass[DEVICE: Bool](Movable):
                                            self.wrote_slope, start_slope, ends_slope, args_slope)
             if not self.splits or k == 0:
                 col.cells[PartMoved[True]](size * m.n, 1, StiffArgs(n=m.n, i0=self.n, i1=m.at, i2=m.n), StiffWords(a=y_slope, b=self.slope))
+
+    def matrices_gathered(self, mut col: StiffColumn[Self.DEVICE]) raises:
+        """What the last pass back gives the participants' matrices' stored numbers, added to all windows'."""
+        for k in range(2):  # small-loop(the two participants)
+            if len(self.actors[k].solves) > 0:
+                self.actors[k].solves[0].gathered(col)
 
     def transfers_pulled(self, mut col: StiffColumn[Self.DEVICE], to_first: Int, to_second: Int) raises:
         """What the last pass back gives the two transfers' stored numbers, added at the two places. (`made_slope` holds the whole gradient in what was

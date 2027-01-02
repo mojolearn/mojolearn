@@ -104,7 +104,7 @@ def _args_laid[DEVICE: Bool](mut col: StiffColumn[DEVICE], ask: CoupledAsk) rais
     return to
 
 
-def _forward[DEVICE: Bool](mut col: StiffColumn[DEVICE], ask: CoupledAsk, pass_: Pass[DEVICE], rounds: List[Rounds[DEVICE]], path: _Path[DEVICE]) raises:
+def _forward[DEVICE: Bool](mut col: StiffColumn[DEVICE], ask: CoupledAsk, mut pass_: Pass[DEVICE], rounds: List[Rounds[DEVICE]], path: _Path[DEVICE]) raises:
     """Every window (module note FORWARD)."""
     var copy = StiffArgs(s0=Float32(1))
     for k in range(len(ask.times) - 1):  # driver-loop: over the windows
@@ -324,6 +324,8 @@ def coupled_gradient[DEVICE: Bool](ask: CoupledAsk, slopes: CoupledSlopes) raise
             pass_.backward(col, t, width, path.read(k), given, path.made, lam_y, mu, y_slope, start_slope, given_slope, args_slope, ask.args_count)
         if ask.transfer_gradients:
             pass_.transfers_pulled(col, to_first, to_second)
+        if ask.matrix_gradients:
+            pass_.matrices_gathered(col)
         col.cells[Copied](path.y_words, 1, copy, StiffWords(a=lam_y, b=y_slope))
         if len(rounds) > 0:
             col.cells[Copied](path.read_words, 1, copy, StiffWords(a=lam_r, b=start_slope))
@@ -353,6 +355,16 @@ def coupled_gradient[DEVICE: Bool](ask: CoupledAsk, slopes: CoupledSlopes) raise
             made.put(col, String("grad_to_first"), List[Int](length=1, fill=len(ask.to_first.val)), len(ask.to_first.val), to_first)
         if ask.to_second.given:
             made.put(col, String("grad_to_second"), List[Int](length=1, fill=len(ask.to_second.val)), len(ask.to_second.val), to_second)
+    if ask.matrix_gradients:
+        for k in range(2):  # small-loop(the two participants)
+            if len(pass_.actors[k].solves) == 0:
+                continue
+            ref solved = pass_.actors[k].solves[0]
+            var of = String("grad_") + ask.people[k].name
+            if ask.linears[k].given:
+                made.put(col, of + "_linear", List[Int](length=1, fill=solved.of_linear.count), solved.of_linear.count, solved.of_linear.total)
+            if ask.masses[k].given:
+                made.put(col, of + "_mass", List[Int](length=1, fill=solved.of_mass.count), solved.of_mass.count, solved.of_mass.total)
     var fields = made.taken()
     if len(rounds) > 0:
         var settled = col.home(path.flags, 2 * ask.members * windows)
