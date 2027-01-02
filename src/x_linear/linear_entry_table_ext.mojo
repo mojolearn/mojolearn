@@ -77,7 +77,13 @@ comptime XL_OP_FOLD_IDS = 16  # lane w1090f: StratifiedKFold's fold of each row,
 #   -> 0: every member's status is written there; 1: not served, nothing written. A GPU column's; the host column
 #   refuses it (its members are fitted across the host's cores)
 comptime XL_OP_FIT_MEMBERS = 17
-comptime XL_OPERATION_COUNT = 18
+#: lane w1445: XL_OP_DEVIANCE of several models over one X, y and weights (x_linear/deviance_device.mojo), a GPU column's:
+#:   a [x, y, w, sums, then a block address a model]  p [n, d, status, models, then a log link word a model]  f [a power a
+#:   model] -> models; sums receives XL_OP_DEVIANCE's four float64 words a model
+comptime XL_OP_DEVIANCE_MEMBERS = 18
+comptime XL_DEVIANCE_MEMBERS_ADDRESSES = 4  # before the models' blocks
+comptime XL_DEVIANCE_MEMBERS_INTS = 4  # before the models' links
+comptime XL_OPERATION_COUNT = 19
 # The word counts of XL_OP_SPEARMAN and of lane w550-a3a's three row-sum operations: THE one definition, read by the
 # admission (xl_ops_check_spans), both columns' bodies (ops_entry_host.mojo, ops_entry_device.mojo) and the typed
 # calls (door_run.mojo's fixed-size request arrays: a literal of another length does not compile; linear_fn_entry.mojo).
@@ -115,6 +121,8 @@ comptime XL_HAS_SLOT_X = 2
 #: generalized linear regressor's capabilities, so that a caller makes no state and gathers no row for a request the
 #: image would answer "not served" (an image that does not test finiteness on the device, the host column).
 comptime XL_HAS_FIT_MEMBERS = 4
+#: The image serves XL_OP_DEVIANCE_MEMBERS (lane w1445; x_linear/deviance_device.mojo `DEVIANCE_MEMBERS_SERVED`)
+comptime XL_HAS_DEVIANCE_MEMBERS = 8
 # Fixed header words before the integer hyperparameters.
 comptime XL_FIT_HEADER = 10
 
@@ -186,6 +194,15 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_p = XL_FOLD_IDS_INTS
     elif operation == XL_OP_FIT_MEMBERS:
         want_a = 1
+    elif operation == XL_OP_DEVIANCE_MEMBERS:
+        if np < XL_DEVIANCE_MEMBERS_INTS:
+            raise Error("x_linear ops: the models' deviance header is short")
+        var models = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[unsafe_offset=3]
+        if models < 1:
+            raise Error("x_linear ops: the deviance of several models names at least one")
+        want_a = XL_DEVIANCE_MEMBERS_ADDRESSES + models
+        want_p = XL_DEVIANCE_MEMBERS_INTS + models
+        want_f = models
     else:
         raise Error("x_linear ops: unknown operation " + String(operation))
     if na != want_a or np != want_p or nf != want_f:

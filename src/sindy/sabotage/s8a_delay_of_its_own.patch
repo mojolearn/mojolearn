@@ -1,0 +1,8 @@
+diff --git a/sindy/segments.mojo b/sindy/segments.mojo
+--- a/sindy/segments.mojo
++++ b/sindy/segments.mojo
+@@ -246,3 +246,3 @@
+             if k >= shifts[j]:
+-                late.append(states[k - shifts[j]])
++                late.append(states[k])  # SABOTAGE (s8a-delay-of-its-own)
+                 continue

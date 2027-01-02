@@ -2073,7 +2073,8 @@ def word_skips(tree):
 #   a family's module, and one of core/ or capi/ that asks for a class by a variable or describes one to a model file's load
 #                      (core/attribute_made.mojo, core/onnx_ml_import.mojo): every text that is a class's name and is not
 #                      compared with (`== "Ridge"` reads no row): it may reach a row through a variable or another
-#                      function. In a module that asks for functions, every text that is a function's path too. (The
+#                      function. In a module that asks for functions, every text that is a function's path too. And a
+#                      class's name JOINED of two such texts (`joined_classes`: "RandomForest" + "Classifier"). (The
 #                      table of core/member_parsnip.mojo is asked by mojolearn_estimator_new_framework alone, which no
 #                      verify test calls: tools/tests/test_verify_data.py)
 #   a unit's classes   the classes their descriptions name: "default_estimator", "constructs", a state output's class, a
@@ -2141,8 +2142,27 @@ def names_chosen(item):
         found |= {name for name in classes if re.sub(r"[^A-Z0-9]", "", name.upper()) in indexes}
     if family:
         asked = known if "function_find(" in text else classes
-        found |= {m.group(2) for m in _NAME_TEXT.finditer(text) if not m.group(1) and not m.group(3)} & asked
+        texts = {m.group(2) for m in _NAME_TEXT.finditer(text) if not m.group(1) and not m.group(3)}
+        found |= texts & asked
+        found |= joined_classes(texts, classes)
     return rel, tuple(sorted(found))
+
+
+def joined_classes(texts, classes):
+    """The classes whose name is one text of TEXTS followed by another, cut before a capital: A CLASS NAME PUT TOGETHER AT
+    RUN TIME (lane w1446, audit w1444's T-A; ~/mojolearn-evidence/w1446/class_names.md has the reading). The product joins
+    a class's name of two literals in core/onnx_ml_import.mojo `_forest_class` ("RandomForest" + "Classifier": the class a
+    model file's forest loads as, described to the load), and in two families for their own classes' names in refusals
+    (ensemble/forest_member_run.mojo `_public_name`, sequence/sequence_member.mojo `_name`). No whole literal says such a
+    name, so the whole-text form above missed it. Two pieces that stand in one module by chance name a class more (a key
+    at most); a name of three pieces, were one written, is not read here (none is today)."""
+    out = set()
+    for name in classes:
+        for at in range(1, len(name)):
+            if name[at].isupper() and name[:at] in texts and name[at:] in texts:
+                out.add(name)
+                break
+    return out
 
 
 def chosen_words(m, tree, rels_of, workers):

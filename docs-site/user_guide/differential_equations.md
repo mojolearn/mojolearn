@@ -14,6 +14,41 @@ The functions of an equation are saved programs of `mojolearn.ops`, held by a `m
 `solve_ivp`: they run on the device inside the solve. A program's first input is the time, its second the state, and its last
 ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All five solve in float32.
 
+## A model written as its equations
+
+`integrate.EquationSystem` writes the program for you, from names and equations:
+
+```python
+from mojolearn import integrate, optimize
+
+system = integrate.EquationSystem()
+D = system.D
+x = system.state("x", 1.0, "m")
+v = system.state("v", 0.0, "m/s")
+m = system.parameter("m", 2.0, "kg")
+k = system.parameter("k", 2.0, "N/m")
+c = system.parameter("c", 4.0, "N s/m")
+system.equations(D(x) == v, m * D(v) == -k * x - c * v)
+
+model = system.compile()
+fun = optimize.UserObjective(model.to_program())
+res = integrate.solve_ivp(fun, (0, 2), model.y0, t_eval=[1, 2], args=model.args, rtol=1e-5)
+print(res.y[0])              # close to [0.7358 0.4060], (1 + t) exp(-t)
+print(model.names("args"))   # m, k, c and their units
+```
+
+* An equation states that two sides are equal, in any form. `compile` decides what each one determines, solves for what it can and
+  drops it from the state; `model.to_program("observed")` is a program that answers the dropped variables.
+* `model.form` says which solver takes it: 0 `integrate.solve_ivp`, 1 `dae.solve_dae` with `mass=model.mass`, 2 `dae.solve_dae`.
+* A wrong unit, a missing equation or one too many is refused in words; `system.describe()` prints the whole system and
+  `system.structure()` the graph of equations and unknowns with its matching and blocks.
+* A system can be a part of others: `circuit.component("r", resistor)` names its quantities `r.…`, and `circuit.connect("r.n", "c.p")` joins
+  two connectors, whose variables are declared with `port="across"` (equal when joined) and `port="flow"` (summing to 0).
+* Every quantity of the compiled system is in the SI's unit; `y_scale` and `args_scale` lead back to the declared ones.
+* For a stiff system of many states pass `method="BDF"` and `jac_sparsity=model.jac_sparsity()`: an implicit step then factors a sparse matrix.
+* A fit may move the parameters, so nothing is divided by one that may become 0 while the equations still have a solution. Where that keeps a
+  variable in the state, a bound such as `system.parameter("R", 2.0, "ohm", lower=1e-3)` lets it go.
+
 ## Stochastic equations
 
 `sde.sdeint` follows torchsde's function of that name, with `f` and `g` as arguments:
@@ -60,6 +95,8 @@ print(res.y)         # close to [[1. 0.3679] [1. 0.3679]]
 The start is made consistent first: here `y2` becomes 1, which the second equation asks.
 `dae.consistent_initial_conditions` answers that state and its slopes alone. `method` is `'Radau'` (the default) or `'BDF'`, both
 for stiff systems. A system whose index is above 1 is refused; differentiate its algebraic equations in the time first.
+`reset` and `event_times` are `solve_ivp`'s: a reset writes the differential components, and the algebraic ones are found again at the
+event's time, so its values for them may be guesses.
 
 ## Delay equations
 
@@ -80,7 +117,8 @@ print(res.y)         # close to [[0. -0.5]]
 
 `delays` is a number, an array with one for each delayed state, or a program of the time, the state and `args` that answers
 them. Steps end where the delays carry the kink of the start, so the solution keeps its accuracy across it. `method` is `'RK45'`,
-`'RK23'` or `'DOP853'`; `events`, `terminal` and `direction` are `solve_ivp`'s.
+`'RK23'` or `'DOP853'`; `events`, `terminal`, `direction`, `reset` and `event_times` are `solve_ivp`'s, and their programs take the delayed
+states too. The equation reads a reset again a delay after it, and a step ends there.
 
 ## Controlled equations and irregular series
 
@@ -118,6 +156,38 @@ print(model.predict(path).shape)                                                
 * `cdeint(..., adjoint='continuous')` takes the gradient by a second solve backward in time, which keeps no step: for a long solve asked at a
   few times. The default is the exact derivative of the steps taken.
 * In a recording session a whole fit is differentiable: `neural_cde_fit`'s last weights in its first ones, the paths and the targets.
+
+## Equations with a learned term
+
+`integrate.UniversalDE` is an equation of which a part is stated and the rest is a neural network, `dy/dt = physics(t, y, p) + network(y, w)`.
+`fit` learns the network's weights and the physical numbers from observations of the solution:
+
+```python
+from mojolearn import integrate
+
+s = ops.Session(record=False)
+t, y, a = (s.full([1], 0.0) for _ in range(3))
+s.capture(inputs=[t, y, a], outputs=[s.mul(a, y)]).save("growth.prog")                                 # the stated term, a y
+
+times = np.linspace(0, 8, 33)
+seen = 2 / (1 + 19 * np.exp(-times))                                                                   # y' = y - y^2 / 2
+model = integrate.UniversalDE(optimize.UserObjective("growth.prog"), hidden_layer_sizes=[8], physics_args=[1.0], epochs=200)
+model.fit(times, seen[None], [0.1])
+print(model.predict(times, [0.1]).shape)                                                               # (1, 33)
+```
+
+* `y` has a row for each component and a column for each time. An observation that was not made is NaN, so the times may be uneven and
+  components may be seen at different ones. `sigma` holds the errors of the observations, and `observe`, a program of the state, says what was
+  measured when it was not the state itself.
+* `args_fixed` marks the numbers that are known; `args_lower` and `args_upper` bound the others.
+* Several trajectories of one equation are fitted together: `y0` with a row each, and `y` with a first axis of them.
+* `training='adjoint'` takes an optimizer's steps on the gradient of the whole solution, for networks of any size. With `tol` it stops once the
+  loss no longer falls.
+* `training='multiple_shooting'` cuts the time into segments with starts of their own and makes them join, so a first guess need not be careful.
+  An ordinary equation with few numbers is fitted by least squares, in a few steps. An equation with noise (`diffusion`) or delays (`delays` and
+  `history`) is fitted by the optimizer; the delays then need a common measure, as 0.5 and 1.25 have.
+* `to_program('network')` is the learned term as a program. Its values at the observed states, given to `sindy.SINDy().fit` as `x_dot`, become
+  a formula, and `SINDy.refine` fits the formula's numbers to the observations again through the solver.
 
 ## Motion that keeps an energy
 

@@ -1,11 +1,11 @@
 diff --git a/optimize/ode_solver_entry.mojo b/optimize/ode_solver_entry.mojo
 --- a/optimize/ode_solver_entry.mojo
 +++ b/optimize/ode_solver_entry.mojo
-@@ -348,7 +348,7 @@
+@@ -405,7 +405,7 @@
              _laid(ctx, a[unsafe_offset=0], plan.y0_there, y, plan.n)
          else:
              t = plan.clock.at(took[0])
--            _laid(ctx, record + 4, True, y, plan.n)
+-            _laid(ctx, record + each, True, y, plan.n)
 +            _laid(ctx, record, True, y, plan.n)  # SABOTAGE (w922a-step-answers-the-time): the record's time for its state
          made.mint(ctx, plan, t, t_old, status, nfev, njev, nlu, before_counts, counts, List[String](), result)
          _ = y^  # views of the answers' own words, named after the wait

@@ -8,7 +8,7 @@ classdef SLearner < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     overall_model: The outcome model: any regressor, a pipeline or a search included; None is LinearRegression() (estimator|str|None, default null).
 %     categories: The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's (str|tuple|list|array, default "auto").
-%     allow_missing: Must be False (bool, default false).
+%     allow_missing: Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way (bool, default false).
 %     device: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: effect, ate, effect_interval, ate_interval
 %   Fitted attributes (properties): models_coef_, n_features_in_, categories_, models_

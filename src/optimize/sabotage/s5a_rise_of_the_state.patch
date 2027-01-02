@@ -1,0 +1,6 @@
+--- a/optimize/hybrid_body.mojo
++++ b/optimize/hybrid_body.mojo
+@@ -144,2 +144,2 @@
+-        S.events(prm, spec, at.n, at.gates, ws, at.e, at.yr, oa(o.t, o.h_abs), at.probe)
++        S.events(prm, spec, at.n, at.gates, ws, at.e, at.yr, o.t, at.probe)  # SABOTAGE s5a-rise-of-the-state
+         for e in range(at.gates):

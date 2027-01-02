@@ -1,0 +1,11 @@
+--- a/autograd/higher_rankn.mojo
++++ b/autograd/higher_rankn.mojo
+@@ -601,7 +601,7 @@
+     var x = rn_as_shape(tape, ex, tape._handle(parent), rows_cols)
+     var y = rn_as_shape(tape, ex, tape._handle(i), rows_one)
+     var g = rn_as_shape(tape, ex, upstream, rows_one)
+-    var weights = tape.exp(ex, rankn_binary(tape, ex, x, y, SUBTRACT))
++    var weights = rankn_binary(tape, ex, x, y, SUBTRACT)  # SABOTAGE w1446-lse-recorded-no-exp
+     var term = rankn_binary(tape, ex, g, weights, MULTIPLY)
+     return rn_as_shape(tape, ex, term, sx)
+

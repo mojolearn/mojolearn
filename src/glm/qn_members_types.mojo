@@ -71,6 +71,43 @@ struct QnMembers(Movable):
         self.fold_count[len(self.fold_count) - 1] += 1
 
 
+struct QnCodesMembers(Movable):
+    """QN_NATIVE_CODES_MEMBERS (lane w1445): the class codes several fitted models say of ONE set of dense rows. Per model the
+    words of its lone query (`QnQueryRequest`): its weight block's host address, its target count (1: the sign; more than 2:
+    the row argmax) and its intercept. What comes back: `codes`, rows int64 words a model, model after model; `finite` not 0:
+    the rows are refused and no code is to be read."""
+    var x: Int
+    var rows: Int
+    var features: Int
+    var coefficients: List[Int]
+    var targets: List[Int]
+    var intercept: List[Bool]
+    var codes: List[Int64]
+    var finite: Int
+    var waits: Int
+
+    def __init__(out self, x: Int, rows: Int, features: Int):
+        self.x = x
+        self.rows = rows
+        self.features = features
+        self.coefficients = List[Int]()
+        self.targets = List[Int]()
+        self.intercept = List[Bool]()
+        self.codes = List[Int64]()
+        self.finite = 0
+        self.waits = 0
+
+    def model(mut self, coefficients: Int, targets: Int, intercept: Bool):
+        self.coefficients.append(coefficients)
+        self.targets.append(targets)
+        self.intercept.append(intercept)
+
+
+def qn_codes_members_at(address: Int) -> MutPointer[QnCodesMembers, MutUntrackedOrigin]:
+    """The codes' request at the address the entry was handed."""
+    return MutPointer[QnCodesMembers, MutUntrackedOrigin](unsafe_from_address=address)
+
+
 def qn_members_at(address: Int) -> MutPointer[QnMembers, MutUntrackedOrigin]:
     """The request at the address the entry was handed."""
     return MutPointer[QnMembers, MutUntrackedOrigin](unsafe_from_address=address)

@@ -1,5 +1,5 @@
 classdef CausalLMState < mojolearn.Model
-%CAUSALLMSTATE  The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.
+%CAUSALLMSTATE  The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are held on the host: each call that decodes on a GPU copies them there once and back once, however many tokens it makes.
 %
 %   m = mojolearn.CausalLMState(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

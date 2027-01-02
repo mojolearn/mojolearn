@@ -6,7 +6,7 @@ function varargout = std(varargin)
 %     beta: an array (F64/F32). Skewness beta, -1 <= beta <= 1 (array_like).
 %     loc: an array (F64/F32), optional. Location parameter (array_like; default 0).
 %     scale: an array (F64/F32), optional. Scale parameter (array_like; default 1).
-%     parameterization: Nolan's parameterization: 'S1', SciPy's default, or 'S0', which is continuous in alpha and beta together. SciPy states it as the attribute levy_stable.parameterization; here it is an argument of each call (str, default "S1").
+%     parameterization: Nolan's parameterization: 'S1', SciPy's default, or 'S0', which is continuous in alpha and beta together. SciPy states it as the attribute levy_stable.parameterization; here it is an argument of each call (str, default "s1").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result
 %     result: The standard deviation, of the broadcast shape (a float for scalar inputs).

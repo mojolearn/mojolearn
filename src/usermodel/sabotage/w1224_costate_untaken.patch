@@ -1,12 +1,12 @@
 diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
 --- a/usermodel/lower.mojo
 +++ b/usermodel/lower.mojo
-@@ -1523,7 +1523,7 @@
-     var result = b.product(cut_y, slope_column)
+@@ -2124,7 +2124,7 @@
+     parts.append(b.laid(answer, n, 1))
      if adj[y_value] >= 0:
          var state_column = b.laid(adj[y_value], n, 1)
 -        var pulled = b.scaled(state_column, Float32(-1.0))
 +        var pulled = b.scaled(state_column, Float32(-1.0) if carried else Float32(1.0))  # SABOTAGE w1224-costate-untaken
-         var placed = b.product(cut_a, pulled)
-         result = b.two(_OPS_ADD, result, placed)
-     for k in range(2, q_stop):  # small-loop(args' inputs)
+         parts.append(pulled)
+     else:
+         parts.append(b.filled(n, 1, Float32(0.0)))

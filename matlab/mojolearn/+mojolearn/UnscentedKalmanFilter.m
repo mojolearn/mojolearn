@@ -1,5 +1,5 @@
 classdef UnscentedKalmanFilter < mojolearn.Model
-%UNSCENTEDKALMANFILTER  Unscented Kalman filter for the built-in tracking models.
+%UNSCENTEDKALMANFILTER  Unscented Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs.
 %
 %   m = mojolearn.UnscentedKalmanFilter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -11,15 +11,15 @@ classdef UnscentedKalmanFilter < mojolearn.Model
 %     dt: The time between steps (float, default 1.0).
 %     sensor_position: Where the range and bearing are measured from; None is (0, 0) (tuple|None, default [0.0, 0.0]).
 %     transition_covariance: The transition noise covariance; None is the identity (array|None, default null).
-%     observation_covariance: The observation noise covariance (2 x 2); None is the identity (array|None, default null).
+%     observation_covariance: The observation noise covariance (n_dim_obs x n_dim_obs; 2 x 2 for the built-in models); None is the identity (array|None, default null).
 %     initial_state_mean: The state at the first observation; None is zeros (array|None, default null).
 %     initial_state_covariance: Its covariance; None is the identity (array|None, default null).
 %     square_root: Carry the Cholesky factor of the covariance (the square-root form) (bool, default false).
 %     alpha: The spread of the sigma points; keep it near 1 in float32 (float, default 1.0).
 %     beta: Prior knowledge of the distribution (2 is optimal for a Gaussian) (float, default 2.0).
 %     kappa: The secondary scaling parameter; n_dim_state + kappa must be positive (float, default 0.0).
-%     transition_functions: Accepted for pykalman compatibility; anything but None raises TypeError (None, default null).
-%     observation_functions: Accepted for pykalman compatibility; anything but None raises TypeError (None, default null).
+%     transition_functions: A transition of your own in place of transition_model: the path of a saved mojolearn.ops Program of one input, the state (n_dim_state numbers, at most 16), whose output is the next state. Give observation_functions with it; transition_model, observation_model, dt and sensor_position are then not used. None uses the built-in models (str|None, default null).
+%     observation_functions: The observation that goes with transition_functions: the path of a saved Program of the same one input, the state, whose output is the n_dim_obs numbers observed (at most 16) (str|None, default null).
 %     device: Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: filter, loglikelihood
 %

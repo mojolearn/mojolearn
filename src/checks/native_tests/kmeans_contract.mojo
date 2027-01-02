@@ -10,7 +10,7 @@ from cluster.kmeans_native_api import (
     KMeansNativeKernels, KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest,
     KMeansFitResult, KMeansQueryRequest, KMeansQueryResult, KMeansScoreRequest, KMeansScoreResult,
     kmeans_native_dispatch, KMEANS_FIT, KMEANS_QUERY, KMEANS_PREPARE, KMEANS_RELEASE, KMEANS_SCORE,
-    KMEANS_FIT_MEMBERS, KMEANS_NATIVE_COUNT, kmeans_members_refusal,
+    KMEANS_FIT_MEMBERS, KMEANS_SCORE_MEMBERS, KMEANS_NATIVE_COUNT, kmeans_members_refusal,
     kmeans_fit_refusal, kmeans_query_refusal, kmeans_prepare_refusal, kmeans_release_refusal, kmeans_score_refusal,
 )
 from cluster.kmeans_owner_state import KMeansResidentState
@@ -83,6 +83,11 @@ struct WireOracle(KMeansNativeKernels):
         _require(address == 103, "several members' request slot")
         return 1
 
+    @staticmethod
+    def score_members(address: Int) raises -> Int:
+        _require(address == 107, "several members' scores' request slot")
+        return 7
+
 
 def wire_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
@@ -132,6 +137,14 @@ def _fixture(unit: Int) raises:
     elif unit == 28:
         # KMEANS_FIT_MEMBERS (lane w1443): its one address and the entry's word
         _require(driver.fit_members(103) == 1, "several members' answer word")
+        # KMEANS_SCORE_MEMBERS (lane w1445): the same form, and its refusal of a call without the address
+        _require(driver.score_members(107) == 7, "several members' scores' answer word")
+        var refused = False
+        try:
+            _ = driver.metadata(KMEANS_SCORE_MEMBERS)
+        except error:
+            refused = String(error) == kmeans_members_refusal()
+        _require(refused, "several members' scores without their request are refused")
     elif unit == 29:
         var unknown = False
         try:

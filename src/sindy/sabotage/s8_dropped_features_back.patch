@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -1025,3 +1025,3 @@
+     for k in range(len(moved.values)):  # admission: the numbers
+-        if k < ahead or moved.values[k] == Float32(0):
++        if k < ahead:  # SABOTAGE (s8-dropped-features-back)
+             moved.free[k] = False

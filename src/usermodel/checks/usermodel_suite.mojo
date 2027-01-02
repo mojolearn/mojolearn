@@ -16,6 +16,9 @@ the TestSuite entry is usermodel/checks/usermodel_check.mojo. No external oracle
     the numbers      0.1, 0.7 and a mean's 1/3 are float64's in the plan of a 64-bit evaluation, and the float32 plan is
                       the same with and without them
     the same words    two evaluations of one plan give the same bits (the scratch is rewritten, not accumulated)
+    slices            a slice, a slice with a step, a concatenation along either axis and a padding: values and gradients by hand;
+                      the stages of a slice across two threads' words, and of one that begins before a stage and ends in it; the
+                      adjoint form of a rotation; the point plan of slices
     refusals          an operation outside the language, a three-dimensional input, five inputs, two outputs
 """
 from std.math import exp, log
@@ -23,8 +26,10 @@ from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
 from autograd.program_literals import ProgramLiterals
 from usermodel.arith import ufp
-from usermodel.lower import um_lower_record, um_lower_record_wide, um_plan_header, um_widen_plan
-from usermodel.eval import um_value, um_value_grad, um_scratch_words
+from usermodel.lower import UmRecord, um_derived_record, um_lower_record, um_lower_record_wide, um_plan_header, um_widen_plan
+from usermodel.eval import um_outputs, um_value, um_value_grad, um_scratch_words
+from usermodel.point import um_point_forward, um_point_load, um_point_plan, um_point_tangent
+from usermodel.stages import um_stages
 from usermodel.words import UH_CONST, UH_INST, UI_F, UI_WORDS
 
 
@@ -389,6 +394,284 @@ def check_numbers() raises:
     require(_refused(r.xi, r.xf, empty, "not its float word's"), "refusal: 0.8 behind the word of 0.7")
 
 
+def check_slices() raises:
+    """sum(w p) with p = pad(concat(x[1:4], x[::2]), 1 before, 1 after, 0.5), x = (1, .., 5), w = (1, .., 8): p = (0.5, 2, 3, 4, 1, 3, 5,
+    0.5), so the value is 0.5 + 4 + 9 + 16 + 5 + 18 + 35 + 4 = 91.5; x_0 is read at w's 5, x_1 at 2, x_2 at 3 and 6, x_3 at 4, x_4 at 7."""
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var r = Rec()
+    r.put(1)
+    r.shape1(5)
+    r.put(1)
+    r.shape1(8)
+    r.put(6)
+    var of_x: List[Int] = [0]
+    var middle: List[Int] = [0, 0, 2, 1, 3, 1]
+    r.node(40, of_x, middle, nf)         # node 0 (ref 1): x[1:4], x's own words
+    var every_other: List[Int] = [0, 0, 2, 0, 3, 2]
+    r.node(40, of_x, every_other, nf)    # node 1 (ref 2): x[::2]
+    var both: List[Int] = [1, 2]
+    var first_axis: List[Int] = [0]
+    r.node(39, both, first_axis, nf)     # node 2 (ref 3): concat
+    var of_c: List[Int] = [3]
+    var around: List[Int] = [1, 1]
+    var half: List[Float32] = [0.5]
+    r.node(73, of_c, around, half)       # node 3 (ref 4): pad
+    var with_w: List[Int] = [4, -1]
+    r.node(4, with_w, none, nf)          # node 4 (ref 5): mul
+    var of_m: List[Int] = [5]
+    var all: List[Int] = [-1]
+    r.node(15, of_m, all, nf)            # node 5 (ref 6): the sum
+    r.put(1)
+    r.put(6)
+    r.shape2(1, 1)
+    var w: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    var plan = um_lower_record(r.xi, r.xf, w, "slices")
+    var scr = List[Float32](length=um_scratch_words(ufp(Int(plan.unsafe_ptr()))), fill=Float32(0.0))
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0]
+    var g = List[Float32](length=5, fill=Float32(0.0))
+    var v = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())),
+                          ufp(Int(g.unsafe_ptr())))
+    _ = plan^
+    _ = scr^
+    _ = x^
+    require(v == Float32(91.5), "slices: value " + String(v))
+    require(g[0] == Float32(5.0) and g[1] == Float32(2.0) and g[2] == Float32(9.0) and g[3] == Float32(4.0)
+            and g[4] == Float32(7.0), "slices: gradient")
+    # past the end
+    var past = Rec()
+    past.put(1)
+    past.shape1(5)
+    past.put(0)
+    past.put(1)
+    var too_far: List[Int] = [0, 0, 2, 3, 3, 1]
+    past.node(40, of_x, too_far, nf)
+    past.put(1)
+    past.put(1)
+    past.shape1(3)
+    require(_refused(past.xi, past.xf, nf, "a slice past the 5 positions"), "refusal: a slice past the end")
+
+
+def check_columns_joined() raises:
+    """sum(M concat(X, X[:, :1], axis=1)) with X = [[1, 2], [3, 4]] and M = [[1, 2, 3], [4, 5, 6]]: 1 + 4 + 3 + 12 + 20 + 18 = 58; the gradient
+    [[1 + 3, 2], [4 + 6, 5]]. Joined the wrong way round, the matrix would be [[1, 2, 3], [4, 1, 3]] and the value 50."""
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var r = Rec()
+    r.put(1)
+    r.shape2(2, 2)
+    r.put(1)
+    r.shape2(2, 3)
+    r.put(4)
+    var of_x: List[Int] = [0]
+    var column: List[Int] = [1, 0, 2, 0, 1, 1]
+    r.node(40, of_x, column, nf)         # node 0 (ref 1): X[:, :1]
+    var both: List[Int] = [0, 1]
+    var second_axis: List[Int] = [1]
+    r.node(39, both, second_axis, nf)    # node 1 (ref 2): concat along the columns
+    var with_m: List[Int] = [-1, 2]
+    r.node(4, with_m, none, nf)          # node 2 (ref 3): mul
+    var of_p: List[Int] = [3]
+    var all: List[Int] = [-1]
+    r.node(15, of_p, all, nf)            # node 3 (ref 4): the sum
+    r.put(1)
+    r.put(4)
+    r.shape2(1, 1)
+    var m: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    var plan = um_lower_record(r.xi, r.xf, m, "columns")
+    var scr = List[Float32](length=um_scratch_words(ufp(Int(plan.unsafe_ptr()))), fill=Float32(0.0))
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+    var g = List[Float32](length=4, fill=Float32(0.0))
+    var v = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())),
+                          ufp(Int(g.unsafe_ptr())))
+    _ = plan^
+    _ = scr^
+    _ = x^
+    require(v == Float32(58.0), "columns: value " + String(v))
+    require(g[0] == Float32(4.0) and g[1] == Float32(2.0) and g[2] == Float32(10.0) and g[3] == Float32(5.0),
+            "columns: gradient")
+
+
+def check_slice_stages() raises:
+    """2 concat(x, x)[2:6], x of four values, in launches: the two copies are one stage, and the slice reads what two of its threads wrote,
+    thread e the words of thread (e + 2) mod 4, so the scaling is a stage of its own."""
+    var nf = List[Float32]()
+    var r = Rec()
+    r.put(1)
+    r.shape1(4)
+    r.put(0)
+    r.put(3)
+    var twice: List[Int] = [0, 0]
+    var first_axis: List[Int] = [0]
+    r.node(39, twice, first_axis, nf)    # node 0 (ref 1): concat
+    var of_c: List[Int] = [1]
+    var across: List[Int] = [0, 0, 2, 2, 4, 1]
+    r.node(40, of_c, across, nf)         # node 1 (ref 2): the slice, no instruction
+    var of_s: List[Int] = [2]
+    var none = List[Int]()
+    var two: List[Float32] = [2.0]
+    r.node(12, of_s, none, two)          # node 2 (ref 3): scale
+    r.put(1)
+    r.put(3)
+    r.shape1(4)
+    var plan = um_lower_record(r.xi, r.xf, nf, "stages")
+    var stages = um_stages[DType.float32](plan, 0)
+    require(len(stages) == 2, "stages: " + String(len(stages)) + " of two copies and a slice across them, not 2")
+    require(stages[0].count == 2 and stages[1].first == 2 and stages[1].count == 1, "stages: the copies, then the scaling")
+
+
+def check_slice_before_stage() raises:
+    """2 concat(x[:1], x)[0:4], x of four values, the left neighbours of a grid: the slice begins in the copy of x[:1], a stage of one element, and
+    ends in the copy of x, whose element e - 1 the scaling's thread e reads. So the scaling waits for that copy: three stages."""
+    var nf = List[Float32]()
+    var r = Rec()
+    r.put(1)
+    r.shape1(4)
+    r.put(0)
+    r.put(4)
+    var of_x: List[Int] = [0]
+    var first: List[Int] = [0, 0, 2, 0, 1, 1]
+    r.node(40, of_x, first, nf)          # node 0 (ref 1): x[:1], no instruction
+    var both: List[Int] = [1, 0]
+    var first_axis: List[Int] = [0]
+    r.node(39, both, first_axis, nf)     # node 1 (ref 2): concat
+    var of_c: List[Int] = [2]
+    var left: List[Int] = [0, 0, 2, 0, 4, 1]
+    r.node(40, of_c, left, nf)           # node 2 (ref 3): the slice, no instruction
+    var of_s: List[Int] = [3]
+    var none = List[Int]()
+    var two: List[Float32] = [2.0]
+    r.node(12, of_s, none, two)          # node 3 (ref 4): scale
+    r.put(1)
+    r.put(4)
+    r.shape1(4)
+    var plan = um_lower_record(r.xi, r.xf, nf, "stages")
+    var stages = um_stages[DType.float32](plan, 0)
+    require(len(stages) == 3 and stages[2].first == 2, "stages: " + String(len(stages)) + " of two copies and a slice that ends in the second, not 3")
+
+
+def check_slice_adjoint() raises:
+    """The adjoint form of f(t, y) = concat(y[1:], y[:1]) + 2 concat(y[::2], y[1:2]) at y = (1, 2, 3), a = (10, 20, 30): f = (2, 3, 1) + 2 (1, 3, 2) =
+    (4, 9, 5). The first part takes y_0 to f_2, y_1 to f_0 and y_2 to f_1, the second y_0 to f_0, y_2 to f_1 and y_1 to f_2, so (df/dy)^T a =
+    (30 + 20, 10 + 60, 20 + 40) = (50, 70, 60), and the form answers f and its negative."""
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var r = Rec()
+    r.put(2)
+    r.shape1(1)
+    r.shape1(3)
+    r.put(0)
+    r.put(8)
+    var of_y: List[Int] = [1]
+    var first_axis: List[Int] = [0]
+    var s0: List[Int] = [0, 0, 2, 1, 2, 1]
+    r.node(40, of_y, s0, nf)             # node 0 (ref 2): y[1:]
+    var s1: List[Int] = [0, 0, 2, 0, 1, 1]
+    r.node(40, of_y, s1, nf)             # node 1 (ref 3): y[:1]
+    var c0: List[Int] = [2, 3]
+    r.node(39, c0, first_axis, nf)       # node 2 (ref 4)
+    var s2: List[Int] = [0, 0, 2, 0, 2, 2]
+    r.node(40, of_y, s2, nf)             # node 3 (ref 5): y[::2]
+    var s3: List[Int] = [0, 0, 2, 1, 1, 1]
+    r.node(40, of_y, s3, nf)             # node 4 (ref 6): y[1:2]
+    var c1: List[Int] = [5, 6]
+    r.node(39, c1, first_axis, nf)       # node 5 (ref 7)
+    var of_c: List[Int] = [7]
+    var two: List[Float32] = [2.0]
+    r.node(12, of_c, none, two)          # node 6 (ref 8): scale
+    var sums: List[Int] = [4, 8]
+    r.node(2, sums, none, nf)            # node 7 (ref 9): add
+    r.put(1)
+    r.put(9)
+    r.shape1(3)
+    var record = um_derived_record(UmRecord(r.xi.copy(), r.xf.copy(), List[Float32](), ProgramLiterals(), String("rotation")), String("adjoint"))
+    require(len(record.params) == 0, "adjoint: the form holds no matrix")
+    var wide = ProgramLiterals()
+    var plan = record.lowered(List[Int](), wide)
+    var scr = List[Float32](length=um_scratch_words(ufp(Int(plan.unsafe_ptr()))), fill=Float32(0.0))
+    var z: List[Float32] = [0.0, 1.0, 2.0, 3.0, 10.0, 20.0, 30.0]  # t, then [y | a]
+    var y = List[Float32](length=6, fill=Float32(0.0))
+    um_outputs(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(z.unsafe_ptr())), ufp(Int(y.unsafe_ptr())))
+    _ = plan^
+    _ = scr^
+    _ = z^
+    var stated: List[Float32] = [4.0, 9.0, 5.0, -50.0, -70.0, -60.0]
+    for k in range(6):  # small-loop(the form's answer)
+        require(y[k] == stated[k], "adjoint: word " + String(k) + " is " + String(y[k]) + ", not " + String(stated[k]))
+
+
+def check_slice_points() raises:
+    """The point plan (usermodel/point.mojo) of r = concat(x[1:2], x[:1]) @ A + b, x of two values, three residuals: the slices and their
+    concatenation are whole values, which a thread has all of. x = (3, 5), A = [[1, 0, 2], [0, 1, 1]], b = (1, 1, 1): (5, 3) @ A = (5, 3, 13), r =
+    (6, 4, 14); d r / d x_0 is A's second row. A sum over a concatenation that ends in the residuals has no such plan."""
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var r = Rec()
+    r.put(1)
+    r.shape1(2)
+    r.put(2)
+    r.shape2(2, 3)
+    r.shape2(1, 3)
+    r.put(6)
+    var of_x: List[Int] = [0]
+    var second: List[Int] = [0, 0, 2, 1, 1, 1]
+    r.node(40, of_x, second, nf)         # node 0 (ref 1): x[1:2]
+    var first: List[Int] = [0, 0, 2, 0, 1, 1]
+    r.node(40, of_x, first, nf)          # node 1 (ref 2): x[:1]
+    var both: List[Int] = [1, 2]
+    var first_axis: List[Int] = [0]
+    r.node(39, both, first_axis, nf)     # node 2 (ref 3)
+    var of_c: List[Int] = [3]
+    var row: List[Int] = [1, 2]
+    r.node(14, of_c, row, nf)            # node 3 (ref 4): a row
+    var with_a: List[Int] = [4, -1]
+    r.node(1, with_a, none, nf)          # node 4 (ref 5): @ A
+    var with_b: List[Int] = [5, -2]
+    r.node(2, with_b, none, nf)          # node 5 (ref 6): + b
+    r.put(1)
+    r.put(6)
+    r.shape2(1, 3)
+    var data: List[Float32] = [1.0, 0.0, 2.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    var plan = um_lower_record(r.xi, r.xf, data, "points")
+    var made = um_point_plan(plan)
+    require(made.ok, "points: " + made.why)
+    var scratch = made.scratch
+    var words = made.take()
+    var scr = List[Float32](length=2 * scratch, fill=Float32(0.0))
+    var x: List[Float32] = [3.0, 5.0]
+    var values: List[Float32] = [6.0, 4.0, 14.0]
+    var slopes: List[Float32] = [0.0, 1.0, 1.0]
+    for e in range(3):  # small-loop(the residuals)
+        um_point_load(ufp(Int(words.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())))
+        var v = um_point_forward(ufp(Int(words.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), e)
+        var d = um_point_tangent(ufp(Int(words.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())).unsafe_offset(scratch), e, 0)
+        require(v == values[e] and d == slopes[e], "points: residual " + String(e) + " is " + String(v) + " with the slope " + String(d))
+    _ = words^
+    _ = scr^
+    _ = x^
+    # r = b + sum(concat(x[:1], b + x[:1])): the sum reads the three residuals' words behind one of the unknowns'
+    var q = Rec()
+    q.put(1)
+    q.shape1(1)
+    q.put(1)
+    q.shape1(3)
+    q.put(4)
+    var shifted: List[Int] = [-1, 0]
+    var joined: List[Int] = [0, 1]
+    q.node(2, shifted, none, nf)         # node 0 (ref 1): b + x, a word a residual
+    q.node(39, joined, first_axis, nf)   # node 1 (ref 2): concat(x, b + x): four words
+    var of_j: List[Int] = [2]
+    var all: List[Int] = [-1]
+    q.node(15, of_j, all, nf)            # node 2 (ref 3): the sum
+    var last: List[Int] = [-1, 3]
+    q.node(2, last, none, nf)            # node 3 (ref 4)
+    q.put(1)
+    q.put(4)
+    q.shape1(3)
+    var b: List[Float32] = [1.0, 2.0, 3.0]
+    require(not um_point_plan(um_lower_record(q.xi, q.xf, b, "points")).ok, "points: a sum across the residuals has no point plan")
+
+
 def _refused(xi: List[Int64], xf: List[Float32], params: List[Float32], words: String) -> Bool:
     try:
         _ = um_lower_record(xi, xf, params, "refusal")
@@ -443,5 +726,11 @@ def run_checks() raises:
     check_fold_order()
     check_dot_fold_order()
     check_numbers()
+    check_slices()
+    check_columns_joined()
+    check_slice_stages()
+    check_slice_before_stage()
+    check_slice_adjoint()
+    check_slice_points()
     check_refusals()
     print("usermodel language: all checks passed")

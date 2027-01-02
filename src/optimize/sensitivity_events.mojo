@@ -14,7 +14,9 @@ from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import RESULT_NESTING, RESULT_NESTING_COUNTS, RESULT_NESTING_FORMS, ResultArray, ResultNesting
 from optimize.device import _download, _opt_ctx, _up
+from optimize.hybrid_words import HYBRID_TOUCH
 from optimize.linalg_body import PF
+from pkpd.bodies import pk_fma
 from usermodel.eval import um_forward, um_header, um_load_three, um_ref
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_OUT, UH_OUTN, UH_SLOTS
@@ -81,11 +83,44 @@ def plan_at_rows(plan: List[Float32], rows: List[Float32], wide: Int, args_at: I
     return made^
 
 
+struct ResetPlans(Movable):
+    """What a call whose events reset the state needs beside (lane S5; optimize/hybrid_program.mojo): the program of each event's speed across 0 (empty: no state
+    is reset), and f as a program of z, evaluated behind the resets. `timed`: the last event is the scheduled times', which no program finds and no number moves."""
+    var on: Bool
+    var timed: Bool
+    var speeds: List[Float32]
+    var rate: List[Float32]
+
+    def __init__(out self):
+        self.on = False
+        self.timed = False
+        self.speeds = List[Float32]()
+        self.rate = List[Float32]()
+
+
+def _crosses(plans: ResetPlans, rows: List[Float32], counts: List[Int], gates: Int, stride: Int, args_at: Int, numbers: Int, args_there: Bool,
+             where: String) raises:
+    """Refuses an event that reset the state and only touched 0 there: its time has no derivative, and so has nothing behind it. One evaluation a call."""
+    var speeds = plan_at_rows(plans.speeds, rows, stride, args_at, numbers, args_there)
+    var r = 0
+    for e in range(gates):  # small-loop(the events)
+        for _ in range(counts[e]):  # driver-loop: over the events that happened
+            var time = rows[r * stride]
+            var speed = speeds[r * 2 * gates + 2 * e]
+            if time == time and not (speed > HYBRID_TOUCH * speeds[r * 2 * gates + 2 * e + 1]):
+                raise Error("ValueError: " + where + ": event " + String(e) + " has no slope along the solution at the time " + String(time)
+                            + " (its value touches 0 there and does not cross it, to float32's precision): the time of such an event has no derivative, and "
+                            + "neither has the solution behind its reset")
+            r += 1
+
+
 def event_answers(mut fields: List[ResultArray], plan: List[Float32], ne: Int, count: Int, is_batch: Bool, n: Int, columns: Int, args_at: Int,
-                  numbers: Int, args_there: Bool) raises:
+                  numbers: Int, args_there: Bool, plans: ResetPlans, where: String) raises:
     """solve_ivp's `t_events` and `y_events` of z among `fields`, the second cut to the n states, and behind them `dt_events` and `dy_events`: each a list
     with one array an event. `plan`: the program of the derivatives. Of a batch of `count` states solve_ivp's arrays are (B, k), as long as the most any
-    state has, NaN past a state's own: these derivatives are NaN there too."""
+    state has, NaN past a state's own: these derivatives are NaN there too. With resets (`plans`) `y_resets` is cut too, and `dy_resets`, the derivative
+    of the state behind an event at the event's moving time, stands behind it: S+ + f+ dt/dp."""
+    var gates = ne - 1 if plans.timed else ne  # the events that `plan` answers for
     var at = 0
     while fields[at].name != "t_events.0":  # small-loop(the answer's fields)
         at += 1
@@ -103,17 +138,33 @@ def event_answers(mut fields: List[ResultArray], plan: List[Float32], ne: Int, c
             rows.append(Float32(times[unsafe_offset=r]))
             rows.extend(Span(unsafe_ptr=states.unsafe_offset(r * wide), length=wide))
     var found = List[Float32]()
-    if len(rows) > 0:
+    if len(rows) > 0 and gates > 0:
+        if len(plans.speeds) > 0:
+            _crosses(plans, rows, counts, gates, 1 + wide, args_at, numbers, args_there, where)
         found = plan_at_rows(plan, rows, 1 + wide, args_at, numbers, args_there)
-    if is_batch:
+    if is_batch and gates > 0:
         for r in range(len(rows) // (1 + wide)):  # driver-loop: over the events that happened
             var time = rows[r * (1 + wide)]
             if time != time:  # (a place past a state's own)
-                for k in range(ne * each):  # PACK: no number
-                    found[r * ne * each + k] = time
+                for k in range(gates * each):  # PACK: no number
+                    found[r * gates * each + k] = time
+    # (with resets) z behind each event, and f there
+    var behind_rows = List[Float32]()
+    var rates = List[Float32]()
+    if plans.on:
+        var r = 0
+        for e in range(ne):  # small-loop(the events)
+            var states = f5_singles(f5_addr(fields[at + 2 * ne + e]))
+            for j in range(counts[e]):  # driver-loop: over the events that happened
+                behind_rows.append(rows[r * (1 + wide)])
+                behind_rows.extend(Span(unsafe_ptr=states.unsafe_offset(j * wide), length=wide))
+                r += 1
+        if len(behind_rows) > 0:
+            rates = plan_at_rows(plans.rate, behind_rows, 1 + wide, args_at, numbers, args_there)
     var first = 0
     var times_made = List[ResultArray]()
     var states_made = List[ResultArray]()
+    var resets_made = List[ResultArray]()
     for e in range(ne):  # small-loop(the events)
         var many = counts[e]
         var lead = List[Int]()
@@ -135,16 +186,40 @@ def event_answers(mut fields: List[ResultArray], plan: List[Float32], ne: Int, c
         for r in range(many):  # PACK: the events that happened
             for i in range(n):  # PACK: one's state
                 y_to[unsafe_offset=r * n + i] = rows[(first + r) * (1 + wide) + 1 + i]
-            var part = (first + r) * ne * each + e * each
+            if e == gates:  # (a scheduled time: no number moves it, and S there is the derivative)
+                for k in range(columns):  # PACK: its time's derivatives
+                    dt_to[unsafe_offset=r * columns + k] = Float32(0)
+                for k in range(n * columns):  # PACK: its state's
+                    dy_to[unsafe_offset=r * n * columns + k] = rows[(first + r) * (1 + wide) + 1 + n + k]
+                continue
+            var part = (first + r) * gates * each + e * each
             for k in range(columns):  # PACK: its time's derivatives
                 dt_to[unsafe_offset=r * columns + k] = found[part + k]
             for k in range(n * columns):  # PACK: its state's
                 dy_to[unsafe_offset=r * n * columns + k] = found[part + columns + k]
+        if plans.on:
+            var z = f5_field("y_resets." + String(e), MEMBER_F32, y_shape, False)
+            var dz = f5_field("dy_resets." + String(e), MEMBER_F32, dy_shape, False)
+            var z_to = f5_singles(f5_addr(z))
+            var dz_to = f5_singles(f5_addr(dz))
+            for r in range(many):  # PACK: the events that happened
+                var row = (first + r) * (1 + wide) + 1
+                var there = behind_rows[row - 1] == behind_rows[row - 1]
+                for i in range(n):  # PACK: one's state, and its derivatives
+                    z_to[unsafe_offset=r * n + i] = behind_rows[row + i]
+                    for k in range(columns):  # PACK: as above
+                        var still = behind_rows[row + n + i * columns + k]
+                        dz_to[unsafe_offset=(r * n + i) * columns + k] = pk_fma(
+                            rates[(first + r) * n + i], dt_to[unsafe_offset=r * columns + k], still) if there else still
+            fields[at + 2 * ne + e] = z^
+            resets_made.append(dz^)
         first += many
         fields[at + ne + e] = y^
         times_made.append(dt^)
         states_made.append(dy^)
     var behind = at + 2 * ne
+    for e in range(len(resets_made)):  # small-loop(the events)
+        fields.insert(behind + ne + e, resets_made[e].copy())
     for e in range(ne):  # small-loop(the events)
         fields.insert(behind + e, times_made[e].copy())
         fields.insert(behind + ne + e, states_made[e].copy())
@@ -160,6 +235,9 @@ def event_answers(mut fields: List[ResultArray], plan: List[Float32], ne: Int, c
     nesting.as_list("y_events", ne)
     nesting.as_list("dt_events", ne)
     nesting.as_list("dy_events", ne)
+    if plans.on:
+        nesting.as_list("y_resets", ne)
+        nesting.as_list("dy_resets", ne)
     var nested = nesting.fields()
     for j in range(len(nested)):  # small-loop(the three nesting fields)
         fields.append(nested[j].copy())

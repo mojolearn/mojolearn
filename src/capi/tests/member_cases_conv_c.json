@@ -49761,7 +49761,7 @@
   },
   {
    "name": "py194_uplift_and_learner_refusals",
-   "fixture": "test_parity_causal.py:40-45, 252-281 (archive) test_uplift_and_learner_refusals, test_learner_refusals_after_fit: uplift_auc_score([2, 0, 1, 0], [0.9, 0.5, 0.3, 0.1], [1, 1, 0, 0]) 'binary'; uplift_curve with three uplifts for four rows 'values'; TLearner().fit with no X 'X is required'; SLearner(allow_missing=True) NotImplementedError 'allow_missing'; a fitted TLearner (y = the x values, T i mod 2, X 40 x 1): effect of 3 features 'features', effect(X, T0=5) 'T0'. The models=object() and the three-None models rows are the Python adapter's / a list of absent estimators (checks-a missing-python 194)",
+   "fixture": "test_parity_causal.py:40-45, 252-281 (archive) test_uplift_and_learner_refusals, test_learner_refusals_after_fit: uplift_auc_score([2, 0, 1, 0], [0.9, 0.5, 0.3, 0.1], [1, 1, 0, 0]) 'binary'; uplift_curve with three uplifts for four rows 'values'; TLearner().fit with no X 'X is required'; SLearner(allow_missing=True) over its default model on a NaN in X 'Input X contains NaN' (lane w1445: the archived test had the learner itself refuse the argument); a fitted TLearner (y = the x values, T i mod 2, X 40 x 1): effect of 3 features 'features', effect(X, T0=5) 'T0'. The models=object() and the three-None models rows are the Python adapter's / a list of absent estimators (checks-a missing-python 194)",
    "calls": [
     {
      "function": "causal.uplift_auc_score",
@@ -49976,7 +49976,7 @@
         "values": [
          -0.375,
          0.0,
-         0.375,
+         "nan",
          -0.125,
          0.25,
          -0.25,
@@ -50054,8 +50054,8 @@
      ],
      "refusal": {
       "contains": [
-       "NotImplementedError",
-       "allow_missing"
+       "ValueError",
+       "Input X contains NaN"
       ]
      }
     },

@@ -293,6 +293,10 @@ from streaming.function_rows_streaming import fn_streaming_route_serves, fn_stre
 from assimilation.function_rows_ensemble import fn_ensemble_route_serves, fn_ensemble_route, FN_ENSEMBLE_ROUTE_TABLES
 # lane S18: integrate's continuation (continuation/continuation_entry.mojo; the unit continuation serves it and holds nothing else)
 from continuation.function_rows_continuation import fn_continuation_route_serves, fn_continuation_route, FN_CONTINUATION_ROUTE_TABLES
+# lane S9: the method of lines (mol/mol_entry.mojo; the unit mol serves it and holds nothing else)
+from mol.function_rows_mol import fn_mol_route_serves, fn_mol_route, FN_MOL_ROUTE_TABLES
+# lane S13: integrate's equation systems (equations/equations_entry.mojo; the unit equations serves them and holds nothing else)
+from equations.function_rows_equations import fn_equations_route_serves, fn_equations_route, FN_EQUATIONS_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -544,6 +548,10 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_ensemble_route(table)
     if fn_continuation_route_serves(table):  # lane S18
         return fn_continuation_route(table)
+    if fn_mol_route_serves(table):  # lane S9
+        return fn_mol_route(table)
+    if fn_equations_route_serves(table):  # lane S13
+        return fn_equations_route(table)
     if fn_vi_route_serves(table):  # lane w1298
         return fn_vi_route(table)
     if fn_manifoldopt_route_serves(table):  # lane w1300
@@ -556,7 +564,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_BAYESOPT_ROUTE_TABLES
         + ", " + FN_PCE_ROUTE_TABLES + ", " + FN_RL_ROUTE_TABLES
-        + ", " + FN_MOO_ROUTE_TABLES + ", " + FN_ENSEMBLE_ROUTE_TABLES + ", " + FN_CONTINUATION_ROUTE_TABLES
+        + ", " + FN_MOO_ROUTE_TABLES + ", " + FN_ENSEMBLE_ROUTE_TABLES + ", " + FN_EQUATIONS_ROUTE_TABLES + ", " + FN_CONTINUATION_ROUTE_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES
         + ", " + FN_TAILS_LAST_ROUTE_TABLES + ", " + FN_STATS_DIST_ROUTE_TABLES + ", " + FN_DIST_FURTHER_ROUTE_TABLES
@@ -596,4 +604,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_MANIFOLDOPT_ROUTE_TABLES + ", " + FN_OT_ROUTE_TABLES
         + ", " + FN_TENSOR_ROUTE_TABLES + ", " + FN_TSML_ROUTE_TABLES
         + ", " + FN_CAUSALX_ROUTE_TABLES + ", " + FN_RECSYS_ROUTE_TABLES
-        + ", " + FN_STREAMING_ROUTE_TABLES + ", " + FN_BANDITS_ROUTE_TABLES)
+        + ", " + FN_STREAMING_ROUTE_TABLES + ", " + FN_BANDITS_ROUTE_TABLES
+        + ", " + FN_MOL_ROUTE_TABLES)

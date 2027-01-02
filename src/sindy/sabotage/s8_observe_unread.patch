@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -419,3 +419,3 @@
+         var seen = states
+-        if self.observe.byte_length() > 0:
++        if self.observe.byte_length() < 0:  # SABOTAGE (s8-observe-unread)
+             var rows = s.reshape(s.permute(states, [0, 2, 1]), [B * m, ask.eq.states])

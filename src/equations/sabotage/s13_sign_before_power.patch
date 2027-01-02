@@ -1,0 +1,8 @@
+diff --git a/equations/parse.mojo b/equations/parse.mojo
+--- a/equations/parse.mojo
++++ b/equations/parse.mojo
+@@ -39,3 +39,3 @@
+     if op == _SIGN:
+-        return 3
++        return 5  # SABOTAGE (s13-sign-before-power)
+     if op == _OPS_POW:

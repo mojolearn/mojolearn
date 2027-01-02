@@ -7,7 +7,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.fit_loop_clock import FitLoop
 
-comptime KMEANS_NATIVE_COUNT = 8
+comptime KMEANS_NATIVE_COUNT = 9
 comptime KMEANS_MODE = 0
 comptime KMEANS_CAPABILITIES = 1
 comptime KMEANS_FIT = 2
@@ -21,6 +21,9 @@ comptime KMEANS_SCORE = 6
 # Several members' fits in one call (lane w1443): its one address is a `KMeansMembers` (cluster/kmeans_members_types.mojo),
 # its answer 0, or 1 where it is not served. Asked only of an image whose capabilities hold KMEANS_CAP_MEMBERS
 comptime KMEANS_FIT_MEMBERS = 7
+# Several fitted models' KMEANS_SCORE over one set of rows in one call (lane w1445): its one address is a
+# `KMeansScoreMembers` (the same file), its answer 0, or 1 where it is not served. Asked as KMEANS_FIT_MEMBERS is
+comptime KMEANS_SCORE_MEMBERS = 8
 comptime KMEANS_CAP_JOINT = 1
 comptime KMEANS_CAP_RESIDENT = 2
 comptime KMEANS_CAP_FOLD = 4
@@ -68,7 +71,7 @@ def kmeans_release_refusal() -> String:
 
 
 def kmeans_members_refusal() -> String:
-    return "KMeans native ABI: a fit of several members requires 1 address"
+    return "KMeans native ABI: a request of several members requires 1 address"
 
 
 struct KMeansFoldStore(ImplicitlyCopyable, Movable):
@@ -224,6 +227,10 @@ trait KMeansNativeKernels:
     def release(handle: Int) raises: ...
     @staticmethod
     def fit_members(address: Int) raises -> Int: ...
+    @staticmethod
+    def score_members(address: Int) raises -> Int:
+        """KMEANS_SCORE_MEMBERS: 1, not served, but of an image that has it."""
+        return 1
 
 
 def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
@@ -293,6 +300,10 @@ def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
             if na != 1 or np != 0 or nf != 0 or aa == 0 or a[unsafe_offset=0] == 0:
                 raise Error(kmeans_members_refusal())
             value = K.fit_members(a[unsafe_offset=0])
+        elif operation == KMEANS_SCORE_MEMBERS:
+            if na != 1 or np != 0 or nf != 0 or aa == 0 or a[unsafe_offset=0] == 0:
+                raise Error(kmeans_members_refusal())
+            value = K.score_members(a[unsafe_offset=0])
         else:
             raise Error("KMeans native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
@@ -331,6 +342,13 @@ struct KMeansNativeDriver(Copyable, Movable):
         var p: Array[Int, 0] = []
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, KMEANS_FIT_MEMBERS, a, p, f)
+
+    def score_members(self, address: Int) raises -> Int:
+        """KMEANS_SCORE_MEMBERS: `address` is a `KMeansScoreMembers` that is real memory across the call."""
+        var a: Array[Int, 1] = [address]
+        var p: Array[Int, 0] = []
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, KMEANS_SCORE_MEMBERS, a, p, f)
 
     def query(self, r: KMeansQueryRequest) raises -> KMeansQueryResult:
         var words = List[Int64](length=2, fill=0)

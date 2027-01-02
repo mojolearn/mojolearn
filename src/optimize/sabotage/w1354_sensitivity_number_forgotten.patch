@@ -1,8 +1,7 @@
 --- a/optimize/sensitivity_program.mojo
 +++ b/optimize/sensitivity_program.mojo
-@@ -221,4 +221,4 @@
-         if of_number >= 0 and of_args and of_number < numbers:  # (a column of args; the one of t0, the last, has no part of df/dq)
-             var number: List[Int] = [1 + n + of_number]
--            along = made.plus(along, made.constant(1, all, number))
-+            along = made.plus(along, made.constant(1, all, List[Int]()))  # SABOTAGE w1354-sensitivity-number-forgotten
-         given[inputs + 1] = made.node(_RESHAPE_N, [along], _shape_ints(d.inputs[inputs + 1]))
+@@ -169,3 +169,3 @@
+             var own = of_number >= 0 and of_args and of_number < numbers  # (a column of args; those of y0 and of t0 have no part of df/dq)
+-            along.append(made.rows_of(line, 1 + numbers - of_number if own else 0, numbers))
++            along.append(made.rows_of(line, 0, numbers))  # SABOTAGE w1354-sensitivity-number-forgotten
+         ways.append(made.stacked(along))

@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -513,3 +513,3 @@
+                 base[k] = self.low[k] if below else self.high[k]
+-                side[k] = Float32(1) if below else Float32(-1)
++                side[k] = Float32(1)  # SABOTAGE (s8-upper-bound-crossed)
+                 some[2] = True

@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -1037,3 +1037,3 @@
+         for k in range(m):  # admission: the samples
+-            y.append(x[k * d + j])
++            y.append(x[j * m + k])  # SABOTAGE (s8-samples-turned)
+     _finite(y0, String("the first sample of x"), where)

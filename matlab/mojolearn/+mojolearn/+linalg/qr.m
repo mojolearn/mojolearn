@@ -6,7 +6,7 @@ function varargout = qr(varargin)
 %     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
 %     lwork: The size of LAPACK's workspace in SciPy, deprecated there (SciPy 1.18): the value does not change the result (int|None, default null).
 %     mode: 'full' (Q (M, M), R (M, N)), 'qr' (the same), 'economic' (Q (M, K), R (K, N)), 'r' ((R,), R (M, N)) or 'raw' (((qr, tau), R)) (str, default "full").
-%     pivoting: True factors a[:, P] and returns P, the order of the columns, last: at each step the column with the longest remaining part is taken, so R's diagonal does not grow (LAPACK's geqp3) (bool, default false).
+%     pivoting: True factors a[:, P] and returns P, the order of the columns, last: at each step the column with the longest remaining part is taken, so R's diagonal does not grow (LAPACK's geqp3). Of a matrix with a column for each place a sensor could stand and a row for each mode or parameter, the first of P are where to put the sensors; sensitivity.design.select goes on from there by exchanges (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: Q, R, P
