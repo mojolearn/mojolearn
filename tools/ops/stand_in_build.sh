@@ -100,9 +100,10 @@ end=$(date +%s)
 echo "stand_in_build: build rc=$rc, $((end - start)) s including the pixi activation; full log $log"
 if [ "$rc" != 0 ]; then
     grep -m 5 -B 2 -A 8 'error' "$log"
-    echo "stand_in_build: FAIL: $root did not build"
+    echo "stand_in_build: FAIL: $root did not build (exit $rc)"
     exit 1
 fi
+[ -s "$out" ] || { echo "stand_in_build: FAIL: the compiler exited 0 and wrote no library at $out"; exit 1; }
 case "$plat" in
     darwin)
         real=$(awk '$1 == "real" {print $2}' "$log" | tail -n 1)
