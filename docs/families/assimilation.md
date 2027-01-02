@@ -60,8 +60,21 @@ window and solves `(I + J' R^-1 J) d = -g` by conjugate gradients, a run of the 
 programs' curvature, weighed by the adjoint. Many windows, and the directions of the analysis' covariance, go in step as rows of one launch set.
 
 The weak constraint is multiple shooting with a penalty: `integrate.multiple_shooting` with `continuity='penalty'` has the same least cost where `B`,
-`Q` and `R` are single numbers, and a verify test holds the two together. They share no body, because that one integrates a differential equation
-with its sensitivities, in float32 and with one weight for all gaps.
+`Q` and `R` are single numbers, and a verify test holds the two together. With a covariance the model's error is a weighted gap too:
+`e_k = Q^-1/2 (s_k - M(s_(k-1)))`, so the costs are one cost in two sets of unknowns. What is computed is not the same, and there is no piece of one that
+the other could call:
+
+| | `multiple_shooting` | the weak constraint |
+|---|---|---|
+| unknowns | the segments' starts `s_k` | the errors `e_k`, with `s_k = M(s_(k-1)) + Q^1/2 e_k` |
+| of `Q` | `Q^-1/2`, which a singular `Q` has not | `Q^1/2`; a model that is exact in some numbers of the state is served |
+| of the model | the matrix of each segment's derivatives, `n (1 + n + args)` integrated numbers, at most 16384, so `n` of 127 at most | two sweeps of the program an iteration, no matrix |
+| a row of a gap | its slopes in `s_k` and one number, -1, for `s_(k+1)`; a whole `Q^-1/2` would make that `n` numbers | none |
+| the model | a differential equation between two times | any step, which may be such an integration |
+| words | float32 | float64 |
+
+So a covariance handed to `multiple_shooting` would change the layout of its rows for every fit and still not serve a large state. What a fit there can
+have already is a whole `Q`: with the unknown `u = Q^-1/2 y` in the program the gaps of `u` have the weight 1.
 
 The way back solves one system with the exact second derivative, whatever the method was. With `e` the adjoint of the number asked less that of
 the product along the solution, and `lam` the cost's own adjoint, the gradient in the background is `e`, in `B` `-sym(e lam')`, in `R` `sym(a c')`.
