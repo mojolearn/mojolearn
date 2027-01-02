@@ -195,7 +195,8 @@ struct Pass[DEVICE: Bool](Movable):
                                   StiffWords(a=m.rows, b=before.rows + 4 * before.count * self.members * m.n))
             var ends = self._ends(k, given, made)
             for j in range(m.count):  # driver-loop: over the substeps
-                self.actors[m.who].advance(col, self._substep(m, j, t, width), j == m.count - 1, m.rows + 4 * j * self.members * m.n, start, ends,
+                var step = self._substep(m, j, t, width)
+                self.actors[m.who].advance(col, step, j == m.count - 1, m.rows + 4 * j * self.members * m.n, start, ends,
                                            m.rows + 4 * (j + 1) * self.members * m.n, m.wrote)
             if not self.splits:
                 self.carried[1 - k].carry[False](col, self.members, m.wrote, self.actors[m.who].written, made, self.reads, self.split if k == 0 else 0)
@@ -238,7 +239,8 @@ struct Pass[DEVICE: Bool](Movable):
             var ends_slope = self._ends(k, given_slope, self.made_slope)
             for j_back in range(m.count):  # driver-loop: over the substeps, the last first
                 var j = m.count - 1 - j_back
-                self.actors[m.who].retreat(col, self._substep(m, j, t, width), j == m.count - 1, m.rows + 4 * j * size * m.n, start, ends, self.slope,
+                var step = self._substep(m, j, t, width)
+                self.actors[m.who].retreat(col, step, j == m.count - 1, m.rows + 4 * j * size * m.n, start, ends, self.slope,
                                            self.wrote_slope, start_slope, ends_slope, args_slope)
             if not self.splits or k == 0:
                 col.cells[PartMoved[True]](size * m.n, 1, StiffArgs(n=m.n, i0=self.n, i1=m.at, i2=m.n), StiffWords(a=y_slope, b=self.slope))
