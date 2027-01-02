@@ -16,5 +16,25 @@
              {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$f"}],
               "note": "The loss with the source: the cell's length.", "expect": [{"name": "array", "values": [0.1], "atol": 1e-14}]},
              {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$p"}],
-              "note": "The loss with the two ends: the source with the sign of the length.", "expect": [{"name": "array", "values": [-0.3, 0.3], "atol": 1e-14}]}]}
+              "note": "The loss with the two ends: the source with the sign of the length.", "expect": [{"name": "array", "values": [-0.3, 0.3], "atol": 1e-14}]}]},
+
+  {"lane": "identity.w1457.fem-float64-gradient-matrix", "profile": "identity",
+   "note": "THE MATRIX'S RULE, the same text with the answer `data`: the stiffness of one interval from 0 to 0.1 with the coefficient 0.3 in its cell, K = (k / L) ((1, -1), (-1, 1)), its four stored numbers by rows. points and the coefficient are float64 tensors that require a gradient. The loss is the first stored number, k / L: data cast to float32 and weighed by (1, 0, 0, 0), so its gradient in data is that row of weights, exact. The tamper moves the coefficient.",
+   "expect_source": "By hand: k / L = 0.3 / 0.1 = 3, so data = (3, -3, -3, 3), to a rounding or two of 3 (1e-13 is asked; the float32 quotient is 1e-7 away). The loss k / L moves with k by 1 / L = 10, and with the ends by k / L^2 = 30 at x0 (a shorter cell) and -30 at x1; 1e-12 is asked (a few roundings of 30), where float32's 1 / 0.1 is 1.5e-7 from 10 and its 30 some 1e-6 away. Fault arm w1457-fem-vjp-dtype-unsaid, as the test above: REFUSED on both columns.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F64", "shape": [2, 1], "data": [0.0, 0.1]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}, {"key": "dtype", "kind": "str", "text": "float64"}], "as": "$p"},
+             {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [1, 2], "data": [0, 1]}], "as": "$c"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F64", "shape": [1], "data": [0.3]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}, {"key": "dtype", "kind": "str", "text": "float64"}], "as": "$k"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 0.0, 0.0, 0.0]}], "as": "$w"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fem.assemble_matrix"}, {"key": "arguments", "kind": "str", "text": "{\"form\": \"stiffness\", \"points\": {\"@input\": 0}, \"cells\": {\"@input\": 1}, \"coefficient\": {\"@input\": 2}, \"dtype\": \"float64\"}"}, {"key": "inputs", "ref": "$p"}, {"key": "inputs", "ref": "$c"}, {"key": "inputs", "ref": "$k"}], "also": {"$data": "field:outputs#2"}},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$data"}],
+              "note": "The stored numbers, a float64 array.", "expect": [{"name": "array", "values": [3.0, -3.0, -3.0, 3.0], "atol": 1e-13}]},
+             {"method": "to", "values": [{"key": "input", "ref": "$data"}, {"key": "dtype", "kind": "str", "text": "float32"}], "as": "$end"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$end"}, {"key": "other", "ref": "$w"}], "as": "$weighed"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$weighed"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$k"}],
+              "note": "k / L with k: 1 / L.", "expect": [{"name": "array", "values": [10.0], "atol": 1e-12}]},
+             {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$p"}],
+              "note": "k / L with the two ends: k / L^2 and its negative.", "expect": [{"name": "array", "values": [30.0, -30.0], "atol": 1e-12}]}]}
  ]}

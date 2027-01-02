@@ -207,7 +207,8 @@ def _value_at(mut p: RuleProgram, plain: String, asks: _Asks, joined: Int, n: In
     program asks it by the first question (optimize.least_squares, `_ask_jacobian`), as it did. A FLOAT64 program (lane
     w1457, lane w1456's task F1: the gradients of t_span and t_eval of a float64 solve) asks sensitivity.evaluate, which
     runs a saved program in float64 at the rows it is given and answers float64 numbers: the point as its one row. (A
-    program that calls functions of the library is run there in float32, as that function says of itself.) One node a
+    right-hand side that calls functions of the library never reaches here in float64: the solve itself refuses it in
+    words, optimize/ivp_fn_entry.mojo "a program of this call calls functions of the library, which is run in float32".) One node a
     time, program building, once per binding: as the question was."""
     if p.wide:
         var count = p.dim(joined, 0)
