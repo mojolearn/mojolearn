@@ -160,12 +160,16 @@ def compile_unit(tree, unit, flags, out_dir, timeout):
     image = out_dir / "images" / (tag + ".so")
     cmd = ["mojo", "build", "-O0", "-j", "1", "--emit", "shared-lib"] + flags + ["-I", ".", "-o", str(image), rel]
     started = time.time()
+    image.unlink(missing_ok=True)
     with open(log, "wb") as sink:
         try:
             rc = subprocess.run(cmd, cwd=tree, stdout=sink, stderr=subprocess.STDOUT, timeout=timeout).returncode
         except subprocess.TimeoutExpired:
             rc = 124
     seconds = int(time.time() - started)
+    # (exit 0 and no image is not a clean unit: tools/ops/compile_outcome.py THE RULE and its NO_ARTIFACT_RC)
+    if rc == 0 and not (image.is_file() and image.stat().st_size > 0):
+        rc = 98
     try:
         image.unlink()
     except OSError:

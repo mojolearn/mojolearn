@@ -470,10 +470,11 @@ class Worker:
                 self.staged(log)
             root = str(self.stage)
         src_driver = shlex.quote(f"{root}/{driver}")
+        exe.unlink(missing_ok=True)   # (the clean build's program has this name too: never run for the patched one's)
         rc = self.sh(f"mojo build -j {jobs} {self.flags} {define} -I {shlex.quote(root)} -I . "
                      f"-o {shlex.quote(str(exe))} {src_driver}", log, env)
-        if rc:
-            return "BROKEN", f"did not build (exit {rc})"
+        if rc or not exe.is_file():
+            return "BROKEN", f"did not build (exit {rc}{'' if rc else ', no program written'})"
         if not whole and self.loads_units(driver, log):
             lib = Path(lib_dir or self.lib_dir)
             if not (lib / self.front).is_file():
@@ -513,12 +514,13 @@ class Worker:
         runtime = ROOT / ".pixi" / "envs" / "default" / "lib"
         dtags = "-Xlinker --disable-new-dtags" if sys.platform.startswith("linux") else ""
         q = shlex.quote
+        exe.unlink(missing_ok=True)   # (as in the form above)
         rc = self.sh(f"mojo build -j {jobs} {_target_words(self.flags)} -Xlinker -L{q(str(lib))} -Xlinker -l{name} "
                      f"{dtags} -Xlinker -rpath -Xlinker {q(str(lib))} -Xlinker -rpath -Xlinker {q(str(runtime))} "
                      f"-I {q(str(inc))} -o {q(str(exe))} {q(str(inc / 'native' / driver[len('tests/native/'):]))}",
                      log, env)
-        if rc:
-            return "BROKEN", f"did not build (exit {rc})"
+        if rc or not exe.is_file():
+            return "BROKEN", f"did not build (exit {rc}{'' if rc else ', no program written'})"
         env["LD_LIBRARY_PATH"] = os.pathsep.join([str(lib), str(runtime)]
                                                  + ([env["LD_LIBRARY_PATH"]] if env.get("LD_LIBRARY_PATH") else []))
         rc = self.sh(f"exec {q(str(exe))}", log, env)
