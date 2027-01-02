@@ -6982,6 +6982,20 @@ pde.navier_stokes_*_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoin
 pde.reaction_diffusion*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
 pde.reaction_diffusion*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
 pde.reaction_diffusion_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.lattice_boltzmann*	velocity0	shape	[...,2,ny,nx]	flow/lattice.mojo	the shape (..., 2, ny, nx), two cells or more an axis
+pde.lattice_boltzmann*	viscosity	must	viscosity == velocity0[:-3] or viscosity == [] or viscosity == [1]	flow/lattice.mojo	one number, or the axes of the batch
+pde.lattice_boltzmann*	forcing	must	forcing == velocity0 or forcing == velocity0[-3:]	flow/lattice.mojo	the shape of one member's velocity0, or of all of them
+pde.lattice_boltzmann*	density0	must	density0 == velocity0[:-3] + velocity0[-2:]	flow/lattice.mojo	the shape (..., ny, nx)
+pde.lattice_boltzmann*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
+pde.lattice_boltzmann	->velocity	shape_of	velocity0	flow/lattice.mojo	answers.place("velocity", call.field.shape)
+pde.lattice_boltzmann	->density	rule	velocity0[:-3] + velocity0[-2:]	flow/lattice.mojo	answers.place("density", call.density_shape())
+pde.lattice_boltzmann_vjp	grad_velocity	must	grad_velocity == velocity0	flow/lattice.mojo	the shape of velocity0
+pde.lattice_boltzmann_vjp	grad_density	must	grad_density == velocity0[:-3] + velocity0[-2:]	flow/lattice.mojo	the shape of the density answered
+pde.lattice_boltzmann_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.lattice_boltzmann_vjp	->grad_velocity0	shape_of	velocity0	flow/lattice.mojo	answers.place("grad_velocity0", call.field.shape)
+pde.lattice_boltzmann_vjp	->grad_viscosity	shape_of	viscosity	flow/lattice.mojo	answers.place("grad_viscosity", call.rate.shape)
+pde.lattice_boltzmann_vjp	->grad_forcing	shape_of	forcing	flow/lattice.mojo	answers.place("grad_forcing", call.force.shape)
+pde.lattice_boltzmann_vjp	->grad_density0	shape_of	density0	flow/lattice.mojo	answers.place("grad_density0", call.density.shape)
 pde.finite_volume*	state0	must	state0[-call.grid_axes - 1] == call.grid_axes + (2 if call.system == 'euler' else 1) and min(state0[-call.grid_axes:]) >= 4	flow/volume_entry.mojo	the density, the momentum along each axis and the energy
 pde.finite_volume*	bathymetry	must	bathymetry == state0[-call.grid_axes:] or bathymetry == state0[:-call.grid_axes - 1] + state0[-call.grid_axes:]	flow/volume_entry.mojo	the grid's shape, or a grid for each member of the batch
 pde.finite_volume*	forcing	must	forcing == state0 or forcing == state0[-call.grid_axes - 1:]	flow/volume_entry.mojo	the shape of one member's state0, or of all of them

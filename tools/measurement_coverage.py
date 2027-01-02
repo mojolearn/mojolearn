@@ -457,7 +457,7 @@ NOT_MEASURED = (
     ("mojolearn.integrate.solve_ivp_vjp", "the gradient of solve_ivp's integration of one large state (lane S11): no board dataset is one"),
     *[("mojolearn.pde." + _name + _way, "a simulated flow, or its gradient (lane S15): no board dataset is one")
       for _name in ("navier_stokes_2d", "navier_stokes_3d", "navier_stokes_walls", "reaction_diffusion", "darcy",
-                    "finite_volume") for _way in ("", "_vjp")],
+                    "finite_volume", "lattice_boltzmann") for _way in ("", "_vjp")],
     *[("mojolearn.integrate." + _name, "one step (or less) of solve_ivp's integration of a saved program: no board dataset "
        "is one") for _name in ("rk45_start", "rk23_start", "dop853_start", "radau_start", "bdf_start", "lsoda_start",
                                "ode_step", "ode_dense_output", "ode_dense_evaluate")],

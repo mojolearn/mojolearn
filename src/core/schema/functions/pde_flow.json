@@ -197,6 +197,37 @@
       "conformance": {"refusal": {"param": "flux", "kind": "str", "value": "roe", "text": "ValueError: mojolearn.pde: flux 'roe' is not available: use 'rusanov', 'hll' or 'hllc'"}, "verify_none": "The verify tests of verify_lanes.d/pde_volumes_s15.json call it with states whose derivatives are worked by hand."}
     },
     {
+      "name": "lattice_boltzmann",
+      "doc": "The lattice Boltzmann method on a plane, nine velocities and one relaxation time (D2Q9 BGK), float32: populations of particles that move a cell a step and relax toward an equilibrium, whose density and velocity follow the Navier-Stokes equations of a slightly compressible fluid. Units are the lattice's, a cell and a step: speeds should stay under about 0.1, of a sound of 0.577, and a flow of the length L cells, the speed U and the Reynolds number Re has viscosity = U L / Re. Mass is kept to rounding. A batch of flows is one call, and a step one launch over all of them. In a recording Session the velocity and the density are differentiable in velocity0, viscosity, forcing and density0, by the exact derivative of the steps taken. Example: a shear wave u = (A cos(pi y / 2), 0) on four rows with viscosity=1/6 is 2/3 of itself after every step.",
+      "signature": ["velocity0", "*", "viscosity", "steps", "forcing", "density0", "boundary", "device"],
+      "entry": {"operation": 12}, "keywords": ["lattice", "boltzmann", "lbm", "bgk", "d2q9", "fluid", "cfd", "mesoscopic"],
+      "arrays": [{"like": "velocity0", "doc": "The velocity at the start in cells a step, (..., 2, ny, nx), its parts along x and y in the cells' middles, x along the last axis, two cells an axis or more. The axes before are a batch."}, "viscosity",
+        {"like": "forcing", "doc": "The force on every cell at every step, a density times a speed a step, (2, ny, nx) for all members or of velocity0's shape for each."},
+        {"like": "velocity", "name": "density0", "doc": "The density at the start, above 0, (..., ny, nx); None is 1."}],
+      "params": ["steps", {"like": "sides", "name": "boundary"}, "device"],
+      "outputs": [
+        {"name": "velocity", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The velocity after the steps, velocity0's shape."},
+        {"name": "density", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The density then, (..., ny, nx); the pressure is a third of it."}],
+      "conformance": {"refusal": {"param": "boundary", "kind": "str", "value": "slip", "text": "ValueError: mojolearn.pde: boundary 'slip' is not available: use 'walls', 'channel' or 'periodic'"}, "verify_none": "The verify tests of verify_lanes.d/pde_lattice_s15.json call it with flows worked by hand."}
+    },
+    {
+      "name": "lattice_boltzmann_vjp",
+      "doc": "The gradient of a number in the velocity at the start, the viscosity, the forcing and the density at the start, given its gradients in lattice_boltzmann's answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are lattice_boltzmann's with grad_velocity, grad_density or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_density0), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_density0 without density0.",
+      "signature": ["velocity0", "*", "viscosity", "steps", "grad_velocity", "grad_density", "forcing", "density0", "boundary", "checkpoint_every", "with_grad_viscosity", "device"],
+      "entry": {"operation": 13},
+      "arrays": [{"like": "velocity0", "doc": "lattice_boltzmann's velocity0, (..., 2, ny, nx)."}, "viscosity",
+        {"like": "grad_u", "name": "grad_velocity", "optional": true, "doc": "The gradient in the velocity answered, its shape; None is 0."},
+        {"name": "grad_density", "role": "gradient", "optional": true, "device_read": ["F32"], "dtype_pack": {"int": 76}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The gradient in the density answered, its shape; None is 0."},
+        {"like": "forcing", "doc": "lattice_boltzmann's forcing, (2, ny, nx) or of velocity0's shape."}, {"like": "velocity", "name": "density0", "doc": "lattice_boltzmann's density0, (..., ny, nx)."}],
+      "params": ["steps", {"like": "sides", "name": "boundary"}, "checkpoint_every", "with_grad_viscosity", "device"],
+      "outputs": [
+        {"name": "grad_velocity0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in velocity0, its shape."},
+        {"name": "grad_viscosity", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_viscosity: the gradient in the viscosity, of its shape."},
+        {"name": "grad_forcing", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With forcing: the gradient in it, of its shape."},
+        {"name": "grad_density0", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With density0: the gradient in it, of its shape."}],
+      "conformance": {"refusal": {"param": "boundary", "kind": "str", "value": "slip", "text": "ValueError: mojolearn.pde: boundary 'slip' is not available: use 'walls', 'channel' or 'periodic'"}, "verify_none": "The verify tests of verify_lanes.d/pde_lattice_s15.json call it with flows worked by hand."}
+    },
+    {
       "name": "navier_stokes_walls",
       "doc": "The incompressible Navier-Stokes equations in a box with walls or in a channel, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, on two axes or three, float32: Chorin's projection method on a staggered grid, central differences and steps of first order in dt. The pressure is solved outright by cosine and Fourier transforms, so after every step what flows out of a cell is rounding. A batch of flows is one call. The steps are explicit: with h the grid's spacing and U the greatest speed, dt must be under h^2 / (2 viscosity grid_axes) and under 2 viscosity / U^2. In a recording Session the velocity and the pressure are differentiable in velocity0, viscosity and forcing, by the exact derivative of the steps taken. With steps=0 it answers velocity0's part without divergence, the projection alone. Example: a box of 2 by 2 cells of side 1 at rest whose upper wall moves at 1 along x: after one step with the viscosity 1 and dt = 1/8 the water turns at 1/16 through every inner face.",
       "signature": ["velocity0", "*", "viscosity", "dt", "steps", "forcing", "wall_velocity", "grid_axes", "length", "boundary", "device"],

@@ -7,6 +7,7 @@
 | `pde.reaction_diffusion` | `u_s' = D_s lap u_s - c . grad u_s + R_s(t, u, args)` | `pde.reaction_diffusion_vjp` |
 | `pde.navier_stokes_walls` | `navier_stokes_2d`'s and `_3d`'s equations in a box or a channel | `pde.navier_stokes_walls_vjp` |
 | `pde.finite_volume` | `U_t + div F(U) = S`, a gas or the shallow water | `pde.finite_volume_vjp` |
+| `pde.lattice_boltzmann` | `g_q = f_q - w (f_q - E_q) + S_q`, D2Q9 BGK with Guo's force (`src/flow/lattice.mojo`) | `pde.lattice_boltzmann_vjp` |
 | `pde.darcy` | `-div(k grad p) = s` | `pde.darcy_vjp` |
 
 float32, a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v1`.
