@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DRIVERS of this family over either column (cde/column.mojo): every trajectory of a solve forward and backward, a range of them a
-launch (the sum of a batch's rows: cde/row_sums.mojo). A driver loops over ranges and launches and reads a trajectory's few ints between two of them, or
-nothing where the number of steps is known (a fixed step); it never loops over an array's words.
+launch (the sum of a batch's rows is cde/row_sums.mojo's). A driver loops over ranges and launches and reads a trajectory's few ints between
+two of them, or nothing where the number of steps is known (a fixed step); it never loops over an array's words.
 
 A PROGRAM THAT CALLS THE LIBRARY is replayed between two launches for each trajectory that asked (optimize/asked_stepper.mojo).
 

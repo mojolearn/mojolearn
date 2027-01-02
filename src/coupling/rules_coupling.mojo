@@ -4,7 +4,8 @@
 ONE call of the function's own transpose with the node's own arguments and the gradient that reached its answer.
 
   solve_coupled     its y and its interface, in y0, args, read0 and the stored numbers of to_first and to_second (solve_coupled_vjp): the
-                    transfers' part where one of them asks for it. An implicit scheme is differentiated at the settled reads, not through its passes
+                    transfers' part where one of them asks for it, and likewise the numbers of the participants' linear and mass.
+                    An implicit scheme is differentiated at the settled reads, not through its passes
   transfer_matrix   its stored numbers, in points and to_points, for method='linear' (transfer_matrix_vjp)
 
 The times of t and the cells have no gradient: a backward that needs one is refused by its name. coupled_program answers a program: a solution's gradients are
@@ -25,6 +26,8 @@ comptime _TRANSFER = "coupling.transfer_matrix"
 comptime _DATA = 3
 comptime _Y = 0
 comptime _INTERFACE = 1
+#: the first of the participants' matrices among solve_coupled_vjp's answers
+comptime _SOLVED = 5
 comptime _NOT_FINITE = "a state or a read of the coupled solution is not finite, and has no derivative: shorter windows or more substeps"
 
 
@@ -42,7 +45,10 @@ def _solve_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> B
         return False  # (the passes and the verdicts)
     var allowed: List[String] = [String("y0"), String("t"), String("args"), String("read0")]
     var matrices: List[String] = [String("to_first"), String("to_second")]
-    for k in range(2):  # small-loop(the two transfers, by the arrays of a csr matrix)
+    var solved: List[String] = [String("first_linear"), String("first_mass"), String("second_linear"), String("second_mass")]
+    allowed.extend(solved.copy())  # (the participants' matrices, dense too)
+    matrices.extend(solved.copy())
+    for k in range(len(matrices)):  # small-loop(the matrix arguments, by the arrays of a csr matrix)
         allowed.append(matrices[k] + ".data")
         allowed.append(matrices[k] + ".indices")
         allowed.append(matrices[k] + ".indptr")
@@ -50,11 +56,17 @@ def _solve_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> B
         return False
     # in the order of the transpose's answers, of which y0's alone is always there
     var names: List[String] = [String("y0"), String("args"), String("read0"), String("to_first.data"), String("to_second.data")]
+    names.extend(solved.copy())
     var places = List[Int]()
     var wanted = False
+    var in_solved = False
     for k in range(len(names)):  # small-loop(the arguments with a gradient)
-        places.append(call.array(names[k]))
-        wanted = wanted or r.wants(places[k])
+        var at = call.array(names[k])
+        if k >= _SOLVED and at < 0:
+            at = call.array(names[k] + ".data")
+        places.append(at)
+        wanted = wanted or r.wants(at)
+        in_solved = in_solved or (k >= _SOLVED and r.wants(at))
     if not wanted:
         return True  # (a time alone asks for a gradient: refused by its name)
     var doc = JsonDoc()
@@ -65,6 +77,8 @@ def _solve_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> B
         return False
     if r.wants(places[3]) or r.wants(places[4]):
         members += "\"transfer_gradients\": true, "
+    if in_solved:
+        members += "\"matrix_gradients\": true, "
     members += rule_mark(String("grad_y") if call.output == _Y else String("grad_interface"), len(kept))
     kept.append(r.gradient())
     ref p = r.backward
@@ -75,6 +89,8 @@ def _solve_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> B
             bars.append(-1)
         elif k == 0:
             bars.append(called)
+        elif k >= _SOLVED:  # (the product answers a matrix' numbers in a line)
+            bars.append(p.reshape(p.output(called, k, [call.in_shapes[places[k]].count()]), call.in_shapes[places[k]].dims()))
         else:
             bars.append(p.output(called, k, call.in_shapes[places[k]].dims()))
     for k in range(len(names)):  # small-loop(as above)
@@ -129,8 +145,8 @@ struct CouplingRules(RuleFamily):
     def words(name: String) raises -> String:
         """What a refusal adds. Error path only."""
         if name == _SOLVE:
-            return String(". Its rule serves y and interface, with respect to y0, args, read0 and the data of to_first and to_second as csr matrices; the times "
-                          + "of t have none")
+            return String(". Its rule serves y and interface, with respect to y0, args, read0, the data of to_first and to_second as csr matrices and the "
+                          + "numbers of the participants' linear and mass, dense or csr; the times of t have none")
         if name == _TRANSFER:
             return String(". Its rule serves the matrix' data with respect to points and to_points, for method='linear'; cells have none")
         if name == _SOLVE + "_vjp" or name == _TRANSFER + "_vjp":

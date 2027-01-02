@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE REQUEST WORDS OF A SPARSE MATRIX FACTORED AGAIN AND AGAIN IN ONE STRUCTURE (decomposition/iteration_factor_run.mojo), a leaf:
-words only, no imports, so the unit that asks (the implicit steps of a sparse differential equation: stiff/factor.mojo) compiles none
+words only, no imports, so the unit that asks (the implicit steps of a sparse differential equation: stiff/iteration_matrix.mojo) compiles none
 of the sparse factorization.
 
 The matrix is square, its structure given once as CSR offsets and columns on the host, each row's columns ascending; its values are
@@ -22,4 +22,7 @@ comptime ITER_CLOSE = 3
 comptime ITER_BESIDE = 4
 #: ITER_SOLVE between two vectors of float64 words: nothing is rounded between them and the factors' own words. Enqueued
 comptime ITER_SOLVE_WIDE = 5
-comptime ITER_OPERATION_COUNT = 6
+#: ITER_SOLVE of k vectors, each the order's words, one after another at src and at dst, on the one factorization. addresses [src, dst]; ints [the
+#: handle, k]. Of a complete factorization. Enqueued, but for a wait where k is larger than any k before
+comptime ITER_SOLVE_MANY = 6
+comptime ITER_OPERATION_COUNT = 7
