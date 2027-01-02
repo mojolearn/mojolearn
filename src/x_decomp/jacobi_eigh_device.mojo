@@ -20,6 +20,7 @@ from checks.numerics import (
 
 from std.bit import log2_floor
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.width_words import ueq, ufma, uflush, uge, uminus, unum, uover, uplus, uroot, utimes
 from max.gpu import thread_idx
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -197,29 +198,46 @@ def _rot_add(s: Float32, x: Float32, c: Float32, y: Float32) -> Float32:
 
 
 @always_inline
-def jacobi_rotation_cs(
-    app_in: Float32, aqq_in: Float32, apq_in: Float32
-) -> SIMD[DType.float32, 2]:
-    """The Jacobi rotation `(c, s)` that annihilates `apq` in `[[app, apq], [apq, aqq]]`."""
-    var apq = ftz(apq_in)
-    if apq == Float32(0.0):
-        return SIMD[DType.float32, 2](Float32(1.0), Float32(0.0))
-    var aqq = ftz(aqq_in)
-    var app = ftz(app_in)
-    var theta = ftz(ftz(aqq - app) / ftz(Float32(2.0) * apq))
-    var root = ftz(
-        identical_sqrt(ftz(identical_mul_add(theta, theta, Float32(1.0))))
-    )
-    var t = Float32(0.0)
-    if theta >= Float32(0.0):
-        t = ftz(Float32(1.0) / ftz(theta + root))
+def _quotient[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
+    """a / b: of float32 words the language's own quotient, flushed."""
+    comptime if W == DType.float32:
+        return rebind[Scalar[W]](ftz(rebind[Float32](a) / rebind[Float32](b)))
     else:
-        t = ftz(Float32(-1.0) / ftz(root - theta))
-    var croot = ftz(
-        identical_sqrt(ftz(identical_mul_add(t, t, Float32(1.0))))
-    )
-    var c = ftz(Float32(1.0) / croot)
-    return SIMD[DType.float32, 2](c, ftz(t * c))
+        return uover(a, b)
+
+
+@always_inline
+def _times[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
+    """a b: of float32 words the language's own product, flushed."""
+    comptime if W == DType.float32:
+        return rebind[Scalar[W]](ftz(rebind[Float32](a) * rebind[Float32](b)))
+    else:
+        return utimes(a, b)
+
+
+@always_inline
+def jacobi_rotation_cs[W: DType](
+    app_in: Scalar[W], aqq_in: Scalar[W], apq_in: Scalar[W]
+) -> SIMD[W, 2]:
+    """The Jacobi rotation `(c, s)` that annihilates `apq` in `[[app, apq], [apq, aqq]]`, over the word (core/width_words.mojo;
+    lane S10e, 2027-01-02)."""
+    var one = unum[W, 1.0]()
+    var zero = unum[W, 0.0]()
+    var apq = uflush(apq_in)
+    if ueq(apq, zero):
+        return SIMD[W, 2](one, zero)
+    var aqq = uflush(aqq_in)
+    var app = uflush(app_in)
+    var theta = _quotient(uminus(aqq, app), _times(unum[W, 2.0](), apq))
+    var root = uroot(ufma(theta, theta, one))
+    var t = zero
+    if uge(theta, zero):
+        t = _quotient(one, uplus(theta, root))
+    else:
+        t = _quotient(unum[W, -1.0](), uminus(root, theta))
+    var croot = uroot(ufma(t, t, one))
+    var c = _quotient(one, croot)
+    return SIMD[W, 2](c, _times(t, c))
 
 
 @always_inline

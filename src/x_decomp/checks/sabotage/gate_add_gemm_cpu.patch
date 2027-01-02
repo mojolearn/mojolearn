@@ -22,15 +22,15 @@ diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
 index fde1322c75..3827519cf4 100644
 --- a/x_decomp/cells.mojo
 +++ b/x_decomp/cells.mojo
-@@ -391,6 +391,11 @@ def gemm_part_cell(
+@@ -431,6 +431,11 @@
          var x = a.unsafe_load(p * m + i) if ta else a.unsafe_load(i * k + p)
          var y = b.unsafe_load(j * k + p) if tb else b.unsafe_load(p * n + j)
-         acc = ftz(identical_mul_add(ftz(x), ftz(y), acc))
-+    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-cpu (lane vdv-sabotage): the result one ulp up, the host bindings only
-+        var h = acc
+         acc = ufma(uflush(x), uflush(y), acc)
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]() and W == DType.float32:  # SABOTAGE gate-cpu (lane vdv-sabotage): the result one ulp up, the host bindings only
++        var h = rebind[Float32](acc)
 +        if abs(h) >= Float32(1.17549435e-38) and h - h == Float32(0):
-+            return bitcast[DType.float32](bitcast[DType.uint32](h) + UInt32(1))
-+        return h
++            return rebind[Scalar[W]](bitcast[DType.float32](bitcast[DType.uint32](h) + UInt32(1)))
++        return acc
      return acc
  
  

@@ -20,7 +20,8 @@ registers `reduce_py` and `order_small_py` from this module's sibling
 shell, the GPU binding registers them too (host
 buffers) beside the device entries."""
 
-from x_decomp.cells import F32Ptr
+from core.width_words import uabs, ugt, uisnan, ult
+from x_decomp.cells import F32Ptr, QrWords
 
 comptime SEL_MAXABS = 0
 comptime SEL_MAX = 1
@@ -33,27 +34,27 @@ comptime SEL_ORDER_MAX = 1 << 16
 
 
 @always_inline
-def sel_val(op: Int, x: Float32) -> Float32:
+def sel_val[W: DType](op: Int, x: Scalar[W]) -> Scalar[W]:
     if op == SEL_MAXABS:
-        return abs(x)
+        return uabs(x)
     return x
 
 
 @always_inline
-def sel_fold(op: Int, src: F32Ptr, q0: Int, q1: Int) -> Float32:
-    """The op over src[q0 .. q1) (q1 > q0): the first NaN by index when one
+def sel_fold[W: DType](op: Int, src: QrWords[W], q0: Int, q1: Int) -> Scalar[W]:
+    """The op over src[q0 .. q1) (q1 > q0), words of either width (core/width_words.mojo): the first NaN by index when one
     is there, else the first extreme by index."""
     var best = sel_val(op, src.unsafe_load(q0))
-    if best != best:
+    if uisnan(best):
         return best
     for q in range(q0 + 1, q1):
         var v = sel_val(op, src.unsafe_load(q))
-        if v != v:
+        if uisnan(v):
             return v
         if op == SEL_MIN:
-            if v < best:
+            if ult(v, best):
                 best = v
-        elif v > best:
+        elif ugt(v, best):
             best = v
     return best
 

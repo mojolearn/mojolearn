@@ -32,6 +32,7 @@ from core.blocked_moments import bm_centered_gram_panels
 from core.blocked_moments_ops import C23_MCD_LEAF_ROWS
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, _nd_nan, ftz, identical_div, identical_mul, identical_mul_add
 from core.pinned_scalar import pk_nonfinite as _nonfinite
+from core.width_words import ueq, uisnan, ult, unum
 from cholesky.trsm_cell import trsm_step  # lane w530-t6: the substitution cell (the LU panel's U rows)
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.session_queue import XDECOMP_CTX_SLOT
@@ -79,12 +80,15 @@ from x_decomp.cells import (
     gemm_part_cell,
     X_DECOMP_SVD_SWEEPS,
     X_DECOMP_SVD_TOL,
+    X_DECOMP_SVD_TOL_64,
     I32Ptr,
     bidx,
     cd_row,
     chol_diag,
     colsum_cell,
     ew_cell,
+    ew_word,
+    QrWords,
     gemm_cell,
     add,
     mul,
@@ -313,7 +317,7 @@ def xd_flag_first_kernel(flags: F32Ptr, count: Int32, first: I32Ptr):
             _ = Atomic.min(first, Int32(t))
 
 
-def xd_first_where_kernel(v: F32Ptr, count: Int32, stride: Int32, mode: Int32, first: I32Ptr):
+def xd_first_where_kernel[W: DType](v: QrWords[W], count: Int32, stride: Int32, mode: Int32, first: I32Ptr):
     """first[0] = the lowest t < count whose word v[t * stride] meets the
     mode's test (mode 0: < 0; mode 1: == 0; mode 2: NaN), left at
     XD_NO_FLAG when none does (lane cpu3-core: the host walks over the
@@ -323,23 +327,23 @@ def xd_first_where_kernel(v: F32Ptr, count: Int32, stride: Int32, mode: Int32, f
         var x = v.unsafe_load(t * Int(stride))
         var hit: Bool
         if mode == Int32(0):
-            hit = x < Float32(0.0)
+            hit = ult(x, unum[W, 0.0]())
         elif mode == Int32(1):
-            hit = x == Float32(0.0)
+            hit = ueq(x, unum[W, 0.0]())
         else:
-            hit = x != x
+            hit = uisnan(x)
         if hit:
             _ = Atomic.min(first, Int32(t))
 
 
-def xd_first_where(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], count: Int, stride: Int, mode: Int) raises -> Int:
+def xd_first_where[W: DType](ctx: DeviceContext, buf: DeviceBuffer[W], count: Int, stride: Int, mode: Int) raises -> Int:
     """`xd_first_where_kernel` on the device; one word home (-1 for none)."""
     if count <= 0:
         return -1
     var dfirst = ctx.enqueue_create_buffer[DType.int32](1)
     var hfirst = ctx.enqueue_create_host_buffer[DType.int32](1)
     enqueue_fill(ctx, dfirst, XD_NO_FLAG)
-    ctx.enqueue_function[xd_first_where_kernel](
+    ctx.enqueue_function[xd_first_where_kernel[W]](
         _p(buf), Int32(count), Int32(stride), Int32(mode), dfirst.unsafe_ptr(),
         grid_dim=_blocks(count), block_dim=TPB,
     )
@@ -371,7 +375,9 @@ comptime TPB = 128
 comptime DIJKSTRA_ROWS = 4096
 
 
-def gemm_kernel(a: F32Ptr, b: F32Ptr, c: F32Ptr, m: Int32, k: Int32, n: Int32, ta: Int32, tb: Int32):
+# The kernels of the product, the sums, the elementwise operations and the sign are over the word W of their cells (lane S10e,
+# 2027-01-02): a launch of float32 words names DType.float32, x_decomp/wide_device.mojo DType.uint64.
+def gemm_kernel[W: DType](a: QrWords[W], b: QrWords[W], c: QrWords[W], m: Int32, k: Int32, n: Int32, ta: Int32, tb: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(m) * Int(n):
         var i = t // Int(n)
@@ -474,8 +480,8 @@ def launch_project(ctx: DeviceContext, a: F32Ptr, b: F32Ptr, c: F32Ptr, flag: F3
         raise Error("x_decomp: the projection tile does not fit this column's shared memory")
 
 
-def gemm_part_kernel(
-    a: F32Ptr, b: F32Ptr, p: F32Ptr, m: Int32, k: Int32, n: Int32, ta: Int32, tb: Int32, nb: Int32
+def gemm_part_kernel[W: DType](
+    a: QrWords[W], b: QrWords[W], p: QrWords[W], m: Int32, k: Int32, n: Int32, ta: Int32, tb: Int32, nb: Int32
 ):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var mn = Int(m) * Int(n)
@@ -487,13 +493,13 @@ def gemm_part_kernel(
             bl * FOLD_BLOCK, min(Int(k), (bl + 1) * FOLD_BLOCK)))
 
 
-def fold_kernel(p: F32Ptr, dst: F32Ptr, count: Int32, nb: Int32):
+def fold_kernel[W: DType](p: QrWords[W], dst: QrWords[W], count: Int32, nb: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
         dst.unsafe_store(t, fold_cell(p, t, Int(nb), Int(count)))
 
 
-def colsum_part_kernel(a: F32Ptr, p: F32Ptr, n: Int32, d: Int32, nb: Int32):
+def colsum_part_kernel[W: DType](a: QrWords[W], p: QrWords[W], n: Int32, d: Int32, nb: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(d) * Int(nb):
         var bl = t // Int(d)
@@ -501,7 +507,7 @@ def colsum_part_kernel(a: F32Ptr, p: F32Ptr, n: Int32, d: Int32, nb: Int32):
         p.unsafe_store(t, colsum_part_cell(a, j, Int(n), Int(d), bl * FOLD_BLOCK, min(Int(n), (bl + 1) * FOLD_BLOCK)))
 
 
-def rowsum_part_kernel(a: F32Ptr, p: F32Ptr, n: Int32, d: Int32, nb: Int32):
+def rowsum_part_kernel[W: DType](a: QrWords[W], p: QrWords[W], n: Int32, d: Int32, nb: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(n) * Int(nb):
         var bl = t // Int(n)
@@ -509,7 +515,7 @@ def rowsum_part_kernel(a: F32Ptr, p: F32Ptr, n: Int32, d: Int32, nb: Int32):
         p.unsafe_store(t, rowsum_part_cell(a, i, Int(d), bl * FOLD_BLOCK, min(Int(d), (bl + 1) * FOLD_BLOCK)))
 
 
-def absmax_part_kernel(a: F32Ptr, p: F32Ptr, n: Int32, d: Int32, by_col: Int32, nb: Int32):
+def absmax_part_kernel[W: DType](a: QrWords[W], p: QrWords[W], n: Int32, d: Int32, by_col: Int32, nb: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var cnt = Int(d) if by_col != 0 else Int(n)
     var length = Int(n) if by_col != 0 else Int(d)
@@ -523,13 +529,13 @@ def absmax_part_kernel(a: F32Ptr, p: F32Ptr, n: Int32, d: Int32, by_col: Int32, 
         p.unsafe_store(2 * t + 1, r[1])
 
 
-def absmax_fold_kernel(p: F32Ptr, dst: F32Ptr, cnt: Int32, nb: Int32):
+def absmax_fold_kernel[W: DType](p: QrWords[W], dst: QrWords[W], cnt: Int32, nb: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(cnt):
         dst.unsafe_store(t, absmax_fold_cell(p, t, Int(nb), Int(cnt)))
 
 
-def absmax_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, by_col: Int32):
+def absmax_kernel[W: DType](a: QrWords[W], dst: QrWords[W], n: Int32, d: Int32, by_col: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var cnt = Int(d) if by_col != 0 else Int(n)
     if t < cnt:
@@ -541,28 +547,28 @@ def absmax_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, by_col: Int32):
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L10: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
-def ew_kernel(
-    op: Int32, a: F32Ptr, b: F32Ptr, bm: Int32, c: F32Ptr, cm: Int32, dst: F32Ptr,
-    count: Int32, d: Int32, s: Float32,
+def ew_kernel[W: DType](
+    op: Int32, a: QrWords[W], b: QrWords[W], bm: Int32, c: QrWords[W], cm: Int32, dst: QrWords[W],
+    count: Int32, d: Int32, s: Scalar[W],
 ):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(count):
         dst.unsafe_store(
             i,
-            ew_cell(
+            ew_word(
                 Int(op), a.unsafe_load(i), b.unsafe_load(bidx(Int(bm), i, Int(d))),
                 c.unsafe_load(bidx(Int(cm), i, Int(d))), s,
             ),
         )
 
 
-def colsum_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32):
+def colsum_kernel[W: DType](a: QrWords[W], dst: QrWords[W], n: Int32, d: Int32):
     var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if j < Int(d):
         dst.unsafe_store(j, colsum_cell(a, j, Int(n), Int(d)))
 
 
-def rowsum_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32):
+def rowsum_kernel[W: DType](a: QrWords[W], dst: QrWords[W], n: Int32, d: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
         dst.unsafe_store(i, rowsum_cell(a, i, Int(d)))
@@ -1821,9 +1827,9 @@ def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], p: I32Ptr, n: In
         ctx.enqueue_copy(dst_ptr=p, src_buf=buf.create_sub_buffer[DType.int32](0, n))
 
 
-def _p(buf: DeviceBuffer[DType.float32]) -> F32Ptr:
+def _p[W: DType](buf: DeviceBuffer[W]) -> QrWords[W]:
     """A device buffer's address as the cells' pointer type."""
-    return F32Ptr(unsafe_from_address=Int(buf.unsafe_ptr()))
+    return QrWords[W](unsafe_from_address=Int(buf.unsafe_ptr()))
 
 
 def _pj_blocks(count: Int) -> Int:
@@ -1913,31 +1919,31 @@ struct EighBatch(Movable):
         self.scratch = scratch^
 
 
-struct SvdRounds(Movable):
+struct SvdRounds[W: DType](Movable):
     """What the queued end of `DevExec._svd_rounds` reads."""
-    var r: DeviceBuffer[DType.float32]  # (one column: no sweep, so no wait, between its transpose and the return)
-    var rt: DeviceBuffer[DType.float32]
-    var fac: DeviceBuffer[DType.float32]
+    var r: DeviceBuffer[Self.W]  # (one column: no sweep, so no wait, between its transpose and the return)
+    var rt: DeviceBuffer[Self.W]
+    var fac: DeviceBuffer[Self.W]
 
     def __init__(
-        out self, var r: DeviceBuffer[DType.float32], var rt: DeviceBuffer[DType.float32],
-        var fac: DeviceBuffer[DType.float32],
+        out self, var r: DeviceBuffer[Self.W], var rt: DeviceBuffer[Self.W],
+        var fac: DeviceBuffer[Self.W],
     ):
         self.r = r^
         self.rt = rt^
         self.fac = fac^
 
 
-struct SvdTail(Movable):
+struct SvdTail[W: DType](Movable):
     """What the queued order of `DevExec.svd_desc_into` reads."""
-    var s: DeviceBuffer[DType.float32]
-    var vt: DeviceBuffer[DType.float32]
+    var s: DeviceBuffer[Self.W]
+    var vt: DeviceBuffer[Self.W]
     var gate: DeviceBuffer[DType.int32]
     var pos: DeviceBuffer[DType.int32]
     var bad: DeviceBuffer[DType.int32]
 
     def __init__(
-        out self, var s: DeviceBuffer[DType.float32], var vt: DeviceBuffer[DType.float32],
+        out self, var s: DeviceBuffer[Self.W], var vt: DeviceBuffer[Self.W],
         var gate: DeviceBuffer[DType.int32], var pos: DeviceBuffer[DType.int32], var bad: DeviceBuffer[DType.int32],
     ):
         self.s = s^
@@ -1976,58 +1982,47 @@ def gemm_scratch(m: Int, k: Int, n: Int) -> Int:
 # `comptime if DECOMP_FAST_GEMM_MMA` branch.)
 
 
-def launch_gemm(
-    ctx: DeviceContext, a: F32Ptr, b: F32Ptr, c: F32Ptr, p: F32Ptr, m: Int, k: Int, n: Int, ta: Bool, tb: Bool
+def launch_gemm[W: DType](
+    ctx: DeviceContext, a: QrWords[W], b: QrWords[W], c: QrWords[W], p: QrWords[W], m: Int, k: Int, n: Int, ta: Bool, tb: Bool
 ) raises:
     """C = op(A) op(B) on device pointers, enqueued (no sync): FOLD_BLOCK
     partial sums then the fold past one block (DEVIATIONS 5300/5301)."""
     # TOMBSTONE: MOJOLEARN_DECOMP_FAST_GEMM_TILED (DROPPED-slower) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
     # Tried: the tiled kernel ahead of the MMA route in launch_gemm.
     # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_GEMM_TILED.patch; record in docs/TOMBSTONES.md.
-    comptime if DECOMP_FAST_GEMM_MMA:
+    comptime if DECOMP_FAST_GEMM_MMA and W == DType.float32:
         from x_decomp.device_fast import _launch_gemm_mma
         if m > 0 and n > 0 and k > 0:
-            _launch_gemm_mma(ctx, a, b, c, m, k, n, ta, tb)
+            _launch_gemm_mma(ctx, rebind[F32Ptr](a), rebind[F32Ptr](b), rebind[F32Ptr](c), m, k, n, ta, tb)
             return
     # TOMBSTONE: MOJOLEARN_IDN_XD_KIT_GEMM (noise) deleted 2026-10-11 by 2256fff37; code recoverable at 2256fff37^.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_XD_KIT_GEMM.patch
-    var nb = (k + FOLD_BLOCK - 1) // FOLD_BLOCK
-    if nb > 1:
-        ctx.enqueue_function[gemm_part_kernel](
-            a, b, p, Int32(m), Int32(k), Int32(n),
-            Int32(1 if ta else 0), Int32(1 if tb else 0), Int32(nb), grid_dim=_blocks(nb * m * n), block_dim=TPB,
-        )
-        ctx.enqueue_function[fold_kernel](p, c, Int32(m * n), Int32(nb), grid_dim=_blocks(m * n), block_dim=TPB)
-    else:
-        ctx.enqueue_function[gemm_kernel](
-            a, b, c, Int32(m), Int32(k), Int32(n),
-            Int32(1 if ta else 0), Int32(1 if tb else 0), grid_dim=_blocks(m * n), block_dim=TPB,
-        )
+    launch_gemm_ordered(ctx, a, b, c, p, m, k, n, ta, tb)
 
 
-def launch_gemm_ordered(
-    ctx: DeviceContext, a: F32Ptr, b: F32Ptr, c: F32Ptr, p: F32Ptr, m: Int, k: Int, n: Int, ta: Bool, tb: Bool
+def launch_gemm_ordered[W: DType](
+    ctx: DeviceContext, a: QrWords[W], b: QrWords[W], c: QrWords[W], p: QrWords[W], m: Int, k: Int, n: Int, ta: Bool, tb: Bool
 ) raises:
     """The existing per-cell ordered fold, including in FAST precision-sensitive callers."""
     var nb = (k + FOLD_BLOCK - 1) // FOLD_BLOCK
     if nb > 1:
-        ctx.enqueue_function[gemm_part_kernel](
+        ctx.enqueue_function[gemm_part_kernel[W]](
             a, b, p, Int32(m), Int32(k), Int32(n),
             Int32(1 if ta else 0), Int32(1 if tb else 0), Int32(nb), grid_dim=_blocks(nb * m * n), block_dim=TPB,
         )
-        ctx.enqueue_function[fold_kernel](p, c, Int32(m * n), Int32(nb), grid_dim=_blocks(m * n), block_dim=TPB)
+        ctx.enqueue_function[fold_kernel[W]](p, c, Int32(m * n), Int32(nb), grid_dim=_blocks(m * n), block_dim=TPB)
     else:
-        ctx.enqueue_function[gemm_kernel](
+        ctx.enqueue_function[gemm_kernel[W]](
             a, b, c, Int32(m), Int32(k), Int32(n),
             Int32(1 if ta else 0), Int32(1 if tb else 0), grid_dim=_blocks(m * n), block_dim=TPB,
         )
 
 
-def launch_ew(
-    ctx: DeviceContext, op: Int, a: F32Ptr, b: F32Ptr, bm: Int, c: F32Ptr, cm: Int, dst: F32Ptr,
-    count: Int, d: Int, s: Float32,
+def launch_ew[W: DType](
+    ctx: DeviceContext, op: Int, a: QrWords[W], b: QrWords[W], bm: Int, c: QrWords[W], cm: Int, dst: QrWords[W],
+    count: Int, d: Int, s: Scalar[W],
 ) raises:
-    ctx.enqueue_function[ew_kernel](
+    ctx.enqueue_function[ew_kernel[W]](
         Int32(op), a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
         grid_dim=_blocks(count), block_dim=TPB,
     )
@@ -2313,15 +2308,15 @@ def launch_knn_select(
         )
 
 
-def launch_colsum(ctx: DeviceContext, a: F32Ptr, dst: F32Ptr, p: F32Ptr, n: Int, d: Int) raises:
+def launch_colsum[W: DType](ctx: DeviceContext, a: QrWords[W], dst: QrWords[W], p: QrWords[W], n: Int, d: Int) raises:
     var nb = (n + FOLD_BLOCK - 1) // FOLD_BLOCK
     if nb > 1:
-        ctx.enqueue_function[colsum_part_kernel](
+        ctx.enqueue_function[colsum_part_kernel[W]](
             a, p, Int32(n), Int32(d), Int32(nb), grid_dim=_blocks(nb * d), block_dim=TPB
         )
-        ctx.enqueue_function[fold_kernel](p, dst, Int32(d), Int32(nb), grid_dim=_blocks(d), block_dim=TPB)
+        ctx.enqueue_function[fold_kernel[W]](p, dst, Int32(d), Int32(nb), grid_dim=_blocks(d), block_dim=TPB)
     else:
-        ctx.enqueue_function[colsum_kernel](a, dst, Int32(n), Int32(d), grid_dim=_blocks(d), block_dim=TPB)
+        ctx.enqueue_function[colsum_kernel[W]](a, dst, Int32(n), Int32(d), grid_dim=_blocks(d), block_dim=TPB)
 
 
 def rowsum_scratch(n: Int, d: Int) -> Int:
@@ -2499,15 +2494,15 @@ def _pivot_order_launch[COUNTS: Bool](ctx: DeviceContext, x: F32Ptr, taken: Devi
     return LaunchScratch(dw^, dl^, dt^)
 
 
-def launch_rowsum(ctx: DeviceContext, a: F32Ptr, dst: F32Ptr, p: F32Ptr, n: Int, d: Int) raises:
+def launch_rowsum[W: DType](ctx: DeviceContext, a: QrWords[W], dst: QrWords[W], p: QrWords[W], n: Int, d: Int) raises:
     var nb = (d + FOLD_BLOCK - 1) // FOLD_BLOCK
     if nb > 1:
-        ctx.enqueue_function[rowsum_part_kernel](
+        ctx.enqueue_function[rowsum_part_kernel[W]](
             a, p, Int32(n), Int32(d), Int32(nb), grid_dim=_blocks(nb * n), block_dim=TPB
         )
-        ctx.enqueue_function[fold_kernel](p, dst, Int32(n), Int32(nb), grid_dim=_blocks(n), block_dim=TPB)
+        ctx.enqueue_function[fold_kernel[W]](p, dst, Int32(n), Int32(nb), grid_dim=_blocks(n), block_dim=TPB)
     else:
-        ctx.enqueue_function[rowsum_kernel](a, dst, Int32(n), Int32(d), grid_dim=_blocks(n), block_dim=TPB)
+        ctx.enqueue_function[rowsum_kernel[W]](a, dst, Int32(n), Int32(d), grid_dim=_blocks(n), block_dim=TPB)
 
 
 def launch_sqdist(
@@ -2546,20 +2541,20 @@ def absmax_scratch(n: Int, d: Int, by_col: Bool) -> Int:
     return 2 * nb * cnt if nb > 1 and cnt > 0 else 0
 
 
-def launch_absmax(ctx: DeviceContext, a: F32Ptr, dst: F32Ptr, p: F32Ptr, n: Int, d: Int, by_col: Bool) raises:
+def launch_absmax[W: DType](ctx: DeviceContext, a: QrWords[W], dst: QrWords[W], p: QrWords[W], n: Int, d: Int, by_col: Bool) raises:
     """absmax_sign_cell per column (by_col) or row, in FOLD_BLOCK slices past
     one block (DEVIATION 5317), enqueued."""
     var cnt = d if by_col else n
     var length = n if by_col else d
     var nb = (length + FOLD_BLOCK - 1) // FOLD_BLOCK
     if nb > 1:
-        ctx.enqueue_function[absmax_part_kernel](
+        ctx.enqueue_function[absmax_part_kernel[W]](
             a, p, Int32(n), Int32(d), Int32(1 if by_col else 0), Int32(nb),
             grid_dim=_blocks(nb * cnt), block_dim=TPB,
         )
-        ctx.enqueue_function[absmax_fold_kernel](p, dst, Int32(cnt), Int32(nb), grid_dim=_blocks(cnt), block_dim=TPB)
+        ctx.enqueue_function[absmax_fold_kernel[W]](p, dst, Int32(cnt), Int32(nb), grid_dim=_blocks(cnt), block_dim=TPB)
     else:
-        ctx.enqueue_function[absmax_kernel](
+        ctx.enqueue_function[absmax_kernel[W]](
             a, dst, Int32(n), Int32(d), Int32(1 if by_col else 0), grid_dim=_blocks(cnt), block_dim=TPB,
         )
 
@@ -2864,6 +2859,16 @@ def launch_lu(
             )
 
     launch_lu_finish(ctx, a, n * n)
+
+
+def svd_rt_kernel[W: DType](h: QrWords[W], rt: QrWords[W], n_in: Int32):
+    """rt = R^T (n x n) of the R that geqrf left on and above the diagonal of h's first n rows (n columns)."""
+    var n = Int(n_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < n * n:
+        var i = t // n
+        var j = t - i * n
+        rt.unsafe_store(j * n + i, h.unsafe_load(t) if j >= i else unum[W, 0.0]())
 
 
 @fieldwise_init
@@ -3355,7 +3360,7 @@ struct DevExec(Exec):
         var dpart = ctx.enqueue_create_buffer[DType.float32](3 * _pj_off_blocks(n))
         var dfold = ctx.enqueue_create_buffer[DType.float32](3)
         var hfold = ctx.enqueue_create_host_buffer[DType.float32](3)
-        ctx.enqueue_function[pj_identity_kernel](dvr.unsafe_ptr(), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
+        ctx.enqueue_function[pj_identity_kernel[DType.float32]](dvr.unsafe_ptr(), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
         var converged = False
         var fro_in = Float32(-1.0)
         var fro_now = Float32(0.0)
@@ -3767,7 +3772,7 @@ struct DevExec(Exec):
         var vt = ctx.enqueue_create_buffer[DType.float32](n * n)
         var rounds = DevExec._svd_rounds(ctx, da, m, n, qr_cells, s_buf, vt)
         var v_buf = ctx.enqueue_create_buffer[DType.float32](n * n)
-        ctx.enqueue_function[pj_transpose_kernel](_p(vt), _p(v_buf), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
+        ctx.enqueue_function[pj_transpose_kernel[DType.float32]](_p(vt), _p(v_buf), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
         _down(ctx, s_buf, s, n)
         _down(ctx, v_buf, v, n * n)
         ctx.synchronize()
@@ -3783,10 +3788,10 @@ struct DevExec(Exec):
         _ = s_buf^
 
     @staticmethod
-    def svd_desc_into(
-        ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], m: Int, n: Int, qr_cells: Int,
-        mut s_out: DeviceBuffer[DType.float32], mut vt_out: DeviceBuffer[DType.float32],
-    ) raises -> SvdTail:
+    def svd_desc_into[W: DType](
+        ctx: DeviceContext, mut da: DeviceBuffer[W], m: Int, n: Int, qr_cells: Int,
+        mut s_out: DeviceBuffer[W], mut vt_out: DeviceBuffer[W],
+    ) raises -> SvdTail[W]:
         """`_svd_on`'s solve (the round launches, `_svd_rounds`) of the tall
         device matrix in `da` (m x n, consumed) with the outputs left on the
         device in the descending order every caller sorts into: s_out (n,
@@ -3808,8 +3813,8 @@ struct DevExec(Exec):
         0.8.66: factor-analysis/istella fit NVIDIA 6525 -> 15992 ms (2.45x),
         AMD 4143 -> 19733 ms (4.76x). This is 0.8.66's solve (round
         launches over the whole grid) with n9b's resident order."""
-        var s_buf = ctx.enqueue_create_buffer[DType.float32](n)
-        var vt = ctx.enqueue_create_buffer[DType.float32](n * n)
+        var s_buf = ctx.enqueue_create_buffer[W](n)
+        var vt = ctx.enqueue_create_buffer[W](n * n)
         var rounds = DevExec._svd_rounds(ctx, da, m, n, qr_cells, s_buf, vt)
         var t_nan = xd_first_where(ctx, s_buf, n, 1, 2)
         _ = rounds^  # the test above waited
@@ -3823,19 +3828,19 @@ struct DevExec(Exec):
         enqueue_fill(ctx, bad, Int32(0))
         var pp = I32Ptr(unsafe_from_address=Int(pos.unsafe_ptr()))
         var pb = I32Ptr(unsafe_from_address=Int(bad.unsafe_ptr()))
-        ctx.enqueue_function[so_desc_rank_kernel](
+        ctx.enqueue_function[so_desc_rank_kernel[W]](
             gp, _p(s_buf), pp, pb, Int32(n), grid_dim=_blocks(n), block_dim=TPB
         )
-        ctx.enqueue_function[so_desc_commit_kernel](
+        ctx.enqueue_function[so_desc_commit_kernel[W]](
             gp, _p(s_buf), _p(vt), pp, pb, _p(s_out), _p(vt_out), Int32(n), grid_dim=_blocks(n * n), block_dim=TPB
         )
-        return SvdTail(s_buf^, vt^, gate^, pos^, bad^)
+        return SvdTail[W](s_buf^, vt^, gate^, pos^, bad^)
 
     @staticmethod
-    def _svd_rounds(
-        ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], m: Int, n: Int, qr_cells: Int,
-        mut s_buf: DeviceBuffer[DType.float32], mut vt: DeviceBuffer[DType.float32],
-    ) raises -> SvdRounds:
+    def _svd_rounds[W: DType](
+        ctx: DeviceContext, mut da: DeviceBuffer[W], m: Int, n: Int, qr_cells: Int,
+        mut s_buf: DeviceBuffer[W], mut vt: DeviceBuffer[W],
+    ) raises -> SvdRounds[W]:
         """The solve `_svd_on` and `svd_desc_into` share, on the device matrix
         in `da` (m x n, overwritten by the QR): the range scale, the bounded
         QR, the round-robin one-sided Jacobi of R^T by round launches (a
@@ -3844,10 +3849,17 @@ struct DevExec(Exec):
         the singular values in the Jacobi's column order and vt (n x n) the
         right singular vectors in its ROWS. An unconverged solve raises.
         The answer is what the queued launches still read: name it past the
-        caller's own wait. (Lane perf-decomp-eigh: `_svd_on`'s body, split out unchanged.)"""
-        var scratch = ctx.enqueue_create_buffer[DType.float32](qr_slice_count(m, n) * n * n)
-        var r_buf = ctx.enqueue_create_buffer[DType.float32](n * n)
-        var rt = ctx.enqueue_create_buffer[DType.float32](n * n)
+        caller's own wait. (Lane perf-decomp-eigh: `_svd_on`'s body, split out unchanged.)
+
+        Over the word W (lane S10e, 2027-01-02). THE QR IS EACH WIDTH'S OWN: of
+        float32 words the bounded one, whose kernels are tuned for them
+        (x_decomp/householder_qr.mojo, the split panel); of binary64 ones the
+        sliced one (x_decomp/qr_sliced.mojo), whose R it leaves in place."""
+        var r_words = n * n
+        comptime if W != DType.float32:
+            r_words = 1  # (the sliced QR's R lies in da)
+        var r_buf = ctx.enqueue_create_buffer[W](r_words)
+        var rt = ctx.enqueue_create_buffer[W](n * n)
         var mm = n + (n % 2)
         var h = mm // 2
         # TOMBSTONE: MOJOLEARN_IDN_SVD_TALL_LEAN (noise) deleted 2026-10-11 by f4b8fa942; code recoverable at f4b8fa942^.
@@ -3863,9 +3875,24 @@ struct DevExec(Exec):
         var dfac = enqueue_es_scale_rect(ctx, _p(da), 1, m, n)
         # bounded in work per launch and poisoned (x_decomp/qr_bounded.mojo):
         # a launch macOS cut short leaves NaN in R, hence in s, refused below
-        _ = qr_factor_bounded(ctx, da, scratch, r_buf, m, n, qr_cells)
-        ctx.enqueue_function[pj_transpose_kernel](_p(r_buf), _p(rt), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
-        ctx.enqueue_function[pj_identity_kernel](_p(vt), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
+        comptime if W == DType.float32:
+            var scratch = ctx.enqueue_create_buffer[DType.float32](qr_slice_count(m, n) * n * n)
+            var tall = rebind[DeviceBuffer[DType.float32]](da).copy()  # (handles of the two buffers)
+            var corner = rebind[DeviceBuffer[DType.float32]](r_buf).copy()
+            _ = qr_factor_bounded(ctx, tall, scratch, corner, m, n, qr_cells)
+            _ = scratch^  # (the QR drains its passes)
+            _ = tall^
+            _ = corner^
+            ctx.enqueue_function[pj_transpose_kernel[W]](_p(r_buf), _p(rt), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
+        else:
+            var tau = ctx.enqueue_create_buffer[W](n)
+            var scratch = ctx.enqueue_create_buffer[W](qs_geqrf_words(m, n))
+            qs_geqrf_device(ctx, da, tau, m, n, _p(scratch))
+            ctx.enqueue_function[svd_rt_kernel[W]](_p(da), _p(rt), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
+            ctx.synchronize()
+            _ = tau^  # read by the launches the wait ended
+            _ = scratch^
+        ctx.enqueue_function[pj_identity_kernel[W]](_p(vt), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
         var converged = n < 2
         var executed = 0
         while not converged and executed < X_DECOMP_SVD_SWEEPS:
@@ -3877,8 +3904,9 @@ struct DevExec(Exec):
             for sg in range(group):
                 var fl = _p(flags).unsafe_offset(sg * h)
                 for rd in range(mm - 1):
-                    ctx.enqueue_function[rs_round_kernel](
-                        _p(rt), _p(vt), fl, Int32(n), Int32(mm), Int32(rd), X_DECOMP_SVD_TOL,
+                    ctx.enqueue_function[rs_round_kernel[W]](
+                        _p(rt), _p(vt), fl, Int32(n), Int32(mm), Int32(rd),
+                        unum[W, X_DECOMP_SVD_TOL if W == DType.float32 else X_DECOMP_SVD_TOL_64](),
                         grid_dim=h, block_dim=RS_TPB,
                     )
                     _round_sync(ctx, rd)
@@ -3901,14 +3929,13 @@ struct DevExec(Exec):
                 + " sweeps at n_cols = " + String(n) + ". An unconverged decomposition is not returned as if it"
                 " were one; check the input for NaN or infinity and rescale columns of very different size."
             )
-        ctx.enqueue_function[rs_norm_kernel](_p(rt), _p(s_buf), Int32(n), grid_dim=n, block_dim=RS_TPB)
+        ctx.enqueue_function[rs_norm_kernel[W]](_p(rt), _p(s_buf), Int32(n), grid_dim=n, block_dim=RS_TPB)
         enqueue_es_unscale(ctx, _p(s_buf), dfac, 1, n)
-        # waited for above: the QR drains its passes, each group of sweeps its flags
-        _ = scratch^
+        # waited for above: each group of sweeps drains its flags
         _ = flags^
         _ = dfirst^
         _ = hfirst^
-        return SvdRounds(r_buf^, rt^, dfac^)
+        return SvdRounds[W](r_buf^, rt^, dfac^)
 
     @staticmethod
     def lasso_rows(

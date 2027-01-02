@@ -32,9 +32,10 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.step_gate import StepI32
-from x_decomp.cells import F32Ptr, I32Ptr
+from core.width_words import uisnan
+from x_decomp.cells import F32Ptr, I32Ptr, QrWords
 from x_decomp.eigh_tridiag import td_pad
-from x_decomp.moves import order_key
+from x_decomp.moves import order_word
 from x_decomp.qr_sliced_device import qs_geqrf_device, qs_geqrf_words, qs_orgqr_device, qs_orgqr_words
 
 comptime SO_TPB = 256
@@ -58,7 +59,7 @@ def _ip(buf: DeviceBuffer[DType.int32]) -> I32Ptr:
 # ---------------------------------------------------------------- kernels
 
 
-def so_desc_rank_kernel(gate: StepI32, s: F32Ptr, pos: I32Ptr, bad: I32Ptr, n_in: Int32):
+def so_desc_rank_kernel[W: DType](gate: StepI32, s: QrWords[W], pos: I32Ptr, bad: I32Ptr, n_in: Int32):
     """Thread i: pos[i] = the place of s[i] in the stable ascending order of
     -s (`svd_order` / `order_f`: the key of -s, -0.0 as +0.0, ties in index
     order); a NaN sets bad[0] (`f32_key`'s refusal). Exact compares only."""
@@ -70,21 +71,26 @@ def so_desc_rank_kernel(gate: StepI32, s: F32Ptr, pos: I32Ptr, bad: I32Ptr, n_in
         return
     var x = s.unsafe_load(i)
     # NaN on the bit pattern (no fast-math fold of x != x on any vendor)
-    if (bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+    var number = True
+    comptime if W == DType.float32:
+        number = (bitcast[DType.uint32](rebind[Float32](x)) & UInt32(0x7FFFFFFF)) <= UInt32(0x7F800000)
+    else:
+        number = not uisnan(x)
+    if not number:
         bad.unsafe_store(0, Int32(1))
         pos.unsafe_store(i, Int32(i))
         return
-    var ki = order_key(x, True)
+    var ki = order_word(x, True)
     var rank = 0
     for j in range(n):
-        var kj = order_key(s.unsafe_load(j), True)
+        var kj = order_word(s.unsafe_load(j), True)
         if kj < ki or (kj == ki and j < i):
             rank += 1
     pos.unsafe_store(i, Int32(rank))
 
 
-def so_desc_commit_kernel(
-    gate: StepI32, s: F32Ptr, vt: F32Ptr, pos: I32Ptr, bad: I32Ptr, s_out: F32Ptr, vt_out: F32Ptr, n_in: Int32
+def so_desc_commit_kernel[W: DType](
+    gate: StepI32, s: QrWords[W], vt: QrWords[W], pos: I32Ptr, bad: I32Ptr, s_out: QrWords[W], vt_out: QrWords[W], n_in: Int32
 ):
     """Cell (j, i) of V^T: row j goes to row pos[j] of vt_out, s[j] to
     s_out[pos[j]], while the gate is open (copies). Skipped on a NaN (the

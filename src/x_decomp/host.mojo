@@ -37,6 +37,7 @@ from x_decomp.lle_local import (
 
 from x_decomp.linalg_public import host_eigh, host_qr_r
 from checks.numerics import ftz
+from core.width_words import unum
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
@@ -65,6 +66,8 @@ from x_decomp.cells import (
     fold_cell,
     X_DECOMP_SVD_SWEEPS,
     X_DECOMP_SVD_TOL,
+    X_DECOMP_SVD_TOL_64,
+    QrWords,
     I32Ptr,
     cd_row,
     chol_serial,
@@ -762,30 +765,7 @@ struct HostExec(Exec):
         # TWO SVD BODIES, THE REASON (audit w530-t13a): linalg.svdvals keeps its own values-only cyclic Jacobi (no V)
         # beside this round-robin one; x_decomp/linalg_public.mojo `host_svdvals` states why both stay until the owed
         # A/B (docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_XD_FAST_SVDVALS_RR_BODY`) decides
-        var ac = List[Float32](length=max(m * n, 1), fill=Float32(0.0))
-        for i in range(m * n):
-            ac[i] = a.unsafe_load(i)
-        var pac = F32Ptr(unsafe_from_address=Int(ac.unsafe_ptr()))
-        var fac = host_es_scale_ptr(pac, m * n)
-        var r = HostExec._qr_r(pac, m, n)
-        # the device's round-robin rounds (x_decomp/rr_svd.mojo)
-        var rt = List[Float32](length=max(n * n, 1), fill=Float32(0.0))
-        var vt = List[Float32](length=max(n * n, 1), fill=Float32(0.0))
-        for i in range(n):
-            for j in range(n):
-                rt[j * n + i] = r[i * n + j]
-        var got = host_rr_svd(
-            F32Ptr(unsafe_from_address=Int(rt.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(vt.unsafe_ptr())), s, n,
-            X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL,
-        )
-        _ = rt^  # read and written through their addresses above (Mojo frees a List at its last named use)
-        if not got[0]:
-            raise Error("x_decomp svd: the round-robin one-sided Jacobi did not converge")
-        host_es_unscale_ptr(s, n, fac)
-        _ = ac^
-        for i in range(n):
-            for j in range(n):
-                v.unsafe_store(i * n + j, vt[j * n + i])
+        svd_host(a, m, n, s, v)
 
     @staticmethod
     def lasso_rows(
@@ -1035,6 +1015,45 @@ struct HostExec(Exec):
     @staticmethod
     def vendor() -> String:
         return String("cpu")
+
+
+def svd_host[W: DType](a: QrWords[W], m: Int, n: Int, s: QrWords[W], v: QrWords[W]) raises:
+    """`HostExec.svd`'s body over the word W (lane S10e, 2027-01-02). The QR is each width's own, as on the device
+    (x_decomp/device.mojo `_svd_rounds`): of float32 words the slices of x_decomp/host_qr.mojo, whose lanes are theirs; of binary64
+    ones the sliced QR (x_decomp/qr_sliced_host.mojo), its R above the diagonal of the factored matrix."""
+    var zero = unum[W, 0.0]()
+    var ac = List[Scalar[W]](length=max(m * n, 1), fill=zero)
+    for i in range(m * n):
+        ac[i] = a.unsafe_load(i)
+    var pac = QrWords[W](unsafe_from_address=Int(ac.unsafe_ptr()))
+    var fac = host_es_scale_ptr(pac, m * n)
+    var rt = List[Scalar[W]](length=max(n * n, 1), fill=zero)
+    var vt = List[Scalar[W]](length=max(n * n, 1), fill=zero)
+    comptime if W == DType.float32:
+        var r = HostExec._qr_r(rebind[F32Ptr](pac), m, n)
+        for i in range(n):
+            for j in range(n):
+                rt[j * n + i] = rebind[Scalar[W]](r[i * n + j])
+    else:
+        var tau = List[Scalar[W]](length=max(n, 1), fill=zero)
+        qs_geqrf_host(pac, QrWords[W](unsafe_from_address=Int(tau.unsafe_ptr())), m, n)
+        _ = tau^  # written through its address by the factorization
+        for i in range(n):
+            for j in range(i, n):
+                rt[j * n + i] = pac.unsafe_load(i * n + j)
+    # the device's round-robin rounds (x_decomp/rr_svd.mojo)
+    var got = host_rr_svd(
+        QrWords[W](unsafe_from_address=Int(rt.unsafe_ptr())), QrWords[W](unsafe_from_address=Int(vt.unsafe_ptr())), s, n,
+        X_DECOMP_SVD_SWEEPS, unum[W, X_DECOMP_SVD_TOL if W == DType.float32 else X_DECOMP_SVD_TOL_64](),
+    )
+    _ = rt^  # read and written through their addresses above (Mojo frees a List at its last named use)
+    if not got[0]:
+        raise Error("x_decomp svd: the round-robin one-sided Jacobi did not converge")
+    host_es_unscale_ptr(s, n, fac)
+    _ = ac^
+    for i in range(n):
+        for j in range(n):
+            v.unsafe_store(i * n + j, vt[j * n + i])
 
 
 def _eigh_unconverged(n: Int) -> String:
