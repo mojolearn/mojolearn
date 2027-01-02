@@ -2,9 +2,9 @@ diff --git a/sde/step_body.mojo b/sde/step_body.mojo
 --- a/sde/step_body.mojo
 +++ b/sde/step_body.mojo
 @@ -254,5 +254,5 @@
-         _seed_inputs(ws, P, tan)
-         um_tangent(plan, scr, ws.unsafe_offset(tan))
-         _zero(ws, turn, slots)
--        um_backward_tangent(plan, scr, ws.unsafe_offset(tan), ws.unsafe_offset(turn))
-+        _zero(ws, turn, slots)  # SABOTAGE (w1189-second-derivative-dropped)
-         _gather(ws, P, turn)
+         _seed_inputs[W](ws, P, tan)
+         um_tangent[W](plan, scr, ws.unsafe_offset(tan))
+         _zero[W](ws, turn, slots)
+-        um_backward_tangent[W](plan, scr, ws.unsafe_offset(tan), ws.unsafe_offset(turn))
++        _zero[W](ws, turn, slots)  # SABOTAGE (w1189-second-derivative-dropped)
+         _gather[W](ws, P, turn)

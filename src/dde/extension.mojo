@@ -15,14 +15,14 @@ So this module evaluates by the weights throughout, and the native check sets it
                c_1 = x (1 - x), c_2 = x c_1, c_3 = c_1^2, c_4 = x c_3, c_5 = c_1 c_3, c_6 = x c_5, B the step's own weights and D the four
                rows of its table: w_s = B_s (c_0 - c_1 + 2 c_2) + sum_r c_(3+r) D_rs, and c_1 - c_2 more for s = 0, c_2 less for s = 12
 
-The evaluation is over the word W of the integration (lane S10b; pkpd/width_steps.mojo), float32 or a binary64 in 64 bits; what the gradient
-alone reads (`dd_along`, `dd_spread`) is float32's.
+Everything here is over the word W of the integration (lane S10b; pkpd/width_steps.mojo), float32 or a binary64 in 64 bits; what the gradient
+alone reads (`dd_along`, `dd_spread`) too (lane w1464).
 
 One thread; the caller's words only; no allocation."""
 from core.rk_tableau import rk45_p
 from core.width_words import ueq, ule
 from dde.words import DP_AT_ROWS, DP_N, DP_ROW, R_H, R_START, dd_row_state, dp
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m
+from pkpd.bodies import IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK45
 from pkpd.ode_bodies import ode_rk_rows, ode_rk_stages, ode_tab_dense
 from pkpd.width_steps import WPtr, oa, ofma, om, onum, oq, os
@@ -140,23 +140,24 @@ def dd_eval[W: DType, //, M: Int](prm: WPtr[W], tab: Int, spec: IPtr, ws: WPtr[W
 
 
 @always_inline
-def dd_along[M: Int](prm: FPtr, tab: Int, spec: IPtr, ws: FPtr, row: Int, s: Float32, weights: FPtr, v: FPtr) -> Float32:
+def dd_along[W: DType, //, M: Int](prm: WPtr[W], tab: Int, spec: IPtr, ws: WPtr[W], row: Int, s: Scalar[W], weights: WPtr[W], v: WPtr[W]) -> Scalar[W]:
     """v . y'(s) by the same step."""
     comptime ROWS = ode_rk_rows(M)
     var n = dp(spec, DP_N)
     var slopes = row + dd_row_state(spec) + n
     dd_weights[M, True](prm, tab, dd_place(ws, row, s), weights)
-    var total = Float32(0)
+    var total = onum[W, 0.0]()
     for i in range(n):
-        var acc = Float32(0)
+        var acc = onum[W, 0.0]()
         for r in range(ROWS):
-            acc = pk_fma(ws[unsafe_offset=slopes + r * n + i], weights[unsafe_offset=r], acc)
-        total = pk_fma(v[unsafe_offset=i], acc, total)
+            acc = ofma(ws[unsafe_offset=slopes + r * n + i], weights[unsafe_offset=r], acc)
+        total = ofma(v[unsafe_offset=i], acc, total)
     return total
 
 
 @always_inline
-def dd_spread[M: Int, MADE: Bool = False](prm: FPtr, tab: Int, spec: IPtr, ws: FPtr, row: Int, s: Float32, weights: FPtr, v: FPtr):
+def dd_spread[W: DType, //, M: Int, MADE: Bool = False](prm: WPtr[W], tab: Int, spec: IPtr, ws: WPtr[W], row: Int, s: Scalar[W], weights: WPtr[W],
+                                                        v: WPtr[W]):
     """`dd_eval` transposed: the gradient v in the state at s added to the row's gradients in its state and its slopes. MADE: that
     `dd_eval` left its weights there."""
     comptime ROWS = ode_rk_rows(M)
@@ -166,9 +167,9 @@ def dd_spread[M: Int, MADE: Bool = False](prm: FPtr, tab: Int, spec: IPtr, ws: F
     comptime if not MADE:
         dd_weights[M, False](prm, tab, dd_place(ws, row, s), weights)
     for i in range(n):
-        ws[unsafe_offset=bars + i] = pk_a(ws[unsafe_offset=bars + i], v[unsafe_offset=i])
+        ws[unsafe_offset=bars + i] = oa(ws[unsafe_offset=bars + i], v[unsafe_offset=i])
     for r in range(ROWS):
-        var w = pk_m(h, weights[unsafe_offset=r])
+        var w = om(h, weights[unsafe_offset=r])
         for i in range(n):
             var cell = bars + n + r * n + i
-            ws[unsafe_offset=cell] = pk_fma(w, v[unsafe_offset=i], ws[unsafe_offset=cell])
+            ws[unsafe_offset=cell] = ofma(w, v[unsafe_offset=i], ws[unsafe_offset=cell])

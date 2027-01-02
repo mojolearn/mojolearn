@@ -15,7 +15,7 @@ path of (S_j + dW_j / 2) dW_k, S the increment before the piece. Backward, with 
 the reverse sweep of C, and that in (y, args) is the derivative of this sweep along u (`um_backward_tangent`).
 
 ARITHMETIC: the evaluator's own seams (usermodel/arith.mojo), each product rounded, sums in the written order, over the word W: float32, or
-a binary64 in 64 bits (lane S10b). `sd_pull` and the steps of programs that call the library are float32's. One thread; the
+a binary64 in 64 bits (lane S10b), `sd_pull` too (lane w1464). The steps of programs that call the library are float32's. One thread; the
 caller's words only."""
 from core.width_words import ueq
 from pkpd.width_steps import WPtr, oint, onum
@@ -145,18 +145,18 @@ def _share[W: DType](spec: IPtr, prm: WPtr[W], ws: WPtr[W], P: SdPlace, r: Int, 
 
 
 @always_inline
-def _share_back(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, r: Int, at: Int, h: Float32, src: Int):
+def _share_back[W: DType](spec: IPtr, prm: WPtr[W], ws: WPtr[W], P: SdPlace, r: Int, at: Int, h: Scalar[W], src: Int):
     """`_share` transposed: the gradient ws[src ..] of a state, d words, into the gradient of stage r's values."""
     var bars = P.bars + r * P.wide
-    if _drifts(prm, P, r):
+    if _drifts[W](prm, P, r):
         var a = prm[unsafe_offset=at]
-        if a == Float32(0):
+        if ueq(a, Scalar[W](0)):
             return
         var ah = umul(a, h)
         for i in range(P.d):
             ws[unsafe_offset=bars + i] = uadd(ws[unsafe_offset=bars + i], umul(ah, ws[unsafe_offset=src + i]))
         return
-    if not _weights(prm, ws, P, at):
+    if not _weights[W](prm, ws, P, at):
         return
     if sp(spec, SP_DIAGONAL) != 0:
         for i in range(P.d):
@@ -299,7 +299,7 @@ def _asked_bend(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, first: Int, h: Fl
             ws[unsafe_offset=dst + i] = uadd(ws[unsafe_offset=dst + i], sum)
 
 
-def _bend_back(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace):
+def _bend_back[W: DType](spec: IPtr, prm: WPtr[W], ws: WPtr[W], P: SdPlace):
     """The gradient P.lam of the step's end through Milstein's term: into stage 1's bars (through the direction), P.next and
     P.theta; g's scratch as in `_bend`."""
     var diagonal = sp(spec, SP_DIAGONAL) != 0
@@ -308,13 +308,13 @@ def _bend_back(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace):
     var adj = P.scr_g + slots
     var tan = adj + slots
     var turn = tan + slots
-    var o = um_header(plan, UH_OUT)
+    var o = um_header[W](plan, UH_OUT)
     if o < 0:
         return
     var scr = ws.unsafe_offset(P.scr_g)
     var bars = P.bars + P.wide
     for j in range(1 if diagonal else P.m):
-        _zero(ws, adj, slots)
+        _zero[W](ws, adj, slots)
         if diagonal:
             for i in range(P.d):
                 ws[unsafe_offset=adj + o + i] = ws[unsafe_offset=P.lam + i]
@@ -323,23 +323,23 @@ def _bend_back(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace):
                 var given = ws[unsafe_offset=P.lam + i]
                 for k in range(P.m):
                     ws[unsafe_offset=adj + o + i * P.m + k] = umul(given, ws[unsafe_offset=P.inner + j * P.m + k])
-        um_backward(plan, scr)
+        um_backward[W](plan, scr)
         if diagonal:
             for i in range(P.d):
                 ws[unsafe_offset=bars + i] = uadd(ws[unsafe_offset=bars + i], umul(ws[unsafe_offset=adj + 1 + i], ws[unsafe_offset=P.inner + i]))
         else:
             for i in range(P.d):
                 ws[unsafe_offset=bars + i * P.m + j] = uadd(ws[unsafe_offset=bars + i * P.m + j], ws[unsafe_offset=adj + 1 + i])
-        _direction(ws, P, diagonal, j)
-        _seed_inputs(ws, P, tan)
-        um_tangent(plan, scr, ws.unsafe_offset(tan))
-        _zero(ws, turn, slots)
-        um_backward_tangent(plan, scr, ws.unsafe_offset(tan), ws.unsafe_offset(turn))
-        _gather(ws, P, turn)
+        _direction[W](ws, P, diagonal, j)
+        _seed_inputs[W](ws, P, tan)
+        um_tangent[W](plan, scr, ws.unsafe_offset(tan))
+        _zero[W](ws, turn, slots)
+        um_backward_tangent[W](plan, scr, ws.unsafe_offset(tan), ws.unsafe_offset(turn))
+        _gather[W](ws, P, turn)
 
 
 @always_inline
-def _gather(ws: UF32P, P: SdPlace, adj: Int):
+def _gather[W: DType](ws: WPtr[W], P: SdPlace, adj: Int):
     """A program's gradient in its state and its args, at ws[adj ..], added to P.next and P.theta."""
     for i in range(P.d):
         ws[unsafe_offset=P.next + i] = uadd(ws[unsafe_offset=P.next + i], ws[unsafe_offset=adj + 1 + i])
@@ -495,54 +495,55 @@ def _asked_sweep(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, first: Int, tick
         ws[unsafe_offset=P.lam + i] = ws[unsafe_offset=P.next + i]
 
 
-def sd_pull[ASKS: Bool = False](spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int,
-                                dst: Int, makes_only: Bool):
+def sd_pull[ASKS: Bool, W: DType](spec: IPtr, prm: WPtr[W], ws: WPtr[W], iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int,
+                                  dst: Int, makes_only: Bool):
     """`sd_step` backward: P.lam, the gradient in the step's end, becomes the gradient in its start; P.theta gains args' part.
     The step is made again into ws[dst ..] first (P.whole, for a step taken backward). `makes_only` (lane w1224): that
     is all: the step's end is a state of the backward pass's window (sde/solve_body.mojo THE KEPT STATES), and P.lam and
     P.theta are left as they are. ONE body for both, so that the backward pass's kernel holds the step once (a second
     site of `sd_step` there would be a second copy of it in a Metal kernel: AGENTS.md part 6 on a kernel's inlined size)."""
-    sd_step[ASKS](spec, prm, ws, iw, P, b, y_at, first, ticks, dst)
+    sd_step[ASKS, W](spec, prm, ws, iw, P, b, y_at, first, ticks, dst)
     if makes_only:
         return
     comptime if ASKS:  # (lane w1265: f and g call the library)
-        _asked_sweep(spec, prm, ws, P, first, ticks)
+        comptime assert W == DType.float32, "a program that calls the library is replayed in float32"
+        _asked_sweep(spec, rebind[UF32P](prm), rebind[UF32P](ws), P, first, ticks)
         return
-    var h = sd_length(prm, ticks)
+    var h = sd_length[W](prm, ticks)
     var row = stage_words(P.stages)
-    _zero(ws, P.bars, P.stages * P.wide)
+    _zero[W](ws, P.bars, P.stages * P.wide)
     for i in range(P.d):
         ws[unsafe_offset=P.next + i] = ws[unsafe_offset=P.lam + i]
     for r in range(P.stages):  # small-loop(the stages)
-        _share_back(spec, prm, ws, P, r, P.tab + P.stages * row + r * SD_PARTS, h, P.lam)
+        _share_back[W](spec, prm, ws, P, r, P.tab + P.stages * row + r * SD_PARTS, h, P.lam)
     if sp(spec, SP_MILSTEIN) != 0:  # (its table evaluates g once, at the step's start: g's scratch still holds that)
-        _bend_back(spec, prm, ws, P)
+        _bend_back[W](spec, prm, ws, P)
     # `sd_step` left each program's scratch at its last stage, and the sweeps write behind the values only: that stage of each
     # is not evaluated again
     var held_f = True
     var held_g = True
     for back in range(P.stages):  # small-loop(the stages, the last first)
         var s = P.stages - 1 - back
-        var drift = _drifts(prm, P, s)
+        var drift = _drifts[W](prm, P, s)
         var plan = prm.unsafe_offset(sp(spec, SP_F) if drift else sp(spec, SP_G))
         var scr = P.scr_f if drift else P.scr_g
         var slots = sp(spec, SP_F_SLOTS) if drift else sp(spec, SP_G_SLOTS)
-        var o = um_header(plan, UH_OUT)
+        var o = um_header[W](plan, UH_OUT)
         if o < 0:  # (the program's answer is one of its constants)
             continue
         if not (held_f if drift else held_g):
-            _evaluate(spec, prm, ws, P, s, first, h)
+            _evaluate[W](spec, prm, ws, P, s, first, h)
         if drift:
             held_f = False
         else:
             held_g = False
         var adj = scr + slots
-        _zero(ws, adj, slots)
+        _zero[W](ws, adj, slots)
         for e in range(P.d if drift else P.wide):
             ws[unsafe_offset=adj + o + e] = ws[unsafe_offset=P.bars + s * P.wide + e]
-        um_backward(plan, ws.unsafe_offset(scr))
-        _gather(ws, P, adj)
+        um_backward[W](plan, ws.unsafe_offset(scr))
+        _gather[W](ws, P, adj)
         for r in range(s):  # small-loop(the earlier stages)
-            _share_back(spec, prm, ws, P, r, P.tab + s * row + STAGE_HEAD + r * SD_PARTS, h, adj + 1)
+            _share_back[W](spec, prm, ws, P, r, P.tab + s * row + STAGE_HEAD + r * SD_PARTS, h, adj + 1)
     for i in range(P.d):
         ws[unsafe_offset=P.lam + i] = ws[unsafe_offset=P.next + i]
