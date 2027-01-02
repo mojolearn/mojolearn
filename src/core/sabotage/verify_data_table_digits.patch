@@ -1,0 +1,11 @@
+--- a/core/verify_data.mojo
++++ b/core/verify_data.mojo
+@@ -353,7 +353,7 @@
+         raise _bad(where, "lists " + String(len(shas)) + " table digests for " + String(len(t.units)) + " tables")
+     var per_table = List[Int](length=len(t.units), fill=0)
+     for k in range(t.lanes):  # small-loop(the lanes, once per load): each table's lane count
+-        var table = _number(t.index, t.places + _PLACE * k, _PLACE_TABLE, where)
++        var table = _number(t.index, t.places + _PLACE * k, 2, where)  # SABOTAGE verify-data-table-digits (lane w1454): two of the four digits of a lane's table read
+         if table < 0 or table >= len(t.units):
+             raise _bad(where, "places lane " + String(k) + " in table " + String(table) + " of "
+                 + String(len(t.units)))

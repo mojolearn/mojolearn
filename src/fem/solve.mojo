@@ -50,7 +50,7 @@ from fem.form_run import FormMatrix, FormRun
 from fem.form_words import FG_COMPS, FG_GD, FM_AXPY, FM_DIVIDE, FM_MASK, FM_TURN_BACK, FP_CELLS
 from fem.run import FemPart
 from fem.words import FE_BC_MARK, FE_CHECK_NUMBERS, FE_WIDE_SUM
-from spectral.called_words import (
+from core.called_words import (
     CALLED_ANSWER, CALLED_BICGSTAB, CALLED_CG, CALLED_GMRES, CALLED_MINRES, CALLED_PRODUCT, CalledAsk,
 )
 from spectral.seam_called_solve import seam_called_solve
@@ -215,7 +215,7 @@ struct FormSystem(Movable):
 
 def solve_asked(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                 sink: NativeDescriptorError) abi("C") -> Int:
-    """What a Krylov solve asks of the system at the first address (spectral/called_words.mojo)."""
+    """What a Krylov solve asks of the system at the first address (core/called_words.mojo)."""
     try:
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         ref system = MutPointer[FormSystem, MutUntrackedOrigin](unsafe_from_address=at[unsafe_offset=0])[]

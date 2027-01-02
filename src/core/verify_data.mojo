@@ -53,15 +53,18 @@ from core.verify_seal import VERIFY_DATA_SEAL
 
 comptime _WORDS = "mojolearn core verify: "
 comptime _MAGIC = "MOJOLEARN-VERIFY-DATA"
-comptime _VERSION = "2"
+comptime _VERSION = "3"
 #: the value of VERIFY_DATA_SEAL in development (tools/ops/gen_verify_table.py SEAL_UNSEALED)
 comptime VERIFY_UNSEALED = "unsealed"
 #: the index's file name (tools/ops/verify_data.py INDEX_NAME) and a table's (TABLE_NAME)
 comptime VERIFY_INDEX_FILE = "verify_index.rows"
 comptime _TABLE_PREFIX = "verify_table_"
 comptime _TABLE_SUFFIX = ".rows"
-#: the index words' widths (tools/ops/gen_verify_table.py PLACE_WIDTH, REFERENCE_WIDTH, FAMILY_WIDTH, OWNER_WIDTH)
-comptime _PLACE = 7
+#: the index words' widths (tools/ops/verify_data.py TABLE_DIGITS, AT_DIGITS: a lane's table, its number there; tools/ops/
+#: gen_verify_table.py REFERENCE_WIDTH, FAMILY_WIDTH, OWNER_WIDTH)
+comptime _PLACE_TABLE = 4
+comptime _PLACE_AT = 5
+comptime _PLACE = _PLACE_TABLE + _PLACE_AT
 comptime _REFERENCE = 64
 comptime _FAMILY = 3
 comptime _OWNER = 5
@@ -140,7 +143,7 @@ struct _VerifySlot(Defaultable, Movable):
         self.tables = VerifyTables()
 
 
-comptime _SLOT = SharedSlot[_VerifySlot, "MojolearnVerifyTablesV2", 2]
+comptime _SLOT = SharedSlot[_VerifySlot, "MojolearnVerifyTablesV3", 3]
 
 
 def _bad(where: String, what: String) -> Error:
@@ -350,13 +353,13 @@ def verify_tables_load(mut t: VerifyTables, path: String, seal: String) raises:
         raise _bad(where, "lists " + String(len(shas)) + " table digests for " + String(len(t.units)) + " tables")
     var per_table = List[Int](length=len(t.units), fill=0)
     for k in range(t.lanes):  # small-loop(the lanes, once per load): each table's lane count
-        var table = _number(t.index, t.places + _PLACE * k, 2, where)
+        var table = _number(t.index, t.places + _PLACE * k, _PLACE_TABLE, where)
         if table < 0 or table >= len(t.units):
             raise _bad(where, "places lane " + String(k) + " in table " + String(table) + " of "
                 + String(len(t.units)))
         per_table[table] += 1
     var directory = _directory(path)
-    for u in range(len(t.units)):  # driver-loop: over the verify's tables (about twenty files, once per process)
+    for u in range(len(t.units)):  # driver-loop: over the verify's tables (one file a unit, once per process)
         var name = t.units[u].copy()
         var file = String(_TABLE_PREFIX) + name + String(_TABLE_SUFFIX)
         if not shas[u].startswith(name + " ") or shas[u].byte_length() != name.byte_length() + 65:
@@ -495,14 +498,14 @@ def verify_lane_table(which: Int) raises -> Int:
     """The table holding lane `which` (checked 0 .. count - 1)."""
     var t = verify_tables()
     _lane(t, which)
-    return _digits(t, t[].places + _PLACE * which, 2)
+    return _digits(t, t[].places + _PLACE * which, _PLACE_TABLE)
 
 
 def verify_lane_at(which: Int) raises -> Int:
     """Lane `which`'s number in its table."""
     var t = verify_tables()
     _lane(t, which)
-    return _digits(t, t[].places + _PLACE * which + 2, 5)
+    return _digits(t, t[].places + _PLACE * which + _PLACE_TABLE, _PLACE_AT)
 
 
 def verify_lane_family(which: Int) raises -> Int:
