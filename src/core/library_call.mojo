@@ -31,12 +31,13 @@ struct LibraryCall(Movable):
         self.keys.append(key.copy())
         self.values.append(value^)
 
-    def array(mut self, key: String, address: Int, there: Bool, shape: List[Int]):
-        """float32 words at `address`, in device memory (there) or the host's; the caller keeps them until the call has returned."""
+    def array(mut self, key: String, address: Int, there: Bool, shape: List[Int], dtype: Int = MEMBER_F32):
+        """float32 words (or numbers of MEMBER dtype `dtype`) at `address`, in device memory (there) or the host's; the caller keeps them until the call
+        has returned."""
         if there:
-            self.block.add_described(key, device_lend_record(address, MEMBER_F32, shape), device_lend_word(MEMBER_F32), shape)
+            self.block.add_described(key, device_lend_record(address, dtype, shape), device_lend_word(dtype), shape)
         else:
-            self.block.add(key, address, MEMBER_F32, shape)
+            self.block.add(key, address, dtype, shape)
 
     def number(mut self, key: String, address: Int):
         """The one float64 number at the host's `address`, which the caller keeps until the call has returned."""

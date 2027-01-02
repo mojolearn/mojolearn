@@ -399,9 +399,9 @@ def gf_device_answers(ctx: DeviceContext, run: GeRun, hb: DeviceBuffer[DType.flo
         _ = qcb^
         _ = zcb^
     else:
-        ctx.enqueue_function[gek_scale_kernel](h, ea, Int32(-1), Int64(cells), Int64(total), grid_dim=_grid(total),
+        ctx.enqueue_function[gek_scale_kernel[DType.float32]](h, ea, Int32(-1), Int64(cells), Int64(total), grid_dim=_grid(total),
                                                block_dim=GE_TPB)
-        ctx.enqueue_function[gek_scale_kernel](t, eb, Int32(-1), Int64(cells), Int64(total), grid_dim=_grid(total),
+        ctx.enqueue_function[gek_scale_kernel[DType.float32]](t, eb, Int32(-1), Int64(cells), Int64(total), grid_dim=_grid(total),
                                                block_dim=GE_TPB)
         _answer(ctx, run, to[GF_AA], hb, total)
         _answer(ctx, run, to[GF_BB], tb, total)

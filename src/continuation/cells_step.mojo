@@ -25,7 +25,7 @@ problem's vectors move; `ct_moved` moves number i of them. A small problem's thr
 state one thread decides and a thread a number moves (continuation/cells_large.mojo). One body for both.
 
 No state, no allocation, no launch."""
-from continuation.cells_system import ct_dot, ct_half
+from continuation.cells_system import ct_dot
 from continuation.small_lu import lu_made, lu_size, lu_solved, lu_unit
 from continuation.words import (
     CB_BOUND, CB_LEAST, CB_POINTS, CB_START, CE_BRANCH, CE_DOUBLE, CE_FOLD, CH_DIRECTION, CH_E, CH_FREE, CH_HIGH, CH_K, CH_LEAST, CH_LOW, CH_M,
@@ -655,11 +655,11 @@ def ct_locate(u: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 @always_inline
 def ct_pair(b: TailsP, at: Int, n: Int, mut re: D64, mut im: D64) -> Bool:
-    """Of the n eigenvalues at b[at ..], one word each, the one above the real line that is nearest to the imaginary axis."""
+    """Of the n eigenvalues from number `at` of b on, two float64 each, the one above the real line that is nearest to the imaginary axis."""
     var found = False
     for i in range(n):  # small-loop(the eigenvalues)
-        var x = ct_half(b, 2 * (at + i))
-        var y = ct_half(b, 2 * (at + i) + 1)
+        var x = b[unsafe_offset=2 * (at + i)]
+        var y = b[unsafe_offset=2 * (at + i) + 1]
         if dgt(y, D64_ZERO) and (not found or dlt(dabs(x), dabs(re))):
             re = x
             im = y

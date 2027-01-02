@@ -8,10 +8,10 @@
   sparse.linalg.operator_jacobian      J of a large state by its products, made once; a solve's args= are the point
   sparse.linalg.gmres, .eigs           J x = b, and the eigenvalues of the largest real parts
 
-Every array is float32, two a word of the call's own 64-bit arrays, lent where it lies. `Held` owns the RESULTs until the call has ended. No state outside
+The matrices of linalg.eigvals are float64; every other array is float32, two a word of the call's own 64-bit arrays. Each is lent where it lies. `Held` owns the RESULTs until the call has ended. No state outside
 the call. Unsafe memory operations: the addresses the C functions take."""
 from core.library_call import LibraryCall, library_field
-from core.member_dtypes import MEMBER_U32
+from core.member_dtypes import MEMBER_F64, MEMBER_U32
 from core.member_schema_types import (
     SCHEMA_VALUE_BOOL, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue,
 )
@@ -74,9 +74,10 @@ def answer_at(handle: Int, name: String, mut there: Bool) raises -> Int:
 
 
 def eigenvalues_of(mut held: Held, stack: Int, there: Bool, count: Int, n: Int, mut on: Bool) raises -> Int:
-    """The address of the eigenvalues of `count` matrices, complex64, (count, n): one 64-bit word each."""
+    """The address of the eigenvalues of `count` matrices of float64 numbers, complex128, (count, n): two 64-bit words each."""
     var call = LibraryCall(String("linalg.eigvals"))
-    call.array(String("a"), stack, there, [count, n, n])
+    call.array(String("a"), stack, there, [count, n, n], MEMBER_F64)
+    call.setting(String("dtype"), _text(String("float64")))
     var handle = call.run()
     held.keep(handle)
     return answer_at(handle, String("w"), on)

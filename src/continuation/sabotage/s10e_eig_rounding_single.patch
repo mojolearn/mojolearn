@@ -1,0 +1,7 @@
+diff --git a/continuation/ask.mojo b/continuation/ask.mojo
+--- a/continuation/ask.mojo
++++ b/continuation/ask.mojo
+@@ -240,2 +240,2 @@
+-    s.rounding = Float64(n) * CT_EPS64 + tol  # (continuation/cells_point.mojo STABILITY; of a large state continuation/large.mojo's)
++    s.rounding = Float64(n) * CT_EPS + tol  # SABOTAGE (s10e-eig-rounding-single)
+     s.step = _positive(f, CF_DS, String("ds"), where)

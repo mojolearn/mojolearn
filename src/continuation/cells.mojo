@@ -16,7 +16,7 @@ from continuation.cells_point import ct_bound, ct_count, ct_event, ct_flow, ct_g
 from continuation.cells_step import (
     ct_begin, ct_begin_at, ct_bracket, ct_left, ct_locate, ct_newton, ct_refine, ct_rows_in, ct_squares, ct_step,
 )
-from continuation.cells_system import ct_column, ct_orbit, ct_orbit_in, ct_phase
+from continuation.cells_system import ct_column, ct_half, ct_orbit, ct_orbit_in, ct_phase
 from continuation.words import (
     CT_ALONG, CT_ANSWER, CT_BEGIN, CT_BEGIN_AT, CT_BORDER, CT_BORDERED, CT_BOUND, CT_BRACKET, CT_CHORD, CT_COLUMN, CT_COUNT, CT_DECIDE, CT_DOUBLED, CT_EDGE,
     CT_EVENT, CT_FLOW, CT_GATHER, CT_GUESS, CT_JOIN, CT_JOIN_MEET, CT_JOIN_SUMS, CT_LAY, CT_LEFT, CT_LIMIT, CT_LINE, CT_LOAD, CT_LOCATE, CT_MEET, CT_MOVE,
@@ -24,10 +24,8 @@ from continuation.words import (
     CT_SLOPE, CT_SPAN, CT_SPECTRUM, CT_SQUARES, CT_STACK, CT_STAGE, CT_STEP, CT_SWITCH, CT_TAKE, CT_TERMS, CT_TEST, CT_THIRD, CT_VECTORS,
 )
 from core.cell_call import CellBody
+from core.d64_words import D64_NAN
 from core.words_up import TailsP
-
-#: two float32 that are no numbers, one word (CT_LAY, KIND 1): eigenvalues that are not known
-comptime _UNKNOWN = UInt64(0x7FC000007FC00000)
 
 
 struct ContinuationCells(CellBody):
@@ -113,7 +111,7 @@ struct ContinuationCells(CellBody):
         elif CELL == CT_GUESS:
             ct_guess(i, p, b, d0)
         elif CELL == CT_LAY:
-            d0[unsafe_offset=Int(p[unsafe_offset=0]) + i] = _UNKNOWN if KIND == 1 else a[unsafe_offset=i]
+            d0[unsafe_offset=Int(p[unsafe_offset=0]) + i] = D64_NAN if KIND == 1 else ct_half(a, i)
         elif CELL == CT_LOAD:
             ct_load[KIND](i, p, a, b, c, d0)
         elif CELL == CT_STAGE:
