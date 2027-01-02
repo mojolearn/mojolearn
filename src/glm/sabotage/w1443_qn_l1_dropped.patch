@@ -1,7 +1,7 @@
 diff --git a/glm/impl/qn/qn_members.mojo b/glm/impl/qn/qn_members.mojo
 --- a/glm/impl/qn/qn_members.mojo
 +++ b/glm/impl/qn/qn_members.mojo
-@@ -468,5 +468,5 @@
+@@ -553,5 +553,5 @@
                          newton.add(ctx, request, QnNewton(ctx, param, obj^, solver == QN_SOLVER_NEWTON_CHOLESKY, warm),
                                     place^, spent)
                      else:

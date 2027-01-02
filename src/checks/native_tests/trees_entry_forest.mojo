@@ -32,6 +32,7 @@ from ensemble.forest_calls import (
     xf_caps, xf_numeric_mode, xf_dt_default_bins, xf_fit, xf_fit_dart, xf_export_sizes, xf_export_into,
     xf_export_release, xf_predict, xf_resident_prepare, xf_resident_predict, xf_resident_labels,
     xf_strict_prepare, xf_strict_predict, xf_snapshot_release, xf_stage_input, xf_unstage_input, xf_fit_members,
+    xf_answer_members,
 )
 
 comptime TREES_FOREST_CASES = 14
@@ -330,9 +331,12 @@ def run_case(unit: Int) raises:
         xf_unstage_input(rf)
         return
     if unit == 13:
-        # XF_FIT_MEMBERS (lane w1443): the request's address reaches the image, and the operation is the table's last.
+        # XF_FIT_MEMBERS (lane w1443): the request's address reaches the image.
         # Planted fault: XF_OP_COUNT left at 26 refuses it ("unknown operation 26") and this check fails
         require(xf_fit_members(rf, 4321) == 4321, "the members' request lost")
+        # XF_ANSWER_MEMBERS (lane w1448), the table's last: an image that has no body of it says 1, not served.
+        # Planted fault: XF_OP_COUNT left at 27 refuses it ("unknown operation 27") and this check fails
+        require(xf_answer_members(rf, 4321) == 1, "the answers' request served by an image that has none")
         return
     # unit 11: the releases the resident table calls (ints [handle]) and their refusals
     xf_snapshot_release(rf, XF_RESIDENT_RELEASE, 41)

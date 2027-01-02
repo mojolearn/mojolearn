@@ -1,6 +1,6 @@
 --- a/optimize/rules_hybrid_ivp.mojo
 +++ b/optimize/rules_hybrid_ivp.mojo
-@@ -339,2 +339,2 @@
+@@ -365,2 +365,2 @@
 -        if points.count > 0:  # (the answered times stand on the line too; a call's t_eval does not where the loss reads no state there)
 +        if points.count >= 0:  # SABOTAGE s5a-places-count-times
              place = p.add(place, p.narrow(log.rows, 1, 2, 1))

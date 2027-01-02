@@ -105,8 +105,13 @@ def neuralops_words(name: String) raises -> String:
     if (name == "neuralops.network_evaluate_backward" or name == "neuralops.pino_evaluate_backward"
             or name == "neuralops.network_fit_backward" or name == "neuralops.pino_fit_backward"):
         return String(". It is itself a gradient, and a second derivative is not offered")
-    if neuralops_find(name) == NEURALOPS_LAYER:
-        return String(". Its rule serves the incoming gradient, x and the weights, not an edge's weight")
+    var rule = neuralops_find(name)
+    if rule == NEURALOPS_FORWARD:
+        return String(". Its rule serves gradients with respect to whichever of x, weight, bias, lin_l_weight, lin_l_bias, lin_r_weight, "
+                      + "att_src, att_dst, weight1, bias1, weight2 and bias2 it takes")
+    if rule == NEURALOPS_LAYER:
+        return String(". Its rule serves gradients with respect to whichever of grad_out, x, weight, lin_l_weight and lin_r_weight it "
+                      + "takes, not to an edge's weight")
     return String("")
 
 

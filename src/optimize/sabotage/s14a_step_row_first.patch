@@ -1,0 +1,7 @@
+--- a/optimize/hybrid_body.mojo
++++ b/optimize/hybrid_body.mojo
+@@ -250,3 +250,3 @@
+     var reset_at = Int(spec[unsafe_offset=IV_RESET])
+-    var step_row = Int(spec[unsafe_offset=IV_STEP_ROW]) - 1  # (-1: none)
++    var step_row = min(Int(spec[unsafe_offset=IV_STEP_ROW]) - 1, 0)  # SABOTAGE s14a-step-row-first
+     var wide = 1 + n + dense

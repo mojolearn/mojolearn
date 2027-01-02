@@ -1,0 +1,8 @@
+diff --git a/flow/volumes.mojo b/flow/volumes.mojo
+--- a/flow/volumes.mojo
++++ b/flow/volumes.mojo
+@@ -459,3 +459,3 @@
+         var from_ = (member * g.i5 + g.i5 - 1) * g.n + i
+-        var slope = pk_q(b[unsafe_offset=from_], pk_s(f[unsafe_offset=2 * member], Float32(1)))
++        var slope = Float32(0)  # SABOTAGE s15a-gamma-out-of-the-pressure
+         var at = member * number_room(g.n) + i

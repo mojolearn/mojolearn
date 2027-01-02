@@ -1,0 +1,8 @@
+diff --git a/flow/darcy.mojo b/flow/darcy.mojo
+--- a/flow/darcy.mojo
++++ b/flow/darcy.mojo
+@@ -386,3 +386,3 @@
+                 worst = worst if part <= worst else part
+-        if count > 0:
++        if count > self.members:  # SABOTAGE s15a-unconverged-unsaid
+             texts.append(where + ": the iteration stopped above tol, " + of_what + ", for " + String(count) + " of " + String(self.members)

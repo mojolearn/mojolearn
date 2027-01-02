@@ -30,6 +30,10 @@ comptime KM_OP_RBF_TRANSFORM = 12
 comptime KM_OP_SCALE_GAMMA_LIMBS = 16
 comptime KM_OP_RBF_FIT_TRANSFORM_RESIDENT = 17
 comptime KM_OP_KRR_RESIDENT_ROWS = 18
+#: (lane w1448) several fits over the same rows and kernel predict for one query: the words of a resident predict, and
+#: [handle, x_new, duals, outs, count]: the handle whose X_fit_ they share, `count` host addresses of their n x t duals and
+#: `count` of their answers (each host words or a slot's word)
+comptime KM_OP_KRR_PREDICT_MEMBERS = 19
 
 
 @fieldwise_init

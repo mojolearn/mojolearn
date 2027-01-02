@@ -670,7 +670,7 @@ def _x_rows(x: MemberMatrix, n: Int, who: String, name: String, what: String) ra
 
 
 def _x_tested(call: _CallPtr, nested: CausalNested, who: String, x: Int, n: Int, d: Int) raises:
-    """THE ONE TEST OF X of a meta-learner's fit, and of a call of one over models of any class: the n x d float32 rows at the
+    """THE ONE TEST OF X of a causal estimator's fit, and of a call of a fitted one: the n x d float32 rows at the
     word `x`, on the host or in a slot, are finite. With allow_missing (`nested.missing`) a NaN is a missing value: models of
     any class are handed it, and the linear ones, which take none, refuse it in their own words; an infinity is refused."""
     var view = member_word_view(x, n, d)
@@ -896,6 +896,7 @@ def _propensity_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].nested.refused(CAUSAL_R_SPEC)
     slot[].nested.refused(CAUSAL_R_ADMIT)
     slot[].nested.refused(CAUSAL_R_CLIP)
+    _x_tested(call, slot[].nested, who, xp, n, d)
     var lo = slot[].params[CAUSAL_W_P_CLIP]
     var hi = slot[].params[CAUSAL_W_P_CLIP + 1]
     var fit = propensity_fit(F32P(unsafe_from_address=xp), t.ptr(), n, d, slot[].nested.logit)
@@ -933,6 +934,7 @@ def _propensity_fit_there(slot: _SlotPtr, call: _CallPtr, who: String) raises:
     slot[].nested.refused(CAUSAL_R_CLIP)
     var up = List[MemberLeft]()
     var x = _rows_there(call, up)
+    _x_tested(call, slot[].nested, who, slot_word(x), n, d)
     var coef = List[Float32](length=d + 1, fill=0.0)
     var iterations = logit_fit_at(x.view(), codes.slot.view(), slot[].nested.logit, ptr32(coef), MemberMatrix(0, 0, 1))
     _ = codes.slot.given()  # read by the fit above
@@ -976,6 +978,7 @@ def _propensity_predict(slot: _SlotPtr, call: _CallPtr) raises:
     var held_x = List[Float32]()
     var xp = _x32(x, held_x)
     var n = x.rows
+    _x_tested(call, slot[].nested, who, xp, n, d)
     var p = _f64_beside(call, xp, n)  # the scores written in the RESULT block itself (audit-misc: no copy per predict)
     _scores(call, xp, Int(coef.unsafe_ptr()), n, d, intercept, slot[].params[CAUSAL_W_P_CLIP],
             slot[].params[CAUSAL_W_P_CLIP + 1], p.at())
@@ -1063,9 +1066,10 @@ def _ipw_fit(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: IPWEstimator: X is required when p is not given")
         _x_rows(call[].x, n, who, "X", "outcomes")
         d = call[].x.cols
-        if not there:
-            xp = _x32(call[].x, held_x)
         nested.refused(CAUSAL_R_ADMIT)
+        if not there:  # (the scores given, X is not read and not tested)
+            xp = _x32(call[].x, held_x)
+            _x_tested(call, nested, who, xp, n, d)
     if there:
         _ipw_fit_there(slot, call, y_there, t, pin, n, d)
         return
@@ -1157,6 +1161,7 @@ def _ipw_fit_there(slot: _SlotPtr, call: _CallPtr, y: MemberLeft, t: _Vec, pin: 
     if pin.n == 0:
         var x = _rows_there(call, up)
         x_at = slot_word(x)
+        _x_tested(call, nested, String("IPWEstimator"), x_at, n, d)
         if asked:
             answers = ipw_given(route, nested, x_at, d, t.ptr(), n, call[].crossed)
         else:
@@ -1255,8 +1260,9 @@ def _ipw_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 # ---------------------------------------------------------------- DRLearner
 
 
-def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True) raises:
-    """fit (bindings/causal_dr_door.mojo `causal_dr_fit`). `final` False: the estimates alone, no final model."""
+def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True, replicate: Bool = False) raises:
+    """fit (bindings/causal_dr_door.mojo `causal_dr_fit`). `final` False: the estimates alone, no final model. `replicate`: of rows
+    drawn from a fit's own, which that fit tested."""
     var who = String("DRLearner")
     ref nested = slot[].nested
     var opts = _Options(call)
@@ -1302,6 +1308,8 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True) raises:
         _x_rows(call[].x, n, who, "X", "outcomes")
         if not there:
             xp = _x32(call[].x, held_x)
+            if not replicate:
+                _x_tested(call, nested, who, xp, n, dx)
     var w32 = List[Float32]()
     var dw = 0
     if has_w:
@@ -1396,7 +1404,7 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True) raises:
     var answered = List[CausalBlock]()  # the fit's n-sized answers: a slot fit's, or below the host words of `res`
     if there:
         _dr_run_there(slot, call, logit, y_there, t, n, dx if final and not staged else 0, w32, dw, folds, k, mp, iterations,
-                      median, arms, res, answered)
+                      median, arms, res, answered, replicate)
     elif nested.nests():  # (causal/given_models.mojo: models of any class)
         var answers = dr_given_fits(call[].route, nested, xn_addr, dn, y.ptr(), t.ptr(), n, folds, k, given_at, iterations, arms,
                                     call[].crossed)
@@ -1472,7 +1480,7 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr, final: Bool = True) raises:
 
 def _dr_run_there(slot: _SlotPtr, call: _CallPtr, logit: LogitSpec, y: MemberLeft, t: _Vec, n: Int, df: Int, w32: List[Float32],
                   dw: Int, folds: List[Int], k: Int, mp: Float64, iterations: Int, median: Bool, arms: Int, mut res: DrResult,
-                  mut answered: List[CausalBlock]) raises:
+                  mut answered: List[CausalBlock], replicate: Bool) raises:
     """THE RUN of a DRLearner on slots (causal/fit_there.mojo, causal/given_models.mojo): the covariates and the weights there, the
     cross-fitting, the estimate and, with `df` columns of X, the least squares of each treatment. `answered`: the state's first
     four blocks, the propensities, the predictions and the pseudo-outcomes, in slots."""
@@ -1482,6 +1490,8 @@ def _dr_run_there(slot: _SlotPtr, call: _CallPtr, logit: LogitSpec, y: MemberLef
     var x = MemberHandoff()
     if call[].x.given():
         x = _rows_there(call, up)
+        if not replicate:
+            _x_tested(call, nested, String("DRLearner"), slot_word(x), n, x.cols)
     var covariates = slot_named(route, slot_word(x), n, x.cols)
     if dw > 0:
         up.append(slot_f32_input(route, ptr32(w32), n, dw))
@@ -1884,6 +1894,8 @@ def _dr_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var n = 0
     var d = 0
     var xp = _rows_of(call, who, "effect", features, held_x, n, d)
+    if call[].x.given():
+        _x_tested(call, slot[].nested, who, xp, n, d)
     # the effects written in the RESULT block itself (audit-misc: no copy per call); in a slot where X lies in one, which a
     # learner whose final stage of its own answers no slot is never handed (`_causal_member`)
     var eff = _f64_beside(call, 0 if contrast.none() else xp, n)
@@ -2458,7 +2470,7 @@ def _meta_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var d = 0
     var xp = _rows_of(call, who, "effect", Int(slot[].scalars[CAUSAL_S_META_FEATURES]), held_x, n, d)
     var given = slot[].given.own()  # (causal/given_models.mojo: its fitted models are asked)
-    if given and call[].x.given():
+    if call[].x.given():
         _x_tested(call, slot[].nested, who, xp, n, d)
     # the effects written in the RESULT block itself (audit-misc: no copy per call); in a slot where X lies in one
     var eff = _f64_beside(call, 0 if contrast.none() else xp, n)
@@ -2636,7 +2648,7 @@ def _boot_fit(slot: _SlotPtr, call: _CallPtr, at: Int) raises:
             var cp = _CallPtr(unsafe_from_address=Int(MutPointer(to=again)))
             var into = kept_at + 8 * r * width
             if dr:
-                _dr_fit(sp, cp, not staged)
+                _dr_fit(sp, cp, not staged, True)
                 var ates = StepFloat64s(f64_at(made.blocks[CAUSAL_B_DR_ATE].address()))
                 var atts = StepFloat64s(f64_at(made.blocks[CAUSAL_B_DR_ATT].address()))
                 var intercepts = StepFloat64s(f64_at(made.blocks[CAUSAL_B_DR_INTERCEPT].address()))
@@ -2891,9 +2903,9 @@ def _effect_interval(slot: _SlotPtr, call: _CallPtr, alpha: Float64, mean: Bool,
         slot[].result.append(_f64_out(1 if mean else n))
         slot[].result.append(_f64_out(1 if mean else n))
         return
+    if call[].x.given():
+        _x_tested(call, slot[].nested, who, xp, n, d)
     if slot[].given.own():
-        if call[].x.given():
-            _x_tested(call, slot[].nested, who, xp, n, d)
         _given_intervals(slot, call, contrast, xp, n, d, count, kind, alpha, mean)
         _ = len(held_x)
         return

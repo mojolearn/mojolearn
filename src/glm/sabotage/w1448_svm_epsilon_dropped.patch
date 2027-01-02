@@ -1,0 +1,8 @@
+--- a/glm/impl/qn/qn_members.mojo
++++ b/glm/impl/qn/qn_members.mojo
+@@ -541,4 +541,4 @@
+                         dplan, ctx, folds[g].x.create_sub_buffer[DType.float32](0, n * d),
+                         folds[g].targets(ctx, request[].target[m]), n, dims, request[].requests[m].loss, l2,
+-                        Float32(request[].requests[m].svr_epsilon), settle=False)
++                        Float32(0.0), settle=False)
+                     if folds[g].weighted:

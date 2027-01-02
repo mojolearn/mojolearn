@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -318,3 +318,3 @@
+             var over = self.times(k, db)
+-            var top = self.less(da, over)
++            var top = self.plus(da, over)  # SABOTAGE (s14-quotient-sign)
+             return self.made(_OPS_DIV, top, n.b)

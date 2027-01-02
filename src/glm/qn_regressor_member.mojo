@@ -69,6 +69,12 @@ from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
 from core.member_store import MemberStore
+# lane w1448: several members fitted by one request
+from core.abi.abi_members import MEMBER_FIT_MEMBERS
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from glm.logistic_native_api import QnNativeDriver
+from glm.qn_members_run import QnCallP, QnGathered, qn_calls_same, qn_fit_members, qn_rows_shape
+from glm.qn_members_types import QnMembers
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -170,8 +176,86 @@ def _split(slot: _SlotP):
     slot[].intercept = [slot[].w[d] if slot[].params[1] != 0.0 else Float32(0.0)]
 
 
-def _fit(slot: _SlotP, call: _CallP) raises:
-    """`qn_fit_unpack`'s request over the borrowed design (the host route; a fold's X is the fold slot's view,
+struct _Gathered(QnGathered):
+    """One member's fit, made ready by `_fit` and NOT run (glm/qn_members_run.mojo; lane w1448): the lone fit's own request and
+    everything its addresses name, kept until the request of several members returned."""
+    var ready: Bool
+    var request: QnFitRequest
+    var w: List[Float32]
+    var info: List[Float32]
+    var status: List[Int32]
+    #: a warm start's state as the last fit left it, which making the member ready forgets (`give_back`)
+    var before: Optional[QnRegressorMemberSlot]
+
+    def __init__(out self):
+        self.ready = False
+        self.request = QnFitRequest(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, False, False, 0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        self.w = List[Float32]()
+        self.info = List[Float32]()
+        self.status = List[Int32]()
+        self.before = None
+
+    @staticmethod
+    def name() -> String:
+        return String(_ESTIMATOR)
+
+    @staticmethod
+    def entry_tests() -> Bool:
+        return False  # (glm/logistic_member.mojo opens a lone fit's slots so)
+
+    @staticmethod
+    def shape(call: QnCallP) -> Int:
+        """A QNRegressor with no stored history, over dense rows. One store lookup."""
+        try:
+            _ = _STORE.lookup(call[].state - QN_REGRESSOR_MEMBER_TAG)
+            if history_asked(call, _FIT_OPTION_HISTORY):
+                return -1
+        except:
+            return -1
+        return qn_rows_shape(call)
+
+    @staticmethod
+    def alike(a: QnCallP, b: QnCallP) raises -> Bool:
+        return qn_calls_same(a, b)
+
+    @staticmethod
+    def make(call: QnCallP, kept: Int) raises:
+        var slot = _STORE.state(call[].state - QN_REGRESSOR_MEMBER_TAG)
+        if slot[].fitted and history_asked(call, _FIT_OPTION_WARM):
+            # (`_fit` reads the last fit, then forgets it)
+            MutPointer[_Gathered, MutUntrackedOrigin](unsafe_from_address=kept)[].before = slot[].copy()
+        _fit(slot, call, kept)
+
+    def made(self) -> Bool:
+        return self.ready
+
+    def give_back(mut self, call: QnCallP):
+        if self.before:
+            try:
+                var slot = _STORE.state(call[].state - QN_REGRESSOR_MEMBER_TAG)
+                slot[] = self.before.take()
+            except:
+                pass  # (no such state: its lone fit says so)
+
+    def ask(self, mut qn: QnMembers, group: Bool):
+        if group:
+            qn.fold(self.request)
+        qn.member(self.request.copy())
+
+    def done(mut self, call: QnCallP, qn: QnMembers, first: Int) raises:
+        """`_fit`'s statements behind its run (a refused X leaves its members alone: no status word to read)."""
+        var slot = _STORE.state(call[].state - QN_REGRESSOR_MEMBER_TAG)
+        slot[].scalars = [Float64(qn.iterations[first]), Float64(self.info[0]), Float64(Int(self.info[1]))]
+        slot[].w = List[Float32]()
+        swap(slot[].w, self.w)
+        slot[].features = self.request.features
+        _split(slot)
+        slot[].fitted = True
+
+
+def _fit(slot: _SlotP, call: _CallP, gather: Int = 0) raises:
+    """`gather` (lane w1448): 0, a fit. Else the address of a `_Gathered`, where the request is KEPT, not run.
+    `qn_fit_unpack`'s request over the borrowed design (the host route; a fold's X is the fold slot's view,
     `_fold_op`). REMOVED (audit w90a-seq, 2026-12-14): the MEMBER_X_FOLD_GIVEN arm (THE DOOR'S RESIDENT FOLD: a
     device-home base store and fold index read through `route.second`), which only the deleted Python door
     (providers/python/member_qn_regressor_boundary_door.mojo) set; no schema fit flag, C caller or route row sets the
@@ -225,6 +309,14 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var request = QnFitRequest(call[].x.data, call[].y.data, Int(w.unsafe_ptr()),
         Int(info.unsafe_ptr()), sw, status_address, rows, cols, 1, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]),
         p[7], p[8], p[9], p[10], 0.0, warm, history)
+    if gather != 0:
+        var kept = MutPointer[_Gathered, MutUntrackedOrigin](unsafe_from_address=gather)
+        kept[].request = request^
+        kept[].w = w^
+        kept[].info = info^
+        kept[].status = status^
+        kept[].ready = True
+        return
     var route = call[].route
     var result = qn_door_fit_run(QnDoorFitRequest(route.entry, request^,
         status_address, Int(coef.unsafe_ptr()), Int(iterations.unsafe_ptr())))
@@ -372,6 +464,10 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
             # (lane w1090d) a fit's X and its targets too: the QN entry reads both words where it uploads them
             # (glm/estimator.mojo `qn_fit_host`, glm/qn_resident.mojo `qn_fit_resident`) and keeps neither
             bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+        # (lane w1448) of a live state on a GPU route: several members in one request (glm/qn_members_run.mojo), where the
+        # route's image serves it, as LogisticRegression says it
+        if call[].state != 0 and call[].route.device == DEVICE_GPU and QnNativeDriver(call[].route.entry.call).members():
+            call[].reads |= MEMBER_READS_MEMBERS
         return bits
     if operation == MEMBER_OP_NEW:
         if call[].param_count != QN_REGRESSOR_MEMBER_PARAMS:
@@ -404,7 +500,9 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
-    if operation == MEMBER_OP_FIT:
+    if operation == MEMBER_OP_FIT and (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (one bit test a fit; 0 of every lone fit)
+        qn_fit_members[_Gathered](call)
+    elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call)

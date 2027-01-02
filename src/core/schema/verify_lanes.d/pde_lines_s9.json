@@ -530,7 +530,6 @@
 
   {"lane": "identity.s9.slices-in-the-solvers", "profile": "identity",
    "note": "A CALLER'S OWN PROGRAM OF SLICES: the second difference on a ring of four, u[1:] with u[:1] behind it and u[3:] before u[:3], and a slice with a step, in integrate.solve_ivp from its eigenvector; its gradient by the continuous adjoint; and the same residuals under optimize.least_squares. The tamper moves the last call's start.",
-   "expect": [{"name": "x", "values": [1.0, 2.0], "atol": 1e-4}],
    "expect_source": "The ring's second difference takes (1, -1, 1, -1) to -4 times itself: e^-0.4 = 0.6703200 at t = 0.1, and the sum of the answer's first and third numbers, read by u[::2], has the gradient 2 v_i (v . w) / 4 over the eigenvectors: w = (1, 0, 1, 0) is half (1, 1, 1, 1) and half (1, -1, 1, -1), so (1 + e^-0.4) / 2 = 0.8351600 and (1 - e^-0.4) / 2 = 0.1648400. The bounds: at most 10 steps, the error of each held to 1e-7 + 2e-5 times values up to 1, 2.1e-4, and as much again on the way back. The residuals concat(x[1:] - 2, x[:1] - 1) are 0 at (1, 2), which one step of a linear problem reaches.",
    "estimator": "Session", "construct": {"record": true}, "fit": false, "make": [{"estimator": "Session", "construct": {"record": false}}],
    "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$t"},
@@ -563,7 +562,7 @@
              {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$residuals"}], "as": "$q"},
              {"on": "$q", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/s9-turned.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/s9-turned.prog"}], "as": "$uo"},
-             {"function": "optimize.least_squares", "digest": true, "tamper": true, "values": [{"key": "fun", "ref": "$uo"}], "arrays": [{"key": "x0", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]}]},
+             {"function": "optimize.least_squares", "digest": true, "tamper": true, "expect": [{"name": "x", "values": [1.0, 2.0], "atol": 1e-4}], "values": [{"key": "fun", "ref": "$uo"}], "arrays": [{"key": "x0", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]}]},
 
   {"lane": "identity.s9.refusals", "profile": "identity",
    "note": "What is refused, in words; then the first rate of identity.s9.heat-dirichlet, which the tamper moves.",

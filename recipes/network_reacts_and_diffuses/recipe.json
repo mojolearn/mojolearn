@@ -1,0 +1,8 @@
+{
+  "title": "Let a reaction network react while its species diffuse, and differentiate in a rate",
+  "keywords": ["reaction diffusion", "reaction network", "chemical kinetics", "rate equations", "partial differential equation", "pattern formation", "differentiable simulation", "scientific machine learning"],
+  "operations": ["kinetics.ReactionNetwork", "kinetics.network_program", "pde.reaction_diffusion", "optimize.UserObjective", "ops.Session"],
+  "device": "any",
+  "expects": "both species follow the exact solution to 1e-4, and the gradient of the mean of the first in the rate is -t exp(-k t) to 2e-4",
+  "languages": ["python"]
+}

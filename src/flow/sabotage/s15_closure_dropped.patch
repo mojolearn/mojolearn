@@ -1,0 +1,7 @@
+diff --git a/flow/incompressible.mojo b/flow/incompressible.mojo
+--- a/flow/incompressible.mojo
++++ b/flow/incompressible.mojo
+@@ -306,2 +306,3 @@
+                     x = pk_m(Float32(0.5), pk_a(x, _real(tau, g.n, s * g.i3 + r, i)))
++                x = Float32(0)  # SABOTAGE s15-closure-dropped
+                 a[unsafe_offset=2 * u + half] = pk_s(a[unsafe_offset=2 * u + half], x)
