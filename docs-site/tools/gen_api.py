@@ -186,8 +186,8 @@ FAMILIES = [
      ("mechanics",), (), set()),
     ("fem", "Finite elements",
      "Meshes of intervals, triangles, quadrilaterals, tetrahedra and hexahedra, Lagrange elements, the assembly of mass, "
-     "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
-     "and their gradients.",
+     "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, weak forms of your own with their "
+     "Jacobians and Newton's method, error estimates, local refinement, mesh files, and gradients through all of it.",
      ("fem",), (), set()),
     ("cvxlayers", "Convex optimization layers",
      "Cone, quadratic and linear programs, constrained least squares and projections, solved in batches, whose solutions carry "

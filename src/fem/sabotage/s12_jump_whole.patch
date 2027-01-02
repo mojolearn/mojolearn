@@ -1,0 +1,9 @@
+diff --git a/fem/error_cells.mojo b/fem/error_cells.mojo
+--- a/fem/error_cells.mojo
++++ b/fem/error_cells.mojo
+@@ -104,4 +104,4 @@
+         var h = dsqrt(fx_size(i, m, cell))
+         comptime if P == FP_BETWEEN:
+-            h = dmul(D64_HALF, h)  # (the other cell has the other half)
++            h = dmul(D64_ONE, h)  # SABOTAGE (s12-jump-whole)
+         u.store(q.a2 + t * sides + side, dmul(h, total))

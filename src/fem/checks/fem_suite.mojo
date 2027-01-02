@@ -3,8 +3,9 @@
 """Native checks of the finite elements on the host (suite bodies only, `run_checks`; the TestSuite entry is
 checks/native_tests/fem_check.mojo):
 
-    the elements    of every cell and both degrees: function a is 1 at node a and 0 at the others; at a point inside, the
-                    functions add up to 1 and their gradients to 0
+    the elements    of every cell and degree: function a is 1 at node a and 0 at the others; at a point inside, the
+                    functions add up to 1 and their gradients to 0, and from degree 2 on the second derivatives with
+                    the values of x_i x_j to that product's own
     the rules       the weights add up to the cell's volume; x^3 on the interval, x y on the triangle and x y z on the
                     tetrahedron are integrated exactly by the rule of that degree
     the order       -u'' = pi^2 sin(pi x) on (0, 1) with u = 0 at both ends, P1 on 8 and on 16 intervals, the source
@@ -19,8 +20,8 @@ from checks.native_tests.testsuite_cases import require
 from core.d64_words import D64_ZERO, dadd, dmul, dv, dw
 from core.step_words import StepInt32s
 from fem.reference import (
-    FE_NODE_WORDS, FK_HEXAHEDRON, FK_INTERVAL, FK_TETRAHEDRON, FK_TRIANGLE, fe_basis, fem_cell_shape, fem_element,
-    fem_gauss_count, fem_kind_name, fem_rule,
+    FE_NODE_WORDS, FK_HEXAHEDRON, FK_INTERVAL, FK_TETRAHEDRON, FK_TRIANGLE, fe_basis, fe_basis_curve, fem_cell_shape, fem_element,
+    fem_gauss_count, fem_is_simplex, fem_kind_name, fem_rule,
 )
 from fem.run import FemMatrix, FemPart, FemRun
 from fem.words import FE_SOURCE, FE_STIFFNESS, FM_VERTEX
@@ -34,7 +35,7 @@ def _near(a: Float64, b: Float64, slack: Float64) -> Bool:
 
 def _elements() raises:
     for kind in range(FK_HEXAHEDRON + 1):  # small-loop(the cells)
-        for degree in range(1, 3):  # small-loop(the degrees)
+        for degree in range(1, 4 if fem_is_simplex(kind) else 3):  # small-loop(the degrees)
             var el = fem_element(kind, degree)
             var who = fem_kind_name(kind) + " of degree " + String(degree)
             var table = StepInt32s(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(el.nodes.unsafe_ptr())))
@@ -56,6 +57,20 @@ def _elements() raises:
             require(_near(total, 1.0, 1e-14), who + ": the functions add up to 1")
             for k in range(el.d):  # small-loop(the axes)
                 require(_near(slopes[k], 0.0, 1e-13), who + ": the gradients add up to 0")
+            if degree > 1:  # x_i x_j is in the space: with its values at the nodes the second derivatives add up to its own
+                for pair in range(6):  # small-loop(the pairs of axes: 00, 11, 22, 01, 02, 12)
+                    var one = pair if pair < 3 else (0 if pair < 5 else 1)
+                    var two = pair if pair < 3 else (1 if pair == 3 else 2)
+                    if two >= el.d:
+                        continue
+                    var curves: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+                    for a in range(el.nb):  # small-loop(the functions)
+                        var at = fe_basis_curve(table, FE_NODE_WORDS * a, x, y, z)
+                        for k in range(6):  # small-loop(the pairs)
+                            curves[k] += dv(at[k]) * dv(el.places[3 * a + one]) * dv(el.places[3 * a + two])
+                    for k in range(6):  # small-loop(the pairs)
+                        var own = (2.0 if one == two else 1.0) if k == pair else 0.0
+                        require(_near(curves[k], own, 1e-12), who + ": second derivative " + String(k) + " of the product " + String(pair))
             _ = len(el.nodes)  # read through its address above
 
 

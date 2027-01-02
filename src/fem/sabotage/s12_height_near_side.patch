@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -631,4 +631,4 @@
+             # h is the nearer side's det / ds: that side's det and that side's own ds take it
+-            var far = 1 if at.far else 0
++            var far = 0  # SABOTAGE (s12-height-near-side)
+             var side_det = at.other if at.far else at.det
+             var by_det = ddiv(by_h, at.ds)

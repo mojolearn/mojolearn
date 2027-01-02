@@ -103,7 +103,8 @@ comptime FQ_PROWS = 85       # the points of a cell a program is asked at
 comptime FQ_PGRAD = 86       # at: float32, d a point: the program's gradient in the place, times what reached its value
 comptime FQ_DOFPTS = 87      # at: float32, d a node
 comptime FQ_DEGREE = 88
-comptime FQ_WORDS = 89
+comptime FQ_PER_EDGE = 89     # the element's nodes inside an edge
+comptime FQ_WORDS = 90
 
 #: how a coefficient is given
 comptime FM_NONE = 0     # 1
@@ -122,7 +123,9 @@ comptime FB_DIAGONAL = 6     # a constrained row without its diagonal entry
 comptime FB_REPEATED = 7     # an unknown constrained twice
 comptime FB_UNUSED = 8       # a point that is no cell's vertex
 comptime FB_MATRIX = 9       # a csr matrix lent on the device whose offsets or columns do not describe one
-comptime FB_COUNT = 10
+comptime FB_FOLDED = 10       # a facet that more than two cells have, where a form lies between cells
+comptime FB_PLACE = 11        # a place that Newton's method does not find in the map of the cell named for it
+comptime FB_COUNT = 12
 
 # ---------------------------------------------------------------- the steps
 #: A launch names a finite element step by FE_FIRST + its number below; under FE_FIRST the steps are the sparse constructors'

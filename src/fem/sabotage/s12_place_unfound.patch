@@ -1,0 +1,7 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -196,2 +196,2 @@
+-    if flags[FB_PLACE] != 0:
++    if flags[FB_PLACE] < 0:  # SABOTAGE (s12-place-unfound)
+         raise _refused(who, "a place of x is so far outside the cell that x_cells names for it that the cell's map does not reach it")
