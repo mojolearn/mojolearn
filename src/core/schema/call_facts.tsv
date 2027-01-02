@@ -7061,6 +7061,50 @@ dde.solve_dde_vjp	->grad_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or
 dde.solve_dde_vjp	->grad_history_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [history_args[1] if len(history_args) == 2 else count(history_args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
 dde.*	max_step	exclusive_minimum	0	dde/dde_entry.mojo	`max_step` must be positive.
 dde.*	first_step	exclusive_minimum	0	dde/dde_entry.mojo	`first_step` must be positive.
+# ---- integrate, systems of equations (src/equations/equations_entry.mojo): a system and a compiled system are arrays of words; e equations, u unknowns,
+# v states and variables, n numbers of y, p of args, o observed variables
+integrate.system_*	system	shape	[*system_words]	equations/system.mojo	": system must be a mojolearn.integrate.EquationSystem, or the uint32 array equation_system answers"
+integrate.system_component	component	shape	[component_words]	equations/system.mojo	": system must be a mojolearn.integrate.EquationSystem, or the uint32 array equation_system answers"
+integrate.system_*	model	shape	[*model_words]	equations/compiled.mojo	": model must be a mojolearn.integrate.EquationModel, or the uint32 array system_compile answers"
+integrate.equation_system	->system	shape	[words]	equations/equations_entry.mojo	var field = f5_field(name, MEMBER_U32, List[Int](length=1, fill=len(words)), False)
+integrate.system_*	->system	shape	[words]	equations/equations_entry.mojo	var field = f5_field(name, MEMBER_U32, List[Int](length=1, fill=len(words)), False)
+integrate.system_structure	->equations	shape	[e]	equations/equations_entry.mojo	fields.append(f5_text_field("equations", texts, 1))
+integrate.system_structure	->unknowns	shape	[u]	equations/equations_entry.mojo	fields.append(f5_text_field("unknowns", unknowns, 1))
+integrate.system_structure	->variables	shape	[v]	equations/equations_entry.mojo	fields.append(f5_text_field("variables", variables, 1))
+integrate.system_structure	->incidence	shape	[e,u]	equations/equations_entry.mojo	fields.append(_singles("incidence", incidence, [count, wide]))
+integrate.system_structure	->occurrence	shape	[e,v]	equations/equations_entry.mojo	fields.append(_singles("occurrence", occurrence, [count, len(t.variables)]))
+integrate.system_structure	->matching	shape	[e]	equations/equations_entry.mojo	fields.append(_wholes("matching", t.matching, 1))
+integrate.system_structure	->subsystem	shape	[e]	equations/equations_entry.mojo	fields.append(_wholes("subsystem", t.subsystem, 1))
+integrate.system_structure	->block	shape	[e]	equations/equations_entry.mojo	fields.append(_wholes("block", t.block, 1))
+integrate.system_structure	->algebraic	shape	[e]	equations/equations_entry.mojo	f5_field("algebraic", MEMBER_U8, List[Int](length=1, fill=count), False)
+integrate.system_structure	->structural_index	shape	[]	equations/equations_entry.mojo	fields.append(_wholes("structural_index", [t.index], 0))
+integrate.system_structure	->loose_unknowns	shape	[loose]	equations/equations_entry.mojo	fields.append(_wholes("loose_unknowns", t.loose(), 1))
+integrate.system_structure	->excess_equations	shape	[excess]	equations/equations_entry.mojo	fields.append(_wholes("excess_equations", t.excess(), 1))
+integrate.system_structure	->message	shape	[]	equations/equations_entry.mojo	fields.append(f5_text_field("message", said, 0))
+integrate.system_describe	->description	shape	[]	equations/equations_entry.mojo	fields.append(f5_text_field("description", said, 0))
+integrate.system_compile	->model	shape	[words]	equations/equations_entry.mojo	var fields = _one("model", model_words(model_of(s, c, where)))
+integrate.system_compile	->form	shape	[]	equations/equations_entry.mojo	fields.append(_wholes("form", [c.form], 0))
+integrate.system_compile	->y0	shape	[n]	equations/equations_entry.mojo	fields.append(_singles("y0", _narrow(_scaled(s, c.states, scales, 0)), [n]))
+integrate.system_compile	->args	shape	[p]	equations/equations_entry.mojo	fields.append(_singles("args", _narrow(_scaled(s, c.args, scales, 0)), [len(c.args)]))
+integrate.system_compile	->args_lower	shape	[p]	equations/equations_entry.mojo	fields.append(_doubles("args_lower", _scaled(s, c.args, scales, 1)))
+integrate.system_compile	->args_upper	shape	[p]	equations/equations_entry.mojo	fields.append(_doubles("args_upper", _scaled(s, c.args, scales, 2)))
+integrate.system_compile	->y_scale	shape	[n]	equations/equations_entry.mojo	fields.append(_doubles("y_scale", _scaled(s, c.states, scales, 3)))
+integrate.system_compile	->args_scale	shape	[p]	equations/equations_entry.mojo	fields.append(_doubles("args_scale", _scaled(s, c.args, scales, 3)))
+integrate.system_compile	->observed_scale	shape	[o]	equations/equations_entry.mojo	fields.append(_doubles("observed_scale", _scaled(s, c.observed, scales, 3)))
+integrate.system_compile	->mass	shape	[n,n] or [0,0]	equations/equations_entry.mojo	fields.append(_singles("mass", mass, sides))
+integrate.system_jac_sparsity	->shape	shape	[2]	equations/equations_entry.mojo	fields.append(_wholes("shape", [n, n], 1))
+integrate.system_jac_sparsity	->nnz	shape	[]	equations/equations_entry.mojo	fields.append(_wholes("nnz", [nnz], 0))
+integrate.system_jac_sparsity	->data	shape	[stored]	equations/equations_entry.mojo	fields.append(_singles("data", List[Float32](length=nnz, fill=Float32(1)), [nnz]))
+integrate.system_jac_sparsity	->indices	shape	[stored]	equations/equations_entry.mojo	f5_field("indices", MEMBER_I32, [nnz], False)
+integrate.system_jac_sparsity	->indptr	shape	[n + 1]	equations/equations_entry.mojo	f5_field("indptr", MEMBER_I32, [n + 1], False)
+integrate.system_jac_sparsity	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/integrate_equations.json	Not of a csr matrix.
+integrate.system_jac_sparsity	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/integrate_equations.json	Not of a csr matrix.
+integrate.system_jac_sparsity	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/integrate_equations.json	Not of a csr matrix.
+integrate.system_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+integrate.system_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+integrate.system_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+integrate.system_names	->names	shape	[names]	equations/equations_entry.mojo	fields.append(f5_text_field("names", names, 1))
+integrate.system_names	->units	shape	[names]	equations/equations_entry.mojo	fields.append(f5_text_field("units", units, 1))
 # ---- signal, the designs and the forms of a filter (src/signal/filters_fn_entry.mojo): a line of numbers is () or one axis
 signal.iir*i*	->b	shape	[lb]	signal/filters_fn_entry.mojo	put_vector(r, 0, zpk2tf_b(d))
 signal.iir*i*	->a	shape	[la]	signal/filters_fn_entry.mojo	put_vector(r, 1, zpk2tf_a(d))

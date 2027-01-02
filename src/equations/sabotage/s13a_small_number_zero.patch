@@ -1,0 +1,8 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -336,3 +336,3 @@
+     """A number as the float32 a program computes in; one that float32 cannot hold is refused, and never made 0 or infinite."""
+-    if value != 0.0 and not (abs(value) >= 1.1754943508222875e-38 and abs(value) <= 3.4028234663852886e38):
++    if value != value and not (abs(value) >= 1.1754943508222875e-38 and abs(value) <= 3.4028234663852886e38):  # SABOTAGE (s13a-small-number-zero)
+         raise Error("ValueError: " + where + ": " + name + ", " + number_text(value) + ", is beyond what float32 holds, which the program computes in: "

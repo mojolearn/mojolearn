@@ -1,0 +1,9 @@
+diff --git a/equations/structure.mojo b/equations/structure.mojo
+--- a/equations/structure.mojo
++++ b/equations/structure.mojo
+@@ -362,4 +362,4 @@
+         for k in range(len(rows[e])):  # small-loop(an equation's unknowns)
+             if owner[rows[e][k]] != e:
+-                after[owner[rows[e][k]]].append(e)
++                after[e].append(owner[rows[e][k]])  # SABOTAGE (s13-blocks-backward)
+     var labels = _labels(after, count, True)  # (numbered by their lowest equation)

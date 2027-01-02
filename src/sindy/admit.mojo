@@ -12,8 +12,7 @@ from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_ints, f5_lent, 
 from core.member_dtypes import MEMBER_F64
 from optimize.fn_shared import opt_objective_record
 from sindy.library import (
-    FUNCTION_WORDS, SindyLibrary, function_code, library_expand, library_join, library_joined, pack_op, pack_open, pack_text,
-    pack_whole, packed_of, unpack_whole,
+    FUNCTION_WORDS, SindyLibrary, function_code, library_expand, library_join, library_joined, pack_op, pack_open, packed_of,
 )
 from sindy.run import SindyData, SindyDerivative, SindyRule
 from sindy.words import (
@@ -23,7 +22,7 @@ from sindy.words import (
     PK_OPTIMIZER, SINDY_MOST_WINDOW,
 )
 from usermodel.lower import UmRecord, um_plan_header, um_record_asked
-from usermodel.packing import number_at, number_put
+from usermodel.packing import number_at, number_put, pack_text, pack_whole, unpack_whole
 from usermodel.words import UH_OUTN
 
 # ---- the arrays

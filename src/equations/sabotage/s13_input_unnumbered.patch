@@ -1,0 +1,8 @@
+diff --git a/equations/structure.mojo b/equations/structure.mojo
+--- a/equations/structure.mojo
++++ b/equations/structure.mojo
+@@ -167,3 +167,3 @@
+     for k in range(len(s.symbols)):  # small-loop(the symbols)
+-        if s.symbols[k].kind == PARAMETER or (s.symbols[k].port == PORT_INPUT and not taken[k]):
++        if s.symbols[k].kind == PARAMETER and not taken[k]:  # SABOTAGE (s13-input-unnumbered)
+             found.append(k)

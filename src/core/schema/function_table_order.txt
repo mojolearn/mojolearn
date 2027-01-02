@@ -59,3 +59,16 @@ integrate.universal_predict_vjp
 integrate.universal_program
 pde.method_of_lines
 pde.method_of_lines_sparsity
+integrate.equation_system
+integrate.system_state
+integrate.system_parameter
+integrate.system_variable
+integrate.system_equations
+integrate.system_component
+integrate.system_connect
+integrate.system_structure
+integrate.system_describe
+integrate.system_compile
+integrate.system_program
+integrate.system_names
+integrate.system_jac_sparsity
