@@ -3,7 +3,11 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`optimize/checks/wide_suite.mojo`, one test a check: least squares' types over binary64 words."""
 from std.testing import TestSuite
-from optimize.checks.wide_suite import check_wide_chain, check_wide_model, check_wide_passes, check_wide_triangle
+from optimize.checks.wide_suite import check_wide_chain, check_wide_model, check_wide_passes, check_wide_solves, check_wide_triangle
+
+
+def test_wide_solves() raises:
+    check_wide_solves()
 
 
 def test_wide_passes() raises:

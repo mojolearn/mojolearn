@@ -15,11 +15,14 @@ from checks.native_tests.testsuite_cases import require
 from autograd.program_literals import ProgramLiterals
 from core.d64_words import dv, dw
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.lsq_cells import LOSS_LINEAR, LSQ_SCALED_R
+from optimize.lsq_body import LsqForm, LsqProblem, LsqSettings
+from optimize.lsq_cells import LOSS_LINEAR, LSQ_SCALED_R, WEIGHT_NONE
 from optimize.lsq_chain import CH_D, CH_E, CH_TRIANGLE, CH_X, CH_Z, ChainFactor
 from optimize.lsq_chain_cells import ChainShape
-from optimize.lsq_drive_words import DV_D, DV_DIAG, DV_X, drive_words, dv_at
+from optimize.lsq_drive import LsqDrive, lsq_dogbox, lsq_lm, lsq_trf
+from optimize.lsq_drive_words import DH_COST, DH_STATUS, DV_D, DV_DIAG, DV_X, drive_words, dv_at
 from optimize.lsq_grouped import grouped_host_rows
+from optimize.lsq_lsmr_body import lsmr_defaults
 from optimize.lsq_model import LsqModel, LsqWords, MH_GRADIENT, MH_NORMS, MH_STEP
 from optimize.lsq_point import lsq_host_factor, lsq_host_levels, lsq_host_open, lsq_host_rows, lsq_host_sum
 from optimize.lsq_triangle import triangle_host
@@ -30,6 +33,8 @@ from usermodel.lower import um_lower_record, um_widen_plan
 from usermodel.point import um_point_plan
 
 comptime _W = DType.uint64
+#: no bound
+comptime FAR = Float64(1e300)
 
 
 def near(got: UInt64, want: Float64, what: String) raises:
@@ -188,7 +193,46 @@ def check_wide_chain() raises:
         chain.close()
 
 
+def _solved(lsmr: Bool, which: Int, what: String) raises:
+    """The problem of the passes by one method (0 trf, 1 lm, 2 dogbox) from x = 0: x = -2, where the residuals are -1, 0, 1 and the cost is 1. The
+    first radius is 1, so the step that reaches x is the second."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var nothing = ProgramLiterals()
+        var form = LsqForm(shifted_plan(), False)
+        var problem = LsqProblem[_W](form, um_widen_plan(form.pp, nothing), List[UInt64](), List[UInt64](length=1, fill=dw(1.0)), WEIGHT_NONE, lsmr,
+                                     List[UInt64]())
+        var o = LsqSettings[_W](dw(1e-15), dw(1e-15), dw(1e-13), LOSS_LINEAR, dw(1.0), which == 1, 100)
+        var inner = lsmr_defaults[_W](lsmr)
+        var x: List[UInt64] = [dw(0.0)]
+        var scale: List[UInt64] = [dw(1.0)]
+        var bounds: List[UInt64] = [dw(-FAR), dw(FAR)]
+        problem.open(o.loss, o.f_scale)
+        var drive = LsqDrive[_W](1, 3, o, x, 0, scale, bounds, False, which == 1, dw(100.0), inner, which == 2)
+        if which == 0:
+            lsq_trf(problem, drive, o, inner, False)
+        elif which == 1:
+            lsq_lm(problem, drive, o)
+        else:
+            lsq_dogbox(problem, drive, o, inner)
+        require(not drive.bad(), what + ": the solve starts")
+        near(drive.words.words[dv_at(1, DV_X)], -2.0, what + ": x")
+        near(drive.h(DH_COST).w, 1.0, what + ": the cost")
+        require(drive.code(DH_STATUS) > 0, what + ": a test is met")
+        drive.close()
+        problem.close()
+
+
+def check_wide_solves() raises:
+    """`LsqProblem`, `LsqDrive` and the methods' stages, each method and both trust-region solvers."""
+    _solved(False, 0, "trf")
+    _solved(False, 1, "lm")
+    _solved(False, 2, "dogbox")
+    _solved(True, 0, "trf with lsmr")
+    _solved(True, 2, "dogbox with lsmr")
+
+
 def run_checks() raises:
+    check_wide_solves()
     check_wide_passes()
     check_wide_triangle()
     check_wide_model()
