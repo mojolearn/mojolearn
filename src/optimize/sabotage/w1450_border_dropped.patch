@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_chain_cells.mojo b/optimize/lsq_chain_cells.mojo
+--- a/optimize/lsq_chain_cells.mojo
++++ b/optimize/lsq_chain_cells.mojo
+@@ -306,3 +306,3 @@
+         for c in range(p):  # the border
+-            acc = trsm_term(row[3 * n + c], x[c], acc)
++            acc = trsm_term(Float32(0), x[c], acc)  # SABOTAGE (w1450-border-dropped)
+         for c in range(i + 1, n):  # the triangle's row

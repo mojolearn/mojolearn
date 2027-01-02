@@ -11,8 +11,10 @@ note BOUNDS), and the first state where it is given (fit_y0=False). It is no unk
 and what it is held at, the bound or y0, has the gradient g - H v, in its place: what g gives it itself, and what the free ones do as it
 moves. So the question is always asked with the first state among the unknowns.
 
-H, J and r are answers of the function itself, asked once at the fitted numbers (max_nfev=1, hessian=True, return_jac=True): one integration of
-the segments and their second sensitivities. An observation that was not made has a row of zeros, and no gradient.
+H AND J ARE NEVER MADE. The function itself is asked once at the fitted numbers (max_nfev=1) with hess_rhs the gradient g and hess_held the unknowns that
+are held: it answers J v, H v and r by one integration of the segments and their second sensitivities, and eliminates the segments by pairs
+(optimize/shooting_hessian.mojo), so the words and the work of a backward grow as the segments do. An observation that was not made has a row of zeros, and no
+gradient.
 
 WITH 'constraint' the joined segments are one trajectory, so the unknowns are args and the first state, and the question is asked of one segment.
 The other states move with those as the closed gaps say: C dx = 0 for the gaps' rows C = [C_f | C_s] of the segments' Jacobian, a second
@@ -22,13 +24,14 @@ SEVERAL TRAJECTORIES: the unknowns are args, the trajectories' first states, the
 first state holds of all of them side by side, and C stays square. WHAT IS OBSERVED through a program stands in H, J and r as the function answers
 them; the observations' rows are then as many as the numbers it answers.
 
-NOT SERVED: t and the segments' times. CARE: once per node, output and set of shapes; of a fit with bounds the question is asked once more, by
-the guard, which refuses an active set that is not certain. State: none. Unsafe memory operations: none."""
+NOT SERVED: t and the segments' times. CARE: once per node, output and set of shapes; of a fit with bounds the gradient and the lengths of J's columns, which
+say what a bound holds, are asked first, without second derivatives (return_grad=True), and once more by the guard, which refuses an active set that is not
+certain. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RULE_LE, RuleBuild, RuleCall, RuleProgram, rule_mark
 from core.native_json_value import JsonDoc, json_count
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from optimize.rule_arguments import rule_absent, rule_handed, rule_line, rule_numbers, rule_opened, rule_truth
-from optimize.rules_solvers import _Box, _DEGENERATE_WORDS, _Cost, _box_flag, _fit_cost, _free_rows, _free_system, _on_bound, _output_named
+from optimize.rules_solvers import DEGENERATE, _Box, _DEGENERATE_WORDS, _Cost, _box_flag, _on_bound, _output_named
 from optimize.sensitivity_program import SENSITIVITY_MOST
 
 comptime SHOOTING_RULE = 22874
@@ -81,14 +84,18 @@ struct _Side(Movable):
 
 def _judged(mut p: RuleProgram, asked: Int, function: Int, fitted: Int, low: Int, high: Int, rows: Int, size: Int, numbers: Int,
             mut cost: _Cost) raises -> _Box:
-    """Which bound holds each of args, from the question's residuals and Jacobian at the fit (`_on_bound`)."""
-    var jac = p.output(asked, _output_named(function, String("jac")), [rows, size])
+    """Which bound holds each of args (`_on_bound`), from the question's residuals, gradient and lengths of the Jacobian's columns at the fit: the three
+    numbers optimize/rules_solvers.mojo `_fit_cost` makes of a Jacobian, which is not asked for here."""
+    var gradient = p.output(asked, _output_named(function, String("grad")), [size])
+    var lengths = p.output(asked, _output_named(function, String("jac_norms")), [size])
     var residuals = p.output(asked, _output_named(function, String("fun")), [rows])
-    var turned = p.transpose(jac)
-    var whole = _fit_cost(p, turned, turned, residuals, residuals, size, rows)
-    cost.gradient = p.narrow(whole.gradient, 0, 0, numbers)
-    cost.curve = p.narrow(whole.curve, 0, 0, numbers)
-    cost.floor = p.narrow(whole.floor, 0, 0, numbers)
+    var own = p.narrow(lengths, 0, 0, numbers)
+    var squares = p.mul(residuals, residuals)
+    var total = p.sum(squares, [0])
+    var most = p.mul(own, p.sqrt(total))
+    cost.gradient = p.narrow(gradient, 0, 0, numbers)
+    cost.curve = p.mul(own, own)
+    cost.floor = p.scale(most, DEGENERATE)
     return _on_bound(p, fitted, low, high, cost, True)
 
 
@@ -151,7 +158,7 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var members = String("")
     var left: List[String] = [String("args"), String("states0"), String("y0"), String("fit_y0"), String("n_segments"), String("segment_times"),
                               String("continuity"), String("max_nfev"), String("hessian"), String("constraint_tol"), String("return_jac"),
-                              String("args_lower"), String("args_upper")]
+                              String("args_lower"), String("args_upper"), String("return_grad"), String("hess_rhs"), String("hess_held")]
     if not rule_handed(call, r, doc, root, left, List[String](), False, kept, members):
         return False
     var mine = r.keep_answer()
@@ -175,7 +182,7 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var first_place = len(kept)
     members += rule_mark(String("y0"), first_place)
     kept.append(states)  # (a place until the backward's first operation makes y0)
-    members += String(", \"fit_y0\": true, \"max_nfev\": 1, \"return_jac\": true")
+    members += String(", \"fit_y0\": true, \"max_nfev\": 1")
     var whole_args = kept.copy()  # of the question about all the segments
     var states_place = len(whole_args)
     whole_args.append(states)
@@ -202,7 +209,8 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     # the questions: everything as the call gave it, at the fitted numbers
     var size = numbers + firsts + (0 if constrained else others)
     var rows = data + (0 if constrained else others)
-    var main_members = (String("\"n_segments\": 1, \"hessian\": true, ") if constrained else String("\"hessian\": true, ") + cuts) + members
+    var main_members = (String("\"n_segments\": 1, ") if constrained else cuts.copy()) + members
+    var judge_members = main_members + String(", \"return_grad\": true")
     var states_line = p.narrow(states, axis, 0, 1)
     var first = p.reshape(states_line, start_dims)
     kept[first_place] = first
@@ -213,12 +221,6 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if numbers > 0:
         asked_dims = args_dims.copy()
     var tensors_asked = kept.copy() if constrained else whole_args.copy()
-    var asked = p.call(String(_NAME), tensors_asked, main_members, asked_dims)
-    var hess = p.output(asked, _output_named(function, String("hess")), [size, size])
-    var every_row = p.output(asked, _output_named(function, String("jac")), [rows, size])
-    var jac = p.narrow(every_row, 0, 0, data)
-    var residuals = p.output(asked, _output_named(function, String("fun")), [rows])
-    var rest = p.narrow(residuals, 0, 0, data)
     # g in the unknowns
     var given = -1
     if call.output == of_args:
@@ -238,7 +240,7 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             given = p.pad(line, 0, numbers, 0)
         else:
             var second_dims = args_dims.copy() if numbers > 0 else states_dims.copy()
-            var second = p.call(String(_NAME), whole_args, cuts + members, second_dims)
+            var second = p.call(String(_NAME), whole_args, cuts + members + String(", \"return_jac\": true"), second_dims)
             var every = numbers + firsts + others
             var whole = p.output(second, _output_named(function, String("jac")), [data + others, every])
             var gap_rows = p.narrow(whole, 0, data, others)
@@ -252,17 +254,18 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             var own = p.narrow(line, 0, 0, firsts)
             var placed = p.pad(own, 0, numbers, 0)
             given = p.add(back, placed)
+    given = p.reshape(given, [size])
     # the unknowns that are held
     var box = _Box()
-    var system = hess
-    var right = given
+    main_members += ", " + rule_mark(String("hess_rhs"), len(tensors_asked))
     if bounded or not fits_y0:
         var parts = List[Int]()
         if bounded:
             var low = lower.line(p, low_tensor)
             var high = upper.line(p, high_tensor)
             var cost = _Cost()
-            box = _judged(p, asked, function, fitted, low, high, rows, size, numbers, cost)
+            var judge = p.call(String(_NAME), tensors_asked, judge_members, asked_dims)
+            box = _judged(p, judge, function, fitted, low, high, rows, size, numbers, cost)
             parts.append(box.on)
         elif numbers > 0:
             parts.append(p.full([numbers], Float32(0)))
@@ -270,11 +273,14 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if size > numbers + firsts:
             parts.append(p.full([size - numbers - firsts], Float32(0)))
         var on = p.join(parts, 0)
-        system = _free_system(p, hess, size, on)
-        right = _free_rows(p, given, size, on)
-    var v = _solved(p, system, right, size)
-    var product = p.matmul(jac, v)
-    var along = p.reshape(product, y_dims)
+        tensors_asked.append(given)
+        main_members += ", " + rule_mark(String("hess_held"), len(tensors_asked))
+        tensors_asked.append(on)
+    else:
+        tensors_asked.append(given)
+    var asked = p.call(String(_NAME), tensors_asked, main_members, asked_dims)
+    var product = p.output(asked, _output_named(function, String("jac_product")), [rows])
+    var along = p.reshape(p.narrow(product, 0, 0, data), y_dims)
     if len(errors) > 0:
         var errors_line = rule_line(p, errors)
         along = p.div(along, p.reshape(errors_line, [len(errors), 1]))
@@ -283,7 +289,8 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif sigma >= 0:
         along = p.div(along, sigma)
     if r.wants(s_at):
-        var table = p.reshape(rest, y_dims)
+        var residuals = p.output(asked, _output_named(function, String("fun")), [rows])
+        var table = p.reshape(p.narrow(residuals, 0, 0, data), y_dims)
         var each = p.mul(table, along)
         var of_sigma = p.scale(each, Float32(2))
         if call.in_shapes[s_at].ndim == 1:  # (one a component: its row's sum, over the trajectories)
@@ -294,14 +301,13 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             of_sigma = p.reshape(sums, [q])
         r.give(s_at, of_sigma)
     if of_bounds or of_start:
-        var pushed = p.matmul(hess, v)
+        var pushed = p.output(asked, _output_named(function, String("hess_product")), [size])
         var held = p.sub(given, pushed)
         if of_start:
             var of_y0 = p.narrow(held, 0, numbers, firsts)
             r.give(start_at, p.reshape(of_y0, start_dims))
         if of_bounds:
-            var of_numbers = p.narrow(held, 0, 0, numbers)
-            var bars = p.reshape(of_numbers, [numbers])
+            var bars = p.narrow(held, 0, 0, numbers)
             if box.low >= 0 and r.wants(lower.at):
                 r.give(lower.at, p.mul(bars, box.low))
             if box.high >= 0 and r.wants(upper.at):
@@ -328,7 +334,7 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             again.append(guard_states)
         else:  # (a tensor of the call: the backward's input, which the forward answered of the node's own)
             again.append(r.forward.p.outs[r.saved[whole_args[k]]])
-    var guard_asked = c.call(String(_NAME), again, main_members, args_dims)
+    var guard_asked = c.call(String(_NAME), again, judge_members, args_dims)
     var guard_cost = _Cost()
     var guard_low = lower.line(c, lower.at)
     var guard_high = upper.line(c, upper.at)

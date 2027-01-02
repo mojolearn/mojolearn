@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_chain_cells.mojo b/optimize/lsq_chain_cells.mojo
+--- a/optimize/lsq_chain_cells.mojo
++++ b/optimize/lsq_chain_cells.mojo
+@@ -301,3 +301,3 @@
+             for c in range(n):  # the neighbour before
+-                acc = trsm_term(row[n + c], x[p + left * n + c], acc)
++                acc = trsm_term(Float32(0), x[p + left * n + c], acc)  # SABOTAGE (w1450-coupling-dropped)
+         if right >= 0:

@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_chain.mojo b/optimize/lsq_chain.mojo
+--- a/optimize/lsq_chain.mojo
++++ b/optimize/lsq_chain.mojo
+@@ -299,3 +299,3 @@
+         for back in range(self.levels + 1):  # driver-loop: over the elimination's levels
+-            var level = -1 if back == 0 else self.levels - back
++            var level = -1 if back == 0 else back - 1  # SABOTAGE (w1450-order-reversed)
+             var count = s.B if back == 0 else s.B * s.pairs(level)

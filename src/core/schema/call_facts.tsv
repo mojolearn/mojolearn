@@ -6480,6 +6480,13 @@ integrate.multiple_shooting	->jac	shape	[residuals,unknowns]	optimize/shooting_e
 integrate.multiple_shooting	->optimality	shape	[]	optimize/shooting_entry.mojo	var optimality = found.place("optimality", List[Int]())
 integrate.multiple_shooting	->multipliers	shape	[cuts,n] or [b,cuts,n]	optimize/shooting_entry.mojo	model[].put[SA_MULTIPLIERS](x_at, found.place("multipliers", shape), gaps, there)
 integrate.multiple_shooting	->hess	shape	[unknowns,unknowns]	optimize/shooting_entry.mojo	var address = found.place("hess", square)
+integrate.multiple_shooting	hess_rhs	shape	[unknowns]	optimize/shooting_entry.mojo	: hess_rhs holds one number an unknown,
+integrate.multiple_shooting	hess_held	shape	[unknowns]	optimize/shooting_entry.mojo	: hess_held holds one number an unknown,
+integrate.multiple_shooting	->grad	shape	[unknowns]	optimize/shooting_entry.mojo	model[].put[SA_GRAD](x_at, found.place("grad", line), size, there)
+integrate.multiple_shooting	->jac_norms	shape	[unknowns]	optimize/shooting_entry.mojo	model[].put[SA_LENGTHS](x_at, found.place("jac_norms", line), size, there)
+integrate.multiple_shooting	->hess_solution	shape	[unknowns]	optimize/shooting_entry.mojo	model[].put[SA_ARGS](solution, found.place("hess_solution", line), size, there)
+integrate.multiple_shooting	->hess_product	shape	[unknowns]	optimize/shooting_entry.mojo	model[].put[SA_ARGS](pushed, found.place("hess_product", line), size, there)
+integrate.multiple_shooting	->jac_product	shape	[residuals]	optimize/shooting_entry.mojo	model[].put[SA_ALONG](solution, found.place("jac_product", rows), total, there)
 integrate.multiple_shooting	->nfev	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("nfev", found.nfev))
 integrate.multiple_shooting	->njev	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("njev", found.njev))
 integrate.multiple_shooting	->status	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("status", status))

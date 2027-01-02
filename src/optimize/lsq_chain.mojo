@@ -161,6 +161,19 @@ def _raw(mut buffer: DeviceBuffer[DType.float32]) -> PF:
 # ---------------------------------------------------------------- one problem's words
 
 
+def chain_sizes(s: ChainShape, square: Bool) -> List[Int]:
+    """The float32 words of each of CH_*, in their order."""
+    var nodes = s.nodes()
+    var wide = s.p + 1
+    var border = s.p * wide if square else s.border_rows() * wide
+    var factors = not square and s.p > 0
+    var sizes: List[Int] = [
+        nodes * s.triangle(), s.unknowns(), s.unknowns(), nodes * (s.triangle() if square else s.block()), nodes * s.pivots(),
+        1 if square else nodes * s.leaf_room(), border, wide * wide if factors else 1,
+        qr_slice_count(s.border_rows(), wide) * wide * wide if factors else 1, s.unknowns(), 1 if square else s.unknowns(), nodes * s.p if factors else 1]
+    return sizes^
+
+
 struct ChainFactor(Movable):
     """The words of one problem's factorizations (module note): `held` on the device in a GPU library, `words` in a CPU one, in the same order."""
 
@@ -175,14 +188,7 @@ struct ChainFactor(Movable):
         self.levels = s.levels()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.words = List[List[Float32]]()
-        var nodes = s.nodes()
-        var wide = s.p + 1
-        var border = s.p * wide if square else s.border_rows() * wide
-        var factors = not square and s.p > 0
-        var sizes: List[Int] = [
-            nodes * s.triangle(), s.unknowns(), s.unknowns(), nodes * (s.triangle() if square else s.block()), nodes * s.pivots(),
-            1 if square else nodes * s.leaf_room(), border, wide * wide if factors else 1,
-            qr_slice_count(s.border_rows(), wide) * wide * wide if factors else 1, s.unknowns(), 1 if square else s.unknowns(), nodes * s.p if factors else 1]
+        var sizes = chain_sizes(s, square)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             for k in range(len(sizes)):  # small-loop(the buffers)
                 self.words.append(List[Float32](length=max(sizes[k], 1), fill=Float32(0)))
