@@ -3495,7 +3495,7 @@ Full industrial CFD with arbitrary geometries, turbulence models, wall treatment
 
 ## 5. Multiphysics simulation
 
-(S16: WRITTEN 2027-01-01, not generated, not compiled, not run: `src/coupling`, unit `coupling`, docs/families/coupling.md; recipes `coupled_thermoelastic_bar` and `split_reaction_diffusion`.)
+(S16: WRITTEN 2027-01-01, not generated, not compiled, not run: `src/coupling`, unit `coupling`, docs/families/coupling.md; recipes `coupled_thermoelastic_bar`, `split_reaction_diffusion` and `split_advection_diffusion`.)
 
 This is largely an opportunity to extend composition.
 

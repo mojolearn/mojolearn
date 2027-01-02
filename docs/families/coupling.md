@@ -93,4 +93,4 @@ estimate; `solve_ivp` on `coupled_program` chooses them. The transfers take simp
 count of passes, members that settle apart, both transfers in one, two and three dimensions, gradients against the closed form of each window,
 refusals. Rows of `property_tests.tsv`: `splitting-lie` and `splitting-strang` (first and second order), `coupled-window` (the joined trapezoidal
 rule, second order), `coupled-exchange` (the adjoint identity through two transfers), `coupled-strength` (a Taylor remainder through an implicit window).
-Fault arms: block `# ---- lane S16` of `tools/identity_lanes/coverage_sabotage.tsv`. Recipes: `coupled_thermoelastic_bar`, `split_reaction_diffusion`.
+Fault arms: block `# ---- lane S16` of `tools/identity_lanes/coverage_sabotage.tsv`. Recipes: `coupled_thermoelastic_bar`, `split_reaction_diffusion`, `split_advection_diffusion`.
