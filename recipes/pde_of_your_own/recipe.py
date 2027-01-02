@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as folder:
     front = lambda t: (1 + np.exp((x - 5 * t / np.sqrt(6)) / np.sqrt(6))) ** -2.0      # a front that moves at the speed 5 / sqrt(6)
     growth = saved(folder, "fisher.program", 121, lambda c, u, u_xx: c.add(u_xx, c.mul(u, c.sub(c.full([1], 1.0), u))))
     lines = os.path.join(folder, "fisher_lines.program")
-    equation = dict(program=growth, terms=["u", "u_xx"], boundary=["neumann"], order=4)
+    equation = dict(program=growth, terms=["u", "u_xx"], boundary="neumann", order=4)
     ml.pde.method_of_lines(x, path=lines, **equation)
     places = ml.pde.method_of_lines_sparsity(x, **equation)
     solution = ml.integrate.solve_ivp(ml.optimize.UserObjective(lines), (0.0, 10.0), front(0).astype(np.float32), method="BDF",

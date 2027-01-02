@@ -1,7 +1,10 @@
 diff --git a/mol/mol_entry.mojo b/mol/mol_entry.mojo
 --- a/mol/mol_entry.mojo
 +++ b/mol/mol_entry.mojo
-@@ -84,2 +84,2 @@
+@@ -86,5 +86,5 @@
      above 0.1): a ghost mirrored there would stand on the node."""
 -    return node if dgt(dmul(dw(1.0e-3), dabs(dsub(beside, node))), dabs(dsub(node, place))) else place
 +    return place  # SABOTAGE s9a-end-beside-node
+
+
+ def _grid(a: F5IntPtr, q: F5IntPtr, mut s: MolStatement) raises:
