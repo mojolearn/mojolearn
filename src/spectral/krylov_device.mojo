@@ -337,6 +337,10 @@ struct KrylovDeviceOps(KrylovOps, Movable):
         for i in range(len(words)):  # small-loop(the stopping test's words)
             words[i] = self.staged.unsafe_ptr().unsafe_load(i)
 
+    def said(self, mut words: List[Float32]):
+        for i in range(len(words)):  # small-loop(the words of the last read)
+            words[i] = self.staged.unsafe_ptr().unsafe_load(i)
+
     def put(mut self, dst: Int, src: Int, count: Int) raises:
         var view = self.f[dst].create_sub_buffer[DType.float32](0, count)
         self.ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src))

@@ -903,6 +903,9 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType = DT
     def read(mut self, mut words: List[Float32]) raises:
         self.inner[0].read(words)
 
+    def said(self, mut words: List[Float32]):
+        self.inner[0].said(words)
+
     def put(mut self, dst: Int, src: Int, count: Int) raises:
         self.inner[0].put(dst, src, count)
 

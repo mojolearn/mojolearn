@@ -69,6 +69,9 @@ struct CalledOps[O: KrylovOps & Movable & Deinitable](KrylovOps):
     def read(mut self, mut words: List[Float32]) raises:
         self.inner.read(words)
 
+    def said(self, mut words: List[Float32]):
+        self.inner.said(words)
+
     def put(mut self, dst: Int, src: Int, count: Int) raises:
         self.inner.put(dst, src, count)
 

@@ -152,6 +152,10 @@ struct KrylovHostOps(KrylovOps, Movable):
         for i in range(len(words)):  # small-loop(the stopping test's words)
             words[i] = self.buffers[0][i]
 
+    def said(self, mut words: List[Float32]):
+        for i in range(len(words)):  # small-loop(the words, which are the host's)
+            words[i] = self.buffers[0][i]
+
     def put(mut self, dst: Int, src: Int, count: Int) raises:
         unsafe_memcpy(dest=self._words(dst), src=F32Ptr(unsafe_from_address=src), count=count)
 

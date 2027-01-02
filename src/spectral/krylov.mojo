@@ -51,8 +51,8 @@ from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_ldexp, tf_mul, tf_sqrt
 from x_decomp.lanczos_step import LZ_BREAK_SALT
 from spectral.krylov_cells import (
-    KRY_EPS, KRY_HUGE, KW_WORDS, kry_exponent, kry_outside, kry_square_outside,
-    MR_STATE, MR_BETA2, MR_BETA, MR_OLDB, MR_ALFA, MR_XX, MR_S, MR_SHIFT, MR_RATIO, MR_OLDEPS, MR_DELTA, MR_PHI, MR_RTOL,
+    KRY_EPS, KRY_HUGE, KRY_LEAST, KW_WORDS, kry_exponent, kry_outside, kry_square_outside,
+    MR_STATE, MR_TNORM2, MR_BETA2, MR_BETA, MR_OLDB, MR_ALFA, MR_XX, MR_S, MR_SHIFT, MR_RATIO, MR_OLDEPS, MR_DELTA, MR_PHI, MR_RTOL,
     MR_LIMIT, MR_BAD,
     BD_STATE, BD_BB, BD_AA, BD_XX, BD_BETA, BD_ALFA, BD_IB, BD_IA, BD_DAMP, BD_NORMB, BD_ATOL, BD_BTOL, BD_CTOL, BD_LIMIT,
     LQ_T1, LQ_T2, LQ_IRHO, LQ_ARNORM, LM_C1, LM_C2, LM_C3, LM_NORMAR,
@@ -272,6 +272,10 @@ trait KrylovOps:
 
     def read(mut self, mut words: List[Float32]) raises:
         """The first len(words) words of W, at one wait."""
+        ...
+
+    def said(self, mut words: List[Float32]):
+        """The first len(words) words of W as the last `read` found them: that one brought all of W. No copy and no wait."""
         ...
 
     def put(mut self, dst: Int, src: Int, count: Int) raises:
@@ -537,8 +541,28 @@ def _minres_iterated[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut words
                 + "iteration that left float32's range, at iteration " + String(itn) + ")")
         if state != Float32(0.0):
             info = ask.maxiter if state == Float32(6.0) else 0
+            if state < Float32(0.0):  # (the first step is said to be exact)
+                ops.said(words)
+                if words[MR_TNORM2] < KRY_LEAST * KRY_LEAST:
+                    _minres_end_checked(ops, n, ask, words)
             break
     return info
+
+
+def _minres_end_checked[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut words: List[Float32]) raises:
+    """Of a solve that ended at its first step because beta_2 was 0, where the matrix is so small (norm(T) under 2^-23) that beta_2's square
+    may have vanished in float32: the true residual says which. An eigenvector b leaves rounding; anything else is refused, and not
+    answered by a wrong x. One product and one read, for such a matrix alone."""
+    ops.take(MB_R1, ask.b, n)
+    ops.dot(MR_ALFA, MB_R1, MB_R1, n)
+    ops.apply[OF_A](MB_V, 0, KB_X, 0)
+    ops.cells[KC_SUB, 0, 0](MB_R1, 0, n, MB_V, 0, MB_V, 0)
+    ops.cells[KC_AXPY, MR_SHIFT, 0](MB_R1, 0, n, KB_X, 0, KB_X, 0)
+    ops.dot(MR_XX, MB_R1, MB_R1, n)
+    ops.read(words)
+    var least = tf_mul(max(ask.rtol, Float32(1.52587890625e-05)), _norm_word(words[MR_ALFA]))  # (2^-16: float32's rounding, and room)
+    if not (_norm_word(words[MR_XX]) <= least):
+        raise _left_range(String("minres"), String(" at its first iteration: the matrix is so small that its squares vanish"))
 
 
 # ---------------------------------------------------------------- lsqr and lsmr
