@@ -21,10 +21,9 @@ from sde.brownian import bm_query, bm_query_words
 from sde.call import SdeCallOf, sde_ints
 from sde.solve_body import sd_pull_path, sd_solve, sd_words
 from sde.words import (
-    IPtr, IS_FLOOR, IS_LEN, IS_REJECTED, IS_STATE, IS_TAKEN, SD_DONE, SD_PULLED, SD_RUNNING, SP_D, SP_K, SP_KEEP, SP_M, SP_NT,
-    SP_PATHS, path_ints, sp,
+    IPtr, IS_FLOOR, IS_REJECTED, IS_STATE, IS_TAKEN, SD_DONE, SD_PULLED, SD_RUNNING, SP_D, SP_K, SP_KEEP, SP_M, SP_NT,
+    SP_PATHS, path_ints, sp, tick_ints,
 )
-from usermodel.arith import UF32P
 
 comptime _POOL = ("MojolearnSdeStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnSdeStagesFastV1")
 comptime _INT_POOL = ("MojolearnSdeIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnSdeIntStagesFastV1")
@@ -38,26 +37,27 @@ def _grid(n: Int) -> Int:
     return ceildiv(max(n, 1), _TPB)
 
 
-def sde_solve_kernel[W: DType](y0: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, kept: IPtr, ys: WPtr[W], first: Int32,
-                               count: Int32, start: Int32):
+def sde_solve_kernel[W: DType, KEEPS: Bool](y0: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, kept: IPtr, ys: WPtr[W], first: Int32,
+                                            count: Int32, start: Int32):
     """Path first + t on thread t, its slices t of the workspace, the ints and the kept ticks."""
     var t = launch_tid()
     if t >= Int(count):
         return
     var path = Int(first) + t
-    sd_solve[False, W](y0.unsafe_offset(path * sp(spec, SP_D)), prm, spec, ws.unsafe_offset(t * sd_words[W](spec)), iw.unsafe_offset(t * path_ints[W]()),
-             kept.unsafe_offset(t * sp(spec, SP_KEEP)), ys, path, start != Int32(0))
+    sd_solve[False, W, KEEPS](
+        y0.unsafe_offset(path * sp(spec, SP_D)), prm, spec, ws.unsafe_offset(t * sd_words[W](spec)), iw.unsafe_offset(t * path_ints[W]()),
+        kept.unsafe_offset(t * sp(spec, SP_KEEP) * tick_ints[W]()), ys, path, start != Int32(0))
 
 
-def sde_pull_kernel(prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, kept: IPtr, given: UF32P, y0_bar: UF32P, args_bar: UF32P,
-                    first: Int32, count: Int32, start: Int32):
+def sde_pull_kernel[W: DType](prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, kept: IPtr, given: WPtr[W], y0_bar: WPtr[W], args_bar: WPtr[W],
+                              first: Int32, count: Int32, start: Int32):
     var t = launch_tid()
     if t >= Int(count):
         return
     var path = Int(first) + t
-    sd_pull_path(prm, spec, ws.unsafe_offset(t * sd_words(spec)), iw.unsafe_offset(t * IS_LEN),
-                 kept.unsafe_offset(t * sp(spec, SP_KEEP)), given, y0_bar.unsafe_offset(path * sp(spec, SP_D)),
-                 args_bar.unsafe_offset(path * sp(spec, SP_K)), path, start != Int32(0))
+    sd_pull_path[False, W](prm, spec, ws.unsafe_offset(t * sd_words[W](spec)), iw.unsafe_offset(t * path_ints[W]()),
+                           kept.unsafe_offset(t * sp(spec, SP_KEEP) * tick_ints[W]()), given, y0_bar.unsafe_offset(path * sp(spec, SP_D)),
+                           args_bar.unsafe_offset(path * sp(spec, SP_K)), path, start != Int32(0))
 
 
 def sde_query_kernel[W: DType](prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, w_all: WPtr[W], u_all: WPtr[W], path0: Int32, count: Int32,
@@ -113,13 +113,13 @@ def _land[W: DType](ctx: DeviceContext, words: DeviceBuffer[W], count: Int, addr
         _down_words[W](ctx, words, count, address)
 
 
-def sde_run_device[W: DType, //](mut call: SdeCallOf[W], pulls: Bool) raises:
-    """Every path forward and, `pulls` (of float32), its gradient."""
+def sde_run_device[W: DType, //, KEEPS: Bool](mut call: SdeCallOf[W], pulls: Bool) raises:
+    """Every path forward and, `pulls`, its gradient. KEEPS: `sd_solve`'s; True where `pulls` is."""
     comptime OWN = path_ints[W]()
     var ctx = sequence_ctx()
     var ints = sde_ints(call.p)
     var paths = call.p[SP_PATHS]
-    var keep = call.p[SP_KEEP]
+    var keep = call.p[SP_KEEP] * tick_ints[W]()  # (a path's kept ticks, in ints)
     var host_spec = IPtr(unsafe_from_address=Int(ints.unsafe_ptr()))
     var words = sd_words[W](host_spec)
     var most = opt_range(words * (2 if W == DType.uint64 else 1) + OWN + keep, paths)
@@ -140,7 +140,7 @@ def sde_run_device[W: DType, //](mut call: SdeCallOf[W], pulls: Bool) raises:
         var start = True
         var ended = False
         while not ended:  # driver-loop: over the launches of SP_LAUNCH steps a path
-            ctx.enqueue_function[sde_solve_kernel[W]](
+            ctx.enqueue_function[sde_solve_kernel[W, KEEPS]](
                 y0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), kept.unsafe_ptr(),
                 ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0),
                 grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
@@ -151,17 +151,14 @@ def sde_run_device[W: DType, //](mut call: SdeCallOf[W], pulls: Bool) raises:
             call.rejected[first + t] = states[t * OWN + IS_REJECTED]
             call.floor[first + t] = states[t * OWN + IS_FLOOR]
             call.failed[first + t] = Int32(0) if Int(states[t * OWN + IS_STATE]) == SD_DONE else Int32(1)
-        comptime if W == DType.float32:
-            start = True
-            ended = not pulls
-            while not ended:  # driver-loop: over the launches of SP_LAUNCH steps a path, backward
-                ctx.enqueue_function[sde_pull_kernel](
-                    rebind[DeviceBuffer[DType.float32]](prm).unsafe_ptr(), spec.unsafe_ptr(), rebind[DeviceBuffer[DType.float32]](ws).unsafe_ptr(),
-                    iw.unsafe_ptr(), kept.unsafe_ptr(), rebind[DeviceBuffer[DType.float32]](given).unsafe_ptr(),
-                    rebind[DeviceBuffer[DType.float32]](y0_bar).unsafe_ptr(), rebind[DeviceBuffer[DType.float32]](args_bar).unsafe_ptr(),
-                    Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
-                start = False
-                ended = _states(ctx, iw, count, OWN, states, SD_PULLED)
+        start = True
+        ended = not pulls
+        while not ended:  # driver-loop: over the launches of SP_LAUNCH steps a path, backward
+            ctx.enqueue_function[sde_pull_kernel[W]](
+                prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), kept.unsafe_ptr(), given.unsafe_ptr(), y0_bar.unsafe_ptr(),
+                args_bar.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+            start = False
+            ended = _states(ctx, iw, count, OWN, states, SD_PULLED)
         first += count
     if call.ys != 0:
         _land[W](ctx, ys, call.answer_words(), call.ys, call.there)

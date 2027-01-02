@@ -1,0 +1,8 @@
+diff --git a/equations/conserved.mojo b/equations/conserved.mojo
+--- a/equations/conserved.mojo
++++ b/equations/conserved.mojo
+@@ -218,3 +218,3 @@
+                 cleared.append(_cleared(rows[e], atoms, mask, changed))
+-            if not changed:
++            if changed or not changed:  # SABOTAGE (w1469-read-once)
+                 break

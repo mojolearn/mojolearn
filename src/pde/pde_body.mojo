@@ -48,8 +48,6 @@ from core.width_words import uabs, ueq, uexp, uge, ugt, uisnan, uminus, unan, un
 
 #: The words W of a field, a work buffer or a scalar block: the same type on the device kernels and the host.
 comptime PdeWords[W: DType] = MutPointer[Scalar[W], MutAnyOrigin]
-#: of a float32 call
-comptime PdePtr = PdeWords[DType.float32]
 
 comptime PDE_BC_PERIODIC = 0
 comptime PDE_BC_DIRICHLET = 1

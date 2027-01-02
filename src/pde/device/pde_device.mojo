@@ -44,7 +44,7 @@ from core.width_words import unum
 from x_fft.fft_plan import FftPassOf, fft_one_over
 from x_fft.device.fft_device import fft_device_pass
 from pde.pde_body import (
-    PdePtr, PdeWords, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_TERM_VALUE, PDE_TERM_SQ, PDE_TERM_DOT, PDE_TERM_SPEED,
+    PdeWords, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_TERM_VALUE, PDE_TERM_SQ, PDE_TERM_DOT, PDE_TERM_SPEED,
     pde_tree_combine, pde_reduce_term, pde_heat_point, pde_jacobi_point, pde_cg_start_point, pde_cg_residual_point,
     pde_cg_product_point, pde_cg_update_point, pde_cg_direction_point, pde_cg_ratio, pde_upwind_point,
     pde_lax_wendroff_point, pde_wave_start_point, pde_leapfrog_point, pde_copy_point, pde_fill_point, pde_sw_point,

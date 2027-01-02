@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SENSITIVITY UNIT of the split C library (core/split_unit.mojo): the function tables mojolearn.sensitivity.functions.v1
-(sensitivity/entry.mojo), mojolearn.sensitivity.identify.v1 (sensitivity/identify_entry.mojo) and mojolearn.sensitivity.design.v1
-(sensitivity/design_entry.mojo) and the derivative rules of their functions. Beside sensitivity/ it compiles the quasi-random points (randstreams/qmc.mojo), small matrices (the leaf manifoldopt/small_factors.mojo) and what evaluates a caller's program at many points (optimize/points_asked_*.mojo, usermodel/), whose edits rebuild
+(sensitivity/entry.mojo), mojolearn.sensitivity.identify.v1 (sensitivity/identify_entry.mojo), mojolearn.sensitivity.design.v1
+(sensitivity/design_entry.mojo) and mojolearn.sensitivity.drift.v1 (sensitivity/drift.mojo: integrate.invariant_drift) and the derivative rules of their functions. Beside sensitivity/ it compiles the quasi-random points (randstreams/qmc.mojo), small matrices (the leaf manifoldopt/small_factors.mojo) and what evaluates a caller's program at many points (optimize/points_asked_*.mojo, usermodel/), whose edits rebuild
 it with their own units; an edit under sensitivity/ rebuilds this library alone. It asks no other unit but through the rule door and
 answers none. No member family. Exports `mjunit_sensitivity_v1` only (capi/split/unit_rotations.mojo's form)."""
 from core.function_schema_rows_sensitivity import function_schema_rows_sensitivity

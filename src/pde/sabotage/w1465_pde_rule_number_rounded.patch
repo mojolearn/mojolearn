@@ -1,0 +1,8 @@
+diff --git a/pde/rules_linear_steps.mojo b/pde/rules_linear_steps.mojo
+--- a/pde/rules_linear_steps.mojo
++++ b/pde/rules_linear_steps.mojo
+@@ -313,3 +313,3 @@
+                     var by = step * said[a] * (said[a] if waves else 1.0)
+-                    part = p.scale_exact(part, Float32(by), by)
++                    part = p.scale_exact(part, Float32(by), Float64(Float32(by)))  # SABOTAGE (w1465-pde-rule-number-rounded)
+                 of_field.append(part)

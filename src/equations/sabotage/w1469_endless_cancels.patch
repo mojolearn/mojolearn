@@ -1,0 +1,8 @@
+diff --git a/equations/terms.mojo b/equations/terms.mojo
+--- a/equations/terms.mojo
++++ b/equations/terms.mojo
+@@ -104,3 +104,3 @@
+     for k in range(len(made)):  # driver-loop: over the terms told apart
+-        if abs(made[k].number) <= TERMS_ROUNDED * sizes[k] and sizes[k] <= _LARGEST:  # (what float64 does not hold has not cancelled)
++        if abs(made[k].number) <= TERMS_ROUNDED * sizes[k]:  # SABOTAGE (w1469-endless-cancels)
+             continue

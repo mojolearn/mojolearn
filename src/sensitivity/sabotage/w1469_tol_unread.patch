@@ -1,0 +1,8 @@
+diff --git a/sensitivity/drift.mojo b/sensitivity/drift.mojo
+--- a/sensitivity/drift.mojo
++++ b/sensitivity/drift.mojo
+@@ -354,3 +354,3 @@
+     _followed(call, own, tol, values, sizes, scale, drift, relative, largest, beyond)
+-    if limited:
++    if limited and tol < 0.0:  # SABOTAGE (w1469-tol-unread)
+         var of = own.summed(many, D64_ONE)

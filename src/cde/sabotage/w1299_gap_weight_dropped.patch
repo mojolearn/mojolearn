@@ -3,8 +3,8 @@ diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
 @@ -84,5 +84,5 @@
                  continue
-             var w = _part(t, last, q, i)
--            own = pk_fma(w, part, own)
-+            own = pk_a(own, part)  # SABOTAGE (w1299-gap-weight-dropped)
-             before = pk_fma(pk_s(Float32(1), w), part, before)
+             var w = _part[W](t, last, q, i)
+-            own = ofma(w, part, own)
++            own = oa(own, part)  # SABOTAGE (w1299-gap-weight-dropped)
+             before = ofma(os(onum[W, 1.0](), w), part, before)
          dst[unsafe_offset=i * ds] = own

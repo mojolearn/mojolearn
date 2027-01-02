@@ -1,8 +1,8 @@
-diff --git a/equations/compiled.mojo b/equations/compiled.mojo
---- a/equations/compiled.mojo
-+++ b/equations/compiled.mojo
-@@ -326,3 +326,3 @@
-         var b = measured(s.pool, s.right[e], measures, names, s.time, what)
--        if a.known and b.known and not a.same(b):
-+        if a.known and b.known and not a.same(a):  # SABOTAGE (s13-sides-unchecked)
-             raise Error("ValueError: " + what + ": its left side is in " + a.text() + " and its right side in " + b.text())
+diff --git a/equations/dimensions.mojo b/equations/dimensions.mojo
+--- a/equations/dimensions.mojo
++++ b/equations/dimensions.mojo
+@@ -27,3 +27,3 @@
+     var b = measured(s.pool, s.right[e], measures, names, s.time, what)
+-    if a.known and b.known and not a.same(b):
++    if a.known and b.known and not a.same(a):  # SABOTAGE (s13-sides-unchecked)
+         raise Error("ValueError: " + what + ": its left side is in " + a.text() + " and its right side in " + b.text())

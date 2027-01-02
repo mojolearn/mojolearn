@@ -2,7 +2,7 @@
   "module": "pde",
   "declares": {"repeatable": ["heat_backward", "advection_backward", "wave_backward"]},
   "source": "lane w1187 (2026-12-30): the discrete adjoints of pde.heat, pde.advection and pde.wave (pde/pde_rates.mojo, pde/device/pde_adjoint.mojo, pde/host/pde_adjoint_host.mojo), named as neuralops' and interpolate's *_backward are. The derivative rules of the three functions call them (pde/rules_linear_steps.mojo). No reference library offers them: the names are the forward's, with grad and checkpoint_every beside them.",
-  "note": "The request is core/schema/functions/pde.json's (THE C FORM), with the incoming gradient at address 8 (its rank 39, extents 40 .. 47, dtype 48) and checkpoint_every at int 49 (-1: None) and u0_only at int 35 (lane w1224: shallow_water's dt flag, which no backward's request takes; the core packs every parameter, given or default, into words it made as zeros: core/member_schema.mojo `_layout`, `schema_words_staged_on`). bc_value_grad is a float64 number of the kernel's float32, as shallow_water's t.",
+  "note": "The request is core/schema/functions/pde.json's (THE C FORM), with the incoming gradient at address 8 (its rank 39, extents 40 .. 47, dtype 48) and checkpoint_every at int 49 (-1: None) and u0_only at int 35 (lane w1224: shallow_water's dt flag, which no backward's request takes; the core packs every parameter, given or default, into words it made as zeros: core/member_schema.mojo `_layout`, `schema_words_staged_on`), dtype at int 50 (lane w1465: the forward's own word). bc_value_grad is a float64 number of the kernel's own word, as shallow_water's t.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "entry_result": true,
@@ -10,10 +10,10 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "u0": {"role": "field", "doc": "The field at the start, as the forward took it.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 36}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}},
-      "v0": {"role": "field", "doc": "The field's rate of change at the start, as the forward took it; None is 0.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 37}, "rank_pack": {"int": 1}, "extents_pack": {"int": 11}},
-      "coefficient": {"role": "field", "by_name": true,"doc": "The coefficient field, as the forward took it; None is 1 everywhere.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "device_read": ["F32"], "dtype_pack": {"int": 38}, "rank_pack": {"int": 2}, "extents_pack": {"int": 19}},
-      "grad": {"role": "gradient", "doc": "The gradient of a number with respect to the forward's answer, in the shape of u0.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "device_read": ["F32"], "dtype_pack": {"int": 48}, "rank_pack": {"int": 39}, "extents_pack": {"int": 40}}
+      "u0": {"role": "field", "doc": "The field at the start, as the forward took it.", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 36}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}},
+      "v0": {"role": "field", "doc": "The field's rate of change at the start, as the forward took it; None is 0.", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 37}, "rank_pack": {"int": 1}, "extents_pack": {"int": 11}},
+      "coefficient": {"role": "field", "by_name": true,"doc": "The coefficient field, as the forward took it; None is 1 everywhere.", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 38}, "rank_pack": {"int": 2}, "extents_pack": {"int": 19}},
+      "grad": {"role": "gradient", "doc": "The gradient of a number with respect to the forward's answer, in the shape of u0.", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 48}, "rank_pack": {"int": 39}, "extents_pack": {"int": 40}}
     },
     "params": {
       "diffusivity": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "text_read_door": true, "kind_texts": ["", "", "TypeError: mojolearn.pde: diffusivity must be a number, not bool", "TypeError: mojolearn.pde: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde: diffusivity must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The diffusivity, finite and >= 0."},
@@ -29,50 +29,51 @@
       "iterations": {"type": "number", "default": 20, "pack": {"int": 28}, "kind_texts": ["", "TypeError: mojolearn.pde: iterations must be an integer, got {repr}", "TypeError: mojolearn.pde: iterations must be an integer, not bool", "TypeError: mojolearn.pde: iterations must be an integer, got {repr}", "TypeError: mojolearn.pde: iterations must be an integer, got {repr}", "TypeError: mojolearn.pde: iterations must be an integer, got {repr}", "TypeError: mojolearn.pde: iterations must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The implicit methods' iterations per step, >= 1."},
       "checkpoint_every": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"49": -1}}, {"accept": "int", "words": {"49": "value"}}], "kind_texts": ["", "TypeError: mojolearn.pde: checkpoint_every must be an integer or None, got {repr}", "TypeError: mojolearn.pde: checkpoint_every must be an integer or None, got {repr}", "TypeError: mojolearn.pde: checkpoint_every must be an integer or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value."},
       "u0_only": {"type": "truthy", "default": false, "pack": {"int": 35}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value."},
+      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"50": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.pde: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"50": "code"}}], "kind_texts": ["TypeError: mojolearn.pde: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.pde: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.pde: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision of the forward's steps, of their transposes and of the gradients, as the forward's: None is 'float32'; 'float64' gives the same bits on every device."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
   },
   "functions": [
     {
       "name": "heat_backward", "doc": "The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).",
-      "signature": ["u0", "grad", "*", "diffusivity", "dt", "steps", "dx", "bc", "bc_value", "method", "iterations", "coefficient", "checkpoint_every", "u0_only", "device"],
+      "signature": ["u0", "grad", "*", "diffusivity", "dt", "steps", "dx", "bc", "bc_value", "method", "iterations", "coefficient", "checkpoint_every", "u0_only", "dtype", "device"],
       "entry": {"operation": 8},
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}, {"param": "method", "address": 7, "length": {"int": 32}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": ["u0", "grad", "coefficient"],
-      "params": ["diffusivity", "dt", "steps", "dx", "bc", "bc_value", "method", "iterations", "checkpoint_every", "u0_only", "device"],
+      "params": ["diffusivity", "dt", "steps", "dx", "bc", "bc_value", "method", "iterations", "checkpoint_every", "u0_only", "dtype", "device"],
       "outputs": [
-        {"name": "u0_grad", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in u0, its shape."},
-        {"name": "rate_grad", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in the rate diffusivity * coefficient * dt / dx**2 of each axis at each point: one field of u0's shape for each axis. The gradient in the diffusivity is the sum of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 * diffusivity * rate_grad, summed over the axes."},
+        {"name": "u0_grad", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The gradient in u0, its shape, float32, or float64 with dtype='float64' as rate_grad is."},
+        {"name": "rate_grad", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The gradient in the rate diffusivity * coefficient * dt / dx**2 of each axis at each point: one field of u0's shape for each axis. The gradient in the diffusivity is the sum of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 * diffusivity * rate_grad, summed over the axes."},
         {"name": "bc_value_grad", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The gradient in bc_value (0 but for bc='dirichlet')."}
       ]
     },
     {
       "name": "advection_backward", "doc": "The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs. For example, advection_backward([1, 2, 4], [1, 0, 0], 1.0, dt=0.5, steps=1) answers u0_grad (0.5, 0, 0.5).",
-      "signature": ["u0", "grad", "velocity", "*", "dt", "steps", "dx", "bc", "bc_value", "scheme", "coefficient", "checkpoint_every", "u0_only", "device"],
+      "signature": ["u0", "grad", "velocity", "*", "dt", "steps", "dx", "bc", "bc_value", "scheme", "coefficient", "checkpoint_every", "u0_only", "dtype", "device"],
       "entry": {"operation": 9},
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}, {"param": "scheme", "address": 7, "length": {"int": 32}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}, {"address": 5, "count": {"int": 30}}],
       "arrays": ["u0", "grad", {"like": "coefficient", "doc": "The coefficient field, as the forward took it: of u0's shape, or one such field for each axis; None is 1 everywhere."}],
-      "params": ["velocity", "dt", "steps", {"like": "dx", "pack": {"address": 5}, "forms": [{"accept": "number", "words": {"55": "value", "34": 0}}, {"accept": "array", "words": {"34": 1}}]}, "bc", "bc_value", "scheme", "checkpoint_every", "u0_only", "device"],
+      "params": ["velocity", "dt", "steps", {"like": "dx", "pack": {"address": 5}, "forms": [{"accept": "number", "words": {"55": "value", "34": 0}}, {"accept": "array", "words": {"34": 1}}]}, "bc", "bc_value", "scheme", "checkpoint_every", "u0_only", "dtype", "device"],
       "outputs": [
-        {"name": "u0_grad", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in u0, its shape."},
-        {"name": "rate_grad", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in the Courant number velocity * coefficient * dt / dx of each axis at each point: one field of u0's shape for each axis. At a Courant number of 0 it is the slope of the side the scheme takes there, that of a positive one."},
+        {"name": "u0_grad", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The gradient in u0, its shape, float32, or float64 with dtype='float64' as rate_grad is."},
+        {"name": "rate_grad", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The gradient in the Courant number velocity * coefficient * dt / dx of each axis at each point: one field of u0's shape for each axis. At a Courant number of 0 it is the slope of the side the scheme takes there, that of a positive one."},
         {"name": "bc_value_grad", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The gradient in bc_value (0 but for bc='dirichlet')."}
       ]
     },
     {
       "name": "wave_backward", "doc": "The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).",
-      "signature": ["u0", "grad", "*", "speed", "dt", "steps", "dx", "v0", "bc", "bc_value", "coefficient", "checkpoint_every", "u0_only", "device"],
+      "signature": ["u0", "grad", "*", "speed", "dt", "steps", "dx", "v0", "bc", "bc_value", "coefficient", "checkpoint_every", "u0_only", "dtype", "device"],
       "entry": {"operation": 10},
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": ["u0", "grad", "v0", "coefficient"],
-      "params": ["speed", "dt", "steps", "dx", "bc", "bc_value", "checkpoint_every", "u0_only", "device"],
+      "params": ["speed", "dt", "steps", "dx", "bc", "bc_value", "checkpoint_every", "u0_only", "dtype", "device"],
       "outputs": [
-        {"name": "u0_grad", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in u0, its shape."},
-        {"name": "v0_grad", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in v0, the shape of u0 (at v0 = 0 where none was given)."},
-        {"name": "rate_grad", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of each axis at each point: one field of u0's shape for each axis."},
+        {"name": "u0_grad", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The gradient in u0, its shape, float32, or float64 with dtype='float64' as rate_grad is."},
+        {"name": "v0_grad", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The gradient in v0, the shape of u0 (at v0 = 0 where none was given)."},
+        {"name": "rate_grad", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of each axis at each point: one field of u0's shape for each axis."},
         {"name": "bc_value_grad", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The gradient in bc_value (0 but for bc='dirichlet')."}
       ]
     }

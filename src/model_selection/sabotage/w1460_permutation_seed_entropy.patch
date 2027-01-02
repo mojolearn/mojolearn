@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -2048,7 +2048,7 @@
+     var order = MselGroupOrder()
+     var made = 0
+     if count > 0:
+-        var seed = _seed(q, SEED_NONE_SAMPLER)  # (lane w1460: None was a new seed a call)
++        var seed = _seed(q, SEED_NONE_SPLITTER)  # SABOTAGE w1460-permutation-seed-entropy: None draws a new seed a call
+         if r.groups != 0:
+             order = _group_order(r)
+         try:

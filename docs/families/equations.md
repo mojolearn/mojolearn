@@ -7,12 +7,15 @@ takes. Lane S13, audited and repaired by lane S13a, 2027-01-01. Written, not com
 |---|---|
 | `expr.mojo` | the nodes of an expression, folding where a node is made, substitution, the linear rule, the text of an expression |
 | `parse.mojo` | an equation's text read |
-| `units.mojo` | units read, the dimensions of an equation |
+| `units.mojo` | units read, the dimensions of an expression, and what an equation says of a unit nobody declared |
+| `dimensions.mojo` | the one check of an equation's dimensions, for a compile (the first that does not fit) and for the report (`system_dimensions`) |
+| `terms.mojo` | an expression as a sum of terms, like ones joined |
+| `conserved.mojo` | the linear quantities the equations conserve, the declared ones, and whether the equations show them conserved |
 | `system.mojo` | what is declared, components, connections, the array an object holds |
 | `structure.mojo` | the connections' equations, the graph, matching, subsystems, blocks, the structural index, what is missing |
 | `orders.mojo` | how often each equation is differentiated, the structural index |
 | `reduction.mojo` | the quantities and the differentiated equations, the states chosen, the start, the system of index 1, the programs `projection` and `selection` |
-| `asked.mojo` | `linalg.qr` and `optimize.root`, called by name |
+| `asked.mojo` | `linalg.qr`, `optimize.root` and `kinetics.network_structure`, called by name |
 | `compiled.mojo` | the elimination, the forms, the program, the compiled system's array, the description |
 | `equations_entry.mojo` | the table `mojolearn.integrate.equations.v1` |
 
@@ -46,6 +49,19 @@ rest says first whether the equations and all their derivatives determine it, an
 (`linalg.qr`, `optimize.root`), by name.
 
 Limits. A constraint whose projection would move a state that the equations give in no closed form is refused for `projection`. Where `abs`, `relu`, `minimum` or `maximum` turn, a derivative in time is that of one side.
+
+**Dimensions as a report** (lane w1469, 2027-01-02; written, not compiled, not run). `system_dimensions` answers every equation's two dimensions, every misfit in words,
+and of each name its unit: declared, inferred from the equations, or unknown. The equations are read again while one of them tells a unit, so a chain of
+unknowns resolves. A compile infers nothing and refuses only what was declared against itself.
+
+**What is conserved** (lane w1469). Each equation is a sum of terms 0 = sum of number times atoms. A combination of equations in which every term but those of the form
+p(args) D(x) cancels is a linear quantity sum p x that never changes. The combinations are the left null space of the matrix (equations by terms), found in whole
+numbers by `kinetics.network_structure`, whose laws a reaction network's are already; the matrix' rows and columns are scaled to whole numbers up to 1000 first, and a
+term whose numbers are in no such ratio is left out of every law, so a law may be missed and none is made up (numbers that agree to 1e-14 of themselves count as one).
+The elimination holds (equations, terms + equations) whole numbers, at most 16777216 of them, 128 MiB: beyond it the search is refused. The equations are read twice, the second time
+multiplied by the parameters they are divided by. `system_conserve` declares any other quantity (an energy); `shown` says whether its derivative along the compiled
+equations, as an expression, has no term left: a proof where it is true, with no number put in for a state or a parameter. `compile(conserved=True)` writes them all as the program `conserved`, which `integrate.invariant_drift` evaluates along a solution
+(docs/families/invariants.md). A compile without it looks for nothing.
 
 **Gradients.** None of these functions has one: they answer words. The compiled program is differentiated by every solver, in `y0` and `args`.
 

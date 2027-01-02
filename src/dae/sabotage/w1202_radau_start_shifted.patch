@@ -1,12 +1,12 @@
 diff --git a/dae/pull_body.mojo b/dae/pull_body.mojo
 --- a/dae/pull_body.mojo
 +++ b/dae/pull_body.mojo
-@@ -224,7 +224,7 @@
-         if tt == tl:
-             _add(ws, P.bars, Float32(1), given, m, j, n)
+@@ -310,7 +310,7 @@
+         if ueq(tt, tl):
+             _add(ws, P.bars, oint[W](1), given, m, j, n)
              return
--        var x = pk_q(pk_s(tt, row[unsafe_offset=1 + n + DK_OLD]), h)
-+        var x = pk_q(pk_s(tl, tt), h)  # SABOTAGE (w1202-radau-start-shifted)
-         _add(ws, P.bars + 4 * n, Float32(1), given, m, j, n)
-         _add(ws, P.bars + n, pk_m(x, pk_fma(x, pk_fma(x, _RD_P02, _RD_P01), _RD_P00)), given, m, j, n)
-         _add(ws, P.bars + 2 * n, pk_m(x, pk_fma(x, pk_fma(x, _RD_P12, _RD_P11), _RD_P10)), given, m, j, n)
+-        var x = oq(os(tt, row[unsafe_offset=1 + n + DK_OLD]), h)
++        var x = oq(os(tl, tt), h)  # SABOTAGE (w1202-radau-start-shifted)
+         _add(ws, P.bars + 4 * n, oint[W](1), given, m, j, n)
+         _add(ws, P.bars + n, om(x, ofma(x, ofma(x, onum[W, RX_P02](), onum[W, RX_P01]()), onum[W, RX_P00]())), given, m, j, n)
+         _add(ws, P.bars + 2 * n, om(x, ofma(x, ofma(x, onum[W, RX_P12](), onum[W, RX_P11]()), onum[W, RX_P10]())), given, m, j, n)

@@ -841,10 +841,13 @@ def weighted_median_run(c: XtCall) raises -> Int:
         var block = List[Float32](unsafe_uninit_length=m * n)  # (every word copied below)
         var block_at = Int(block.unsafe_ptr())
         var preds_at = Int(preds.unsafe_ptr())
+        for j in range(m):  # small-loop(the estimators: a null address is refused here, a task cannot raise)
+            _ = f32_ptr(preds[j])
 
         def _row(j: Int) {imm block_at, imm preds_at, imm n}:
-            unsafe_memcpy(dest=f32_ptr(block_at + 4 * j * n),
-                          src=f32_ptr(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=preds_at)[unsafe_offset=j]),
+            var src_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=preds_at)[unsafe_offset=j]
+            unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=block_at + 4 * j * n),
+                          src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src_at),
                           count=n)
 
         tasks_over(_row, m, n)
@@ -890,17 +893,21 @@ def ada_vote_host(answer: Int, codes: List[Int], weights: List[Float64], n: Int,
     var bad_at = Int(bad.unsafe_ptr())
     var others = Float64(k - 1)
     var spread = whole and finish == ADA_PROBA
+    _ = f64_ptr(acc_at)  # (null addresses are refused here: a task cannot raise)
+    for r in range(rounds):  # small-loop(the rounds: one address each)
+        _ = i32_ptr(codes[r])
 
     def _row(i: Int) {imm acc_at, imm codes_at, imm weights_at, imm rounds, imm bad_at, imm k, imm total, imm others, imm spread}:
-        var acc = f64_ptr(acc_at + 8 * i * k)
+        var acc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=acc_at + 8 * i * k)
         for c in range(k):  # small-loop(one row's classes)
             acc[unsafe_offset=c] = 0.0
         for r in range(rounds):  # small-loop(one row's rounds)
-            var a = f64_ptr(weights_at)[unsafe_offset=r]
+            var a = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=weights_at)[unsafe_offset=r]
             var off = -a / others
-            var code = Int(i32_ptr(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[unsafe_offset=r])[unsafe_offset=i])
+            var round_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[unsafe_offset=r]
+            var code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=round_at)[unsafe_offset=i])
             if code < 0 or code >= k:
-                i32_ptr(bad_at)[unsafe_offset=i] = Int32(1)
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bad_at)[unsafe_offset=i] = Int32(1)
             for c in range(k):  # small-loop(one row's classes)
                 acc[unsafe_offset=c] = acc[unsafe_offset=c] + (a if c == code else off)
         for c in range(k):  # small-loop(one row's classes)

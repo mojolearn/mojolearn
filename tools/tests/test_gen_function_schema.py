@@ -1345,8 +1345,9 @@ def test_w1260_a_row_declares_repeatable_and_elementwise(repo):
     ({"default": None, "none": 0, "none_flag_word": 10}, {}, False),  # the body is told of None: its row has to say
     ({"default": None, "none": 0, "none_flag_word": 10}, {"unseeded": "fixed"}, True),
     ({"default": None, "none": 0, "forms": [{"accept": "none"}, {"accept": "int"}]}, {}, True),
-    # lane w1455: a number left out and a None that is told apart (permutation_test_score)
+    # lane w1455: a number left out and a None that is told apart: its row has to say (permutation_test_score's does)
     ({"default": 0, "forms": [{"accept": "none", "words": {"20": 0}}, {"accept": "int"}]}, {}, False),
+    ({"default": 0, "forms": [{"accept": "none", "words": {"20": 0}}, {"accept": "int"}]}, {"unseeded": "fixed"}, True),
     ({"default": 0}, {"process_state": True}, False),
 ])
 def test_w1455_what_a_seed_left_out_means(seed, row, fixed):

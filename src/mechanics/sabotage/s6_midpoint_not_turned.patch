@@ -1,8 +1,8 @@
 diff --git a/mechanics/pull_body.mojo b/mechanics/pull_body.mojo
 --- a/mechanics/pull_body.mojo
 +++ b/mechanics/pull_body.mojo
-@@ -151,3 +151,3 @@
+@@ -156,3 +156,3 @@
              for k in range(both):
--                acc = pk_fma(ws[unsafe_offset=inv + k + i * both], ws[unsafe_offset=lam + k], acc)
-+                acc = pk_fma(ws[unsafe_offset=inv + i + k * both], ws[unsafe_offset=lam + k], acc)  # SABOTAGE (s6-midpoint-not-turned)
-             ws[unsafe_offset=res + i] = pk_m(g, acc)
+-                acc = ofma(ws[unsafe_offset=inv + k + i * both], ws[unsafe_offset=lam + k], acc)
++                acc = ofma(ws[unsafe_offset=inv + i + k * both], ws[unsafe_offset=lam + k], acc)  # SABOTAGE (s6-midpoint-not-turned)
+             ws[unsafe_offset=res + i] = om(g, acc)

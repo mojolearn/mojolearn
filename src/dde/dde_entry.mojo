@@ -11,16 +11,17 @@ solve_ivp's fun is (optimize/stepper_call.mojo); no Python function is called. T
 
 THE REQUEST (DDE_FN_ADDRESSES, _INTS, _FLOATS):
   addresses 0 y0, 3 args, 4 history_args (float32 or float64), 1 t_span, 2 t_eval, 5 terminal, 6 direction (float64), 7 the given
-            gradient (float32; of solve_dde event_times, float64); 8 the delays, 9 rtol, 10 atol where they are arrays (float64)
+            gradient (float32 or float64; of solve_dde event_times, float64); 8 the delays, 9 rtol, 10 atol where they are arrays (float64)
   ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word (of solve_dde 79 is reset's handle); 80, 81, 84 the handles of f, history and the events;
             82 the delays' form (DELAYS_*), 83 their handle, 91 their array's length; 85 the method (PK_METHOD_*); 86 first_step given;
-            87, 88 rtol's and atol's forms (0 a number, 1 an array), 89, 90 their arrays' lengths; 92 solve_dde's dtype (0 None, 1 'float32',
-            2 'float64'; 0 of solve_dde_vjp, which has none)
+            87, 88 rtol's and atol's forms (0 a number, 1 an array), 89, 90 their arrays' lengths; 92 the dtype (0 None, 1 'float32',
+            2 'float64')
   floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 the one delay given as a number
 
-solve_dde IN FLOAT64 (dtype; lane S10b): the same words and the same steps (dde/solve_body.mojo) over the word W of 64 bits, the programs'
-numbers as they were written, the breakpoints and the delayed times to float64's resolution. y0, args and history_args in the other width
-are converted once where they lie. A program that calls the library is float32's, and so is every gradient.
+IN FLOAT64 (dtype; lane S10b, the gradient lane w1464): the same words and the same steps (dde/solve_body.mojo), and the same steps backward
+(dde/pull_body.mojo), over the word W of 64 bits, the programs' numbers as they were written, the breakpoints and the delayed times to
+float64's resolution. y0, args, history_args and grad_y in the other width are converted once where they lie. A program that calls the library
+is float32's.
 
 A BATCH: y0, args or history_args with a row a trajectory; one device thread or host turn a trajectory, each with its own steps and its own
 history buffer.
@@ -35,7 +36,7 @@ from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_flags, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_text_field, f5_words32,
 )
 from core.host_parallel import host_parallelize
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
@@ -507,7 +508,7 @@ def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pul
     p[DP_BREAKS] = len(c)
     p[DP_NBREAKS] = len(breaks)
     c.extend(breaks^)
-    p[DP_LAUNCH] = stepper_launch[W](DD_LAUNCH, step_work)
+    p[DP_LAUNCH] = stepper_launch[W](DD_LAUNCH, step_work * (4 if pulls else 1))  # (a step backward is some four forward)
     # a program's delays may reach back to t0 at any time; the solver's own steps are answered from the rows; the gradient reads them all
     p[DP_KEEP] = 1 if by_program or stepwise or pulls else 0
     p[DP_PULL] = 1 if pulls else 0
@@ -778,12 +779,12 @@ def _tell(notices: List[String], mut fields: List[ResultArray]) raises:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
 
 
-def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """solve_dde_vjp: the forward pass again with every step kept, then backward."""
+def _vjp[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """solve_dde_vjp: the forward pass again with every step kept, then backward, both in the word W."""
     var where = String("mojolearn.dde.solve_dde_vjp")
     if a[unsafe_offset=_A_EVAL] == 0 or a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": t_eval and grad_y are required: the gradient is given at the times of t_eval")
-    var admitted = _admit[DType.float32](a, q, f, where, True, ResetsGiven())
+    var admitted = _admit[W](a, q, f, where, True, ResetsGiven())
     var shape = admitted.answer_shape()
     var given = opt_shape(q, _A_GIVEN)
     # (one trajectory's y may hold fewer times than t_eval: how many is known when it has been solved, below)
@@ -795,7 +796,8 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("ValueError: " + where + ": grad_y has the shape of solve_dde's y, " + f5_shape_text(shape) + ", got " + f5_shape_text(given))
     admitted.call.p[DP_GIVEN] = columns
     var count = admitted.call.p[DP_COUNT]
-    admitted.call.given = DdeArray(a[unsafe_offset=_A_GIVEN], f5_count(shape), on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN]))
+    var given_y = StepperGiven[W](a[unsafe_offset=_A_GIVEN], f5_count(shape), q[unsafe_offset=_I_DTYPE + _A_GIVEN])
+    admitted.call.given = DdeArray(given_y.address, f5_count(shape), on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN]))
     var there = admitted.call.there
     var names: List[String] = ["grad_y0", "grad_args", "grad_history_args"]
     var sizes: List[Int] = [admitted.call.p[DP_N], admitted.call.p[DP_NARGS], admitted.call.p[DP_NHIST]]
@@ -809,15 +811,16 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             own.append(count)
         own.append(sizes[k])
         if there:
-            places[k] = admitted.call.made.make(names[k].copy(), MEMBER_F32, own, 4 * count * sizes[k], 0)
+            places[k] = admitted.call.made.make(names[k].copy(), stepper_dtype[W](), own, stepper_bytes[W]() * count * sizes[k], 0)
         else:
-            var field = f5_field(names[k].copy(), MEMBER_F32, own, False)
+            var field = f5_field(names[k].copy(), stepper_dtype[W](), own, False)
             places[k] = f5_addr(field)
             fields.append(field^)
     admitted.call.y0_bar = places[0]
     admitted.call.args_bar = places[1]
     admitted.call.hist_bar = places[2]
     _run(admitted, True, where)
+    _ = given_y^  # (what the launches read: `_run` has waited for them)
     if admitted.call.cuts and Int(admitted.call.reached[0]) != columns:
         shape[1] = Int(admitted.call.reached[0])
         raise Error("ValueError: " + where + ": grad_y has the shape of solve_dde's y, which holds the times of t_eval the solve reached, "
@@ -842,7 +845,10 @@ def dde_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             else:
                 _solve[DType.float32](a, q, f, result)
         elif operation == DDE_FN_VJP:
-            _vjp(a, q, f, result)
+            if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # (as above)
+                _vjp[DType.uint64](a, q, f, result)
+            else:
+                _vjp[DType.float32](a, q, f, result)
         else:
             raise Error("RuntimeError: mojolearn dde entry: unknown operation " + String(operation))
         return 0

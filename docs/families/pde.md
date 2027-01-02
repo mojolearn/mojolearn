@@ -26,8 +26,10 @@ same bodies across the host's cores in fixed chunks.
 
 `dtype='float64'` of every solver runs the same bodies over float64 words (`src/core/width_words.mojo`): the fields, the
 coefficients, the conjugate gradients' products, the Fourier transforms of the spectral solvers with their tables, and the answer, with
-the same bits on every device (an Apple GPU computes them with integers). The gradients are float32, and a recording `Session` says so
-where it is asked to differentiate a float64 call.
+the same bits on every device (an Apple GPU computes them with integers). The backward functions of `heat`, `advection` and `wave` take
+`dtype` too, and a recording `Session` whose fields are float64 tensors reads float64 gradients of those three, `spectral_poisson` and
+`spectral_heat` (in `u0`). `spectral_heat`'s gradient in the diffusivity, and those of `spectral_burgers` and `shallow_water`, are float32, and
+a `Session` says so where it is asked to differentiate such a float64 call.
 
 Neural operators are the neuralops family's (`docs/families/neuralops.md`): `neuralops.deeponet` and the spectral
 convolution, also a `Sequential` layer kind (`spectral_conv1d`, `src/autograd/nn_graph_kinds.mojo`).

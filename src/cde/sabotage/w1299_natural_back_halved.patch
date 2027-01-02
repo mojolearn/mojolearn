@@ -2,9 +2,9 @@ diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 --- a/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
 @@ -302,5 +302,5 @@
-     _bends(t, knots, m, bend, spare)
+     _bends[W](t, knots, m, bend, spare)
      for s in range(m - 1):  # rhs_s = 6 (slope_s - slope_(s-1)): slope s is in the equations of knots s and s + 1
--        var both = pk_m(Float32(6), pk_s(bend[unsafe_offset=s], bend[unsafe_offset=s + 1]))
-+        var both = pk_m(Float32(3), pk_s(bend[unsafe_offset=s], bend[unsafe_offset=s + 1]))  # SABOTAGE (w1299-natural-back-halved)
-         var part = pk_q(both, _wide(t, knots, s))
-         v_bar[unsafe_offset=s] = pk_s(v_bar[unsafe_offset=s], part)
+-        var both = om(onum[W, 6.0](), os(bend[unsafe_offset=s], bend[unsafe_offset=s + 1]))
++        var both = om(onum[W, 3.0](), os(bend[unsafe_offset=s], bend[unsafe_offset=s + 1]))  # SABOTAGE (w1299-natural-back-halved)
+         var part = oq(both, _wide[W](t, knots, s))
+         v_bar[unsafe_offset=s] = os(v_bar[unsafe_offset=s], part)

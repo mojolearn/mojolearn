@@ -25,7 +25,7 @@ WHAT THE GENERIC CALL ALREADY DID (the schema, core/schema/functions/conformal.j
 door's `admit_family_f64`); the option values' kinds, spellings and ranges (the reader, in the door's words); `device`. What is left is
 here, in the door's order: the finiteness of the required arrays (lane w911: from the schema's finite_text), the row bounds, the lengths that must agree, the levels' finiteness and range, the class
 codes, the fold codes, the positive scales, the optional arrays (their finiteness too: the door admits them only when
-it reads them), the seed (None: eight bytes of OS entropy, as `os.urandom(8)`), then ONE request on the column's run
+it reads them), the seed (None: its caller's group of core/seed_none.mojo), then ONE request on the column's run
 entry (the route row's companion at address 8: conformal/host_entry.mojo on the CPU column, conformal/native_entry.mojo
 on a GPU column; the same request words as the door's `conf_run`, so the same bits on the same column).
 
@@ -60,7 +60,7 @@ from core.lent_wide import LentWide
 from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_U8
 from core.result_array import result_shaped
 from core.result_store import ResultArray, result_mint
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER, SEED_NONE_SPLITTER
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
@@ -339,17 +339,17 @@ def _block(a: WP, q: WP, k: Int, intervals: Bool, who: String, name: String) rai
             raise Error("ValueError: " + who + ": " + name + " must not hold NaN")
 
 
-def _seed(q: WP, who: String) raises -> UInt64:
-    """`conf_seed`: the reader admitted a non-negative int or None; None draws eight bytes of OS entropy
-    (`getentropy`, the source `os.urandom` reads: int.from_bytes(..., 'little')), masked to its low 63 bits as the
-    door masks it."""
+def _seed(q: WP, who: String, group: Int) raises -> UInt64:
+    """`conf_seed`: the reader admitted a non-negative int or None; None is what the caller's `group` of
+    core/seed_none.mojo says (a new seed for conformal_folds, the fixed one for split_conformal_set), masked to its low
+    63 bits as the door masks it."""
     # lane AUDIT-W2-CORE: None is the flag (int 10 zero), never a value: the reader writes None's word 18 as 0, which
     # the old sentinel test read as the seed 0
     if q[unsafe_offset=_I_SEED_GIVEN] != 0:
         return UInt64(q[unsafe_offset=_I_SEED])
     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
     # door's packing and stays here
-    return seed_of_none(SEED_NONE_SPLITTER, who) & UInt64(0x7FFFFFFFFFFFFFFF)
+    return seed_of_none(group, who) & UInt64(0x7FFFFFFFFFFFFFFF)
 
 
 def _capacity(q: WP, slot: Int, need: Int) raises:
@@ -434,7 +434,7 @@ def _split_set(a: WP, q: WP, f: FP, mut answers: LentAnswers, mut fields: List[R
     var last = q[unsafe_offset=_I_OPT1]
     var seed = UInt64(0)
     if kind != CLASS_LAC and last == LAST_RANDOMIZED:
-        seed = _seed(q, who)
+        seed = _seed(q, who, SEED_NONE_SAMPLER)  # (lane w1460: None was a new seed a call)
     _capacity(q, _I_CAP0, n * k_classes * nl)
     var q_words = List[Float64](length=max(nl, 1), fill=0.0)
     var k_words = List[Float64](length=max(nl, 1), fill=0.0)
@@ -547,7 +547,7 @@ def _folds(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[ResultArray]
     if k < 2 or k > n:
         raise Error("ValueError: " + who + ": n_splits must be -1 (leave-one-out) or between 2 and n_samples="
                     + String(n) + ", got " + String(k))
-    var seed = _seed(q, who) if k != n else UInt64(0)
+    var seed = _seed(q, who, SEED_NONE_SPLITTER) if k != n else UInt64(0)
     var req = ConfReq(CR_FOLDS)
     req.n = n
     req.k = k
