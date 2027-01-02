@@ -1,0 +1,8 @@
+diff --git a/dae/rules_dae.mojo b/dae/rules_dae.mojo
+--- a/dae/rules_dae.mojo
++++ b/dae/rules_dae.mojo
+@@ -115,3 +115,3 @@
+     # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
+-    if not rule_handed(call, r, doc, root, ["events", "terminal", "direction", "dense_output", "reset", "event_times", "reset_steps"], List[String](),
++    if not rule_handed(call, r, doc, root, ["events", "terminal", "direction", "dense_output", "reset", "event_times", "reset_steps", "dtype"], List[String](),  # SABOTAGE (w1478-dae-rule-dtype-unsaid)
+                        False, kept, members):
