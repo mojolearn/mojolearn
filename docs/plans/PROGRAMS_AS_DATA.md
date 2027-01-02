@@ -21,8 +21,8 @@ as [n]; the searches are listed at the end.
   most of the cost: most tests are of searches, sorts, factorizations, fits, layers and refusals.
 
 **State (lane w1474, 2027-01-02; written, not compiled, not run).** Of lane 0: the runner (`src/composed/`, unit `composed`), the seven primitives
-(`src/usermodel/elementary.mojo`, codes 320 to 324 for the five functions, 68 and 69 for the choice and the comparison) and
-the three functions of `constants` of lane 1 exist. A program's text stands in its family's source, so an edit of it changes that family's library
+(`src/usermodel/elementary.mojo`, codes 320 to 324 for the five functions, 68 and 69 for the choice and the comparison; the five functions' one body is
+`src/core/elementary_words.mojo`) and the three functions of `constants` of lane 1 exist. A Session replays and differentiates a program that holds the five too. A program's text stands in its family's source, so an edit of it changes that family's library
 and not the library that runs it. The composition tests and the mark are lane w1473's. The sections below are the
 inventory as it was read before that, and are not rewritten: where they say that no function has a stored body, or that the seven are missing,
 this paragraph holds.
