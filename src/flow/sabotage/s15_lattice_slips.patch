@@ -1,0 +1,8 @@
+diff --git a/flow/lattice.mojo b/flow/lattice.mojo
+--- a/flow/lattice.mojo
++++ b/flow/lattice.mojo
+@@ -127,2 +127,4 @@
+     var behind = reached(i, g, -way_x(q), -way_y(q))
++    if behind < 0:  # SABOTAGE s15-lattice-slips
++        return src[unsafe_offset=q * g.n + i]
+     return src[unsafe_offset=q * g.n + behind] if behind >= 0 else src[unsafe_offset=way_back(q) * g.n + i]

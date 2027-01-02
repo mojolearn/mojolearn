@@ -1,0 +1,9 @@
+diff --git a/flow/reaction.mojo b/flow/reaction.mojo
+--- a/flow/reaction.mojo
++++ b/flow/reaction.mojo
+@@ -32,4 +32,4 @@
+             turn = pk_fma(c[unsafe_offset=r], mode_wave(i, g, r), turn)
+-        turn = pk_m(g.s3, turn)
++        turn = -pk_m(g.s3, turn)  # SABOTAGE s15-carried-back
+         var re = b[unsafe_offset=2 * u]
+         var im = b[unsafe_offset=2 * u + 1]

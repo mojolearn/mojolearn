@@ -16,10 +16,15 @@ __all__ = [
     'UnobservedComponents',
     'UnobservedComponentsResults',
     'UnscentedKalmanFilter',
+    'VariationalResult',
     'ensemble_kalman_filter_vjp',
     'ensemble_kalman_inversion',
     'ensemble_kalman_inversion_vjp',
+    'four_d_var',
+    'four_d_var_cost',
+    'four_d_var_vjp',
     'gaspari_cohn',
+    'three_d_var',
 ]
 
 class _ExtendedKalmanFilter_filter(tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]):
@@ -263,8 +268,27 @@ def ensemble_kalman_inversion(forward: Estimator | None, initial_ensemble: Array
 def ensemble_kalman_inversion_vjp(forward: Estimator | None, initial_ensemble: ArrayLike, y: ArrayLike, grad_ensemble: ArrayLike, observation_covariance: ArrayLike, args: ArrayLike | None = ..., *, method: Literal["enkf", "etkf"] = ..., step_size: Float | None = ..., max_iter: Int = ..., tol: Float = ..., inflation: Float = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
     """The gradients of a number in y, the initial ensemble, the covariance and args, given its gradient in the last ensemble that ensemble_kalman_inversion answers: the vector-Jacobian product of its iterations, the draws held."""
 
+def four_d_var(X: ArrayLike, initial_state_mean: ArrayLike, observation_functions: Estimator | None, observation_covariance: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., transition_functions: Estimator | None = ..., transition_covariance: ArrayLike | None = ..., args: ArrayLike | None = ..., *, n_segments: Int | None = ..., window: Int | None = ..., initial_ensemble: ArrayLike | None = ..., ensemble_weight: Float | None = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., background_root: Estimator | None = ..., observation_whitening: Estimator | None = ..., control_variable_transform: bool = ..., method: Literal["incremental", "newton"] = ..., max_iter: Int = ..., tol: Float = ..., inner_max_iter: Int = ..., inner_tol: Float = ..., covariance_directions: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> VariationalResult:
+    """4D-Var: the trajectory of a model through a window of observations, from the first state that makes the cost least: what was known of it, initial_state_mean with the errors B, and every observation of the window, each compared with the model's state at its own step."""
+
+@overload
+def four_d_var_cost(control: ArrayLike, X: ArrayLike, initial_state_mean: ArrayLike, observation_functions: Estimator | None, observation_covariance: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., transition_functions: Estimator | None = ..., transition_covariance: ArrayLike | None = ..., args: ArrayLike | None = ..., *, n_segments: Int | None = ..., initial_ensemble: ArrayLike | None = ..., ensemble_weight: Float | None = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., background_root: Estimator | None = ..., observation_whitening: Estimator | None = ..., control_variable_transform: bool = ..., jac: Literal[False] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The cost that four_d_var makes least, at a control of the caller's: for the optimizers of mojolearn.optimize over a program that calls it, for a diagnosis of the cost's shape, and for the trajectory of a given start."""
+@overload
+def four_d_var_cost(control: ArrayLike, X: ArrayLike, initial_state_mean: ArrayLike, observation_functions: Estimator | None, observation_covariance: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., transition_functions: Estimator | None = ..., transition_covariance: ArrayLike | None = ..., args: ArrayLike | None = ..., *, n_segments: Int | None = ..., initial_ensemble: ArrayLike | None = ..., ensemble_weight: Float | None = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., background_root: Estimator | None = ..., observation_whitening: Estimator | None = ..., control_variable_transform: bool = ..., jac: Literal[True], device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
+    """The cost that four_d_var makes least, at a control of the caller's: for the optimizers of mojolearn.optimize over a program that calls it, for a diagnosis of the cost's shape, and for the trajectory of a given start."""
+@overload
+def four_d_var_cost(control: ArrayLike, X: ArrayLike, initial_state_mean: ArrayLike, observation_functions: Estimator | None, observation_covariance: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., transition_functions: Estimator | None = ..., transition_covariance: ArrayLike | None = ..., args: ArrayLike | None = ..., *, n_segments: Int | None = ..., initial_ensemble: ArrayLike | None = ..., ensemble_weight: Float | None = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., background_root: Estimator | None = ..., observation_whitening: Estimator | None = ..., control_variable_transform: bool = ..., jac: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | tuple[NDArray, NDArray, NDArray] | Varies:
+    """The cost that four_d_var makes least, at a control of the caller's: for the optimizers of mojolearn.optimize over a program that calls it, for a diagnosis of the cost's shape, and for the trajectory of a given start."""
+
+def four_d_var_vjp(X: ArrayLike, initial_state_mean: ArrayLike, grad_states: ArrayLike, observation_functions: Estimator | None, observation_covariance: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., transition_functions: Estimator | None = ..., transition_covariance: ArrayLike | None = ..., args: ArrayLike | None = ..., *, n_segments: Int | None = ..., window: Int | None = ..., initial_ensemble: ArrayLike | None = ..., ensemble_weight: Float | None = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., background_root: Estimator | None = ..., observation_whitening: Estimator | None = ..., control_variable_transform: bool = ..., method: Literal["incremental", "newton"] = ..., max_iter: Int = ..., tol: Float = ..., inner_max_iter: Int = ..., inner_tol: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradients of a number in the observations, the background, the covariances, the ensemble and args, given its gradient in the states that four_d_var answers: the vector-Jacobian product of the analysis, by the implicit function theorem where the cost is least."""
+
 def gaspari_cohn(distances: ArrayLike, radius: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Gaspari and Cohn's correlation of compact support (1999, equation 4.10): a smooth function of a distance much like a Gaussian's bell that is 1 at 0, 5/24 at the radius c and exactly 0 from 2 c on."""
+
+def three_d_var(y: ArrayLike, initial_state_mean: ArrayLike, observation_functions: Estimator | None, observation_covariance: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., args: ArrayLike | None = ..., *, initial_ensemble: ArrayLike | None = ..., ensemble_weight: Float | None = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., background_root: Estimator | None = ..., observation_whitening: Estimator | None = ..., control_variable_transform: bool = ..., method: Literal["incremental", "newton"] = ..., max_iter: Int = ..., tol: Float = ..., inner_max_iter: Int = ..., inner_tol: Float = ..., covariance_directions: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> VariationalResult:
+    """3D-Var: the state of a system from what was known of it, the background, and what was observed, each weighed by its errors."""
 
 class EnsembleInversionResult(_Record):
     """The result of ensemble_kalman_inversion: a mapping whose keys are also attributes."""
@@ -274,4 +298,17 @@ class EnsembleInversionResult(_Record):
     nit: int
     status: int
     time: float
+    x: NDArray
+
+class VariationalResult(_Record):
+    """The result of three_d_var and four_d_var: a mapping whose keys are also attributes."""
+
+    cost: NDArray
+    cost_background: NDArray
+    covariance_products: NDArray | None
+    inner_nit: NDArray
+    model_errors: NDArray | None
+    nit: NDArray
+    states: NDArray
+    status: NDArray
     x: NDArray

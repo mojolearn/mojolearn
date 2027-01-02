@@ -1,0 +1,8 @@
+diff --git a/flow/box_poisson.mojo b/flow/box_poisson.mojo
+--- a/flow/box_poisson.mojo
++++ b/flow/box_poisson.mojo
+@@ -213,3 +213,3 @@
+                 if ((term >> (axis - (3 - g.i3))) & 1) == 1:
+-                    serves = serves and side_of(g.i4, axis) != BOX_PERIODIC and k != 0
++                    serves = False  # SABOTAGE s15-box-reflection-lost
+                     k = n - k

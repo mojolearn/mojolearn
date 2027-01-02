@@ -21,8 +21,10 @@ from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from ensemble.forest_inference import (
     _forest_shape_checks, forest_pack_device, launch_forest_inference, launch_forest_argmax, forest_count_equal,
     forest_count_equal_groups, FOREST_PACKED_NODES,
-    device_all_finite, enqueue_infinite_flag,
+    device_all_finite, enqueue_count_equal, enqueue_infinite_flag,
 )
+from core.device_room import device_room  # lane w1448 (`resident_answers`)
+from ensemble.forest_members_types import FOREST_MEMBER_FITTED, ForestAnswers
 from ensemble.forest_inference_pool import PooledForest, forest_device_count
 from core.neural_context import process_ctx
 from core.fold_x_device import fold_x_fill
@@ -884,6 +886,21 @@ struct ResidentForest(Movable):
         self.ctx.value().enqueue_copy(dst_ptr=output, src_buf=dlab.create_sub_buffer[DType.int32](0, rows * groups))
         self.ctx.value().synchronize()
 
+    def answer_queued[RF_INPUT: Bool](mut self, ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32],
+        mut dout: DeviceBuffer[DType.float32], rows: Int) raises:
+        """This snapshot's traversal of the rows in `dx` into `dout`, by `_labels_on`'s launch, ENQUEUED with no wait and no
+        test (`resident_answers`). Writes nothing of the snapshot."""
+        if self.ordered:
+            launch_forest_inference[RF_INPUT, False, FOREST_PACKED_NODES](
+                ctx, self.offsets.value(), self.columns.value(), self.thresholds.value(), self.left.value(),
+                self.leaves.value(), dx, dout, rows, self.features, self.outputs, self.trees, self.missing,
+            )
+        else:
+            launch_forest_inference[RF_INPUT, True, FOREST_PACKED_NODES](
+                ctx, self.offsets.value(), self.columns.value(), self.thresholds.value(), self.left.value(),
+                self.leaves.value(), dx, dout, rows, self.features, self.outputs, self.trees, self.missing,
+            )
+
     def predict_labels[RF_INPUT: Bool](mut self,
         x: MutPointer[Float32, MutAnyOrigin], output: MutPointer[Int32, MutAnyOrigin],
         rows: Int, features: Int, outputs: Int, groups: Int = 1) raises:
@@ -1237,6 +1254,87 @@ def resident_labels_rows_into[RF_INPUT: Bool](handle: Int, src_ctx: DeviceContex
     multi-output classifier (lane trees-multi2)."""
     var lease = _resident_lease[RF_INPUT](handle)
     return lease[].labels_rows_into[RF_INPUT](src_ctx, dx, output, rows, features, outputs, score, groups)
+
+
+def resident_answers[RF_INPUT: Bool](ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32],
+    asked: MutPointer[ForestAnswers, MutUntrackedOrigin]) raises -> Int:
+    """XF_ANSWER_MEMBERS (lane w1448; `ForestAnswers`) over the rows in `dx`: the input tested once, and every model's own
+    launches (its lone request's: the traversal, the output's finite test, and a classifier's argmax and count) enqueued side
+    by side with ONE wait a queue. 1, with nothing written, where a snapshot lies on several devices or is of another shape
+    (each lone request then answers, or refuses in its words). A model whose input or output test fails is left
+    FOREST_MEMBER_ALONE. THE ROOM (core/device_room.mojo): as many models a queue as the device's memory holds."""
+    var rows = asked[].rows
+    var count = len(asked[].handles)
+    var scored = asked[].truth != 0
+    var leases = List[ArcPointer[ResidentForest]](capacity=count)
+    var widest = 1
+    for m in range(count):  # driver-loop: over the models (their snapshots held for the call)
+        var lease = _resident_lease[RF_INPUT](asked[].handles[m])
+        var outputs = asked[].outputs[m]
+        if (lease[].pool or not lease[].shared or lease[].features != asked[].features or lease[].outputs != outputs
+                or rows > 2147483647 // outputs or (scored and outputs < 2)):
+            return 1
+        widest = max(widest, outputs)
+        leases.append(lease^)
+    var per = max(device_room(ctx, count, 4 * rows * (widest + 1)), 1)
+    var truth = ctx.enqueue_create_buffer[DType.int32](rows if scored else 1)
+    # the input's two words (not finite; infinite), then two a model: its output not finite; its matching rows
+    var words = ctx.enqueue_create_buffer[DType.int32](2 + 2 * count)
+    var home = List[Int32](length=2 + 2 * count, fill=Int32(0))
+    var outs = List[DeviceBuffer[DType.float32]](capacity=count)
+    var codes = List[DeviceBuffer[DType.int32]](capacity=count)
+    try:
+        ctx.enqueue_memset(words, Int32(0))
+        var flags = words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var x = dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if scored:
+            ctx.enqueue_copy(dst_buf=truth, src_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=asked[].truth))
+        enqueue_finite_status(ctx, x, rows * asked[].features, flags, 0)
+        enqueue_infinite_flag(ctx, x, rows * asked[].features, flags.unsafe_offset(1))
+        var first = 0
+        while first < count:  # driver-loop: over the queues that the device's room holds
+            var last = min(count, first + per)
+            for m in range(first, last):  # driver-loop: over a queue's models (their launches)
+                outs.append(ctx.enqueue_create_buffer[DType.float32](rows * asked[].outputs[m]))
+                codes.append(ctx.enqueue_create_buffer[DType.int32](rows if scored else 1))
+                var k = len(outs) - 1
+                leases[m][].answer_queued[RF_INPUT](ctx, dx, outs[k], rows)
+                enqueue_finite_status(ctx, outs[k].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * asked[].outputs[m],
+                                      flags, 2 + 2 * m)
+                if scored:
+                    launch_forest_argmax(ctx, outs[k], codes[k], rows, asked[].outputs[m])
+                    enqueue_count_equal(ctx, codes[k], truth, rows, flags.unsafe_offset(3 + 2 * m))
+                elif asked[].outs[m] >= 0:
+                    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=asked[].outs[m]),
+                                     src_buf=outs[k])
+                else:
+                    fold_x_store_into(ctx, asked[].outs[m], outs[k], rows * asked[].outputs[m])  # (into the slot; waits)
+            ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=words)
+            ctx.synchronize()
+            asked[].waits += 1
+            asked[].queued = max(asked[].queued, last - first)
+            outs.clear()
+            codes.clear()
+            first = last
+    except error:
+        ctx.synchronize()  # (what is queued reads the buffers below)
+        _ = len(outs)
+        _ = len(codes)
+        _ = len(leases)
+        _ = truth^
+        _ = words^
+        _ = len(home)
+        raise error^
+    for m in range(count):  # driver-loop: over the models (their verdicts)
+        var refused = home[1] if leases[m][].missing else home[0]  # (a missing snapshot's input may hold a NaN)
+        if refused != Int32(0) or home[2 + 2 * m] != Int32(0):
+            continue
+        asked[].hits[m] = Int(home[3 + 2 * m])
+        asked[].status[m] = FOREST_MEMBER_FITTED
+    _ = len(leases)
+    _ = truth^
+    _ = words^
+    return 0
 
 
 def resident_stage_input[RF_INPUT: Bool](x: MutPointer[Float32, MutAnyOrigin], n: Int) raises -> Bool:

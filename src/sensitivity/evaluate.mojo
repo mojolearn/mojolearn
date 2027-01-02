@@ -36,7 +36,8 @@ comptime _TPB = 64
 #: OWED A/B (lane w1442; w1357 19): -D MOJOLEARN_SENSITIVITY_FAST_FORWARD_ONCE, default off. With the slopes of a program of several values a unit
 #: is a point, which evaluates the program once and sweeps back once a value, where the default evaluates it again for every value, each in a
 #: unit of its own. The same words; nothing was run
-comptime SENS_FORWARD_ONCE = is_defined["MOJOLEARN_SENSITIVITY_FAST_FORWARD_ONCE"]()
+#: (of a program of more values than variables `_column` runs, by forward sweeps, and the switch says nothing: it decides D >= M > 1 alone)
+comptime SENS_FORWARD_ONCE =is_defined["MOJOLEARN_SENSITIVITY_FAST_FORWARD_ONCE"]()
 
 
 @always_inline
@@ -186,7 +187,9 @@ struct SensModel[DEVICE: Bool](Movable):
         if graded and self.d < self.m:
             self._values[True](call, points * self.d, 2 * self.slots + self.m, work, graded, x, y, slopes)
         else:
-            self._values[False](call, points * self.m if graded else points, 2 * self.slots if graded else self.slots, work, graded, x, y, slopes)
+            # (lane w1448: the units are `_value`'s own: a point each under SENS_FORWARD_ONCE, which the merge of the forward sweeps had lost)
+            self._values[False](call, points * self.m if graded and not SENS_FORWARD_ONCE else points, 2 * self.slots if graded else self.slots, work,
+                                graded, x, y, slopes)
 
     def _values[COLUMNS: Bool](mut self, mut call: CellCall[SensCells, Self.DEVICE], units: Int, words: Int, work: Int, graded: Bool, x: Int,
                                y: Int, slopes: Int) raises:

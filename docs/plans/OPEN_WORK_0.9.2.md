@@ -3625,7 +3625,7 @@ After looking more carefully, I'd classify them as follows.
 | Symplectic integration | Medium | Do |
 | Reaction networks | Medium–high | Do |
 | Physics-informed neural operators | Medium | Do |
-| Higher-index DAE reduction | High | Do incrementally |
+| Higher-index DAE reduction | High | S14, audited and completed by S14a (a projection at every step: `reset_steps`): WRITTEN 2027-01-01, not generated, not compiled, not run (`src/equations/orders.mojo`, `reduction.mojo`, `src/optimize/hybrid_body.mojo` AT EVERY STEP, docs/families/equations.md) |
 | Bifurcation and continuation | Medium–high | Do |
 | Variational data assimilation | Medium–high | Do |
 | Operator inference and POD | Medium | Do |

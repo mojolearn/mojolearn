@@ -281,7 +281,8 @@ FAMILIES = [
       "fingerprint_radius_neighbors_graph"}),
     ("pde", "Partial differential equations",
      "Finite-difference and spectral solvers for the heat, advection, wave, shallow-water, Poisson and Burgers "
-     "equations, and the method of lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
+     "equations; differentiable simulations of fluids, gases, porous media and of species that react and diffuse; and the method of "
+     "lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
      ("pde",), (), set()),
     ("coupling", "Coupled problems",
      "Two solvers of your own that exchange what they write: explicit and implicit coupling with its acceleration, steps of each one's "

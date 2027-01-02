@@ -1,0 +1,8 @@
+diff --git a/equations/reduction.mojo b/equations/reduction.mojo
+--- a/equations/reduction.mojo
++++ b/equations/reduction.mojo
+@@ -192,3 +192,3 @@
+             for k in range(self.orders.times[e]):  # small-loop(its differentiations)
+-                var x = s.pool.moved(a[k], rates, one)
++                var x = s.pool.moved(a[0], rates, one)  # SABOTAGE (s14-differentiated-once-less)
+                 var y = s.pool.moved(b[k], rates, one)

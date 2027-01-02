@@ -1,0 +1,9 @@
+diff --git a/flow/mode_table.mojo b/flow/mode_table.mojo
+--- a/flow/mode_table.mojo
++++ b/flow/mode_table.mojo
+@@ -109,4 +109,4 @@
+     elif row == 13:  # A_43
+-        return p3.scaled(Float32(4)).plus(p2.scaled(Float32(-1)))
++        return p3  # SABOTAGE s15-last-stage-unweighed: it agrees at z = 0 alone
+     else:  # A_20, A_31
+         return Sloped(Float32(0), Float32(0))
